@@ -136,8 +136,8 @@ class _UserListsScreenState extends State<UserListsScreen> {
     if (state.lists.isEmpty) {
       return const AppEmptyView(
         icon: Icons.list_alt_outlined,
-        title: 'No public Lists',
-        subtitle: "This person hasn't shared any Lists.",
+        title: 'No public lists',
+        subtitle: "This person hasn't shared any lists.",
       );
     }
     return RefreshIndicator(
@@ -193,17 +193,17 @@ class _UserListsScreenState extends State<UserListsScreen> {
     if (error is ProtectedAccountException) {
       final handle = widget.handle ?? '';
       return ProtectedPostsView(
-        title: 'These Lists are protected',
+        title: 'These lists are protected',
         message:
             'Only approved followers can see '
-            '${handle.isEmpty ? 'this account’s' : '@$handle’s'} Lists.',
+            '${handle.isEmpty ? 'this account’s' : '@$handle’s'} lists.',
         action: people ? _FollowOwner(userId: widget.userId) : null,
       );
     }
     if (error is NotFoundException) {
       return const AppEmptyView(
         icon: Icons.list_alt_outlined,
-        title: 'These Lists are unavailable',
+        title: 'These lists are unavailable',
         subtitle: "They can't be shown right now.",
       );
     }

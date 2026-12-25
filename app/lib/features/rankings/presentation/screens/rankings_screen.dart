@@ -12,7 +12,6 @@ import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
-import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -126,41 +125,58 @@ class _RankingsScreenState extends State<RankingsScreen> {
           context.read<RankingsCubit>().browseRegion(code, label: name),
       ownCityLabel: viewer.optedIn ? 'Your ranking city' : 'Choose your city',
       onOwnCity: () => showRankingRegionSheet(context, viewer),
+      onWorld: state.scope == RankingScope.global
+          ? null
+          : () => context.read<RankingsCubit>().setScope(RankingScope.global),
+      onShare: _canShare(context, state)
+          ? (anchor) => _share(anchor, state)
+          : null,
+    );
+  }
+
+  static bool _canShare(BuildContext context, RankingsState state) =>
+      ShareLinksScope.maybeOf(context) != null &&
+      (state.data?.geoCode.isNotEmpty ?? false);
+
+  void _share(BuildContext anchor, RankingsState state) {
+    final links = ShareLinksScope.maybeOf(anchor)!;
+    unawaited(
+      showPostShareMenu(
+        anchor,
+        url: links.rankingsBoardUrl(
+          scope: state.scope.name,
+          geoCode: state.data!.geoCode,
+          window: state.window.name,
+          category: state.category.name,
+        ),
+        nativeShare: links.nativeShare,
+        anchor: targetRectOf(anchor),
+        title: 'Share rankings',
+      ),
     );
   }
 
   Widget _header(BuildContext context, RankingsState state) {
-    final data = state.data;
-    final links = ShareLinksScope.maybeOf(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final link = widget.link;
     return AppTopBar(
-      title: widget.link == null ? 'Rankings' : _region(state),
+      title: link == null ? 'Rankings' : _region(state),
       divider: false,
-      onBack: phone || widget.link != null ? _back : null,
+      onBack: phone || link != null ? _back : null,
       actions: [
-        if (!phone)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240),
-            child: _regionPill(context, state),
-          ),
-        if (links != null && data != null && data.geoCode.isNotEmpty)
+        // A shared board is about one place: it is shared on, not changed.
+        if (link != null && _canShare(context, state))
           Builder(
             builder: (anchor) => AppIconButton.dz(
               icon: DzIcons.share,
               tooltip: 'Share this board',
-              onPressed: () => showPostShareMenu(
-                anchor,
-                url: links.rankingsBoardUrl(
-                  scope: state.scope.name,
-                  geoCode: data.geoCode,
-                  window: state.window.name,
-                  category: state.category.name,
-                ),
-                nativeShare: links.nativeShare,
-                anchor: targetRectOf(anchor),
-                title: 'Share rankings',
-              ),
+              onPressed: () => _share(anchor, state),
             ),
+          )
+        else
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: phone ? 180 : 240),
+            child: _regionPill(context, state),
           ),
       ],
     );
@@ -195,9 +211,6 @@ class _RankingsScreenState extends State<RankingsScreen> {
             scope: state.scope,
             window: state.window,
             category: state.category,
-            region: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-                ? _regionPill(context, state)
-                : null,
             onScope: cubit.setScope,
             onWindow: cubit.setWindow,
             onCategory: cubit.setCategory,
@@ -231,31 +244,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
             onTap: () => open(rows[i]),
           ),
         ),
-        one(_updated(context, state)),
       ],
     ];
-  }
-
-  /// When the board was made, under it.
-  Widget _updated(BuildContext context, RankingsState state) {
-    final data = state.data!;
-    final text = state.refreshing
-        ? 'Refreshing…'
-        : data.isStale
-        ? 'Waiting for the next ranking update'
-        : 'Updated ${formatTodayOrDay(data.updatedAt, DateTime.now()).replaceFirst('Today', 'today')}. '
-              'Up and down is since the update before.';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: AppTextStyles.dzMeta(Theme.of(context)),
-        ),
-      ),
-    );
   }
 
   /// The body when the board has no rows: why, and the one action that helps.

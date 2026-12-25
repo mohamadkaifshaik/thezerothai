@@ -434,8 +434,8 @@ void main() {
       expect(find.text('home body'), findsOneWidget);
     });
 
-    testWidgets('the drawer carries the secondaries: Profile, Lists, '
-        'Communities, Saved', (tester) async {
+    testWidgets('the drawer carries the secondaries: Profile, lists, '
+        'communities, Saved', (tester) async {
       await pump(
         tester,
         flags: const {'posts', 'lists', 'communities', 'bookmarks'},
@@ -1326,7 +1326,7 @@ void main() {
 
     for (final width in [834.0, 1440.0]) {
       testWidgets('${width.toInt()}dp: the rail lists the primaries, then '
-          'Rankings, Communities, Lists, Saved, Profile, More', (tester) async {
+          'Rankings, communities, lists, Saved, Profile, More', (tester) async {
         await pump(
           tester,
           width: width,
@@ -1788,7 +1788,7 @@ void main() {
     });
 
     group('More holds the pages off the rail', () {
-      testWidgets('the menu lists Communities, Lists, Saved and Profile '
+      testWidgets('the menu lists communities, lists, Saved and Profile '
           'above Articles; a row opens its page', (tester) async {
         await pump(tester, width: 1024, height: 640, flags: allFlags);
 

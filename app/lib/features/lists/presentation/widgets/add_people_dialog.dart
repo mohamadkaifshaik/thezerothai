@@ -198,7 +198,7 @@ class _AddPeopleState extends State<_AddPeople> {
                 showDivider: false,
                 trailing: _onList.contains(id)
                     ? const AppPillButton(
-                        label: 'On this List',
+                        label: 'On this list',
                         variant: AppButtonVariant.outline,
                         compact: true,
                         onPressed: null,

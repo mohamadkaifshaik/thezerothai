@@ -144,7 +144,7 @@ void main() {
   Future<void> openReportSheet(WidgetTester tester) async {
     await tester.tap(menu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Report Community'));
+    await tester.tap(find.text('Report community'));
     await tester.pumpAndSettle();
   }
 
@@ -161,7 +161,7 @@ void main() {
     pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
     pb.CommunityRole.COMMUNITY_ROLE_NONE,
   ]) {
-    testWidgets('${role.name}: the menu offers Report Community', (
+    testWidgets('${role.name}: the menu offers Report community', (
       tester,
     ) async {
       stubRole(role);
@@ -169,7 +169,7 @@ void main() {
       expect(menu(), findsOneWidget);
       await tester.tap(menu());
       await tester.pumpAndSettle();
-      expect(find.text('Report Community'), findsOneWidget);
+      expect(find.text('Report community'), findsOneWidget);
     });
   }
 

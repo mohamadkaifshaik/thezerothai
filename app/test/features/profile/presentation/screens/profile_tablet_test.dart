@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/profile_reposts.dart';
 import '../../../../support/rigs/context_pane_rig.dart' show expectTabletPanes;
 import '../../../../support/rigs/profile_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -29,7 +30,7 @@ bool _tabletFlags(Set<String> flags) => true;
   return (labels, labels[bar.selectedIndex]);
 }
 
-const _allTabs = ['Posts', 'Reposts', 'Media', 'Articles'];
+const _allTabs = ['Posts', 'Media', 'Articles'];
 
 /// The narrowest window with room for the side column.
 const _besideMin = 1024.0;
@@ -112,8 +113,7 @@ void main() {
         '1024/839/840/1199/1200/599/600/1024', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester);
-      await tester.tap(inProfilePage(find.text('Reposts')));
-      await tester.pumpAndSettle();
+      await openReposts(tester);
       final page = tester.state<NestedScrollViewState>(
         find.byType(NestedScrollView),
       );

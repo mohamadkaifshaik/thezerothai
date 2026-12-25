@@ -7,7 +7,7 @@ import 'app_icon_button.dart';
 
 /// The menu of a page: three dots on the box of an [AppIconButton], on a disc
 /// [onCover]. [tooltip] is also its spoken name.
-class AppMoreButton extends StatelessWidget {
+class AppMoreButton<T> extends StatelessWidget {
   const AppMoreButton({
     super.key,
     required this.tooltip,
@@ -15,13 +15,17 @@ class AppMoreButton extends StatelessWidget {
     required this.itemBuilder,
     this.enabled = true,
     this.onCover = false,
+    this.muted = false,
   });
 
   final String tooltip;
-  final PopupMenuItemSelected<String> onSelected;
-  final PopupMenuItemBuilder<String> itemBuilder;
+  final PopupMenuItemSelected<T> onSelected;
+  final PopupMenuItemBuilder<T> itemBuilder;
   final bool enabled;
   final bool onCover;
+
+  /// At the end of a row it belongs to: quieter than the page's own.
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -37,11 +41,11 @@ class AppMoreButton extends StatelessWidget {
           child: Semantics(
             button: true,
             label: tooltip,
-            child: PopupMenuButton<String>(
+            child: PopupMenuButton<T>(
               tooltip: tooltip,
               enabled: enabled,
               padding: EdgeInsets.zero,
-              iconColor: colors.onSurface,
+              iconColor: muted ? colors.onSurfaceVariant : colors.onSurface,
               icon: const DzIcon(DzIcons.more, size: AppIconButton.iconSize),
               onSelected: onSelected,
               itemBuilder: itemBuilder,

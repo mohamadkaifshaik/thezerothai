@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -139,15 +141,16 @@ class _ListsScreenState extends State<ListsScreen> {
                     actions: [
                       Tooltip(
                         message: state.atCap
-                            ? 'You have $kMaxListsPerUser Lists, the most '
+                            ? 'You have $kMaxListsPerUser lists, the most '
                                   'allowed. Delete one to create another.'
-                            : 'Create a new List',
+                            : 'Create a new list',
                         child: AppPillButton(
-                          label: 'New List',
+                          label: 'New list',
                           // Large text needs the room.
-                          icon: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                          dzIcon:
+                              MediaQuery.textScalerOf(context).scale(1) > 1.3
                               ? null
-                              : Icons.add,
+                              : DzIcons.plus,
                           compact: true,
                           onPressed: canCreate
                               ? () => unawaited(_openEditor())
@@ -215,7 +218,7 @@ class _ListsScreenState extends State<ListsScreen> {
                     ),
                   ),
                 const SliverToBoxAdapter(
-                  child: AppSectionHeader(title: 'Your Lists'),
+                  child: AppSectionHeader(title: 'Your lists'),
                 ),
                 if (lists.isEmpty)
                   SliverToBoxAdapter(
@@ -223,12 +226,12 @@ class _ListsScreenState extends State<ListsScreen> {
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: AppEmptyView(
                         icon: Icons.list_alt_outlined,
-                        title: 'No Lists yet',
+                        title: 'No lists yet',
                         subtitle:
-                            'Put people together in a List and read their '
+                            'Put people together in a list and read their '
                             'posts on their own.',
                         action: AppPillButton(
-                          label: 'Make your first List',
+                          label: 'Make your first list',
                           compact: true,
                           onPressed: () => unawaited(_openEditor()),
                         ),
@@ -254,9 +257,9 @@ class _ListsScreenState extends State<ListsScreen> {
     list: list,
     among: ListRowAmong.yours,
     onTap: () => unawaited(_open(AppRouter.listPath(list.listId))),
-    menu: PopupMenuButton<VoidCallback>(
+    menu: AppMoreButton<VoidCallback>(
       tooltip: 'Options for ${list.name}',
-      icon: const Icon(Icons.more_horiz),
+      muted: true,
       onSelected: (choice) => choice(),
       itemBuilder: (_) {
         final pinned = _tabs.isPinned(HomeTabKind.list, list.listId);
@@ -266,7 +269,7 @@ class _ListsScreenState extends State<ListsScreen> {
                 unawaited(context.push(AppRouter.listMembersPath(list.listId))),
             child: const AppMenuItemRow(
               icon: Icons.people_outline,
-              label: 'People on this List',
+              label: 'People on this list',
             ),
           ),
           if (pinned || !_tabs.isFull && !_tabs.writeUnavailable)
@@ -281,7 +284,7 @@ class _ListsScreenState extends State<ListsScreen> {
             value: () => unawaited(_openEditor(list)),
             child: const AppMenuItemRow(
               icon: Icons.edit_outlined,
-              label: 'Edit List',
+              label: 'Edit list',
             ),
           ),
         ];
@@ -323,7 +326,7 @@ class _ListsScreenState extends State<ListsScreen> {
                   vertical: AppSpacing.sm,
                 ),
                 child: Text(
-                  'Follow a List and it is kept here.',
+                  'Follow a list and it is kept here.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),

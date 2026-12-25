@@ -128,7 +128,7 @@ class AddSuggestionButton extends StatelessWidget {
       container: true,
       button: true,
       enabled: !busy,
-      label: 'Add @$handle to this List',
+      label: 'Add @$handle to this list',
       excludeSemantics: true,
       onTap: busy ? null : onPressed,
       child: AppPillButton(

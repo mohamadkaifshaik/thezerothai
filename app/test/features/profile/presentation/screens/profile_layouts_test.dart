@@ -170,7 +170,7 @@ void main() {
             );
             expect(
               [for (final t in bar.tabs) t.label],
-              ['Posts', 'Reposts', 'Media', 'Articles'],
+              ['Posts', 'Media', 'Articles'],
             );
             expect(bar.selectedIndex, 0);
             expect(
@@ -223,7 +223,7 @@ void main() {
           );
         });
 
-        testWidgets('the overflow menu holds Block, Mute, Lists and '
+        testWidgets('the overflow menu holds Block, Mute, lists and '
             'Report', (tester) async {
           await pumpOther(tester);
 
@@ -232,7 +232,7 @@ void main() {
 
           expect(find.text('Block'), findsOneWidget);
           expect(find.text('Mute'), findsOneWidget);
-          expect(find.text('Add or remove from Lists'), findsOneWidget);
+          expect(find.text('Add or remove from lists'), findsOneWidget);
           expect(find.text('Report @$kRigOtherHandle'), findsOneWidget);
         });
 

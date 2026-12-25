@@ -146,7 +146,7 @@ void main() {
             : find.text('Create'),
         findsOneWidget,
       );
-      final emptyExplore = find.text('No Communities to explore yet.');
+      final emptyExplore = find.text('No communities to explore yet.');
       await showDirectory(tester);
       expectNoOverflow(tester);
       expect(emptyExplore, findsOneWidget);
@@ -315,11 +315,11 @@ void main() {
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_BANNED);
       await open(tester, env);
       expectNoOverflow(tester);
-      expect(find.text("You can't join this Community"), findsOneWidget);
+      expect(find.text("You can't join this community"), findsOneWidget);
       expect(find.text('Join'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
 
-    forEachThemeAndWidth('moderator header: Joined, Post, Manage, Unpin', (
+    forEachThemeAndWidth('moderator header: Manage, Joined, Pinned', (
       tester,
       env,
     ) async {
@@ -327,7 +327,7 @@ void main() {
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_MODERATOR);
       await open(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('Unpin from Home'), findsOneWidget);
+      expect(find.textContaining('Pinned'), findsOneWidget);
       expect(find.text('Manage'), findsOneWidget);
       expect(find.text('Joined'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
@@ -367,9 +367,9 @@ void main() {
       await tester.tap(find.byTooltip('Community options'));
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      expect(find.text('Report Community'), findsOneWidget);
+      expect(find.text('Report community'), findsOneWidget);
       expect(
-        MediaQuery.textScalerOf(tester.element(find.text('Report Community')))
+        MediaQuery.textScalerOf(tester.element(find.text('Report community')))
             .scale(10),
         env.textScale * 10,
         reason: 'the overlay must run at the matrix text scale',
@@ -377,7 +377,7 @@ void main() {
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth(
-      'Report Community sheet open (COMMUNITY target)',
+      'Report community sheet open (COMMUNITY target)',
       (tester, env) async {
         stubCommunity(
           role: pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
@@ -386,7 +386,7 @@ void main() {
         await open(tester, env);
         await tester.tap(find.byTooltip('Community options'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Report Community'));
+        await tester.tap(find.text('Report community'));
         await tester.pumpAndSettle();
         expectNoOverflow(tester);
         expect(find.text('Spam'), findsOneWidget);
@@ -555,7 +555,7 @@ void main() {
           await tester.tap(find.byTooltip('Actions for @member3'));
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
-          await tester.tap(find.text('Ban from Community'));
+          await tester.tap(find.text('Ban from community'));
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
           expect(find.widgetWithText(AppPillButton, 'Ban'), findsOneWidget);

@@ -100,6 +100,9 @@ class _EditProfileViewState extends State<_EditProfileView> {
   late final TextEditingController _name;
   late final TextEditingController _bio;
   late final TextEditingController _status;
+
+  /// The status field was asked for on a phone.
+  bool _statusOpen = false;
   late final TextEditingController _location;
   late final TextEditingController _website;
 
@@ -282,7 +285,11 @@ class _EditProfileViewState extends State<_EditProfileView> {
     final saved = widget.saved;
     final photoBusy = state.isPreparingAvatar || state.isSaving;
     final location = _locationField(cubit, state);
-    final status = _statusField(cubit, state);
+    // A phone shows the status once there is one: Links offers it.
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final statusHidden =
+        phone && state.extrasEnabled && !_statusOpen && _status.text.isEmpty;
+    final status = statusHidden ? null : _statusField(cubit, state);
     return [
       Padding(
         padding: _inset,
@@ -335,13 +342,13 @@ class _EditProfileViewState extends State<_EditProfileView> {
             spacing: AppSpacing.md,
             children: [
               Expanded(child: location),
-              Expanded(child: status),
+              if (status != null) Expanded(child: status),
             ],
           ),
         )
       else ...[
         if (location != null) Padding(padding: _inset, child: location),
-        Padding(padding: _inset, child: status),
+        if (status != null) Padding(padding: _inset, child: status),
       ],
       if (state.extrasEnabled) ...[
         const SizedBox(height: 18),
@@ -353,6 +360,9 @@ class _EditProfileViewState extends State<_EditProfileView> {
               ? kWebsiteRejectedMessage
               : websiteFieldError(state.websiteProblem),
           onChanged: cubit.linksChanged,
+          onAddStatus: statusHidden
+              ? () => setState(() => _statusOpen = true)
+              : null,
         ),
       ] else ...[
         if (cubit.hasSavedWebsite)
@@ -390,6 +400,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
       AppLabeledField(
         label: 'Status',
         controller: _status,
+        autofocus: _statusOpen,
         enabled: !state.isSaving,
         textInputAction: TextInputAction.next,
         textCapitalization: TextCapitalization.sentences,
@@ -441,7 +452,10 @@ class _EditProfileViewState extends State<_EditProfileView> {
       textInputAction: TextInputAction.next,
       textCapitalization: TextCapitalization.words,
       limit: kMaxLocationLength,
-      remaining: state.locationRemainingChars,
+      // The count comes when it starts to matter.
+      remaining: state.locationRemainingChars <= _locationWarnAt
+          ? state.locationRemainingChars
+          : null,
       error: state.locationRejected
           ? kLocationRejectedMessage
           : locationFieldError(state.locationProblem),
@@ -450,6 +464,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
   }
 
   static const _locationLabel = 'City or area';
+  static const int _locationWarnAt = 5;
 
   /// A saved location or website for a caller without `profile_extras`: the
   /// same field as the editable ones, `readOnly` (not disabled, so the

@@ -145,7 +145,7 @@ void main() {
   }
 
   Finder menu() => find.byTooltip('More options');
-  Finder reportItem() => find.text('Report List');
+  Finder reportItem() => find.text('Report list');
   Finder send() => find.widgetWithText(AppPillButton, 'Send report');
 
   Future<void> openReportSheet(WidgetTester tester) async {
@@ -181,14 +181,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(findReportSheet('this List'), findsOneWidget);
+    expect(findReportSheet('this list'), findsOneWidget);
     expect(find.text('Spam'), findsOneWidget);
   }, textScales: kMatrixTextScalesLarge);
 
   testWidgets('owner: no report entry', (tester) async {
     when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
     await open(tester);
-    expect(find.text('Edit List'), findsOneWidget);
+    expect(find.text('Edit list'), findsOneWidget);
     expect(menu(), findsNothing);
   });
 
@@ -258,7 +258,7 @@ void main() {
       );
     });
 
-    testWidgets('own List (VALIDATION target_id)', (tester) async {
+    testWidgets('own list (VALIDATION target_id)', (tester) async {
       await failWith(
         tester,
         const ValidationException('own list', field: 'target_id'),

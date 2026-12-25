@@ -41,7 +41,7 @@ class ListSideBoxes extends StatelessWidget {
                 ContextPaneCard(
                   rows: 0,
                   key: const ValueKey('list-people'),
-                  title: 'People on this List',
+                  title: 'People on this list',
                   actionLabel: 'See all ${list.memberCount}',
                   onAction: () =>
                       context.push(AppRouter.listMembersPath(detail.listId)),

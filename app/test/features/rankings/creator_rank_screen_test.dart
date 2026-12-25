@@ -108,7 +108,7 @@ void main() {
     tester,
   ) async {
     await open(tester, window: RankingWindow.month);
-    expect(find.text('Last 3 weeks'), findsOneWidget);
+    expect(find.text('Last three weeks'), findsOneWidget);
     expect(
       find.bySemanticsLabel('Place over 3 weeks: 9th, 7th, 1st'),
       findsOneWidget,

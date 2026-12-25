@@ -111,7 +111,7 @@ class _HomeListTabState extends State<HomeListTab> {
           emptyTitle: 'No posts yet',
           emptySubtitle: _isCommunity
               ? 'Posts in this community will show up here.'
-              : 'Posts from people on this List will show up here.',
+              : 'Posts from people on this list will show up here.',
           fillViewport: true,
           showPending: false,
           newPostsPillTop: HomeTopBar.newPostsTop(

@@ -112,7 +112,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppBackHeader(
-                title: 'Discover Lists',
+                title: 'Discover lists',
                 onBack: _back,
                 showBack: isListsPhone(context),
               ),
@@ -120,13 +120,13 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
-                    AppSpacing.sm,
+                    AppSpacing.smd,
                     AppSpacing.md,
                     0,
                   ),
                   child: AppSearchBox(
                     key: const ValueKey('discover-lists-search'),
-                    hint: 'Search Lists',
+                    hint: 'Search lists',
                     onChanged: _onQuery,
                   ),
                 ),
@@ -183,10 +183,10 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
               child: AppEmptyView(
                 icon: Icons.explore_outlined,
                 title: all
-                    ? 'No Lists to discover yet'
-                    : 'No Lists about ${listTopicLabel(_topic)} yet',
+                    ? 'No lists to discover yet'
+                    : 'No lists about ${listTopicLabel(_topic)} yet',
                 subtitle: all
-                    ? 'Public Lists that people follow will show up here.'
+                    ? 'Public lists that people follow will show up here.'
                     : 'Make one of your own public and give it this topic.',
               ),
             ),

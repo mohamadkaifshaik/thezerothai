@@ -20,9 +20,11 @@ class AppSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      vertical: AppSpacing.xs,
-      horizontal: AppSpacing.md,
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.smd,
+      AppSpacing.md,
+      0,
     ),
     child: LayoutBuilder(
       builder: (context, box) => Row(

@@ -196,14 +196,15 @@ class UserListRow extends StatelessWidget {
         // server's UserListItem.bio): one or two lines, hidden when empty.
         if (!beside && !bioOnHandle && bio.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs / 2),
+            padding: const EdgeInsets.only(top: 3),
             child: Text(
               bio,
               key: const ValueKey('user-row-bio'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                height: 20 / 14,
+                color: context.appColors.text2,
               ),
             ),
           ),

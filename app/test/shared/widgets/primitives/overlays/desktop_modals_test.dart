@@ -138,7 +138,7 @@ Widget _triggers(BuildContext context) {
                   context: inner,
                   builder: (_) => const AlertDialog(
                     key: Key('inner'),
-                    title: Text('Delete this List?'),
+                    title: Text('Delete this list?'),
                   ),
                 ),
                 child: const Text('open inner'),

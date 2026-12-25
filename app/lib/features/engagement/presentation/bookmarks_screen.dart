@@ -9,6 +9,8 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/icons/dz_icons.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../timeline/domain/profile_tabs_feature_flag.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../shared/widgets/primitives/display/app_chip.dart';
@@ -197,6 +199,9 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
         ? context.select((AuthBloc bloc) => bloc.state.user?.uid)
         : null;
     if (_historyUid != historyUid) _closeHistory();
+    final handle = context.select(
+      (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
+    );
     final offered = [
       SavedView.all,
       SavedView.posts,
@@ -236,6 +241,15 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                         label: view.label,
                         selected: view == current,
                         onPressed: () => setState(() => _selected = view),
+                      ),
+                    if (handle.isNotEmpty &&
+                        isFeatureEnabled(context, kFeatureProfileTabs))
+                      AppFilterPill(
+                        label: 'Reposts',
+                        selected: false,
+                        onPressed: () => context.push(
+                          AppRouter.profileRepostsPath(handle),
+                        ),
                       ),
                   ],
                 ),

@@ -46,7 +46,7 @@ void main() {
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
         );
         final pane = paneOf(tester, ListsScreen);
-        final create = controlOf(tester, ListsScreen, 'Create a new List');
+        final create = controlOf(tester, ListsScreen, 'Create a new list');
         expect(
           find.descendant(
             of: headerOf(ListsScreen),

@@ -39,13 +39,13 @@ void main() {
     expect(find.text('New plan stub'), findsOneWidget);
   });
 
-  testWidgets('Lists: Create a new List', (tester) async {
+  testWidgets('Lists: Create a new list', (tester) async {
     final rig = ListsTabletRig();
     await rig.pump(tester, width: _phone);
 
     expect(_fabTooltip(tester), isNull);
-    expect(find.text('New List'), findsOneWidget);
-    expect(find.byTooltip('Create a new List'), findsOneWidget);
+    expect(find.text('New list'), findsOneWidget);
+    expect(find.byTooltip('Create a new list'), findsOneWidget);
   });
 
   testWidgets('Communities: Create is available in the page', (tester) async {

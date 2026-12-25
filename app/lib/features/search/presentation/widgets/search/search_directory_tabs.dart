@@ -177,7 +177,7 @@ class _SearchListsBodyState extends State<SearchListsBody> {
   ) {
     switch (state.status) {
       case ListFeedStatus.loading:
-        return const UserListSkeleton(semanticsLabel: 'Loading Lists');
+        return const UserListSkeleton(semanticsLabel: 'Loading lists');
       case ListFeedStatus.error:
         return _scrollable(
           _failure(
@@ -190,7 +190,7 @@ class _SearchListsBodyState extends State<SearchListsBody> {
           return _scrollable(
             AppEmptyView(
               icon: Icons.list_alt_outlined,
-              title: 'No Lists found for "${widget.query}"',
+              title: 'No lists found for "${widget.query}"',
               subtitle: 'Try another search.',
             ),
           );
@@ -298,7 +298,7 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
         switch (state.status) {
           case SearchCommunitiesStatus.loading:
             return const UserListSkeleton(
-              semanticsLabel: 'Loading Communities',
+              semanticsLabel: 'Loading communities',
             );
           case SearchCommunitiesStatus.error:
             return _scrollable(
@@ -312,7 +312,7 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
               return _scrollable(
                 AppEmptyView(
                   icon: Icons.groups_outlined,
-                  title: 'No Communities found for "${cubit.query}"',
+                  title: 'No communities found for "${cubit.query}"',
                   subtitle: 'Try another search.',
                 ),
               );

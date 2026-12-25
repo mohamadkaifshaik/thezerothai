@@ -38,13 +38,8 @@ _Place _placeOf(ViewerRank viewer) {
     );
   }
   return (
-    title: "You're ${formatOrdinal(viewer.rank)} in $where",
-    line: viewer.nextRank > 0
-        ? '${formatFullCount(viewer.pointsToNext)} '
-              '${viewer.pointsToNext == 1 ? 'point' : 'points'} to '
-              '${formatOrdinal(viewer.nextRank)}. Each check-in at your plan '
-              'is $kPlanCheckInPoints.'
-        : '${formatFullCount(viewer.totalPoints)} points',
+    title: '${formatOrdinal(viewer.rank)} in $where',
+    line: 'Host a plan to climb',
     joined: true,
   );
 }
@@ -81,7 +76,9 @@ Widget _button(
   bool stretch = false,
 }) => viewer.optedIn
     ? AppPillButton(
-        label: 'Host a plan',
+        label: stretch
+            ? 'Host a plan, $kPlanCheckInPoints points'
+            : 'Host a plan',
         compact: true,
         stretch: stretch,
         variant: variant,
@@ -140,28 +137,40 @@ class YourPlaceBar extends StatelessWidget {
         final button = _button(context, state, viewer);
         // At large text the button moves under the text.
         final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Material(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Theme.of(context).colorScheme.surfaceContainerHigh
-                : AppPalette.navy,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: open,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Flex(
-                  direction: stacked ? Axis.vertical : Axis.horizontal,
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 12,
-                  children: [
-                    if (place.joined && !stacked)
-                      AppAvatar(url: self.avatar, name: self.name, radius: 20),
-                    if (stacked) text else Expanded(child: text),
-                    button,
-                  ],
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.appColors.hairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+            child: Material(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.surfaceContainerHigh
+                  : AppPalette.navy,
+              borderRadius: BorderRadius.circular(AppRadius.box),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: open,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Flex(
+                    direction: stacked ? Axis.vertical : Axis.horizontal,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      if (place.joined && !stacked)
+                        AppAvatar(
+                          url: self.avatar,
+                          name: self.name,
+                          radius: 20,
+                        ),
+                      if (stacked) text else Expanded(child: text),
+                      button,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -185,11 +194,8 @@ class YourPlaceCard extends StatelessWidget {
         final viewer = state.data?.viewerRank;
         if (viewer == null) return const SizedBox.shrink();
         final place = _placeOf(viewer);
-        final note = theme.textTheme.bodySmall?.copyWith(
-          fontSize: 13,
-          height: 18 / 13,
-          color: theme.colorScheme.onSurfaceVariant,
-        );
+        final placed = viewer.optedIn && viewer.rank > 0;
+        final note = AppTextStyles.dzMeta(theme);
         return ContextPaneCard(
           title: 'Your place',
           child: Column(
@@ -209,14 +215,21 @@ class YourPlaceCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            place.title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontSize: 16,
-                              height: 21 / 16,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            placed ? formatOrdinal(viewer.rank) : place.title,
+                            style: placed
+                                ? AppTextStyles.dzRowTitle(theme).copyWith(
+                                    fontSize: 20,
+                                    height: 25 / 20,
+                                    fontWeight: FontWeight.w800,
+                                  )
+                                : AppTextStyles.dzRowTitle(theme),
                           ),
-                          Text(place.line, style: note),
+                          Text(
+                            placed
+                                ? '${formatFullCount(viewer.totalPoints)} points'
+                                : place.line,
+                            style: note,
+                          ),
                         ],
                       ),
                     ),

@@ -114,7 +114,7 @@ class AudienceSheet extends StatelessWidget {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      'My Communities',
+                      'My communities',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

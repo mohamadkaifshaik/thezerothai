@@ -15,14 +15,11 @@ import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../timeline/data/timeline_store.dart';
 import '../../../timeline/presentation/bloc/timeline_state.dart';
 
-/// The title of the media strip: the name of the Media tab it opens.
-const kProfileMediaTitle = 'Media';
+/// The title of the media strip.
+const kProfileMediaTitle = 'Photos';
 
-/// The most images the strip shows (two rows of three).
-const kProfileMediaStripMax = 6;
-
-/// Images per row of the strip.
-const _columns = 3;
+/// How many images the strip shows, in one row.
+const kProfileMediaStripMax = 3;
 
 /// Gap between two tiles.
 const _gap = AppSpacing.xs;
@@ -64,7 +61,7 @@ List<ProfileMediaTile> profileMediaTiles(
 }
 
 /// Band B's media strip on a profile: the profile's latest images from its own
-/// Media tab feed, under a "Media" heading, with "See all" to open that tab.
+/// Media tab feed, under a "Photos" heading, with "See all" to open that tab.
 /// Built over the page's Media feed ([state]), so it sends no call of its own.
 ///
 /// Draws nothing when there is nothing to show: no images, a failed or
@@ -155,7 +152,7 @@ class ProfileMediaStripPlaceholder extends StatelessWidget {
   }
 }
 
-/// [count] square tiles, [_columns] to a row, filling the width (reading
+/// Up to [kProfileMediaStripMax] square tiles that share the width (reading
 /// order follows the text direction).
 class _TileGrid extends StatelessWidget {
   const _TileGrid({required this.count, required this.tile});
@@ -169,11 +166,11 @@ class _TileGrid extends StatelessWidget {
       builder: (context, constraints) {
         final side = math.max(
           0.0,
-          (constraints.maxWidth - _gap * (_columns - 1)) / _columns,
+          (constraints.maxWidth - _gap * (kProfileMediaStripMax - 1)) /
+              kProfileMediaStripMax,
         );
-        return Wrap(
+        return Row(
           spacing: _gap,
-          runSpacing: _gap,
           children: [
             for (var i = 0; i < count; i++)
               SizedBox.square(dimension: side, child: tile(i)),

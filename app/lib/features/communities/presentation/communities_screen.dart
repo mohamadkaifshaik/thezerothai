@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
@@ -18,7 +19,6 @@ import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../search/data/search_repository.dart';
 import '../../search/domain/search_feature_flags.dart';
@@ -48,12 +48,12 @@ const kNoCommunitiesJoined =
     'Join a community below, and what is new in it shows here.';
 
 /// The search matched nothing in lists that are whole.
-const kNoCommunitiesMatch = 'No Communities match.';
+const kNoCommunitiesMatch = 'No communities match.';
 
 /// The search matched nothing in a list that may be cut short (50 rows, or a
 /// next page), with no server search to ask: it never claims that nothing
 /// exists.
-const kNoLoadedCommunitiesMatch = 'No matches among the Communities shown.';
+const kNoLoadedCommunitiesMatch = 'No matches among the communities shown.';
 
 /// The "next page" pill.
 const kShowMoreCommunities = 'Show more';
@@ -64,8 +64,8 @@ const kCommunitySearchDebounce = Duration(milliseconds: 300);
 
 /// The polite count line over the matches.
 String communitiesMatchLine(int n, String query) => n == 1
-    ? '1 Community matches "${query.trim()}"'
-    : '$n Communities match "${query.trim()}"';
+    ? '1 community matches "${query.trim()}"'
+    : '$n communities match "${query.trim()}"';
 
 /// `/communities`: the viewer's own with what is new in each, then communities
 /// to join, of every topic or of one.
@@ -248,12 +248,13 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
               children: [
                 AppBackHeader(
                   title: 'Communities',
+                  line: false,
                   onBack: _back,
                   showBack: phone,
                   actions: [
                     _searchOpen
-                        ? AppIconButton(
-                            icon: Icons.close,
+                        ? AppIconButton.dz(
+                            icon: DzIcons.close,
                             tooltip: 'Close search',
                             onPressed: _toggleSearch,
                           )
@@ -271,7 +272,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                             ? AppPillButton(
                                 label: 'Create',
                                 semanticsLabel: 'Create a community',
-                                icon: Icons.add,
+                                dzIcon: DzIcons.plus,
                                 compact: true,
                                 onPressed: _create,
                               )
@@ -310,24 +311,19 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                           ..._found(state)
                         else ...[
                           const SliverToBoxAdapter(
-                            child: _Heading(kMyCommunitiesTitle),
+                            child: _Heading(kMyCommunitiesTitle, bottom: 10),
                           ),
                           SliverToBoxAdapter(child: _mine(state)),
                           SliverToBoxAdapter(
-                            child: _Heading(
-                              kFindCommunitiesTitle,
-                              trailing: _SortMenu(
-                                sort: state.sort,
-                                onChanged: (sort) =>
-                                    unawaited(_cubit.setSort(sort)),
-                              ),
-                            ),
+                            child: _Heading(kFindCommunitiesTitle, top: 20),
                           ),
                           SliverToBoxAdapter(
                             child: _Topics(
                               chosen: state.category,
                               onChosen: (topic) =>
                                   unawaited(_cubit.setCategory(topic)),
+                              sort: state.sort,
+                              onSort: (sort) => unawaited(_cubit.setSort(sort)),
                             ),
                           ),
                           ..._directory(state),
@@ -353,7 +349,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   Widget _mine(CommunitiesState state) => switch (state.mineStatus) {
     CommunitiesLoad.loading => const UserListSkeleton(
       rows: 2,
-      semanticsLabel: 'Loading your Communities',
+      semanticsLabel: 'Loading your communities',
     ),
     CommunitiesLoad.error => _SectionError(
       error: state.mineError,
@@ -376,7 +372,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
           box(
             const UserListSkeleton(
               rows: 3,
-              semanticsLabel: 'Loading Communities to explore',
+              semanticsLabel: 'Loading communities to explore',
             ),
           ),
         ];
@@ -390,8 +386,8 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
             box(
               _SectionNote(
                 state.category == CommunityTopic.forYou
-                    ? 'No Communities to explore yet.'
-                    : 'No ${state.category.label} Communities yet.',
+                    ? 'No communities to explore yet.'
+                    : 'No ${state.category.label} communities yet.',
               ),
             ),
           ];
@@ -456,7 +452,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
           box(
             const UserListSkeleton(
               rows: 1,
-              semanticsLabel: 'Searching all Communities',
+              semanticsLabel: 'Searching all communities',
             ),
           ),
         ],
@@ -521,74 +517,61 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.title, {this.trailing});
+  const _Heading(this.title, {this.top = 4, this.bottom = 0});
 
   final String title;
-  final Widget? trailing;
+  final double top;
+  final double bottom;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(
-      start: AppSpacing.md,
-      end: AppSpacing.xs,
-      top: AppSpacing.sm,
-    ),
+    padding: EdgeInsets.fromLTRB(AppSpacing.md, top, AppSpacing.md, bottom),
     child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-            ),
+      constraints: const BoxConstraints(minHeight: 32),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: AppTextStyles.dzHeadingS(Theme.of(context)),
           ),
-          ?trailing,
-        ],
+        ),
       ),
     ),
   );
 }
 
-/// The order of "Find your people": most members first, or the newest first.
-class _SortMenu extends StatelessWidget {
-  const _SortMenu({required this.sort, required this.onChanged});
+/// "For you" and the topics, one of them chosen, in a row that scrolls; the
+/// order of the communities is at its end.
+class _Topics extends StatelessWidget {
+  const _Topics({
+    required this.chosen,
+    required this.onChosen,
+    required this.sort,
+    required this.onSort,
+  });
 
+  final CommunityTopic chosen;
+  final ValueChanged<CommunityTopic> onChosen;
   final CommunitiesSort sort;
-  final ValueChanged<CommunitiesSort> onChanged;
+  final ValueChanged<CommunitiesSort> onSort;
 
   static String _label(CommunitiesSort sort) => switch (sort) {
     CommunitiesSort.top => 'Most members first',
     CommunitiesSort.newest => 'Newest first',
   };
 
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<CommunitiesSort>(
-    tooltip: 'Sort Communities',
-    icon: const Icon(Icons.swap_vert),
-    onSelected: onChanged,
-    itemBuilder: (_) => [
-      for (final s in CommunitiesSort.values)
-        PopupMenuItem(
-          value: s,
-          child: AppMenuItemRow(
-            icon: s == CommunitiesSort.top
-                ? Icons.groups_outlined
-                : Icons.new_releases_outlined,
-            label: _label(s),
-            selected: s == sort,
-          ),
-        ),
-    ],
-  );
-}
-
-/// "For you" and the topics, one of them chosen, in a row that scrolls.
-class _Topics extends StatelessWidget {
-  const _Topics({required this.chosen, required this.onChosen});
-
-  final CommunityTopic chosen;
-  final ValueChanged<CommunityTopic> onChosen;
+  Future<void> _chooseSort(BuildContext anchor) async {
+    final picked = await chooseAnswer(
+      anchor,
+      label: 'Sort communities',
+      values: CommunitiesSort.values,
+      selected: sort,
+      text: _label,
+    );
+    if (picked != null) onSort(picked);
+  }
 
   @override
   Widget build(BuildContext context) => AppFilterPillRow(
@@ -600,6 +583,14 @@ class _Topics extends StatelessWidget {
           selected: topic == chosen,
           onPressed: () => onChosen(topic),
         ),
+      Builder(
+        builder: (anchor) => AppFilterPill(
+          label: _label(sort),
+          selected: false,
+          opens: true,
+          onPressed: () => unawaited(_chooseSort(anchor)),
+        ),
+      ),
     ],
   );
 }
@@ -618,7 +609,7 @@ class _ShowMore extends StatelessWidget {
         label: kShowMoreCommunities,
         variant: AppButtonVariant.outline,
         busy: busy,
-        busySemanticsLabel: 'Loading more Communities',
+        busySemanticsLabel: 'Loading more communities',
         onPressed: onPressed,
       ),
     ),

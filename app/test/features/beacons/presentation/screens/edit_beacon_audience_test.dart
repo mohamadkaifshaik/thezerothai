@@ -82,7 +82,7 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('a community plan offers Community and the wider Public', (
+  testWidgets('a community plan offers community and the wider Public', (
     tester,
   ) async {
     seed(communityId: community);

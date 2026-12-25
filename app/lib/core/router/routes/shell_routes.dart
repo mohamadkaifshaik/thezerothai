@@ -369,7 +369,10 @@ RouteBase shellRoute({
         GoRoute(
           path: '/profile/:handle',
           builder: (context, state) => AuthGate(
-            child: ProfileScreen(handle: state.pathParameters['handle']!),
+            child: ProfileScreen(
+              handle: state.pathParameters['handle']!,
+              tab: state.uri.queryParameters['tab'],
+            ),
           ),
         ),
         GoRoute(

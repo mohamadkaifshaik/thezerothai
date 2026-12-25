@@ -1,5 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/session/user_ids.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/layout/app_section_header.dart';
@@ -8,7 +12,7 @@ import '../bloc/community_detail_state.dart';
 
 /// The muted line of a community with no rules (the About tab and the create
 /// preview).
-const kCommunityNoRulesText = "This Community hasn't set any rules yet.";
+const kCommunityNoRulesText = "This community hasn't set any rules yet.";
 
 /// The owner, then the moderators who are not the owner: the people the
 /// About tab and the header's avatars show.
@@ -62,11 +66,44 @@ List<Widget> communityAboutSlivers(
         itemBuilder: (context, i) => UserListRow(
           key: ValueKey('mod-${people[i].user.userId}'),
           item: people[i],
+          showDivider: false,
+          trailing: CommunityStaffBadge(
+            userId: people[i].user.userId,
+            owner: people[i].user.userId == state.owner?.user.userId,
+          ),
         ),
       ),
     ],
     const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
   ];
+}
+
+/// What someone who runs the community is: its owner, the viewer, else a
+/// moderator.
+class CommunityStaffBadge extends StatelessWidget {
+  const CommunityStaffBadge({
+    super.key,
+    required this.userId,
+    required this.owner,
+  });
+
+  final String userId;
+  final bool owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final you = context.select(
+      (OnboardingBloc bloc) => bloc.state.myUserId == userId,
+    );
+    return AppTintBadge(
+      label: owner
+          ? 'Owner'
+          : you
+          ? 'You'
+          : 'Moderator',
+      tone: owner ? AppTintTone.accent : AppTintTone.neutral,
+    );
+  }
 }
 
 /// [kCommunityNoRulesText], muted, padded like a rule.

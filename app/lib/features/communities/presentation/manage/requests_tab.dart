@@ -136,10 +136,14 @@ class _RequestsTabState extends State<RequestsTab> {
           PersonRow(
             name: name,
             avatarUrl: user.avatarUrl,
-            detail: [
-              '@${user.handle}',
-              if (at != null) 'asked ${formatRelativeTime(at, now)}',
-            ].join(', '),
+            avatarSize: 48,
+            detail: '@${user.handle}',
+            trailing: at == null
+                ? null
+                : Text(
+                    formatRelativeTime(at, now),
+                    style: AppTextStyles.dzMeta(Theme.of(context)),
+                  ),
             below: [
               if (line != null)
                 Text(line, style: PersonRow.detailStyle(Theme.of(context))),

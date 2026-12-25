@@ -429,7 +429,7 @@ void main() {
         });
       }
 
-      testWidgets('with communities on, Communities is a switch', (
+      testWidgets('with communities on, communities is a switch', (
         tester,
       ) async {
         echo();

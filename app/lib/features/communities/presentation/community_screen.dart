@@ -382,14 +382,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   Future<void> _leave() async {
-    final name = _detail.state.community?.name ?? 'this Community';
+    final name = _detail.state.community?.name ?? 'this community';
     final withdraw = _detail.state.community?.role == CommunityRole.requested;
     final confirmed = await showAppAlertConfirm(
       context,
       title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
       message: withdraw
           ? 'You can ask again later.'
-          : 'Its posts will stop showing up in your Communities.',
+          : 'Its posts will stop showing up in your communities.',
       confirmLabel: withdraw ? 'Withdraw' : 'Leave',
       destructive: true,
     );
@@ -409,7 +409,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       context,
       targetType: ReportTargetType.REPORT_TARGET_TYPE_COMMUNITY,
       targetId: widget.communityId,
-      subject: _detail.state.community?.name ?? 'this Community',
+      subject: _detail.state.community?.name ?? 'this community',
       notFoundMessage: kReportCommunityNotFound,
     );
     thankForReport(messenger, outcome);
@@ -452,7 +452,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         url: links.communityUrl(widget.communityId),
         nativeShare: links.nativeShare,
         anchor: targetRectOf(button),
-        title: 'Share Community',
+        title: 'Share community',
       ),
     );
   }
@@ -549,7 +549,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   postsEnabled: postsEnabled,
                   isPrivate: isPrivate,
                 ),
-                name: state.community?.name ?? 'this Community',
+                name: state.community?.name ?? 'this community',
               ),
               builder: (context, fab) => ShellFab(
                 action: _section == _Section.plans
@@ -660,7 +660,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                     value: 'report',
                                     child: AppMenuItemRow(
                                       icon: Icons.flag_outlined,
-                                      label: 'Report Community',
+                                      label: 'Report community',
                                     ),
                                   ),
                                 ],
@@ -681,14 +681,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   community != null &&
                                       ShareLinksScope.maybeOf(context) != null
                                   ? _share
-                                  : null,
-                              onCompose:
-                                  _canCompose(
-                                    state,
-                                    postsEnabled: postsEnabled,
-                                    isPrivate: isPrivate,
-                                  )
-                                  ? _composeHere
                                   : null,
                               onEdit: canEdit ? _edit : null,
                               onManage: canModerate
@@ -841,7 +833,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             emptySubtitle: empty.subtitle,
                             emptyAction: switch (empty.action) {
                               CommunityEmptyAction.join => AppPillButton(
-                                label: 'Join Community',
+                                label: 'Join community',
                                 compact: true,
                                 onPressed: state.joinBusy ? null : _join,
                               ),

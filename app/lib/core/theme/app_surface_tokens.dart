@@ -242,7 +242,8 @@ abstract final class AppListsLayout {
   // Rows.
   static const double tileSize = 56;
   static const double tileRadius = 16;
-  static const double rowPaddingV = 10;
+  static const double rowPaddingV = 12;
+  static const double rowGap = 14;
 
   // A tab in "Tabs on your Home".
   static const double tabTileSize = 36;
@@ -291,10 +292,11 @@ abstract final class AppMessagesLayout {
 abstract final class AppCommunitiesLayout {
   // A community as a row.
   static const double rowTile = 52;
+  static const double rowGap = 14;
   static const double rowPaddingV = 10;
 
   // One of the viewer's own as a card.
-  static const double cardWidth = 156;
+  static const double cardWidth = 148;
   static const double cardPicture = 76;
 }
 

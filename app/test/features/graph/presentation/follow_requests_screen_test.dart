@@ -408,7 +408,7 @@ void main() {
       await open(tester, env: reference);
 
       expect(find.text(notice), findsOneWidget);
-      expect(find.text('2 pending'), findsOneWidget);
+      expect(find.text('2 waiting'), findsOneWidget);
       expect(find.text('@user1'), findsOneWidget);
       expect(find.text('Profile context'), findsOneWidget);
       expect(find.text('@user2'), findsOneWidget);
@@ -528,9 +528,9 @@ void main() {
       final semantics = tester.ensureSemantics();
       await open(tester, env: wide);
 
-      expect(find.text('3 pending'), findsOneWidget);
+      expect(find.text('3 waiting'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('3 pending')).dy,
+        tester.getTopLeft(find.text('3 waiting')).dy,
         greaterThan(tester.getTopLeft(find.text('Follow requests')).dy),
       );
       semantics.dispose();
@@ -567,7 +567,7 @@ void main() {
           );
 
           expectNoOverflow(tester);
-          expect(find.text('1000 or more pending'), findsOneWidget);
+          expect(find.text('1000 or more waiting'), findsOneWidget);
           for (final label in ['Accept', 'Decline']) {
             final pill = answer(label);
             expectMinTarget(tester, pill);

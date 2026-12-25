@@ -634,7 +634,7 @@ class _PostMenuState extends State<_PostMenu> {
           'Remove this ${control.repliesOnly ? 'reply' : 'post'} from '
           '${control.communityName}?',
       message: control.repliesOnly
-          ? "It leaves this Community's conversation for everyone but "
+          ? "It leaves this community's conversation for everyone but "
                 'its author. The reply stays on their profile. You can '
                 'restore it from the moderation log.'
           : 'It leaves the community feed for everyone. The post stays '
@@ -736,7 +736,7 @@ class _PostMenuState extends State<_PostMenu> {
       }
       if (error is CommunityForbiddenException &&
           error.reason == CommunityForbiddenReason.notOwner) {
-        return "Only the Community owner can remove a reply by the owner or "
+        return "Only the community owner can remove a reply by the owner or "
             'another moderator.';
       }
     }

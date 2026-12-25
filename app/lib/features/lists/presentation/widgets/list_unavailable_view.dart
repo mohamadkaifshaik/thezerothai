@@ -20,8 +20,8 @@ class ListUnavailableView extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppEmptyView(
       icon: Icons.list_alt_outlined,
-      title: 'This List is unavailable',
-      subtitle: "You can't view this List right now.",
+      title: 'This list is unavailable',
+      subtitle: "You can't view this list right now.",
       action: onUnpin == null
           ? null
           : ConstrainedBox(

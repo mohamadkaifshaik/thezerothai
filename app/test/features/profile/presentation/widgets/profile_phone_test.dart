@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_media_grid.dart';
@@ -37,9 +38,9 @@ void main() {
       expect(bar.selectedIndex, 0);
       expect(
         [for (final t in bar.tabs) t.label],
-        ['Posts', 'Reposts', 'Media', 'Articles'],
+        ['Posts', 'Media', 'Articles'],
       );
-      // All four tabs share the row (no scroller).
+      // All three tabs share the row (no scroller).
       expect(
         find.descendant(
           of: find.byType(AppTabBar),
@@ -66,7 +67,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).selectedIndex, 2);
+      expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).selectedIndex, 1);
 
       expect(find.byType(ProfileMediaGridSliver), findsOneWidget);
       final tiles = find.byType(ProfileMediaThumb);
@@ -114,7 +115,7 @@ void main() {
       expect(find.widgetWithText(FollowPill, 'Follow'), findsOneWidget);
     });
 
-    testWidgets('large text: the scrolling bar takes over, no label is cut', (
+    testWidgets('large text: no label is cut', (
       tester,
     ) async {
       final rig = ProfileTabletRig();
@@ -126,14 +127,15 @@ void main() {
       );
       await tester.drag(find.byType(NestedScrollView), const Offset(0, -2000));
       await tester.pumpAndSettle();
-      // The labels no longer fit their equal share: the bar scrolls instead.
-      expect(
-        find.descendant(
-          of: find.byType(AppTabBar),
-          matching: find.byType(SingleChildScrollView),
-        ),
-        findsOneWidget,
-      );
+      for (final label in ['Posts', 'Media', 'Articles']) {
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(AppTabBar),
+            matching: find.text(label),
+          ),
+        );
+        expect(text.didExceedMaxLines, isFalse, reason: label);
+      }
       expect(tester.takeException(), isNull);
     });
   });

@@ -157,7 +157,7 @@ class PinnedCommunitySummary extends StatelessWidget {
       final confirmed = await showAppAlertConfirm(
         context,
         title: 'Leave $name?',
-        message: 'Its posts will stop showing up in your Communities.',
+        message: 'Its posts will stop showing up in your communities.',
         confirmLabel: 'Leave',
       );
       if (!confirmed || !context.mounted) return;

@@ -299,6 +299,10 @@ class AppRouter {
   static const premiumPath = '/premium';
   static String profilePath(String handle) => '/profile/$handle';
 
+  /// The profile of [handle], on their reposts.
+  static String profileRepostsPath(String handle) =>
+      '${profilePath(handle)}?tab=reposts';
+
   /// The composer opened on the saved draft [draftId]:
   /// `/compose?draft=<id>`.
   static String composeDraftPath(String draftId) =>

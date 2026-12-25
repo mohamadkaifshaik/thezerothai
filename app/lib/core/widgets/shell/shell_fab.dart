@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/dz_icon_data.dart';
 import '../../router/page_location.dart';
-import '../../theme/app_theme.dart';
 
 /// The phone shell's floating button for one page: Home's New post, My
 /// plans' New plan, Messages' New message, Lists' New List, Communities' New
@@ -93,12 +92,6 @@ class ShellFabScope extends InheritedNotifier<ShellFabRegistry> {
   static ShellFabRegistry? watch(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ShellFabScope>()?.notifier;
 }
-
-/// Whether the shell's floating button carries the page's main action here
-/// (a phone inside the shell), so the page leaves its own header button out.
-bool shellFabCovers(BuildContext context) =>
-    MediaQuery.sizeOf(context).width < AppBreakpoints.mobile &&
-    ShellFabScope.maybeOf(context) != null;
 
 /// Owns the shell's [ShellFabRegistry] for as long as the shell lives.
 class ShellFabHost extends StatefulWidget {

@@ -182,7 +182,7 @@ void main() {
     stubMembers([]);
     await open(tester);
 
-    expect(find.text('No one is on this List yet'), findsOneWidget);
+    expect(find.text('No one is on this list yet'), findsOneWidget);
   });
 
   void stubRemove() => when(
@@ -196,7 +196,7 @@ void main() {
   Future<void> remove(WidgetTester tester, String handle) async {
     await tester.tap(find.byTooltip('Options for @$handle'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove from this List'));
+    await tester.tap(find.text('Remove from this list'));
     await tester.pumpAndSettle();
   }
 
@@ -226,7 +226,7 @@ void main() {
       ),
     ).called(1);
     expect(find.text('Member 1'), findsNothing);
-    expect(find.text('Removed @member1 from this List.'), findsOneWidget);
+    expect(find.text('Removed @member1 from this list.'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -258,7 +258,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Member 1'), findsNothing);
-    expect(find.textContaining('This List is full'), findsOneWidget);
+    expect(find.textContaining('This list is full'), findsOneWidget);
   });
 
   testWidgets('a failed Remove puts the row back with the reason', (
@@ -303,7 +303,7 @@ void main() {
 
     await tester.enterText(find.byType(EditableText), 'nobody');
     await tester.pumpAndSettle();
-    expect(find.text('No one on this List matches'), findsOneWidget);
+    expect(find.text('No one on this list matches'), findsOneWidget);
   });
 
   testWidgets('Add people: the people followed, a search among them, and who '
@@ -333,7 +333,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Add people'));
     await tester.pumpAndSettle();
-    expect(find.text('On this List'), findsOneWidget);
+    expect(find.text('On this list'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
 
     await tester.enterText(find.byType(EditableText).last, 'four');
@@ -341,7 +341,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
-    expect(find.text('On this List'), findsOneWidget);
+    expect(find.text('On this list'), findsOneWidget);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(top(tester, 'Member 4'), lessThan(top(tester, 'Member 1')));
@@ -358,7 +358,7 @@ void main() {
     ).thenThrow(const NotFoundException('gone'));
     await open(tester);
 
-    expect(find.text('This List is unavailable'), findsOneWidget);
+    expect(find.text('This list is unavailable'), findsOneWidget);
   });
 
   testWidgets('UNIMPLEMENTED (FEATURE_DISABLED): the not-available state', (

@@ -266,7 +266,7 @@ void main() {
         await openDrawer(tester);
         expect(find.text('7'), findsOneWidget);
         expect(
-          find.bySemanticsLabel('Follow requests, 7 pending'),
+          find.bySemanticsLabel('Follow requests, 7 waiting'),
           findsOneWidget,
         );
         final y = [
@@ -300,7 +300,7 @@ void main() {
         await openDrawer(tester);
         expect(find.text('1000+'), findsOneWidget);
         expect(
-          find.bySemanticsLabel('Follow requests, 1000 or more pending'),
+          find.bySemanticsLabel('Follow requests, 1000 or more waiting'),
           findsOneWidget,
         );
         expect(followRequestBadgeText(999), '999');

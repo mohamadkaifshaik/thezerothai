@@ -26,6 +26,7 @@ class Podium extends StatelessWidget {
         entry: entries[i],
         tied: isTiedIn(entries, entries[i]),
         first: i == 0,
+        phone: phone,
         face: face,
         height: height,
         onTap: () => onTap(entries[i]),
@@ -40,7 +41,9 @@ class Podium extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: phone
+            ? const EdgeInsets.fromLTRB(16, 14, 16, 0)
+            : const EdgeInsets.fromLTRB(20, 18, 20, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: phone ? 8 : 12,
@@ -60,6 +63,7 @@ class _Step extends StatelessWidget {
     required this.entry,
     required this.tied,
     required this.first,
+    required this.phone,
     required this.face,
     required this.height,
     required this.onTap,
@@ -68,6 +72,7 @@ class _Step extends StatelessWidget {
   final LeaderboardEntry entry;
   final bool tied;
   final bool first;
+  final bool phone;
   final double face;
   final double height;
   final VoidCallback onTap;
@@ -98,8 +103,8 @@ class _Step extends StatelessWidget {
               entry.displayName,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
-                fontSize: 14,
-                height: 18 / 14,
+                fontSize: phone ? 14 : 15,
+                height: phone ? 20 / 14 : 20 / 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -130,8 +135,8 @@ class _Step extends StatelessWidget {
                 '${entry.rank}',
                 style: TextStyle(
                   fontFamily: AppFonts.heading,
-                  fontSize: 24,
-                  height: 1.2,
+                  fontSize: phone ? 24 : 28,
+                  height: phone ? 32 / 24 : 32 / 28,
                   fontWeight: FontWeight.w800,
                   color: first ? AppPalette.navy : context.appColors.accentText,
                 ),

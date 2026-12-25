@@ -68,7 +68,7 @@ void main() {
     final size = Size(width, 900);
 
     group('at ${width.toInt()}dp', () {
-      testWidgets('location: the counter counts code points and 31 is over', (
+      testWidgets('location: the counter comes near the end, in code points, and 31 is over', (
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
@@ -80,7 +80,11 @@ void main() {
           'Location',
           String.fromCharCodes([0x1F600, 0x1F600]),
         );
-        expect(label(tester, 'Location'), contains('Characters remaining: 28'));
+        expect(label(tester, 'Location'), isNot(contains('remaining')));
+        await type(tester, 'Location', String.fromCharCodes([
+          for (var i = 0; i < 26; i++) 0x1F600,
+        ]));
+        expect(label(tester, 'Location'), contains('Characters remaining: 4'));
 
         await type(tester, 'Location', 'a' * 31);
         expect(find.text('At most 30 characters.'), findsOneWidget);
@@ -100,7 +104,11 @@ void main() {
       Future<void> typeWebsite(WidgetTester tester, String value) async {
         final add = find.byKey(const ValueKey('edit-links-add'));
         await reveal(tester, add);
-        final there = find.widgetWithText(SettingsRow, 'Website');
+        // A link reads as its address.
+        final there = find.ancestor(
+          of: find.textContaining('.co'),
+          matching: find.byType(SettingsRow),
+        );
         if (there.evaluate().isNotEmpty) {
           await tester.tap(there);
         } else {

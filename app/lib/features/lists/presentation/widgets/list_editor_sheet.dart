@@ -109,7 +109,7 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
   Future<void> _confirmDelete() async {
     final yes = await showAppAlertConfirm(
       context,
-      title: 'Delete this List?',
+      title: 'Delete this list?',
       message:
           'Its members are removed and it leaves your Home timelines. '
           "This can't be undone.",
@@ -135,7 +135,7 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             AppBackHeader(
-              title: editing ? 'Edit List' : 'Create a List',
+              title: editing ? 'Edit list' : 'Create a list',
               close: true,
               onBack: busy ? null : () => Navigator.of(context).pop(),
               actions: [
@@ -211,10 +211,10 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                       icon: Icons.lock_outline,
                       title: 'Private',
                       subtitle: goingPrivate
-                          ? 'Only you will see this List. Its followers are removed and won\'t come back if you make it public again.'
+                          ? 'Only you will see this list. Its followers are removed and won\'t come back if you make it public again.'
                           : _private
-                          ? 'Only you can see this List.'
-                          : 'Anyone can see this List and who is in it.',
+                          ? 'Only you can see this list.'
+                          : 'Anyone can see this list and who is in it.',
                       toggled: _private,
                       onTap: busy
                           ? null
@@ -235,7 +235,7 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                     if (editing) ...[
                       const SizedBox(height: AppSpacing.lg),
                       AppPillButton(
-                        label: 'Delete List',
+                        label: 'Delete list',
                         variant: AppButtonVariant.dangerText,
                         stretch: true,
                         onPressed: busy ? null : _confirmDelete,

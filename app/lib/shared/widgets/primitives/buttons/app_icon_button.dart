@@ -25,7 +25,8 @@ class AppIconButton extends StatelessWidget {
     this.busy = false,
   }) : dzIcon = null,
        outlined = false,
-       glyphSize = overMedia ? AppIconSize.lg : iconSize;
+       glyphSize = overMedia ? AppIconSize.lg : iconSize,
+       dimension = overMedia ? AppSpacing.minTapTarget : size;
 
   const AppIconButton.dz({
     super.key,
@@ -36,6 +37,7 @@ class AppIconButton extends StatelessWidget {
     this.outlined = false,
     this.color,
     this.glyphSize = iconSize,
+    this.dimension = size,
   }) : dzIcon = icon,
        icon = null,
        overMedia = false,
@@ -51,6 +53,9 @@ class AppIconButton extends StatelessWidget {
   final bool outlined;
   final bool overMedia;
   final double glyphSize;
+
+  /// Its side; the taps have 48 whatever it is.
+  final double dimension;
 
   /// The glyph's colour when it is not the theme's (red for Delete, white on
   /// a photo).
@@ -69,7 +74,7 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final box = Size.square(overMedia ? AppSpacing.minTapTarget : size);
+    final box = Size.square(dimension);
     return AppTapArea(
       child: IconButton(
         icon: busy

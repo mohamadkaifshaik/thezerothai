@@ -198,7 +198,7 @@ void main() {
         expect(
           tester.getTopLeft(headerName()).dy -
               tester.getRect(find.byType(AppAvatar)).bottom,
-          closeTo(AppSpacing.sm, 0.5),
+          closeTo(10, 0.5),
         );
       });
     }

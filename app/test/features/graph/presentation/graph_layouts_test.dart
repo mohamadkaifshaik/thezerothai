@@ -174,7 +174,7 @@ void main() {
         tester,
       ) async {
         await _open(tester, _pages['follow-requests']!, size);
-        expect(find.text('3 pending'), findsOneWidget);
+        expect(find.text('3 waiting'), findsOneWidget);
         expect(find.text('Accept'), findsNWidgets(3));
         expect(_answer('Accept'), findsNWidgets(3));
         expect(_answer('Decline'), findsNWidgets(3));

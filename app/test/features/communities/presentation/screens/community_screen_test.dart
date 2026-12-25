@@ -208,7 +208,7 @@ void main() {
     verify(() => timeline.refresh(feed)).called(1);
   });
 
-  testWidgets('the owner sees the Owner badge and Edit in place of Joined', (
+  testWidgets('the owner sees Edit in place of Joined', (
     tester,
   ) async {
     when(() => communities.getCommunity('77')).thenAnswer(
@@ -217,7 +217,6 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester);
 
-    expect(find.text('Owner'), findsOneWidget);
     // The owner cannot leave: Edit stands in the place of Joined.
     expect(find.text('Edit community'), findsOneWidget);
     expect(find.text('Joined'), findsNothing);
@@ -294,11 +293,11 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester);
 
-    expect(find.text("You can't join this Community"), findsOneWidget);
+    expect(find.text("You can't join this community"), findsOneWidget);
     expect(find.text('Join'), findsNothing);
     expect(find.text('Pin to Home'), findsNothing);
     expect(
-      find.bySemanticsLabel("You can't join this Community"),
+      find.bySemanticsLabel("You can't join this community"),
       findsOneWidget,
     );
     semantics.dispose();
@@ -311,7 +310,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => tabs.pin(HomeTabKind.community, '77', title: 'Chess club'))
         .called(1);
-    expect(find.text('Unpin from Home'), findsOneWidget);
+    expect(find.textContaining('Pinned'), findsOneWidget);
   });
 
   testWidgets('at the pin cap, Pin is disabled with the reason', (

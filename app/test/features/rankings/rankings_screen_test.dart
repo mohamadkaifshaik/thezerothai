@@ -111,34 +111,20 @@ void main() {
   });
 
   group('your place', () {
-    testWidgets('says how many points the next place takes', (tester) async {
+    testWidgets('is one line and what to do about it', (tester) async {
       repo.viewer = const ViewerRank(
         optedIn: true,
         rank: 18,
         totalPoints: 860,
-        pointsToNext: 40,
-        nextRank: 17,
         geoCode: 'in.hyd',
         regionLabel: 'Hyderabad',
       );
       final router = await open(tester);
-      expect(find.text("You're 18th in Hyderabad"), findsOneWidget);
-      expect(find.textContaining('40 points to 17th.'), findsOneWidget);
+      expect(find.text('18th in Hyderabad'), findsOneWidget);
+      expect(find.text('Host a plan to climb'), findsOneWidget);
       await tester.tap(find.text('Host a plan'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/plans/new');
-    });
-
-    testWidgets('at the top there is no next place', (tester) async {
-      repo.viewer = const ViewerRank(
-        optedIn: true,
-        rank: 1,
-        totalPoints: 1460,
-        regionLabel: 'Hyderabad',
-      );
-      await open(tester);
-      expect(find.text("You're 1st in Hyderabad"), findsOneWidget);
-      expect(find.text('1,460 points'), findsOneWidget);
     });
 
     testWidgets('without a city it asks, says what becomes public and then '
