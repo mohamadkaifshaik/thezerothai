@@ -495,9 +495,6 @@ void main() {
       expect(s(AppShadows.card).blurRadius, 25);
       expect(s(AppShadows.card).color.a, closeTo(0.18, 0.005));
       expect(s(AppShadows.brand).color.a, closeTo(0.22, 0.005));
-      expect(s(AppShadows.primaryGlow).offset, const Offset(0, 10));
-      expect(s(AppShadows.primaryGlow).blurRadius, 26);
-      expect(s(AppShadows.primaryGlow).color.a, closeTo(0.35, 0.005));
       // The Dz artboards' bar shadow: 0 10 24 at 28 % (was 0 14 30 at 35 %).
       expect(s(AppShadows.navBar).offset, const Offset(0, 10));
       expect(s(AppShadows.navBar).blurRadius, 24);

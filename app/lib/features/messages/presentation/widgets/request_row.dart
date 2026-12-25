@@ -67,7 +67,7 @@ class _RequestRowState extends State<RequestRow> {
                   AppMessagesLayout.avatar +
                   AppMessagesLayout.rowGap,
               end: AppMessagesLayout.gutter,
-              bottom: AppSpacing.sm,
+              bottom: AppSpacing.smd,
             ),
             child: Wrap(
               spacing: AppSpacing.sm,

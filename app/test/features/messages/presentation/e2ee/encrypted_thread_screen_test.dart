@@ -10,7 +10,6 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status_banner.dart';
-import 'package:dzeroth/features/messages/presentation/e2ee/widgets/conversation_encryption_note.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/conversation_state_notice.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart'
     show kMessagingReadOnlyText;
@@ -166,9 +165,9 @@ void main() {
     );
     expect(find.text('first secret'), findsOneWidget);
     expect(find.text('second secret'), findsOneWidget);
-    expect(find.text(kEncryptedNoteText), findsOneWidget);
+    expect(find.text('End-to-end encrypted'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text(kEncryptedNoteText)).dy,
+      tester.getTopLeft(find.text('End-to-end encrypted')).dy,
       lessThan(tester.getTopLeft(find.text('first secret')).dy),
     );
     expect(find.text(kMessagesNotEncryptedText), findsNothing);
@@ -315,12 +314,7 @@ void main() {
 
     bool canSend() =>
         tester
-            .widget<IconButton>(
-              find.descendant(
-                of: find.byType(MessageInputBar),
-                matching: find.widgetWithIcon(IconButton, Icons.arrow_forward),
-              ),
-            )
+            .widget<IconButton>(find.byKey(MessageInputBar.sendKey))
             .onPressed !=
         null;
 
@@ -462,41 +456,11 @@ void main() {
     expect(find.text(olderText), findsOneWidget);
   });
 
-  testWidgets('the note is the encrypted one and How this works is a link '
-      'only when there is something to open', (tester) async {
-    await open(tester, entries: [entry('e1', 'hi')]);
-    // Until the explanation panel exists the thread passes no handler.
-    expect(find.text(kEncryptionHowItWorksLabel), findsNothing);
-
-    var opened = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ConversationEncryptionNote(
-            encrypted: true,
-            onLearnMore: () => opened++,
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text(kEncryptionHowItWorksLabel));
-    expect(opened, 1);
-    expect(find.text(kEncryptedNoteText), findsOneWidget);
-
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: ConversationEncryptionNote(encrypted: false)),
-      ),
-    );
-    expect(find.byType(NotEncryptedNote), findsOneWidget);
-    expect(find.text(kEncryptedNoteText), findsNothing);
-  });
-
   testWidgets('an empty ready thread for an MLS header shows the empty state '
       'with the encrypted note', (tester) async {
     await open(tester);
     expect(find.text('No messages yet'), findsOneWidget);
-    expect(find.text(kEncryptedNoteText), findsOneWidget);
+    expect(find.text('End-to-end encrypted'), findsOneWidget);
     expect(find.byKey(MessageComposer.fieldKey), findsOneWidget);
   });
 
@@ -528,10 +492,8 @@ void main() {
     expect(find.text(kNotEncryptedAboveText), findsOneWidget);
     expect(find.text('newer plain'), findsNothing);
     final separator = tester.getTopLeft(find.text(kNotEncryptedAboveText)).dy;
-    final note = tester.getTopLeft(find.text(kEncryptedNoteText)).dy;
     expect(tester.getTopLeft(find.text('m2')).dy, lessThan(separator));
-    expect(separator, lessThan(note));
-    expect(note, lessThan(tester.getTopLeft(find.text('secret')).dy));
+    expect(separator, lessThan(tester.getTopLeft(find.text('secret')).dy));
   });
 
   testWidgets('no plaintext row is drawn while older encrypted rows exist or '
@@ -546,7 +508,6 @@ void main() {
     );
     expect(find.text('m2'), findsNothing);
     expect(find.text(kNotEncryptedAboveText), findsNothing);
-    expect(find.text(kEncryptedNoteText), findsNothing);
   });
 
   testWidgets('no plaintext row is drawn before any first page arrived', (
@@ -653,17 +614,10 @@ void main() {
   });
 
   group('the request banner note', () {
-    testWidgets('an encrypted request shows the encrypted note, never the '
-        'not-encrypted one', (tester) async {
+    testWidgets('an encrypted request never shows the not-encrypted '
+        'note', (tester) async {
       await open(tester, request: true);
       expect(find.byType(RequestBanner), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(RequestBanner),
-          matching: find.text(kEncryptedNoteText),
-        ),
-        findsOneWidget,
-      );
       expect(find.text(kMessagesNotEncryptedText), findsNothing);
     });
 
@@ -674,7 +628,7 @@ void main() {
         encryption: ConversationEncryption.CONVERSATION_ENCRYPTION_UNSPECIFIED,
       );
       expect(find.byType(RequestBanner), findsOneWidget);
-      expect(find.text(kEncryptedNoteText), findsNothing);
+      expect(find.text('End-to-end encrypted'), findsNothing);
       expect(find.text(kMessagesNotEncryptedText), findsNothing);
     });
 
@@ -682,7 +636,7 @@ void main() {
         'request banner', (tester) async {
       await open(tester, request: true, encryption: _none);
       expect(find.text(kMessagesNotEncryptedText), findsOneWidget);
-      expect(find.text(kEncryptedNoteText), findsNothing);
+      expect(find.text('End-to-end encrypted'), findsNothing);
     });
 
     testWidgets('with no encrypted messaging the banner is today\'s', (
@@ -713,7 +667,7 @@ void main() {
     );
     expect(find.text('m2'), findsOneWidget);
     expect(port.calls, isEmpty);
-    expect(find.text(kEncryptedNoteText), findsNothing);
+    expect(find.text('End-to-end encrypted'), findsNothing);
   });
 
   testWidgets('the plaintext rows keep today\'s text with the flag on and an '
@@ -724,7 +678,7 @@ void main() {
     );
     expect(find.text('m2'), findsOneWidget);
     expect(find.text('m1'), findsOneWidget);
-    expect(find.text(kEncryptedNoteText), findsNothing);
+    expect(find.text('End-to-end encrypted'), findsNothing);
     // Unknown is not encrypted: the thread never reads from the port.
     expect(ctx.port.calls, isNot(contains('watchThread')));
   });
@@ -1423,7 +1377,7 @@ void main() {
         'conversation is not encrypted', (tester) async {
       await open(tester, encryption: _none, vault: VaultStatus.unavailable);
       expect(find.text(kMessagesNotEncryptedText), findsNothing);
-      expect(find.text(kEncryptedNoteText), findsNothing);
+      expect(find.text('End-to-end encrypted'), findsNothing);
       expect(find.text(kStatusDetails), findsOneWidget);
     });
 

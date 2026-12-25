@@ -141,7 +141,7 @@ void main() {
       location: AppRouter.messagePath(kThreadId),
     );
 
-    expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+    expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
     expect(find.byKey(RequestBanner.acceptKey), findsNothing);
     expect(find.byKey(RequestBanner.deleteKey), findsOneWidget);
     expect(find.byKey(RequestBanner.blockKey), findsOneWidget);

@@ -13,7 +13,7 @@ import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/user/person_row.dart';
 import '../../../graph/presentation/bloc/common_ground_cubit.dart';
 import '../../../graph/presentation/widgets/common_ground_line.dart';
-import '../../../graph/presentation/widgets/shared_with_line.dart';
+import '../../../graph/presentation/widgets/shared_line_builder.dart';
 import '../bloc/community_requests_cubit.dart';
 import '../communities_error_messages.dart';
 import 'manage_list.dart';

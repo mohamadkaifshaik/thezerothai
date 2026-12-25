@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/pick_check.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -135,6 +136,9 @@ Finder _person(String name) =>
 
 Finder get _send => find.byKey(kShareSendButtonKey);
 
+Finder checks(bool picked) =>
+    find.byWidgetPredicate((w) => w is PickCheck && w.picked == picked);
+
 void main() {
   setUpAll(() => registerFallbackValue(const <String>[]));
 
@@ -147,7 +151,7 @@ void main() {
       expect(find.text('Send in a message'), findsOneWidget);
       expect(find.text('Message'), findsNothing);
       expect(find.byType(UserListRow), findsNWidgets(3));
-      expect(find.byIcon(Icons.radio_button_unchecked), findsNWidgets(3));
+      expect(checks(false), findsNWidgets(3));
       expect(find.byKey(kShareCaptionFieldKey), findsOneWidget);
       expect(tester.widget<AppPillButton>(_send).onPressed, isNull);
     });
@@ -162,7 +166,7 @@ void main() {
       await tester.tap(_person('User 3'));
       await tester.pump();
 
-      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(checks(true), findsNWidgets(2));
       expect(find.text('Send (2)'), findsOneWidget);
       await tester.tap(_person('User 1'));
       await tester.pump();
@@ -185,7 +189,7 @@ void main() {
         await tester.pump();
       }
 
-      expect(find.byIcon(Icons.check_circle), findsNWidgets(5));
+      expect(checks(true), findsNWidgets(5));
       expect(find.text('Send (5)'), findsOneWidget);
       expect(find.textContaining('up to 5 people'), findsOneWidget);
     });

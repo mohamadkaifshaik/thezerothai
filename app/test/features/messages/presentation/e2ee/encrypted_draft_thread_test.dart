@@ -32,7 +32,7 @@ const _empty = EncryptedThread(
 
 void main() {
   final ref = ThreadRef.recipientOf(_sam);
-  const heroText = 'Say hello to Sam Rivera';
+  const heroText = 'Say hello to Sam';
 
   Future<
     ({

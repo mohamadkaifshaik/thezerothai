@@ -1,6 +1,5 @@
 import 'package:dzeroth/features/messages/domain/people_source.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_member_picker.dart';
 import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
@@ -97,7 +96,7 @@ void main() {
     tester,
   ) async {
     final created = await pumpNew(tester);
-    expect(find.text('1 of up to $kMaxGroupMembers people'), findsOneWidget);
+    expect(find.text('1 person so far'), findsOneWidget);
     expect((seats(tester).total, seats(tester).taken), (8, 1));
     expect(create(tester).onPressed, isNull);
 
@@ -109,7 +108,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Sam'));
     await tester.pump();
-    expect(find.text('3 of up to $kMaxGroupMembers people'), findsOneWidget);
+    expect(find.text('3 people so far'), findsOneWidget);
     expect(seats(tester).faces.map((f) => f.name), ['Me', 'Ada', 'Sam']);
 
     // A second tap gives the seat back.
@@ -182,21 +181,23 @@ void main() {
     );
     beacons.BeaconView? answer;
     await pumpNew(tester, pickPlan: (_) async => answer);
-    await tester.tap(find.text(kGroupChoosePlan));
-    await tester.pumpAndSettle();
+    Future<void> menu(String row) async {
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(row));
+      await tester.pumpAndSettle();
+    }
+
+    await menu(kGroupChoosePlan);
     expect(find.text('Doubles'), findsNothing);
 
     answer = plan;
-    await tester.tap(find.text(kGroupChoosePlan));
-    await tester.pumpAndSettle();
+    await menu(kGroupChoosePlan);
     expect(find.text('Doubles'), findsOneWidget);
-    expect(find.text(kGroupChoosePlan), findsNothing);
-    await tester.tap(find.byTooltip('Take the plan off'));
-    await tester.pumpAndSettle();
+    await menu(kGroupPlanOff);
     expect(find.text('Doubles'), findsNothing);
 
-    await tester.tap(find.text(kGroupChoosePlan));
-    await tester.pumpAndSettle();
+    await menu(kGroupChoosePlan);
     await tester.enterText(name, 'Trip');
     await tester.tap(find.text('Ada'));
     await tester.pump();
@@ -207,13 +208,13 @@ void main() {
 
   testWidgets('plans off: no plan is asked for', (tester) async {
     await pumpNew(tester);
-    expect(find.text(kGroupChoosePlan), findsNothing);
+    expect(find.byTooltip('More options'), findsNothing);
   });
 
-  testWidgets('says whether the group will be encrypted', (tester) async {
+  testWidgets('an encrypted group says nothing of it', (tester) async {
     chats.encrypts = true;
     await pumpNew(tester);
-    expect(find.text(kGroupCreateEncrypted), findsOneWidget);
+    expect(find.text(kGroupPlainNote), findsNothing);
   });
 
   testWidgets('plaintext note when this device cannot encrypt', (tester) async {

@@ -277,12 +277,6 @@ abstract final class AppShadows {
   static const List<BoxShadow> dialog = [
     BoxShadow(color: Color(0x5208101F), offset: Offset(0, 24), blurRadius: 64),
   ];
-  static const List<BoxShadow> primaryGlow = [
-    BoxShadow(color: primaryGlowColor, offset: Offset(0, 10), blurRadius: 26),
-  ];
-
-  /// The teal of [primaryGlow] (the profile hero's avatar and pill glows).
-  static const Color primaryGlowColor = Color(0x5919D3BE);
 
   /// The floating bar's shadow (Dz artboards: 0 10px 24px rgba(15,23,42,.28)).
   static const List<BoxShadow> navBar = [

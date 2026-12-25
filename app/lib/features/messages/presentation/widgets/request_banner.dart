@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'not_encrypted_note.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../graph/presentation/widgets/shared_with_line.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../e2ee/widgets/conversation_encryption_note.dart';
 
 /// Messages a sender may send to a request before the recipient accepts it
 /// (`MESSAGES_REQUEST_MAX_UNANSWERED`). Copy only: the server
@@ -53,20 +56,6 @@ bool isSentRequest(pb.Conversation conversation) =>
     conversation.folder == Folder.FOLDER_INBOX &&
     conversation.canReply;
 
-/// Which encryption note the request banner carries.
-enum RequestNote {
-  /// Today's [NotEncryptedNote]: no encrypted messaging here, or the
-  /// conversation is known to be plaintext.
-  notEncrypted,
-
-  /// The conversation is encrypted (`ConversationEncryptionNote`).
-  encrypted,
-
-  /// Encryption is unknown (an UNSPECIFIED header with encrypted messaging
-  /// present): neither sentence is shown.
-  none,
-}
-
 /// What the request banner can ask of the conversation screen. The
 /// screen owns the confirmations, the calls and the snackbars; the banner only
 /// draws buttons.
@@ -75,14 +64,16 @@ class ThreadRequestActions {
     required this.accept,
     required this.delete,
     this.block,
+    this.report,
     this.accepting = false,
     this.deleting = false,
     this.blocking = false,
-    this.note = RequestNote.notEncrypted,
+    this.notEncrypted = true,
   });
 
-  /// The note under the title; the default is today's.
-  final RequestNote note;
+  /// Says that messages here are not encrypted; left out where they are, or
+  /// where it is not known.
+  final bool notEncrypted;
 
   /// Null hides Accept (read-only Messages cannot accept; Delete, Block
   /// and the info menu's Report stay).
@@ -92,6 +83,9 @@ class ThreadRequestActions {
   /// Null hides Block (the `graph` flag is off for the caller). While a block
   /// runs ([blocking]) it stays visible and, like the others, off.
   final VoidCallback? block;
+
+  /// Null hides Report.
+  final VoidCallback? report;
 
   /// AcceptMessageRequest is in flight.
   final bool accepting;
@@ -118,9 +112,8 @@ Widget? buildRequestBanner(
         conversation.peer.displayName,
         conversation.peer.handle,
       ),
-      peerUserId: conversation.peer.userId,
       actions: actions,
-      note: actions.note,
+      notEncrypted: actions.notEncrypted,
     );
   }
   if (isSentRequest(conversation)) return const SentRequestNote();
@@ -131,67 +124,107 @@ Widget? buildRequestBanner(
 String requestPeerName(String displayName, String handle) =>
     displayName.isNotEmpty ? displayName : '@$handle';
 
-/// "`name` wants to message you" with Accept, Delete and Block
-///At the bottom of a request thread in place of the composer.
+/// Under a request, in place of the composer: what Accept does, and Accept,
+/// Delete and "Block or report".
 ///
-/// - Accept is the filled action; Delete and Block are outlined, Block in the
-///   error colour. All three are 48dp and wrap at a large text scale.
-/// - While Accept, Delete or Block runs, the three are off (Block stays
-///   visible) and Accept shows a spinner, labelled "Accepting" for assistive
-///   technology. Nothing is retried by itself.
-/// - A live region, so the banner is announced when it appears; the buttons
-///   are read in the order Accept, Delete, Block.
+/// - While one of them runs all are off, and Accept shows a spinner, labelled
+///   "Accepting" for assistive technology. Nothing is retried by itself.
+/// - A live region, so the banner is announced when it appears.
 class RequestBanner extends StatelessWidget {
   const RequestBanner({
     super.key,
     required this.peerName,
-    this.peerUserId = '',
     required this.actions,
-    this.note = RequestNote.notEncrypted,
+    this.notEncrypted = true,
   });
 
   final String peerName;
 
-  /// Whose line on what the two share stands under the title.
-  final String peerUserId;
   final ThreadRequestActions actions;
-  final RequestNote note;
+  final bool notEncrypted;
 
   static const acceptKey = ValueKey('request-accept');
   static const deleteKey = ValueKey('request-delete');
   static const blockKey = ValueKey('request-block');
+
+  /// The way to be rid of the person: what of blocking and reporting is on
+  /// offer, one behind the other when both are.
+  (String, void Function(BuildContext context))? get _away =>
+      switch ((actions.block, actions.report)) {
+        (final block?, final report?) => (
+          'Block or report',
+          (context) => unawaited(_choose(context, block, report)),
+        ),
+        (final block?, null) => ('Block', (_) => block()),
+        (null, final report?) => ('Report', (_) => report()),
+        (null, null) => null,
+      };
+
+  Future<void> _choose(
+    BuildContext context,
+    VoidCallback block,
+    VoidCallback report,
+  ) async {
+    final run = await showAppSheet<VoidCallback>(
+      context: context,
+      semanticLabel: 'Block or report',
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SheetOptionRow(
+            icon: Icons.block,
+            label: 'Block $peerName',
+            onTap: () => Navigator.pop(context, block),
+          ),
+          SheetOptionRow(
+            icon: Icons.flag_outlined,
+            label: 'Report $peerName',
+            onTap: () => Navigator.pop(context, report),
+          ),
+        ],
+      ),
+    );
+    run?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final busy = actions.busy;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
+    return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+            ? const EdgeInsets.all(AppSpacing.md)
+            : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
           color: colors.surface,
           border: Border(top: BorderSide(color: colors.outlineVariant)),
         ),
-        child: Column(
+        // At large text it scrolls before it takes the messages' room.
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height / 2,
+        ),
+        child: SingleChildScrollView(
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '$peerName wants to message you',
+              'Accept to reply. $peerName won’t see that you’ve read this '
+              'until you do.',
               style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                height: 21 / 15,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            SharedWithLine(userId: peerUserId),
-            if (note != RequestNote.none) ...[
+            if (notEncrypted) ...[
               const SizedBox(height: AppSpacing.xs),
-              ConversationEncryptionNote(
-                encrypted: note == RequestNote.encrypted,
-              ),
+              const NotEncryptedNote(),
             ],
             const SizedBox(height: AppSpacing.smd),
             Wrap(
@@ -204,7 +237,6 @@ class RequestBanner extends StatelessWidget {
                     label: 'Accept',
                     busy: actions.accepting,
                     busySemanticsLabel: 'Accepting',
-                    variant: AppButtonVariant.navy,
                     onPressed: busy ? null : actions.accept,
                   ),
                 AppPillButton(
@@ -213,16 +245,17 @@ class RequestBanner extends StatelessWidget {
                   variant: AppButtonVariant.outline,
                   onPressed: busy ? null : actions.delete,
                 ),
-                if (actions.block != null)
+                if (_away case (final label, final run)?)
                   AppPillButton(
                     key: blockKey,
-                    label: 'Block',
-                    variant: AppButtonVariant.dangerText,
-                    onPressed: busy ? null : actions.block,
+                    label: label,
+                    variant: AppButtonVariant.text,
+                    onPressed: busy ? null : () => run(context),
                   ),
               ],
             ),
           ],
+        ),
         ),
       ),
     );

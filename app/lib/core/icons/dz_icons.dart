@@ -275,6 +275,11 @@ abstract final class DzIcons {
     ),
   ]);
 
+  static const mic = DzIconData([
+    DzRectShape(9, 3, 6, 11, rx: 3),
+    DzPathShape('M5 11a7 7 0 0 0 14 0M12 18v3'),
+  ]);
+
   static const smile = DzIconData([
     DzCircleShape(12, 12, 9),
     DzPathShape('M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01'),

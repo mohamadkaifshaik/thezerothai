@@ -508,7 +508,7 @@ void main() {
       await tester.tap(find.text('User 3'));
       await tester.pumpAndSettle();
       expect(find.byType(DraftThreadScreen), findsOneWidget);
-      expect(find.text('Say hello to User 3'), findsOneWidget);
+      expect(find.text('Say hello to User'), findsOneWidget);
       // Nothing was sent or read to open it.
       expect(rig.repo.sendKeys, isEmpty);
 

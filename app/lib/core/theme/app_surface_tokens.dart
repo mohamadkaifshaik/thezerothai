@@ -262,23 +262,24 @@ abstract final class AppMessagesLayout {
   static const double rowPaddingV = 10;
 
   // The thread header's avatar.
-  static const double headerAvatar = 42;
+  static double headerAvatar(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ? 38 : 42;
 
   // Bubbles and the composer pill.
   static const double bubbleRadius = 22;
   static const double bubbleTail = 6;
-  static const double bubblePaddingH = 16;
-  static const double bubblePaddingV = 12;
+  static const double bubblePaddingH = 14;
+  static const double bubblePaddingV = 9;
 
-  /// The caller's bubble glows (0 8 18 teal 28 %); the peer's lifts (0 8 18
-  /// navy 12 %).
-  static const List<BoxShadow> mineShadow = [
-    BoxShadow(color: Color(0x4719D3BE), offset: Offset(0, 8), blurRadius: 18),
-  ];
-  static const double composerWide = 50;
+  /// The widest a bubble grows: its share of the thread, up to a line that
+  /// is still easy to read.
+  static const double bubbleShare = .76;
+  static const double bubbleMax = 480;
+
+  static const double composerField = 46;
 
   /// The words of the first-message page.
-  static const double heroWidth = 320;
+  static const double heroWidth = 300;
   static const double heroAvatar = 84;
 
   // Encrypted thread rows: the lock before a system line, the widest the

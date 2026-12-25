@@ -14,6 +14,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/states/app_tap_area.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
@@ -69,7 +73,7 @@ import 'widgets/messaging_update_required.dart';
 import 'widgets/messages_encryption_note.dart';
 import 'widgets/inbox_filters.dart';
 import '../../graph/presentation/bloc/common_ground_cubit.dart';
-import '../../graph/presentation/widgets/shared_with_line.dart';
+import '../../graph/presentation/widgets/shared_line_builder.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/shell/shell_shortcuts.dart';
@@ -654,6 +658,7 @@ class _ConversationsViewState extends State<ConversationsList>
                                   child: AppBackHeader(
                                     title: 'Message requests',
                                     onBack: _back,
+                                    line: false,
                                   ),
                                 ),
                               )
@@ -776,19 +781,20 @@ class _ConversationsViewState extends State<ConversationsList>
         )
       : AppTopBar(
           title: 'Messages',
+          divider: false,
           actions: [
             // The shell's `/` opens the search.
             ShellSearchTarget(
               onOpen: () => _find(true),
-              child: AppIconButton(
-                icon: Icons.search,
+              child: AppIconButton.dz(
+                icon: DzIcons.search,
                 tooltip: 'Search people and groups',
                 onPressed: () => _find(true),
               ),
             ),
             if (widget.canCompose)
-              AppIconButton(
-                icon: Icons.edit_outlined,
+              AppIconButton.dz(
+                icon: DzIcons.compose,
                 tooltip: kNewMessageLabel,
                 onPressed: widget.onNewMessage,
               ),
@@ -982,9 +988,9 @@ class _ConversationsViewState extends State<ConversationsList>
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                AppSpacing.sm,
+                0,
                 AppSpacing.md,
-                AppSpacing.xs,
+                AppSpacing.sm,
               ),
               child: Text(
                 _isArchive ? kArchivedChatsNote : kRequestsUnseenText,
@@ -1225,7 +1231,7 @@ class _RequestsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _QuietRow(
-    icon: Icons.person_add_alt,
+    icon: DzIcons.personAdd,
     title: 'Message requests',
     count: formatCompactCount(count),
     semanticsLabel: 'Message requests ($count)',
@@ -1242,7 +1248,7 @@ class _SearchMessagesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _QuietRow(
-    icon: Icons.manage_search,
+    icon: DzIcons.search,
     title: 'Search messages for “$query”',
     onTap: onTap,
   );
@@ -1257,7 +1263,7 @@ class _QuietRow extends StatelessWidget {
     this.semanticsLabel,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final String? count;
   final String? semanticsLabel;
@@ -1275,29 +1281,26 @@ class _QuietRow extends StatelessWidget {
         AppMessagesLayout.gutter,
         6,
       ),
-      child: Semantics(
-        button: true,
-        label: semanticsLabel ?? title,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: Material(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
+      child: AppTapArea(
+        child: Semantics(
+          button: true,
+          label: semanticsLabel ?? title,
+          excludeSemantics: true,
+          onTap: onTap,
+          child: Material(
+            color: colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: AppSpacing.sm,
+                  vertical: 10,
                 ),
                 child: Row(
                   children: [
-                    Icon(icon, size: AppIconSize.md, color: accent),
+                    DzIcon(icon, size: 21, color: accent),
                     const SizedBox(width: AppSpacing.smd),
                     Expanded(
                       child: Text(
@@ -1319,9 +1322,9 @@ class _QuietRow extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(width: AppSpacing.sm),
-                    Icon(
-                      Icons.chevron_right,
-                      size: AppIconSize.action,
+                    DzIcon(
+                      DzIcons.chevronRight,
+                      size: 17,
                       color: colors.onSurfaceVariant,
                     ),
                   ],

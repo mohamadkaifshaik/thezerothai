@@ -1,9 +1,6 @@
 part of 'app_theme.dart';
 
 abstract final class AppPostDetail {
-  static const ruleLight = Color(0xFFE6EAEE);
-  static const mutedLight = Color(0xFF5B6475);
-
   /// [AppColors.rule] of the current theme.
   static Color rule(BuildContext context) => context.appColors.rule;
 
@@ -294,9 +291,6 @@ abstract final class AppSize {
 
   /// Rows of the avatar drawer.
   static const double drawerRow = 56;
-
-  /// Chat / Lists style rows (48dp avatar or thumbnail).
-  static const double listRow = 72;
 
   /// The feed column never grows wider than this on wide screens.
   static const double contentMax = 600;

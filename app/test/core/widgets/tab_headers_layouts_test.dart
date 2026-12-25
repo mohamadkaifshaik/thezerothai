@@ -277,7 +277,7 @@ void main() {
           expect(barRect.left, pane.left, reason: '${tab.name} bar left');
           // The same row everywhere (60 dp on a phone, 68 wider): a tab bar riding in the header is
           // under the row; with no tab bar on the screen the header draws its
-          // own 1 dp hairline.
+          // own 1 dp hairline, but for Messages: its pills stand close under it.
           final riding = find.descendant(
             of: bar(),
             matching: find.byType(AppTabBar),
@@ -289,7 +289,7 @@ void main() {
           expect(
             barRect.height - ridingHeight,
             (phone ? AppHeaderTokens.rowPhone : AppHeaderTokens.rowWide) +
-                (hasTabs ? 0 : 1),
+                (hasTabs || tab == _Tab.messages ? 0 : 1),
             reason: '${tab.name} header row',
           );
           if (riding.evaluate().isNotEmpty) {

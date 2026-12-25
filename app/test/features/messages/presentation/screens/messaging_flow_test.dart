@@ -46,7 +46,7 @@ void main() {
 
     // Inbox -> Message requests -> the request.
     await openRequestThread(tester, rig);
-    expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+    expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
     expect(find.byKey(RequestBanner.acceptKey), findsOneWidget);
     expect(find.byKey(MessageComposer.fieldKey), findsNothing);
     expect(find.text('m2'), findsOneWidget);

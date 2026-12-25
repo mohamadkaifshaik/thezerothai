@@ -161,7 +161,7 @@ void main() {
       ) async {
         final rig = await _open(tester, size, _Screen.draft);
         expect(find.byType(DraftThreadScreen), findsOneWidget);
-        expect(find.text('Say hello to Sam Rivera'), findsOneWidget);
+        expect(find.text('Say hello to Sam'), findsOneWidget);
         // The person's picture stands over it, besides the header's.
         expect(
           find.descendant(
