@@ -4,6 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'e2ee/encryption_access_builder.dart';
+import 'widgets/not_encrypted_note.dart';
+import '../../../core/widgets/layout/dialog_layout.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
@@ -16,8 +22,6 @@ import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/display/app_icon_disc.dart';
-import '../../../shared/widgets/user/person_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../graph/data/graph_repository.dart';
@@ -45,7 +49,6 @@ import 'message_dialog.dart';
 import 'messaging_error_messages.dart';
 import 'open_conversation.dart';
 import 'share_post_error_messages.dart' show sharePostRowReason;
-import 'widgets/messages_encryption_note.dart';
 import 'widgets/pick_check.dart';
 import 'widgets/share_post_bar.dart';
 import '../../../core/session/user_ids.dart';
@@ -116,6 +119,7 @@ class RecipientPicker extends StatelessWidget {
             title: title,
             close: true,
             titleMaxLines: 2,
+            line: false,
             onBack: () => _close(context, dialogRoute: share != null),
           ),
           const Expanded(
@@ -352,18 +356,10 @@ class _PickerViewState extends State<_PickerView> {
             title: _share == null ? 'New message' : 'Send in a message',
             close: true,
             titleMaxLines: 2,
+            line: false,
             onBack: () => _close(context, dialogRoute: _share != null),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: MessagesEncryptionNote(),
-            ),
-          ),
+          const _PlainNote(),
           if (_share == null) ..._search() else _shareSearch(),
           Expanded(
             child: _share == null
@@ -389,14 +385,15 @@ class _PickerViewState extends State<_PickerView> {
     Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        0,
+        10,
         AppSpacing.md,
-        AppSpacing.xs,
+        AppSpacing.sm,
       ),
       child: AppSearchBox(
         key: kRecipientFieldKey,
         controller: _controller,
-        autofocus: true,
+        // On a phone the keyboard would stand over the people.
+        autofocus: opensAsDialog(context),
         hint: 'Search people or type a handle',
         onChanged: _picker.queryChanged,
       ),
@@ -624,7 +621,7 @@ class _MakeAGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _DiscRow(icon: Icons.group_outlined, title: 'Make a group', onTap: onTap);
+      _DiscRow(icon: DzIcons.people, title: 'Make a group', onTap: onTap);
 }
 
 /// A row that is not a person: a round icon where the picture would be.
@@ -637,7 +634,7 @@ class _DiscRow extends StatelessWidget {
     this.busy = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final bool busy;
   final VoidCallback onTap;
@@ -660,13 +657,24 @@ class _DiscRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              AppIconDisc(
-                icon: icon,
-                size: AppSize.avatarRow,
-                iconSize: AppIconSize.md,
+              Container(
+                width: AppSize.avatarRow,
+                height: AppSize.avatarRow,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.appColors.tealTint,
+                ),
+                child: DzIcon(
+                  icon,
+                  size: 22,
+                  color: context.appColors.accentText,
+                ),
               ),
               const SizedBox(width: AppSpacing.smd),
-              Expanded(child: Text(title, style: PersonRow.nameStyle(theme))),
+              Expanded(
+                child: Text(title, style: AppTextStyles.dzRowTitle(theme)),
+              ),
               if (busy) const AppSpinner(),
             ],
           ),
@@ -686,6 +694,26 @@ class _TypeAHandle extends StatelessWidget {
       title: 'Type a handle',
       subtitle: 'Enter the @handle of the person.',
     ),
+  );
+}
+
+/// That messages are not encrypted, while this device has no encryption.
+class _PlainNote extends StatelessWidget {
+  const _PlainNote();
+
+  @override
+  Widget build(BuildContext context) => EncryptionAccessBuilder(
+    builder: (context, access) => switch (access) {
+      EncryptionAccess.full ||
+      EncryptionAccess.manage => const SizedBox.shrink(),
+      _ => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NotEncryptedNote(),
+        ),
+      ),
+    },
   );
 }
 
@@ -848,7 +876,7 @@ class _HandleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _DiscRow(
     key: kRecipientHandleRowKey,
-    icon: Icons.alternate_email,
+    icon: DzIcons.at,
     title: '$verb @$handle',
     busy: busy,
     onTap: onTap,

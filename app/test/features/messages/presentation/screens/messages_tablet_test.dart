@@ -284,7 +284,7 @@ void main() {
       await tester.tap(inMessagesPane(conversationRow(kRequestId)));
       await tester.pumpAndSettle();
       expect(rig.path, AppRouter.messagePath(kRequestId));
-      expect(find.text('Rex Request wants to message you'), findsOneWidget);
+      expect(find.textContaining('Rex Request won’t see'), findsOneWidget);
       // The Requests list stays beside the request.
       expect(inMessagesPane(find.text('Message requests')), findsOneWidget);
       expect(inMessagesPane(conversationRow(inboxId(0))), findsNothing);

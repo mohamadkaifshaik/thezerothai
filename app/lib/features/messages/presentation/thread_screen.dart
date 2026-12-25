@@ -1,3 +1,8 @@
+import 'messages_list_detail.dart';
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
+import '../../graph/presentation/widgets/shared_line_builder.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -832,7 +837,7 @@ class _ThreadViewState extends State<_ThreadView>
       case _MenuAction.report:
         widget.onReport?.call(context, conversation);
       case _MenuAction.delete:
-        await _delete(cubit, request: isReceivedRequest(conversation));
+        await _delete(cubit, request: false);
     }
   }
 
@@ -1081,6 +1086,7 @@ class _ThreadViewState extends State<_ThreadView>
                       cubit,
                       state,
                       graphEnabled,
+                      reportsEnabled,
                       canAccept,
                       status: status,
                       encryption: encryption,

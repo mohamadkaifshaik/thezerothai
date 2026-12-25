@@ -223,7 +223,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Say hello to Ananya Rao'), findsOneWidget);
+    expect(find.text('Say hello to Ananya'), findsOneWidget);
     expect(find.text('How do you like Quiet Readers?'), findsOneWidget);
   });
 

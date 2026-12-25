@@ -6,6 +6,7 @@ import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 
 
+import 'group_menu.dart';
 import '../../../support/fakes/scheduled_flags.dart';
 
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
@@ -1069,6 +1070,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(chats.calls, contains('settings adminsOnly=true'));
 
+      await openGroupMenu(tester);
       await tester.tap(find.text(kGroupAddDescription));
       await tester.pumpAndSettle();
       expect(find.text(kGroupDescriptionServerNote), findsOneWidget);
@@ -1089,10 +1091,8 @@ void main() {
           ..description = 'Rules',
       );
       expect(find.byTooltip('Rename group'), findsNothing);
-      expect(find.text(kGroupAddDescription), findsNothing);
-      await tester.tap(find.text('Rules'));
-      await tester.pumpAndSettle();
-      expect(find.text('Group description'), findsNothing);
+      expect(find.text('Rules'), findsOneWidget);
+      expect(find.byKey(GroupInfoScreen.menuKey), findsNothing);
     });
 
     testWidgets('a big group gets member search', (tester) async {
@@ -1115,6 +1115,7 @@ void main() {
       g.members[1].deviceIds.addAll(['d1', 'd2']);
       g.members[1].rejoinDeviceIds.add('d2');
       await pumpInfo(tester, g);
+      await openGroupMenu(tester);
       await tester.tap(find.byKey(GroupInfoScreen.securityKey));
       await tester.pumpAndSettle();
       expect(
@@ -1128,7 +1129,7 @@ void main() {
       tester,
     ) async {
       await pumpInfo(tester, aGroup(encrypted: true));
-      expect(find.text('Off'), findsOneWidget);
+      await openGroupMenu(tester);
       await tester.tap(find.byKey(GroupInfoScreen.timerKey));
       await tester.pumpAndSettle();
       expect(find.text(kGroupTimerNote), findsOneWidget);
@@ -1136,7 +1137,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('message-timer-604800')));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('timer 604800'));
-      expect(find.text('7 days'), findsOneWidget);
     });
 
     testWidgets('an encrypted group is given one hour, with the flag', (
@@ -1147,22 +1147,26 @@ void main() {
         aGroup(encrypted: true),
         flags: {kFeatureTimerChoices},
       );
+      await openGroupMenu(tester);
       await tester.tap(find.byKey(GroupInfoScreen.timerKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('message-timer-3600')));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('timer 3600'));
-      expect(find.text('1 hour'), findsOneWidget);
     });
 
     testWidgets('a plaintext group has no timer row', (tester) async {
       await pumpInfo(tester, aGroup());
+      await openGroupMenu(tester);
       expect(find.byKey(GroupInfoScreen.timerKey), findsNothing);
     });
 
-    testWidgets('the encryption note follows the group', (tester) async {
+    testWidgets('a group says whether it is encrypted', (tester) async {
       await pumpInfo(tester, aGroup(encrypted: true));
-      expect(find.text(kGroupEncryptedNote), findsOneWidget);
+      expect(find.textContaining(', end-to-end encrypted'), findsOneWidget);
+      expect(find.text(kGroupPlainNote), findsNothing);
+      await pumpInfo(tester, aGroup());
+      expect(find.text(kGroupPlainNote), findsOneWidget);
     });
   });
 }

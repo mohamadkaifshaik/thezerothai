@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../../shared/widgets/primitives/display/app_seats.dart';
@@ -109,6 +113,31 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         busy: _creating,
         onBack: widget.onCancel,
         actions: [
+          if (widget.pickPlan != null)
+            AppMoreButton<bool>(
+              tooltip: 'More options',
+              enabled: !_creating,
+              onSelected: (choose) => choose
+                  ? unawaited(_choosePlan())
+                  : setState(() => _plan = null),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: true,
+                  child: AppMenuItemRow.dz(
+                    icon: DzIcons.calendar,
+                    label: _plan == null ? kGroupChoosePlan : kGroupChangePlan,
+                  ),
+                ),
+                if (_plan != null)
+                  const PopupMenuItem(
+                    value: false,
+                    child: AppMenuItemRow.dz(
+                      icon: DzIcons.close,
+                      label: kGroupPlanOff,
+                    ),
+                  ),
+              ],
+            ),
           AppPillButton(
             label: 'Create',
             busy: _creating,
@@ -130,33 +159,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
               child: _group(context, limit),
             ),
             if (_plan case final plan?)
-              Row(
-                children: [
-                  Expanded(
-                    child: PlanLine(view: plan, onTap: _choosePlan),
-                  ),
-                  AppIconButton(
-                    icon: Icons.close,
-                    tooltip: 'Take the plan off',
-                    onPressed: () => setState(() => _plan = null),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-              )
-            else if (widget.pickPlan != null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: AppPillButton(
-                    label: kGroupChoosePlan,
-                    icon: Icons.event_outlined,
-                    variant: AppButtonVariant.text,
-                    compact: true,
-                    onPressed: _choosePlan,
-                  ),
-                ),
-              ),
+              PlanLine(view: plan, onTap: _choosePlan),
           ],
         ),
       ),
@@ -177,7 +180,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.smd),
         Row(
           children: [
             GroupPicture(
@@ -188,36 +191,51 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
               ownUserId: '',
               size: 60,
             ),
-            const SizedBox(width: AppSpacing.md),
+            const SizedBox(width: 14),
             Expanded(
-              child: TextField(
-                controller: _name,
-                autofocus: true,
-                maxLength: kMaxGroupNameLength,
-                textCapitalization: TextCapitalization.sentences,
-                style: theme.textTheme.titleLarge,
-                decoration: InputDecoration(
-                  labelText: kGroupNameLabel,
-                  border: const UnderlineInputBorder(),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: colors.outline),
-                  ),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(
-                      color: context.appColors.accentText,
-                      width: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(child: Text(kGroupNameLabel, style: muted)),
+                  Semantics(
+                    label: kGroupNameLabel,
+                    child: TextField(
+                      controller: _name,
+                      autofocus: true,
+                      maxLength: kMaxGroupNameLength,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: const UnderlineInputBorder(),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: colors.outline,
+                            width: 2,
+                          ),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: context.appColors.accentText,
+                            width: 2,
+                          ),
+                        ),
+                        filled: false,
+                        counterText: '',
+                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                      ),
+                      onChanged: (_) => setState(() {}),
                     ),
                   ),
-                  filled: false,
-                  counterText: '',
-                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                ),
-                onChanged: (_) => setState(() {}),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.smd),
         // The words under them say how many.
         ExcludeSemantics(
           child: AppSeats(
@@ -234,35 +252,21 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.smd),
         Semantics(
           liveRegion: true,
-          child: Text('$taken of up to $limit people', style: muted),
+          child: Text('${groupPeople(taken)} so far', style: muted),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              chats.createsEncrypted
-                  ? Icons.lock_outline
-                  : Icons.lock_open_outlined,
-              size: AppIconSize.sm,
-              color: theme.colorScheme.onSurfaceVariant,
+        if (!chats.createsEncrypted)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              chats.createBlocked
+                  ? kGroupCreateNeedsEncryption
+                  : kGroupPlainNote,
+              style: muted,
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                chats.createsEncrypted
-                    ? kGroupCreateEncrypted
-                    : chats.createBlocked
-                    ? kGroupCreateNeedsEncryption
-                    : kGroupPlainNote,
-                style: muted,
-              ),
-            ),
-          ],
-        ),
+          ),
         if (_error case final error?)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),

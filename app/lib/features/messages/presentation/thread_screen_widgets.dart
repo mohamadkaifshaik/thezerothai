@@ -7,9 +7,13 @@ class ThreadPeerHeader extends StatelessWidget {
     super.key,
     required this.peer,
     this.encrypted = false,
+    this.shared,
   });
 
   final bool encrypted;
+
+  /// What the viewer shares with them, after the handle.
+  final String? shared;
 
   final common.AuthorSnapshot peer;
 
@@ -30,6 +34,7 @@ class ThreadPeerHeader extends StatelessWidget {
         'End-to-end encrypted'
       else if (hasName && peer.handle.isNotEmpty)
         '@${peer.handle}',
+      ?shared,
       if (canOpen) 'View profile',
     ].join(', ');
     return ThreadTitle(
@@ -37,9 +42,11 @@ class ThreadPeerHeader extends StatelessWidget {
       avatarUrl: peer.avatarUrl,
       line: encrypted
           ? 'End-to-end encrypted'
-          : hasName && peer.handle.isNotEmpty
-          ? '@${peer.handle}'
-          : '',
+          : [
+              if (hasName && peer.handle.isNotEmpty) '@${peer.handle}',
+              if (shared case final shared?)
+                '${shared[0].toLowerCase()}${shared.substring(1)}',
+            ].join(', '),
       encrypted: encrypted,
       verified: verified,
       semanticLabel: label,
@@ -85,7 +92,7 @@ class _InfoMenu extends StatelessWidget {
     return PopupMenuButton<_MenuAction>(
       tooltip: 'Conversation info',
       enabled: enabled,
-      icon: const Icon(Icons.info_outline, size: 22),
+      icon: const DzIcon(DzIcons.info, size: AppIconButton.iconSize),
       onSelected: onSelected,
       itemBuilder: (context) => [
         if (showEncryption)
@@ -187,8 +194,8 @@ class _InfoSheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppIconButton(
-      icon: Icons.info_outline,
+    return AppIconButton.dz(
+      icon: DzIcons.info,
       tooltip: kConversationInfoLabel,
       onPressed: enabled ? () => unawaited(_open(context)) : null,
     );
@@ -286,10 +293,7 @@ class _EncryptedEmpty extends StatelessWidget {
       child: AppEmptyView(
         icon: Icons.chat_bubble_outline,
         title: 'No messages yet',
-        action: ConversationEncryptionNote(
-          encrypted: true,
-          textAlign: TextAlign.center,
-        ),
+        action: ConversationEncryptionNote(textAlign: TextAlign.center),
       ),
     );
   }

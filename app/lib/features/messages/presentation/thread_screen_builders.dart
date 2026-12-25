@@ -10,56 +10,86 @@ extension _ThreadViewBuilders on _ThreadViewState {
   }) {
     final conversation = state.conversation;
     if (state.status == ThreadStatus.unavailable || conversation == null) {
-      return AppBackHeader(title: 'Conversation', onBack: _back);
+      return AppBackHeader(
+        title: 'Conversation',
+        onBack: _back,
+        showBack: !ConversationsMasterScope.shownOf(context),
+      );
     }
     final peer = conversation.peer;
     final name = peer.displayName.isEmpty
         ? '@${peer.handle}'
         : peer.displayName;
+    // Someone who writes for the first time: who they are, not how to go on.
+    final request = isReceivedRequest(conversation);
     return AppBackHeader(
       title: name,
       onBack: _back,
-      verticalPadding: state.encrypted ? 5.5 : AppHeaderTokens.paddingV,
-      titleContent: ThreadPeerHeader(peer: peer, encrypted: state.encrypted),
-      actions: [
-        if (state.status == ThreadStatus.ready && _searchEnabled)
-          AppIconButton(
-            icon: Icons.search,
-            tooltip: 'Search this conversation',
-            onPressed: _openSearch,
-          ),
-        if (state.status == ThreadStatus.ready)
-          infoSheet
-              ? _InfoSheetButton(
-                  enabled: !state.deleting && !state.accepting && !_blocking,
-                  peer: peer,
-                  canBlock:
-                      graphEnabled &&
-                      peer.userId.isNotEmpty &&
-                      !state.peerBlocked,
-                  showReport: reportsEnabled,
-                  canReport: widget.onReport != null && peer.userId.isNotEmpty,
-                  showEncryption: _showEncryptionEntry(state),
-                  showTimer: _showTimerEntry(cubit, state),
-                  mute: _muteEntry(state, organized: _organized),
-                  onSelected: (action) => _onMenu(action, cubit, conversation),
-                )
-              : _InfoMenu(
-                  showEncryption: _showEncryptionEntry(state),
-                  showTimer: _showTimerEntry(cubit, state),
-                  mute: _muteEntry(state, organized: _organized),
-                  enabled: !state.deleting && !state.accepting && !_blocking,
-                  canBlock:
-                      graphEnabled &&
-                      peer.userId.isNotEmpty &&
-                      !state.peerBlocked,
-                  peerHandle: peer.handle,
-                  showReport: reportsEnabled,
-                  // A deleted-account peer has no user id to report.
-                  canReport: widget.onReport != null && peer.userId.isNotEmpty,
-                  onSelected: (action) => _onMenu(action, cubit, conversation),
+      showBack: !ConversationsMasterScope.shownOf(context),
+      titleContent: request
+          ? SharedLineBuilder(
+              userId: peer.userId,
+              builder: (context, line) =>
+                  ThreadPeerHeader(peer: peer, shared: line),
+            )
+          : ThreadPeerHeader(peer: peer, encrypted: state.encrypted),
+      actions: request
+          ? [
+              // At large text the name keeps the room; it opens the profile too.
+              if (peer.handle.isNotEmpty &&
+                  MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+                AppTextAction(
+                  label: 'View profile',
+                  onPressed: () =>
+                      context.push(AppRouter.profilePath(peer.handle)),
                 ),
-      ],
+              const SizedBox(width: AppSpacing.sm),
+            ]
+          : [
+              if (state.status == ThreadStatus.ready && _searchEnabled)
+                AppIconButton.dz(
+                  icon: DzIcons.search,
+                  tooltip: 'Search this conversation',
+                  onPressed: _openSearch,
+                ),
+              if (state.status == ThreadStatus.ready)
+                infoSheet
+                    ? _InfoSheetButton(
+                        enabled:
+                            !state.deleting && !state.accepting && !_blocking,
+                        peer: peer,
+                        canBlock:
+                            graphEnabled &&
+                            peer.userId.isNotEmpty &&
+                            !state.peerBlocked,
+                        showReport: reportsEnabled,
+                        canReport:
+                            widget.onReport != null && peer.userId.isNotEmpty,
+                        showEncryption: _showEncryptionEntry(state),
+                        showTimer: _showTimerEntry(cubit, state),
+                        mute: _muteEntry(state, organized: _organized),
+                        onSelected: (action) =>
+                            _onMenu(action, cubit, conversation),
+                      )
+                    : _InfoMenu(
+                        showEncryption: _showEncryptionEntry(state),
+                        showTimer: _showTimerEntry(cubit, state),
+                        mute: _muteEntry(state, organized: _organized),
+                        enabled:
+                            !state.deleting && !state.accepting && !_blocking,
+                        canBlock:
+                            graphEnabled &&
+                            peer.userId.isNotEmpty &&
+                            !state.peerBlocked,
+                        peerHandle: peer.handle,
+                        showReport: reportsEnabled,
+                        // A deleted-account peer has no user id to report.
+                        canReport:
+                            widget.onReport != null && peer.userId.isNotEmpty,
+                        onSelected: (action) =>
+                            _onMenu(action, cubit, conversation),
+                      ),
+            ],
     );
   }
 
@@ -206,7 +236,6 @@ extension _ThreadViewBuilders on _ThreadViewState {
     ];
     return [
       ...rows,
-      const EncryptionNoteItem(),
       if (earlier.isNotEmpty) const PlaintextBoundaryItem(),
       ...buildThreadItems(earlier),
     ];
@@ -475,9 +504,6 @@ extension _ThreadViewBuilders on _ThreadViewState {
             onCheckDevices: () =>
                 unawaited(context.push<void>(AppRouter.encryptionSettingsPath)),
           ),
-          EncryptionNoteItem() => const ThreadEncryptionNote(
-            text: kEncryptedNoteText,
-          ),
           PlaintextBoundaryItem() => const _CentredRow(
             child: Text(kNotEncryptedAboveText, textAlign: TextAlign.center),
           ),
@@ -558,6 +584,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
     ThreadCubit cubit,
     ThreadState state,
     bool graphEnabled,
+    bool reportsEnabled,
     bool canAccept, {
     required EncryptionStatus? status,
     required EncryptionAccess encryption,
@@ -635,6 +662,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
               state,
               conversation,
               graphEnabled,
+              reportsEnabled,
               canAccept,
             ),
           );
@@ -750,30 +778,28 @@ extension _ThreadViewBuilders on _ThreadViewState {
     ThreadState state,
     pb.Conversation conversation,
     bool graphEnabled,
+    bool reportsEnabled,
     bool canAccept,
   ) {
     final peer = conversation.peer;
     // Block stays visible while it runs (the banner turns every button off).
     final canBlock =
         graphEnabled && peer.userId.isNotEmpty && !state.peerBlocked;
+    final canReport =
+        widget.onReport != null &&
+        peer.userId.isNotEmpty &&
+        reportsEnabled;
     return ThreadRequestActions(
       // No Accept in read-only mode (it needs `messaging`).
       accept: canAccept ? () => unawaited(_accept(cubit)) : null,
       delete: () => unawaited(_delete(cubit, request: true)),
       block: canBlock ? () => unawaited(_block(cubit, peer)) : null,
+      report: canReport ? () => widget.onReport!(context, conversation) : null,
       accepting: state.accepting,
       deleting: state.deleting,
       blocking: _blocking,
-      note: _requestNote(cubit, state),
+      // An unknown one is never called "not encrypted".
+      notEncrypted: !state.mls && (!cubit.hasPort || state.knownPlain),
     );
-  }
-
-  /// Today's note unless encrypted messaging is present here: an encrypted
-  /// conversation says so; a conversation known to be plaintext keeps the old
-  /// note; an unknown one shows neither (UNSPECIFIED is never "not encrypted").
-  RequestNote _requestNote(ThreadCubit cubit, ThreadState state) {
-    if (state.mls) return RequestNote.encrypted;
-    if (!cubit.hasPort || state.knownPlain) return RequestNote.notEncrypted;
-    return RequestNote.none;
   }
 }

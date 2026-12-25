@@ -38,10 +38,10 @@ class AppIconButton extends StatelessWidget {
     this.color,
     this.glyphSize = iconSize,
     this.dimension = size,
+    this.busy = false,
   }) : dzIcon = icon,
        icon = null,
-       overMedia = false,
-       busy = false;
+       overMedia = false;
 
   final IconData? icon;
   final DzIconData? dzIcon;

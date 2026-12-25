@@ -175,7 +175,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('1 of up to ${room + 1} people'), findsOneWidget);
+        expect(find.text('1 person so far'), findsOneWidget);
         expect(
           tester.widget<GroupPeopleList>(find.byType(GroupPeopleList)).max,
           room,

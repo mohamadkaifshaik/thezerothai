@@ -8,28 +8,23 @@ import '../bloc/common_ground_cubit.dart';
 import '../graph_feature_flags.dart';
 import 'common_ground_line.dart';
 
-/// The one line on what the viewer shares with one person ("In Quiet Readers
-/// with you"), read once. Nothing while it is read, when there is nothing to
-/// say, and with `graph` off.
-class SharedWithLine extends StatefulWidget {
-  const SharedWithLine({
+/// Builds with the one line on what the viewer shares with [userId], read when
+/// it is shown; null while there is none.
+class SharedLineBuilder extends StatefulWidget {
+  const SharedLineBuilder({
     super.key,
     required this.userId,
-    this.style,
-    this.textAlign,
+    required this.builder,
   });
 
   final String userId;
-
-  /// The default is the muted small body.
-  final TextStyle? style;
-  final TextAlign? textAlign;
+  final Widget Function(BuildContext context, String? line) builder;
 
   @override
-  State<SharedWithLine> createState() => _SharedWithLineState();
+  State<SharedLineBuilder> createState() => _SharedLineBuilderState();
 }
 
-class _SharedWithLineState extends State<SharedWithLine> {
+class _SharedLineBuilderState extends State<SharedLineBuilder> {
   CommonGroundCubit? _common;
 
   @override
@@ -40,7 +35,7 @@ class _SharedWithLineState extends State<SharedWithLine> {
   }
 
   @override
-  void didUpdateWidget(SharedWithLine old) {
+  void didUpdateWidget(SharedLineBuilder old) {
     super.didUpdateWidget(old);
     unawaited(_common?.look([widget.userId]));
   }
@@ -55,17 +50,7 @@ class _SharedWithLineState extends State<SharedWithLine> {
   Widget build(BuildContext context) => CommonGroundLine(
     cubit: _common,
     userId: widget.userId,
-    builder: (context, line) => line == null
-        ? const SizedBox.shrink()
-        : Text(
-            line,
-            textAlign: widget.textAlign,
-            style:
-                widget.style ??
-                Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
+    builder: widget.builder,
   );
 }
 

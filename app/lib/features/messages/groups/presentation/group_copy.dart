@@ -15,12 +15,11 @@ import '../domain/group_crypto_ports.dart'
 const kNewGroupTitle = 'New group';
 const kGroupNameLabel = 'Group name';
 const kGroupChoosePlan = 'Add the plan it is for';
+const kGroupChangePlan = 'Choose another plan';
+const kGroupPlanOff = 'Take the plan off';
 
 /// A plan of the group this member does not get to see, or that is gone.
 const kGroupPlanUnseen = "This group's plan isn't available";
-const kGroupCreateEncrypted =
-    'End-to-end encrypted. Everyone you add needs the app with encryption '
-    'turned on.';
 const kGroupInfoTitle = 'Group info';
 const kGroupSearchTooltip = 'Search this group';
 const kGroupEncryptedNote =
@@ -91,8 +90,9 @@ const kGroupReplyOriginalGone = 'That message is no longer in this chat.';
 /// Group info v2 (Phase 3.3).
 const kGroupDescriptionLabel = 'Description';
 const kGroupAddDescription = 'Add a group description';
+const kGroupEditDescription = 'Edit the description';
 const kGroupMaxDescriptionLength = 512;
-const kGroupMuteTitle = 'Mute notifications';
+const kGroupMuteTitle = 'Mute';
 const kGroupMuteSubtitle =
     'New messages arrive without a notification. The unread count still shows.';
 const kGroupInfoAdminsOnlyTitle = 'Only admins can edit group info';

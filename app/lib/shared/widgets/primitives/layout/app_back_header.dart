@@ -24,7 +24,6 @@ class AppBackHeader extends StatelessWidget {
     this.actions = const [],
     this.showBack = true,
     this.namesRoute = false,
-    this.verticalPadding = AppHeaderTokens.paddingV,
     this.titleMaxLines = 1,
     this.line = true,
   });
@@ -40,7 +39,6 @@ class AppBackHeader extends StatelessWidget {
   final List<Widget> actions;
   final bool showBack;
   final bool namesRoute;
-  final double verticalPadding;
   final int? titleMaxLines;
 
   /// The hairline under it; none over a form.
@@ -66,7 +64,6 @@ class AppBackHeader extends StatelessWidget {
           actions: actions,
           showBack: showBack,
           namesRoute: namesRoute,
-          verticalPadding: verticalPadding,
           titleMaxLines: titleMaxLines,
         ),
       ),
@@ -128,7 +125,8 @@ class AppHeaderRow extends StatelessWidget {
   /// Whether a screen reader announces the page by [title] when it opens.
   final bool namesRoute;
 
-  /// A conversation's header is taller inside, so it needs less around it.
+  /// A search field's tap area is taller than what it draws, so it needs less
+  /// around it.
   final double verticalPadding;
 
   /// The most lines of the title and the subtitle; null lets a title someone

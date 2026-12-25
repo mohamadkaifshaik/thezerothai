@@ -147,7 +147,7 @@ void main() {
         } else {
           expectFullScreen();
         }
-        expect(find.text('Rex Request wants to message you'), findsOneWidget);
+        expect(find.textContaining('Rex Request won’t see'), findsOneWidget);
         await tester.tap(find.byTooltip('Back').last);
         await tester.pumpAndSettle();
         expect(rig.stack.last, AppRouter.messageRequestsPath);

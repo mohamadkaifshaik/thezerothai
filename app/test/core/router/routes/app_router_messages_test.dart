@@ -409,7 +409,7 @@ void main() {
         headerFolder: Folder.FOLDER_REQUESTS,
       );
 
-      expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+      expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
       expect(find.byKey(RequestBanner.acceptKey), findsOneWidget);
       expect(find.byKey(RequestBanner.blockKey), findsOneWidget);
       expect(find.byType(MessageComposer), findsNothing);

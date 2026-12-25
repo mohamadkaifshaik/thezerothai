@@ -135,7 +135,7 @@ void main() {
     },
   );
 
-  testWidgets('the row is 72dp high with a 48dp avatar and no divider', (
+  testWidgets('the row is 68dp high with a 48dp avatar and no divider', (
     tester,
   ) async {
     await pumpRow(
@@ -146,7 +146,7 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byType(ConversationRow)).height, 72);
+    expect(tester.getSize(find.byType(ConversationRow)).height, 68);
     expect(find.byType(Divider), findsNothing);
     expect(tester.getSize(find.byType(CircleAvatar).first), const Size(48, 48));
   });
@@ -292,7 +292,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
       tester.getSize(find.byType(ConversationRow)).height,
-      greaterThanOrEqualTo(72),
+      greaterThanOrEqualTo(68),
     );
   }, textScales: kMatrixTextScalesLarge);
 
@@ -369,13 +369,13 @@ void main() {
       }
     }, textScales: kMatrixTextScalesLarge);
 
-    testWidgets('the tick keeps the row at 72dp', (tester) async {
+    testWidgets('the tick keeps the row at 68dp', (tester) async {
       await pumpRow(
         tester,
         ConversationRow(conversation: ticked(brand: true), now: now),
       );
       expect(find.byType(VerifiedBadge), findsOneWidget);
-      expect(tester.getSize(find.byType(ConversationRow)).height, 72);
+      expect(tester.getSize(find.byType(ConversationRow)).height, 68);
     });
 
     testWidgets('the tick moves neither the name '

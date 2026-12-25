@@ -1,3 +1,4 @@
+import 'messages_list_detail.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -15,7 +16,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../graph/presentation/bloc/common_ground_cubit.dart';
 import '../../graph/presentation/widgets/common_ground_line.dart';
-import '../../graph/presentation/widgets/shared_with_line.dart'
+import '../../graph/presentation/widgets/shared_line_builder.dart'
     show commonGroundOf;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../domain/first_message_openers.dart';
@@ -296,6 +297,7 @@ class _DraftViewState extends State<_DraftView> {
               AppBackHeader(
                 title: name,
                 onBack: () => _back(context),
+                showBack: !ConversationsMasterScope.shownOf(context),
                 titleContent: ThreadPeerHeader(peer: peer),
               ),
               Expanded(
@@ -465,9 +467,8 @@ class _FirstMessageHero extends StatelessWidget {
     final name = peer.displayName.isEmpty
         ? '@${peer.handle}'
         : peer.displayName;
-    final body = theme.textTheme.bodyLarge?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final body = AppTextStyles.dzBody(theme)
+        .copyWith(color: theme.colorScheme.onSurfaceVariant);
     // Centred while it fits; scrolls on a short window or at a large text
     // scale instead of overflowing.
     return LayoutBuilder(
@@ -495,27 +496,23 @@ class _FirstMessageHero extends StatelessWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        'Say hello to $name',
+                        'Say hello to ${name.split(' ').first}',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.titleLarge,
+                        style: AppTextStyles.dzTitle(theme),
                       ),
                     ),
                     CommonGroundLine(
                       cubit: ground,
                       userId: peer.userId,
-                      builder: (context, line) => line == null
-                          ? const SizedBox.shrink()
-                          : Text(
-                              line,
-                              textAlign: TextAlign.center,
-                              style: body,
-                            ),
-                    ),
-                    Text(
-                      'Unless you follow each other, your first message '
-                      'arrives as a request.',
-                      textAlign: TextAlign.center,
-                      style: body,
+                      builder: (context, line) => Text(
+                        [
+                          if (line != null) '$line.',
+                          'Unless you follow each other, your first message '
+                              'arrives as a request.',
+                        ].join(' '),
+                        textAlign: TextAlign.center,
+                        style: body,
+                      ),
                     ),
                   ],
                 ),

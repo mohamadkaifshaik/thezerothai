@@ -60,7 +60,7 @@ void main() {
       );
       expect(find.byIcon(Icons.done_all), findsOneWidget);
 
-      // 3. Seen (accent double check + Seen timestamp)
+      // 3. Seen: in words, no ticks
       await tester.pumpWidget(
         wrap(
           MessageBubble.encrypted(
@@ -80,7 +80,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(find.byIcon(Icons.done_all), findsNothing);
       expect(find.textContaining('Seen '), findsOneWidget);
     },
   );

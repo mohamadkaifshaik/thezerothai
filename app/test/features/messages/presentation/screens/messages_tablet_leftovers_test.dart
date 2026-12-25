@@ -357,7 +357,7 @@ void main() {
   // column) spans the pane, as the Inbox's top bar does.
   group('the Requests header in band A', () {
     for (final width in [600.0, 834.0, 839.0]) {
-      testWidgets('${width.toInt()}: its divider spans the pane', (
+      testWidgets('${width.toInt()}: Back leads the pane', (
         tester,
       ) async {
         await open(
@@ -370,11 +370,6 @@ void main() {
           matching: find.byType(AppBackHeader),
         );
         expect(header, findsOneWidget);
-        final divider = tester.getRect(
-          find.descendant(of: header, matching: find.byType(Divider)),
-        );
-        expect(divider.left, moreOrLessEquals(80));
-        expect(divider.right, moreOrLessEquals(width));
         // T8f, one header rule: Back leads the pane (outside the reading
         // column at 761-839) and takes a real tap there.
         final back = tester.getRect(find.byTooltip('Back'));

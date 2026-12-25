@@ -1,6 +1,9 @@
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -143,7 +146,11 @@ class InboxChatRow extends StatelessWidget {
     final nameStyle = theme.textTheme.bodyLarge?.copyWith(
       fontSize: AppFontSize.row,
       height: 21 / AppFontSize.row,
-      fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+      fontWeight: lines > 1
+          ? FontWeight.w700
+          : unread
+          ? FontWeight.w800
+          : FontWeight.w600,
       color: ink,
     );
     final timeStyle = theme.textTheme.bodySmall?.copyWith(
@@ -156,125 +163,113 @@ class InboxChatRow extends StatelessWidget {
     final timeText = shortTime.isEmpty
         ? null
         : Text(shortTime, key: timeKey, maxLines: 1, style: timeStyle);
-    Widget marker(Key key, IconData icon) => Padding(
+    Widget marker(Key key, DzIconData icon) => Padding(
       key: key,
       padding: const EdgeInsetsDirectional.only(start: 6),
-      child: Icon(icon, size: AppIconSize.sm, color: secondary),
+      child: DzIcon(icon, size: 14, color: secondary),
     );
 
     final row = InkWell(
       onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSize.listRow),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppMessagesLayout.gutter,
-            vertical: AppMessagesLayout.rowPaddingV,
-          ),
-          child: Row(
-            crossAxisAlignment: lines > 1
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
-            children: [
-              picture ??
-                  AppAvatar(
-                    url: avatarUrl,
-                    radius: AppMessagesLayout.avatar / 2,
-                    fallbackTint: avatarTint(context, title),
-                    name: title,
-                  ),
-              const SizedBox(width: AppMessagesLayout.rowGap),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        // The name wraps before the marks after it move.
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  title,
-                                  maxLines: large ? 4 : 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: nameStyle,
-                                ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppMessagesLayout.gutter,
+          vertical: lines > 1 ? 12 : AppMessagesLayout.rowPaddingV,
+        ),
+        child: Row(
+          crossAxisAlignment: lines > 1
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            picture ??
+                AppAvatar(
+                  url: avatarUrl,
+                  radius: AppMessagesLayout.avatar / 2,
+                  fallbackTint: avatarTint(context, title),
+                  name: title,
+                ),
+            const SizedBox(width: AppMessagesLayout.rowGap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      // The name wraps before the marks after it move.
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                title,
+                                maxLines: large ? 4 : 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: nameStyle,
                               ),
-                              if (verified != null) ...[
-                                const SizedBox(width: AppSpacing.xs),
-                                VerifiedBadge(
-                                  kind: verified!,
-                                  nameStyle: nameStyle,
-                                ),
-                              ],
-                              if (pinned)
-                                marker(
-                                  pinnedMarkerKey,
-                                  Icons.push_pin_outlined,
-                                ),
-                              if (muted)
-                                marker(
-                                  mutedMarkerKey,
-                                  Icons.notifications_off_outlined,
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (timeText != null && !large) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          timeText,
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    // Always drawn, so both row types keep one height.
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            subtitle,
-                            maxLines: lines,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: unread ? ink : secondary,
-                              fontSize: 14,
-                              height: 20 / 14,
-                              fontWeight: unread
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
                             ),
-                          ),
-                        ),
-                        if (unread) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          _UnreadCount(unreadCount, key: unreadBadgeKey),
-                        ],
-                        if (menu?.more != null) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          menu!.more!,
-                        ],
-                      ],
-                    ),
-                    if (large) ?timeText,
-                    if (note case final note?) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        note,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: secondary,
+                            if (verified != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              VerifiedBadge(
+                                kind: verified!,
+                                nameStyle: nameStyle,
+                              ),
+                            ],
+                            if (pinned) marker(pinnedMarkerKey, DzIcons.pin),
+                            if (muted) marker(mutedMarkerKey, DzIcons.bellOff),
+                          ],
                         ),
                       ),
+                      if (timeText != null && !large) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        timeText,
+                      ],
                     ],
+                  ),
+                  // Always drawn, so both row types keep one height.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          subtitle,
+                          maxLines: lines,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: unread || lines > 1 ? ink : secondary,
+                            fontSize: 14,
+                            height: 20 / 14,
+                            fontWeight: unread && lines == 1
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (unread) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        _UnreadCount(unreadCount, key: unreadBadgeKey),
+                      ],
+                      if (menu?.more != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        menu!.more!,
+                      ],
+                    ],
+                  ),
+                  if (large) ?timeText,
+                  if (note case final note?) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      note,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: secondary,
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -291,7 +286,7 @@ class InboxChatRow extends StatelessWidget {
           CustomSemanticsAction(label: key): value,
       },
       child: selected
-          ? Material(color: context.appColors.selectedRow, child: row)
+          ? Material(color: context.appColors.tealTint, child: row)
           : row,
     );
   }
