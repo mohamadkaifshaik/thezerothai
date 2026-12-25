@@ -51,6 +51,10 @@ abstract class IdentityServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.RemoveSignInMethodRequest request);
   $async.Future<$2.EndOtherSessionsResponse> endOtherSessions(
       $pb.ServerContext ctx, $2.EndOtherSessionsRequest request);
+  $async.Future<$2.ListSessionsResponse> listSessions(
+      $pb.ServerContext ctx, $2.ListSessionsRequest request);
+  $async.Future<$2.EndSessionResponse> endSession(
+      $pb.ServerContext ctx, $2.EndSessionRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -84,6 +88,10 @@ abstract class IdentityServiceBase extends $pb.GeneratedService {
         return $2.RemoveSignInMethodRequest();
       case 'EndOtherSessions':
         return $2.EndOtherSessionsRequest();
+      case 'ListSessions':
+        return $2.ListSessionsRequest();
+      case 'EndSession':
+        return $2.EndSessionRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -125,6 +133,10 @@ abstract class IdentityServiceBase extends $pb.GeneratedService {
         return removeSignInMethod(ctx, request as $2.RemoveSignInMethodRequest);
       case 'EndOtherSessions':
         return endOtherSessions(ctx, request as $2.EndOtherSessionsRequest);
+      case 'ListSessions':
+        return listSessions(ctx, request as $2.ListSessionsRequest);
+      case 'EndSession':
+        return endSession(ctx, request as $2.EndSessionRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

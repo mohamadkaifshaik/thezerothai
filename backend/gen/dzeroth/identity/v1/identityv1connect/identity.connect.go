@@ -86,6 +86,12 @@ const (
 	// IdentityServiceEndOtherSessionsProcedure is the fully-qualified name of the IdentityService's
 	// EndOtherSessions RPC.
 	IdentityServiceEndOtherSessionsProcedure = "/dzeroth.identity.v1.IdentityService/EndOtherSessions"
+	// IdentityServiceListSessionsProcedure is the fully-qualified name of the IdentityService's
+	// ListSessions RPC.
+	IdentityServiceListSessionsProcedure = "/dzeroth.identity.v1.IdentityService/ListSessions"
+	// IdentityServiceEndSessionProcedure is the fully-qualified name of the IdentityService's
+	// EndSession RPC.
+	IdentityServiceEndSessionProcedure = "/dzeroth.identity.v1.IdentityService/EndSession"
 )
 
 // IdentityServiceClient is a client for the dzeroth.identity.v1.IdentityService service.
@@ -247,6 +253,17 @@ type IdentityServiceClient interface {
 	// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
 	// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
 	EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error)
+	// ListSessions is where the caller's account is signed in: the sessions GetMe has seen in the last 90 days that were
+	// not ended, this one first, then by last use. Nothing but the kind of app and two dates is kept of a session: no
+	// address, no place, no device name. FEATURE_DEVICE_SIGN_OUT. No extra Firestore read (the cached profile, up to 60 s old).
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// EndSession ends one other session of the account: from then on it gets UNAUTHENTICATED + SESSION_ENDED on every RPC
+	// (another server instance may accept it for up to 60 s), and the account's push registrations are dropped, so that
+	// device gets no more notifications (the others register again on their next start). Rules as EndOtherSessions.
+	// The caller's own session is refused (VALIDATION "session_id"); one that is unknown or already ended is a no-op.
+	// LIMIT_REACHED "ended_sessions" once 40 are kept: EndOtherSessions clears them. 1 Auth read, 1 Firestore transaction
+	// (1 read, at most 1 write). Writes one PII-safe auth_event=session_ended audit line.
+	EndSession(context.Context, *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the dzeroth.identity.v1.IdentityService service.
@@ -357,6 +374,19 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("EndOtherSessions")),
 			connect.WithClientOptions(opts...),
 		),
+		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
+			httpClient,
+			baseURL+IdentityServiceListSessionsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ListSessions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		endSession: connect.NewClient[v1.EndSessionRequest, v1.EndSessionResponse](
+			httpClient,
+			baseURL+IdentityServiceEndSessionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("EndSession")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -377,6 +407,8 @@ type identityServiceClient struct {
 	confirmSignInMethods    *connect.Client[v1.ConfirmSignInMethodsRequest, v1.ConfirmSignInMethodsResponse]
 	removeSignInMethod      *connect.Client[v1.RemoveSignInMethodRequest, v1.RemoveSignInMethodResponse]
 	endOtherSessions        *connect.Client[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse]
+	listSessions            *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	endSession              *connect.Client[v1.EndSessionRequest, v1.EndSessionResponse]
 }
 
 // CreateProfile calls dzeroth.identity.v1.IdentityService.CreateProfile.
@@ -452,6 +484,16 @@ func (c *identityServiceClient) RemoveSignInMethod(ctx context.Context, req *con
 // EndOtherSessions calls dzeroth.identity.v1.IdentityService.EndOtherSessions.
 func (c *identityServiceClient) EndOtherSessions(ctx context.Context, req *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error) {
 	return c.endOtherSessions.CallUnary(ctx, req)
+}
+
+// ListSessions calls dzeroth.identity.v1.IdentityService.ListSessions.
+func (c *identityServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return c.listSessions.CallUnary(ctx, req)
+}
+
+// EndSession calls dzeroth.identity.v1.IdentityService.EndSession.
+func (c *identityServiceClient) EndSession(ctx context.Context, req *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error) {
+	return c.endSession.CallUnary(ctx, req)
 }
 
 // IdentityServiceHandler is an implementation of the dzeroth.identity.v1.IdentityService service.
@@ -613,6 +655,17 @@ type IdentityServiceHandler interface {
 	// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
 	// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
 	EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error)
+	// ListSessions is where the caller's account is signed in: the sessions GetMe has seen in the last 90 days that were
+	// not ended, this one first, then by last use. Nothing but the kind of app and two dates is kept of a session: no
+	// address, no place, no device name. FEATURE_DEVICE_SIGN_OUT. No extra Firestore read (the cached profile, up to 60 s old).
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// EndSession ends one other session of the account: from then on it gets UNAUTHENTICATED + SESSION_ENDED on every RPC
+	// (another server instance may accept it for up to 60 s), and the account's push registrations are dropped, so that
+	// device gets no more notifications (the others register again on their next start). Rules as EndOtherSessions.
+	// The caller's own session is refused (VALIDATION "session_id"); one that is unknown or already ended is a no-op.
+	// LIMIT_REACHED "ended_sessions" once 40 are kept: EndOtherSessions clears them. 1 Auth read, 1 Firestore transaction
+	// (1 read, at most 1 write). Writes one PII-safe auth_event=session_ended audit line.
+	EndSession(context.Context, *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -719,6 +772,19 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("EndOtherSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceListSessionsHandler := connect.NewUnaryHandler(
+		IdentityServiceListSessionsProcedure,
+		svc.ListSessions,
+		connect.WithSchema(identityServiceMethods.ByName("ListSessions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceEndSessionHandler := connect.NewUnaryHandler(
+		IdentityServiceEndSessionProcedure,
+		svc.EndSession,
+		connect.WithSchema(identityServiceMethods.ByName("EndSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceCreateProfileProcedure:
@@ -751,6 +817,10 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceRemoveSignInMethodHandler.ServeHTTP(w, r)
 		case IdentityServiceEndOtherSessionsProcedure:
 			identityServiceEndOtherSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceListSessionsProcedure:
+			identityServiceListSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceEndSessionProcedure:
+			identityServiceEndSessionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -818,4 +888,12 @@ func (UnimplementedIdentityServiceHandler) RemoveSignInMethod(context.Context, *
 
 func (UnimplementedIdentityServiceHandler) EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.EndOtherSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.ListSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) EndSession(context.Context, *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.EndSession is not implemented"))
 }

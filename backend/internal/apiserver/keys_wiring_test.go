@@ -349,6 +349,15 @@ func TestFreshSessionCuts(t *testing.T) {
 	if _, err := (freshSessionCuts{repo: profileGetter{err: errors.New("down")}}).FreshSessionsValidAfter(context.Background(), "u"); err == nil {
 		t.Error("a failed read answered no cut")
 	}
+	// A session ended on its own is before the cut answered to it; the account's other sessions are not.
+	ended := profileGetter{p: identity.Profile{SessionsValidAfter: cut,
+		SessionsEnc: `[{"s":"2026-11-27T09:00:00Z","l":"2026-11-27T09:00:00Z","e":true}]`}}
+	for at, refused := range map[time.Time]bool{cut.Add(24 * time.Hour): true, cut.Add(25 * time.Hour): false} {
+		ctx := authn.WithClaims(context.Background(), authn.Claims{UID: "u", AuthTime: at})
+		if got, err := (freshSessionCuts{repo: ended}).FreshSessionsValidAfter(ctx, "u"); err != nil || at.Before(got) != refused {
+			t.Errorf("session of %v: cut = %v, %v; want refused %v", at, got, err, refused)
+		}
+	}
 }
 
 // stubPush satisfies keys.PushRegistrations for wiring tests that never drop.

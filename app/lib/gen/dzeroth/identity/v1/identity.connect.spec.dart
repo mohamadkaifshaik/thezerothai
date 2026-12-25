@@ -263,4 +263,28 @@ abstract final class IdentityService {
     dzerothidentityv1identity.EndOtherSessionsRequest.new,
     dzerothidentityv1identity.EndOtherSessionsResponse.new,
   );
+
+  /// ListSessions is where the caller's account is signed in: the sessions GetMe has seen in the last 90 days that were
+  /// not ended, this one first, then by last use. Nothing but the kind of app and two dates is kept of a session: no
+  /// address, no place, no device name. FEATURE_DEVICE_SIGN_OUT. No extra Firestore read (the cached profile, up to 60 s old).
+  static const listSessions = connect.Spec(
+    '/$name/ListSessions',
+    connect.StreamType.unary,
+    dzerothidentityv1identity.ListSessionsRequest.new,
+    dzerothidentityv1identity.ListSessionsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// EndSession ends one other session of the account: from then on it gets UNAUTHENTICATED + SESSION_ENDED on every RPC
+  /// (another server instance may accept it for up to 60 s), and the account's push registrations are dropped, so that
+  /// device gets no more notifications (the others register again on their next start). Rules as EndOtherSessions.
+  /// The caller's own session is refused (VALIDATION "session_id"); one that is unknown or already ended is a no-op.
+  /// LIMIT_REACHED "ended_sessions" once 40 are kept: EndOtherSessions clears them. 1 Auth read, 1 Firestore transaction
+  /// (1 read, at most 1 write). Writes one PII-safe auth_event=session_ended audit line.
+  static const endSession = connect.Spec(
+    '/$name/EndSession',
+    connect.StreamType.unary,
+    dzerothidentityv1identity.EndSessionRequest.new,
+    dzerothidentityv1identity.EndSessionResponse.new,
+  );
 }

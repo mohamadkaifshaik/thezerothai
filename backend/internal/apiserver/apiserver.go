@@ -277,6 +277,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		// overflow lookup applied), not the raw count().
 		identity.WithNotificationBadge(notifications.NewUnreadBadge(notifRepo, graphSvc, graphSvc), log),
 		identity.WithExtrasFlags(featureFlags),
+		identity.WithPushDrop(notifRepo.DropPushRegistrations), // EndSession: the ended device gets no more notifications
 		// An unprotect publishes the privacy_public job (graph accepts the pending requests).
 		identity.WithPrivacyListener(graph.NewPrivacyListener(jobsPublisher), log),
 		identity.WithPrivacy(identity.PrivacyDeps{

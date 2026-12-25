@@ -479,6 +479,14 @@ func uidScanCaseTable() map[string]uidScanCase {
 		identityv1connect.IdentityServiceGetCreatorInsightsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &identityv1.GetCreatorInsightsRequest{WindowDays: 7}
 		}},
+		identityv1connect.IdentityServiceListSessionsProcedure: {Phase: uidScanRead, Want: "any", Why: "FEATURE_DEVICE_SIGN_OUT may be off in the scan world; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &identityv1.ListSessionsRequest{}
+			}},
+		identityv1connect.IdentityServiceEndSessionProcedure: {Phase: uidScanWrite, Want: "any", Why: "FEATURE_DEVICE_SIGN_OUT may be off or a recent sign-in required; no session has this id, so nothing ends",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &identityv1.EndSessionRequest{SessionId: "1"}
+			}},
 		identityv1connect.IdentityServiceListSignInMethodsProcedure: {Phase: uidScanRead, Want: "any", Why: "FEATURE_SIGN_IN_METHODS may be off in the scan world; either answer is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &identityv1.ListSignInMethodsRequest{}

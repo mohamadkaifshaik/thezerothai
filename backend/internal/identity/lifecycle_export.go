@@ -98,6 +98,23 @@ type exportProfile struct {
 	// SessionsValidAfter is the account's session cut (users/{uid}.sessionsValidAfter: sessions that signed in before it
 	// were ended by a device removal), omitted when there is none.
 	SessionsValidAfter *time.Time `json:"sessionsValidAfter,omitempty"`
+	// Sessions is where the account is signed in (sessions.go).
+	Sessions []exportSession `json:"sessions,omitempty"`
+}
+
+type exportSession struct {
+	SignedInAt time.Time `json:"signedInAt"`
+	Platform   string    `json:"platform,omitempty"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	Ended      bool      `json:"ended,omitempty"`
+}
+
+func exportSessions(p Profile) []exportSession {
+	var out []exportSession
+	for _, s := range p.Sessions() {
+		out = append(out, exportSession{SignedInAt: s.SignedInAt.UTC(), Platform: s.Platform, LastSeenAt: s.LastSeenAt.UTC(), Ended: s.Ended})
+	}
+	return out
 }
 
 func profileSection(p Profile) exportProfile {
@@ -108,7 +125,7 @@ func profileSection(p Profile) exportProfile {
 		GroupAddsOff: p.GroupAddsOff, ProfileStatus: p.ProfileStatus,
 		DMPolicy: string(p.DMPolicy), HomeTabs: exportHomeTabs(p),
 		PostsCount: p.PostsCount, CreatedAt: p.CreatedAt.UTC(),
-		SessionsValidAfter: ptrTime(p.SessionsValidAfter.UTC()),
+		SessionsValidAfter: ptrTime(p.SessionsValidAfter.UTC()), Sessions: exportSessions(p),
 	}
 }
 

@@ -111,6 +111,8 @@ type userDoc struct {
 	// SessionsValidAfter is the session cut (EndSessionsBefore), absent = none. A pointer with omitempty so a whole-document
 	// rewrite of an account without one never adds the field; carried by Profile so such a rewrite cannot drop it.
 	SessionsValidAfter *time.Time `firestore:"sessionsValidAfter,omitempty"`
+	// Sessions is where the account is signed in (sessions.go), absent = none known.
+	Sessions []AccountSession `firestore:"sessions,omitempty"`
 	// PlusUntil and PlusVerifiedAt are billing's (users/{uid}.plusUntil, the end of paid access, and the verification
 	// instant that orders those writes): written only by billing, field-level. Pointers with omitempty, so CreateProfile
 	// never stores them; carried by Profile so a whole-document rewrite (UpdateProfile, ChangeHandle) writes back what it
@@ -157,6 +159,7 @@ func (d userDoc) toProfile(uid string) Profile {
 		DeletionRequestedAt:  derefTime(d.DeletionRequestedAt),
 		DeletionJob:          d.DeletionJob.toDomain(),
 		SessionsValidAfter:   derefTime(d.SessionsValidAfter),
+		SessionsEnc:          encodeSessions(d.Sessions),
 		PlusUntil:            derefTime(d.PlusUntil),
 		PlusVerifiedAt:       derefTime(d.PlusVerifiedAt),
 	}
@@ -199,6 +202,7 @@ func profileToDoc(p Profile) userDoc {
 		DeletionRequestedAt:  ptrTime(p.DeletionRequestedAt),
 		DeletionJob:          deletionJobToDoc(p.DeletionJob),
 		SessionsValidAfter:   ptrTime(p.SessionsValidAfter),
+		Sessions:             decodeSessions(p.SessionsEnc),
 		PlusUntil:            ptrTime(p.PlusUntil),
 		PlusVerifiedAt:       ptrTime(p.PlusVerifiedAt),
 	}
