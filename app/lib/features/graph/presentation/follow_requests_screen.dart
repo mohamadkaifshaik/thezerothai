@@ -7,7 +7,8 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell/app_drawer.dart' show followRequestBadgeSpoken;
+import '../../../core/widgets/shell/app_drawer.dart'
+    show followRequestBadgeSpoken;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -113,7 +114,10 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _answers.remove(request));
-      showAppSnack(context, followRequestErrorMessage(e, handle: item.user.handle));
+      showAppSnack(
+        context,
+        followRequestErrorMessage(e, handle: item.user.handle),
+      );
     }
   }
 
@@ -156,7 +160,6 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
         // The list ends above the phone's floating bar.
         bottom: phone,
         child: AppMainColumn(
-          showVerticalBorders: !phone,
           child: Column(
             children: [
               _Header(onBack: _back),

@@ -169,7 +169,6 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final phone = size.width < 600;
-    final desktop = size.width >= 1200;
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('Follow requests: pending controls and accepted state', (
         tester,
@@ -206,7 +205,7 @@ void main() {
         // The side column is the shell's: the page adds nothing to it.
         expect(
           find.byType(AppSideColumn),
-          desktop ? findsOneWidget : findsNothing,
+          size.width >= 1024 ? findsOneWidget : findsNothing,
         );
       });
 

@@ -69,7 +69,7 @@ void main() {
     rig.similar = const [];
     await open(tester);
     expect(find.text('Similar people'), findsNothing);
-    expect(find.text('You might like'), findsOneWidget);
+    expect(find.text('Who to follow'), findsOneWidget);
   });
 
   testWidgets('not on your own profile, a tablet, or with suggestions off', (
@@ -77,7 +77,7 @@ void main() {
   ) async {
     await open(tester, handle: kRigOwnHandle);
     expect(find.byType(SimilarPeopleCard), findsNothing);
-    expect(find.text('You might like'), findsOneWidget);
+    expect(find.text('Who to follow'), findsNothing);
     await open(tester, width: 1024);
     expect(find.byType(SimilarPeopleCard), findsNothing);
     await open(

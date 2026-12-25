@@ -19,11 +19,18 @@ class TrendRow extends StatelessWidget {
     required this.trend,
     required this.onTap,
     this.detailed = false,
+    this.beside = false,
   });
 
   final Trend trend;
   final VoidCallback onTap;
   final bool detailed;
+
+  /// In a box: smaller, and the place in one colour.
+  final bool beside;
+
+  /// The room above and below each trend of a box.
+  static const double besideGap = 5;
 
   /// The last place that stands out.
   static const _podium = 3;
@@ -62,28 +69,37 @@ class TrendRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
+              vertical: beside ? besideGap : 10,
             ),
             child: Row(
               children: [
                 if (ranked) ...[
                   ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: AppExplorePeopleLayout.trendRankWidth,
+                    constraints: BoxConstraints(
+                      minWidth: beside
+                          ? 18
+                          : AppExplorePeopleLayout.trendRankWidth,
                     ),
                     child: Text(
                       '${trend.rank}',
-                      textAlign: TextAlign.center,
+                      textAlign: beside ? TextAlign.start : TextAlign.center,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        color: trend.rank <= _podium
+                        fontSize: beside ? 15 : 20,
+                        height: beside ? 20 / 15 : 24 / 20,
+                        fontWeight: FontWeight.w800,
+                        color: !beside && trend.rank <= _podium
                             ? context.appColors.accentText
                             : muted,
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppExplorePeopleLayout.trendRankGap),
+                  SizedBox(
+                    width: beside
+                        ? AppSpacing.smd
+                        : AppExplorePeopleLayout.trendRankGap,
+                  ),
                 ],
                 Expanded(
                   child: Column(
@@ -91,7 +107,9 @@ class TrendRow extends StatelessWidget {
                     children: [
                       Text(
                         '#${trend.tag}',
-                        style: AppTextStyles.dzRowTitle(theme),
+                        style: beside
+                            ? AppTextStyles.dzRowTitleS(theme)
+                            : AppTextStyles.dzRowTitle(theme),
                       ),
                       Text(
                         line,

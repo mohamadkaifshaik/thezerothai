@@ -353,7 +353,7 @@ void main() {
       expect(find.text("What's your plan?"), findsNothing);
       expect(inHome(find.widgetWithText(AppPillButton, 'Post')), findsNothing);
       expect(inHome(find.byType(WhoToFollowCard)), findsNothing);
-      expect(find.text('You might like'), findsOneWidget);
+      expect(find.text('Who to follow'), findsOneWidget);
     });
 
     for (final MapEntry(key: name, value: size) in _sizes.entries) {

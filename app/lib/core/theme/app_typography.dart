@@ -251,7 +251,7 @@ abstract final class AppTextStyles {
 
   /// Smaller section heading (DzHome): Inter 17/700.
   static TextStyle dzHeadingS(ThemeData t) =>
-      _dz(t, _b, 17, FontWeight.w700, line: 22);
+      _dz(t, _b, 17, FontWeight.w700, line: 24, spacing: -0.17);
 
   /// Card title (ZLists, ZPlanDetail, ZStudio, ZPlus): Inter 16/800.
   static TextStyle dzCardTitle(ThemeData t) =>
@@ -277,7 +277,7 @@ abstract final class AppTextStyles {
 
   /// Compact row title and author name: Inter 15/700.
   static TextStyle dzRowTitleS(ThemeData t) =>
-      _dz(t, _b, 15, FontWeight.w700, line: 21);
+      _dz(t, _b, 15, FontWeight.w700, line: 20);
 
   /// Body text: Inter 15 on a 22 line.
   static TextStyle dzBody(ThemeData t) =>
@@ -297,7 +297,7 @@ abstract final class AppTextStyles {
 
   /// Meta line: Inter 13, muted.
   static TextStyle dzMeta(ThemeData t) =>
-      _dz(t, _b, 13, FontWeight.w400, line: 19, muted: true);
+      _dz(t, _b, 13, FontWeight.w400, line: 18, muted: true);
 
   /// Footnote: Inter 12, muted.
   static TextStyle dzFootnote(ThemeData t) =>

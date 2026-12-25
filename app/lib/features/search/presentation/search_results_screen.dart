@@ -407,7 +407,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
       body: SafeArea(
         bottom: false,
         child: AppMainColumn(
-          showVerticalBorders: !phone,
           child: PostHighlight(
             pattern: _match,
             child: Column(

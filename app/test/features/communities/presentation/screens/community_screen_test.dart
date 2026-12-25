@@ -190,7 +190,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Openings, endgames and puzzles'), findsNWidgets(2));
-      expect(find.text('1.'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
       expect(find.text('Be kind'), findsOneWidget);
       expect(find.text('Stay on topic'), findsOneWidget);
       expect(find.text('Olivia'), findsOneWidget);

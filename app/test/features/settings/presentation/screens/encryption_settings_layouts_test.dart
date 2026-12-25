@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart'
     show DeviceKeysStatus;
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -91,8 +92,7 @@ void main() {
         } else {
           expect(findCategoriesPane(), findsNothing);
         }
-        // The readable column per band: the whole phone width, 680 on the
-        // tablet bands, 600 beside the list on the desktop.
+        // The readable column: the page, up to 680.
         final column = tester.getSize(
           find
               .descendant(
@@ -104,7 +104,7 @@ void main() {
         // The column is the page's width up to its cap: so it equals the
         // page below the cap and equals the cap above it.
         final page = tester.getSize(find.byType(EncryptionSettingsScreen));
-        final cap = width >= 1200 ? 600.0 : (width >= 600 ? 680.0 : 600.0);
+        const cap = AppSize.readableMax;
         expect(
           column.width,
           moreOrLessEquals(page.width < cap ? page.width : cap),

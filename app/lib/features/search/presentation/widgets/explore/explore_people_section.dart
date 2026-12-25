@@ -108,7 +108,7 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
               ? null
               : () => context.push(AppRouter.profileByIdPath(item.user.userId)),
           showDivider: false,
-          exploreSuggestion: true,
+          bioOnHandle: true,
           onFollowed: () => unawaited(cubit.followed(item.user.userId)),
           onGone: () => cubit.drop(item.user.userId),
         );

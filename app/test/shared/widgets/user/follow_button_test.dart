@@ -45,9 +45,9 @@ void main() {
     await tester.pumpWidget(wrap());
 
     expect(find.text('Follow'), findsOneWidget);
-    // The pill is 32dp inside a 48dp hit target.
+    // The pill is 36dp inside a 48dp hit target.
     expect(tester.getSize(find.byType(FollowPill)).height, 48);
-    expect(tester.getSize(find.byType(DecoratedBox).last).height, 32);
+    expect(tester.getSize(find.byType(DecoratedBox).last).height, 36);
   });
 
   testWidgets('tapping Follow calls cubit.follow()', (tester) async {

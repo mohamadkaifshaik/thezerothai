@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
@@ -32,9 +31,7 @@ class DataUsageScreen extends StatelessWidget {
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: ShellGeometry.readableMaxWidth(context),
-          ),
+          constraints: BoxConstraints(maxWidth: AppSize.readableMax),
           child: const _Body(),
         ),
       ),

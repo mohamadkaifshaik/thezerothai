@@ -430,15 +430,15 @@ void main() {
   });
 
   group('desktop: the side column carries the Media grid', () {
-    testWidgets('Media then You might like, beside the header', (tester) async {
+    testWidgets('Media then the links, beside the header', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: _desktop, flags: _fullFlags);
 
       expect(find.byType(ProfileMediaStrip), findsOneWidget);
-      expect(find.text('You might like'), findsOneWidget);
+      expect(find.text('Who to follow'), findsNothing);
       expect(
         tester.getTopLeft(find.byType(ProfileMediaStrip)).dy,
-        lessThan(tester.getTopLeft(find.text('You might like')).dy),
+        lessThan(tester.getTopLeft(find.text('Privacy Policy')).dy),
       );
       expect(
         tester.getTopLeft(find.byType(ProfileMediaStrip)).dx,
@@ -685,9 +685,7 @@ void main() {
       }
     });
 
-    testWidgets('"How others see you" opens on tablet', (
-      tester,
-    ) async {
+    testWidgets('"How others see you" opens on tablet', (tester) async {
       for (final width in [_tablet]) {
         final rig = EditProfileRig(profile: editableProfile());
         await openEditProfile(tester, rig, size: Size(width, 900));

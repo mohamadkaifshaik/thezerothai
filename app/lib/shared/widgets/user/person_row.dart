@@ -8,7 +8,7 @@ import '../primitives/display/app_avatar.dart';
 import 'protected_badge.dart';
 import 'verified_badge.dart';
 
-/// One person in a list: a 44 dp avatar, the name with its verified tick and
+/// One person in a list: a 44 dp avatar (40 in a box), the name with its verified tick and
 /// lock, a muted [detail] line (the @handle), and a [trailing] control.
 ///
 /// The name gives way first: the tick and the lock always stay. The control
@@ -37,7 +37,15 @@ class PersonRow extends StatelessWidget {
     this.nameMaxLines = 1,
     this.divider = false,
     this.padding = defaultPadding,
+    this.avatarSize = AppSize.avatarRow,
   });
+
+  /// As it stands in a box of the side column.
+  static const double sideAvatar = 40;
+  static const EdgeInsetsGeometry sidePadding = EdgeInsets.symmetric(
+    horizontal: AppSpacing.md,
+    vertical: 7,
+  );
 
   final String name;
   final String avatarUrl;
@@ -68,10 +76,11 @@ class PersonRow extends StatelessWidget {
   final bool divider;
   final EdgeInsetsGeometry padding;
 
-  static const double avatarSize = AppSize.avatarRow;
+  final double avatarSize;
 
   /// Where the name starts, for what stands under the row.
-  static const double textInset = AppSpacing.md + avatarSize + AppSpacing.smd;
+  static const double textInset =
+      AppSpacing.md + AppSize.avatarRow + AppSpacing.smd;
   static const EdgeInsetsGeometry defaultPadding = EdgeInsets.symmetric(
     horizontal: AppSpacing.md,
     vertical: 10,

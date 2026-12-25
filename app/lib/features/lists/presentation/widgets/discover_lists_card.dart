@@ -34,7 +34,7 @@ const kDiscoverListsTitle = 'Discover new Lists';
 class DiscoverListsCard extends StatefulWidget {
   const DiscoverListsCard({
     super.key,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
+    this.margin = const EdgeInsets.only(bottom: AppSize.sideGap),
   });
 
   final EdgeInsetsGeometry margin;
@@ -94,6 +94,7 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
         return ContextPaneCard(
           key: const ValueKey('discover-lists'),
           title: kDiscoverListsTitle,
+          rows: AppSpacing.sm,
           actionLabel: 'See all',
           onAction: () => context.push(AppRouter.discoverListsPath),
           margin: widget.margin,

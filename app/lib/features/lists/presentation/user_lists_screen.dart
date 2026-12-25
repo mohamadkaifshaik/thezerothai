@@ -268,11 +268,7 @@ class _FollowOwnerState extends State<_FollowOwner> {
     null => const SizedBox.shrink(),
     final cubit => BlocProvider<RelationshipCubit>.value(
       value: cubit,
-      child: FollowButton(
-        followedBy: _followsViewer,
-        large: true,
-        primary: true,
-      ),
+      child: FollowButton(followedBy: _followsViewer, primary: true),
     ),
   };
 }

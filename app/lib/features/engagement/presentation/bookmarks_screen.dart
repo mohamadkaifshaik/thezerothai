@@ -222,7 +222,6 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
           // it and ends with the bar's inset (ShellBottomInsetSliver).
           bottom: false,
           child: AppMainColumn(
-            showVerticalBorders: !phone,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

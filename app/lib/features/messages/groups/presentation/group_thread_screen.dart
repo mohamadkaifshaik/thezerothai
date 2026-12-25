@@ -564,7 +564,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   void _lendSideColumn(GroupThreadCubit cubit) {
     _sideColumn.set(
       context,
-      active: shellSideColumnBeside(context),
+      active: true,
       builder: (_) => BlocBuilder<GroupThreadCubit, GroupThreadState>(
         bloc: cubit,
         builder: (context, state) {

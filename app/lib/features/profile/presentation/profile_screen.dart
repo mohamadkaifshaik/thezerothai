@@ -659,7 +659,8 @@ class _ScrollColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= AppBreakpoints.mobile;
+        final isWide =
+            MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
         return SingleChildScrollView(
           controller: controller,
           child: Center(

@@ -335,6 +335,7 @@ class _SharedPlansState extends State<_SharedPlans> {
   Widget build(BuildContext context) {
     if (_views.isEmpty) return const SizedBox.shrink();
     return ContextPaneCard(
+      rows: PlanLine.gap,
       title: _views.length == 1 ? 'Shared plan' : 'Shared plans',
       child: Column(
         children: [

@@ -51,6 +51,7 @@ class ResponsiveScaffold extends StatefulWidget {
     this.drawer,
     this.accountChipBuilder,
     this.masterPane,
+    this.masterPaneWidth = AppSize.listPane,
     this.sideBesideMaster = false,
     this.widePage = false,
     this.showBottomBar = true,
@@ -107,6 +108,9 @@ class ResponsiveScaffold extends StatefulWidget {
   /// (band B), where it takes the place of the context pane. Ignored on
   /// phones and in band A.
   final Widget? masterPane;
+
+  /// How wide the [masterPane] is; at most, on a tablet.
+  final double masterPaneWidth;
 
   /// On the desktop, keep the [sideColumn] beside the [masterPane] when the
   /// window fits both ([ShellGeometry.desktopFourColumnsMin]): Messages,
@@ -217,7 +221,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
         master == null && widget.sideColumn != null && widget.sideColumnOnTablet
         ? ShellGeometry.tabletFeedWidthFor(geometry.content.width)
         : null;
-    final colors = context.appColors;
+    final line = BorderSide(color: context.appColors.hairline);
     return Scaffold(
       body: Theme(
         data: baseTheme,
@@ -245,21 +249,20 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               SizedBox(
                 key: const ValueKey('tablet-list-pane'),
                 width:
-                    ShellGeometry.listPaneWidthFor(geometry.content.width) + 1,
-                child: DecoratedBox(
+                    ShellGeometry.listPaneWidthFor(
+                      geometry.content.width,
+                      pane: widget.masterPaneWidth,
+                    ) +
+                    1,
+                child: Container(
                   decoration: BoxDecoration(
-                    border: BorderDirectional(
-                      end: BorderSide(color: colors.hairline),
-                    ),
+                    border: BorderDirectional(end: line),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 1),
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeLeft: true,
-                      removeRight: true,
-                      child: FocusTraversalGroup(child: master),
-                    ),
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeLeft: true,
+                    removeRight: true,
+                    child: FocusTraversalGroup(child: master),
                   ),
                 ),
               ),
@@ -284,16 +287,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
             if (feed != null)
               Container(
                 key: const ValueKey('tablet-side-column'),
-                width: geometry.content.width - feed,
+                // The line before it stands in the page's own room.
+                width: geometry.content.width - feed + 1,
                 alignment: AlignmentDirectional.topStart,
                 decoration: BoxDecoration(
-                  border: BorderDirectional(
-                    start: BorderSide(color: colors.hairline),
-                  ),
+                  border: BorderDirectional(start: line),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSize.tabletSideGutter,
-                ),
+                padding: const EdgeInsetsDirectional.only(start: 20, end: 24),
                 child: SafeArea(
                   left: false,
                   right: false,
@@ -301,12 +301,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                     constraints: const BoxConstraints(
                       maxWidth: AppSize.sideColumn,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.md,
-                      ),
-                      child: FocusTraversalGroup(child: widget.sideColumn!),
-                    ),
+                    child: FocusTraversalGroup(child: widget.sideColumn!),
                   ),
                 ),
               ),
@@ -475,7 +470,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   /// column and the side column in turn.
   Widget _wide(BuildContext context) {
     final baseTheme = Theme.of(context);
-    final colors = baseTheme.colorScheme;
+    final line = BorderSide(color: context.appColors.hairline);
     final master = widget.masterPane;
     final wide = widget.widePage && master == null;
     final side =
@@ -517,32 +512,35 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               if (master != null)
                 SizedBox(
                   key: const ValueKey('desktop-master-pane'),
-                  width: AppSize.sideColumn,
-                  child: DecoratedBox(
+                  width: widget.masterPaneWidth,
+                  child: Container(
                     decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(color: colors.outlineVariant),
-                      ),
+                      border: BorderDirectional(start: line),
                     ),
                     child: group(master),
                   ),
                 ),
-              // The feed column: at most 600dp (a wide page: 974dp), between
-              // two hairlines.
+              // The page: at most 600dp between two hairlines, beside a
+              // master pane what that leaves of 974dp; a wide page all of it,
+              // with no lines.
               // Keyed so inserting or removing `master` before it never
               // unmounts `widget.body` or reparents the shell navigator.
               Flexible(
                 key: const ValueKey('desktop-primary'),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: wide ? AppSize.widePage : AppSize.contentMax,
+                    maxWidth: wide
+                        ? AppSize.widePage
+                        : master != null
+                        ? AppSize.widePage - widget.masterPaneWidth
+                        : AppSize.contentMax,
                   ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.symmetric(
-                        vertical: BorderSide(color: colors.outlineVariant),
-                      ),
-                    ),
+                  child: Container(
+                    decoration: wide
+                        ? const BoxDecoration()
+                        : BoxDecoration(
+                            border: Border.symmetric(vertical: line),
+                          ),
                     child: group(_keyedBody),
                   ),
                 ),
@@ -550,15 +548,12 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               if (side != null)
                 Padding(
                   key: const ValueKey('desktop-side-column'),
-                  padding: const EdgeInsets.only(left: AppSpacing.lg),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.lg,
+                  ),
                   child: SizedBox(
                     width: AppSize.sideColumn,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.md,
-                      ),
-                      child: group(side),
-                    ),
+                    child: group(side),
                   ),
                 ),
             ],
@@ -570,7 +565,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       content: ShellGeometry.desktopColumnFor(
         MediaQuery.sizeOf(context),
         MediaQuery.paddingOf(context),
-        master: master != null,
+        master: master == null ? null : widget.masterPaneWidth,
         side: side != null,
         sideBesideMaster: master != null && side != null,
         wide: wide,

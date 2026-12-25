@@ -43,17 +43,6 @@ void main() {
     expect(cubit.state.items.length, 5);
   });
 
-  test('hide removes the row from the state and the repository', () async {
-    await cubit.ensureLoaded('me');
-
-    cubit.hide('u2');
-
-    expect(_ids(cubit), ['u1', 'u3', 'u4', 'u5']);
-    await cubit.ensureLoaded('me');
-    expect(_ids(cubit), ['u1', 'u3', 'u4', 'u5']);
-    expect(rig.suggestionCalls, 1);
-  });
-
   test(
     'drop removes the row for good: state, repository and disk (L-1)',
     () async {
@@ -146,19 +135,6 @@ void main() {
       expect(rig.suggestionCalls, 2);
     });
 
-    test('dismissals never refill, even when they empty the card', () async {
-      rig.users = [suggestedUser(1), suggestedUser(2)];
-      await cubit.ensureLoaded('me');
-
-      cubit
-        ..hide('u1')
-        ..hide('u2');
-      await cubit.ensureLoaded('me');
-
-      expect(cubit.state.items, isEmpty);
-      expect(rig.suggestionCalls, 1);
-    });
-
     test('a NOT_FOUND drop never refills', () async {
       rig.users = [suggestedUser(1)];
       await cubit.ensureLoaded('me');
@@ -223,16 +199,8 @@ void main() {
     expect(cubit.state.items, isEmpty);
   });
 
-  test('hide before anything is loaded does nothing', () {
-    cubit.hide('u2');
-
-    expect(cubit.state.items, isEmpty);
-  });
-
   test('reset empties the state and forgets the session', () async {
     await cubit.ensureLoaded('me');
-    cubit.hide('u2');
-
     cubit.reset();
 
     expect(cubit.state.items, isEmpty);

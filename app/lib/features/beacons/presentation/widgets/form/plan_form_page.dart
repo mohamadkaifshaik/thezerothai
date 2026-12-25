@@ -90,22 +90,13 @@ class PlanFormPage extends StatelessWidget {
                           children: [
                             ContextPaneCard(
                               title: 'How people will see it',
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.sm,
-                                  0,
-                                  AppSpacing.sm,
-                                  AppSpacing.sm,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  spacing: AppSpacing.xs,
-                                  children: [
-                                    PlanDraftCard(plan: plan),
-                                    _preview(context, AppButtonVariant.text),
-                                  ],
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: AppSpacing.xs,
+                                children: [
+                                  PlanDraftCard(plan: plan),
+                                  _preview(context, AppButtonVariant.text),
+                                ],
                               ),
                             ),
                             ...side,

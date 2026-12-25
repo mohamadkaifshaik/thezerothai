@@ -44,19 +44,9 @@ class FollowButton extends StatelessWidget {
     this.followedBy = false,
     this.onGone,
     this.source = FollowSource.other,
-    this.large = false,
     this.photoViewer = false,
-    this.homeSuggestion = false,
-    this.exploreSuggestion = false,
-    this.postDetail = false,
     this.primary = false,
   });
-
-  /// The 36dp pill of the profile header (32dp otherwise).
-  final bool large;
-  final bool homeSuggestion;
-  final bool exploreSuggestion;
-  final bool postDetail;
 
   /// Follow in the brand teal: the one main action of its page (a profile).
   final bool primary;
@@ -144,10 +134,6 @@ class FollowButton extends StatelessWidget {
             label: label,
             hoverLabel: hoverLabel,
             style: style,
-            large: large || homeSuggestion || exploreSuggestion,
-            homeSuggestion: homeSuggestion,
-            exploreSuggestion: exploreSuggestion,
-            postDetail: postDetail,
             primary: primary,
             photoViewer: photoViewer,
             busy: state.isUpdating,

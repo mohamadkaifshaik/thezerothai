@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../media/domain/video_edit.dart';
 
@@ -101,40 +100,23 @@ class ProfileMediaStrip extends StatelessWidget {
     if (tiles.isEmpty) return const SizedBox.shrink();
     return ContextPaneCard(
       title: kProfileMediaTitle,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.xs,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _TileGrid(
-              count: tiles.length,
-              tile: (i) => ProfileMediaThumb(
-                key: ValueKey(
-                  'profile-media-${tiles[i].postId}-${tiles[i].index}',
-                ),
-                media: tiles[i].media,
-                onOpen: () => onOpen(tiles[i]),
+      actionLabel: onSeeAll == null ? null : 'See all',
+      actionSemanticsLabel: onSeeAll == null ? null : 'See all media',
+      onAction: onSeeAll,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TileGrid(
+            count: tiles.length,
+            tile: (i) => ProfileMediaThumb(
+              key: ValueKey(
+                'profile-media-${tiles[i].postId}-${tiles[i].index}',
               ),
+              media: tiles[i].media,
+              onOpen: () => onOpen(tiles[i]),
             ),
-            if (onSeeAll == null)
-              const SizedBox(height: AppSpacing.md - AppSpacing.xs)
-            else
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppPillButton(
-                  label: 'See all',
-                  variant: AppButtonVariant.text,
-                  semanticsLabel: 'See all media',
-                  onPressed: onSeeAll,
-                ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -150,34 +132,23 @@ class ProfileMediaStripPlaceholder extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return ContextPaneCard(
       title: kProfileMediaTitle,
-      child: Padding(
-        // The strip's own padding, and See all's 48 dp row kept empty, so
-        // the cards below do not move when the images arrive.
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.xs,
-        ),
-        child: Semantics(
-          label: 'Loading media',
-          container: true,
-          excludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _TileGrid(
-                count: kProfileMediaStripMax,
-                tile: (_) => DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(AppRadius.thumb),
-                  ),
+      child: Semantics(
+        label: 'Loading media',
+        container: true,
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TileGrid(
+              count: kProfileMediaStripMax,
+              tile: (_) => DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(AppRadius.thumb),
                 ),
               ),
-              const SizedBox(height: AppSpacing.minTapTarget),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

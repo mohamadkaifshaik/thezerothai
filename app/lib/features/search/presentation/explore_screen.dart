@@ -329,11 +329,9 @@ class _ExploreScreenState extends State<ExploreScreen>
     ];
     // Pulling down refreshes the page on screen.
     final peopleOn = isFollowSuggestionsEnabled(context);
-    // Where the shell has a side column the trends stand there, and on a
-    // desktop the people to follow.
-    final trendsBeside = shellSideColumnBeside(context);
-    final peopleInline =
-        peopleOn && MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
+    // Where the shell has a side column the trends and the people to follow
+    // stand there.
+    final beside = shellSideColumnBeside(context);
     void openEntry(ExploreFeedCubit feed, int index) => unawaited(
       // The viewer shares this feed: back finds the page as it was, and the
       // viewer never closes it.
@@ -359,7 +357,7 @@ class _ExploreScreenState extends State<ExploreScreen>
               scrollCacheExtent: cacheExtent,
               slivers: [
                 if (nearby != null) ExplorePlansSection(cubit: nearby),
-                if (trends && !trendsBeside) const ExploreTrendsSection(),
+                if (trends && !beside) const ExploreTrendsSection(),
                 if (feed != null)
                   ExplorePhotosSection(
                     cubit: feed,
@@ -367,7 +365,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                     onOpenEntry: (i) => openEntry(feed, i),
                     onSeeAll: () => openTab(ExploreTab.photos),
                   ),
-                if (peopleInline) const ExplorePeopleSection(),
+                if (peopleOn && !beside) const ExplorePeopleSection(),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
                 const ShellBottomInsetSliver(),
               ],

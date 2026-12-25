@@ -58,10 +58,7 @@ import '../features/beacons/data/beacons_repository.dart';
 import '../features/beacons/data/database_plan_form_store.dart';
 import '../features/beacons/domain/plan_quick_start.dart';
 import '../features/location/data/location_repository.dart';
-import '../features/beacons/presentation/bloc/happening_nearby_session.dart';
 import '../features/beacons/presentation/bloc/plans_session.dart';
-import '../features/beacons/presentation/widgets/cards/happening_nearby_card.dart'
-    show kHappeningNearbyFlags;
 import '../features/creator_insights/data/creator_insights_repository.dart';
 import '../features/communities/data/communities_repository.dart';
 import '../features/lists/data/home_tabs_repository.dart';
@@ -517,15 +514,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           location: widget.locationRepository,
           relationshipChanges: relationshipChangesOf(widget.graphRepository),
         );
-  // The desktop side column's "Happening nearby" count: one Nearby call per
-  // 5 minutes, only once a card asks. Null without both repositories (tests).
-  late final HappeningNearbySession? _happening =
-      widget.beaconsRepository == null || widget.locationRepository == null
-      ? null
-      : HappeningNearbySession(
-          beacons: widget.beaconsRepository!,
-          location: widget.locationRepository!,
-        );
   // The inbox and the Requests folder, shared by the `/messages` route, the
   // band B list pane and the Messages split page. Created on first read only,
   // while Messages is available; the account reset and access turning `hidden`
@@ -790,7 +778,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         idBearing: true,
       )
       ..register('plans', () => _plans?.reset(), idBearing: true)
-      ..register('happening nearby', () => _happening?.reset(), idBearing: true)
       ..register('conversations', _conversations.reset, idBearing: true)
       ..register('message privacy', _ownPrivacy.clear, idBearing: true)
       ..register('badges', () {
@@ -1118,7 +1105,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     // rebuilds it (its audience chips are fixed at construction).
     if (flagsChanged) _plans?.featuresChanged(state.enabledFeatures);
     if (flagsChanged) {
-      _happening?.featuresChanged(state.enabledFeatures, kHappeningNearbyFlags);
     }
     // `messaging` off with no read-only answer drops the hoisted folders.
     if (flagsChanged) _onMessagingAccess();
@@ -1201,7 +1187,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _trends?.close();
     unawaited(_rankings?.close());
     _plans?.dispose();
-    _happening?.dispose();
     _conversations.dispose();
     _hiddenActors.dispose();
     _homeRetap.dispose();
@@ -1415,8 +1400,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           RepositoryProvider.value(value: widget.locationRepository!),
         if (_plans case final plans?)
           RepositoryProvider<PlansSession>.value(value: plans),
-        if (_happening case final happening?)
-          RepositoryProvider<HappeningNearbySession>.value(value: happening),
         RepositoryProvider<ConversationsSession>.value(value: _conversations),
         RepositoryProvider<NotificationHiddenActors>.value(
           value: _hiddenActors,

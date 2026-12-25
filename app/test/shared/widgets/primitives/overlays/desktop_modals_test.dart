@@ -240,11 +240,14 @@ void main() {
             '${master ? 'master pane' : 'side column'}', (tester) async {
           await _pump(tester, width: width, side: side, master: master);
           expect(
-            desktopColumnRect(
-              tester,
-              Size(width, _height),
-              side: side,
-              master: master,
+            // The page is inside the column's two lines.
+            const EdgeInsets.symmetric(horizontal: 1).deflateRect(
+              desktopColumnRect(
+                tester,
+                Size(width, _height),
+                side: side,
+                master: master,
+              ),
             ),
             _renderedColumn(tester),
           );
@@ -593,7 +596,7 @@ void main() {
           expect(
             snack.width,
             closeTo(
-              (column.width - 30).clamp(0, AppSize.dialogMax).toDouble(),
+              (column.width + 2 - 30).clamp(0, AppSize.dialogMax).toDouble(),
               0.5,
             ),
           );

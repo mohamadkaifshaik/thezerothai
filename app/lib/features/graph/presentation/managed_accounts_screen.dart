@@ -6,7 +6,6 @@ import 'package:uuid/uuid.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -159,9 +158,7 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
+            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

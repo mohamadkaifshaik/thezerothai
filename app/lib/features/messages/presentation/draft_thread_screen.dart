@@ -277,7 +277,7 @@ class _DraftViewState extends State<_DraftView> {
   Widget build(BuildContext context) {
     _sideColumn.set(
       context,
-      active: shellSideColumnBeside(context),
+      active: true,
       builder: (context) => ThreadSideBoxes(
         peer: peer,
         onViewProfile: peer.handle.isEmpty

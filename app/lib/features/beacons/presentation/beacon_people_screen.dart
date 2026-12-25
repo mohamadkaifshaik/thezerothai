@@ -487,34 +487,26 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       if (_requests != null)
         ContextPaneCard(
           title: 'Going',
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.sm,
-              AppSpacing.sm,
-            ),
-            child: BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
-              bloc: _going,
-              builder: (context, state) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _organiser(view),
-                  for (final p in state.rows) _goingRow(p),
-                  if (state.error case final error?)
-                    AppNoticeBanner(
-                      message: beaconsErrorMessage(error),
-                      onRetry: _going.load,
-                    )
-                  else if (state.hasMore)
-                    AppPillButton(
-                      label: 'Show more',
-                      variant: AppButtonVariant.text,
-                      compact: true,
-                      onPressed: state.loadingMore ? null : _going.loadMore,
-                    ),
-                ],
-              ),
+          child: BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
+            bloc: _going,
+            builder: (context, state) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _organiser(view),
+                for (final p in state.rows) _goingRow(p),
+                if (state.error case final error?)
+                  AppNoticeBanner(
+                    message: beaconsErrorMessage(error),
+                    onRetry: _going.load,
+                  )
+                else if (state.hasMore)
+                  AppPillButton(
+                    label: 'Show more',
+                    variant: AppButtonVariant.text,
+                    compact: true,
+                    onPressed: state.loadingMore ? null : _going.loadMore,
+                  ),
+              ],
             ),
           ),
         ),
@@ -536,39 +528,31 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       final stays = left == 1 ? 'stays' : 'stay';
       return ContextPaneCard(
         title: 'Share this plan',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.sm,
-            children: [
-              Text(switch (asked) {
-                0 => '$spots ${left == 1 ? 'is' : 'are'} still open.',
-                1 => '$spots $stays open if you accept this request.',
-                2 => '$spots $stays open if you accept both.',
-                _ => '$spots $stays open if you accept everyone.',
-              }),
-              Builder(
-                builder: (context) => AppPillButton(
-                  label: 'Share plan',
-                  icon: Icons.ios_share,
-                  variant: AppButtonVariant.outline,
-                  compact: true,
-                  stretch: true,
-                  onPressed: () => showPlanShareMenu(
-                    context,
-                    view,
-                    anchor: targetRectOf(context),
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            Text(switch (asked) {
+              0 => '$spots ${left == 1 ? 'is' : 'are'} still open.',
+              1 => '$spots $stays open if you accept this request.',
+              2 => '$spots $stays open if you accept both.',
+              _ => '$spots $stays open if you accept everyone.',
+            }),
+            Builder(
+              builder: (context) => AppPillButton(
+                label: 'Share plan',
+                icon: Icons.ios_share,
+                variant: AppButtonVariant.outline,
+                compact: true,
+                stretch: true,
+                onPressed: () => showPlanShareMenu(
+                  context,
+                  view,
+                  anchor: targetRectOf(context),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }

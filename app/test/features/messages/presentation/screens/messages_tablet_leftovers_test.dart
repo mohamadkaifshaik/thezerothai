@@ -337,7 +337,7 @@ void main() {
     }
 
     for (final width in [390.0, 1440.0]) {
-      testWidgets('${width.toInt()}: today\'s column (at most 600)', (
+      testWidgets('${width.toInt()}: one column (at most 612)', (
         tester,
       ) async {
         await open(
@@ -346,7 +346,7 @@ void main() {
           location: AppRouter.messagePath(inboxId(1)),
         );
         final col = column(tester);
-        expect(col.width, width < 600 ? width : 600);
+        expect(col.width, width < 600 ? width : 612);
         expect(headerDivider(tester).width, col.width);
         await done(tester);
       });

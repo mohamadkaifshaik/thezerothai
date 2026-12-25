@@ -309,36 +309,15 @@ void main() {
     expect(find.text('search q=go'), findsOneWidget);
   });
 
-  group('desktop side column pill (W4-18)', () {
-    testWidgets('shows on Home at 1200', (tester) async {
-      await pump(tester, location: '/home', size: const Size(1200, 900));
-      expect(find.byType(AppSearchField), findsOneWidget);
-    });
-
-    testWidgets('is hidden on /explore (only the centre header has it)', (
-      tester,
-    ) async {
-      await pump(tester, size: const Size(1536, 900));
-      expect(find.byType(AppSearchField), findsOneWidget);
-      final x = tester.getCenter(find.byType(AppSearchField)).dx;
-      expect(x, lessThan(1536 - AppSize.sideColumn));
-    });
-
-    testWidgets('is absent with search off', (tester) async {
-      await pump(
-        tester,
-        location: '/home',
-        size: const Size(1536, 900),
-        flags: {'posts'},
-      );
-      expect(find.byType(AppSearchField), findsNothing);
-    });
-
-    testWidgets('opens the search page', (tester) async {
-      await pump(tester, location: '/home', size: const Size(1200, 900));
-      await submitSearch(tester, 'go');
-      expect(find.text('search q=go'), findsOneWidget);
-    });
+  testWidgets('the search field is on Explore only, never in the column', (
+    tester,
+  ) async {
+    await pump(tester, location: '/home', size: const Size(1536, 900));
+    expect(find.byType(AppSearchField), findsNothing);
+    await pump(tester, size: const Size(1536, 900));
+    expect(find.byType(AppSearchField), findsOneWidget);
+    final x = tester.getCenter(find.byType(AppSearchField)).dx;
+    expect(x, lessThan(1536 - AppSize.sideColumn));
   });
 
   group('responsive matrix: no overflow', () {
@@ -683,7 +662,7 @@ void main() {
       expect(find.textContaining('loaded'), findsNothing);
     });
 
-    testWidgets('side column card: top 5, See all opens the whole list', (
+    testWidgets('side column card on Home: top 4, See all opens the whole list', (
       tester,
     ) async {
       final search = repo(8);
@@ -695,8 +674,8 @@ void main() {
         search: search,
       );
       expect(find.text("Talked about today"), findsOneWidget);
-      expect(find.text('#tag5'), findsOneWidget);
-      expect(find.text('#tag6'), findsNothing);
+      expect(find.text('#tag4'), findsOneWidget);
+      expect(find.text('#tag5'), findsNothing);
       await tester.tap(find.text('See all'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/explore/trending');

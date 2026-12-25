@@ -146,29 +146,27 @@ class CommunityHeader extends StatelessWidget {
             ?menu,
           ],
         ),
-        LayoutBuilder(
-          builder: (context, constraints) => Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: constraints.maxWidth < AppBreakpoints.mobile
-                  ? AppSpacing.md
-                  : AppProfileLayout.gutterWide,
-              vertical: AppSpacing.smd,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: community != null
-                  ? _text(context, community)
-                  : [
-                      if (state.status == CommunityDetailStatus.error)
-                        AppPillButton(
-                          label: "Couldn't load Community details. Retry",
-                          variant: AppButtonVariant.text,
-                          onPressed: onRetry,
-                        )
-                      else
-                        const _Loading(),
-                    ],
-            ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                ? AppSpacing.md
+                : AppProfileLayout.gutterWide,
+            vertical: AppSpacing.smd,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: community != null
+                ? _text(context, community)
+                : [
+                    if (state.status == CommunityDetailStatus.error)
+                      AppPillButton(
+                        label: "Couldn't load Community details. Retry",
+                        variant: AppButtonVariant.text,
+                        onPressed: onRetry,
+                      )
+                    else
+                      const _Loading(),
+                  ],
           ),
         ),
       ],

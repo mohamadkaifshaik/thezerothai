@@ -222,7 +222,7 @@ class _ArticleFollowState extends State<_ArticleFollow> {
             userId: widget.authorId,
             initial: relationship,
           ),
-          child: const FollowButton(large: true),
+          child: const FollowButton(),
         );
       },
     );

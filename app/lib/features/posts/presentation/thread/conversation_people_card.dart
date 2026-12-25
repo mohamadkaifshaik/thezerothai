@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -103,12 +102,14 @@ class _ConversationPeopleCardState extends State<ConversationPeopleCard> {
       if (shown.isEmpty) return const SizedBox.shrink();
       final more = !_expanded && people.length > kConversationPeopleRows;
       return ContextPaneCard(
+        rows: 0,
         key: const ValueKey('conversation-people'),
         title: 'Also in this conversation',
         actionLabel: more ? 'Show more' : null,
         onAction: more ? () => setState(() => _expanded = true) : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 2,
           children: [
             for (final person in shown)
               UserListRow(
@@ -117,12 +118,11 @@ class _ConversationPeopleCardState extends State<ConversationPeopleCard> {
                   user: person,
                   relationship: _relationships[person.userId],
                 ),
-                homeSuggestion: true,
+                beside: true,
                 showDivider: false,
                 onProfileTap: () =>
                     context.push(AppRouter.profileByIdPath(person.userId)),
               ),
-            const SizedBox(height: AppSpacing.sm),
           ],
         ),
       );

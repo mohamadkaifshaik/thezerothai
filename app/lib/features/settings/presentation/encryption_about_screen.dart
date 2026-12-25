@@ -50,9 +50,7 @@ class EncryptionAboutScreen extends StatelessWidget {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
+            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
             child: ClaimVisibilityBuilder(
               platform: platform,
               builder: (context, visible) => ListView(

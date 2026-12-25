@@ -39,6 +39,7 @@ class ListSideBoxes extends StatelessWidget {
             children: [
               if (list != null && people.isNotEmpty)
                 ContextPaneCard(
+                  rows: 0,
                   key: const ValueKey('list-people'),
                   title: 'People on this List',
                   actionLabel: 'See all ${list.memberCount}',
@@ -51,6 +52,7 @@ class ListSideBoxes extends StatelessWidget {
                           key: ValueKey(person.user.userId),
                           item: person,
                           showDivider: false,
+                          beside: true,
                           onProfileTap: () => context.push(
                             AppRouter.profileByIdPath(person.user.userId),
                           ),

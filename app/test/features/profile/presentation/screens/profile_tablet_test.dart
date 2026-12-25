@@ -91,9 +91,7 @@ void main() {
     });
 
     for (final w in <double>[744, 1024]) {
-      testWidgets('at $w: the Media feed is asked for once', (
-        tester,
-      ) async {
+      testWidgets('at $w: the Media feed is asked for once', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w);
         expect(rig.count('feed:$kRigOwnId:media'), w >= _besideMin ? 1 : 0);
@@ -160,10 +158,9 @@ void main() {
         final page = tester.getRect(find.byType(ProfileScreen));
         final content = width - AppSize.railCompact;
         expect(page.left, AppSize.railCompact);
-        expect(
-          page.width,
-          ShellGeometry.tabletFeedWidthFor(content) ?? content,
-        );
+        final feed = ShellGeometry.tabletFeedWidthFor(content);
+        // With the column, a line between the two.
+        expect(page.width, feed == null ? content : feed - 1);
       },
       widths: kTabletMatrixWidths,
       textScales: kTabletTextScales,
@@ -203,9 +200,7 @@ void main() {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
         testWidgets('$mode at $w, pushed from the profile: people to follow '
-            'beside it where they fit', (
-          tester,
-        ) async {
+            'beside it where they fit', (tester) async {
           final rig = ProfileTabletRig();
           await rig.pump(tester, width: w, flags: flags);
           await tester.tap(

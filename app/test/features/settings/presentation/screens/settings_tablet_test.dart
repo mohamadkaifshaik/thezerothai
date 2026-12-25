@@ -208,8 +208,8 @@ void main() {
   group('band B geometry', () {
     for (final (width, list, detail) in const [
       (840.0, 320.0, 439.0),
-      (1024.0, 377.0, 566.0),
-      (1199.0, 400.0, 718.0),
+      (1024.0, 320.0, 623.0),
+      (1199.0, 320.0, 798.0),
     ]) {
       testWidgets('${width.toInt()}dp: rail 80 | list $list | 1 | detail '
           '$detail', (tester) async {
@@ -223,7 +223,10 @@ void main() {
         expect(pane.left, AppSize.railCompact);
         expect(pane.width, list + 1);
         expect(
-          ShellGeometry.listPaneWidthFor(width - AppSize.railCompact),
+          ShellGeometry.listPaneWidthFor(
+            width - AppSize.railCompact,
+            pane: AppSize.settingsPane,
+          ),
           list,
         );
         expect(page.left, AppSize.railCompact + list + 1);
@@ -884,7 +887,10 @@ void main() {
               expect(page.left, AppSize.railCompact);
               expect(page.width, content);
             } else {
-              final list = ShellGeometry.listPaneWidthFor(content);
+              final list = ShellGeometry.listPaneWidthFor(
+                content,
+                pane: AppSize.settingsPane,
+              );
               expect(
                 tester.getRect(find.byKey(const ValueKey('tablet-list-pane'))),
                 Rect.fromLTWH(AppSize.railCompact, 0, list + 1, page.height),

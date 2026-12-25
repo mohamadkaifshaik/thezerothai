@@ -196,7 +196,9 @@ class _ProfileHeaderBody extends StatelessWidget {
         context.select((RelationshipCubit c) => c.state.relationship.blocking);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final phone = constraints.maxWidth < AppBreakpoints.mobile;
+        // Its own width, for the preview in a dialog. A page between two
+        // column lines is 2 dp narrower than the column.
+        final phone = constraints.maxWidth < AppSize.contentMax - 2;
         final gutter = phone ? AppSpacing.md : AppProfileLayout.gutterWide;
         final photo = phone
             ? AppProfileLayout.avatarPhone
@@ -367,7 +369,6 @@ class _ProfileHeaderBody extends StatelessWidget {
             child: FollowButton(
               followedBy: header.followedBy,
               source: FollowSource.profile,
-              large: true,
               primary: true,
             ),
           ),

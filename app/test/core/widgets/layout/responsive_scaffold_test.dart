@@ -219,18 +219,19 @@ void main() {
     ) async {
       await _pump(tester, _scaffold(), width: 1600);
 
-      expectSize(tester, find.byKey(_bodyKey), width: AppSize.contentMax);
-      final box = tester.widget<DecoratedBox>(
+      expectSize(tester, find.byKey(_bodyKey), width: 600 - 2);
+      final box = tester.widget<Container>(
         find
             .ancestor(
               of: find.byKey(_bodyKey),
-              matching: find.byType(DecoratedBox),
+              matching: find.byType(Container),
             )
             .first,
       );
-      final border = (box.decoration as BoxDecoration).border! as Border;
-      expect(border.left.color, appLightTheme.colorScheme.outlineVariant);
-      expect(border.right.color, appLightTheme.colorScheme.outlineVariant);
+      final border = (box.decoration! as BoxDecoration).border! as Border;
+      final hairline = appLightTheme.extension<AppColors>()!.hairline;
+      expect(border.left.color, hairline);
+      expect(border.right.color, hairline);
     });
 
     testWidgets('the 350dp side column shows when a screen provides one', (
@@ -257,7 +258,7 @@ void main() {
     ) async {
       await _pump(tester, _scaffold(), width: 1600);
 
-      expectSize(tester, find.byKey(_bodyKey), width: AppSize.contentMax);
+      expectSize(tester, find.byKey(_bodyKey), width: 600 - 2);
     });
 
     testWidgets('the account chip is built extended and sits at the bottom of '
@@ -1218,7 +1219,7 @@ void main() {
         expect(find.byKey(_sideKey), findsOneWidget);
         // (At 1200 the side column squeezes the column, as today.)
         if (width == 1440) {
-          expectSize(tester, find.byKey(_bodyKey), width: AppSize.contentMax);
+          expectSize(tester, find.byKey(_bodyKey), width: 600 - 2);
         }
       }
     });
@@ -1354,8 +1355,8 @@ void main() {
 
     for (final (width, list, detail) in const [
       (840.0, 320.0, 439.0),
-      (1024.0, 377.0, 566.0),
-      (1199.0, 400.0, 718.0),
+      (1024.0, 360.0, 583.0),
+      (1199.0, 360.0, 758.0),
     ]) {
       testWidgets('${width.toInt()} dp: rail | list ${list.toInt()} | '
           'hairline | detail ${detail.toInt()}', (tester) async {
@@ -1386,13 +1387,14 @@ void main() {
       });
     }
 
-    testWidgets('desktop keeps it in place of the side column (unchanged)', (
+    testWidgets('desktop keeps it in place of the side column', (
       tester,
     ) async {
       await pumpAt(tester, shell(), 1300);
 
       expect(find.byKey(masterKey), findsOneWidget);
-      expect(tester.getSize(find.byKey(masterKey)).width, AppSize.sideColumn);
+      // The line at its start is part of it.
+      expect(tester.getSize(find.byKey(masterKey)).width, 360 - 1);
       expect(find.byKey(_sideKey), findsNothing);
     });
   });
