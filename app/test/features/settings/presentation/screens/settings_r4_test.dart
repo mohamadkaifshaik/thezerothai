@@ -4,20 +4,17 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
-import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/domain/notification_prefs.dart';
 import 'package:dzeroth/features/notifications/domain/notifications_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
-import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/settings/data/own_privacy_store.dart';
 import 'package:dzeroth/features/settings/domain/message_privacy.dart';
 import 'package:dzeroth/features/settings/presentation/message_settings_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,8 +25,6 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 
 class _MockNotifications extends Mock implements NotificationsRepository {}
-
-class _MockPosts extends Mock implements PostsRepository {}
 
 class _MemoryTextSize implements TextSizeStore {
   String? value;
@@ -119,7 +114,6 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   late _MockNotifications notifications;
-  late _MockPosts postsRepo;
 
   setUpAll(() {
     registerFallbackValue(_server);
@@ -129,7 +123,6 @@ void main() {
   setUp(() {
     notifications = _MockNotifications();
     when(() => notifications.getPushPrefs()).thenAnswer((_) async => _server);
-    postsRepo = _MockPosts();
   });
 
   void stubUpdate(
@@ -204,9 +197,7 @@ void main() {
         'Pause all': null,
         'Quiet hours': null,
         'Plans': true,
-        'Mentions and replies': true,
-        'Likes and reposts': false,
-        'Followers': true,
+        'Posts and people': true,
         'Messages': true,
       });
       verify(() => notifications.getPushPrefs()).called(1);
@@ -239,13 +230,7 @@ void main() {
               ))
                 row.title,
             ],
-            [
-              'Pause all',
-              'Quiet hours',
-              'Mentions and replies',
-              'Likes and reposts',
-              'Followers',
-            ],
+            ['Pause all', 'Quiet hours', 'Posts and people'],
           );
         },
       );
@@ -272,7 +257,7 @@ void main() {
       expect(find.byType(SettingsSwitch), findsNothing);
       pending.complete(_server);
       await tester.pumpAndSettle();
-      expect(find.byType(SettingsSwitch), findsNWidgets(3));
+      expect(find.byType(SettingsSwitch), findsOneWidget);
     });
 
     testWidgets('a load failure shows the error and Retry loads again', (
@@ -293,7 +278,7 @@ void main() {
       );
       expect(find.byType(SettingsSwitch), findsNothing);
       await _tap(tester, find.text('Retry'));
-      expect(find.byType(SettingsSwitch), findsNWidgets(3));
+      expect(find.byType(SettingsSwitch), findsOneWidget);
     });
 
     testWidgets('a switch shows the server value while saving and after a '
@@ -313,21 +298,19 @@ void main() {
         flags: {...kSettingsTabletFlags, ..._prefsFlags},
         notifications: notifications,
       );
-      SettingsRow followers() => tester.widget<SettingsRow>(_row('Followers'));
-      await tester.tap(_row('Followers'));
+      SettingsRow people() =>
+          tester.widget<SettingsRow>(_row('Posts and people'));
+      await tester.tap(_row('Posts and people'));
       await tester.pump();
       // Still the server's ON, and every switch waits.
-      expect(followers().toggled, isTrue);
-      expect(followers().onTap, isNull);
-      expect(
-        tester.widget<SettingsRow>(_row('Mentions and replies')).onTap,
-        isNull,
-      );
+      expect(people().toggled, isTrue);
+      expect(people().onTap, isNull);
+      expect(tester.widget<SettingsRow>(_row('Pause all')).onTap, isNull);
 
       pending.completeError(const NetworkException('offline'));
       await tester.pumpAndSettle();
-      expect(followers().toggled, isTrue);
-      expect(followers().onTap, isNotNull);
+      expect(people().toggled, isTrue);
+      expect(people().onTap, isNotNull);
       expect(find.textContaining('No connection'), findsOneWidget);
       final sent =
           verify(
@@ -338,7 +321,10 @@ void main() {
               ).captured.single
               as NotificationPushPrefs;
       // Every group sent, from the server's values, one changed.
-      expect(sent, _server.withGroup(NotificationPrefsGroup.followers, false));
+      expect(
+        sent,
+        _server.withGroup(NotificationPrefsGroup.postsPeople, false),
+      );
     });
 
     group('P1-9 schedule', () {
@@ -428,22 +414,6 @@ void main() {
           expect(_valueOf(tester, 'Pause all'), 'Off');
         });
       }
-
-      testWidgets('with communities on, communities is a switch', (
-        tester,
-      ) async {
-        echo();
-        await SettingsTabletRig().pump(
-          tester,
-          width: 360,
-          location: AppRouter.notificationSettingsPath,
-          flags: {...kSettingsTabletFlags, ..._prefsFlags, kFeatureCommunities},
-          notifications: notifications,
-        );
-        expect(tester.widget<SettingsRow>(_row('Communities')).toggled, true);
-        await _tap(tester, _row('Communities'));
-        expect(sent().communities, isFalse);
-      });
     });
 
     testWidgets('typed without notification_prefs: "not available", nothing '
@@ -791,108 +761,6 @@ void main() {
     });
   });
 
-  group('F33 posts waiting', () {
-    posts.ScheduledPost item(posts.ScheduledPostStatus status) =>
-        posts.ScheduledPost(status: status);
-
-    for (final (label, items, next, subtitle) in [
-      (
-        'pending only, not failed',
-        [
-          item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING),
-          item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_FAILED),
-          item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING),
-        ],
-        '',
-        '2 posts waiting',
-      ),
-      (
-        'one',
-        [item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING)],
-        '',
-        '1 post waiting',
-      ),
-      (
-        'more pages: a lower bound',
-        [item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING)],
-        'next',
-        '1+ posts waiting',
-      ),
-      ('none: nothing drawn', <posts.ScheduledPost>[], '', null),
-    ]) {
-      testWidgets(label, (tester) async {
-        when(
-          () => postsRepo.listScheduledPosts(
-            pageSize: any(named: 'pageSize'),
-            pageToken: any(named: 'pageToken'),
-          ),
-        ).thenAnswer(
-          (_) async => posts.ListScheduledPostsResponse(
-            scheduledPosts: items,
-            nextPageToken: next,
-          ),
-        );
-        final rig = SettingsTabletRig();
-        await rig.pump(
-          tester,
-          width: 360,
-          location: '/settings?c=account',
-          posts: postsRepo,
-        );
-        expect(
-          tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-          subtitle,
-        );
-        verify(() => postsRepo.listScheduledPosts(pageSize: 20)).called(1);
-      });
-    }
-
-    testWidgets('a failure draws no subtitle and no message', (tester) async {
-      when(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).thenThrow(const NetworkException('offline'));
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 1024,
-        location: '/settings?c=account',
-        posts: postsRepo,
-      );
-      expect(
-        tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-        isNull,
-      );
-      expect(find.byType(SnackBar), findsNothing);
-    });
-
-    testWidgets('band B: the list beside the page adds no call', (
-      tester,
-    ) async {
-      when(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).thenAnswer((_) async => posts.ListScheduledPostsResponse());
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 1024,
-        location: '/settings?c=account',
-        posts: postsRepo,
-      );
-      verify(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).called(1);
-    });
-  });
-
   group('every R4 row on: no overflow, 48 dp rows, RTL', () {
     for (final (width, height) in [
       (360.0, 2400.0),
@@ -976,14 +844,7 @@ void main() {
               row.title,
           ],
           // Messages shows with the messaging flag (_privacyFlags).
-          [
-            'Pause all',
-            'Quiet hours',
-            'Mentions and replies',
-            'Likes and reposts',
-            'Followers',
-            'Messages',
-          ],
+          ['Pause all', 'Quiet hours', 'Posts and people', 'Messages'],
         );
 
         // A leaf of Privacy and safety opens in the detail; its category stays.
@@ -1014,47 +875,6 @@ void main() {
   });
 
   group('R4 review', () {
-    testWidgets('UX 6: back from Scheduled posts reloads the count', (
-      tester,
-    ) async {
-      var calls = 0;
-      when(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).thenAnswer(
-        (_) async => posts.ListScheduledPostsResponse(
-          scheduledPosts: [
-            if (calls++ == 0)
-              posts.ScheduledPost(
-                status: posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING,
-              ),
-          ],
-        ),
-      );
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 360,
-        location: '/settings?c=account',
-        posts: postsRepo,
-      );
-      expect(
-        tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-        '1 post waiting',
-      );
-      await _tap(tester, _row('Scheduled posts'));
-      expect(find.text('Scheduled stub'), findsOneWidget);
-      rig.router.pop();
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-        isNull,
-      );
-      expect(calls, 2);
-    });
-
     for (final (scale, note) in [(1.0, false), (1.5, false), (2.0, true)]) {
       testWidgets('UX 10: device text x$scale ${note ? 'notes' : 'no note'}', (
         tester,

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -5,6 +6,7 @@ import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -22,13 +24,13 @@ void main() {
             title: 'Account',
             rows: [
               SettingsRow(
-                icon: Icons.person_outline,
+                icon: DzIcons.person,
                 title: 'Account information and a long second clause',
                 subtitle: 'Email, phone and birthday',
                 onTap: () => taps++,
               ),
               SettingsRow(
-                icon: Icons.logout,
+                icon: DzIcons.out,
                 title: 'Sign out',
                 showChevron: false,
                 destructive: true,
@@ -60,10 +62,9 @@ void main() {
       expect(shape.side.color, colors.hairline);
 
       // Muted icon and chevron; what is destructive is red.
-      Color? icon(IconData data) =>
-          tester.widget<Icon>(find.byIcon(data)).color;
-      expect(icon(Icons.person_outline), scheme.onSurfaceVariant);
-      expect(icon(Icons.logout), scheme.error);
+      Color? icon(DzIconData data) => dzIconOf(tester, data).color;
+      expect(icon(DzIcons.person), scheme.onSurfaceVariant);
+      expect(icon(DzIcons.out), scheme.error);
       expect(
         tester
             .widget<DzIcon>(
@@ -90,7 +91,7 @@ void main() {
         tester.getSemantics(find.text('Sign out')),
         matchesSemantics(label: 'Sign out', isButton: true, hasTapAction: true),
       );
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(findDz(DzIcons.person));
       expect(taps, 1);
       handle.dispose();
     },

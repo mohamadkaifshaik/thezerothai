@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -222,9 +225,8 @@ class _OnboardingCommunitiesScreenState
           'Communities you pick become tabs on Home. '
           'Up to $kMaxOnboardingPinnedCommunities.',
       width: 840,
-      topAction: AppPillButton(
+      topAction: AppTextAction(
         label: 'Skip',
-        variant: AppButtonVariant.text,
         onPressed: _saving ? null : _finishAndGoHome,
       ),
       action: AppPillButton(
@@ -318,7 +320,7 @@ class _CommunityCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(
-            color: selected ? accent : colors.outlineVariant,
+            color: selected ? accent : context.appColors.controlBorder,
             width: selected ? 2 : 1,
           ),
         ),
@@ -359,7 +361,7 @@ class _CommunityCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     // On a drawing, so the same in both themes.
-                    color: selected ? AppPalette.teal : AppPalette.white,
+                    color: selected ? AppPalette.tealText : AppPalette.white,
                     border: selected
                         ? null
                         : Border.all(
@@ -368,9 +370,10 @@ class _CommunityCard extends StatelessWidget {
                           ),
                   ),
                   child: selected
-                      ? const Icon(
-                          Icons.check,
+                      ? const DzIcon(
+                          DzIcons.check,
                           size: 17,
+                          strokeWidth: 2.8,
                           color: AppPalette.white,
                         )
                       : null,

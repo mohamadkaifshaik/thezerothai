@@ -1,4 +1,7 @@
+import '../../../../support/helpers/dz_finders.dart';
+
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -10,7 +13,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,10 +53,7 @@ void main() {
     );
     final router = GoRouter(
       routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => const SettingsScreen(categoryId: 'account'),
-        ),
+        GoRoute(path: '/', builder: (_, _) => const SettingsScreen()),
         GoRoute(
           path: AppRouter.scheduledPostsPath,
           builder: (_, _) => const Scaffold(body: Text('scheduled list')),
@@ -79,6 +78,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> search(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField), 'scheduled');
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('hidden unless both flags are on', (tester) async {
     for (final flags in <Set<String>>[
       const {},
@@ -86,25 +90,19 @@ void main() {
       const {kFeatureScheduledPosts},
     ]) {
       await open(tester, flags);
+      await search(tester);
       expect(find.text('Scheduled posts'), findsNothing, reason: '$flags');
     }
   });
 
-  testWidgets(
-    'shown with both flags, in the Posts card of Your account, and opens the list',
-    (tester) async {
-      await open(tester, {kFeaturePosts, kFeatureScheduledPosts});
-
-      expect(
-        find.descendant(
-          of: find.byWidgetPredicate(
-            (w) => w is SettingsGroup && w.title == 'Posts',
-          ),
-          matching: find.text('Scheduled posts'),
-        ),
-        findsOneWidget,
-      );
-    expect(find.byIcon(Icons.schedule_send_outlined), findsOneWidget);
+  testWidgets('with both flags the search finds it, and it opens the list', (
+    tester,
+  ) async {
+    await open(tester, {kFeaturePosts, kFeatureScheduledPosts});
+    // The design has no row for it.
+    expect(find.text('Scheduled posts'), findsNothing);
+    await search(tester);
+    expect(findDz(DzIcons.clock), findsOneWidget);
 
     await tester.tap(find.text('Scheduled posts'));
     await tester.pumpAndSettle();

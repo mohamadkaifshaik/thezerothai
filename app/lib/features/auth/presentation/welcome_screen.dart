@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -69,7 +70,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
       AppPillButton(
         label: 'Continue with email',
-        icon: Icons.mail_outline,
+        dzIcon: DzIcons.mail,
         variant: onDark ? AppButtonVariant.outline : AppButtonVariant.primary,
         size: AppButtonSize.large,
         onDark: onDark,
@@ -93,15 +94,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             header: true,
             child: Text(
               'Welcome to DZEROTH',
-              style: theme.textTheme.displaySmall,
+              style: AppTextStyles.dzEntryTitle(context),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'No ads. Private messages are end-to-end encrypted.',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTextStyles.dzLead(theme),
           ),
           if (state.showsSessionEndNotice) ...[
             const SizedBox(height: 16),
@@ -122,7 +121,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             children: [
               Text(
                 'Already have an account?',
-                style: theme.textTheme.bodyMedium,
+                style: AppTextStyles.dzBody(theme),
               ),
               AppPillButton(
                 label: 'Sign in',
@@ -147,7 +146,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: EntryFill(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                 children: [
                   Row(
                     children: [
@@ -167,7 +166,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const EntryPitch(size: 40),
+                      const EntryPitch(size: 42),
                       if (state.showsSessionEndNotice) ...[
                         const SizedBox(height: 16),
                         SessionEndedNotice.of(state),

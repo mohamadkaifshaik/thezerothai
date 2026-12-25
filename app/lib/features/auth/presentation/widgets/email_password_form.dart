@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
@@ -99,35 +100,6 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
   /// there is between two of them.
   static const double _gap = 2;
 
-  Widget _icon(DzIconData icon) => Align(
-    widthFactor: 1,
-    heightFactor: 1,
-    child: Padding(
-      padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
-      child: DzIcon(
-        icon,
-        size: 20,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
-  );
-
-  Widget _field(String label, Widget field) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      // The field carries the same label for screen readers.
-      ExcludeSemantics(
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
-        ),
-      ),
-      const SizedBox(height: AppAuthLayout.fieldLabelGap),
-      Semantics(label: label, child: field),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -138,9 +110,9 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           notice,
           const SizedBox(height: AppSpacing.md),
         ],
-        _field(
-          'Email address',
-          TextFormField(
+        EntryField(
+          label: 'Email address',
+          child: TextFormField(
             controller: _emailController,
             enabled: !widget.isSubmitting,
             autocorrect: false,
@@ -149,7 +121,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
             autofillHints: const [AutofillHints.email],
             decoration: InputDecoration(
               hintText: 'you@example.com',
-              prefixIcon: _icon(DzIcons.mail),
+              prefixIcon: entryFieldIcon(context, DzIcons.mail),
               // Reserves the error line, so a validation message does not
               // push the fields below it.
               helperText: ' ',
@@ -160,9 +132,9 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           ),
         ),
         const SizedBox(height: _gap),
-        _field(
-          widget.confirmPassword ? 'Create a password' : 'Password',
-          TextFormField(
+        EntryField(
+          label: widget.confirmPassword ? 'Create a password' : 'Password',
+          child: TextFormField(
             controller: _passwordController,
             enabled: !widget.isSubmitting,
             autocorrect: false,
@@ -177,10 +149,8 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                   : AutofillHints.password,
             ],
             decoration: InputDecoration(
-              // Sign-up has the meter under the field instead.
-              helperText: widget.confirmPassword ? null : ' ',
               errorMaxLines: 2,
-              prefixIcon: _icon(DzIcons.lock),
+              prefixIcon: entryFieldIcon(context, DzIcons.lock),
               suffixIcon: IconButton(
                 tooltip: _obscure ? 'Show password' : 'Hide password',
                 icon: _obscure
@@ -189,9 +159,10 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                         color: theme.colorScheme.onSurfaceVariant,
                         size: 20,
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.visibility_off_outlined,
                         size: AppIconSize.md,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),
@@ -206,24 +177,26 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           PasswordMeter(password: _passwordController),
         ],
         if (!widget.confirmPassword)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppPillButton(
-              label: 'Forgot password?',
-              variant: AppButtonVariant.text,
-              onPressed: widget.isSubmitting
-                  ? null
-                  : () => showPasswordResetDialog(
-                      context,
-                      _emailController.text.trim(),
-                    ),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: AppTextAction(
+                label: 'Forgot password?',
+                onPressed: widget.isSubmitting
+                    ? null
+                    : () => showPasswordResetDialog(
+                        context,
+                        _emailController.text.trim(),
+                      ),
+              ),
             ),
           ),
         if (widget.confirmPassword) ...[
           const SizedBox(height: AppSpacing.md),
-          _field(
-            'Confirm password',
-            ListenableBuilder(
+          EntryField(
+            label: 'Confirm password',
+            child: ListenableBuilder(
               listenable: Listenable.merge([
                 _passwordController,
                 _confirmController,
@@ -233,7 +206,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                     _confirmController.text.isNotEmpty &&
                     _confirmController.text == _passwordController.text;
                 final accent = context.appColors.accentText;
-                return TextFormField(
+                final field = TextFormField(
                   controller: _confirmController,
                   enabled: !widget.isSubmitting,
                   obscureText: _obscure,
@@ -242,17 +215,22 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.done,
                   decoration: InputDecoration(
-                    prefixIcon: _icon(DzIcons.lock),
-                    helperText: match ? 'Passwords match' : ' ',
-                    helperStyle: match
-                        ? theme.textTheme.bodySmall?.copyWith(color: accent)
-                        : null,
+                    prefixIcon: entryFieldIcon(context, DzIcons.lock),
                     suffixIcon: match
                         ? ExcludeSemantics(
-                            child: Icon(
-                              Icons.check,
-                              size: AppIconSize.md,
-                              color: accent,
+                            child: Align(
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 14,
+                                ),
+                                child: DzIcon(
+                                  DzIcons.check,
+                                  size: 20,
+                                  color: accent,
+                                ),
+                              ),
                             ),
                           )
                         : null,
@@ -261,6 +239,23 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                   validator: _validateConfirm,
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   onFieldSubmitted: (_) => _submit(),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppAuthLayout.fieldLabelGap,
+                  children: [
+                    field,
+                    // Its line is kept, so that the page does not move.
+                    ExcludeSemantics(
+                      excluding: !match,
+                      child: Text(
+                        match ? 'Passwords match' : '',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -348,13 +343,16 @@ class AuthFormError extends StatelessWidget {
   }
 }
 
-/// How strong the new password is, as it is typed: three bars and a word.
+/// How strong the new password is, as it is typed: four bars and a word.
 /// Until it is long enough the word is the one rule there is (the same
 /// 8-character minimum the form validates), so the line never changes height.
 class PasswordMeter extends StatelessWidget {
   const PasswordMeter({super.key, required this.password});
 
   final TextEditingController password;
+
+  /// How many bars each strength fills.
+  static const _bars = [0, 1, 3, 4];
 
   /// 0 (empty) to 3 (strong). Length is the only requirement; variety only
   /// raises the hint.
@@ -384,37 +382,77 @@ class PasswordMeter extends StatelessWidget {
       return Semantics(
         label: 'Password strength: ${_labels[level]}',
         excludeSemantics: true,
-        child: Row(
-          spacing: AppSpacing.sm,
-          children: [
-            for (var i = 1; i <= 3; i++)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: i <= level ? fill : theme.colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            spacing: 10,
+            children: [
+              for (var i = 1; i <= 4; i++)
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i <= _bars[level]
+                          ? fill
+                          : theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+              // Large text wraps before it takes the bars' room.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
+                child: Text(
+                  _labels[level],
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: level >= 2
+                        ? context.appColors.accentText
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: level >= 2 ? FontWeight.w700 : null,
                   ),
                 ),
               ),
-            Flexible(
-              flex: 3,
-              child: Text(
-                _labels[level],
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: level >= 2
-                      ? context.appColors.accentText
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: AppTypeTokens.weightLabel,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
   );
 }
+
+/// A field of the entry pages under its [label].
+class EntryField extends StatelessWidget {
+  const EntryField({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppAuthLayout.fieldLabelGap,
+    children: [
+      // The field carries the same label for screen readers.
+      ExcludeSemantics(
+        child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+      ),
+      Semantics(label: label, child: child),
+    ],
+  );
+}
+
+/// The glyph at the start of an [EntryField]'s field.
+Widget entryFieldIcon(BuildContext context, DzIconData icon) => Align(
+  widthFactor: 1,
+  heightFactor: 1,
+  child: Padding(
+    padding: const EdgeInsetsDirectional.only(start: 16, end: 10),
+    child: DzIcon(
+      icon,
+      size: 20,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  ),
+);

@@ -41,22 +41,21 @@ class AppNoticePage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           art,
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 32),
           Semantics(
             header: true,
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.displaySmall,
+              style: AppTextStyles.dzEntryTitle(context)
+                  .copyWith(fontSize: 28, height: 33 / 28),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.smd),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTextStyles.dzLead(theme),
           ),
         ],
       ),

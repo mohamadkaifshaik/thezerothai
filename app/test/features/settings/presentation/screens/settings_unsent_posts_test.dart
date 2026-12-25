@@ -104,7 +104,7 @@ void main() {
     WidgetTester tester, {
     DraftsRepository? repo,
     Set<String> flags = const {kFeaturePosts},
-    String? category = 'account',
+    bool search = true,
   }) async {
     whenListen(
       onboardingBloc,
@@ -119,9 +119,14 @@ void main() {
             value: (error, _) => reported.add(error),
           ),
         ],
-        child: app(category),
+        child: app(null),
       ),
     );
+    await tester.pumpAndSettle();
+    if (!search) return;
+    // The design has no row for it: the search of Settings finds it.
+    expect(find.text(kUnsentPostsRowTitle), findsNothing);
+    await tester.enterText(find.byType(TextField), 'unsent');
     await tester.pumpAndSettle();
   }
 
@@ -224,7 +229,7 @@ void main() {
     testWidgets('shown when the signed-in uid has unsent posts', (
       tester,
     ) async {
-      await pump(tester, category: null);
+      await pump(tester, search: false);
       await tapText(tester, 'Sign out');
       expect(find.text('Sign out?'), findsOneWidget);
       expect(find.text(kSignOutDraftsBody), findsOneWidget);
@@ -235,7 +240,7 @@ void main() {
       tester,
     ) async {
       drafts.rows.removeWhere((d) => d.uid == 'uid-1');
-      await pump(tester, category: null);
+      await pump(tester, search: false);
       await tapText(tester, 'Sign out');
       expect(find.text('Sign out?'), findsNothing);
       verify(() => authBloc.add(const AuthSignOutRequested(uid: 'uid-1')))
@@ -243,7 +248,7 @@ void main() {
     });
 
     testWidgets('Keep signs out and keeps every row', (tester) async {
-      await pump(tester, category: null);
+      await pump(tester, search: false);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Keep'));
       await tester.pumpAndSettle();
@@ -256,7 +261,7 @@ void main() {
     testWidgets('Delete them removes only this uid, then signs out', (
       tester,
     ) async {
-      await pump(tester, category: null);
+      await pump(tester, search: false);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Delete them'));
       await tester.pumpAndSettle();
@@ -267,7 +272,7 @@ void main() {
     });
 
     testWidgets('Cancel stays signed in and keeps the rows', (tester) async {
-      await pump(tester, category: null);
+      await pump(tester, search: false);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -279,7 +284,7 @@ void main() {
       tester,
     ) async {
       final failing = _FailingDrafts()..rows.addAll(drafts.rows);
-      await pump(tester, repo: failing, category: null);
+      await pump(tester, repo: failing, search: false);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Delete them'));
       await tester.pumpAndSettle();

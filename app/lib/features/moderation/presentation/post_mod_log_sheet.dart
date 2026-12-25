@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
@@ -136,12 +137,11 @@ class _Step extends StatelessWidget {
               children: [
                 AppIconDisc(
                   icon: switch (step.mark) {
-                    PostLogMark.label =>
-                      last ? Icons.check : Icons.info_outline,
-                    PostLogMark.challenge => Icons.flag_outlined,
-                    PostLogMark.author => Icons.person_outline,
-                    PostLogMark.moderator => Icons.shield_outlined,
-                    PostLogMark.waiting => Icons.schedule,
+                    PostLogMark.label => last ? DzIcons.check : DzIcons.info,
+                    PostLogMark.challenge => DzIcons.flag,
+                    PostLogMark.author => DzIcons.person,
+                    PostLogMark.moderator => DzIcons.shield,
+                    PostLogMark.waiting => DzIcons.clock,
                   },
                   size: _disc,
                   fill: last

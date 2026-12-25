@@ -46,7 +46,7 @@ class EntryGate extends StatelessWidget {
               child: icon,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 26),
           // Announced: the page may take the place of the one that was open.
           Semantics(
             liveRegion: true,
@@ -57,19 +57,17 @@ class EntryGate extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(title, style: theme.textTheme.displaySmall),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  message,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  child: Text(
+                    title,
+                    style: AppTextStyles.dzEntryTitle(context),
                   ),
                 ),
+                const SizedBox(height: 10),
+                Text(message, style: AppTextStyles.dzLead(theme)),
               ],
             ),
           ),
-          for (final child in children) ...[const SizedBox(height: 12), child],
+          for (final child in children) ...[const SizedBox(height: 10), child],
         ],
       ),
       actions: Padding(

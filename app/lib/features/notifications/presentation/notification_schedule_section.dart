@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -49,7 +50,7 @@ class NotificationScheduleSection extends StatelessWidget {
       title: kScheduleHeader,
       rows: [
         SettingsRow(
-          icon: Icons.notifications_paused_outlined,
+          icon: DzIcons.bellOff,
           title: kPauseNotificationsTitle,
           value: Text(
             paused
@@ -61,7 +62,7 @@ class NotificationScheduleSection extends StatelessWidget {
               : null,
         ),
         SettingsRow(
-          icon: Icons.schedule,
+          icon: DzIcons.clock,
           title: kQuietHoursTitle,
           subtitle: kQuietHoursSubtitle,
           value: Text(
@@ -200,7 +201,7 @@ class _QuietHoursSheet extends StatelessWidget {
         child: SettingsGroup(
           rows: [
             SettingsRow(
-              icon: Icons.bedtime_outlined,
+              icon: DzIcons.clock,
               title: kQuietHoursTitle,
               subtitle: kQuietHoursSubtitle,
               toggled: quiet != null,
@@ -215,7 +216,7 @@ class _QuietHoursSheet extends StatelessWidget {
             if (quiet != null)
               for (final start in const [true, false])
                 SettingsRow(
-                  icon: Icons.schedule,
+                  icon: DzIcons.clock,
                   title: start ? kQuietHoursStarts : kQuietHoursEnds,
                   value: Text(
                     NotificationScheduleSection._time(

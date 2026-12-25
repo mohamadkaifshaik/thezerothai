@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/display/app_note.dart';
@@ -50,24 +51,18 @@ class LocationSettingsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
-            child: LocationSettingsScope(
-              child: Builder(
-                builder: (context) =>
-                    context.select<LocationSettingsCubit?, bool>(
-                      (cubit) => cubit != null,
-                    )
-                    ? const _Body()
-                    : const HeadlineMessage(
-                        title: kLocationOffTitle,
-                        body: kLocationOffBody,
-                      ),
-              ),
+        child: AppFormColumn(
+          child: LocationSettingsScope(
+            child: Builder(
+              builder: (context) =>
+                  context.select<LocationSettingsCubit?, bool>(
+                    (cubit) => cubit != null,
+                  )
+                  ? const _Body()
+                  : const HeadlineMessage(
+                      title: kLocationOffTitle,
+                      body: kLocationOffBody,
+                    ),
             ),
           ),
         ),
@@ -174,7 +169,7 @@ class _Body extends StatelessWidget {
               title: kLocationAreaTitle,
               rows: [
                 SettingsRow(
-                  icon: Icons.place_outlined,
+                  icon: DzIcons.mapPin,
                   title: area.label,
                   subtitle: flagOn ? kLocationAreaUse : null,
                   value: flagOn ? const Text(kLocationChangeArea) : null,
@@ -183,7 +178,7 @@ class _Body extends StatelessWidget {
                       : null,
                 ),
                 const SettingsRow(
-                  icon: Icons.visibility_outlined,
+                  icon: DzIcons.eye,
                   title: kLocationWhoTitle,
                   value: Text(kLocationWhoValue),
                 ),
@@ -193,7 +188,7 @@ class _Body extends StatelessWidget {
             SettingsGroup(
               rows: [
                 SettingsRow(
-                  icon: Icons.description_outlined,
+                  icon: DzIcons.document,
                   title: kLocationAgreedTitle,
                   subtitle: agreed == null ? null : formatFullDay(agreed),
                   onTap: () => showLocationNotice(
@@ -202,11 +197,10 @@ class _Body extends StatelessWidget {
                   ),
                 ),
                 SettingsRow(
-                  icon: Icons.delete_outline,
+                  icon: DzIcons.trash,
                   title: kLocationClearArea,
                   subtitle: kLocationClearNote,
                   destructive: true,
-                  showChevron: false,
                   busy: state.busy,
                   onTap: state.busy
                       ? null

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -132,9 +135,9 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       step: OnboardingStep.profile,
       title: 'Create your profile',
       message: 'This is how people nearby will know you.',
-      topAction: AppPillButton(
+      topAction: AppTextAction(
         label: 'Sign out',
-        variant: AppButtonVariant.text,
+        muted: true,
         onPressed: () => unawaited(requestSignOut(context)),
       ),
       action: AppPillButton(
@@ -161,8 +164,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             enabled: editable,
             hint: 'Your name',
             limit: kMaxDisplayNameLength,
-            remaining:
-                kMaxDisplayNameLength - state.displayName.runes.length,
+            remaining: kMaxDisplayNameLength - state.displayName.runes.length,
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.words,
             autofillHints: const [AutofillHints.name],
@@ -238,7 +240,10 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           padding: EdgeInsets.all(14),
           child: AppSpinner(size: AppIconSize.sm),
         ),
-        HandleCheckStatus.available => Icon(Icons.check, color: accent),
+        HandleCheckStatus.available => Padding(
+          padding: const EdgeInsets.all(14),
+          child: DzIcon(DzIcons.check, size: 20, color: accent),
+        ),
         HandleCheckStatus.unavailable when refused => Icon(
           Icons.error_outline,
           color: colors.error,
@@ -268,9 +273,15 @@ class _Preview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('How others will see you', style: muted),
+          Text(
+            'How others will see you',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 10),
           AppSurface(
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -283,7 +294,7 @@ class _Preview extends StatelessWidget {
                 Text('@${handle.isEmpty ? 'handle' : handle}', style: muted),
                 if (bio.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(bio, style: theme.textTheme.bodyMedium),
+                  Text(bio, style: AppTextStyles.dzBody(theme)),
                 ],
                 const SizedBox(height: 14),
                 Text('0 plans, 0 followers', style: muted),

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -47,35 +49,27 @@ class EncryptionAboutScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
-            child: ClaimVisibilityBuilder(
-              platform: platform,
-              builder: (context, visible) => ListView(
-                padding:
-                    const EdgeInsets.all(AppSpacing.md) +
-                    shellBottomInsets(context),
-                children: visible
-                    ? _claimPage(
-                        context,
-                        signOut: claimFlagsOf(context).features
-                            .contains(kFeatureDeviceSignOut),
-                      )
-                    : [
-                        const _Title(kEncryptionHowItWorksLabel),
-                        const SizedBox(height: AppSpacing.sm),
-                        for (final (i, line) in encryptionHelpLines(
-                          web: web,
-                        ).indexed)
-                          AppFact(
-                            Icons.info_outline,
-                            body: line,
-                            first: i == 0,
-                          ),
-                      ],
-              ),
+        child: AppFormColumn(
+          child: ClaimVisibilityBuilder(
+            platform: platform,
+            builder: (context, visible) => ListView(
+              padding:
+                  const EdgeInsets.all(AppSpacing.md) +
+                  shellBottomInsets(context),
+              children: visible
+                  ? _claimPage(
+                      context,
+                      signOut: claimFlagsOf(context).features
+                          .contains(kFeatureDeviceSignOut),
+                    )
+                  : [
+                      const _Title(kEncryptionHowItWorksLabel),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final (i, line) in encryptionHelpLines(
+                        web: web,
+                      ).indexed)
+                        AppFact(DzIcons.info, body: line, first: i == 0),
+                    ],
             ),
           ),
         ),
@@ -106,7 +100,7 @@ class EncryptionAboutScreen extends StatelessWidget {
       const SizedBox(height: AppSpacing.sm),
       for (final item in kClaimCoversItems)
         AppFact(
-          Icons.lock_outline,
+          DzIcons.lock,
           title: kClaimCoversHeader,
           body: item,
           first: true,
@@ -114,7 +108,7 @@ class EncryptionAboutScreen extends StatelessWidget {
       section(kClaimNotCoveredHeader),
       for (final (i, item) in kClaimNotCoveredItems.indexed)
         AppFact(
-          _icons[item.title] ?? Icons.info_outline,
+          _icons[item.title] ?? DzIcons.info,
           title: item.title,
           body: item.body,
           first: i == 0,
@@ -123,18 +117,18 @@ class EncryptionAboutScreen extends StatelessWidget {
       // fix round 1 B1): the §5.3 sentence and kRemovalsNote, untitled.
       if (signOut)
         const AppFact(
-          Icons.phonelink_erase_outlined,
+          DzIcons.phoneDev,
           title: kClaimLostDeviceItemTitle,
           body: kClaimLostDeviceItemBody,
         )
       else
         const AppFact(
-          Icons.phonelink_erase_outlined,
+          DzIcons.phoneDev,
           body: '$kClaimLostDeviceItemBodyNoSignOut $kRemovalsNote',
         ),
       for (final item in kClaimNotCoveredItemsAfter)
         AppFact(
-          _icons[item.title] ?? Icons.info_outline,
+          _icons[item.title] ?? DzIcons.info,
           title: item.title,
           body: item.body,
         ),
@@ -145,21 +139,21 @@ class EncryptionAboutScreen extends StatelessWidget {
       ],
       if (web)
         for (final line in const [kEncryptionHelpWeb, kWebStorageNote])
-          AppFact(Icons.language, body: line),
+          AppFact(DzIcons.laptop, body: line),
     ];
   }
 
   /// The picture of each fact, by its title.
   static const _icons = {
-    'Who you message and when.': Icons.visibility_outlined,
-    'Which post you share.': Icons.article_outlined,
-    'Notifications.': Icons.notifications_outlined,
-    'Reports.': Icons.flag_outlined,
-    'The web.': Icons.language,
-    'The iPhone and iPad app.': Icons.smartphone_outlined,
-    'Your devices.': Icons.devices_other_outlined,
-    "Checking who you're talking to.": Icons.verified_user_outlined,
-    'Delivery.': Icons.send_outlined,
+    'Who you message and when.': DzIcons.eye,
+    'Which post you share.': DzIcons.document,
+    'Notifications.': DzIcons.bell,
+    'Reports.': DzIcons.flag,
+    'The web.': DzIcons.laptop,
+    'The iPhone and iPad app.': DzIcons.phoneDev,
+    'Your devices.': DzIcons.laptop,
+    "Checking who you're talking to.": DzIcons.shield,
+    'Delivery.': DzIcons.send,
   };
 }
 

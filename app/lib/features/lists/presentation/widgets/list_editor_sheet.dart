@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -208,7 +209,7 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.xs,
                       ),
-                      icon: Icons.lock_outline,
+                      icon: DzIcons.lock,
                       title: 'Private',
                       subtitle: goingPrivate
                           ? 'Only you will see this list. Its followers are removed and won\'t come back if you make it public again.'

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// The default tile of a List or a Community, of a fact or a step: a rounded
@@ -17,7 +19,7 @@ class AppTileIcon extends StatelessWidget {
     this.ink,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final double size;
   final bool destructive;
   final Color? fill;
@@ -36,6 +38,7 @@ class AppTileIcon extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color:
               fill ??
@@ -44,7 +47,7 @@ class AppTileIcon extends StatelessWidget {
                   : context.appColors.tealTint),
           borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
-        child: Icon(icon, size: AppIconSize.lg, color: glyph),
+        child: DzIcon(icon, size: AppIconSize.lg, color: glyph),
       ),
     );
   }

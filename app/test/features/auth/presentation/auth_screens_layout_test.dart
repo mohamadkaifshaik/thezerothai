@@ -156,7 +156,6 @@ void main() {
             );
             expect(modeChoice('Sign in'), findsOneWidget);
             expect(modeChoice('Create account'), findsOneWidget);
-            expect(find.byTooltip('Appearance'), findsOneWidget);
             expect(find.byTooltip('Help'), findsOneWidget);
             expect(find.byTooltip('All sign-in options'), findsOneWidget);
             expect(
@@ -518,10 +517,7 @@ void main() {
       await tester.enterText(fields.at(1), text);
       await tester.pumpAndSettle();
       expect(find.text(says), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Password strength: $says'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Password strength: $says'), findsOneWidget);
     }
     await tester.enterText(fields.at(2), 'sunrise-walk-2');
     await tester.pumpAndSettle();
@@ -630,17 +626,6 @@ void main() {
     await restored.load();
     expect(restored.state, ThemeMode.system);
     await restored.close();
-    await tester.ensureVisible(find.byTooltip('Appearance'));
-    await tester.tap(find.byTooltip('Appearance'));
-    await tester.pumpAndSettle();
-    final light = find.widgetWithText(PopupMenuItem<ThemeMode>, 'Light');
-    await tester.ensureVisible(light);
-    await tester.pumpAndSettle();
-    await tester.tap(light.hitTestable());
-    await tester.pumpAndSettle();
-    expect(appearance.state, ThemeMode.light);
-    expect(store.saved, 'light');
-    expect(find.text('person@example.com'), findsOneWidget);
   });
 
   testWidgets('only signup retains the age consent', (tester) async {

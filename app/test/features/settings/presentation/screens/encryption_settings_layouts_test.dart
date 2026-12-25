@@ -1,6 +1,6 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_form_column.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart'
     show DeviceKeysStatus;
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -14,6 +14,7 @@ import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/form_column.dart';
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
@@ -92,19 +93,12 @@ void main() {
         } else {
           expect(findCategoriesPane(), findsNothing);
         }
-        // The readable column: the page, up to 680.
-        final column = tester.getSize(
-          find
-              .descendant(
-                of: find.byType(EncryptionSettingsScreen),
-                matching: find.byType(ListView),
-              )
-              .first,
-        );
+        // The readable column: the page, up to 640.
+        final column = tester.getSize(findFormColumn());
         // The column is the page's width up to its cap: so it equals the
         // page below the cap and equals the cap above it.
         final page = tester.getSize(find.byType(EncryptionSettingsScreen));
-        const cap = AppSize.readableMax;
+        const cap = AppFormColumn.maxWidth;
         expect(
           column.width,
           moreOrLessEquals(page.width < cap ? page.width : cap),

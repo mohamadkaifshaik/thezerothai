@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
@@ -26,16 +28,7 @@ class DataUsageScreen extends StatelessWidget {
       title: kDataUsageTitle,
       onBack: () => leaveSettingsLeaf(context, AppRouter.dataUsagePath),
     ),
-    body: SafeArea(
-      bottom: false,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppSize.readableMax),
-          child: const _Body(),
-        ),
-      ),
-    ),
+    body: SafeArea(bottom: false, child: AppFormColumn(child: const _Body())),
   );
 }
 
@@ -70,7 +63,7 @@ class _Body extends StatelessWidget {
         SettingsGroup(
           rows: [
             SettingsRow(
-              icon: Icons.data_saver_on_outlined,
+              icon: DzIcons.download,
               title: kDataSaverTitle,
               subtitle: kDataSaverSubtitle,
               toggled: saver,

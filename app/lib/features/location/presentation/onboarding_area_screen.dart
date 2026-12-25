@@ -2,6 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -135,9 +138,8 @@ class _AreaStepState extends State<_AreaStep> {
       title: 'Plans happen close by',
       message: 'Choose an area to see public plans in and around it.',
       width: beside ? 840 : 560,
-      topAction: AppPillButton(
+      topAction: AppTextAction(
         label: 'Skip',
-        variant: AppButtonVariant.text,
         onPressed: saving ? null : () => leave(AppRouter.homePath),
       ),
       action: AppPillButton(
@@ -156,7 +158,7 @@ class _AreaStepState extends State<_AreaStep> {
               spacing: 20,
               children: [
                 Expanded(child: _map(area, 328)),
-                Expanded(child: places),
+                SizedBox(width: 350, child: places),
               ],
             )
           else ...[
@@ -167,8 +169,8 @@ class _AreaStepState extends State<_AreaStep> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,
             children: [
-              Icon(
-                Icons.lock_outline,
+              DzIcon(
+                DzIcons.lock,
                 size: 18,
                 color: context.appColors.accentText,
               ),
@@ -222,9 +224,11 @@ class _AreaStepState extends State<_AreaStep> {
       type: MaterialType.transparency,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
         children: [
           for (final entry in shown)
             AreaRow(
+              card: true,
               label: entry.ref.name,
               plans: state.counts[entry.ref.id]?.label,
               chosen: state.chosen == entry.ref,

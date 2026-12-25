@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -443,49 +444,45 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
           bottom: 18,
           child: Text(
             kResetLead,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: context.appColors.text2),
+            style: AppTextStyles.dzLead(Theme.of(context))
+                .copyWith(color: context.appColors.text2),
           ),
         ),
         SettingsGroup(
           title: kResetLoseHeader,
           rows: [
             const SettingsRow(
-              icon: Icons.mail_outline,
+              icon: DzIcons.mail,
               title: kResetLoseMessages,
-              subtitle: kResetLoseMessagesNote,
               destructive: true,
             ),
             if (mayStart)
               const SettingsRow(
-                icon: Icons.link_off,
+                icon: DzIcons.link,
                 title: kResetLosePlace,
                 subtitle: kResetLosePlaceNote,
                 destructive: true,
               ),
           ],
         ),
-        SettingsGroup(
-          title: kResetKeepHeader,
-          rows: [
-            if (mayStart)
-              const SettingsRow(
-                icon: Icons.group_outlined,
-                title: kResetKeepChats,
-                subtitle: kResetKeepChatsNote,
-              ),
-            const SettingsRow(
-              icon: Icons.devices_other_outlined,
-              title: kResetKeepDevices,
-            ),
-            if (hasBackup)
-              const SettingsRow(
-                icon: Icons.key_outlined,
-                title: kResetKeepBackup,
-                subtitle: kResetKeepBackupNote,
-              ),
-          ],
-        ),
+        if (mayStart || hasBackup)
+          SettingsGroup(
+            title: kResetKeepHeader,
+            rows: [
+              if (mayStart)
+                const SettingsRow(
+                  icon: DzIcons.people,
+                  title: kResetKeepChats,
+                  subtitle: kResetKeepChatsNote,
+                ),
+              if (hasBackup)
+                const SettingsRow(
+                  icon: DzIcons.key,
+                  title: kResetKeepBackup,
+                  subtitle: kResetKeepBackupNote,
+                ),
+            ],
+          ),
         AppFormInset(
           bottom: AppSpacing.md,
           child: mayStart

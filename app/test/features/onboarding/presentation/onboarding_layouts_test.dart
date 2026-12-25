@@ -110,7 +110,7 @@ void main() {
     await open(tester, size: phone);
     expect(find.text('Create your profile'), findsOneWidget);
     expect(
-      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).bottom,
+      tester.getRect(find.text('Sign out')).bottom,
       lessThan(tester.getRect(find.text('Create your profile')).top),
     );
     final button = tester.getRect(cont());

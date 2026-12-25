@@ -374,7 +374,7 @@ abstract final class AppExplorePeopleLayout {
 
 /// Splash, sign-in and sign-up geometry (dp).
 abstract final class AppAuthLayout {
-  static const double fieldLabelGap = 6;
+  static const double fieldLabelGap = 7;
 
   /// The reserved request-error line above an auth submit button.
   static const double formErrorSlot = 32;

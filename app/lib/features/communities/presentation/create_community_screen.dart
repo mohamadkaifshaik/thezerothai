@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -404,7 +405,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
           rows: [
             if (_editing)
               SettingsRow(
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: 'Private community',
                 subtitle: "Set when it was created. This can't be changed.",
                 value: AppStatusPill(
@@ -415,7 +416,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             else
               SettingsRow(
                 key: const ValueKey('community-private-switch'),
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: 'Private community',
                 subtitle:
                     'Only members see posts and members. You approve who '
@@ -426,7 +427,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             Builder(
               builder: (context) => SettingsRow(
                 key: const ValueKey('community-post-approval'),
-                icon: Icons.check,
+                icon: DzIcons.check,
                 title: 'Approve posts first',
                 subtitle: switch (_approval) {
                   pb
@@ -444,7 +445,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             ),
             SettingsRow(
               key: const ValueKey('community-rules'),
-              icon: Icons.format_list_numbered,
+              icon: DzIcons.list,
               title: 'Rules',
               onTap: busy ? null : _editRules,
               trailing: _Answer(_rules.isEmpty ? 'Add' : '${_rules.length}'),

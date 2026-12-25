@@ -189,7 +189,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
-    final signOut = find.widgetWithText(AppPillButton, 'Sign out');
+    final signOut = find.text('Sign out');
     await tester.ensureVisible(signOut);
     await tester.tap(signOut);
     await tester.pump();

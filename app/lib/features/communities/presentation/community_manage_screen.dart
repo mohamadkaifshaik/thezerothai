@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon_data.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
@@ -343,7 +345,7 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
     title: 'Waiting for you',
     rows: 0,
     child: _counted((requests, review) {
-      Widget row(ManageTab tab, IconData icon, String title, String? count) =>
+      Widget row(ManageTab tab, DzIconData icon, String title, String? count) =>
           SettingsRow(
             icon: icon,
             title: title,
@@ -355,17 +357,12 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
           if (_requests != null)
             row(
               ManageTab.requests,
-              Icons.person_add_alt,
+              DzIcons.personAdd,
               'Join requests',
               requests,
             ),
           if (_review != null)
-            row(
-              ManageTab.review,
-              Icons.fact_check_outlined,
-              'Posts to review',
-              review,
-            ),
+            row(ManageTab.review, DzIcons.document, 'Posts to review', review),
         ],
       );
     }),

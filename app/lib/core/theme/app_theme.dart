@@ -358,9 +358,9 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       elevation: 0,
       modalElevation: 0,
       showDragHandle: true,
-      // One handle on every sheet: the 36 x 4 pill of `AppSheetHandle`.
+      // One handle on every sheet: the 40 x 5 pill of `AppSheetHandle`.
       dragHandleColor: appColors.uiBorder,
-      dragHandleSize: const Size(36, 4),
+      dragHandleSize: const Size(40, 5),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.card),
@@ -396,10 +396,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     // AppTabBar is restyled in phase 2; this covers Material's TabBar.
     tabBarTheme: TabBarThemeData(
       indicator: UnderlineTabIndicator(
-        borderSide: BorderSide(
-          color: appColors.selectedIndicator,
-          width: 3,
-        ),
+        borderSide: BorderSide(color: appColors.selectedIndicator, width: 3),
       ),
       labelColor: colorScheme.onSurface,
       unselectedLabelColor: colorScheme.onSurfaceVariant,

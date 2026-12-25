@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -65,11 +66,7 @@ class _LocationRationaleScreenState extends State<LocationRationaleScreen> {
               const SizedBox(height: AppSpacing.sm),
               for (final (i, (title, body)) in kLocationConsentFacts.indexed)
                 AppFact(
-                  const [
-                    Icons.place_outlined,
-                    Icons.visibility_outlined,
-                    Icons.restart_alt,
-                  ][i],
+                  const [DzIcons.mapPin, DzIcons.eye, DzIcons.undo][i],
                   title: title,
                   body: body,
                   first: i == 0,
@@ -90,12 +87,6 @@ class _LocationRationaleScreenState extends State<LocationRationaleScreen> {
                   label: kLocationReadNotice,
                   variant: AppButtonVariant.text,
                   onPressed: () => showLocationNotice(context),
-                ),
-              ),
-              Text(
-                'Notice version $kLocationConsentCopyVersion',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],

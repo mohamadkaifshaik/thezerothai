@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -28,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../support/helpers/dz_finders.dart';
 import '../../../../../support/fixtures/explore_feed_fixtures.dart';
 import '../../../../../support/fakes/fake_explore_feed_repository.dart';
 import '../../../../../support/fakes/fake_network_type_service.dart';
@@ -541,7 +543,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.volume_off), findsNothing);
+      expect(findDz(DzIcons.mute), findsNothing);
     });
 
     testWidgets('without the app\'s autoplay a video is its still alone', (
@@ -557,7 +559,7 @@ void main() {
         findsOneWidget,
       );
       expect(players, isEmpty);
-      expect(find.byIcon(Icons.volume_off), findsNothing);
+      expect(findDz(DzIcons.mute), findsNothing);
       expect(_playGlyph, findsNothing);
     });
 
@@ -762,25 +764,25 @@ void main() {
       final autoplay = autoplayOf(tester);
       final mine = (await openVideo(tester)).single;
       expect(mine.value.volume, 0);
-      expect(inPreview(find.byIcon(Icons.volume_off)), findsOneWidget);
+      expect(inPreview(findDz(DzIcons.mute)), findsOneWidget);
       final size = tester.getSize(
         find.ancestor(
-          of: find.byIcon(Icons.volume_off),
+          of: findDz(DzIcons.mute),
           matching: find.byType(InkResponse),
         ),
       );
       expect(size.shortestSide, greaterThanOrEqualTo(48));
-      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.tap(findDz(DzIcons.mute));
       await tester.pumpAndSettle();
       expect(mine.value.volume, 1);
-      expect(inPreview(find.byIcon(Icons.volume_up)), findsOneWidget);
-      expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+      expect(inPreview(findDz(DzIcons.sound)), findsOneWidget);
+      expect(inPreview(findDz(DzIcons.mute)), findsNothing);
       // Home's shared flag is neither written...
       expect(autoplay.muted.value, isTrue);
-      await tester.tap(find.byIcon(Icons.volume_up));
+      await tester.tap(findDz(DzIcons.sound));
       await tester.pumpAndSettle();
       expect(mine.value.volume, 0);
-      expect(inPreview(find.byIcon(Icons.volume_off)), findsOneWidget);
+      expect(inPreview(findDz(DzIcons.mute)), findsOneWidget);
       expect(mine.value.isPlaying, isTrue);
       expect(autoplay.muted.value, isTrue);
       expect(preview(), findsOneWidget);
@@ -792,7 +794,7 @@ void main() {
       await pumpVideos(tester);
       loading = Completer<void>();
       final mine = (await openVideo(tester)).single;
-      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.tap(findDz(DzIcons.mute));
       await tester.pumpAndSettle();
       loading!.complete();
       await tester.pumpAndSettle();
@@ -856,7 +858,7 @@ void main() {
       expect(preview(), findsOneWidget);
       expect(inPreview(find.byType(CachedNetworkImage)), findsOneWidget);
       expect(find.byType(VideoPlayer), findsNothing);
-      expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+      expect(inPreview(findDz(DzIcons.mute)), findsNothing);
       expect(_playGlyph, findsNothing);
       expect(tester.takeException(), isNull);
       // No retry loop.
@@ -883,8 +885,8 @@ void main() {
           await openPreview(tester);
           expect(players, isEmpty);
           expect(inPreview(find.byType(CachedNetworkImage)), findsOneWidget);
-          expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
-          final play = inPreview(find.byIcon(Icons.play_arrow));
+          expect(inPreview(findDz(DzIcons.mute)), findsNothing);
+          final play = inPreview(findDz(DzIcons.play));
           expect(play, findsOneWidget);
           await tester.tap(play);
           await tester.pumpAndSettle();
@@ -893,7 +895,7 @@ void main() {
           expect(players.single.value.isLooping, isTrue);
           expect(players.single.value.volume, 0);
           expect(_playGlyph, findsNothing);
-          expect(inPreview(find.byIcon(Icons.volume_off)), findsOneWidget);
+          expect(inPreview(findDz(DzIcons.mute)), findsOneWidget);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(players.single.disposals, 1);
@@ -912,7 +914,7 @@ void main() {
         inPreview(find.byIcon(Icons.visibility_off_outlined)),
         findsOneWidget,
       );
-      expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+      expect(inPreview(findDz(DzIcons.mute)), findsNothing);
       expect(_playGlyph, findsNothing);
     });
 

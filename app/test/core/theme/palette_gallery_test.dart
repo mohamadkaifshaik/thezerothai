@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
@@ -39,7 +40,7 @@ class _Gallery extends StatelessWidget {
           children: [
             AppStatusPill(label: 'Coming soon'),
             AppStatusPill(label: 'Info', tone: AppStatusTone.info),
-            AppTileIcon(icon: Icons.bookmark),
+            AppTileIcon(icon: DzIcons.save),
           ],
         ),
         AppPillButton(label: 'Post', onPressed: () {}),

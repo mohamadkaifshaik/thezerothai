@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_note.dart';
@@ -17,7 +19,6 @@ import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import '../../communities/domain/communities_feature_flag.dart';
 import '../../messages/domain/messaging_feature_gate.dart';
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -49,15 +50,7 @@ class NotificationSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final body = Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: ShellGeometry.readableMaxWidth(context),
-        ),
-        child: NotificationSettingsBody(),
-      ),
-    );
+    final body = AppFormColumn(child: NotificationSettingsBody());
     return Scaffold(
       appBar: AppPageBar(
         title: kNotificationSettingsTitle,
@@ -142,10 +135,6 @@ class NotificationSettingsBody extends StatelessWidget {
             context,
             kFeatureBeacons,
           ),
-          NotificationPrefsGroup.communities => isFeatureEnabled(
-            context,
-            kFeatureCommunities,
-          ),
           NotificationPrefsGroup.messages => access == MessagingAccess.full,
           _ => true,
         })
@@ -213,13 +202,10 @@ class NotificationSettingsBody extends StatelessWidget {
     }
   }
 
-  static IconData _icon(NotificationPrefsGroup group) => switch (group) {
-    NotificationPrefsGroup.plans => Icons.event_outlined,
-    NotificationPrefsGroup.mentionsReplies => Icons.alternate_email,
-    NotificationPrefsGroup.likesReposts => Icons.favorite_border,
-    NotificationPrefsGroup.followers => Icons.person_add_alt,
-    NotificationPrefsGroup.communities => Icons.groups_outlined,
-    NotificationPrefsGroup.messages => Icons.mail_outline,
+  static DzIconData _icon(NotificationPrefsGroup group) => switch (group) {
+    NotificationPrefsGroup.plans => DzIcons.plans,
+    NotificationPrefsGroup.postsPeople => DzIcons.at,
+    NotificationPrefsGroup.messages => DzIcons.mail,
   };
 }
 
@@ -236,7 +222,7 @@ class _SocialPreviewsSection extends StatelessWidget {
           title: kLockScreenHeader,
           rows: [
             SettingsRow(
-              icon: Icons.visibility_outlined,
+              icon: DzIcons.eye,
               title: kActivityPreviewsTitle,
               subtitle: kActivityPreviewsSubtitle,
               toggled: enabled,

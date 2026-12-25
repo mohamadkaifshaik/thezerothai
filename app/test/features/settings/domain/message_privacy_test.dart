@@ -132,6 +132,29 @@ void main() {
       }
     });
 
+    test('Posts and people is on while any of its four is', () {
+      const some = NotificationPushPrefs(
+        plans: false,
+        mentionsReplies: true,
+        likesReposts: false,
+        followers: false,
+        communities: false,
+        messages: false,
+      );
+      const people = NotificationPrefsGroup.postsPeople;
+      expect(some.isOn(people), isTrue);
+      final off = some.withGroup(people, false);
+      expect(off.isOn(people), isFalse);
+      final on = off.withGroup(people, true);
+      expect([
+        on.mentionsReplies,
+        on.likesReposts,
+        on.followers,
+        on.communities,
+      ], everyElement(isTrue));
+      expect(on.plans || on.messages, isFalse);
+    });
+
     test('the fixed-offset zone names the device offset', () {
       expect(fixedOffsetZone(Duration.zero), 'UTC+00:00');
       expect(
@@ -155,7 +178,7 @@ void main() {
       final prefs = all
           .withQuietHours(QuietHours.night('UTC+01:00'))
           .withPausedUntil(until);
-      final next = prefs.withGroup(NotificationPrefsGroup.followers, false);
+      final next = prefs.withGroup(NotificationPrefsGroup.postsPeople, false);
       expect(next.quietHours, QuietHours.night('UTC+01:00'));
       expect(next.pausedUntil, until);
       expect(next.pausedAt(now), isTrue);
@@ -167,14 +190,7 @@ void main() {
     test('groups are listed in the Settings order', () {
       expect(
         [for (final g in NotificationPrefsGroup.values) g.label],
-        [
-          'Plans',
-          'Mentions and replies',
-          'Likes and reposts',
-          'Followers',
-          'Communities',
-          'Messages',
-        ],
+        ['Plans', 'Posts and people', 'Messages'],
       );
     });
   });

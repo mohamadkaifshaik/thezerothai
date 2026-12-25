@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/telemetry_device_forget.dart';
@@ -336,12 +337,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         SettingsGroup(
           rows: [
             SettingsRow(
-              icon: Icons.person_outline,
+              icon: DzIcons.person,
               title: 'Your profile and handle',
               subtitle: '@$handle',
             ),
             SettingsRow(
-              icon: Icons.description_outlined,
+              icon: DzIcons.document,
               title: switch (posts) {
                 0 => 'Your posts and articles',
                 1 => '1 post and your articles',
@@ -350,7 +351,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               subtitle: 'With their photos and replies',
             ),
             SettingsRow(
-              icon: Icons.event_outlined,
+              icon: DzIcons.plans,
               title: switch (_hosted) {
                 null || 0 => 'The plans you host',
                 1 => '1 plan you hosted',
@@ -359,7 +360,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               subtitle: 'People going will be told',
             ),
             const SettingsRow(
-              icon: Icons.mail_outline,
+              icon: DzIcons.mail,
               title: 'The messages you sent',
               subtitle: 'Others see "Message deleted" in their place',
             ),
@@ -425,12 +426,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           rows: [
             if (email.isNotEmpty)
               SettingsRow(
-                icon: Icons.mail_outline,
+                icon: DzIcons.mail,
                 title: 'Your email',
                 subtitle: email,
               ),
             SettingsRow(
-              icon: Icons.key_outlined,
+              icon: DzIcons.key,
               title: 'Your sign-in method',
               subtitle: methods.isEmpty ? null : methods.join(', '),
             ),
@@ -549,7 +550,7 @@ class _Heading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppIconDisc(
-          icon: Icons.delete_outline,
+          icon: DzIcons.trash,
           size: 56,
           iconSize: 26,
           fill: context.appColors.dangerTint,
@@ -558,15 +559,17 @@ class _Heading extends StatelessWidget {
         const SizedBox(height: 14),
         Semantics(
           header: true,
-          child: Text(title, style: theme.textTheme.displaySmall),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          message,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          child: Text(
+            title,
+            style: theme.textTheme.displaySmall?.copyWith(
+              fontSize: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                  ? 26
+                  : 28,
+            ),
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(message, style: AppTextStyles.dzLead(theme)),
       ],
     );
   }

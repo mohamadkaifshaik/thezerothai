@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/storage/app_database.dart';
@@ -137,7 +138,7 @@ class ReadReceiptsRow extends StatelessWidget {
     final confirmed = state.confirmed;
     if (confirmed == null) return const SizedBox.shrink();
     return SettingsRow(
-      icon: Icons.visibility_outlined,
+      icon: DzIcons.eye,
       title: kReadReceiptsTitle,
       subtitle: kReadReceiptsSubtitle,
       toggled: confirmed.readReceipts,
@@ -162,7 +163,7 @@ class GroupAddsRow extends StatelessWidget {
     final confirmed = state.confirmed;
     if (confirmed == null) return const SizedBox.shrink();
     return SettingsRow(
-      icon: Icons.group_outlined,
+      icon: DzIcons.people,
       title: kGroupAddsTitle,
       subtitle: groupAddsSubtitle(confirmed.whoCanMessage),
       toggled: confirmed.groupAdds,

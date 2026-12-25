@@ -147,7 +147,6 @@ void main() {
         expect(_cards(tester, page), [
           'Profile',
           'Sign-in',
-          'Posts',
           'Plan and data',
           null,
         ]);
@@ -155,7 +154,6 @@ void main() {
           'Edit profile',
           'Change handle',
           'Email',
-          'Scheduled posts',
           'Download my data',
           'Delete account',
         ]);

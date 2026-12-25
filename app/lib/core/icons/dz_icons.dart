@@ -249,6 +249,13 @@ abstract final class DzIcons {
     DzPathShape('M12 11v5M12 8h.01'),
   ], cap: StrokeCap.round);
 
+  /// The sound is on, the other half of [mute].
+  static const sound = DzIconData([
+    DzPathShape('M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z'),
+    DzPathShape('M15.500 9a4.200 4.200 0 0 1 0 6'),
+    DzPathShape('M18 6.500a7.800 7.800 0 0 1 0 11'),
+  ]);
+
   static const mute = DzIconData([
     DzPathShape('M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6'),
   ], cap: StrokeCap.round);
@@ -279,6 +286,61 @@ abstract final class DzIcons {
     DzRectShape(9, 3, 6, 11, rx: 3),
     DzPathShape('M5 11a7 7 0 0 0 14 0M12 18v3'),
   ]);
+
+  static const help = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape(
+      'M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01',
+    ),
+  ]);
+
+  static const key = DzIconData([
+    DzCircleShape(8, 15, 4),
+    DzPathShape('M11 12l9-9M16 7l3 3'),
+  ]);
+
+  static const card = DzIconData([
+    DzRectShape(3, 5, 18, 14, rx: 2),
+    DzPathShape('M3 10h18M7 15h3'),
+  ]);
+
+  static const sun = DzIconData([
+    DzCircleShape(12, 12, 4),
+    DzPathShape(
+      'M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
+    ),
+  ]);
+
+  static const undo = DzIconData([
+    DzPathShape('M3 12a9 9 0 1 0 3-6.7M3 4v5h5'),
+  ]);
+
+  static const ban = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape('M5.6 18.4L18.4 5.6'),
+  ]);
+
+  static const out = DzIconData([
+    DzPathShape('M10 4H5v16h5M14 8l4 4-4 4M18 12H9'),
+  ]);
+
+  static const laptop = DzIconData([DzPathShape('M4 5h16v10H4zM2 19h20')]);
+
+  static const phoneDev = DzIconData([DzPathShape('M7 2h10v20H7zM11 18h2')]);
+
+  static const flag = DzIconData([DzPathShape('M5 21V4h11l-1.5 4L16 12H5')]);
+
+  static const text = DzIconData([DzPathShape('M5 6V4h14v2M12 4v16M9 20h6')]);
+
+  static const studio = DzIconData([
+    DzPathShape('M4 20V4M4 20h16M8 16l4-5 3 3 5-7'),
+  ]);
+
+  static const quote = DzIconData([
+    DzPathShape('M9 7H5v5h4v1a3 3 0 0 1-3 3M19 7h-4v5h4v1a3 3 0 0 1-3 3'),
+  ]);
+
+  static const send = DzIconData([DzPathShape('M4 12l16-8-6 16-3-7z')]);
 
   static const smile = DzIconData([
     DzCircleShape(12, 12, 9),

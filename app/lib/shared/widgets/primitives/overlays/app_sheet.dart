@@ -52,7 +52,7 @@ class MaterialSheetOptions {
 /// the trigger or a dialog from 600 dp up ([onTablet]). The same content
 /// serves all three, so a caller writes it once.
 ///
-/// Sheet: top radius 32, a 36 x 4 drag handle inside a 48 dp target, scroll
+/// Sheet: top radius 32, a 40 x 5 drag handle inside a 48 dp target, scroll
 /// controlled, in the safe area, at most [maxWidth] wide (640, as before), on
 /// the root navigator. With [material] the sheet is instead the call site's
 /// own `showModalBottomSheet` ([MaterialSheetOptions]).
@@ -131,7 +131,7 @@ Future<T?> showAppSheet<T>({
     isScrollControlled: true,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
-    // The theme's handle is 32 x 4; the design's is 36 x 4 in a 48 dp target.
+    // The theme's handle is 32 x 4; the design's is 40 x 5 in a 48 dp target.
     showDragHandle: false,
     constraints: BoxConstraints(maxWidth: maxWidth),
     builder: (sheetContext) => _FocusIntoContent(
@@ -432,14 +432,14 @@ class _FocusIntoContentState extends State<_FocusIntoContent> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The sheet's drag handle: a 36 x 4 pill in a full-width, 48 dp tall target.
+/// The sheet's drag handle: a 40 x 5 pill in a full-width, 48 dp tall target.
 /// Dragging the sheet works anywhere on it; tapping the handle (or its
 /// "Close" action for a screen reader) closes the sheet.
 class AppSheetHandle extends StatelessWidget {
   const AppSheetHandle({super.key});
 
   /// Size of the visible pill.
-  static const Size pill = Size(36, 4);
+  static const Size pill = Size(40, 5);
 
   @override
   Widget build(BuildContext context) {

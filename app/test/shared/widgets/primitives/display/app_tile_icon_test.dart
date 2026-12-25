@@ -1,8 +1,10 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -12,7 +14,7 @@ void main() {
     (tester, env) async {
       await pumpThemed(
         tester,
-        const AppTileIcon(icon: Icons.list),
+        const AppTileIcon(icon: DzIcons.list),
         brightness: env.brightness,
         size: env.size,
         textScale: env.textScale,
@@ -24,10 +26,7 @@ void main() {
       final colors = env.isDark ? AppColors.dark : AppColors.light;
       expect(deco.borderRadius, BorderRadius.circular(AppRadius.thumb));
       expect(deco.color, colors.tealTint);
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.list)).color,
-        colors.accentText,
-      );
+      expect(dzIconOf(tester, DzIcons.list).color, colors.accentText);
       expect(tester.getSize(find.byType(AppTileIcon)).width, AppSpacing.xxl);
 
       // The glyph keeps 4.5:1 on the tint over the card surface.
@@ -52,10 +51,10 @@ void main() {
   testWidgets('destructive tints with the error colour', (tester) async {
     await pumpThemed(
       tester,
-      const AppTileIcon(icon: Icons.logout, destructive: true),
+      const AppTileIcon(icon: DzIcons.out, destructive: true),
     );
     final scheme = Theme.of(tester.element(find.byType(AppTileIcon)))
         .colorScheme;
-    expect(tester.widget<Icon>(find.byIcon(Icons.logout)).color, scheme.error);
+    expect(dzIconOf(tester, DzIcons.out).color, scheme.error);
   });
 }

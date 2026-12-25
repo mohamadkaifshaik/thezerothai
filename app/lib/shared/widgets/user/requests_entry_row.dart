@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon_data.dart';
 import '../../../core/theme/app_theme.dart';
 import '../primitives/display/app_badge.dart';
 import '../primitives/display/app_tile_icon.dart';
@@ -17,7 +18,7 @@ class RequestsEntryRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
 
   /// The count as shown ("3", "99+").

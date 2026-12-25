@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'email_password_form.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../data/auth_repository.dart';
 import '../bloc/password_reset_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -29,7 +31,7 @@ Future<void> showPasswordResetDialog(BuildContext context, String email) {
       ),
     );
   }
-  return showAppDialog<void>(context: context, maxWidth: 480, builder: content);
+  return showAppDialog<void>(context: context, maxWidth: 440, builder: content);
 }
 
 class _PasswordResetDialog extends StatefulWidget {
@@ -55,31 +57,43 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<PasswordResetCubit, PasswordResetState>(
-        builder: (context, state) => AppDialog(
-          title: state.sent ? 'Check your email' : 'Reset your password',
-          body: state.sent
-              ? const Text(
-                  'If an account uses that email, you’ll receive a password reset link. Check your inbox and spam folder.',
-                )
-              : Form(
-                  key: _form,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('We’ll email a link to choose a new one.'),
-                      const SizedBox(height: 16),
-                      TextFormField(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final theme = Theme.of(context);
+    return BlocBuilder<PasswordResetCubit, PasswordResetState>(
+      builder: (context, state) => AppDialog(
+        title: state.sent ? 'Check your email' : 'Reset your password',
+        titleContent: Text(
+          state.sent ? 'Check your email' : 'Reset your password',
+          style: theme.textTheme.headlineLarge,
+        ),
+        body: state.sent
+            ? const Text(
+                'If an account uses that email, you’ll receive a password reset link. Check your inbox and spam folder.',
+              )
+            : Form(
+                key: _form,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'We’ll email a link to choose a new one.',
+                      style: AppTextStyles.dzBody(theme)
+                          .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 20),
+                    EntryField(
+                      label: 'Email address',
+                      child: TextFormField(
                         controller: _email,
                         enabled: !state.busy,
                         autofocus: true,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
                         textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          labelText: 'Email address',
+                        decoration: InputDecoration(
+                          prefixIcon: entryFieldIcon(context, DzIcons.mail),
                         ),
                         validator: (value) =>
                             RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -88,34 +102,40 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                             : 'Enter a valid email',
                         onFieldSubmitted: (_) => _send(),
                       ),
-                      if (state.error != null) ...[
-                        const SizedBox(height: 12),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            state.error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
+                    ),
+                    if (state.error != null) ...[
+                      const SizedBox(height: 12),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          state.error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-          actions: [
-            AppPillButton(
-              label: state.sent ? 'Done' : 'Cancel',
-              variant: AppButtonVariant.outline,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            if (!state.sent)
-              AppPillButton(
-                label: 'Send reset link',
-                busy: state.busy,
-                onPressed: _send,
               ),
-          ],
-        ),
-      );
+        actions: [
+          AppPillButton(
+            label: state.sent ? 'Done' : 'Cancel',
+            variant: phone && !state.sent
+                ? AppButtonVariant.text
+                : AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          if (!state.sent)
+            AppPillButton(
+              label: 'Send reset link',
+              size: AppButtonSize.large,
+              busy: state.busy,
+              onPressed: _send,
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
@@ -172,7 +174,7 @@ void main() {
       matching: find.widgetWithText(SettingsRow, 'Messages'),
     );
     expect(row, findsOneWidget);
-    expect(find.byIcon(Icons.mail_outline), findsOneWidget);
+    expect(findDz(DzIcons.mail), findsOneWidget);
 
     await tester.tap(find.widgetWithText(SettingsRow, 'Messages'));
     await tester.pumpAndSettle();

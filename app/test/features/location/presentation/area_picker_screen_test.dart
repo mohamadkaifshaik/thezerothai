@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_location_repository.dart';
 import '../../../support/helpers/geometry.dart';
 
@@ -122,7 +124,7 @@ void main() {
       await tester.tap(find.text('Beta Layout'));
       await tester.pumpAndSettle();
       expect(answer.popped, isFalse);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(findDz(DzIcons.check), findsOneWidget);
       // The drawing confirms the choice where there is room for it.
       expect(
         find.byType(AreaPicture),

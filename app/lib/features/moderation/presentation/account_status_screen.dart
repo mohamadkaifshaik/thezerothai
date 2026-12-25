@@ -4,9 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
@@ -93,98 +94,86 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
       appBar: AppPageBar(title: kAccountStatusTitle, onBack: _back),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
-            child: BlocBuilder<AccountStatusCubit, AccountStatusState>(
-              bloc: _cubit,
-              builder: (context, state) {
-                if (state.loading && state.enforcements.isEmpty) {
-                  return const AppLoadingView(
-                    label: 'Loading your account status',
-                  );
-                }
-                if (state.error != null && state.enforcements.isEmpty) {
-                  return AppErrorView(
-                    error: state.error!,
-                    onRetry: _cubit.load,
-                  );
-                }
-                final settled = !state.loading && state.error == null;
-                return RefreshIndicator(
-                  onRefresh: _cubit.load,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.only(
-                      top: AppSpacing.md,
-                      bottom: MediaQuery.paddingOf(context).bottom,
-                    ),
-                    children: [
-                      _inset(_Standing(state.active.toList())),
-                      if (state.error != null)
-                        _inset(
-                          AppNote(
-                            "Couldn't refresh this page. It may be out of "
-                            'date.',
-                            tone: AppNoteTone.warning,
-                            action: AppPillButton(
-                              label: 'Try again',
-                              variant: AppButtonVariant.outline,
-                              compact: true,
-                              onPressed: _cubit.load,
-                            ),
-                          ),
-                        ),
-                      if (state.active.isNotEmpty) ...[
-                        _inset(
-                          const SettingsGroupTitle('Active now'),
-                          after: 0,
-                        ),
-                        for (final e in state.active)
-                          _inset(
-                            AppSurface(
-                              key: ValueKey('enforcement-${e.enforcementId}'),
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              child: _Story(
-                                e,
-                                onAppeal: settled && canAppeal(e)
-                                    ? () => _appeal(e)
-                                    : null,
-                              ),
-                            ),
-                            after: 12,
-                          ),
-                        const SizedBox(height: 6),
-                      ],
-                      if (state.past.isNotEmpty)
-                        SettingsGroup(
-                          title: 'Past decisions',
-                          rows: [
-                            for (final e in state.past)
-                              SettingsRow(
-                                key: ValueKey('enforcement-${e.enforcementId}'),
-                                icon:
-                                    e.appealState ==
-                                        pb.AppealState.APPEAL_STATE_OVERTURNED
-                                    ? Icons.check
-                                    : Icons.info_outline,
-                                title: enforcementHeadline(e),
-                                subtitle: pastEnforcementLine(
-                                  e,
-                                  (at) => formatDayNear(at, widget.now()),
-                                ),
-                                onTap: settled ? () => _openPast(e) : null,
-                              ),
-                          ],
-                        ),
-                    ],
-                  ),
+        child: AppFormColumn(
+          child: BlocBuilder<AccountStatusCubit, AccountStatusState>(
+            bloc: _cubit,
+            builder: (context, state) {
+              if (state.loading && state.enforcements.isEmpty) {
+                return const AppLoadingView(
+                  label: 'Loading your account status',
                 );
-              },
-            ),
+              }
+              if (state.error != null && state.enforcements.isEmpty) {
+                return AppErrorView(error: state.error!, onRetry: _cubit.load);
+              }
+              final settled = !state.loading && state.error == null;
+              return RefreshIndicator(
+                onRefresh: _cubit.load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom: MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: [
+                    _inset(_Standing(state.active.toList())),
+                    if (state.error != null)
+                      _inset(
+                        AppNote(
+                          "Couldn't refresh this page. It may be out of "
+                          'date.',
+                          tone: AppNoteTone.warning,
+                          action: AppPillButton(
+                            label: 'Try again',
+                            variant: AppButtonVariant.outline,
+                            compact: true,
+                            onPressed: _cubit.load,
+                          ),
+                        ),
+                      ),
+                    if (state.active.isNotEmpty) ...[
+                      _inset(const SettingsGroupTitle('Active now'), after: 0),
+                      for (final e in state.active)
+                        _inset(
+                          AppSurface(
+                            key: ValueKey('enforcement-${e.enforcementId}'),
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: _Story(
+                              e,
+                              onAppeal: settled && canAppeal(e)
+                                  ? () => _appeal(e)
+                                  : null,
+                            ),
+                          ),
+                          after: 12,
+                        ),
+                      const SizedBox(height: 6),
+                    ],
+                    if (state.past.isNotEmpty)
+                      SettingsGroup(
+                        title: 'Past decisions',
+                        rows: [
+                          for (final e in state.past)
+                            SettingsRow(
+                              key: ValueKey('enforcement-${e.enforcementId}'),
+                              icon:
+                                  e.appealState ==
+                                      pb.AppealState.APPEAL_STATE_OVERTURNED
+                                  ? DzIcons.check
+                                  : DzIcons.info,
+                              title: enforcementHeadline(e),
+                              subtitle: pastEnforcementLine(
+                                e,
+                                (at) => formatDayNear(at, widget.now()),
+                              ),
+                              onTap: settled ? () => _openPast(e) : null,
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -207,7 +196,7 @@ class _Standing extends StatelessWidget {
   Widget build(BuildContext context) {
     if (active.isEmpty) {
       return const AppStatusCard(
-        icon: Icons.check,
+        icon: DzIcons.check,
         title: 'Your account is in good standing',
         message: 'Nothing on it is limited.',
       );
@@ -215,14 +204,14 @@ class _Standing extends StatelessWidget {
     final closed = active.where(closesAccount).firstOrNull;
     if (closed != null) {
       return AppStatusCard(
-        icon: Icons.warning_amber,
+        icon: DzIcons.warning,
         tone: AppNoteTone.warning,
         title: enforcementHeadline(closed),
         message: 'You can read this page, appeal, or delete your account.',
       );
     }
     return AppStatusCard(
-      icon: Icons.warning_amber,
+      icon: DzIcons.warning,
       tone: AppNoteTone.warning,
       title: active.length == 1
           ? 'One feature is limited'

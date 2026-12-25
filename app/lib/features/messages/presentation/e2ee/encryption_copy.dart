@@ -931,14 +931,12 @@ const kResetLead =
 
 /// What goes and what stays, as rows.
 const kResetLoseHeader = 'You lose';
-const kResetLoseMessages = 'The encrypted messages on this device';
-const kResetLoseMessagesNote = 'This cannot be undone';
+const kResetLoseMessages = 'Earlier encrypted messages on this device';
 const kResetLosePlace = "This device's place in your chats";
 const kResetLosePlaceNote = 'It is added again as a new device';
 const kResetKeepHeader = 'You keep';
 const kResetKeepChats = 'Your chats and groups';
 const kResetKeepChatsNote = 'New messages work once this device is added';
-const kResetKeepDevices = 'Messages on your other devices';
 const kResetKeepBackup = 'Your message backup';
 const kResetKeepBackupNote = 'Restore it later with the code you wrote down';
 

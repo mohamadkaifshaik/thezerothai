@@ -88,7 +88,7 @@ class _EncryptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final port = this.port;
     Widget row(String? subtitle) => SettingsRow(
-      icon: Icons.lock_outline,
+      icon: DzIcons.lock,
       title: kEncryptionSettingsTitle,
       subtitle: subtitle,
       onTap: onTap,
@@ -201,6 +201,9 @@ class _SettingsRows {
       ? notifications
       : of(category).isNotEmpty;
 
+  /// Found by the search only: their pages open from New post.
+  List<Widget> get searchOnly => [?scheduled, ?unsent];
+
   /// The rows of [category]'s page, in order.
   List<Widget> of(SettingsCategory category) => [
     for (final (_, rows) in groupsOf(category)) ...rows,
@@ -213,7 +216,6 @@ class _SettingsRows {
       SettingsCategory.account => [
         ('Profile', [?editProfile, ?changeHandle]),
         ('Sign-in', [?signInMethods, ?email]),
-        ('Posts', [?scheduled, ?unsent]),
         ('Plan and data', [?subscription, ?export]),
         // On its own at the end, away from everything else.
         (null, [?deleteAccount]),
@@ -247,7 +249,7 @@ class _SettingsRows {
         if (editProfile != null) 'profile',
         if (changeHandle != null) 'handle',
         if (signInMethods != null || email != null) 'sign-in',
-        if (export != null || unsent != null || deleteAccount != null) 'data',
+        if (export != null || deleteAccount != null) 'data',
       ],
       SettingsCategory.privacy => [
         if (blockedAndMuted != null) 'blocks',
@@ -262,7 +264,6 @@ class _SettingsRows {
         'theme',
         if (textSize != null) 'text size',
         if (dataUsage != null) 'data saver',
-        if (undoSend != null) 'undo send',
       ],
       SettingsCategory.about => ['account status', 'help', 'rules'],
     };
@@ -382,7 +383,7 @@ _SettingsRows _rowsFor(
         )
       : null;
 
-  Widget external(IconData icon, String title, VoidCallback onTap) =>
+  Widget external(DzIconData icon, String title, VoidCallback onTap) =>
       SettingsRow(
         icon: icon,
         title: title,
@@ -397,7 +398,7 @@ _SettingsRows _rowsFor(
   return _SettingsRows(
     messages: messagesEntry
         ? SettingsRow(
-            icon: Icons.mail_outline,
+            icon: DzIcons.mail,
             title: 'Messages',
             subtitle: 'Your inbox and message requests',
             onTap: () => context.push(AppRouter.messagesPath),
@@ -405,7 +406,7 @@ _SettingsRows _rowsFor(
         : null,
     email: user?.email != null
         ? SettingsRow(
-            icon: Icons.email_outlined,
+            icon: DzIcons.mail,
             title: 'Email',
             // Masked on every layout: Settings is often on a shared screen.
             value: Text(_maskedEmail(user!.email!)),
@@ -413,7 +414,7 @@ _SettingsRows _rowsFor(
         : null,
     editProfile: profileEnabled
         ? SettingsRow(
-            icon: Icons.person_outline,
+            icon: DzIcons.person,
             title: 'Edit profile',
             subtitle: 'Name, photo, bio, links',
             onTap: () => open(AppRouter.editProfilePath),
@@ -421,7 +422,7 @@ _SettingsRows _rowsFor(
         : null,
     changeHandle: profileEnabled
         ? SettingsRow(
-            icon: Icons.alternate_email,
+            icon: DzIcons.at,
             title: 'Change handle',
             value: handle.isEmpty ? null : Text('@$handle'),
             onTap: () => open(AppRouter.changeHandlePath),
@@ -429,7 +430,7 @@ _SettingsRows _rowsFor(
         : null,
     signInMethods: signInMethodsEnabled
         ? SettingsRow(
-            icon: Icons.key_outlined,
+            icon: DzIcons.key,
             title: kSignInMethodsTitle,
             subtitle: signInMethodsNeedReview
                 ? 'Review your sign-in methods'
@@ -442,14 +443,12 @@ _SettingsRows _rowsFor(
     // (a `go` would carry none and land Home), so it opens with `shells` off.
     subscription: billingConfigured
         ? SettingsRow(
-            icon: Icons.workspace_premium_outlined,
+            icon: DzIcons.card,
             title: kSubscriptionRowTitle,
             subtitle: kSubscriptionRowSubtitle,
             value: plan == null ? null : Text(plan),
-            onTap: () => context.push(
-              AppRouter.premiumPath,
-              extra: kUpsellPushExtra,
-            ),
+            onTap: () =>
+                context.push(AppRouter.premiumPath, extra: kUpsellPushExtra),
           )
         : null,
     signInMethodsReviewBanner: signInMethodsEnabled && signInMethodsNeedReview
@@ -459,10 +458,16 @@ _SettingsRows _rowsFor(
         : null,
     // A full-screen page over the shell, also in master-detail and in the
     // tablet list (never a detail page; the selection stays).
-    scheduled: scheduledEnabled ? const ScheduledPostsRow() : null,
+    scheduled: scheduledEnabled
+        ? SettingsRow(
+            icon: DzIcons.clock,
+            title: 'Scheduled posts',
+            onTap: () => context.push(AppRouter.scheduledPostsPath),
+          )
+        : null,
     // Applies at once; System follows the device's light or dark setting.
     appearance: SettingsChoiceRow<ThemeMode>(
-      icon: Icons.dark_mode_outlined,
+      icon: DzIcons.sun,
       title: kAppearanceTitle,
       selected: themeMode,
       choices: const [
@@ -473,7 +478,7 @@ _SettingsRows _rowsFor(
       onSelected: (mode) => context.read<ThemeModeCubit>().select(mode),
     ),
     help: external(
-      Icons.help_outline,
+      DzIcons.help,
       'Help and feedback',
       () => unawaited(launchHelpPage(context)),
     ),
@@ -481,7 +486,7 @@ _SettingsRows _rowsFor(
     textSize: textSize == null
         ? null
         : SettingsChoiceRow<AppTextSize>(
-            icon: Icons.format_size,
+            icon: DzIcons.text,
             title: 'Text size',
             selected: textSize,
             choices: [
@@ -499,7 +504,7 @@ _SettingsRows _rowsFor(
           ),
     dataUsage: dataUsageReady
         ? SettingsRow(
-            icon: Icons.data_usage_outlined,
+            icon: DzIcons.gear,
             title: kDataUsageTitle,
             subtitle: kDataUsageRowSubtitle,
             onTap: () => open(AppRouter.dataUsagePath),
@@ -508,7 +513,7 @@ _SettingsRows _rowsFor(
     undoSend: undoSendOn == null
         ? null
         : SettingsRow(
-            icon: Icons.undo,
+            icon: DzIcons.undo,
             title: kUndoSendTitle,
             subtitle: kUndoSendSubtitle,
             toggled: undoSendOn,
@@ -522,14 +527,14 @@ _SettingsRows _rowsFor(
     ],
     blockedAndMuted: graphEnabled
         ? SettingsRow(
-            icon: Icons.block_outlined,
+            icon: DzIcons.ban,
             title: 'Blocked and muted accounts',
             onTap: () => open(AppRouter.blockedAccountsPath),
           )
         : null,
     messageSettings: privacy.whoCanMessage || privacy.groupAdds
         ? SettingsRow(
-            icon: Icons.forum_outlined,
+            icon: DzIcons.mail,
             title: kMessageSettingsTitle,
             value: switch (whoCanMessage) {
               final who? when privacy.whoCanMessage => Text(who.label),
@@ -541,7 +546,7 @@ _SettingsRows _rowsFor(
     encryption: encryptionRow,
     location: locationReady && (locationOn || locationState != null)
         ? SettingsRow(
-            icon: Icons.place_outlined,
+            icon: DzIcons.mapPin,
             title: kLocationSettingsTitle,
             value: Text(locationState?.name ?? kLocationNotSet),
             onTap: () => open(AppRouter.locationSettingsPath),
@@ -551,13 +556,13 @@ _SettingsRows _rowsFor(
     notifications: notificationPrefsEnabled(context),
     export: lifecycleEnabled
         ? SettingsRow(
-            icon: Icons.download_outlined,
+            icon: DzIcons.download,
             title: 'Download my data',
             onTap: () => open(AppRouter.exportDataPath),
           )
         : null,
     accountStatus: SettingsRow(
-      icon: Icons.gpp_maybe_outlined,
+      icon: DzIcons.flag,
       title: kAccountStatusTitle,
       subtitle: kAccountStatusSubtitle,
       onTap: () => open(AppRouter.accountStatusPath),
@@ -566,7 +571,7 @@ _SettingsRows _rowsFor(
     // list and detail panes.
     moderation: StaffRoleCubit.isStaff(staffRole)
         ? SettingsRow(
-            icon: Icons.shield_outlined,
+            icon: DzIcons.shield,
             title: kModerationConsoleTitle,
             subtitle: 'Reports queue and appeals',
             onTap: () => context.push(AppRouter.moderationPath),
@@ -575,18 +580,18 @@ _SettingsRows _rowsFor(
     // Whatever the `drafts` flag says, while rows are here.
     unsent: unsentPosts > 0 ? UnsentPostsRow(count: unsentPosts) : null,
     communityRules: external(
-      Icons.rule_outlined,
+      DzIcons.list,
       'Community rules',
       () => launchCommunityRules(context),
     ),
     privacyPolicy: external(
-      Icons.privacy_tip_outlined,
+      DzIcons.shield,
       'Privacy Policy',
       () => launchPrivacyPolicy(context),
     ),
     deleteAccount: deleteEnabled
         ? SettingsRow(
-            icon: Icons.delete_forever_outlined,
+            icon: DzIcons.trash,
             title: 'Delete account',
             destructive: true,
             onTap: () => open(AppRouter.deleteAccountPath),
@@ -595,7 +600,7 @@ _SettingsRows _rowsFor(
     dataSaver: dataSaver == null
         ? null
         : SettingsRow(
-            icon: Icons.data_saver_on_outlined,
+            icon: DzIcons.download,
             title: 'Data saver',
             subtitle: 'Smaller images, nothing loaded ahead',
             toggled: dataSaver,
@@ -626,12 +631,12 @@ const double _capProbe = 14;
 
 /// "Free" or "Plus"; null while the plan is not known for certain, so nothing
 /// is claimed.
-String? _planName(BuildContext context) => switch (context
-    .select<SubscriptionCubit?, SubscriptionTier?>(
+String? _planName(BuildContext context) =>
+    switch (context.select<SubscriptionCubit?, SubscriptionTier?>(
       (cubit) => cubit?.state.access?.effectiveTier(DateTime.now()),
     )) {
-  SubscriptionTier.free => 'Free',
-  SubscriptionTier.plus => 'Plus',
-  SubscriptionTier.premium => 'Premium',
-  SubscriptionTier.unknown || null => null,
-};
+      SubscriptionTier.free => 'Free',
+      SubscriptionTier.plus => 'Plus',
+      SubscriptionTier.premium => 'Premium',
+      SubscriptionTier.unknown || null => null,
+    };

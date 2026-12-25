@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../account/data/account_repository.dart';
 import '../../../onboarding/data/identity_repository.dart';
 
 enum SignInMethodsStatus { loading, ready, failed }
@@ -35,6 +36,7 @@ class SignInMethodsState {
   const SignInMethodsState({
     this.status = SignInMethodsStatus.loading,
     this.methods = const [],
+    this.sessions = const [],
     this.busyMethodRef,
     this.error,
   });
@@ -42,8 +44,12 @@ class SignInMethodsState {
   final SignInMethodsStatus status;
   final List<identity.SignInMethod> methods;
 
-  /// The `methodRef` currently being confirmed or removed
-  /// ([kOtherSessionsRef] while the other sessions are being ended); disables
+  /// Where the account is signed in, this session first; empty when that is
+  /// not known.
+  final List<identity.AccountSession> sessions;
+
+  /// The `methodRef` currently being confirmed or removed, or the id of the
+  /// session being ended ([kOtherSessionsRef] for all of them); disables
   /// row actions while non-null.
   final String? busyMethodRef;
 
@@ -52,7 +58,8 @@ class SignInMethodsState {
 
   /// True while any method is still unconfirmed.
   bool get hasUnconfirmed => methods.any(
-    (m) => m.state == identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+    (m) =>
+        m.state == identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
   );
 
   /// Provider ids of methods that are already confirmed (used to bias re-auth
@@ -68,7 +75,7 @@ class SignInMethodsState {
 class SignInMethodsCubit extends Cubit<SignInMethodsState> {
   SignInMethodsCubit({
     required IdentityRepository identityRepository,
-    this.endOtherSessions,
+    this.accounts,
     this.onNeedReviewChanged,
     this.onUnexpectedError,
     Uuid? uuid,
@@ -78,9 +85,9 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
 
   final IdentityRepository _identityRepository;
 
-  /// Ends every session of the account but this one; null where that is not
+  /// Lists and ends the account's other sessions; null where that is not
   /// offered.
-  final Future<void> Function()? endOtherSessions;
+  final AccountRepository? accounts;
   final void Function(bool needReview)? onNeedReviewChanged;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
   final Uuid _uuid;
@@ -96,20 +103,31 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
       SignInMethodsState(
         status: SignInMethodsStatus.loading,
         methods: state.methods,
+        sessions: state.sessions,
         busyMethodRef: state.busyMethodRef,
       ),
     );
     try {
-      final methods = await _identityRepository.listSignInMethods();
+      final (methods, sessions) = await (
+        _identityRepository.listSignInMethods(),
+        _listSessions(),
+      ).wait;
       if (isClosed) return;
       final next = SignInMethodsState(
         status: SignInMethodsStatus.ready,
         methods: List.unmodifiable(methods),
+        sessions: List.unmodifiable(sessions),
       );
       emit(next);
       onNeedReviewChanged?.call(next.hasUnconfirmed);
-    } catch (e, stack) {
+    } catch (failure, trace) {
       if (isClosed) return;
+      final (e, stack) = failure is ParallelWaitError
+          ? (
+              failure.errors.$1.error as Object,
+              failure.errors.$1.stackTrace as StackTrace,
+            )
+          : (failure, trace);
       if (e is! AppException) _report('listSignInMethods', stack);
       emit(
         SignInMethodsState(
@@ -138,6 +156,7 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
       SignInMethodsState(
         status: state.status,
         methods: state.methods,
+        sessions: state.sessions,
         busyMethodRef: methodRef,
       ),
     );
@@ -162,6 +181,7 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
         final next = SignInMethodsState(
           status: SignInMethodsStatus.ready,
           methods: List.unmodifiable(updated),
+          sessions: state.sessions,
         );
         emit(next);
         onNeedReviewChanged?.call(next.hasUnconfirmed);
@@ -227,6 +247,7 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
       SignInMethodsState(
         status: state.status,
         methods: state.methods,
+        sessions: state.sessions,
         busyMethodRef: methodRef,
       ),
     );
@@ -251,6 +272,9 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
         final next = SignInMethodsState(
           status: SignInMethodsStatus.ready,
           methods: List.unmodifiable(response.methods),
+          sessions: response.otherSessionsEnded
+              ? _onlyThis(state.sessions)
+              : state.sessions,
         );
         emit(next);
         onNeedReviewChanged?.call(next.hasUnconfirmed);
@@ -287,13 +311,55 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
     }
   }
 
-  /// Signs the account out on every other device ([endOtherSessions]), asking
-  /// [reauth] when the server wants a recent sign-in.
+  /// The page is as good without the list: a failure leaves it empty.
+  Future<List<identity.AccountSession>> _listSessions() async {
+    try {
+      return await accounts?.listSessions() ?? const [];
+    } catch (e, stack) {
+      if (e is! AppException) _report('listSessions', stack);
+      return const [];
+    }
+  }
+
+  static List<identity.AccountSession> _onlyThis(
+    List<identity.AccountSession> sessions,
+  ) => [...sessions.where((s) => s.current)];
+
+  /// Signs the account out on every other device, asking [reauth] when the
+  /// server wants a recent sign-in.
   Future<SignInMethodActionResult> signOutElsewhere({
     required Future<bool> Function({bool again}) reauth,
-  }) async {
-    final end = endOtherSessions;
-    if (end == null ||
+  }) => _endSessions(
+    kOtherSessionsRef,
+    (accounts) => accounts.endOtherSessions(
+      reason: identity.EndSessionsReason.END_SESSIONS_REASON_USER_REQUESTED,
+    ),
+    _onlyThis,
+    reauth,
+  );
+
+  /// Signs the account out of the session [id], as [signOutElsewhere].
+  Future<SignInMethodActionResult> signOutOf(
+    String id, {
+    required Future<bool> Function({bool again}) reauth,
+  }) => _endSessions(
+    id,
+    (accounts) => accounts.endSession(id),
+    (sessions) => [...sessions.where((s) => s.id != id)],
+    reauth,
+  );
+
+  Future<SignInMethodActionResult> _endSessions(
+    String busyRef,
+    Future<void> Function(AccountRepository accounts) end,
+    List<identity.AccountSession> Function(
+      List<identity.AccountSession> sessions,
+    )
+    left,
+    Future<bool> Function({bool again}) reauth,
+  ) async {
+    final accounts = this.accounts;
+    if (accounts == null ||
         isClosed ||
         _busy ||
         state.status != SignInMethodsStatus.ready) {
@@ -308,22 +374,27 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
       SignInMethodsState(
         status: state.status,
         methods: state.methods,
-        busyMethodRef: kOtherSessionsRef,
+        sessions: state.sessions,
+        busyMethodRef: busyRef,
       ),
     );
     var outcome = SignInMethodActionOutcome.failed;
+    var sessions = state.sessions;
     AppException? error;
     try {
       final done = await _runWithReauth(
         call: () async {
-          await end();
+          await end(accounts);
           return true;
         },
         reauth: reauth,
       );
-      outcome = done == null
-          ? SignInMethodActionOutcome.cancelled
-          : SignInMethodActionOutcome.succeeded;
+      if (done == null) {
+        outcome = SignInMethodActionOutcome.cancelled;
+      } else {
+        outcome = SignInMethodActionOutcome.succeeded;
+        sessions = List.unmodifiable(left(sessions));
+      }
     } on ReauthRequiredException catch (e) {
       outcome = SignInMethodActionOutcome.needsReauth;
       error = e;
@@ -334,11 +405,19 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
       if (e is AppException) {
         error = e;
       } else {
-        _report('endOtherSessions', stack);
+        _report('endSessions', stack);
       }
     } finally {
       _busy = false;
-      _clearBusy();
+      if (!isClosed) {
+        emit(
+          SignInMethodsState(
+            status: state.status,
+            methods: state.methods,
+            sessions: sessions,
+          ),
+        );
+      }
     }
     return (
       outcome: outcome,
@@ -375,6 +454,7 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
       SignInMethodsState(
         status: state.status,
         methods: state.methods,
+        sessions: state.sessions,
       ),
     );
   }

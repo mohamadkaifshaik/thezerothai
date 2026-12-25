@@ -11,6 +11,7 @@ class AppTextAction extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.semanticsLabel,
+    this.muted = false,
   });
 
   final String label;
@@ -18,6 +19,9 @@ class AppTextAction extends StatelessWidget {
   /// Null dims it.
   final VoidCallback? onPressed;
   final String? semanticsLabel;
+
+  /// A way out that is not the way on (Sign out of the first step).
+  final bool muted;
 
   @override
   Widget build(BuildContext context) => AppTapArea(
@@ -38,9 +42,11 @@ class AppTextAction extends StatelessWidget {
               label,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 fontSize: AppFontSize.label,
-                fontWeight: FontWeight.w700,
+                fontWeight: muted ? FontWeight.w600 : FontWeight.w700,
                 color: onPressed == null
                     ? context.appColors.disabledPillLabel
+                    : muted
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
                     : context.appColors.accentText,
               ),
             ),

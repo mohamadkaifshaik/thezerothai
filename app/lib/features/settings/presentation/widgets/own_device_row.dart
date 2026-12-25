@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
@@ -141,9 +142,7 @@ class OwnDeviceRow extends StatelessWidget {
           )
         : null;
     final row = SettingsRow(
-      icon: device.thisDevice
-          ? Icons.smartphone_outlined
-          : Icons.devices_other_outlined,
+      icon: device.thisDevice ? DzIcons.phoneDev : DzIcons.laptop,
       title: title,
       subtitle: subtitle,
       // A pill with something to press beside it stands under the words.
@@ -170,7 +169,7 @@ class OwnDeviceRow extends StatelessWidget {
             children: [
               Expanded(child: row),
               Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
+                padding: const EdgeInsetsDirectional.only(end: 14),
                 child: remove,
               ),
             ],

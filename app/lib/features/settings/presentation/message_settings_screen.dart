@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
@@ -47,15 +49,10 @@ class MessageSettingsScreen extends StatelessWidget {
         // The floating bar overlays the page: the content scrolls behind it and
         // ends with the bar's inset.
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            // The readable column.
-            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
-            child: MessagePrivacyScope(
-              child: MessagingAccessBuilder(
-                builder: (context, access) => _body(context, access),
-              ),
+        child: AppFormColumn(
+          child: MessagePrivacyScope(
+            child: MessagingAccessBuilder(
+              builder: (context, access) => _body(context, access),
             ),
           ),
         ),
@@ -169,7 +166,7 @@ class _MessagePreviewsRow extends StatelessWidget {
       valueListenable: setting.on,
       builder: (context, on, _) => SettingsRow(
         key: const ValueKey('message-settings-previews'),
-        icon: Icons.notifications_outlined,
+        icon: DzIcons.bell,
         title: kMessagePreviewsTitle,
         subtitle: messagePreviewsSubtitle(on: on),
         toggled: on,

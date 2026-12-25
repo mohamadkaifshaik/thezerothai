@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -45,7 +46,7 @@ class ProtectPostsRow extends StatelessWidget {
         if (state.refused && !isPrivate) return const SizedBox.shrink();
         final value = state.saving ?? isPrivate;
         return SettingsRow(
-          icon: Icons.lock_outline,
+          icon: DzIcons.lock,
           title: kProtectPostsTitle,
           subtitle: kProtectPostsSubtitle,
           toggled: value,

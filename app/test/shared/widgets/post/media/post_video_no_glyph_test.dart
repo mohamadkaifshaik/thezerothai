@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
@@ -9,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 
@@ -318,7 +320,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
-        expect(find.byIcon(Icons.refresh), findsOneWidget);
+        expect(findDz(DzIcons.undo), findsOneWidget);
         expect(find.byTooltip('Retry video'), findsOneWidget);
         expect(_playGlyph, findsNothing);
       });

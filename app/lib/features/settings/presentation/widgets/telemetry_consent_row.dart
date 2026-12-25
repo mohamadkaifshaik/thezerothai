@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/telemetry/telemetry_consent_copy.dart';
 import '../../../../core/telemetry/telemetry_consent_cubit.dart';
 import '../../../../core/telemetry/telemetry_consent_store.dart';
@@ -26,8 +27,8 @@ class TelemetryConsentRow extends StatelessWidget {
     );
     return SettingsRow(
       icon: switch (kind) {
-        TelemetryKind.crash => Icons.bug_report_outlined,
-        TelemetryKind.usage => Icons.insights_outlined,
+        TelemetryKind.crash => DzIcons.flag,
+        TelemetryKind.usage => DzIcons.studio,
       },
       title: TelemetryConsentCopy.label(kind),
       subtitle: TelemetryConsentCopy.settingsSubtitle,
