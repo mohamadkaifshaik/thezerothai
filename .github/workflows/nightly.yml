@@ -3,7 +3,7 @@ name: Nightly
 # Runs once a night on main, and on demand. Nothing here deploys or writes anywhere; a failure only fails the run.
 #
 # creator-studio-journey   the Creator Studio journey (integration_test/creator_studio_journey_test.dart) in Chrome:
-#                          open, 7 and 28 days, pull to refresh, offline refresh, a top post and back, leave.
+#                          open, 7 and 14 days, pull to refresh, offline refresh, a top post and back, leave.
 # creator-insights-repeat  the creator insights tests 20 times in a row, to catch a flaky test before a pull request
 #                          does: the Flutter unit and widget tests, and the daily stats emulator tests (Go).
 # post-video-android       integration_test/post_video_test.dart on an Android emulator (media audit 4C.4): native WebM

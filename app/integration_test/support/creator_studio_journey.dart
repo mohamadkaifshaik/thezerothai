@@ -8,6 +8,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
 import 'package:dzeroth/features/creator_insights/domain/creator_insights_feature_flag.dart';
+import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_chart.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_metric_tile.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -86,6 +87,10 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// How many days the chart draws.
+int _drawn(WidgetTester tester) =>
+    tester.widget<InsightsChart>(find.byType(InsightsChart)).values.length;
+
 Future<void> runCreatorStudioJourney(WidgetTester tester) async {
   final repo = ScriptedInsightsRepository();
   final onboarding = _OnboardingBloc();
@@ -143,35 +148,34 @@ Future<void> runCreatorStudioJourney(WidgetTester tester) async {
   );
   await _settle(tester);
 
-  // 1. Open: one call for the default 28 days, numbers on screen.
+  // 1. Open: one call for the default 14 days, numbers on screen.
   await tester.tap(find.text('Open Creator Studio'));
   await _settle(tester);
-  expect(repo.calls, [28], reason: 'opening the studio');
+  expect(repo.calls, [14], reason: 'opening the studio');
   expect(find.byType(InsightsMetricTile), findsNWidgets(4));
-  expect(find.byKey(const ValueKey('insight-bar-27')), findsOneWidget);
+  expect(_drawn(tester), 14);
 
-  // 2. 7 days fetches once; back to 28 comes from the cache with no call.
+  // 2. 7 days fetches once; back to 14 comes from the cache with no call.
   await tester.tap(find.text('7 days'));
   await _settle(tester);
-  expect(repo.calls, [28, 7], reason: 'switching to 7 days');
-  expect(find.byKey(const ValueKey('insight-bar-6')), findsOneWidget);
-  expect(find.byKey(const ValueKey('insight-bar-7')), findsNothing);
-  await tester.tap(find.text('28 days'));
+  expect(repo.calls, [14, 7], reason: 'switching to 7 days');
+  expect(_drawn(tester), 7);
+  await tester.tap(find.text('14 days'));
   await _settle(tester);
-  expect(repo.calls, [28, 7], reason: 'back to 28 days uses the cache');
-  expect(find.byKey(const ValueKey('insight-bar-27')), findsOneWidget);
+  expect(repo.calls, [14, 7], reason: 'back to 14 days uses the cache');
+  expect(_drawn(tester), 14);
 
   // 3. Pull to refresh asks the server again.
   final scroll = find.byKey(const ValueKey('insights-scroll'));
   await tester.fling(scroll, const Offset(0, 400), 1000);
   await tester.pumpAndSettle();
-  expect(repo.calls, [28, 7, 28], reason: 'pull to refresh');
+  expect(repo.calls, [14, 7, 14], reason: 'pull to refresh');
 
   // 4. Offline refresh keeps the numbers and says so.
   repo.offline = true;
   await tester.fling(scroll, const Offset(0, 400), 1000);
   await tester.pumpAndSettle();
-  expect(repo.calls, [28, 7, 28, 28], reason: 'offline refresh');
+  expect(repo.calls, [14, 7, 14, 14], reason: 'offline refresh');
   expect(find.byType(InsightsMetricTile), findsNWidgets(4));
   expect(find.text("You're offline. Showing saved insights."), findsOneWidget);
   repo.offline = false;
@@ -185,10 +189,11 @@ Future<void> runCreatorStudioJourney(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.byType(CreatorStudioScreen), findsOneWidget);
   expect(find.byType(InsightsMetricTile), findsNWidgets(4));
-  expect(repo.calls, [28, 7, 28, 28], reason: 'back from the post');
+  expect(repo.calls, [14, 7, 14, 14], reason: 'back from the post');
 
-  // 6. Back leaves the studio for Home.
-  await tester.tap(find.byTooltip('Back'));
+  // 6. Back leaves the studio for Home. The system's Back: the nightly window
+  // is wide, where the page's header has no Back of its own.
+  await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
   expect(find.text('Open Creator Studio'), findsOneWidget);
   expect(tester.takeException(), isNull);
