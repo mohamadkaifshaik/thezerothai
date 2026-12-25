@@ -72,7 +72,7 @@ void main() {
       );
       expect(_tabs(tester), [
         'Requests, 2',
-        'To review, 1',
+        'Pending, 1',
         'Hidden',
         'Members',
         'Log',
@@ -356,7 +356,7 @@ void main() {
 
     testWidgets('Ban asks why, sends it and takes the row out', (tester) async {
       final rig = await open(tester);
-      await act(tester, 'member1', 'Ban from Community');
+      await act(tester, 'member1', 'Ban from community');
       expect(find.text('Ban @member1?'), findsOneWidget);
       await tester.tap(find.widgetWithText(AppFilterPill, 'Rule 1, Be kind'));
       await tester.pump();
@@ -373,7 +373,7 @@ void main() {
     ) async {
       final rig = await open(tester);
       rig.server.actError = const NetworkException('offline');
-      await act(tester, 'member1', 'Remove from Community');
+      await act(tester, 'member1', 'Remove from community');
       await tester.tap(_pill('Remove'));
       await tester.pumpAndSettle();
       expect(find.text('Member 1'), findsOneWidget);
@@ -382,7 +382,7 @@ void main() {
 
     testWidgets('Cancel sends nothing', (tester) async {
       final rig = await open(tester);
-      await act(tester, 'member1', 'Ban from Community');
+      await act(tester, 'member1', 'Ban from community');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(rig.server.count('role:'), 0);

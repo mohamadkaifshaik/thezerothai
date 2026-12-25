@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../features/lists/domain/lists_feature_flag.dart'
     show kMaxPinnedHomeTabs;
 import '../buttons/app_pill_button.dart';
@@ -16,6 +17,7 @@ class PinToHomeButton extends StatelessWidget {
     required this.writeUnavailable,
     required this.busy,
     required this.onToggle,
+    this.pinnedLabel = 'Unpin from Home',
   });
 
   final bool pinned;
@@ -26,11 +28,16 @@ class PinToHomeButton extends StatelessWidget {
   final bool busy;
   final VoidCallback onToggle;
 
+  /// What it reads once pinned; it is spoken as "Unpin from Home".
+  final String pinnedLabel;
+
   @override
   Widget build(BuildContext context) {
     if (pinned) {
       return AppPillButton(
-        label: 'Unpin from Home',
+        label: pinnedLabel,
+        semanticsLabel: 'Unpin from Home',
+        dzIcon: DzIcons.pin,
         compact: true,
         variant: AppButtonVariant.outline,
         onPressed: busy ? null : onToggle,
@@ -38,6 +45,7 @@ class PinToHomeButton extends StatelessWidget {
     }
     return AppPillButton(
       label: 'Pin to Home',
+      dzIcon: DzIcons.pin,
       compact: true,
       variant: AppButtonVariant.outline,
       onPressed: full || writeUnavailable || busy ? null : onToggle,

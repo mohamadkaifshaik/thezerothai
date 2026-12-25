@@ -159,7 +159,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         url: links.listUrl(widget.listId),
         nativeShare: links.nativeShare,
         anchor: targetRectOf(anchor),
-        title: 'Share List',
+        title: 'Share list',
       ),
     );
   }
@@ -206,7 +206,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       context,
       targetType: ReportTargetType.REPORT_TARGET_TYPE_LIST,
       targetId: widget.listId,
-      subject: 'this List',
+      subject: 'this list',
     );
     thankForReport(messenger, outcome);
   }
@@ -306,7 +306,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                             value: 'report',
                             child: AppMenuItemRow(
                               icon: Icons.flag_outlined,
-                              label: 'Report List',
+                              label: 'Report list',
                             ),
                           ),
                         ],
@@ -323,13 +323,13 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                   child: TimelineFeedView(
                     viewerUserId: viewerUserId,
                     emptyTitle: nobody
-                        ? 'No one is on this List yet'
+                        ? 'No one is on this list yet'
                         : 'No posts yet',
                     emptySubtitle: nobody
                         ? isOwner
                               ? 'Add people and their posts show up here.'
                               : 'Posts show up here once someone is added.'
-                        : 'Posts from people on this List will show up here.',
+                        : 'Posts from people on this list will show up here.',
                     emptyAction: nobody && isOwner
                         ? AppPillButton(
                             label: 'Add people',

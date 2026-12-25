@@ -133,7 +133,7 @@ void main() {
         });
       }
 
-      testWidgets('49 loaded rows: "No Communities match", no Search', (
+      testWidgets('49 loaded rows: "No communities match", no Search', (
         tester,
       ) async {
         final rig = CommunitiesTabletRig();

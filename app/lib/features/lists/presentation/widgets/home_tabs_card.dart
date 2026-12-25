@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
-import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
@@ -91,17 +93,12 @@ class _HomeTabsCardState extends State<HomeTabsCard> {
         return AppSurface(
           key: const ValueKey('home-tabs'),
           margin: widget.margin,
-          // The handles bring their own room at the start.
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: AppSpacing.smd,
-          ),
+          radius: AppRadius.box,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  const SizedBox(width: AppSpacing.smd),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,22 +107,22 @@ class _HomeTabsCardState extends State<HomeTabsCard> {
                           header: true,
                           child: Text(
                             'Tabs on your Home',
-                            style: theme.textTheme.titleMedium,
+                            style: AppTextStyles.dzRowTitle(theme)
+                                .copyWith(height: 22 / 16),
                           ),
                         ),
                         Text(
                           movable
                               ? 'Drag to change the order'
-                              : 'Pin a List or a community',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                              : 'Pin a list or a community',
+                          style: AppTextStyles.dzMeta(theme),
                         ),
                       ],
                     ),
                   ),
-                  AppIconButton(
-                    icon: Icons.add,
+                  AppIconButton.dz(
+                    icon: DzIcons.plus,
+                    dimension: 40,
                     tooltip: pinTooltip,
                     color: context.appColors.accentText,
                     onPressed: state.isFull || state.writeUnavailable
@@ -134,14 +131,30 @@ class _HomeTabsCardState extends State<HomeTabsCard> {
                   ),
                 ],
               ),
-              const _TabRow(
-                handle: SizedBox(
-                  width: AppSpacing.minTapTarget,
-                  child: Icon(Icons.lock_outline, size: AppIconSize.md),
+              const SizedBox(height: AppSpacing.sm),
+              _TabRow(
+                handle: DzIcon(
+                  DzIcons.lock,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                picture: AppTileIcon(
-                  icon: Icons.home_outlined,
-                  size: AppListsLayout.tabTileSize,
+                picture: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.appColors.tealTint,
+                    borderRadius: BorderRadius.circular(
+                      AppListsLayout.tabTileRadius,
+                    ),
+                  ),
+                  child: SizedBox.square(
+                    dimension: AppListsLayout.tabTileSize,
+                    child: Center(
+                      child: DzIcon(
+                        DzIcons.home,
+                        size: AppIconSize.md,
+                        color: context.appColors.accentText,
+                      ),
+                    ),
+                  ),
                 ),
                 label: 'Following',
                 line: 'Always first',
@@ -167,7 +180,7 @@ class _HomeTabsCardState extends State<HomeTabsCard> {
                                 ? null
                                 : () => _move(i, i + 1),
                           )
-                        : const SizedBox(width: AppSpacing.minTapTarget),
+                        : const SizedBox.shrink(),
                     picture: _TabPicture(tab: tab),
                     label: label,
                     line: tab.kind == HomeTabKind.community
@@ -223,41 +236,43 @@ class _TabRow extends StatelessWidget {
               : Border(top: BorderSide(color: context.appColors.hairline)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTapTarget,
-            ),
-            child: Row(
-              children: [
-                handle,
-                picture,
-                const SizedBox(width: AppSpacing.smd),
-                Expanded(
-                  child: MergeSemantics(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: AppTextStyles.dzRowTitleS(theme)),
-                        Text(
-                          line,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: Row(
+            spacing: AppSpacing.smd,
+            children: [
+              SizedBox(
+                width: 22,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: handle,
+                ),
+              ),
+              picture,
+              Expanded(
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: AppTextStyles.dzRowTitleS(theme)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Text(line, style: AppTextStyles.dzMeta(theme)),
+                    ],
                   ),
                 ),
-                if (onUnpin != null)
-                  AppIconButton(
-                    icon: Icons.close,
-                    tooltip: 'Unpin $label',
-                    color: theme.colorScheme.onSurfaceVariant,
-                    onPressed: onUnpin,
-                  ),
-              ],
-            ),
+              ),
+              if (onUnpin != null)
+                AppIconButton.dz(
+                  icon: DzIcons.close,
+                  glyphSize: 17,
+                  dimension: AppListsLayout.tabTileSize,
+                  tooltip: 'Unpin $label',
+                  color: theme.colorScheme.onSurfaceVariant,
+                  onPressed: onUnpin,
+                ),
+            ],
           ),
         ),
       ),
@@ -283,38 +298,40 @@ class _MoveHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ReorderableDragStartListener(
     index: index,
-    child: PopupMenuButton<VoidCallback>(
-      tooltip: 'Move $label',
-      icon: Icon(
-        Icons.drag_indicator,
-        size: AppIconSize.md,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+    child: AppTapArea(
+      child: PopupMenuButton<VoidCallback>(
+        tooltip: 'Move $label',
+        onSelected: (move) => move(),
+        itemBuilder: (_) => [
+          if (onUp case final up?)
+            PopupMenuItem(
+              value: up,
+              child: const AppMenuItemRow(
+                icon: Icons.arrow_upward,
+                label: 'Move up',
+              ),
+            ),
+          if (onDown case final down?)
+            PopupMenuItem(
+              value: down,
+              child: const AppMenuItemRow(
+                icon: Icons.arrow_downward,
+                label: 'Move down',
+              ),
+            ),
+        ],
+        child: DzIcon(
+          DzIcons.grip,
+          size: AppIconSize.md,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
-      onSelected: (move) => move(),
-      itemBuilder: (_) => [
-        if (onUp case final up?)
-          PopupMenuItem(
-            value: up,
-            child: const AppMenuItemRow(
-              icon: Icons.arrow_upward,
-              label: 'Move up',
-            ),
-          ),
-        if (onDown case final down?)
-          PopupMenuItem(
-            value: down,
-            child: const AppMenuItemRow(
-              icon: Icons.arrow_downward,
-              label: 'Move down',
-            ),
-          ),
-      ],
     ),
   );
 }
 
-/// A List's drawing once its header is known, else the one its id gives it; a
-/// community has the groups tile (its picture is on its own page).
+/// A list's drawing once its header is known, else the one its id gives it, as
+/// for a community.
 class _TabPicture extends StatelessWidget {
   const _TabPicture({required this.tab});
 
@@ -322,13 +339,9 @@ class _TabPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tab.kind == HomeTabKind.community) {
-      return const AppTileIcon(
-        icon: Icons.groups_outlined,
-        size: AppListsLayout.tabTileSize,
-      );
-    }
-    final list = context.read<ListsRepository>().header(tab.id);
+    final list = tab.kind == HomeTabKind.community
+        ? null
+        : context.read<ListsRepository>().header(tab.id);
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppListsLayout.tabTileRadius),
       child: SizedBox.square(

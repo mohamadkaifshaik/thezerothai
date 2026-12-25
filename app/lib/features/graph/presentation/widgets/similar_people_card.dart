@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
@@ -55,7 +56,11 @@ class _SimilarPeopleCardState extends State<SimilarPeopleCard> {
     final people = _people;
     if (people == null) return const SizedBox.shrink();
     if (people.isEmpty) return const WhoToFollowCard();
-    final more = !_all && people.length > kWhoToFollowCollapsedRows;
+    // Beside a page of 600 there is room for two, on a tablet for one.
+    final few = MediaQuery.sizeOf(context).width < AppBreakpoints.desktop
+        ? 1
+        : 2;
+    final more = !_all && people.length > few;
     return ContextPaneCard(
       rows: 0,
       title: 'Similar people',
@@ -66,7 +71,7 @@ class _SimilarPeopleCardState extends State<SimilarPeopleCard> {
         spacing: 2,
         children: [
           for (final person
-              in more ? people.take(kWhoToFollowCollapsedRows) : people)
+              in more ? people.take(few) : people)
             UserListRow(
               key: ValueKey(person.user.userId),
               item: person,

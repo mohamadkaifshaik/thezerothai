@@ -241,7 +241,7 @@ void main() {
       await tester.tap(find.text('Pin to community'));
       await tester.pumpAndSettle();
       expect(
-        find.text('A Community can pin up to 3 posts. Unpin one first.'),
+        find.text('A community can pin up to 3 posts. Unpin one first.'),
         findsOneWidget,
       );
       expect(find.text('Retry'), findsNothing);

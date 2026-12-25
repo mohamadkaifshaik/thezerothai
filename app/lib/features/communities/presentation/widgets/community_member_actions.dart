@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../domain/community_role.dart';
@@ -127,11 +127,11 @@ class CommunityMemberActionsMenu extends StatelessWidget {
   final bool busy;
 
   static String _label(CommunityMemberAction a) => switch (a) {
-    CommunityMemberAction.ban => 'Ban from Community',
+    CommunityMemberAction.ban => 'Ban from community',
     CommunityMemberAction.unban => 'Unban',
     CommunityMemberAction.makeModerator => 'Make moderator',
     CommunityMemberAction.removeModerator => 'Remove as moderator',
-    CommunityMemberAction.remove => 'Remove from Community',
+    CommunityMemberAction.remove => 'Remove from community',
     CommunityMemberAction.makeOwner => 'Make owner',
   };
 
@@ -147,14 +147,10 @@ class CommunityMemberActionsMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
-    return PopupMenuButton<CommunityMemberAction>(
+    return AppMoreButton<CommunityMemberAction>(
       tooltip: 'Actions for @$handle',
       enabled: !busy,
-      icon: Icon(
-        Icons.more_horiz,
-        size: AppIconSize.lg,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
+      muted: true,
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (final a in actions)

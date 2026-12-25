@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -40,7 +41,8 @@ class AvatarEditor extends StatelessWidget {
   /// The photo is being resized: also shows a spinner over the avatar.
   final bool preparing;
 
-  static const double radius = 40;
+  static const double radiusPhone = 36;
+  static const double radiusWide = 42;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +61,10 @@ class AvatarEditor extends StatelessWidget {
                 opacity: busy ? 0.5 : 1,
                 child: AppAvatar(
                   url: url,
-                  radius: radius,
+                  radius:
+                      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                      ? radiusPhone
+                      : radiusWide,
                   bytes: previewBytes,
                   name: name,
                 ),
@@ -72,20 +77,18 @@ class AvatarEditor extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
               children: [
                 AppPillButton(
                   label: 'Change photo',
-                  icon: Icons.photo_camera_outlined,
+                  dzIcon: DzIcons.camera,
                   variant: AppButtonVariant.outline,
                   compact: true,
                   onPressed: busy ? null : onChange,
                 ),
                 Text(
                   'Shown on your plans and posts',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w400,
-                  ),
+                  style: AppTextStyles.dzMeta(theme),
                 ),
               ],
             ),

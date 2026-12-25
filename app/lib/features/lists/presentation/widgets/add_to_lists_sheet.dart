@@ -123,7 +123,7 @@ class AddToListsSheet extends StatelessWidget {
       case AddToListsStatus.loading:
         return const ListRowSkeleton(
           rows: 4,
-          semanticsLabel: 'Loading your Lists',
+          semanticsLabel: 'Loading your lists',
         );
       case AddToListsStatus.error:
         final error = state.error;
@@ -142,10 +142,10 @@ class AddToListsSheet extends StatelessWidget {
         if (state.lists.isEmpty) {
           return AppEmptyView(
             icon: Icons.list_alt_outlined,
-            title: 'No Lists yet',
-            subtitle: 'Create a List first, then add people to it.',
+            title: 'No lists yet',
+            subtitle: 'Create a list first, then add people to it.',
             action: AppPillButton(
-              label: 'Create a List',
+              label: 'Create a list',
               stretch: true,
               onPressed: () =>
                   Navigator.of(context).pop(AddToListsResult.createList),

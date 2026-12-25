@@ -84,6 +84,7 @@ class ProfileScreen extends StatelessWidget {
     super.key,
     this.handle,
     this.userId,
+    this.tab,
     this.urlSync = const ProfileUrlSync(),
   }) : assert(
          (handle == null) != (userId == null),
@@ -100,6 +101,9 @@ class ProfileScreen extends StatelessWidget {
   /// changes, since ChangeHandle releases old handles (to others after a
   /// 14-day hold).
   final String? userId;
+
+  /// The tab to open on ([kProfileRepostsTab]); null for the first.
+  final String? tab;
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +126,7 @@ class ProfileScreen extends StatelessWidget {
       },
       child: _ProfileView(
         requestedUserId: userId,
+        tab: tab,
         urlSync: urlSync,
         location: handle != null
             ? AppRouter.profilePath(handle!)
@@ -136,9 +141,11 @@ class _ProfileView extends StatefulWidget {
     required this.location,
     required this.urlSync,
     this.requestedUserId,
+    this.tab,
   });
 
   final String? requestedUserId;
+  final String? tab;
   final ProfileUrlSync urlSync;
 
   /// This page's route: the context pane's sections are lent under it.
@@ -430,6 +437,7 @@ class _ProfileViewState extends State<_ProfileView> {
                       outer: _outer,
                       nameKey: _nameKey,
                       location: widget.location,
+                      tab: widget.tab,
                     ),
                   };
                 },
@@ -494,12 +502,14 @@ class _ReadyProfile extends StatelessWidget {
     required this.outer,
     required this.nameKey,
     required this.location,
+    required this.tab,
   });
 
   final ProfileState state;
   final ScrollController outer;
   final Key nameKey;
   final String location;
+  final String? tab;
 
   @override
   Widget build(BuildContext context) {
@@ -509,6 +519,7 @@ class _ReadyProfile extends StatelessWidget {
         outer: outer,
         nameKey: nameKey,
         location: location,
+        tab: tab,
       );
     }
     // Posts flag off: the Phase 0 body.
@@ -545,12 +556,14 @@ Widget _header(
   ProfileState state, {
   required Key nameKey,
   VoidCallback? onPlansHosted,
+  VoidCallback? onReposts,
 }) {
   final header = _profileHeader(
     context,
     state,
     nameKey: nameKey,
     onPlansHosted: onPlansHosted,
+    onReposts: onReposts,
   );
   final notice = state.notice;
   final error = state.error;
@@ -591,6 +604,7 @@ ProfileHeader _profileHeader(
   ProfileState state, {
   required Key nameKey,
   required VoidCallback? onPlansHosted,
+  required VoidCallback? onReposts,
 }) {
   return ProfileHeader(
     profile: state.profile!,
@@ -600,6 +614,7 @@ ProfileHeader _profileHeader(
     followedBy: state.followedBy,
     plansHosted: state.hosted?.hosted,
     onPlansHosted: onPlansHosted,
+    onReposts: onReposts,
     commonGround: state.commonGround,
     nameKey: nameKey,
     // From the top of the screen, under the status bar and the clear bar.

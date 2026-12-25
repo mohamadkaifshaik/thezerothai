@@ -156,7 +156,7 @@ class _PinToHomeSheetState extends State<_PinToHomeSheet> {
         child: AppEmptyView(
           icon: Icons.push_pin_outlined,
           title: 'Nothing left to pin',
-          subtitle: 'New Lists and communities you join can be pinned here.',
+          subtitle: 'New lists and communities you join can be pinned here.',
         ),
       );
     }

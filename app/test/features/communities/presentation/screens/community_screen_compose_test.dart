@@ -14,7 +14,7 @@ import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:fixnum/fixnum.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,10 +113,12 @@ void main() {
     ),
   );
 
-  final post = find.widgetWithText(AppPillButton, 'Post');
+  /// What the shell's button does on this page; null where it may not post.
+  ShellFabAction? post(WidgetTester tester) =>
+      tester.widget<ShellFab>(find.byType(ShellFab)).action;
 
   testWidgets(
-    'a member sees Post and it opens the composer on this community',
+    "for a member the shell's button opens the composer on this community",
     (tester) async {
       viewer();
       tester.view.devicePixelRatio = 1;
@@ -140,13 +142,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(post);
+      post(tester)!.onPressed();
       await tester.pumpAndSettle();
       expect(find.text('composer $_id'), findsOneWidget);
     },
   );
 
-  group('who sees Post', () {
+  group('who may post', () {
     Future<void> open(WidgetTester tester) => pumpThemed(
       tester,
       screen(),
@@ -159,14 +161,14 @@ void main() {
       community = make(role: pb.CommunityRole.COMMUNITY_ROLE_NONE);
       await open(tester);
       expect(find.text('Join'), findsOneWidget);
-      expect(post, findsNothing);
+      expect(post(tester), isNull);
     });
 
     testWidgets('banned: no Post', (tester) async {
       viewer();
       community = make(role: pb.CommunityRole.COMMUNITY_ROLE_BANNED);
       await open(tester);
-      expect(post, findsNothing);
+      expect(post(tester), isNull);
     });
 
     testWidgets('an archived community is read-only: no Post', (tester) async {
@@ -174,31 +176,31 @@ void main() {
       community = make(status: pb.CommunityStatus.COMMUNITY_STATUS_ARCHIVED);
       await open(tester);
       expect(find.text('Joined'), findsOneWidget);
-      expect(post, findsNothing);
+      expect(post(tester), isNull);
     });
 
     testWidgets('a protected account: no Post', (tester) async {
       viewer(isPrivate: true);
       await open(tester);
       expect(find.text('Joined'), findsOneWidget);
-      expect(post, findsNothing);
+      expect(post(tester), isNull);
     });
 
     testWidgets('posts flag off: no Post', (tester) async {
       viewer(flags: const {'communities', 'graph'});
       await open(tester);
-      expect(post, findsNothing);
+      expect(post(tester), isNull);
     });
 
     testWidgets('an owner and a moderator may post', (tester) async {
       viewer();
       community = make(role: pb.CommunityRole.COMMUNITY_ROLE_OWNER);
       await open(tester);
-      expect(post, findsOneWidget);
+      expect(post(tester), isNotNull);
     });
   });
 
-  forEachThemeAndWidth('header with Post fits', (tester, env) async {
+  forEachThemeAndWidth('a member header fits', (tester, env) async {
     viewer();
     final semantics = tester.ensureSemantics();
     await pumpThemed(
@@ -212,7 +214,7 @@ void main() {
     expectNoOverflow(tester);
     expect(find.text('Joined'), findsOneWidget);
     expect(find.text('Pin to Home'), findsOneWidget);
-    expect(post, findsOneWidget);
+    expect(post(tester), isNotNull);
     expectNoOverflow(tester);
     semantics.dispose();
   }, textScales: kMatrixTextScalesLarge);

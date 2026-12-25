@@ -18,7 +18,7 @@ enum CommunityJoinState {
 }
 
 /// The spoken and shown text for a banned viewer (the plan's wording).
-const kCommunityBannedText = "You can't join this Community";
+const kCommunityBannedText = "You can't join this community";
 
 /// The one Join / Joined / Banned control of a community, shared by the
 /// directory rows and the community header.

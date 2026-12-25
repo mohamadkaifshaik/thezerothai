@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -36,7 +37,6 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -366,16 +366,16 @@ void main() {
       expect(joinedWith, [_id], reason: 'one JoinCommunity');
       expect(find.text('Joined'), findsOneWidget);
 
-      // 2. Open it: member, so Post is offered (no Join).
+      // 2. Open it: member, so the shell's button posts there (no Join).
       await tester.tap(find.text('Chess club').first);
       await tester.pumpAndSettle();
       expect(find.byType(CommunityScreen), findsOneWidget);
       expect(find.text('Join'), findsNothing);
-      final post = find.widgetWithText(AppPillButton, 'Post');
-      expect(post, findsOneWidget);
+      final post = tester.widget<ShellFab>(find.byType(ShellFab)).action;
+      expect(post?.tooltip, 'Post in Chess club');
 
       // 3. Post from the composer: this community is preselected.
-      await tester.tap(post);
+      post!.onPressed();
       await tester.pumpAndSettle();
       expect(find.byType(ComposerScreen), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'e4 is best');
@@ -434,7 +434,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Community options'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Report Community'));
+      await tester.tap(find.text('Report community'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Spam'));
       await tester.pump();

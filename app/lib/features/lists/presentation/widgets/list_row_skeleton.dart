@@ -11,7 +11,7 @@ class ListRowSkeleton extends StatelessWidget {
   const ListRowSkeleton({
     super.key,
     this.rows = 6,
-    this.semanticsLabel = 'Loading Lists',
+    this.semanticsLabel = 'Loading lists',
   });
 
   final int rows;

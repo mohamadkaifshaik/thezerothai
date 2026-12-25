@@ -436,7 +436,16 @@ class MainShell extends StatelessWidget {
           t.destination,
     ];
 
-    void openCompose() => context.push(AppRouter.composePath);
+    // A community's page and its Home tab post there.
+    void openCompose() {
+      final page = ShellFabScope.maybeOf(context)
+          ?.actionAt(_shellTopLocation(context) ?? location);
+      if (page != null && identical(page.icon, DzIcons.compose)) {
+        page.onPressed();
+      } else {
+        unawaited(context.push(AppRouter.composePath));
+      }
+    }
     // Settings is master-detail from 1200dp (the list beside the open page),
     // On the tablet layout it is list-detail from
     // 840dp (band B): the categories beside the category or leaf page, which

@@ -107,7 +107,7 @@ void main() {
       expect(find.text('Follow requests'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Follow requests, 7 pending'),
+        find.bySemanticsLabel('Follow requests, 7 waiting'),
         findsOneWidget,
       );
       expectMinTarget(tester, row);
@@ -129,7 +129,7 @@ void main() {
     await pump(tester, env, pending: 1000);
     expect(find.text('1000+'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Follow requests, 1000 or more pending'),
+      find.bySemanticsLabel('Follow requests, 1000 or more waiting'),
       findsOneWidget,
     );
   });

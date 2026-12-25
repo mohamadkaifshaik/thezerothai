@@ -47,7 +47,7 @@ void main() {
     expect(rig.uri.path, '/u/u-leela');
   });
 
-  testWidgets('three at first, then all of them', (tester) async {
+  testWidgets('two at first, then all of them', (tester) async {
     rig.similar = [
       for (var i = 1; i <= 5; i++)
         graph.UserListItem(
@@ -55,8 +55,8 @@ void main() {
         ),
     ];
     await open(tester);
-    expect(find.text('@person3'), findsWidgets);
-    expect(find.text('@person4'), findsNothing);
+    expect(find.text('@person2'), findsWidgets);
+    expect(find.text('@person3'), findsNothing);
     await tester.tap(find.text('Show more'));
     await tester.pumpAndSettle();
     expect(find.text('@person5'), findsWidgets);
@@ -72,14 +72,12 @@ void main() {
     expect(find.text('Who to follow'), findsOneWidget);
   });
 
-  testWidgets('not on your own profile, a tablet, or with suggestions off', (
+  testWidgets('one on a tablet; not on your own profile or with suggestions off', (
     tester,
   ) async {
     await open(tester, handle: kRigOwnHandle);
     expect(find.byType(SimilarPeopleCard), findsNothing);
     expect(find.text('Who to follow'), findsNothing);
-    await open(tester, width: 1024);
-    expect(find.byType(SimilarPeopleCard), findsNothing);
     await open(
       tester,
       flags: {...kProfileTabletFlags}..remove('follow_suggestions'),

@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
@@ -102,7 +103,7 @@ class CreatorRankScreen extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
                   ? double.infinity
-                  : 280,
+                  : 260,
             ),
             child: AppSegmentedChoice<RankingWindow>(
               label: 'Period',
@@ -159,17 +160,12 @@ class CreatorRankScreen extends StatelessWidget {
     final theme = Theme.of(context);
     Widget heading(String text) => Semantics(
       header: true,
-      child: Text(
-        text,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+      child: Text(text, style: AppTextStyles.dzHeadingS(theme)),
     );
     Widget box(List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: AppSurface(
+        radius: AppRadius.box,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
@@ -185,7 +181,7 @@ class CreatorRankScreen extends StatelessWidget {
       ]),
       if (rank.weeks.length > 1)
         box([
-          heading('Last ${rank.weeks.length} weeks'),
+          heading('Last ${_words(rank.weeks.length)} weeks'),
           Text(
             'Place in ${rank.regionLabel}, 1st is best',
             style: AppTextStyles.dzMeta(theme),
@@ -209,6 +205,15 @@ class CreatorRankScreen extends StatelessWidget {
       ],
     ];
   }
+
+  static String _words(int n) => switch (n) {
+    2 => 'two',
+    3 => 'three',
+    4 => 'four',
+    5 => 'five',
+    6 => 'six',
+    _ => '$n',
+  };
 
   Widget _who(BuildContext context, CreatorRank rank, RankingWindow window) {
     final theme = Theme.of(context);
@@ -241,8 +246,10 @@ class CreatorRankScreen extends StatelessWidget {
       children: [
         Text(
           rank.displayName,
-          style: AppTextStyles.dzHeading(theme)
-              .copyWith(fontSize: phone ? 20 : 24, height: 1.25),
+          style: AppTextStyles.dzHeading(theme).copyWith(
+            fontSize: phone ? 22 : 26,
+            height: phone ? 27 / 22 : 31 / 26,
+          ),
         ),
         Text(
           [
@@ -269,7 +276,7 @@ class CreatorRankScreen extends StatelessWidget {
                 name: rank.displayName,
                 radius: phone ? 32 : 40,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(child: who),
               if (rank.rank > 0 && !stacked) ...[
                 const SizedBox(width: 12),
@@ -305,6 +312,7 @@ class CreatorRankScreen extends StatelessWidget {
             child: Builder(
               builder: (anchor) => AppPillButton(
                 label: 'Share rank',
+                dzIcon: DzIcons.share,
                 stretch: true,
                 variant: AppButtonVariant.navy,
                 onPressed: () => showPostShareMenu(

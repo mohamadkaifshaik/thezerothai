@@ -326,7 +326,7 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
               AppTab(
                 label: switch (tab) {
                   ManageTab.requests => counted('Requests', requests),
-                  ManageTab.review => counted('To review', review),
+                  ManageTab.review => counted('Pending', review),
                   ManageTab.hidden => 'Hidden',
                   ManageTab.members => 'Members',
                   ManageTab.log => 'Log',

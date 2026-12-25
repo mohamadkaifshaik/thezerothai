@@ -93,6 +93,10 @@ class CommunityStaffBox extends StatelessWidget {
               item: person,
               showDivider: false,
               beside: true,
+              trailing: CommunityStaffBadge(
+                userId: person.user.userId,
+                owner: person.user.userId == owner?.user.userId,
+              ),
             ),
         ],
       ),

@@ -22,7 +22,7 @@ import '../../../../core/session/user_ids.dart';
 const kDiscoverListsRows = 3;
 
 /// The card's title (the desktop Lists mock).
-const kDiscoverListsTitle = 'Discover new Lists';
+const kDiscoverListsTitle = 'Discover new lists';
 
 /// The desktop side column's "Discover new Lists" card (the Lists mock): the
 /// first Lists of `DiscoverLists` (most followed first) with a Follow toggle,
@@ -106,8 +106,9 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
                   key: ValueKey(list.listId),
                   list: list,
                   onTap: () => context.push(AppRouter.listPath(list.listId)),
-                  among: ListRowAmong.everyones,
+                  among: ListRowAmong.theirs,
                   followers: true,
+                  describe: false,
                   action: canFollowList(list, viewer)
                       ? ListFollowButton(
                           listName: list.name,

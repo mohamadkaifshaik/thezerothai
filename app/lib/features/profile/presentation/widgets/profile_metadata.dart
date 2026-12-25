@@ -1,38 +1,55 @@
 part of 'profile_header.dart';
 
-/// One icon and text of the meta row under the bio: the location, "Joined Mar
-/// 2026". The icon is decoration: the text alone is spoken, or
-/// [semanticLabel] when the text needs a word before it. Wraps, so large text
-/// never overflows.
-class _MetaItem extends StatelessWidget {
-  const _MetaItem({required this.icon, required this.text, this.semanticLabel});
+/// Where the person is. Wraps, so large text never overflows.
+class _Location extends StatelessWidget {
+  const _Location(this.text);
 
-  final IconData icon;
   final String text;
-  final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Semantics(
-      label: semanticLabel ?? text,
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpacing.xs,
-        children: [
-          Icon(icon, size: AppIconSize.sm, color: muted),
-          Flexible(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: muted),
-            ),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Location: $text',
+    excludeSemantics: true,
+    child: _MetaRow(
+      icon: DzIcons.mapPin,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      child: Text(text),
+    ),
+  );
+}
+
+/// A small glyph and the line it stands for.
+class _MetaRow extends StatelessWidget {
+  const _MetaRow({
+    required this.icon,
+    required this.color,
+    required this.child,
+    this.weight,
+  });
+
+  final DzIconData icon;
+  final Color color;
+  final Widget child;
+  final FontWeight? weight;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 5,
+    children: [
+      DzIcon(icon, size: 16, color: color),
+      Flexible(
+        child: DefaultTextStyle.merge(
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            height: 20 / 14,
+            color: color,
+            fontWeight: weight,
           ),
-        ],
+          child: child,
+        ),
       ),
-    );
-  }
+    ],
+  );
 }
 
 /// The profile's website, as its host. Null [onTap]: the same look, but not a
@@ -46,38 +63,28 @@ class _WebsiteLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.appColors.accentText;
-    return Semantics(
-      link: onTap != null,
-      label: 'Website \u00B7 ${website.host}',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: '${website.uri}',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.tag),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTapTarget,
-              minWidth: AppSpacing.minTapTarget,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AppSpacing.xs,
-              children: [
-                Icon(Icons.link_rounded, size: AppIconSize.sm, color: accent),
-                // A long address must not take over the row: the whole one is
-                // in the tooltip.
-                Flexible(
-                  child: Text(
-                    website.host,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: accent, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
+    return AppTapArea(
+      child: Semantics(
+        link: onTap != null,
+        label: 'Website \u00B7 ${website.host}',
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: '${website.uri}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.tag),
+            onTap: onTap,
+            child: _MetaRow(
+              icon: DzIcons.link,
+              color: accent,
+              weight: FontWeight.w600,
+              // A long address must not take over the row: the whole one is
+              // in the tooltip.
+              child: Text(
+                website.host,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),

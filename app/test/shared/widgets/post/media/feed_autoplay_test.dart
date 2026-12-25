@@ -660,7 +660,7 @@ void main() {
       expect(players.playing('a'), isTrue);
     });
 
-    testWidgets('a pinned Community clip autoplays in its own player', (
+    testWidgets('a pinned community clip autoplays in its own player', (
       tester,
     ) async {
       tester.view

@@ -239,7 +239,7 @@ void main() {
       expect(
         videoRect.height,
         greaterThan(videoRect.width),
-        reason: 'portrait videos in pinned Community tabs keep portrait scale',
+        reason: 'portrait videos in pinned community tabs keep portrait scale',
       );
       final bar = find.byType(AppFloatingBottomBar);
       final bounds = tester.getRect(bar);
@@ -267,7 +267,7 @@ void main() {
   );
 
   for (final name in ['tablet', 'desktop']) {
-    testWidgets('$name: a pinned Community tab shows its membership card', (
+    testWidgets('$name: a pinned community tab shows its membership card', (
       tester,
     ) async {
       const community = HomeTabEntry(

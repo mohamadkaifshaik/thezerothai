@@ -228,7 +228,7 @@ void main() {
     });
   });
 
-  group('a Community video tile shows no play glyph', () {
+  group('a community video tile shows no play glyph', () {
     tileTest('while it plays, paused by the viewer, and played again', (
       tester,
     ) async {
@@ -272,7 +272,7 @@ void main() {
       expect(node.label, contains('Play video'));
     });
 
-    tileTest('a Community one starts when its picture is tapped', (
+    tileTest('a community one starts when its picture is tapped', (
       tester,
     ) async {
       await pumpFeed(

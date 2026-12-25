@@ -15,6 +15,13 @@ Future<ReportOutcome> _reportAccount(
   );
 }
 
+const _repostsValue = 'reposts';
+
+const _repostsItem = PopupMenuItem(
+  value: _repostsValue,
+  child: AppMenuItemRow.dz(icon: DzIcons.repost, label: 'Reposts'),
+);
+
 /// The Lists rows of the overflow menu: Add/remove and View.
 const _addToListsValue = 'lists_add';
 const _viewListsValue = 'lists_view';
@@ -35,13 +42,13 @@ List<PopupMenuEntry<String>> _listsMenuItems({
       value: _addToListsValue,
       child: AppMenuItemRow(
         icon: Icons.playlist_add,
-        label: 'Add or remove from Lists',
+        label: 'Add or remove from lists',
       ),
     ),
   if (canView)
     PopupMenuItem(
       value: _viewListsValue,
-      child: AppMenuItemRow(icon: Icons.list_alt, label: 'View Lists'),
+      child: AppMenuItemRow(icon: Icons.list_alt, label: 'View lists'),
     ),
 ];
 
@@ -87,11 +94,13 @@ class _ReportOnlyMenu extends StatelessWidget {
     required this.profile,
     required this.canReport,
     required this.listsEnabled,
+    required this.onReposts,
   });
 
   final identity.Profile profile;
   final bool canReport;
   final bool listsEnabled;
+  final VoidCallback? onReposts;
 
   @override
   Widget build(BuildContext context) {
@@ -99,12 +108,14 @@ class _ReportOnlyMenu extends StatelessWidget {
       onCover: true,
       tooltip: 'More options',
       onSelected: (value) {
+        if (value == _repostsValue) return onReposts?.call();
         if (listsEnabled && _handleListsValue(context, value, profile)) {
           return;
         }
         unawaited(_reportAccount(context, profile, offerBlock: false));
       },
       itemBuilder: (context) => [
+        if (onReposts != null) _repostsItem,
         if (listsEnabled)
           ..._listsMenuItems(
             canAdd: true,
@@ -128,11 +139,13 @@ class _OverflowMenu extends StatelessWidget {
     required this.profile,
     required this.canReport,
     required this.listsEnabled,
+    required this.onReposts,
   });
 
   final identity.Profile profile;
   final bool canReport;
   final bool listsEnabled;
+  final VoidCallback? onReposts;
 
   @override
   Widget build(BuildContext context) {
@@ -144,6 +157,7 @@ class _OverflowMenu extends StatelessWidget {
           onCover: true,
           tooltip: 'More options',
           onSelected: (value) async {
+            if (value == _repostsValue) return onReposts?.call();
             if (listsEnabled && _handleListsValue(context, value, profile)) {
               return;
             }
@@ -171,6 +185,7 @@ class _OverflowMenu extends StatelessWidget {
             }
           },
           itemBuilder: (context) => [
+            if (onReposts != null) _repostsItem,
             PopupMenuItem(
               value: relationship.muting ? 'unmute' : 'mute',
               child: AppMenuItemRow(

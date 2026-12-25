@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -23,6 +24,7 @@ class ProfileLinksEditor extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     this.websiteError,
+    this.onAddStatus,
   });
 
   final String website;
@@ -36,6 +38,9 @@ class ProfileLinksEditor extends StatefulWidget {
 
   /// What is wrong with the website as typed; its field stays open then.
   final String? websiteError;
+
+  /// Offers a status among what can be added; null once there is one.
+  final VoidCallback? onAddStatus;
 
   @override
   State<ProfileLinksEditor> createState() => _ProfileLinksEditorState();
@@ -123,8 +128,9 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
     return text.replaceFirst(RegExp('^https?://'), '');
   }
 
-  Widget _cross(_Kind kind) => AppIconButton(
-    icon: Icons.close,
+  Widget _cross(_Kind kind) => AppIconButton.dz(
+    icon: DzIcons.close,
+    glyphSize: 18,
     tooltip: 'Remove ${_label(kind)}',
     onPressed: widget.enabled ? () => _remove(kind) : null,
   );
@@ -139,7 +145,6 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
             child: SettingsRow(
               icon: Icons.link,
               title: _shown(kind),
-              subtitle: _label(kind),
               showChevron: false,
               onTap: widget.enabled ? () => _openField(kind) : null,
             ),
@@ -189,7 +194,7 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
       title: 'Links',
       rows: [
         for (final kind in there) _row(kind),
-        if (_adding && left.isNotEmpty)
+        if (_adding && (left.isNotEmpty || widget.onAddStatus != null))
           Padding(
             padding: const EdgeInsets.all(SettingsRow.inset),
             child: Wrap(
@@ -201,15 +206,28 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
                     selected: false,
                     onPressed: widget.enabled ? () => _openField(kind) : null,
                   ),
+                if (widget.onAddStatus case final add?)
+                  AppFilterPill(
+                    label: 'Status',
+                    selected: false,
+                    onPressed: widget.enabled
+                        ? () {
+                            setState(() => _adding = false);
+                            add();
+                          }
+                        : null,
+                  ),
               ],
             ),
           )
-        else if (left.isNotEmpty)
+        else if (left.isNotEmpty || widget.onAddStatus != null)
           SettingsRow(
             key: const ValueKey('edit-links-add'),
             icon: Icons.add,
             title: left.contains(null)
                 ? 'Add a website or social profile'
+                : left.isEmpty
+                ? 'Add a status'
                 : 'Add a social profile',
             showChevron: false,
             onTap: widget.enabled ? () => setState(() => _adding = true) : null,

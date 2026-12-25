@@ -262,14 +262,14 @@ void main() {
 
   group('choosing', () {
     testWidgets(
-      'the sheet lists Everyone then My Communities (name, N members)',
+      'the sheet lists Everyone then My communities (name, N members)',
       (tester) async {
         await open(tester);
         await tester.tap(pillTap);
         await tester.pumpAndSettle();
         expect(find.text('Choose audience'), findsOneWidget);
         expect(find.text('Everyone'), findsNWidgets(2), reason: 'pill + row');
-        expect(find.text('My Communities'), findsOneWidget);
+        expect(find.text('My communities'), findsOneWidget);
         expect(find.text('Nets Twitter'), findsOneWidget);
         expect(find.text('6.5K members'), findsOneWidget);
         expect(find.text('1 member'), findsOneWidget);
@@ -453,7 +453,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(pillTap);
         await tester.pumpAndSettle();
-        expect(find.text('My Communities'), findsOneWidget);
+        expect(find.text('My communities'), findsOneWidget);
         expect(tester.takeException(), isNull);
         // 48dp target.
         expectMinTarget(tester, pill);

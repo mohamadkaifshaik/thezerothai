@@ -602,8 +602,8 @@ String followRequestBadgeText(int count) =>
 
 /// What a screen reader says for [followRequestBadgeText].
 String followRequestBadgeSpoken(int count) => count >= kPendingRequestsCap
-    ? '$kPendingRequestsCap or more pending'
-    : '$count pending';
+    ? '$kPendingRequestsCap or more waiting'
+    : '$count waiting';
 
 /// `GetMe.pending_follow_request_count` stops counting at this.
 const kPendingRequestsCap = 1000;

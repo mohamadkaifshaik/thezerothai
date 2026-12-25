@@ -87,8 +87,6 @@ void main() {
       optedIn: true,
       rank: 18,
       totalPoints: 860,
-      pointsToNext: 40,
-      nextRank: 17,
       geoCode: 'in.blr',
       regionLabel: 'Bengaluru',
     ),

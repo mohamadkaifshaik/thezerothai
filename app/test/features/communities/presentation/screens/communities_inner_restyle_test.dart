@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -17,7 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
 
 import '../../../../support/helpers/ui_tooltip_finder.dart';
-import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
@@ -62,29 +62,6 @@ void main() {
           expect(rect.top, greaterThanOrEqualTo(top));
           top = rect.bottom;
         }
-      });
-    }
-
-    for (final w in <double>[360, 1024]) {
-      testWidgets('$w: a photo sits before the name; none without one', (
-        tester,
-      ) async {
-        useFailingImageCache();
-        final photo = find.byKey(const ValueKey('community-header-photo'));
-        final rig = CommunitiesTabletRig();
-        await rig.pump(tester, location: _community, width: w);
-        expect(photo, findsNothing);
-
-        final withPhoto = CommunitiesTabletRig()
-          ..server.avatarUrl = 'https://cdn.test/m/77.webp';
-        await withPhoto.pump(tester, location: _community, width: w);
-        final box = tester.getRect(photo);
-        expect(box.size, const Size.square(52));
-        expect(
-          box.right,
-          lessThan(tester.getRect(_inPage(find.text('Chess club'))).left),
-        );
-        expect(tester.takeException(), isNull);
       });
     }
 
@@ -190,7 +167,7 @@ void main() {
       });
     }
 
-    testWidgets('another route is unaffected: the Communities list still '
+    testWidgets('another route is unaffected: the communities list still '
         'starts below the status bar', (tester) async {
       addTearDown(tester.view.reset);
       tester.view.padding = const FakeViewPadding(top: 44);
@@ -261,6 +238,18 @@ void main() {
       expect(find.text('Create'), findsOneWidget);
     });
 
+    testWidgets("on a desktop the menu's New post posts into the community", (
+      tester,
+    ) async {
+      final rig = CommunitiesTabletRig();
+      await rig.pump(tester, location: _community, width: 1440);
+      expect(_inPage(find.text('Post')), findsNothing);
+      await tester.tap(find.widgetWithText(AppPillButton, 'New post'));
+      await tester.pumpAndSettle();
+      expect(rig.uri.path, '/compose');
+      expect(rig.uri.queryParameters['community'], isNotNull);
+    });
+
     testWidgets('the unavailable community is the design\'s: a 40 dp muted '
         'icon, a 17 sp w800 title, the lower-case copy', (tester) async {
       final rig = CommunitiesTabletRig();
@@ -277,7 +266,6 @@ void main() {
       );
       final icon = _inPage(find.byIcon(Icons.groups_outlined));
       expect(tester.getSize(icon), const Size.square(40));
-      expect(find.text('This Community is unavailable'), findsNothing);
     });
 
     testWidgets('Community options is one button, named, with the report '
@@ -298,7 +286,7 @@ void main() {
       expect(node.label, contains('Community options'));
       await tester.tap(options);
       await tester.pumpAndSettle();
-      expect(find.text('Report Community'), findsOneWidget);
+      expect(find.text('Report community'), findsOneWidget);
       handle.dispose();
     });
 

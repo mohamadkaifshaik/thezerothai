@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/display/app_menu_pill.dart';
@@ -20,7 +21,6 @@ class RankingsFilters extends StatelessWidget {
     required this.scope,
     required this.window,
     required this.category,
-    this.region,
     required this.onScope,
     required this.onWindow,
     required this.onCategory,
@@ -30,8 +30,6 @@ class RankingsFilters extends StatelessWidget {
   final RankingWindow window;
   final RankingCategory category;
 
-  /// First of the pills, where the header has no room for it.
-  final Widget? region;
   final ValueChanged<RankingScope> onScope;
   final ValueChanged<RankingWindow> onWindow;
   final ValueChanged<RankingCategory> onCategory;
@@ -41,13 +39,18 @@ class RankingsFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Four words side by side would break at large text.
+    // The world is chosen from the place's menu, and shows once it is.
+    final scopes = [
+      for (final s in RankingScope.values)
+        if (s != RankingScope.global || scope == s) s,
+    ];
+    // The words side by side would break at large text.
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final Widget tiers = large
         ? AppFilterPillRow(
             label: 'Board',
             pills: [
-              for (final s in RankingScope.values)
+              for (final s in scopes)
                 AppFilterPill(
                   label: s.label,
                   selected: s == scope,
@@ -57,7 +60,7 @@ class RankingsFilters extends StatelessWidget {
           )
         : AppSegmentedChoice<RankingScope>(
             label: 'Board',
-            choices: [for (final s in RankingScope.values) (s, s.label)],
+            choices: [for (final s in scopes) (s, s.label)],
             selected: scope,
             onChanged: onScope,
           );
@@ -81,9 +84,9 @@ class RankingsFilters extends StatelessWidget {
                   : Row(
                       spacing: AppSpacing.sm,
                       children: [
-                        Expanded(flex: 8, child: tiers),
-                        Expanded(
-                          flex: 5,
+                        Expanded(child: tiers),
+                        SizedBox(
+                          width: 220,
                           child: AppSegmentedChoice<RankingWindow>(
                             label: 'Period',
                             choices: [
@@ -100,7 +103,6 @@ class RankingsFilters extends StatelessWidget {
             AppFilterPillRow(
               label: 'What the points came from',
               pills: [
-                ?region,
                 if (!wide) _WindowPill(window: window, onChanged: onWindow),
                 for (final c in RankingCategory.values)
                   AppFilterPill(
@@ -153,6 +155,8 @@ class RankingRegionPill extends StatelessWidget {
     required this.onChanged,
     required this.ownCityLabel,
     required this.onOwnCity,
+    this.onWorld,
+    this.onShare,
   });
 
   /// The region shown now.
@@ -165,8 +169,16 @@ class RankingRegionPill extends StatelessWidget {
   final String ownCityLabel;
   final VoidCallback onOwnCity;
 
-  /// Not a geo_code.
+  /// Shows the world's board; null while it is shown.
+  final VoidCallback? onWorld;
+
+  /// Shares the board shown, from the pill's place on the screen.
+  final ValueChanged<BuildContext>? onShare;
+
+  // Not geo_codes.
   static const _ownCity = '#own-city';
+  static const _world = '#world';
+  static const _share = '#share';
 
   @override
   Widget build(BuildContext context) => AppMenuPill<String>(
@@ -175,6 +187,8 @@ class RankingRegionPill extends StatelessWidget {
     icon: Icons.place_outlined,
     onSelected: (code) {
       if (code == _ownCity) return onOwnCity();
+      if (code == _world) return onWorld!();
+      if (code == _share) return onShare!(context);
       final name = code.isEmpty
           ? ''
           : regions.firstWhere((r) => r.code == code).name;
@@ -208,6 +222,19 @@ class RankingRegionPill extends StatelessWidget {
           label: ownCityLabel,
         ),
       ),
+      if (onWorld != null)
+        const PopupMenuItem(
+          value: _world,
+          child: AppMenuItemRow(icon: Icons.public, label: 'World'),
+        ),
+      if (onShare != null)
+        const PopupMenuItem(
+          value: _share,
+          child: AppMenuItemRow.dz(
+            icon: DzIcons.share,
+            label: 'Share this board',
+          ),
+        ),
     ],
   );
 }

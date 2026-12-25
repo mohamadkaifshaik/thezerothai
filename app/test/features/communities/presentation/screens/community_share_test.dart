@@ -173,7 +173,7 @@ void main() {
       ) async {
         stubRole(role);
         await open(tester, size: size);
-        await tester.tap(find.byUiTooltip('Share Community'));
+        await tester.tap(find.byUiTooltip('Share community'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Copy link'));
         await tester.pumpAndSettle();
@@ -183,9 +183,9 @@ void main() {
     }
   }
 
-  testWidgets('no share origin: no Share Community entry', (tester) async {
+  testWidgets('no share origin: no Share community entry', (tester) async {
     stubRole(pb.CommunityRole.COMMUNITY_ROLE_MEMBER);
     await open(tester, scope: false);
-    expect(find.byUiTooltip('Share Community'), findsNothing);
+    expect(find.byUiTooltip('Share community'), findsNothing);
   });
 }
