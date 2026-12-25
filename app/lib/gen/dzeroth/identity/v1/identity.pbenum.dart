@@ -238,5 +238,31 @@ class EndSessionsReason extends $pb.ProtobufEnum {
   const EndSessionsReason._(super.value, super.name);
 }
 
+/// The kind of app a session uses, as the app says (x-dz-client).
+class SessionPlatform extends $pb.ProtobufEnum {
+  static const SessionPlatform SESSION_PLATFORM_UNSPECIFIED = SessionPlatform._(
+      0, _omitEnumNames ? '' : 'SESSION_PLATFORM_UNSPECIFIED');
+  static const SessionPlatform SESSION_PLATFORM_ANDROID =
+      SessionPlatform._(1, _omitEnumNames ? '' : 'SESSION_PLATFORM_ANDROID');
+  static const SessionPlatform SESSION_PLATFORM_IOS =
+      SessionPlatform._(2, _omitEnumNames ? '' : 'SESSION_PLATFORM_IOS');
+  static const SessionPlatform SESSION_PLATFORM_WEB =
+      SessionPlatform._(3, _omitEnumNames ? '' : 'SESSION_PLATFORM_WEB');
+
+  static const $core.List<SessionPlatform> values = <SessionPlatform>[
+    SESSION_PLATFORM_UNSPECIFIED,
+    SESSION_PLATFORM_ANDROID,
+    SESSION_PLATFORM_IOS,
+    SESSION_PLATFORM_WEB,
+  ];
+
+  static final $core.List<SessionPlatform?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static SessionPlatform? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SessionPlatform._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

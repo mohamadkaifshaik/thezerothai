@@ -34,7 +34,8 @@ var (
 
 // freshSessionCuts answers notifications.FreshSessionCuts from an uncached read of users/{uid} (identity's repository,
 // never the 60 s profile cache): RegisterPushDevice's session-cut check, once per app start per device. A missing
-// profile is no cut.
+// profile is no cut. A session that was ended on its own (identity.EndSession) is before a cut one second after it, so an
+// ended phone cannot register for push again while another instance still serves it from the cache.
 type freshSessionCuts struct {
 	repo interface {
 		GetProfile(ctx context.Context, uid string) (identity.Profile, error)
@@ -50,6 +51,9 @@ func (f freshSessionCuts) FreshSessionsValidAfter(ctx context.Context, uid strin
 		return time.Time{}, nil
 	case err != nil:
 		return time.Time{}, fmt.Errorf("session cut: %w", err)
+	}
+	if claims, ok := authn.ClaimsFromContext(ctx); ok && p.SessionEnded(claims.AuthTime) {
+		return claims.AuthTime.Add(time.Second), nil
 	}
 	return p.SessionsValidAfter, nil
 }

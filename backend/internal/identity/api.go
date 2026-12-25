@@ -89,6 +89,9 @@ type Profile struct {
 	// globally off). Zero = no cut. Written only by SessionCuts.EndSessionsBefore (it only moves forward) and cleared
 	// only by `opsctl identity sessions clear-cut`. Carried so the 60 s cache has it and a whole-document rewrite keeps it.
 	SessionsValidAfter time.Time
+	// SessionsEnc is users/{uid}.sessions (sessions.go) in a comparable form; read it with Sessions(). Written only by
+	// UpdateSessions, field-level; carried so the cache has it and a whole-document rewrite keeps it.
+	SessionsEnc string
 	// PlusUntil and PlusVerifiedAt are billing's users/{uid}.plusUntil and .plusVerifiedAt, zero = absent. Identity never
 	// sets them (billing writes them field-level; the blue tick reads them through TickSource): they are carried only so
 	// a whole-document rewrite keeps them. Never serialized to clients or exports.
@@ -394,6 +397,9 @@ type Repo interface {
 	// sessionsValidAfter (or there is none), sets it to t with a field-level update. It returns the profile as written
 	// (or as read, wrote false). ErrNotFound when the document is absent (nothing is written, never re-created).
 	EndSessionsBefore(ctx context.Context, uid string, t time.Time) (profile Profile, wrote bool, err error)
+	// UpdateSessions reads users/{uid} and stores the sessions change returns, when it says they changed. ErrNotFound when
+	// the document is absent.
+	UpdateSessions(ctx context.Context, uid string, change func(p Profile) ([]AccountSession, bool, error)) (wrote bool, err error)
 }
 
 // FeatureFlags reports which server feature flags are enabled for a caller, for

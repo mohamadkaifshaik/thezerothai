@@ -83,6 +83,8 @@ type service struct {
 	// users/{uid}.authBaseline / sessionsValidAfter); nil disables mutations (UNAVAILABLE).
 	signInMethodsStore         SignInMethodsStore
 	signInMethodRemovalsPerDay int64
+	// dropPush drops the account's push registrations when one session is ended (sessions.go); nil = none.
+	dropPush func(ctx context.Context, uid string) (int, error)
 }
 
 // Option configures optional identity.New dependencies that didn't exist in the Phase 0 bootstrap
@@ -355,6 +357,7 @@ func (s *service) GetMe(ctx context.Context, uid string) (MeResult, error) {
 	profile = s.ensurePublicID(ctx, profile)
 	// Warn-only: no result, no error, no read; it cannot change what GetMe answers.
 	s.auditAuthIdentity(ctx, profile)
+	s.noteSession(ctx, profile)
 	var enabled []string
 	if s.features != nil {
 		enabled = s.features.EnabledFeatures(uid)

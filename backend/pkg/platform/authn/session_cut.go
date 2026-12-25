@@ -18,6 +18,12 @@ type SessionCutProvider interface {
 	SessionsValidAfter(ctx context.Context, uid string) (time.Time, error)
 }
 
+// EndedSessions is implemented by a SessionCutProvider that also knows single sessions ended from another device
+// (identity.EndSession). Same cache, no extra read.
+type EndedSessions interface {
+	SessionEnded(ctx context.Context, uid string, authTime time.Time) (bool, error)
+}
+
 // fieldSessionCutRefused is the request-line field set on a refusal. Never a time or a uid.
 const fieldSessionCutRefused = "session_cut_refused"
 
@@ -29,6 +35,7 @@ const fieldSessionCutRefused = "session_cut_refused"
 //   - enabled() false (the flag globally off, the emergency lever): no check, no read;
 //   - no claims, or no cut: pass;
 //   - Claims.AuthTime >= cut: pass (the remover's own session has auth_time equal to the cut);
+//   - the session was ended on its own (EndedSessions): refused like one before the cut;
 //   - a zero AuthTime with a cut set, or an AuthTime before it: UNAUTHENTICATED + SESSION_ENDED (fail closed), with
 //     session_cut_refused=true on the request line and no time or uid in any field;
 //   - a provider error: INTERNAL, the raw *apierr.Error with its cause (as AccountStatusInterceptor, M3).
@@ -48,7 +55,13 @@ func SessionCutInterceptor(provider SessionCutProvider, enabled func() bool) con
 			if err != nil {
 				return nil, apierr.New(connect.CodeInternal, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "internal error").WithCause(err)
 			}
-			if cut.IsZero() || (!claims.AuthTime.IsZero() && !claims.AuthTime.Before(cut)) {
+			ended := !cut.IsZero() && (claims.AuthTime.IsZero() || claims.AuthTime.Before(cut))
+			if one, ok := provider.(EndedSessions); ok && !ended {
+				if ended, err = one.SessionEnded(ctx, claims.UID, claims.AuthTime); err != nil {
+					return nil, apierr.New(connect.CodeInternal, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "internal error").WithCause(err)
+				}
+			}
+			if !ended {
 				return next(ctx, req)
 			}
 			logger.SetRequestField(ctx, fieldSessionCutRefused, true)
