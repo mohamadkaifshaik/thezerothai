@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -22,20 +24,43 @@ Future<ReplyAudience?> showReplyAudienceSheet(
   BuildContext context, {
   required ReplyAudience selected,
   BuildContext? anchor,
+  VoidCallback? onLabel,
 }) {
   return showAppSheet<ReplyAudience>(
     context: context,
     material: const MaterialSheetOptions(showDragHandle: true),
     onTablet: AppSheetOnTablet.menu,
     anchor: anchor,
-    builder: (_) => ReplyAudienceSheet(selected: selected),
+    builder: (_) => ReplyAudienceSheet(selected: selected, onLabel: onLabel),
+  );
+}
+
+/// The way from a sheet of the composer to the post's label.
+class PostLabelRow extends StatelessWidget {
+  const PostLabelRow({super.key, required this.onTap, this.role});
+
+  final VoidCallback onTap;
+  final SemanticsRole? role;
+
+  @override
+  Widget build(BuildContext context) => SheetOptionRow(
+    icon: Icons.sell_outlined,
+    label: 'Label this post',
+    role: role,
+    onTap: () {
+      Navigator.of(context).pop();
+      onTap();
+    },
   );
 }
 
 class ReplyAudienceSheet extends StatelessWidget {
-  const ReplyAudienceSheet({super.key, required this.selected});
+  const ReplyAudienceSheet({super.key, required this.selected, this.onLabel});
 
   final ReplyAudience selected;
+
+  /// Opens the post's label instead; null: this post takes none.
+  final VoidCallback? onLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +102,10 @@ class ReplyAudienceSheet extends StatelessWidget {
                       : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            if (onLabel case final onLabel?) ...[
+              const Divider(),
+              PostLabelRow(onTap: onLabel),
+            ],
             const SizedBox(height: AppSpacing.sm),
           ],
         ),

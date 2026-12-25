@@ -8,7 +8,9 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -310,27 +312,25 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
       showBack: phone,
       onBack: _back,
       actions: [
-        AppIconButton(
+        AppIconButton.dz(
           tooltip: 'Search saved',
-          icon: Icons.search,
+          icon: DzIcons.search,
           onPressed: () => setState(() => _searching = true),
         ),
         if (historyUid != null)
-          PopupMenuButton<void>(
+          AppMoreButton(
             tooltip: 'More options',
-            icon: const Icon(Icons.more_horiz),
-            onSelected: (_) {},
-            itemBuilder: (context) => [
+            onSelected: (_) => unawaited(_clearHistory(historyUid)),
+            itemBuilder: (context) => const [
               PopupMenuItem(
-                onTap: () => unawaited(_clearHistory(historyUid)),
-                child: const AppMenuItemRow(
-                  icon: Icons.delete_sweep_outlined,
+                value: 'clear',
+                child: AppMenuItemRow.dz(
+                  icon: DzIcons.trash,
                   label: kClearHistoryLabel,
                 ),
               ),
             ],
           ),
-        const SizedBox(width: AppSpacing.sm),
       ],
     );
   }

@@ -39,7 +39,8 @@ const kDraftsEmptyBody = 'Save a post from the composer and it will wait here.';
 /// expire 30 days after the last edit (`kDraftExpiry`). Scheduled posts are
 /// server-side, not drafts, and are not affected.
 const kDraftsRetentionNote =
-    'Unsent posts are kept on this device for 30 days after you last edit them.';
+    'Drafts are kept on this device for 30 days after your last edit. Photos '
+    'and GIFs aren’t saved in drafts.';
 
 /// Tab labels.
 const kDraftsTabUnsent = 'Drafts';

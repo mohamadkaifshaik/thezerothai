@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
+import 'composer_tool_button.dart';
 
 /// The one layout of the post and the reply composer, full screen and in a
 /// dialog: Close, [title], Drafts and [action] on top; [body], which scrolls;
@@ -51,9 +54,6 @@ class ComposerFrame extends StatelessWidget {
   final int limit;
   final Widget? panel;
 
-  /// A tool's box, which is its tap target.
-  static const double toolSize = 48;
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -62,67 +62,46 @@ class ComposerFrame extends StatelessWidget {
   }
 
   Widget _frame(BuildContext context, double height) {
-    final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
+        AppHeaderRow(
           key: const ValueKey('composer-header'),
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.sm,
-            6,
-            12,
-            6,
+          title: title,
+          // Smaller at very large text rather than cut.
+          titleContent: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(title),
           ),
-          child: Row(
-            children: [
-              AppIconButton(
-                icon: Icons.close,
-                tooltip: 'Close',
-                onPressed: onClose,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      style: AppTextStyles.dzComposeTitle(theme),
-                    ),
-                  ),
+          close: true,
+          onBack: onClose,
+          actions: [
+            if (onDrafts case final onDrafts?)
+              // On a phone, large text has no room for the word beside the
+              // title.
+              if (phone && MediaQuery.textScalerOf(context).scale(1) >= 1.5)
+                AppIconButton.dz(
+                  icon: DzIcons.compose,
+                  tooltip: 'Drafts',
+                  onPressed: onDrafts,
+                )
+              else
+                AppPillButton(
+                  label: 'Drafts',
+                  variant: AppButtonVariant.text,
+                  singleLine: true,
+                  compact: true,
+                  onPressed: onDrafts,
                 ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .5,
               ),
-              if (onDrafts case final onDrafts?)
-                // On a phone, large text has no room for the word beside the
-                // title.
-                if (phone && MediaQuery.textScalerOf(context).scale(1) >= 1.5)
-                  AppIconButton(
-                    icon: Icons.edit_note,
-                    tooltip: 'Drafts',
-                    onPressed: onDrafts,
-                  )
-                else
-                  AppPillButton(
-                    label: 'Drafts',
-                    variant: AppButtonVariant.text,
-                    singleLine: true,
-                    compact: true,
-                    onPressed: onDrafts,
-                  ),
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * .5,
-                ),
-                child: action,
-              ),
-            ],
-          ),
+              child: action,
+            ),
+          ],
         ),
         if (busy)
           const ExcludeSemantics(child: LinearProgressIndicator(minHeight: 2)),
@@ -157,35 +136,20 @@ class ComposerFrame extends StatelessWidget {
         DecoratedBox(
           key: const ValueKey('composer-tools'),
           decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: context.appColors.rule)),
+            border: Border(top: BorderSide(color: context.appColors.hairline)),
           ),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: toolSize),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: IconButtonTheme(
-                      data: IconButtonThemeData(
-                        style: IconButton.styleFrom(
-                          foregroundColor: context.appColors.accentText,
-                          disabledForegroundColor: theme.disabledColor,
-                          fixedSize: const Size.square(toolSize),
-                          minimumSize: const Size.square(toolSize),
-                          padding: EdgeInsets.zero,
-                          iconSize: AppIconSize.lg - 1,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.standard,
-                        ),
-                      ),
-                      child: _ToolRow(tools: tools),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  CharacterCounter.ring(remaining: remaining, ringOf: limit),
-                ],
-              ),
+            padding: EdgeInsets.symmetric(
+              horizontal: phone ? 6 : 12,
+              vertical: 6,
+            ),
+            child: Row(
+              children: [
+                Expanded(child: _ToolRow(tools: tools)),
+                const SizedBox(width: AppSpacing.sm),
+                CharacterCounter.ring(remaining: remaining, ringOf: limit),
+                const SizedBox(width: 10),
+              ],
             ),
           ),
         ),
@@ -211,7 +175,7 @@ class _ToolRow extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     key: const ValueKey('composer-tool-row'),
     builder: (context, box) {
-      const size = ComposerFrame.toolSize;
+      const size = ComposerToolButton.size;
       final whole = (box.maxWidth / size - .5).floor();
       final slot = tools.length * size <= box.maxWidth || whole < 1
           ? size
@@ -240,13 +204,18 @@ class ComposerWords extends StatelessWidget {
     required this.avatarUrl,
     required this.avatarName,
     required this.children,
+    this.answers = false,
   });
 
   final String avatarUrl;
   final String avatarName;
   final List<Widget> children;
 
-  static const double avatar = 40;
+  /// Under the post it answers: the photo in line with that post's.
+  final bool answers;
+
+  /// Between the pills, the words and what is attached.
+  static const double gap = 12;
 
   /// The words: 18 on 26 on a phone, 20 on 29 wider.
   static TextStyle style(BuildContext context) {
@@ -257,12 +226,11 @@ class ComposerWords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.sm,
-      AppSpacing.md,
-      AppSpacing.md,
-    ),
+    padding: answers
+        ? const EdgeInsets.fromLTRB(16, 8, 16, 14)
+        : MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+        ? const EdgeInsets.symmetric(horizontal: 16, vertical: 14)
+        : const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -270,13 +238,14 @@ class ComposerWords extends StatelessWidget {
           child: AppAvatar(
             url: avatarUrl,
             name: avatarName,
-            radius: avatar / 2,
+            radius: answers ? 20 : 22,
           ),
         ),
         const SizedBox(width: AppSpacing.smd),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
             children: children,
           ),
         ),

@@ -311,8 +311,8 @@ void main() {
         height: 844,
         location: AppRouter.composePath,
       );
-      expect(cancel(tester).left, moreOrLessEquals(AppSpacing.sm));
-      expect(post(tester).right, moreOrLessEquals(390 - 12));
+      expect(cancel(tester).left, moreOrLessEquals(4));
+      expect(post(tester).right, moreOrLessEquals(390 - 8));
     });
   });
 }

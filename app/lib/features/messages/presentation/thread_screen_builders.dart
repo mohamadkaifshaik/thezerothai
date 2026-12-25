@@ -19,7 +19,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
     return AppBackHeader(
       title: name,
       onBack: _back,
-      verticalPadding: state.encrypted ? 5.5 : AppSpacing.sm,
+      verticalPadding: state.encrypted ? 5.5 : AppHeaderTokens.paddingV,
       titleContent: ThreadPeerHeader(peer: peer, encrypted: state.encrypted),
       actions: [
         if (state.status == ThreadStatus.ready && _searchEnabled)

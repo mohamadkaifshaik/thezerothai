@@ -32,11 +32,11 @@ class AppIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.onCover = false,
+    this.color,
     this.glyphSize = iconSize,
   }) : dzIcon = icon,
        icon = null,
        overMedia = false,
-       color = null,
        busy = false;
 
   final IconData? icon;
@@ -78,7 +78,7 @@ class AppIconButton extends StatelessWidget {
           backgroundColor: onCover
               ? Theme.of(context).colorScheme.surface
               : null,
-          foregroundColor: color,
+          foregroundColor: color ?? Theme.of(context).colorScheme.onSurface,
           disabledForegroundColor: context.appColors.disabledPillLabel,
         ),
       ),

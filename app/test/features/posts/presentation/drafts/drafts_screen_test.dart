@@ -277,8 +277,8 @@ void main() {
     ) async {
       seed();
       await open(tester);
-      expect(find.text('Edited 3m ago'), findsOneWidget);
-      expect(find.text('Edited 1h ago, with a poll'), findsOneWidget);
+      expect(find.text('Edited 3 min ago'), findsOneWidget);
+      expect(find.text('Edited 1 hour ago, with a poll'), findsOneWidget);
       final handle = tester.ensureSemantics();
       expect(
         find.bySemanticsLabel(RegExp('Lunch\\?\\. Edited .* ago, with a poll')),
@@ -294,7 +294,7 @@ void main() {
         ),
       );
       await open(tester);
-      expect(find.text('Edited 1h ago, plan attached'), findsOneWidget);
+      expect(find.text('Edited 1 hour ago, plan attached'), findsOneWidget);
     });
 
     testWidgets('tapping a row opens the composer on that draft id', (

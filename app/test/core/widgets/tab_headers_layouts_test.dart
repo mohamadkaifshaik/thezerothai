@@ -558,7 +558,7 @@ void main() {
           tester.getRect(feed).top +
           tester.widget<TimelineFeedView>(feed).newPostsPillTop;
       final headersBottom = tester.getRect(find.byType(AppTabBar).first).bottom;
-      expect(button - AppSpacing.sm, closeTo(headersBottom, 1.0));
+      expect(button - 10, closeTo(headersBottom, 1.0));
       expect(tester.takeException(), isNull);
     });
   }

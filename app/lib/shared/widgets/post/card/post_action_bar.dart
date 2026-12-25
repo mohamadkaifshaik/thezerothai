@@ -162,7 +162,10 @@ class PostActionBar extends StatelessWidget {
         ? AppColors.onPhotoBackground
         : viewer
         ? AppPhotoPanel.muted
-        : colors.text2;
+        // Quiet on a post's page, where the words lead.
+        : layout == PostActionBarLayout.compact
+        ? colors.text2
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     final compact = layout == PostActionBarLayout.compact;
     final target = compact || conversation
         ? AppIconSize.actionTarget
@@ -238,7 +241,8 @@ class PostActionBar extends StatelessWidget {
             icon: DzIcons.save,
             iconSize: iconSize,
             target: target,
-            minWidth: target,
+            minWidth: conversation ? countedWidth : target,
+            alignStart: conversation,
             idleColor: idle,
             countWeight: weight,
             label: bookmarked ? 'Saved' : 'Save',
@@ -256,7 +260,8 @@ class PostActionBar extends StatelessWidget {
               icon: DzIcons.share,
               iconSize: iconSize,
               target: target,
-              minWidth: target,
+              minWidth: conversation ? countedWidth : target,
+              alignStart: conversation,
               idleColor: idle,
               countWeight: weight,
               label: 'Share',

@@ -525,7 +525,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byType(LinearProgressIndicator)),
-        const Rect.fromLTWH(0, 65, 390, 3),
+        const Rect.fromLTWH(0, 61, 390, 3),
       );
       expect(find.textContaining('Nov 24'), findsOneWidget);
       expect(find.textContaining('1 min read'), findsOneWidget);
@@ -996,7 +996,7 @@ void main() {
   });
 
   group('publish reply audience', () {
-    const restricted = ['Accounts you follow', 'Only accounts you mention'];
+    const restricted = ['People you follow', 'People you mention'];
     _Repository publishable({
       bool pending = false,
       ReplyPolicy stored = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
@@ -1257,7 +1257,7 @@ void main() {
         expect(find.text('Who can reply?'), findsOneWidget);
         await tester.tap(dropdown);
         await tester.pumpAndSettle();
-        for (final label in ['Everyone', ...restricted]) {
+        for (final label in ['Anyone', ...restricted]) {
           expect(find.text(label), findsWidgets);
         }
         await tester.tap(find.text(audience.optionLabel).last);
@@ -1281,7 +1281,7 @@ void main() {
       await openDialog(tester);
       await tester.tap(dropdown);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Accounts you follow').last);
+      await tester.tap(find.text('People you follow').last);
       await tester.pumpAndSettle();
       await confirm(tester);
       expect(find.text(kReplyAudienceUnavailableMessage), findsOneWidget);
@@ -1305,7 +1305,7 @@ void main() {
       );
       await pumpEditor(tester, repository);
       await openDialog(tester);
-      expect(find.text('Accounts you follow'), findsOneWidget);
+      expect(find.text('People you follow'), findsOneWidget);
       expect(
         tester
             .widget<DropdownButton<ReplyAudience>>(
@@ -1368,7 +1368,7 @@ void main() {
         );
         await openDialog(tester);
         // Locked to the stored choice: it must be sent again unchanged.
-        expect(find.text('Accounts you follow'), findsOneWidget);
+        expect(find.text('People you follow'), findsOneWidget);
         await confirm(tester);
         expect(find.text(kReplyAudienceUnavailableMessage), findsOneWidget);
         await openDialog(tester);

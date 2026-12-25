@@ -1,3 +1,7 @@
+import 'package:dzeroth/features/posts/presentation/composer/composer_tool_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_menu_item_row.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -20,9 +24,7 @@ import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
-import 'package:dzeroth/features/posts/presentation/composer/composer_extras_buttons.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_poll_builder.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/schedule_controls.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/draft_problem_hint.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -40,6 +42,8 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/composer_tools.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -172,21 +176,37 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder gif() => find.byType(ComposerGifButton);
-  Finder poll() => find.byType(ComposerPollButton);
-  Finder inner(Finder button) =>
-      find.descendant(of: button, matching: find.byType(IconButton));
-  bool enabled(WidgetTester tester, Finder button) =>
-      tester.widget<IconButton>(inner(button)).onPressed != null;
-  String tooltip(WidgetTester tester, Finder button) =>
-      tester.widget<IconButton>(inner(button)).tooltip!;
+  Finder poll() => composerTool(DzIcons.poll);
+  final schedule = composerTool(DzIcons.clock);
+  final article = composerTool(DzIcons.document);
+
+  /// What the media menu says of GIFs, and whether the row can be chosen.
+  Future<(String, bool)?> gifRow(WidgetTester tester) async {
+    await openMediaMenu(tester);
+    final rows = find.byWidgetPredicate(
+      (w) => w is AppMenuItemRow && identical(w.dzIcon, DzIcons.gif),
+    );
+    (String, bool)? said;
+    if (rows.evaluate().isNotEmpty) {
+      final item = tester.widget<PopupMenuItem<Object?>>(
+        find.ancestor(
+          of: rows,
+          matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        ),
+      );
+      said = (tester.widget<AppMenuItemRow>(rows).label, item.enabled);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    return said;
+  }
 
   group('flag gates', () {
     testWidgets('flags off: no new buttons, the old ones stay', (tester) async {
       await open(tester, features: {kFeaturePosts, kFeatureMedia});
-      expect(gif(), findsNothing);
+      expect(await gifRow(tester), isNull);
       expect(poll(), findsNothing);
-      expect(find.byTooltip('Add photos'), findsOneWidget);
+      expect(mediaTool, findsOneWidget);
     });
 
     testWidgets('polls needs engagement; gif needs media', (tester) async {
@@ -195,7 +215,7 @@ void main() {
         features: {kFeaturePosts, kFeatureMedia, kFeaturePolls, kFeatureGif},
       );
       expect(poll(), findsNothing);
-      expect(gif(), findsOneWidget);
+      expect(await gifRow(tester), ('GIF', true));
       await open(
         tester,
         features: {
@@ -206,15 +226,13 @@ void main() {
         },
       );
       expect(poll(), findsOneWidget);
-      expect(gif(), findsNothing);
+      expect(mediaTool, findsNothing);
     });
 
     testWidgets('phone: the tools read in order, in one row', (tester) async {
       await open(tester);
       final tools = [
-        find.byTooltip('Add photos'),
-        find.byTooltip('Add video'),
-        gif(),
+        find.byTooltip('Add photos or video'),
         poll(),
         find.byTooltip('Add emoji'),
         find.byTooltip('Schedule post'),
@@ -230,24 +248,24 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      expect(find.byType(ComposerArticleButton), findsOneWidget);
+      expect(article, findsOneWidget);
       await tester.ensureVisible(find.byTooltip('Write an article'));
       await tester.tap(find.byTooltip('Write an article'));
       await tester.pumpAndSettle();
       expect(find.text('articles editor'), findsOneWidget);
       await open(tester, features: {kFeatureMedia});
-      expect(find.byType(ComposerArticleButton), findsNothing);
+      expect(article, findsNothing);
     });
 
     testWidgets('a quote offers no Article button', (tester) async {
       await open(tester, features: {...all, 'quotes'}, quote: postId(5));
-      expect(find.byType(ComposerArticleButton), findsNothing);
+      expect(article, findsNothing);
     });
 
     testWidgets('a quote offers no poll', (tester) async {
       await open(tester, features: {...all, 'quotes'}, quote: postId(5));
       expect(poll(), findsNothing);
-      expect(gif(), findsOneWidget);
+      expect(await gifRow(tester), ('GIF', true));
     });
   });
 
@@ -259,62 +277,49 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
-      expect(tooltip(tester, poll()), "Polls can't be scheduled");
-      expect(enabled(tester, poll()), isFalse);
+      expect(toolTooltip(tester, poll()), "Polls can't be scheduled");
+      expect(toolIsOn(tester, poll()), isFalse);
       // A GIF cannot be scheduled either (SchedulePost refuses it); photos
       // still can.
-      expect(tooltip(tester, gif()), "GIFs can't be scheduled");
-      expect(enabled(tester, gif()), isFalse);
-      expect(find.byTooltip('Add photos'), findsOneWidget);
+      expect(await gifRow(tester), ("GIFs can't be scheduled", false));
+      expect(toolIsOn(tester, mediaTool), isTrue);
     });
 
     testWidgets('a GIF disables photos, the poll and Schedule with reasons', (
       tester,
     ) async {
       await open(tester);
-      expect(enabled(tester, gif()), isTrue, reason: 'nothing attached yet');
       gifSource.next = imageBytes('a');
-      await tester.ensureVisible(inner(gif()));
-      await tester.tap(inner(gif()));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'GIF');
 
       expect(gifSource.calls, 1);
       expect(find.byTooltip('Remove GIF'), findsOneWidget);
       expect(find.text('GIF'), findsWidgets);
-      expect(tooltip(tester, poll()), "Polls can't have a GIF");
-      expect(enabled(tester, poll()), isFalse);
-      expect(find.byTooltip("A GIF can't be added to photos"), findsOneWidget);
-      expect(
-        tester.widget<IconButton>(inner(find.byType(AddPhotoButton))).onPressed,
-        isNull,
-      );
-      expect(find.byTooltip("GIFs can't be scheduled"), findsOneWidget);
-      expect(
-        tester.widget<IconButton>(inner(find.byType(ScheduleButton))).onPressed,
-        isNull,
-      );
-      // The GIF button itself stays off: one GIF per post.
-      expect(tooltip(tester, gif()), 'One GIF per post');
-      expect(enabled(tester, gif()), isFalse);
+      expect(toolTooltip(tester, poll()), "Polls can't have a GIF");
+      expect(toolIsOn(tester, poll()), isFalse);
+      // One GIF per post, and nothing beside it.
+      expect(toolTooltip(tester, mediaTool), "A GIF can't be added to photos");
+      expect(toolIsOn(tester, mediaTool), isFalse);
+      expect(toolTooltip(tester, schedule), "GIFs can't be scheduled");
+      expect(toolIsOn(tester, schedule), isFalse);
 
       // Removing it puts everything back.
       await tester.tap(find.byTooltip('Remove GIF'));
       await tester.pumpAndSettle();
-      expect(enabled(tester, gif()), isTrue);
-      // The Poll button has no handler until it ships, so it is off either way;
-      // what changes is its reason.
-      expect(tooltip(tester, poll()), 'Add poll');
+      expect(await gifRow(tester), ('GIF', true));
+      expect(toolTooltip(tester, poll()), 'Add poll');
     });
 
     testWidgets('a refused GIF says why and attaches nothing', (tester) async {
       await open(tester);
       gifSource.next = badBytes; // FakeGifPreparer refuses a leading 0
-      await tester.ensureVisible(inner(gif()));
-      await tester.tap(inner(gif()));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'GIF');
       expect(find.text('GIFs can be up to 2 MB.'), findsOneWidget);
       expect(find.byTooltip('Remove GIF'), findsNothing);
-      expect(enabled(tester, gif()), isTrue);
+      // The message leaves the tools again.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(await gifRow(tester), ('GIF', true));
     });
 
     testWidgets('photos disable the GIF and the poll with their reasons', (
@@ -322,60 +327,19 @@ void main() {
     ) async {
       await open(tester);
       await pickPhotos(tester, picker, ['a']);
-      expect(tooltip(tester, gif()), "A GIF can't be added to photos");
-      expect(enabled(tester, gif()), isFalse);
-      expect(tooltip(tester, poll()), "Polls can't have photos");
-      expect(enabled(tester, poll()), isFalse);
+      expect(await gifRow(tester), ("A GIF can't be added to photos", false));
+      expect(toolTooltip(tester, poll()), "Polls can't have photos");
+      expect(toolIsOn(tester, poll()), isFalse);
     });
   });
 
   group('buttons', () {
-    testWidgets('enabled with a handler, off without one or while sending', (
-      tester,
-    ) async {
-      var taps = 0;
-      Future<void> pump({bool sending = false, VoidCallback? onTap}) =>
-          tester.pumpWidget(
-            MaterialApp(
-              theme: buildAppTheme(brightness: Brightness.light),
-              home: Row(
-                children: [
-                  ComposerGifButton(
-                    block: ComposerBlock.none,
-                    enabled: !sending,
-                    onPressed: onTap,
-                  ),
-                  ComposerPollButton(
-                    block: ComposerBlock.none,
-                    enabled: !sending,
-                    selected: true,
-                    onPressed: onTap,
-                  ),
-                ],
-              ),
-            ),
-          );
-      await pump(onTap: () => taps++);
-      await tester.tap(gif());
-      await tester.ensureVisible(poll());
-      await tester.tap(poll());
-      expect(taps, 2);
-      expect(find.byIcon(Icons.poll), findsOneWidget);
-      await pump(onTap: () => taps++, sending: true);
-      expect(enabled(tester, gif()), isFalse);
-      expect(enabled(tester, poll()), isFalse);
-      await pump();
-      expect(enabled(tester, gif()), isFalse);
-    });
-
     testWidgets('on the screen the Poll button is really enabled (W6-12)', (
       tester,
     ) async {
       await open(tester);
-      expect(enabled(tester, poll()), isTrue);
-      expect(tooltip(tester, poll()), 'Add poll');
-      // The GIF button opens the picker.
-      expect(enabled(tester, gif()), isTrue);
+      expect(toolIsOn(tester, poll()), isTrue);
+      expect(toolTooltip(tester, poll()), 'Add poll');
     });
 
     testWidgets('Poll opens the builder and the button shows it is open', (
@@ -386,21 +350,12 @@ void main() {
       await tester.tap(poll());
       await tester.pumpAndSettle();
       expect(find.byType(ComposerPollBuilder), findsOneWidget);
-      expect(tester.widget<IconButton>(inner(poll())).isSelected, isTrue);
-      // Photos, GIF and Schedule now say why they are off.
-      expect(
-        tooltip(tester, find.byType(ComposerGifButton)),
-        contains('Polls'),
-      );
-      expect(enabled(tester, find.byType(ScheduleButton)), isFalse);
-      expect(
-        tester.widget<IconButton>(inner(find.byType(ScheduleButton))).tooltip,
-        "Polls can't be scheduled",
-      );
-      expect(
-        tester.widget<IconButton>(inner(find.byType(AddPhotoButton))).onPressed,
-        isNull,
-      );
+      expect(tester.widget<ComposerToolButton>(poll()).selected, isTrue);
+      // Photos, a video, a GIF and Schedule now say why they are off.
+      expect(toolTooltip(tester, mediaTool), "Polls can't have photos");
+      expect(toolIsOn(tester, mediaTool), isFalse);
+      expect(toolIsOn(tester, schedule), isFalse);
+      expect(toolTooltip(tester, schedule), "Polls can't be scheduled");
     });
   });
 
@@ -707,11 +662,10 @@ void main() {
     testWidgets('labelled, 48dp targets', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester);
-      expect(tester.getSemantics(inner(gif())).tooltip, 'Add a GIF');
-      expect(tester.getSemantics(inner(poll())).tooltip, 'Add poll');
-      for (final b in [gif(), poll()]) {
-        final size = tester.getSize(inner(b));
-        expect(size, const Size.square(48));
+      expect(find.byTooltip('Add photos or video'), findsOneWidget);
+      expect(find.byTooltip('Add poll'), findsOneWidget);
+      for (final tool in [mediaTool, poll()]) {
+        expectMinTarget(tester, tool);
       }
       handle.dispose();
     });
@@ -724,7 +678,7 @@ void main() {
       await tester.pump();
       expect(find.byType(DraftProblemHint), findsOneWidget);
       expect(find.text('-20'), findsOneWidget);
-      expect(gif(), findsOneWidget);
+      expect(mediaTool, findsOneWidget);
       expect(poll(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -741,7 +695,7 @@ void main() {
                 brightness: brightness,
                 textScale: scale,
               );
-              expect(gif(), findsOneWidget);
+              expect(mediaTool, findsOneWidget);
               expect(poll(), findsOneWidget);
               expect(tester.takeException(), isNull);
             },

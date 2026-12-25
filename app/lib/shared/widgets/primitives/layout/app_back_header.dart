@@ -24,7 +24,7 @@ class AppBackHeader extends StatelessWidget {
     this.actions = const [],
     this.showBack = true,
     this.namesRoute = false,
-    this.verticalPadding = AppSpacing.sm,
+    this.verticalPadding = AppHeaderTokens.paddingV,
     this.titleMaxLines = 1,
   });
 
@@ -96,7 +96,7 @@ class AppHeaderRow extends StatelessWidget {
     this.actions = const [],
     this.showBack = true,
     this.namesRoute = false,
-    this.verticalPadding = AppSpacing.sm,
+    this.verticalPadding = AppHeaderTokens.paddingV,
     this.titleMaxLines = 1,
     this.endInset,
   });
@@ -140,7 +140,7 @@ class AppHeaderRow extends StatelessWidget {
   /// The height of a row whose content is [content] high.
   static double heightFor(BuildContext context, double content) => math.max(
     _phone(context) ? AppHeaderTokens.rowPhone : AppHeaderTokens.rowWide,
-    (content + 2 * AppSpacing.sm).ceilToDouble(),
+    (content + 2 * AppHeaderTokens.paddingV).ceilToDouble(),
   );
 
   /// The title's style on every page.

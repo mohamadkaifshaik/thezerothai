@@ -325,8 +325,10 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   Widget _strip(identity.Profile profile) {
     final media = _cubitFor(
       context,
-      _profileTabSpecs(showProfileTabs: true, showPlans: false)
-          .firstWhere((spec) => spec.id == _mediaTabId),
+      _profileTabSpecs(
+        showProfileTabs: true,
+        showPlans: false,
+      ).firstWhere((spec) => spec.id == _mediaTabId),
       userId: profile.userId,
       viewerUserId: context.read<OnboardingBloc>().state.myUserId,
     );
@@ -594,7 +596,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                               : null
                         : null,
                     scrollViewKey: scrollKey,
-                    newPostsPillTop: AppSpacing.sm,
+                    newPostsPillTop: NewPostsPill.top,
                     endLabel: FeedEndMarker.profileEnd,
                     viewerUserId: viewerUserId,
                     headerSlivers: [

@@ -135,7 +135,9 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
       onBack: onBack,
       endInset: search == null ? null : (phone ? 12 : 16),
       // A search's touch target is taller than what it draws.
-      verticalPadding: search == null ? AppSpacing.sm : AppSpacing.xs,
+      verticalPadding: search == null
+          ? AppHeaderTokens.paddingV
+          : AppSpacing.xs,
       // Large text beside several actions: the title gets a little smaller
       // before a word is cut.
       titleContent:

@@ -12,8 +12,7 @@ abstract final class AppPostDetail {
       context.appColors.controlBorder;
 
   /// The phone "Post your reply" bar (the photo viewer's, in the app's
-  /// theme) and the composer's pills: white in light, a raised surface in
-  /// dark.
+  /// theme): white in light, a raised surface in dark.
   static Color replyBarFill(BuildContext context) {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.light
@@ -412,6 +411,9 @@ abstract final class AppHeaderTokens {
   /// The row's least height on a phone and on wider windows.
   static const double rowPhone = 60;
   static const double rowWide = 68;
+
+  /// Over and under a row of 48 dp buttons: they fit the phone's 60.
+  static const double paddingV = 6;
 
   /// Between Back, the title and each action.
   static const double gap = 4;

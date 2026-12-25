@@ -1134,7 +1134,7 @@ class _GroupHeader extends StatelessWidget {
     return AppBackHeader(
       title: group.name,
       onBack: onBack,
-      verticalPadding: thread.encrypted ? 5.5 : AppSpacing.sm,
+      verticalPadding: thread.encrypted ? 5.5 : AppHeaderTokens.paddingV,
       titleContent: ThreadTitle(
         name: group.name,
         picture: GroupPicture(group: group, ownUserId: ownUserId, size: 40),

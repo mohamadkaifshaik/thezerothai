@@ -1,3 +1,6 @@
+import 'package:dzeroth/features/posts/presentation/composer/composer_pill.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
@@ -16,7 +19,6 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
-import 'package:dzeroth/features/posts/presentation/composer/audience_pill.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pbc;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -32,6 +34,8 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/composer_tools.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -199,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final pill = find.byType(AudiencePill);
+  final pill = composerPill(DzIcons.people);
   final pillTap = find.descendant(of: pill, matching: find.byType(InkWell));
 
   Future<void> choose(WidgetTester tester, String name) async {
@@ -403,7 +407,9 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         final ctx = FocusManager.instance.primaryFocus?.context;
-        onPill = ctx?.findAncestorWidgetOfExactType<AudiencePill>() != null;
+        onPill =
+            ctx?.findAncestorWidgetOfExactType<ComposerPill>()?.icon ==
+            DzIcons.people;
       }
       expect(onPill, isTrue, reason: 'the pill is reachable with Tab');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -450,7 +456,7 @@ void main() {
         expect(find.text('My Communities'), findsOneWidget);
         expect(tester.takeException(), isNull);
         // 48dp target.
-        expect(tester.getSize(pill).height, greaterThanOrEqualTo(48));
+        expectMinTarget(tester, pill);
       },
       textScales: kMatrixTextScalesLarge,
       height: 844,

@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -18,7 +20,6 @@ import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/domain/schedule_rules.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/schedule_controls.dart';
 import 'package:dzeroth/features/posts/presentation/scheduled/schedule_dialog.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -31,9 +32,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -270,9 +273,7 @@ void main() {
     testWidgets('shown on a new post as a 48dp tool', (tester) async {
       await open(tester);
       expect(scheduleIcon(), findsOneWidget);
-      final target = tester.getSize(find.byTooltip('Schedule post'));
-      expect(target.height, greaterThanOrEqualTo(48));
-      expect(target.width, greaterThanOrEqualTo(48));
+      expectMinTarget(tester, scheduleIcon());
     });
 
     testWidgets('not offered when quoting', (tester) async {
@@ -304,7 +305,7 @@ void main() {
       await chooseDefaultSchedule(tester);
 
       expect(willSendLine(), findsOneWidget);
-      expect(find.byIcon(Icons.schedule_outlined), findsOneWidget);
+      expect(composerTool(DzIcons.clock), findsOneWidget);
       expect(primaryButton('Schedule'), findsOneWidget);
       expect(primaryButton('Post'), findsNothing);
       // Above the text, below the header.
@@ -370,13 +371,19 @@ void main() {
       await open(tester, features: {...both, 'reply_audience'});
       await chooseDefaultSchedule(tester);
 
-      await tester.tap(find.text('Everyone can reply'));
+      await tester.tap(composerPill(DzIcons.reply));
       await tester.pumpAndSettle();
       expect(find.text('Who can reply?'), findsOneWidget);
-      await tester.tap(find.text('Accounts you follow'));
+      await tester.tap(find.text('People you follow'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Accounts you follow can reply'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: composerPill(DzIcons.reply),
+          matching: find.textContaining('People you follow'),
+        ),
+        findsOneWidget,
+      );
       expect(willSendLine(), findsOneWidget);
     });
 
@@ -508,13 +515,7 @@ void main() {
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       expect(find.text('slow'), findsOneWidget);
       expect(willSendLine(), findsOneWidget);
-      final button = tester.widget<IconButton>(
-        find.descendant(
-          of: find.byType(ScheduleButton),
-          matching: find.byType(IconButton),
-        ),
-      );
-      expect(button.onPressed, isNull);
+      expect(toolIsOn(tester, composerTool(DzIcons.clock)), isFalse);
 
       done.complete(scheduledPost(1));
       await tester.pumpAndSettle();
@@ -556,9 +557,9 @@ void main() {
       await open(tester, features: {...both, 'reply_audience'});
       await type(tester, 'hello');
       await chooseDefaultSchedule(tester);
-      await tester.tap(find.text('Everyone can reply'));
+      await tester.tap(composerPill(DzIcons.reply));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Only accounts you mention'));
+      await tester.tap(find.text('People you mention'));
       await tester.pumpAndSettle();
 
       await tester.tap(primaryButton('Schedule'));
@@ -702,9 +703,9 @@ void main() {
       await open(tester, features: {...both, 'reply_audience'});
       await type(tester, 'hello');
       await chooseDefaultSchedule(tester);
-      await tester.tap(find.text('Everyone can reply'));
+      await tester.tap(composerPill(DzIcons.reply));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Only accounts you mention'));
+      await tester.tap(find.text('People you mention'));
       await tester.pumpAndSettle();
 
       await tester.tap(primaryButton('Schedule'));
@@ -719,7 +720,7 @@ void main() {
       );
       expect(find.text("Scheduling isn't available right now."), findsNothing);
       expect(willSendLine(), findsOneWidget);
-      expect(find.text('Everyone can reply'), findsOneWidget);
+      expect(composerPill(DzIcons.reply), findsOneWidget);
 
       await tester.tap(primaryButton('Schedule'));
       await tester.pumpAndSettle();

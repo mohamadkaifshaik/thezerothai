@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../timeline/presentation/widgets/new_posts_pill.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
@@ -32,11 +33,11 @@ abstract final class HomeTopBar {
   }) {
     final phone = _phone(context);
     if (nested) {
-      return AppSpacing.sm + (tabs && !phone ? _tabHeight(context) : 0);
+      return NewPostsPill.top + (tabs && !phone ? _tabHeight(context) : 0);
     }
     return (phone ? MediaQuery.paddingOf(context).top : 0) +
         AppTopBar.rowHeight(context) +
-        AppSpacing.sm;
+        NewPostsPill.top;
   }
 
   /// The header's slivers; [tabBar] is null with one timeline.

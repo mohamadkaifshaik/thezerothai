@@ -407,7 +407,10 @@ void main() {
         }
         expect(
           tester.getRect(find.byType(AppTabBar)).top,
-          math.max(AppHeaderTokens.rowPhone, (look + 16).ceilToDouble()),
+          math.max(
+            AppHeaderTokens.rowPhone,
+            (look + 2 * AppHeaderTokens.paddingV).ceilToDouble(),
+          ),
         );
 
         // The field's box (its touch target) and its node are 48 dp or more.
@@ -662,27 +665,28 @@ void main() {
       expect(find.textContaining('loaded'), findsNothing);
     });
 
-    testWidgets('side column card on Home: top 4, See all opens the whole list', (
-      tester,
-    ) async {
-      final search = repo(8);
-      final router = await pump(
-        tester,
-        location: '/home',
-        size: const Size(1200, 900),
-        flags: withTrends,
-        search: search,
-      );
-      expect(find.text("Talked about today"), findsOneWidget);
-      expect(find.text('#tag4'), findsOneWidget);
-      expect(find.text('#tag5'), findsNothing);
-      await tester.tap(find.text('See all'));
-      await tester.pumpAndSettle();
-      expect(router.state.uri.path, '/explore/trending');
-      expect(find.byType(ExploreTrendingScreen), findsOneWidget);
-      expect(find.text('Talked about today'), findsOneWidget);
-      expect(find.text('#tag8'), findsOneWidget);
-    });
+    testWidgets(
+      'side column card on Home: top 4, See all opens the whole list',
+      (tester) async {
+        final search = repo(8);
+        final router = await pump(
+          tester,
+          location: '/home',
+          size: const Size(1200, 900),
+          flags: withTrends,
+          search: search,
+        );
+        expect(find.text("Talked about today"), findsOneWidget);
+        expect(find.text('#tag4'), findsOneWidget);
+        expect(find.text('#tag5'), findsNothing);
+        await tester.tap(find.text('See all'));
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/explore/trending');
+        expect(find.byType(ExploreTrendingScreen), findsOneWidget);
+        expect(find.text('Talked about today'), findsOneWidget);
+        expect(find.text('#tag8'), findsOneWidget);
+      },
+    );
 
     testWidgets('card flag off: no card, no call', (tester) async {
       final search = repo(8);
