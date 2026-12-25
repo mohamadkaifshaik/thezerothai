@@ -1,5 +1,10 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/plan_card.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
@@ -12,9 +17,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/fakes/fake_rankings_repository.dart';
+import '../../support/fakes/lists_flags_support.dart';
+import '../../support/fixtures/beacons_fixtures.dart';
 import '../../support/rigs/theme_harness.dart';
 
 class _MockIdentity extends Mock implements IdentityRepository {}
+
+class _Plans extends Mock implements BeaconsRepository {}
 
 void main() {
   late FakeRankingsRepository repo;
@@ -97,6 +106,48 @@ void main() {
     expect(find.textContaining('responses'), findsNothing);
     expect(find.byType(PlaceHistory), findsNothing);
     expect(find.text('Sunrise walk'), findsOneWidget);
+  });
+
+  testWidgets('the plan to join is the card of every list, once read', (
+    tester,
+  ) async {
+    final plans = _Plans();
+    when(() => plans.getBeacon('7')).thenAnswer(
+      (_) async => beaconView(
+        id: '7',
+        title: 'Sunrise walk',
+        startAt: DateTime.now().add(const Duration(days: 2)),
+      ),
+    );
+    await board.load();
+    await tester.pumpWidget(
+      BlocProvider<OnboardingBloc>.value(
+        value: listsFlags(const {kFeatureBeacons}),
+        child: RepositoryProvider<BeaconsRepository>.value(
+          value: plans,
+          child: MaterialApp(
+            theme: buildAppTheme(brightness: Brightness.light),
+            home: MultiRepositoryProvider(
+              providers: [
+                RepositoryProvider<RankingsRepository>.value(value: repo),
+                RepositoryProvider<IdentityRepository>.value(value: people),
+              ],
+              child: BlocProvider<RankingsCubit>.value(
+                value: board,
+                child: const CreatorRankScreen(
+                  handle: 'a',
+                  window: RankingWindow.week,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byType(PlanCard), 200);
+    expect(find.text('3 spots left'), findsOneWidget);
+    expect(find.text('Ask to join'), findsOneWidget);
   });
 
   testWidgets('a link finds the person by their handle', (tester) async {

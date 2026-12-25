@@ -27,7 +27,7 @@ class AccountDeletedScreen extends StatelessWidget {
       title: 'Your account is being deleted',
       message:
           "You've been signed out. It can take a little while to finish, and "
-          "you don't need to do anything.",
+          "you don't need to do anything. Backups expire within 14 days.",
       actions: [
         AppPillButton(
           label: 'Back to the start',

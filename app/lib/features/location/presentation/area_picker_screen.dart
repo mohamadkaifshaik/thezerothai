@@ -21,7 +21,7 @@ import '../domain/area_search.dart';
 import '../domain/location_copy.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
-import 'widgets/area_picture.dart';
+import 'widgets/area_map.dart';
 import 'widgets/area_row.dart';
 
 /// `/area-picker` (a modal on the root navigator): full screen on a phone, a
@@ -146,7 +146,7 @@ class _Picker extends StatelessWidget {
                               ),
                               child: SizedBox(
                                 width: math.min(324, box.maxWidth * .42),
-                                child: AreaPicture(
+                                child: AreaMap(
                                   name: chosen.name,
                                   height: double.infinity,
                                 ),

@@ -297,7 +297,27 @@ class _Preview extends StatelessWidget {
                   Text(bio, style: AppTextStyles.dzBody(theme)),
                 ],
                 const SizedBox(height: 14),
-                Text('0 plans, 0 followers', style: muted),
+                Wrap(
+                  spacing: AppSpacing.md,
+                  children: [
+                    for (final what in const ['plans', 'followers'])
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '0',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            TextSpan(text: ' $what'),
+                          ],
+                        ),
+                        style: muted,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

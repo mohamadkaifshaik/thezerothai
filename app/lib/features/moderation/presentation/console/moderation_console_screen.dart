@@ -116,6 +116,8 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
             final header = AppBackHeader(
               title: kModerationConsoleTitle,
               onBack: _back,
+              showBack:
+                  MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
             );
             if (role == null) {
               return Column(

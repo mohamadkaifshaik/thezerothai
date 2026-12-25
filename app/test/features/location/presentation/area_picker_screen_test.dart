@@ -8,7 +8,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/location/presentation/area_picker_screen.dart';
-import 'package:dzeroth/features/location/presentation/widgets/area_picture.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,10 +126,7 @@ void main() {
       expect(answer.popped, isFalse);
       expect(findDz(DzIcons.check), findsOneWidget);
       // The drawing confirms the choice where there is room for it.
-      expect(
-        find.byType(AreaPicture),
-        width < 600 ? findsNothing : findsOneWidget,
-      );
+      expect(find.byType(AreaMap), width < 600 ? findsNothing : findsOneWidget);
 
       await tester.tap(_button('Use Beta Layout'));
       await tester.pumpAndSettle();

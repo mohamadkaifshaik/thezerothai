@@ -2,7 +2,7 @@ import 'package:dzeroth/features/beacons/domain/plan_day.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
-import 'package:dzeroth/features/location/presentation/widgets/area_picture.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
@@ -155,9 +155,12 @@ void main() {
         beaconView(startAt: soon),
       ], count: pb.NearbyCount(plans: 12));
       await rig.pump(tester);
-      expect(find.byType(AreaPicture), findsOneWidget);
+      expect(find.byType(AreaMap), findsOneWidget);
       expect(find.text('12 plans in and around Alpha Nagar'), findsOneWidget);
-      expect(find.bySemanticsLabel('Drawing of Alpha Nagar'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Drawing of a map around Alpha Nagar'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('no number under five, and nothing at all with none', (
@@ -183,9 +186,9 @@ void main() {
     ) async {
       final public = PlansTabletRig();
       await public.pump(tester);
-      expect(find.byType(AreaPicture), findsNothing);
+      expect(find.byType(AreaMap), findsNothing);
       await public.resize(tester, 360);
-      expect(find.byType(AreaPicture), findsNothing);
+      expect(find.byType(AreaMap), findsNothing);
     });
   });
 

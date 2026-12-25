@@ -1,15 +1,19 @@
 import 'package:dzeroth/core/share/share_links.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
 import 'package:dzeroth/features/rankings/presentation/screens/creator_rank_screen.dart';
 import 'package:dzeroth/features/rankings/presentation/screens/rankings_screen.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/fakes/fake_rankings_repository.dart';
+import '../support/fixtures/beacons_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/rigs/context_pane_rig.dart';
@@ -17,6 +21,8 @@ import '../support/rigs/context_pane_rig.dart';
 // How the boards and one person's place look.
 
 class _MockIdentity extends Mock implements IdentityRepository {}
+
+class _Plans extends Mock implements BeaconsRepository {}
 
 final _people = [
   rankEntry(1, 'ananya', prev: 1, points: 1460, name: 'Ananya Rao'),
@@ -98,6 +104,17 @@ void main() {
       ..updatedAt = DateTime(2024, 3, 5, 9);
     final cubit = RankingsCubit(repository: repo);
     addTearDown(cubit.close);
+    final plans = _Plans();
+    when(() => plans.getBeacon('7')).thenAnswer(
+      (_) async => beaconView(
+        id: '7',
+        title: 'Sunrise walk around the lake',
+        venue: 'Ulsoor Lake, east gate',
+        activity: BeaconActivity.BEACON_ACTIVITY_WALK,
+        startAt: DateTime(2099, 6, 7, 6, 15),
+        accepted: 2,
+      ),
+    );
     await cubit.browseRegion('in.blr', label: 'Bengaluru');
     await ContextPaneRig().pump(
       tester,
@@ -107,6 +124,7 @@ void main() {
       brightness: look.brightness,
       textScale: look.textScale,
       textDirection: look.direction,
+      flags: const {...kContextPaneFlags, kFeatureBeacons},
       page: (path) => switch (path.split('/')) {
         ['', 'rankings', 'creator', final handle, final window] =>
           CreatorRankScreen(handle: handle, window: rankingWindowOf(window)),
@@ -117,6 +135,7 @@ void main() {
         child: MultiRepositoryProvider(
           providers: [
             RepositoryProvider<RankingsRepository>.value(value: repo),
+            RepositoryProvider<BeaconsRepository>.value(value: plans),
             RepositoryProvider<IdentityRepository>.value(
               value: _MockIdentity(),
             ),

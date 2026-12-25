@@ -24,7 +24,7 @@ import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../location/data/location_repository.dart';
-import '../../location/presentation/widgets/area_picture.dart';
+import '../../location/presentation/widgets/area_map.dart';
 import '../data/beacons_repository.dart';
 import '../domain/beacon_labels.dart';
 import '../domain/beacons_feature_flag.dart';
@@ -369,7 +369,7 @@ class _PlansRouteState extends State<_PlansRoute> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (near != null) ...[
-          AreaPicture(name: near),
+          AreaMap(name: near),
           const SizedBox(height: AppSpacing.sm),
           if (count != null && (count.few || count.plans > 0))
             Text(

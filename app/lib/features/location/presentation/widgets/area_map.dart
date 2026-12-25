@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -5,7 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 /// A drawn map around the area the viewer chose. The same drawing for every
 /// area: the app has no map of them and never the viewer's own place.
 class AreaMap extends StatelessWidget {
-  const AreaMap({super.key, required this.name, required this.height});
+  const AreaMap({super.key, required this.name, this.height = 200});
 
   final String name;
   final double height;
@@ -94,12 +96,17 @@ class _MapPainter extends CustomPainter {
   /// What the drawing is drawn in; it covers the box around its centre.
   static const Size _sheet = Size(520, 240);
 
+  /// The area, with a little air on both sides.
+  static const double _areaWidth = 206;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = colors.ground);
-    final scale = (size.width / _sheet.width) > (size.height / _sheet.height)
-        ? size.width / _sheet.width
-        : size.height / _sheet.height;
+    // The sheet covers the box, but the area always fits across it.
+    final scale = math.min(
+      math.max(size.width / _sheet.width, size.height / _sheet.height),
+      size.width / _areaWidth,
+    );
     canvas
       ..save()
       ..translate(
