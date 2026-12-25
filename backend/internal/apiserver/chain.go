@@ -38,6 +38,7 @@ type chainDeps struct {
 	media                degraded.ProcedureSet
 	accountStatus        authn.AccountStatusProvider
 	restricted           []string
+	suspended            []string
 	// recheckMissing names the procedures that look again, without the short negative cache, before answering
 	// PROFILE_REQUIRED (authn.RecheckWhenMissing; GetMe, onboarding audit P1-1).
 	recheckMissing []string
@@ -89,6 +90,7 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 		authn.SessionAuditInterceptor(d.log),
 		degraded.Interceptor(d.degradedMode, d.media),
 		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...),
+			authn.AllowSuspended(d.suspended...),
 			authn.RecheckWhenMissing(d.recheckMissing...)),
 		d.restrictions,
 		mw.ErrorMapping(d.log),

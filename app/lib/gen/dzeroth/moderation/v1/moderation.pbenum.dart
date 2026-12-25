@@ -329,7 +329,8 @@ class EnforcementKind extends $pb.ProtobufEnum {
       EnforcementKind._(
           4, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY');
 
-  /// Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  /// Every RPC but GetMyEnforcements, SubmitAppeal, DeleteAccount and the export of the own data (RequestAccountExport,
+  /// GetAccountExport) is ACCOUNT_RESTRICTED until expires_at.
   static const EnforcementKind ENFORCEMENT_KIND_SUSPEND_TEMPORARY =
       EnforcementKind._(
           5, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_SUSPEND_TEMPORARY');
