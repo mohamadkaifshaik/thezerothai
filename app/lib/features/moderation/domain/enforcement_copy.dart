@@ -101,8 +101,8 @@ String enforcementEffect(EnforcementKind kind) => switch (kind) {
   EnforcementKind.ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY =>
     "You don't appear on any leaderboard.",
   EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY =>
-    "You can't use your account, except to read this page, appeal, or "
-        'delete your account.',
+    "You can't use your account, except to read this page, appeal, download "
+        'your data or delete your account.',
   EnforcementKind.ENFORCEMENT_KIND_BAN =>
     'Your account and its posts are hidden until the decision is lifted.',
   _ => '',

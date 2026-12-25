@@ -223,17 +223,12 @@ func TestAccountLifecycle_DegradedAndFlagOff(t *testing.T) {
 
 // TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount walks every RPC of every service the chain mounts: a
 // SUSPENDED or DELETING caller is rejected with ACCOUNT_RESTRICTED everywhere except DeleteAccount, their own
-// enforcements and an appeal of them (enforcementReachable), and the pre-profile procedures, which the account-status
-// interceptor skips by design. It guards Build's wiring of RestrictedAllowedProcedures against another exemption
-// sneaking in.
+// enforcements and an appeal of them (enforcementReachable), the export of their own data while SUSPENDED
+// (SuspendedAllowedProcedures), and the pre-profile procedures, which the account-status interceptor skips by design.
+// It guards Build's wiring of the two sets against another exemption sneaking in.
 func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) {
 	ctx := context.Background()
 	e := newLifecycleEnv(t)
-	reachable := map[string]struct{}{}
-	for _, p := range enforcementReachable() {
-		reachable[p] = struct{}{}
-	}
-
 	var procedures []string
 	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
 		if !strings.HasPrefix(string(fd.Package()), "dzeroth.") || strings.HasPrefix(string(fd.Package()), "dzeroth.common") {
@@ -257,6 +252,11 @@ func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) 
 
 	for _, status := range []string{"SUSPENDED", "DELETING"} {
 		t.Run(status, func(t *testing.T) {
+			allowed := enforcementReachable()
+			if status == "SUSPENDED" {
+				allowed = append(allowed, SuspendedAllowedProcedures()...)
+			}
+			reachable := procedureSet(allowed)
 			u := e.newUser(t)
 			upd := []firestore.Update{{Path: "status", Value: status}}
 			if status == "DELETING" {
@@ -280,7 +280,7 @@ func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) 
 				code, body := fresh.rawRPC(t, u.token, p, map[string]any{})
 				if _, ok := reachable[p]; ok {
 					if code == http.StatusForbidden && strings.Contains(string(body), "account is restricted") {
-						t.Errorf("%s as %s: refused as restricted, want it reachable (enforcementReachable)", p, status)
+						t.Errorf("%s as %s: refused as restricted, want it reachable", p, status)
 					}
 					continue
 				}
@@ -303,6 +303,16 @@ func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) 
 				t.Fatalf("only %d RPCs were reachable; the walk is not covering the chain (procedures: %v)", mounted, procedures)
 			}
 			t.Logf("%s: %d of %d mounted RPCs rejected the restricted caller", status, restricted, mounted)
+
+			// The export of the own data is accepted for a SUSPENDED account and refused for a DELETING one.
+			exp, err := fresh.identity.RequestAccountExport(ctx, authed(u.token, &identityv1.RequestAccountExportRequest{IdempotencyKey: "restricted-export-key-" + status}))
+			if status == "SUSPENDED" {
+				if err != nil || exp.Msg.GetExportId() == "" {
+					t.Errorf("RequestAccountExport as %s: %v", status, err)
+				}
+			} else if connect.CodeOf(err) != connect.CodePermissionDenied {
+				t.Errorf("RequestAccountExport as %s: %v, want permission denied", status, err)
+			}
 
 			// DeleteAccount is the one that goes through; it makes the caller DELETING (or replays).
 			if _, err := fresh.identity.DeleteAccount(ctx, authed(u.token, &identityv1.DeleteAccountRequest{IdempotencyKey: "restricted-walk-key-" + status})); err != nil {

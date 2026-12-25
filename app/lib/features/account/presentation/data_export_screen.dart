@@ -29,8 +29,13 @@ import 'widgets/password_prompt_dialog.dart';
 /// account-lifecycle flag on; see `AppRouter`). Request, bounded polling,
 /// then open the signed link with `url_launcher` (never logged). A pending
 /// export survives leaving the screen (saved id, see `AppDatabase`).
+/// `AccountRestrictedView` opens it too, whatever the flags.
 class DataExportScreen extends StatefulWidget {
-  const DataExportScreen({super.key});
+  const DataExportScreen({super.key, this.suspended = false});
+
+  /// Opened over the restricted-account view. The app reads no flags for a
+  /// suspended account, so it asks for a ZIP and takes what the server makes.
+  final bool suspended;
 
   @override
   State<DataExportScreen> createState() => _DataExportScreenState();
@@ -86,7 +91,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
     }
   }
 
-  /// The server makes ZIP files for this caller (else JSON).
+  /// Whether to ask for a ZIP file (else JSON).
   bool _zip = false;
 
   void _request() => _export.request(
@@ -96,7 +101,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _zip = isExportZipEnabled(context);
+    _zip = widget.suspended || isExportZipEnabled(context);
     return BlocBuilder<DataExportCubit, DataExportState>(
       bloc: _export,
       builder: (context, state) {
@@ -227,8 +232,9 @@ class _DataExportScreenState extends State<DataExportScreen> {
     final (title, line) = switch (state.phase) {
       DataExportPhase.idle => (
         'A copy of your data',
-        'One ${_zip ? 'ZIP' : 'JSON'} file, available '
-            'for 7 days',
+        widget.suspended
+            ? 'One file, available for 7 days'
+            : 'One ${_zip ? 'ZIP' : 'JSON'} file, available for 7 days',
       ),
       DataExportPhase.requesting => ('Requesting your export', ''),
       DataExportPhase.waiting => (

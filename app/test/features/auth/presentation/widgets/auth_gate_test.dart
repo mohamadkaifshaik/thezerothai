@@ -1,7 +1,13 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:drift/native.dart';
+import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/storage/app_database.dart';
+import 'package:dzeroth/features/account/data/account_repository.dart';
+import 'package:dzeroth/features/account/presentation/data_export_screen.dart';
 import 'package:dzeroth/features/account/presentation/widgets/account_restricted_view.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
@@ -27,6 +33,8 @@ class _MockAuthRepository extends Mock implements AuthRepository {}
 
 class _MockModeration extends Mock implements ModerationRepository {}
 
+class _MockAccounts extends Mock implements AccountRepository {}
+
 void main() {
   late MockAuthBloc authBloc;
   late MockOnboardingBloc onboardingBloc;
@@ -46,15 +54,13 @@ void main() {
   });
 
   Widget wrap({bool withOnboarding = true}) {
-    return MaterialApp(
-      home: MultiBlocProvider(
-        providers: [
-          BlocProvider<AuthBloc>.value(value: authBloc),
-          if (withOnboarding)
-            BlocProvider<OnboardingBloc>.value(value: onboardingBloc),
-        ],
-        child: const AuthGate(child: Text('protected child')),
-      ),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthBloc>.value(value: authBloc),
+        if (withOnboarding)
+          BlocProvider<OnboardingBloc>.value(value: onboardingBloc),
+      ],
+      child: const MaterialApp(home: AuthGate(child: Text('protected child'))),
     );
   }
 
@@ -169,10 +175,26 @@ void main() {
   group('what the page can say', () {
     late _MockAuthRepository repository;
     late _MockModeration moderation;
+    late AppDatabase database;
 
     setUp(() {
       repository = _MockAuthRepository();
       moderation = _MockModeration();
+      database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      whenListen(
+        authBloc,
+        const Stream<AuthState>.empty(),
+        initialState: const AuthState(
+          status: AuthStatus.authenticated,
+          user: AppUser(
+            uid: 'uid-1',
+            email: 'a@example.com',
+            emailVerified: true,
+            isPasswordProvider: true,
+          ),
+        ),
+      );
     });
 
     Future<void> open(WidgetTester tester, OnboardingState state) async {
@@ -186,6 +208,9 @@ void main() {
           providers: [
             RepositoryProvider<AuthRepository>.value(value: repository),
             RepositoryProvider<ModerationRepository>.value(value: moderation),
+            RepositoryProvider<AccountRepository>.value(value: _MockAccounts()),
+            RepositoryProvider<AppDatabase>.value(value: database),
+            RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
           ],
           child: wrap(),
         ),
@@ -240,12 +265,26 @@ void main() {
       expect(find.textContaining('Rule: Harassment.'), findsOneWidget);
       expect(find.text('Posting restricted'), findsNothing);
       expect(find.text(kAccountDeletionInProgressNote), findsNothing);
+      // A suspended person can still take a copy of their data.
+      await tester.ensureVisible(find.text('Download my data'));
+      await tester.tap(find.text('Download my data'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DataExportScreen>(find.byType(DataExportScreen))
+            .suspended,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Account suspended'), findsOneWidget);
     });
 
     testWidgets('without such a decision it may be a deletion', (tester) async {
       when(moderation.myEnforcements).thenAnswer((_) async => []);
       await open(tester, restricted);
       expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
+      expect(find.text('Download my data'), findsNothing);
     });
 
     testWidgets('decisions that could not load leave the way to them', (

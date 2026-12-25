@@ -120,7 +120,7 @@ same transaction as every decision that changes them.
 | `RESTRICT_POSTING` | posts, replies, reposts, articles, plans, lists, communities, story nodes, profile edits and uploads refused | 1, 3, 7, 30 days |
 | `RESTRICT_MESSAGING` | new direct and group messages refused (MLS control messages pass) | 1, 3, 7, 30 days |
 | `LEADERBOARD_DISQUALIFY` | left out of every leaderboard rollup | 1, 3, 7, 30, 90 days |
-| `SUSPEND_TEMPORARY` | every RPC refused but `GetMyEnforcements`, `SubmitAppeal` and `DeleteAccount` | 1, 3, 7, 30 days |
+| `SUSPEND_TEMPORARY` | every RPC refused but `GetMyEnforcements`, `SubmitAppeal`, `DeleteAccount` and the export of the account's own data (`RequestAccountExport`, `GetAccountExport`) | 1, 3, 7, 30 days |
 | `BAN` | `opsctl suspend-user` (account SUSPENDED, posts hidden); recorded so the account sees it and can appeal | until `opsctl unsuspend-user` |
 
 The API checks the summary on every call right after account status (`restrictions_interceptor.go`), cached per
@@ -130,6 +130,10 @@ A failed read fails the call (fail closed).
 Design decision (security review): a SUSPENDED or temporarily suspended account may still call `GetMyEnforcements`
 and `SubmitAppeal` besides `DeleteAccount`, so it can see why and appeal. Both read or write only the caller's own
 enforcement records, are bounded and idempotent.
+
+Design decision (the owner, 2026-12-25): a SUSPENDED or temporarily suspended account may also download a copy of its
+own data (`RequestAccountExport`, `GetAccountExport`), with the same rules as any account: a recent sign-in, one export at
+a time, the daily cap. An account being deleted may not, because its data is being erased.
 
 Two texts, never mixed: `note` is the moderators' own (audit log and staff view), `message_to_author` is optional and is
 what the account reads with the decision (`Enforcement.message`). Neither is ever filled from the other, and the message

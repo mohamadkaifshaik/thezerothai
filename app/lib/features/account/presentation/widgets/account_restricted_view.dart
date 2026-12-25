@@ -17,6 +17,7 @@ import '../../../moderation/domain/community_rules.dart';
 import '../../../moderation/domain/enforcement_copy.dart';
 import '../../../moderation/presentation/account_status_screen.dart';
 import '../../../moderation/presentation/bloc/account_status_cubit.dart';
+import '../data_export_screen.dart';
 
 /// Shown under the restriction: someone who just deleted their account and
 /// signed in again sees this view until the erasure finishes.
@@ -25,9 +26,10 @@ const kAccountDeletionInProgressNote =
     "That can take a little while, and there's nothing more you need to do.";
 
 /// Full-screen state for the signed-in account being suspended (or pending
-/// deletion): every RPC but DeleteAccount and the caller's own moderation
-/// decisions (GetMyEnforcements, SubmitAppeal) answers ACCOUNT_RESTRICTED, so
-/// the app has nothing else to show.
+/// deletion): every RPC but DeleteAccount, the caller's own moderation
+/// decisions (GetMyEnforcements, SubmitAppeal) and, while suspended, the export
+/// of their data answers ACCOUNT_RESTRICTED, so the app has nothing else to
+/// show.
 ///
 /// It names the decision in force, read once, and leads to it and its appeal
 /// (Account status, opened over this view: its route would show this view
@@ -68,6 +70,14 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
     if (mounted) unawaited(_status?.load());
   }
 
+  void _openExport() => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const DataExportScreen(suspended: true),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
@@ -94,6 +104,14 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
           size: AppButtonSize.large,
           onPressed: () => unawaited(_openDecision()),
         ),
+        // Not while the account may be being deleted: its data is going.
+        if (decision != null)
+          AppPillButton(
+            label: 'Download my data',
+            variant: AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            onPressed: _openExport,
+          ),
         AppPillButton(
           label: 'Sign out',
           variant: AppButtonVariant.text,

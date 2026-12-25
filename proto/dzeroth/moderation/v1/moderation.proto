@@ -473,7 +473,8 @@ enum EnforcementKind {
   ENFORCEMENT_KIND_RESTRICT_MESSAGING = 3;
   // Left out of every leaderboard rollup until expires_at.
   ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY = 4;
-  // Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  // Every RPC but GetMyEnforcements, SubmitAppeal, DeleteAccount and the export of the own data (RequestAccountExport,
+  // GetAccountExport) is ACCOUNT_RESTRICTED until expires_at.
   ENFORCEMENT_KIND_SUSPEND_TEMPORARY = 5;
   // The account is suspended with `opsctl suspend-user` (its posts hidden) until an operator lifts it. No expires_at.
   ENFORCEMENT_KIND_BAN = 6;

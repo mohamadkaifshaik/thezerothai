@@ -136,6 +136,7 @@ void main() {
     bool use24Hour = false,
     bool dark = false,
     Set<String> flags = const {},
+    bool suspended = false,
   }) async {
     whenListen(
       onboarding,
@@ -158,7 +159,7 @@ void main() {
             ),
             child: child!,
           ),
-          home: const DataExportScreen(),
+          home: DataExportScreen(suspended: suspended),
         ),
       ),
     );
@@ -721,6 +722,21 @@ void main() {
     await tester.tap(action('Download ZIP'));
     await tester.pump();
     expect(launcher.launched, [_downloadUrl]);
+  });
+
+  testWidgets('a suspended person has no flags: the server picks the format', (
+    tester,
+  ) async {
+    await pump(tester, suspended: true);
+    expect(find.textContaining('One file, available'), findsOneWidget);
+    await tapRequest(tester);
+    verify(
+      () => accounts.requestExport(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        zip: true,
+      ),
+    ).called(1);
+    await tester.pumpWidget(const SizedBox());
   });
 
   group('export_zip flag', () {

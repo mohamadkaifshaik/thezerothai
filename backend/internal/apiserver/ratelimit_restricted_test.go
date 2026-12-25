@@ -24,3 +24,16 @@ func TestRestrictedAllowedProcedures_IsExactlyTheEnforcementSet(t *testing.T) {
 		t.Fatalf("RestrictedAllowedProcedures() = %v, want exactly %v", got, want)
 	}
 }
+
+// TestSuspendedAllowedProcedures_IsExactlyTheExport: a suspended account, for good or for a time, may also take a copy
+// of its own data (the owner's decision, docs/runbooks/moderation-staff-and-audit.md "Enforcement"). An account being
+// deleted may not: its data is being erased.
+func TestSuspendedAllowedProcedures_IsExactlyTheExport(t *testing.T) {
+	want := []string{
+		identityv1connect.IdentityServiceRequestAccountExportProcedure,
+		identityv1connect.IdentityServiceGetAccountExportProcedure,
+	}
+	if got := SuspendedAllowedProcedures(); !slices.Equal(got, want) {
+		t.Fatalf("SuspendedAllowedProcedures() = %v, want exactly %v", got, want)
+	}
+}

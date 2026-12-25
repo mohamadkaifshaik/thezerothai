@@ -207,7 +207,9 @@ class _Standing extends StatelessWidget {
         icon: DzIcons.warning,
         tone: AppNoteTone.warning,
         title: enforcementHeadline(closed),
-        message: 'You can read this page, appeal, or delete your account.',
+        message:
+            'You can read this page, appeal, download your data or delete '
+            'your account.',
       );
     }
     return AppStatusCard(
