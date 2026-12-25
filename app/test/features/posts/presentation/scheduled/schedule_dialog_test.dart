@@ -81,7 +81,7 @@ void main() {
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Schedule'), findsOneWidget);
-    expect(find.text('Close'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
     expect(find.text('Confirm'), findsOneWidget);
     expect(find.text(willSendOnText(defaultTime)), findsOneWidget);
     expect(find.textContaining('Time zone: '), findsOneWidget);
@@ -160,7 +160,7 @@ void main() {
 
   testWidgets('Close leaves with no answer', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(closed, isTrue);
     expect(result, isNull);

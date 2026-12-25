@@ -6,6 +6,8 @@ import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/geometry.dart';
+
 const _instagram = identity.SocialPlatform.SOCIAL_PLATFORM_INSTAGRAM;
 
 void main() {
@@ -159,17 +161,7 @@ void main() {
     await addKind(tester, 'LinkedIn');
     expect(tester.takeException(), isNull);
     for (final kind in ['Website', 'LinkedIn']) {
-      expect(
-        tester
-            .getSize(
-              find.ancestor(
-                of: find.byTooltip('Remove $kind'),
-                matching: find.byType(IconButton),
-              ),
-            )
-            .shortestSide,
-        greaterThanOrEqualTo(48),
-      );
+      expectMinTarget(tester, find.byTooltip('Remove $kind'));
     }
   });
 }

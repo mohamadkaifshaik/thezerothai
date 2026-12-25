@@ -670,8 +670,7 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
             title: 'Articles',
             onBack: () => unawaited(_back()),
             showBack: widget.articleId != null || phone || !_framed(context),
-            backIcon: _updating ? Icons.close : null,
-            backTooltip: _updating ? 'Close' : 'Back',
+            close: _updating,
             titleContent: _headerTitle(phone: phone, read: read),
             actions: _blockedDraft != null
                 ? const []

@@ -109,25 +109,87 @@ class AppTintBadge extends StatelessWidget {
   }
 }
 
+/// How many wait ("3", "99+"): white on rose. What it stands beside speaks it.
+class AppCount extends StatelessWidget {
+  const AppCount(this.count, {super.key});
+
+  final String count;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: const ShapeDecoration(
+        color: AppPalette.rose,
+        shape: StadiumBorder(),
+      ),
+      child: Text(
+        count,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppPalette.white,
+          fontWeight: FontWeight.w700,
+          height: 1,
+        ),
+      ),
+    ),
+  );
+}
+
+/// [child], a navigation icon, with a small rose dot on its corner when
+/// [shown]. The item speaks what is new.
+class AppNewsDot extends StatelessWidget {
+  const AppNewsDot({
+    super.key,
+    required this.shown,
+    required this.ringColor,
+    required this.child,
+  });
+
+  final bool shown;
+
+  /// The colour behind the icon.
+  final Color ringColor;
+  final Widget child;
+
+  static const double _size = 9;
+  static const double _ring = 2;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      if (shown)
+        Positioned(
+          top: -2 - _ring,
+          right: -3 - _ring,
+          child: Container(
+            width: _size + 2 * _ring,
+            height: _size + 2 * _ring,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppPalette.newsDot,
+              border: Border.all(color: ringColor, width: _ring),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 /// The unread dot (dz.css `.dot`): 8 dp teal with a 2 dp ring in the page
 /// colour so it separates from the glyph it sits on. [semanticsLabel] is
 /// required ("Unread"); the dot is never the only carrier of the state, the
 /// row text or a count also says it.
 class AppUnreadDot extends StatelessWidget {
-  const AppUnreadDot({
-    super.key,
-    required this.semanticsLabel,
-    this.ringColor,
-    this.color,
-  });
+  const AppUnreadDot({super.key, required this.semanticsLabel, this.ringColor});
 
   final String semanticsLabel;
 
   /// The colour behind the dot; the theme surface when null.
   final Color? ringColor;
-
-  /// The dot; the theme's teal when null.
-  final Color? color;
 
   /// Diameter of the teal core (dp).
   static const double size = 8;
@@ -142,7 +204,7 @@ class AppUnreadDot extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color ?? context.appColors.accentText,
+        color: context.appColors.accentText,
         shape: BoxShape.circle,
       ),
     );

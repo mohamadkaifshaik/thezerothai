@@ -167,6 +167,7 @@ class ShellGeometry extends InheritedWidget {
   /// peer's column beside its list from here; below it the list wins.
   static const double desktopFourColumnsMin =
       AppSize.railExtended +
+      AppSize.railExtendedGap +
       AppSize.sideColumn +
       AppSize.contentMax +
       AppSpacing.lg +
@@ -179,11 +180,13 @@ class ShellGeometry extends InheritedWidget {
     required bool side,
     bool sideBesideMaster = false,
     bool wide = false,
-    double railWidth = AppSize.railExtended,
     TextDirection textDirection = TextDirection.ltr,
   }) {
     final inner = math.max(0.0, window.width - padding.left - padding.right);
-    final before = railWidth + (master ? AppSize.sideColumn : 0.0);
+    final before =
+        AppSize.railExtended +
+        AppSize.railExtendedGap +
+        (master ? AppSize.sideColumn : 0.0);
     final after = side && (!master || sideBesideMaster)
         ? AppSpacing.lg + AppSize.sideColumn
         : 0.0;

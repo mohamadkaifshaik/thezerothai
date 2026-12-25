@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../feedback/app_spinner.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 
 /// How an [AppPillButton] is filled (dz.css `.btn.*`).
 enum AppButtonVariant {
@@ -68,6 +70,7 @@ class AppPillButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.dzIcon,
     this.busy = false,
     this.compact = false,
     this.busySemanticsLabel,
@@ -87,6 +90,9 @@ class AppPillButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// A Dz glyph in the place of [icon].
+  final DzIconData? dzIcon;
   final bool busy;
   final bool compact;
 
@@ -221,8 +227,11 @@ class AppPillButton extends StatelessWidget {
                         if (busy) ...[
                           AppSpinner(color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
-                        ] else if (icon != null) ...[
-                          Icon(icon, size: size.icon, color: labelColor),
+                        ] else if (icon != null || dzIcon != null) ...[
+                          if (dzIcon case final dzIcon?)
+                            DzIcon(dzIcon, size: size.icon, color: labelColor)
+                          else
+                            Icon(icon, size: size.icon, color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
                         ],
                         Flexible(

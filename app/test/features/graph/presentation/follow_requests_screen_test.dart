@@ -412,7 +412,7 @@ void main() {
       expect(find.text('@user1'), findsOneWidget);
       expect(find.text('Profile context'), findsOneWidget);
       expect(find.text('@user2'), findsOneWidget);
-      expect(tester.getTopLeft(find.byType(ListView)).dy, 65);
+      expect(tester.getTopLeft(find.byType(ListView)).dy, 62);
       final avatar = tester.getRect(find.byType(AppAvatar).first);
       expect(avatar.left, 16);
       expect(avatar.size, const Size.square(44));

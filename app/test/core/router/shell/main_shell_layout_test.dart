@@ -1,4 +1,11 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart'
+    show AppAvatarButton;
+import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/widgets/shell/home_retap_signal.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
@@ -8,7 +15,6 @@ import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -41,7 +47,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/helpers/contrast.dart';
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_search_repository.dart';
 import '../../../support/helpers/geometry.dart';
@@ -67,6 +72,34 @@ class _MockGraph extends Mock implements GraphRepository {}
 
 /// The shell's layout rules: which navigation, compose control and
 /// drawer each width gets, and where each destination leads.
+/// A tablet's rail with everything on.
+const _tabletRail = [
+  'Home',
+  'Explore',
+  'Plans',
+  'Messages',
+  'Notifications',
+  'Rankings',
+  'More',
+];
+
+final _shownDot = find.byWidgetPredicate((w) => w is AppNewsDot && w.shown);
+
+/// A page of the rail: on a desktop its own row, on a tablet under More.
+Future<void> openOnRail(
+  WidgetTester tester,
+  DzIconData icon,
+  String label,
+) async {
+  if (tester.widget<AppNavRail>(find.byType(AppNavRail)).extended) {
+    await tester.tap(findNav(icon, selected: false));
+    return;
+  }
+  await tester.tap(findDz(DzIcons.more));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(AppMenuItemRow, label));
+}
+
 void main() {
   late _MockOnboardingBloc onboarding;
   late _MockAuthBloc auth;
@@ -125,7 +158,17 @@ void main() {
       location: path,
       uri: uri,
       child: Scaffold(
-        appBar: const AppTopBar(title: 'Page'),
+        appBar: AppPageBar(
+          title: 'Page',
+          showBack: false,
+          actions: [
+            Builder(
+              builder: (context) => AppShellScope.maybeOf(context) == null
+                  ? const SizedBox.shrink()
+                  : const AppAvatarButton(),
+            ),
+          ],
+        ),
         body: body ?? Center(child: Text(text)),
       ),
     );
@@ -292,7 +335,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: find.text('Home'),
+          matching: findDz(DzIcons.home),
         ),
       );
       await tester.pumpAndSettle();
@@ -331,60 +374,60 @@ void main() {
       await pump(tester);
 
       expect(find.byType(AppFloatingBottomBar), findsOneWidget);
-      expect(byNavIcon(Icons.home), findsOneWidget);
-      expect(byNavIcon(Icons.track_changes), findsOneWidget);
-      expect(byNavIcon(Icons.notifications_none), findsOneWidget);
-      expect(byNavIcon(Icons.emoji_events_outlined), findsNothing);
+      expect(findNav(DzIcons.home, selected: true), findsOneWidget);
+      expect(findNav(DzIcons.plans, selected: false), findsOneWidget);
+      expect(findNav(DzIcons.bell, selected: false), findsOneWidget);
+      expect(findNav(DzIcons.trophy, selected: false), findsNothing);
       // The only person glyph left is the avatar fallback in the top bar.
       expect(
         find.descendant(
           of: find.byType(AppFloatingBottomBar),
-          matching: byNavIcon(Icons.person_outline),
+          matching: findNav(DzIcons.person, selected: false),
         ),
         findsNothing,
       );
-      expect(byNavIcon(Icons.settings_outlined), findsNothing);
-      expect(byNavIcon(Icons.settings), findsNothing);
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      expect(find.byIcon(Icons.settings), findsNothing);
     });
 
     testWidgets('Notifications is absent with its flag off', (tester) async {
       await pump(tester, flags: {'posts'});
 
-      expect(byNavIcon(Icons.notifications_none), findsNothing);
+      expect(findNav(DzIcons.bell, selected: false), findsNothing);
     });
 
     testWidgets('the selected tab follows the location', (tester) async {
       await pump(tester, location: '/notifications');
-      expect(byNavIcon(Icons.notifications), findsOneWidget);
-      expect(byNavIcon(Icons.home), findsNothing);
+      expect(findNav(DzIcons.bell, selected: true), findsOneWidget);
+      expect(findNav(DzIcons.home, selected: true), findsNothing);
 
       // Profile and Rankings are not in the phone bar: no cell is selected
       // on them.
       for (final location in ['/profile/alice', '/rankings']) {
         await pump(tester, location: location);
-        expect(byNavIcon(Icons.person), findsNothing);
-        expect(byNavIcon(Icons.home), findsNothing);
-        expect(byNavIcon(Icons.notifications), findsNothing);
+        expect(findNav(DzIcons.person, selected: true), findsNothing);
+        expect(findNav(DzIcons.home, selected: true), findsNothing);
+        expect(findNav(DzIcons.bell, selected: true), findsNothing);
       }
     });
 
     testWidgets('Settings uses the full phone viewport', (tester) async {
       await pump(tester, location: '/settings');
 
-      expect(byNavIcon(Icons.home), findsNothing);
-      expect(byNavIcon(Icons.notifications), findsNothing);
-      expect(byNavIcon(Icons.person), findsNothing);
+      expect(findNav(DzIcons.home, selected: true), findsNothing);
+      expect(findNav(DzIcons.bell, selected: true), findsNothing);
+      expect(findNav(DzIcons.person, selected: true), findsNothing);
       expect(find.byType(AppFloatingBottomBar), findsNothing);
     });
 
     testWidgets('tapping the tabs navigates', (tester) async {
       await pump(tester);
 
-      await tester.tap(byNavIcon(Icons.notifications_none));
+      await tester.tap(findNav(DzIcons.bell, selected: false));
       await tester.pumpAndSettle();
       expect(find.text('notifications body'), findsOneWidget);
 
-      await tester.tap(byNavIcon(Icons.home_outlined));
+      await tester.tap(findNav(DzIcons.home, selected: false));
       await tester.pumpAndSettle();
       expect(find.text('home body'), findsOneWidget);
     });
@@ -443,9 +486,11 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: byNavIcon(Icons.person_outline),
+          matching: findDz(DzIcons.more),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppMenuItemRow, 'Profile'));
       await tester.pumpAndSettle();
       expect(find.text('home body'), findsOneWidget);
     });
@@ -460,7 +505,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppFloatingBottomBar),
-          matching: find.byType(AppUnreadDot),
+          matching: _shownDot,
         ),
         findsOneWidget,
       );
@@ -469,10 +514,7 @@ void main() {
 
       await pump(tester, width: 1400, badge: badge);
       expect(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('7'),
-        ),
+        find.descendant(of: find.byType(AppNavRail), matching: find.text('7')),
         findsOneWidget,
       );
       handle.dispose();
@@ -490,7 +532,7 @@ void main() {
           matching: find.byType(Material),
         ),
       );
-      expect(pill, const Rect.fromLTRB(16, 900 - 14 - 64, 344, 900 - 14));
+      expect(pill, const Rect.fromLTRB(12, 900 - 12 - 64, 348, 900 - 12));
       final bar = find.byType(AppFloatingBottomBar);
       for (final name in ['Home', 'Plans', 'Alerts']) {
         expect(
@@ -519,7 +561,7 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byType(NavigationRail),
+          of: find.byType(AppNavRail),
           matching: find.text('Notifications'),
         ),
         findsOneWidget,
@@ -529,7 +571,7 @@ void main() {
     group('compose button rule (D2)', () {
       testWidgets('shown on Home, and opens the composer', (tester) async {
         await pump(tester, location: '/home');
-        expect(find.byType(FloatingActionButton), findsOneWidget);
+        expect(find.byType(AppFab), findsOneWidget);
 
         await tester.tap(find.byUiTooltip('New post'));
         await tester.pumpAndSettle();
@@ -538,19 +580,19 @@ void main() {
 
       testWidgets('hidden on Notifications and Settings', (tester) async {
         await pump(tester, location: '/notifications');
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(AppFab), findsNothing);
         await pump(tester, location: '/settings');
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(AppFab), findsNothing);
       });
 
       testWidgets('none on a profile (pages offer their own)', (tester) async {
         await pump(tester, location: '/profile/alice');
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(AppFab), findsNothing);
       });
 
       testWidgets('none on Home with the posts flag off', (tester) async {
         await pump(tester, location: '/home', flags: {});
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(AppFab), findsNothing);
       });
     });
 
@@ -609,7 +651,7 @@ void main() {
     // The side column repeats the viewer's name and a Settings link, so the
     // rail and its chip menu are looked up on their own.
     Finder inRail(Finder f) =>
-        find.descendant(of: find.byType(NavigationRail), matching: f);
+        find.descendant(of: find.byType(AppNavRail), matching: f);
     Finder menuItem(String label) => find.descendant(
       of: find.byWidgetPredicate((w) => w is PopupMenuItem),
       matching: find.text(label),
@@ -620,10 +662,10 @@ void main() {
     ) async {
       await pump(tester, width: 1400);
 
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.extended, isTrue);
       expect(find.text('Home'), findsOneWidget);
-      expect(find.widgetWithText(AppPillButton, 'Post'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'New post'), findsOneWidget);
       expect(inRail(find.text('Alice A')), findsOneWidget);
       expect(inRail(find.text('@alice')), findsOneWidget);
     });
@@ -1011,24 +1053,13 @@ void main() {
       ) async {
         await pump(tester, width: width, flags: const {'lists'});
 
-        final labels = width >= AppBreakpoints.desktop
-            ? tester
-                  .widget<NavigationRail>(find.byType(NavigationRail))
-                  .destinations
-                  .map(
-                    (d) =>
-                        ((d.label is Semantics
-                                    ? (d.label as Semantics).child
-                                    : d.label)
-                                as Text)
-                            .data,
-                  )
-                  .toList()
-            : tester
+        final labels = [
+          for (final d
+              in tester
                   .widget<AppNavRail>(find.byType(AppNavRail))
-                  .destinations
-                  .map((d) => d.label)
-                  .toList();
+                  .destinations)
+            d.label,
+        ];
         expect(labels, [
           'Home',
           'Plans',
@@ -1038,14 +1069,12 @@ void main() {
           if (width < AppBreakpoints.desktop) 'More',
         ]);
 
-        await tester.tap(byNavIcon(Icons.list_alt_outlined));
+        await openOnRail(tester, DzIcons.list, 'Lists');
         await tester.pumpAndSettle();
         expect(find.text('lists body'), findsOneWidget);
-        final selected = width >= AppBreakpoints.desktop
-            ? tester
-                  .widget<NavigationRail>(find.byType(NavigationRail))
-                  .selectedIndex
-            : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
+        final selected = tester
+            .widget<AppNavRail>(find.byType(AppNavRail))
+            .selectedIndex;
         expect(selected, 3);
       });
     }
@@ -1055,10 +1084,10 @@ void main() {
     ) async {
       for (final width in [360.0, 600.0, 1300.0]) {
         await pump(tester, width: width, flags: const {'posts'});
-        expect(byNavIcon(Icons.list_alt_outlined), findsNothing);
+        expect(findNav(DzIcons.list, selected: false), findsNothing);
       }
       await pump(tester, flags: const {'lists'});
-      expect(byNavIcon(Icons.list_alt_outlined), findsNothing);
+      expect(findNav(DzIcons.list, selected: false), findsNothing);
     });
   });
 
@@ -1068,24 +1097,13 @@ void main() {
           '/communities', (tester) async {
         await pump(tester, width: width, flags: const {'communities'});
 
-        final labels = width >= AppBreakpoints.desktop
-            ? tester
-                  .widget<NavigationRail>(find.byType(NavigationRail))
-                  .destinations
-                  .map(
-                    (d) =>
-                        ((d.label is Semantics
-                                    ? (d.label as Semantics).child
-                                    : d.label)
-                                as Text)
-                            .data,
-                  )
-                  .toList()
-            : tester
+        final labels = [
+          for (final d
+              in tester
                   .widget<AppNavRail>(find.byType(AppNavRail))
-                  .destinations
-                  .map((d) => d.label)
-                  .toList();
+                  .destinations)
+            d.label,
+        ];
         expect(labels, [
           'Home',
           'Plans',
@@ -1095,14 +1113,12 @@ void main() {
           if (width < AppBreakpoints.desktop) 'More',
         ]);
 
-        await tester.tap(byNavIcon(Icons.groups_outlined));
+        await openOnRail(tester, DzIcons.people, 'Communities');
         await tester.pumpAndSettle();
         expect(find.text('communities body'), findsOneWidget);
-        final selected = width >= AppBreakpoints.desktop
-            ? tester
-                  .widget<NavigationRail>(find.byType(NavigationRail))
-                  .selectedIndex
-            : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
+        final selected = tester
+            .widget<AppNavRail>(find.byType(AppNavRail))
+            .selectedIndex;
         expect(selected, 3);
       });
     }
@@ -1111,22 +1127,17 @@ void main() {
         'bar', (tester) async {
       for (final width in [360.0, 600.0, 1300.0]) {
         await pump(tester, width: width, flags: const {'posts'});
-        expect(byNavIcon(Icons.groups_outlined), findsNothing);
+        expect(findNav(DzIcons.people, selected: false), findsNothing);
       }
       await pump(tester, flags: const {'communities'});
-      expect(byNavIcon(Icons.groups_outlined), findsNothing);
+      expect(findNav(DzIcons.people, selected: false), findsNothing);
     });
   });
 
   group('Plans entry (always there, ADR-0034 section 4)', () {
     // The chrome that carries the destinations at this width.
-    Finder chrome(double width) => find.byType(
-      width < 600
-          ? AppFloatingBottomBar
-          : width < AppBreakpoints.desktop
-          ? AppNavRail
-          : NavigationRail,
-    );
+    Finder chrome(double width) =>
+        find.byType(width < 600 ? AppFloatingBottomBar : AppNavRail);
 
     for (final beacons in [true, false]) {
       final flags = {'communities', if (beacons) 'beacons'};
@@ -1135,24 +1146,13 @@ void main() {
             'a rail destination after Home that opens /plans', (tester) async {
           await pump(tester, width: width, flags: flags);
 
-          final labels = width >= AppBreakpoints.desktop
-              ? tester
-                    .widget<NavigationRail>(find.byType(NavigationRail))
-                    .destinations
-                    .map(
-                      (d) =>
-                          ((d.label is Semantics
-                                      ? (d.label as Semantics).child
-                                      : d.label)
-                                  as Text)
-                              .data,
-                    )
-                    .toList()
-              : tester
+          final labels = [
+            for (final d
+                in tester
                     .widget<AppNavRail>(find.byType(AppNavRail))
-                    .destinations
-                    .map((d) => d.label)
-                    .toList();
+                    .destinations)
+              d.label,
+          ];
           expect(labels, [
             'Home',
             'Plans',
@@ -1162,19 +1162,15 @@ void main() {
             if (width < AppBreakpoints.desktop) 'More',
           ]);
 
-          await tester.tap(byNavIcon(Icons.track_changes));
+          await tester.tap(findNav(DzIcons.plans, selected: false));
           await tester.pumpAndSettle();
           expect(find.text('plans body'), findsOneWidget);
           // The Plans page selects the Plans tab (its filled icon shows).
-          final selected = width >= AppBreakpoints.desktop
-              ? tester
-                    .widget<NavigationRail>(find.byType(NavigationRail))
-                    .selectedIndex
-              : tester
-                    .widget<AppNavRail>(find.byType(AppNavRail))
-                    .selectedIndex;
+          final selected = tester
+              .widget<AppNavRail>(find.byType(AppNavRail))
+              .selectedIndex;
           expect(selected, 1);
-          expect(byNavIcon(Icons.adjust), findsOneWidget);
+          expect(findNav(DzIcons.plans, selected: true), findsOneWidget);
         });
       }
 
@@ -1185,7 +1181,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(AppFloatingBottomBar),
-            matching: byNavIcon(Icons.track_changes),
+            matching: findNav(DzIcons.plans, selected: false),
           ),
         );
         await tester.pumpAndSettle();
@@ -1193,7 +1189,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(AppFloatingBottomBar),
-            matching: byNavIcon(Icons.adjust),
+            matching: findNav(DzIcons.plans, selected: true),
           ),
           findsOneWidget,
         );
@@ -1212,7 +1208,7 @@ void main() {
           expect(
             find.descendant(
               of: chrome(width),
-              matching: byNavIcon(Icons.track_changes),
+              matching: findNav(DzIcons.plans, selected: false),
             ),
             findsOneWidget,
             reason: '$flags at ${width}dp',
@@ -1230,31 +1226,13 @@ void main() {
           'Profile that opens /bookmarks', (tester) async {
         await pump(tester, width: width, flags: on);
 
-        final rail = find.byType(
-          width >= AppBreakpoints.desktop ? NavigationRail : AppNavRail,
-        );
-        expect(
-          find.descendant(of: rail, matching: byNavIcon(Icons.bookmark_border)),
-          findsOneWidget,
-        );
-        final labels = width >= AppBreakpoints.desktop
-            ? tester
-                  .widget<NavigationRail>(rail)
-                  .destinations
-                  .map(
-                    (d) =>
-                        ((d.label is Semantics
-                                    ? (d.label as Semantics).child
-                                    : d.label)
-                                as Text)
-                            .data,
-                  )
-                  .toList()
-            : tester
-                  .widget<AppNavRail>(rail)
-                  .destinations
-                  .map((d) => d.label)
-                  .toList();
+        final labels = [
+          for (final d
+              in tester
+                  .widget<AppNavRail>(find.byType(AppNavRail))
+                  .destinations)
+            d.label,
+        ];
         expect(labels, [
           'Home',
           'Plans',
@@ -1264,15 +1242,21 @@ void main() {
           'More',
         ]);
 
-        await tester.tap(byNavIcon(Icons.bookmark_border));
+        await openOnRail(tester, DzIcons.save, 'Saved');
         await tester.pumpAndSettle();
         expect(find.text('bookmarks body'), findsOneWidget);
         // And it is the selected one there.
-        final selected = width >= AppBreakpoints.desktop
-            ? tester.widget<NavigationRail>(rail).selectedIndex
-            : tester.widget<AppNavRail>(rail).selectedIndex;
+        final selected = tester
+            .widget<AppNavRail>(find.byType(AppNavRail))
+            .selectedIndex;
         expect(selected, 3);
-        expect(byNavIcon(Icons.bookmark), findsOneWidget);
+        expect(
+          findNav(
+            width >= AppBreakpoints.desktop ? DzIcons.save : DzIcons.more,
+            selected: true,
+          ),
+          findsOneWidget,
+        );
       });
     }
 
@@ -1297,7 +1281,7 @@ void main() {
         ]) {
           await pump(tester, width: width, flags: flags);
           expect(
-            byNavIcon(Icons.bookmark_border),
+            findNav(DzIcons.save, selected: false),
             findsNothing,
             reason: '$flags ${width}dp',
           );
@@ -1310,46 +1294,20 @@ void main() {
     // The destinations behind flags, in the order the bar and rail show them.
     // Plans sits between Explore and Notifications and is behind no flag:
     // `beacons` is in the mask only to prove it changes nothing here.
-    const gated = <(String, IconData?, String)>[
-      ('search', Icons.search, 'Explore'),
-      ('beacons', null, 'Plans'),
-      ('notifications', Icons.notifications_none, 'Notifications'),
-      ('messaging', Icons.mail_outline, 'Messages'),
+    const gated = ['search', 'beacons', 'notifications', 'messaging'];
+
+    AppFloatingBottomBar bar(WidgetTester tester) =>
+        tester.widget(find.byType(AppFloatingBottomBar));
+    List<String> barLabels(WidgetTester tester) => [
+      for (final d in bar(tester).destinations) d.label,
     ];
-
-    List<IconData> barIcons(WidgetTester tester) =>
-        navGlyphsIn(tester, find.byType(AppFloatingBottomBar));
-
-    int? railSelectedIndex(WidgetTester tester) {
-      final appRail = find.byType(AppNavRail);
-      if (appRail.evaluate().isNotEmpty) {
-        return tester.widget<AppNavRail>(appRail).selectedIndex;
-      }
-      return tester
-          .widget<NavigationRail>(find.byType(NavigationRail))
-          .selectedIndex;
-    }
-
-    List<String> railLabels(WidgetTester tester) {
-      final appRail = find.byType(AppNavRail);
-      if (appRail.evaluate().isNotEmpty) {
-        return tester
-            .widget<AppNavRail>(appRail)
-            .destinations
-            .map((d) => d.label)
-            .toList();
-      }
-      return tester
-          .widget<NavigationRail>(find.byType(NavigationRail))
-          .destinations
-          .map(
-            (d) =>
-                ((d.label is Semantics ? (d.label as Semantics).child : d.label)
-                        as Text)
-                    .data!,
-          )
-          .toList();
-    }
+    int? railSelectedIndex(WidgetTester tester) =>
+        tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
+    List<String> railLabels(WidgetTester tester) => [
+      for (final d
+          in tester.widget<AppNavRail>(find.byType(AppNavRail)).destinations)
+        d.label,
+    ];
 
     testWidgets('phone: the bar shows the remaining primaries for every '
         'flag set, in order, never Profile', (tester) async {
@@ -1358,15 +1316,16 @@ void main() {
           for (var i = 0; i < gated.length; i++)
             if (mask & (1 << i) != 0) gated[i],
         ];
-        final flags = {for (final g in on) g.$1};
+        final flags = {...on};
         await pump(tester, flags: flags);
-        expect(barIcons(tester), [
-          Icons.home,
-          if (flags.contains('search')) Icons.search,
-          Icons.track_changes,
-          if (flags.contains('notifications')) Icons.notifications_none,
-          if (flags.contains('messaging')) Icons.mail_outline,
+        expect(barLabels(tester), [
+          'Home',
+          if (flags.contains('search')) 'Explore',
+          'Plans',
+          if (flags.contains('notifications')) 'Notifications',
+          if (flags.contains('messaging')) 'Messages',
         ], reason: 'flags $flags');
+        expect(bar(tester).selectedIndex, 0);
       }
     });
 
@@ -1472,12 +1431,7 @@ void main() {
         const {'search', 'notifications'},
       ]) {
         await pump(tester, location: '/plans', flags: set);
-        expect(barIcons(tester), [
-          Icons.home_outlined,
-          Icons.search,
-          Icons.adjust,
-          Icons.notifications_none,
-        ], reason: '$set');
+        expect(barLabels(tester)[bar(tester).selectedIndex!], 'Plans');
       }
 
       await pump(tester, width: 834, location: '/notifications', flags: flags);
@@ -1497,57 +1451,21 @@ void main() {
       'bookmarks',
     };
     const primaries = ['Home', 'Explore', 'Plans', 'Messages', 'Notifications'];
-    Finder inRail(Finder f) {
-      final appRail = find.byType(AppNavRail);
-      return find.descendant(
-        of: appRail.evaluate().isNotEmpty
-            ? appRail
-            : find.byType(NavigationRail),
-        matching: f,
-      );
-    }
-
-    NavigationRail rail(WidgetTester tester) =>
-        tester.widget<NavigationRail>(find.byType(NavigationRail));
-    int? railSelectedIndex(WidgetTester tester) {
-      final appRail = find.byType(AppNavRail);
-      if (appRail.evaluate().isNotEmpty) {
-        return tester.widget<AppNavRail>(appRail).selectedIndex;
-      }
-      return rail(tester).selectedIndex;
-    }
-
-    List<String> railLabels(WidgetTester tester) {
-      final appRail = find.byType(AppNavRail);
-      if (appRail.evaluate().isNotEmpty) {
-        return [
-          for (final d in tester.widget<AppNavRail>(appRail).destinations)
-            d.label,
-        ];
-      }
-      return [
-        for (final d in rail(tester).destinations)
-          ((d.label is Semantics ? (d.label as Semantics).child : d.label)
-                  as Text)
-              .data!,
-      ];
-    }
-
-    Color painted(WidgetTester tester, Finder f) => tester
-        .widget<RichText>(
-          find.descendant(of: f, matching: find.byType(RichText)).first,
-        )
-        .text
-        .style!
-        .color!;
+    Finder inRail(Finder f) =>
+        find.descendant(of: find.byType(AppNavRail), matching: f);
+    int? railSelectedIndex(WidgetTester tester) =>
+        tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
+    List<String> railLabels(WidgetTester tester) => [
+      for (final d
+          in tester.widget<AppNavRail>(find.byType(AppNavRail)).destinations)
+        d.label,
+    ];
 
     for (final width in [834.0, 1440.0]) {
       final w = '${width.toInt()}dp';
       final desktop = width >= AppBreakpoints.desktop;
 
-      testWidgets('$w: the primary five, then the secondaries; no group '
-          'divider on the NavigationRail; the rail is '
-          'styled', (tester) async {
+      testWidgets('$w: the primary five, then the rest', (tester) async {
         await pump(tester, width: width, flags: allFlags);
 
         final labels = railLabels(tester);
@@ -1560,15 +1478,10 @@ void main() {
           'Profile',
           'More',
         ]);
-        if (desktop) {
-          expect(inRail(find.byType(Divider)), findsNothing);
-          final r = rail(tester);
-          expect(r.indicatorShape, const StadiumBorder());
-          expect(r.indicatorColor, AppColors.light.selectedIndicator);
-        } else {
-          expect(find.byType(AppNavRail), findsOneWidget);
-          expect(inRail(find.byType(Divider)), findsOneWidget);
-        }
+        expect(
+          tester.widget<AppNavRail>(find.byType(AppNavRail)).extended,
+          desktop,
+        );
       });
 
       testWidgets('$w: the selected destination is announced as selected', (
@@ -1587,11 +1500,11 @@ void main() {
           railLabels(tester).indexOf('Notifications'),
         );
         expect(
-          tester.getSemantics(inRail(byNavIcon(Icons.notifications))),
+          tester.getSemantics(inRail(findNav(DzIcons.bell, selected: true))),
           isSemantics(isSelected: true, hasSelectedState: true),
         );
         expect(
-          tester.getSemantics(inRail(byNavIcon(Icons.home_outlined))),
+          tester.getSemantics(inRail(findNav(DzIcons.home, selected: false))),
           isSemantics(isSelected: false, hasSelectedState: true),
         );
         handle.dispose();
@@ -1605,17 +1518,17 @@ void main() {
               ? AppColors.dark
               : AppColors.light;
 
-          final label = desktop
-              ? painted(tester, find.widgetWithText(AppPillButton, 'Post'))
-              : painted(tester, inRail(byNavIcon(Icons.edit_outlined)));
-          expect(label, colors.primaryFillLabel);
+          final create = desktop
+              ? inRail(find.widgetWithText(AppPillButton, 'New post'))
+              : inRail(find.byTooltip('New post'));
           expect(
-            contrast(label, colors.primaryFill),
-            greaterThanOrEqualTo(4.5),
+            dzIconOf(tester, DzIcons.compose).color ??
+                IconTheme.of(tester.element(findDz(DzIcons.compose))).color,
+            colors.primaryFillLabel,
           );
-          expectMinTarget(tester, inRail(find.byUiTooltip('New post')));
+          expectMinTarget(tester, create);
 
-          await tester.tap(find.byUiTooltip('New post'));
+          await tester.tap(create);
           await tester.pumpAndSettle();
           expect(find.text('compose page'), findsOneWidget);
         });
@@ -1625,7 +1538,7 @@ void main() {
           'closes it and gives the focus back', (tester) async {
         await pump(tester, width: width, flags: const {'posts'});
         // The item's glyph (the chip's "more" glyph comes after it).
-        final more = inRail(byNavIcon(Icons.more_horiz)).first;
+        final more = inRail(findDz(DzIcons.more)).first;
         // The keyboard path: focus the item, activate it with Enter.
         final node = Focus.of(tester.element(more));
         node.requestFocus();
@@ -1647,11 +1560,12 @@ void main() {
               )
               .first,
         );
-        expect(menu.top, closeTo(anchor.top, desktop ? 1 : 16));
-        expect(
-          menu.left,
-          closeTo(desktop ? anchor.right : AppSize.railCompact, 1),
+        final item = tester.getRect(
+          find.ancestor(of: more, matching: find.byType(InkWell)).first,
         );
+        expect(menu.top, closeTo(item.top, 1));
+        expect(menu.left, closeTo(item.right, 1));
+        expect(anchor.right, lessThan(menu.left));
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
@@ -1675,8 +1589,8 @@ void main() {
         expect(find.byUiTooltip('Account menu'), findsOneWidget);
         expectMinTarget(tester, chip);
         if (desktop) {
-          // As wide as the Post pill.
-          expect(tester.getSize(chip).width, AppSize.railPostWidth);
+          // As wide as the New post pill.
+          expect(tester.getSize(chip).width, AppSize.railExtended);
         }
         final button = tester.widget<PopupMenuButton<Object?>>(
           find.descendant(
@@ -1721,7 +1635,12 @@ void main() {
 
         expectNoOverflow(tester);
         if (env.size.width >= AppBreakpoints.mobile) {
-          expectMinTarget(tester, inRail(find.byUiTooltip('New post')));
+          expectMinTarget(
+            tester,
+            env.size.width >= AppBreakpoints.desktop
+                ? inRail(find.widgetWithText(AppPillButton, 'New post'))
+                : inRail(find.byTooltip('New post')),
+          );
           expectMinTarget(tester, find.byType(AppAccountChip));
         }
       },
@@ -1783,49 +1702,29 @@ void main() {
       return [for (final i in items) i.$2];
     }
 
-    testWidgets('834 dp: the pinned rail in ADR-0034 order with the group '
-        'divider; the page fills the rest, its header the full pane', (
-      tester,
-    ) async {
-      await pump(tester, width: 834, height: 1194, flags: allFlags);
+    testWidgets(
+      '834 dp: the pinned rail; the page fills the rest, its header the '
+      'full pane',
+      (tester) async {
+        await pump(tester, width: 834, height: 1194, flags: allFlags);
 
-      expect(find.byType(NavigationRail), findsNothing);
-      expect(railOrder(tester), [
-        'Home',
-        'Explore',
-        'Plans',
-        'Messages',
-        'Notifications',
-        'Rankings',
-        'Communities',
-        'Lists',
-        'Saved',
-        'Profile',
-        'More',
-      ]);
-      expect(inRail(find.byType(Divider)), findsOneWidget);
-      expect(tester.getRect(find.byType(AppNavRail)).left, 0);
-      expect(tester.getRect(find.byType(AppNavRail)).width, 80);
-      expect(
-        tester.getRect(find.byType(AppTopBar)),
-        const Rect.fromLTWH(80, 0, 754, 53),
-      );
-      // The account avatar (collapsed chip) and the compose circle.
-      expect(inRail(find.byType(AppAccountChip)), findsOneWidget);
-      expect(find.text('@alice'), findsNothing);
-      expect(inRail(find.byUiTooltip('New post')), findsOneWidget);
-      // No phone chrome.
-      expect(find.byType(AppFloatingBottomBar), findsNothing);
-      expect(find.bySemanticsLabel('Open account menu'), findsNothing);
-      expect(find.byType(AppSideColumn), findsNothing);
-    });
-
-    testWidgets('AppNavRail at 834 dp', (tester) async {
-      await pump(tester, width: 834, flags: {...allFlags});
-
-      expect(find.byType(AppNavRail), findsOneWidget);
-      expect(find.byType(NavigationRail), findsNothing);
-    });
+        expect(railOrder(tester), _tabletRail);
+        expect(tester.getRect(find.byType(AppNavRail)).left, 0);
+        expect(tester.getRect(find.byType(AppNavRail)).width, 80);
+        expect(
+          tester.getRect(find.byType(AppPageBar)),
+          const Rect.fromLTWH(80, 0, 754, 69),
+        );
+        // The account avatar (collapsed chip) and the compose circle.
+        expect(inRail(find.byType(AppAccountChip)), findsOneWidget);
+        expect(find.text('@alice'), findsNothing);
+        expect(inRail(find.byUiTooltip('New post')), findsOneWidget);
+        // No phone chrome.
+        expect(find.byType(AppFloatingBottomBar), findsNothing);
+        expect(find.bySemanticsLabel('Open account menu'), findsNothing);
+        expect(find.byType(AppSideColumn), findsNothing);
+      },
+    );
 
     testWidgets('phones and desktop keep their own chrome', (tester) async {
       await pump(tester, flags: allFlags);
@@ -1834,8 +1733,7 @@ void main() {
 
       for (final width in [1200.0, 1440.0]) {
         await pump(tester, width: width, flags: allFlags);
-        expect(find.byType(AppNavRail), findsNothing);
-        final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
         expect(rail.extended, isTrue);
         expect(find.byType(AppSideColumn), findsOneWidget);
       }
@@ -1849,12 +1747,8 @@ void main() {
       // (The extended account chip draws a "more" glyph of its own.)
       final labels = [
         for (final d
-            in tester
-                .widget<NavigationRail>(find.byType(NavigationRail))
-                .destinations)
-          ((d.label is Semantics ? (d.label as Semantics).child : d.label)
-                  as Text)
-              .data,
+            in tester.widget<AppNavRail>(find.byType(AppNavRail)).destinations)
+          d.label,
       ];
       expect(labels, ['Home', 'Plans', 'Rankings', 'Profile']);
     });
@@ -1862,7 +1756,7 @@ void main() {
     testWidgets('More opens its menu beside the item from the keyboard; '
         'Escape closes it and gives the focus back', (tester) async {
       await pump(tester, width: 834, height: 1194, flags: const {'posts'});
-      final more = inRail(byNavIcon(Icons.more_horiz));
+      final more = inRail(findDz(DzIcons.more));
       final node = Focus.of(tester.element(more));
       node.requestFocus();
       await tester.pump();
@@ -1880,7 +1774,7 @@ void main() {
             .first,
       );
       // To the right of the rail, level with the item.
-      expect(menu.left, greaterThanOrEqualTo(78));
+      expect(menu.left, greaterThanOrEqualTo(76));
       expect(menu.top, closeTo(tester.getRect(more).top, 16));
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1892,35 +1786,21 @@ void main() {
     testWidgets('a rail tap navigates and selects', (tester) async {
       await pump(tester, width: 834, height: 1194, flags: allFlags);
 
-      await tester.tap(inRail(byNavIcon(Icons.list_alt_outlined)));
+      await tester.tap(inRail(findNav(DzIcons.trophy, selected: false)));
       await tester.pumpAndSettle();
-      expect(find.text('lists body'), findsOneWidget);
-      expect(inRail(byNavIcon(Icons.list_alt)), findsOneWidget);
+      expect(find.text('rankings body'), findsOneWidget);
+      expect(inRail(findNav(DzIcons.trophy, selected: true)), findsOneWidget);
     });
 
-    group('R2 (1024 x 640): More absorbs the secondaries', () {
-      testWidgets('the menu lists Rankings, Communities, Lists, Saved and '
-          'Profile above Articles; a row opens its page', (tester) async {
+    group('More holds the pages off the rail', () {
+      testWidgets('the menu lists Communities, Lists, Saved and Profile '
+          'above Articles; a row opens its page', (tester) async {
         await pump(tester, width: 1024, height: 640, flags: allFlags);
 
-        expect(railOrder(tester), [
-          'Home',
-          'Explore',
-          'Plans',
-          'Messages',
-          'Notifications',
-          'More',
-        ]);
-        await tester.tap(inRail(byNavIcon(Icons.more_horiz)));
+        expect(railOrder(tester), _tabletRail);
+        await tester.tap(inRail(findDz(DzIcons.more)));
         await tester.pumpAndSettle();
-        const order = [
-          'Rankings',
-          'Communities',
-          'Lists',
-          'Saved',
-          'Profile',
-          'Articles',
-        ];
+        const order = ['Communities', 'Lists', 'Saved', 'Profile', 'Articles'];
         final ys = [
           for (final label in order) tester.getCenter(menuItem(label)).dy,
         ];
@@ -1943,7 +1823,7 @@ void main() {
           flags: allFlags,
         );
 
-        await tester.tap(inRail(byNavIcon(Icons.more_horiz)));
+        await tester.tap(inRail(findDz(DzIcons.more)));
         await tester.pumpAndSettle();
         AppMenuItemRow row(String label) => tester.widget<AppMenuItemRow>(
           find.ancestor(
@@ -1968,7 +1848,7 @@ void main() {
         );
 
         expect(
-          tester.getSemantics(inRail(byNavIcon(Icons.more_horiz))),
+          tester.getSemantics(inRail(findDz(DzIcons.more))),
           isSemantics(label: 'More, menu', isSelected: true),
         );
         handle.dispose();
@@ -1987,21 +1867,13 @@ void main() {
           location: '/plans',
         );
 
-        await tester.tap(inRail(byNavIcon(Icons.more_horiz)));
+        await tester.tap(inRail(findDz(DzIcons.more)));
         await tester.pumpAndSettle();
         expect(menuItem('Profile'), findsOneWidget);
         expect(menuItem('Articles'), findsNothing);
         await tester.tap(menuItem('Profile'));
         await tester.pumpAndSettle();
         expect(find.text('home body'), findsOneWidget);
-      });
-
-      testWidgets('R1 keeps today\'s rule: no rows of its own, no More', (
-        tester,
-      ) async {
-        await pump(tester, width: 1024, height: 768, flags: const <String>{});
-
-        expect(railOrder(tester), ['Home', 'Plans', 'Rankings', 'Profile']);
       });
     });
 
@@ -2017,12 +1889,12 @@ void main() {
       );
 
       final banner = tester.getRect(find.byType(AccountRefreshBanner));
-      final bar = tester.getRect(find.byType(AppTopBar));
+      final bar = tester.getRect(find.byType(AppPageBar));
       expect(banner.top, greaterThanOrEqualTo(24));
       expect(banner.left, 80);
-      // No second gap: the bar follows the banner and is its bare 53 dp.
+      // No second gap: the bar follows the banner and is its bare height.
       expect(bar.top, banner.bottom);
-      expect(bar.height, AppSize.headerRow);
+      expect(bar.height, 68 + 1);
       expect(find.text(kAccountRefreshFailedMessage), findsOneWidget);
     });
 
@@ -2037,9 +1909,9 @@ void main() {
         padding: const EdgeInsets.only(top: 24),
       );
 
-      final bar = tester.getRect(find.byType(AppTopBar));
+      final bar = tester.getRect(find.byType(AppPageBar));
       expect(bar.top, 0);
-      expect(bar.height, AppSize.headerRow + 24);
+      expect(bar.height, 68 + 1 + 24);
     });
 
     testWidgets('the account avatar opens the account menu with the 1000+ '
@@ -2095,7 +1967,7 @@ void main() {
 
           expectNoOverflow(tester);
           final rail = tester.getRect(find.byType(AppNavRail));
-          final header = tester.getRect(find.byType(AppTopBar));
+          final header = tester.getRect(find.byType(AppPageBar));
           expect(rail.left, 0);
           expect(header.left, rail.right);
           // The page keeps the content, or shares a wide tablet's with the
@@ -2105,7 +1977,12 @@ void main() {
             header.width,
             ShellGeometry.tabletFeedWidthFor(content) ?? content,
           );
-          expectMinTarget(tester, inRail(find.byUiTooltip('New post')));
+          expectMinTarget(
+            tester,
+            env.size.width >= AppBreakpoints.desktop
+                ? inRail(find.widgetWithText(AppPillButton, 'New post'))
+                : inRail(find.byTooltip('New post')),
+          );
           expectMinTarget(tester, find.byType(AppAccountChip));
           // No rail label is clipped.
           for (final element in inRail(find.byType(RichText)).evaluate()) {

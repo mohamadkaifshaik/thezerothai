@@ -1,8 +1,8 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -45,6 +45,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
+import '../../../../support/helpers/dz_finders.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -634,15 +635,9 @@ void main() {
               final repo = await openAt(tester, flags, path);
               expect(tester.takeException(), isNull, reason: path);
               if (path == '/communities') {
-                // The wide-layout rail lists Communities only with the flag
-                // on (the page itself sits inside the shell).
+                // More, which holds Communities, is lit there.
                 expect(
-                  find.descendant(
-                    of: find.byType(AppNavRail),
-                    matching: find.byIcon(
-                      Icons.groups,
-                    ), // selected on /communities
-                  ),
+                  findNav(DzIcons.more, selected: true),
                   communitiesOn ? findsOneWidget : findsNothing,
                   reason: 'rail entry',
                 );

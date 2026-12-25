@@ -14,8 +14,6 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show targetRectOf;
-import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -45,6 +43,8 @@ import '../../../core/widgets/shell/context_pane.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../location/presentation/widgets/area_picture.dart';
 import '../domain/plan_calendar.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import 'widgets/cards/plan_line.dart';
 import 'widgets/detail/plan_next_step.dart';
 import 'widgets/detail/plan_overview.dart';
@@ -298,22 +298,25 @@ class _BeaconScreenState extends State<BeaconScreen> {
     return Row(
       spacing: AppSpacing.sm,
       children: [
-        AppRoundAction.material(
-          icon: Icons.arrow_back,
+        AppIconButton.dz(
+          onCover: true,
+          icon: DzIcons.back,
           tooltip: 'Back',
           onPressed: _back,
         ),
         const Spacer(),
         // Not on the caller's own plan: it is in My plans.
         if (view != null && (!view.viewer.canManage || view.viewer.saved))
-          AppRoundAction.material(
+          AppIconButton(
+            onCover: true,
             icon: view.viewer.saved ? Icons.bookmark : Icons.bookmark_border,
             tooltip: view.viewer.saved ? 'Remove from Saved' : 'Save plan',
             onPressed: () => unawaited(_setSaved(!view.viewer.saved)),
           ),
         if (view != null && planShareOptions(context, view) != null)
           Builder(
-            builder: (context) => AppRoundAction(
+            builder: (context) => AppIconButton.dz(
+              onCover: true,
               icon: DzIcons.share,
               tooltip: kSharePlanTitle,
               onPressed: () => showPlanShareMenu(
@@ -336,7 +339,8 @@ class _BeaconScreenState extends State<BeaconScreen> {
         view.viewer.canLeave &&
         (_flag(kFeatureMessaging) || _checkInOpen(view));
     if (!report && !leave) return null;
-    return AppRoundMenu(
+    return AppMoreButton(
+      onCover: true,
       tooltip: 'Plan options',
       enabled: state.busy == null,
       onSelected: (action) =>

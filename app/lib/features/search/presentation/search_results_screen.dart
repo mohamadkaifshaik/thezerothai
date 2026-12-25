@@ -7,8 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
-import '../../../core/icons/dz_icon.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
@@ -55,7 +53,6 @@ import 'widgets/search/search_status_views.dart';
 export 'widgets/search/search_status_views.dart'
     show kSearchUnavailableTitle, kSearchUnavailableBody;
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../shared/widgets/primitives/buttons/app_back_button.dart';
 
 /// Copy of the results screen (our own wording).
 const kSearchPostsHintTitle = 'Search posts by #hashtag';
@@ -374,7 +371,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
         ? _peopleCubit()
         : null;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final theme = Theme.of(context);
     Widget resultsOf(SearchResultsTab tab) => _ResultsTab(
       key: ValueKey('${widget.query}|${tab.name}'),
       tab: tab,
@@ -416,34 +412,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
             pattern: _match,
             child: Column(
               children: [
-                if (phone)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 0),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 52),
-                      child: Row(
-                        children: [
-                          AppBackButton(
-                            onPressed: _back,
-                            icon: DzIcon(
-                              DzIcons.back,
-                              size: 22,
-                              strokeWidth: 2,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(child: searchField),
-                        ],
-                      ),
-                    ),
-                  )
-                else
-                  AppBackHeader(
+                // The tab bar's hairline is the only one.
+                AppFullBleed(
+                  interactive: true,
+                  child: AppHeaderRow(
                     title: 'Search',
                     onBack: _back,
+                    endInset: phone ? 12 : 16,
+                    verticalPadding: AppSpacing.xs,
                     titleContent: searchField,
                   ),
+                ),
                 AppTabBar(
                   startAligned: true,
                   controller: _tabController,

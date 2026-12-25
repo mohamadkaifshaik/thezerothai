@@ -23,8 +23,6 @@ import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/display/app_facepile.dart';
@@ -45,6 +43,8 @@ import '../../../lists/data/lists_repository.dart';
 import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
 import '../../../posts/domain/post_text_parser.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import 'block_confirmation_dialog.dart';
 import 'profile_social_links_row.dart';
 
@@ -303,22 +303,25 @@ class _ProfileHeaderBody extends StatelessWidget {
       spacing: AppSpacing.sm,
       children: [
         if (header.onBack case final back?)
-          AppRoundAction.material(
-            icon: Icons.arrow_back,
+          AppIconButton.dz(
+            onCover: true,
+            icon: DzIcons.back,
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: back,
           ),
         const Spacer(),
         if (interactive && ShareLinksScope.maybeOf(context) != null)
           Builder(
-            builder: (context) => AppRoundAction(
+            builder: (context) => AppIconButton.dz(
+              onCover: true,
               icon: DzIcons.share,
               tooltip: 'Share profile',
               onPressed: () => _shareProfile(context, profile.handle),
             ),
           ),
         if (interactive && header.isOwnProfile)
-          AppRoundAction(
+          AppIconButton.dz(
+            onCover: true,
             icon: DzIcons.gear,
             tooltip: 'Settings',
             onPressed: () => context.go(AppRouter.settingsPath),

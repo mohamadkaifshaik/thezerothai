@@ -1,8 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -575,22 +575,14 @@ void main() {
       }
 
       final cases = <String, ({Set<String> flags, List<String> rows})>{
-        'no flags': (
-          flags: {},
-          rows: ['Profile', 'Settings and Privacy'],
-        ),
+        'no flags': (flags: {}, rows: ['Profile', 'Settings and Privacy']),
         'posts only': (
           flags: {'posts'},
           rows: ['Articles', 'Profile', 'Settings and Privacy'],
         ),
         'lists and communities': (
           flags: {'lists', 'communities'},
-          rows: [
-            'Lists',
-            'Communities',
-            'Profile',
-            'Settings and Privacy',
-          ],
+          rows: ['Lists', 'Communities', 'Profile', 'Settings and Privacy'],
         ),
         'beacons only (Plans is in the bar, not here)': (
           flags: {'beacons'},
@@ -845,11 +837,7 @@ void main() {
       });
 
       testWidgets('every row has a chevron', (tester) async {
-        await pump(
-          tester,
-          profile: _alice,
-          flags: {'graph', 'shells'},
-        );
+        await pump(tester, profile: _alice, flags: {'graph', 'shells'});
         await openDrawer(tester);
         Finder chevronIn(String label) => find.descendant(
           of: find
@@ -901,28 +889,29 @@ void main() {
         );
       });
 
-      testWidgets('header: avatar left of the name, counts below, semibold name', (
-        tester,
-      ) async {
-        await pump(tester, profile: _alice);
-        await openDrawer(tester);
-        final avatar = tester.getRect(
-          find.descendant(
-            of: find.byType(AppDrawer),
-            matching: find.byType(AppAvatar),
-          ),
-        );
-        final name = tester.getRect(find.text('Alice A'));
-        final counts = tester.getRect(
-          find.text('341 Following', findRichText: true),
-        );
-        expect(name.left, greaterThan(avatar.right));
-        expect(counts.top, greaterThan(avatar.bottom - 1));
-        expect(
-          tester.widget<Text>(find.text('Alice A')).style!.fontWeight,
-          FontWeight.w600,
-        );
-      });
+      testWidgets(
+        'header: avatar left of the name, counts below, semibold name',
+        (tester) async {
+          await pump(tester, profile: _alice);
+          await openDrawer(tester);
+          final avatar = tester.getRect(
+            find.descendant(
+              of: find.byType(AppDrawer),
+              matching: find.byType(AppAvatar),
+            ),
+          );
+          final name = tester.getRect(find.text('Alice A'));
+          final counts = tester.getRect(
+            find.text('341 Following', findRichText: true),
+          );
+          expect(name.left, greaterThan(avatar.right));
+          expect(counts.top, greaterThan(avatar.bottom - 1));
+          expect(
+            tester.widget<Text>(find.text('Alice A')).style!.fontWeight,
+            FontWeight.w600,
+          );
+        },
+      );
 
       for (final dark in [false, true]) {
         testWidgets('everything on, 2x text, short screen scrolls without '
@@ -967,9 +956,7 @@ void main() {
     });
 
     testWidgets('row labels are plain (17dp w400 onSurface), tile labels w500, '
-        'the icons are 24dp', (
-      tester,
-    ) async {
+        'the icons are 24dp', (tester) async {
       await pump(tester, profile: _alice);
       await openDrawer(tester);
 
@@ -1277,7 +1264,7 @@ class _HomeState extends State<_Home> {
       child: Scaffold(
         key: _key,
         drawer: const AppDrawer(),
-        appBar: const AppTopBar(title: 'Home'),
+        appBar: AppBar(actions: const [AppAvatarButton()]),
         body: const SizedBox.expand(),
       ),
     );

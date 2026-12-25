@@ -1,3 +1,5 @@
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -552,8 +554,10 @@ void main() {
       // A route that can pop shows the arrow, disabled.
       expect(
         tester
-            .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.chevron_left),
+            .widget<AppIconButton>(
+              find.byWidgetPredicate(
+                (w) => w is AppIconButton && w.tooltip == 'Back',
+              ),
             )
             .onPressed,
         isNull,

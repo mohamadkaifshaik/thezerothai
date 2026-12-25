@@ -13,26 +13,15 @@ class ShellFabAction {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
-    this.dzIcon,
-    this.dzIconSize = AppIconSize.lg,
   });
 
   final String tooltip;
-  final IconData icon;
-
-  /// The design's stroke glyph for the button; [icon] stays the Material
-  /// fallback (the docked button of the wide layouts).
-  final DzIconData? dzIcon;
-  final double dzIconSize;
+  final DzIconData icon;
   final VoidCallback onPressed;
 
   /// Same look; the callback is not compared (a new closure every build).
   bool looksLike(ShellFabAction? other) =>
-      other != null &&
-      other.tooltip == tooltip &&
-      other.icon == icon &&
-      other.dzIcon == dzIcon &&
-      other.dzIconSize == dzIconSize;
+      other != null && other.tooltip == tooltip && other.icon == icon;
 }
 
 /// The actions pages offer, by the location they belong to. Pages under the

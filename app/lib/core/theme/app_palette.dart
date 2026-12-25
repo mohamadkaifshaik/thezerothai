@@ -183,7 +183,10 @@ abstract final class AppPalette {
   static const Color attachmentCountScrim = Color(0xCC0B0F14);
 
   /// The unread dot on the navy phone bar.
-  static const Color phoneNavDot = Color(0xFFF43F5E);
+  static const Color newsDot = Color(0xFFF43F5E);
+
+  /// The names on the phone's navy bar.
+  static const Color navBarMuted = Color(0xFFC3CAD6);
 }
 
 /// Redesign gradients. Declared only here. Buttons have none: the primary
@@ -294,7 +297,7 @@ abstract final class AppShadows {
 
   /// The teal FAB's glow (Dz artboards: 0 8px 20px rgba(20,184,166,.35)).
   static const List<BoxShadow> fab = [
-    BoxShadow(color: Color(0x5914B8A6), offset: Offset(0, 8), blurRadius: 20),
+    BoxShadow(color: Color(0x380D1528), offset: Offset(0, 6), blurRadius: 16),
   ];
 }
 

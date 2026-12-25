@@ -310,21 +310,17 @@ class _ExploreScreenState extends State<ExploreScreen>
     final header = [
       if (phone)
         // The tabs float and snap with the header.
-        AppTopBar.sliver(
-          style: AppTopBarStyle.primary,
-          titleWidget: searchField,
-          titleWidgetHeight: searchHeight,
-          showAccountAvatar: false,
+        AppTopBar.search(
+          search: searchField,
+          searchHeight: searchHeight,
           actions: headerActions,
           bottom: tabBar,
           bottomHeight: AppTabBar.heightFor(context),
         )
       else ...[
-        AppTopBar.sliver(
-          style: AppTopBarStyle.primary,
-          titleWidget: searchField,
-          titleWidgetHeight: searchHeight,
-          showAccountAvatar: false,
+        AppTopBar.search(
+          search: searchField,
+          searchHeight: searchHeight,
           actions: headerActions,
           divider: false,
         ),

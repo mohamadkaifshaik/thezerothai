@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -206,7 +209,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(AppFloatingBottomBar),
-            matching: byNavIcon(Icons.search),
+            matching: findNav(DzIcons.search, selected: false),
           ),
           shown ? findsOneWidget : findsNothing,
         );
@@ -240,14 +243,16 @@ void main() {
     await pump(tester, location: '/home');
 
     final bar = find.byType(AppFloatingBottomBar);
-    double x(IconData icon) => tester
-        .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
-        .dx;
-    expect(x(Icons.home), lessThan(x(Icons.search)));
-    expect(x(Icons.search), lessThan(x(Icons.track_changes)));
+    double x(DzIconData icon) =>
+        tester.getCenter(find.descendant(of: bar, matching: findNav(icon))).dx;
+    expect(x(DzIcons.home), lessThan(x(DzIcons.search)));
+    expect(x(DzIcons.search), lessThan(x(DzIcons.plans)));
     // Profile is not a phone bar cell any more (ADR-0034).
     expect(
-      find.descendant(of: bar, matching: byNavIcon(Icons.person_outline)),
+      find.descendant(
+        of: bar,
+        matching: findNav(DzIcons.person, selected: false),
+      ),
       findsNothing,
     );
   });
@@ -255,9 +260,9 @@ void main() {
   testWidgets('/explore selects it with the selected glyph', (tester) async {
     await pump(tester);
 
-    expect(byNavIcon(Icons.manage_search), findsOneWidget);
-    expect(byNavIcon(Icons.home_outlined), findsOneWidget);
-    expect(byNavIcon(Icons.home), findsNothing);
+    expect(findNav(DzIcons.search, selected: true), findsOneWidget);
+    expect(findNav(DzIcons.home, selected: false), findsOneWidget);
+    expect(findNav(DzIcons.home, selected: true), findsNothing);
   });
 
   testWidgets('tapping it goes to /explore (a root: no back button)', (
@@ -268,7 +273,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(AppFloatingBottomBar),
-        matching: byNavIcon(Icons.search),
+        matching: findNav(DzIcons.search, selected: false),
       ),
     );
     await tester.pumpAndSettle();
@@ -287,8 +292,8 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationRail),
-        matching: byNavIcon(Icons.search),
+        of: find.byType(AppNavRail),
+        matching: findNav(DzIcons.search, selected: false),
       ),
     );
     await tester.pumpAndSettle();
@@ -401,7 +406,7 @@ void main() {
         final drawn = drawnPill(tester);
 
         // The look is the primary header's Search variant: a pill of
-        // max(44, text + 16) dp in a row of max(64, pill + 16) dp.
+        // max(44, text + 16) dp in a row of max(60, pill + 16) dp.
         expect(drawn.height, look);
         expect(drawn.center.dy, closeTo(box.center.dy, 0.01));
         // What is painted is that pill: the fill stops at its edge, not at
@@ -423,7 +428,7 @@ void main() {
         }
         expect(
           tester.getRect(find.byType(AppTabBar)).top,
-          math.max(AppHeaderTokens.row, (look + 16).ceilToDouble()),
+          math.max(AppHeaderTokens.rowPhone, (look + 16).ceilToDouble()),
         );
 
         // The field's box (its touch target) and its node are 48 dp or more.
@@ -591,7 +596,7 @@ void main() {
       testWidgets('a page that does not scroll with the bar '
           'still brings its last row above the pill', (tester) async {
         final rowBottom = await lastRowBottomUnscrolled(tester);
-        // The last row sits 40 dp above the bottom edge: inside the 78 dp the
+        // The last row sits 40 dp above the bottom edge: inside the 76 dp the
         // floating bar takes, on a page whose content alone fits.
         final height = (rowBottom + 40).roundToDouble();
         await pump(
@@ -605,7 +610,7 @@ void main() {
 
         expect(barOpacity(tester), 1);
         final pillTop = tester.getRect(pill()).top;
-        expect(pillTop, height - 78);
+        expect(pillTop, height - 76);
         expect(
           tester.getRect(find.text('#tag3')).bottom,
           lessThanOrEqualTo(pillTop),

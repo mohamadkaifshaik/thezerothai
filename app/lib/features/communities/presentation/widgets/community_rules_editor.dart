@@ -125,18 +125,10 @@ class _RulesEditorState extends State<_RulesEditor> {
         AppBackHeader(
           title: 'Rules',
           namesRoute: true,
-          backTooltip: 'Close',
-          backIcon: Icons.close,
+          close: true,
           onBack: () => Navigator.of(context).pop(),
           actions: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-              child: AppPillButton(
-                label: 'Done',
-                compact: true,
-                onPressed: _done,
-              ),
-            ),
+            AppPillButton(label: 'Done', compact: true, onPressed: _done),
           ],
         ),
         Expanded(

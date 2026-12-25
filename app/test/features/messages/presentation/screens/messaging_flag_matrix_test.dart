@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -108,7 +109,7 @@ void main() {
       expect(find.text('hello from sam'), findsOneWidget);
       // The Messages destination, selected (filled).
       expect(
-        byNavIcon(Icons.mail),
+        findNav(DzIcons.mail, selected: true),
         findsOneWidget,
         reason: 'the Messages destination needs messaging',
       );
@@ -321,16 +322,11 @@ void main() {
   // flag still decides the report actions; nothing adds the bar entry.
   for (final reports in [false, true]) {
     {
-      testWidgets("messaging=readOnly reports=$reports", (
-        tester,
-      ) async {
+      testWidgets("messaging=readOnly reports=$reports", (tester) async {
         final server = MessagingFlowRig.serverWithConversation();
         final rig = MessagingFlowRig(
           server: server,
-          flags: {
-            "graph",
-            if (reports) kFeatureReports,
-          },
+          flags: {"graph", if (reports) kFeatureReports},
         );
         await rig.primeReadOnly(tester);
         await rig.pump(tester);

@@ -378,7 +378,7 @@ void main() {
         // T8f, one header rule: Back leads the pane (outside the reading
         // column at 761-839) and takes a real tap there.
         final back = tester.getRect(find.byTooltip('Back'));
-        expect(back.left, moreOrLessEquals(80 + AppSpacing.xs));
+        expect(back.left, moreOrLessEquals(80 + 8));
         await tester.tapAt(back.center);
         await tester.pumpAndSettle();
         expect(find.byType(AppBackHeader), findsNothing);

@@ -266,7 +266,7 @@ void main() {
     expect(tester.getTopLeft(find.text('post 2')), before);
     expect(
       tester.getRect(find.text('Show 1 new post')).top,
-      greaterThan(AppHeaderTokens.row),
+      greaterThan(AppHeaderTokens.rowPhone),
     );
     expect(find.text('post 3'), findsNothing);
 

@@ -8,7 +8,6 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../graph/data/graph_repository.dart';
@@ -18,6 +17,7 @@ import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/lists_repository.dart';
 import '../lists_error_messages.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import 'list_suggested_members_card.dart' show AddSuggestionButton;
 
 const _typing = Duration(milliseconds: 300);
@@ -154,10 +154,10 @@ class _AddPeopleState extends State<_AddPeople> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppFormHeader(
+        AppBackHeader(
           title: 'Add people',
-          cancelLabel: 'Done',
-          onCancel: () => Navigator.of(context).pop(),
+          close: true,
+          onBack: () => Navigator.of(context).pop(),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

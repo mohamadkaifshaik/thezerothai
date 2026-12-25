@@ -193,10 +193,12 @@ void main() {
         );
       });
 
-      test('the floating nav bar is navy with AA glyphs', () {
-        expect(app.navBarSurface, AppPalette.navy);
+      test('the floating nav bar has AA glyphs', () {
+        expect(
+          app.navBarSurface,
+          name == 'dark' ? AppPalette.navy2 : AppPalette.navy,
+        );
         expect(app.navBarSelected, AppPalette.tealElectric);
-        expect(app.navBarUnselected, AppPalette.mutedOnDark);
         expect(
           contrast(app.navBarSelected, app.navBarSurface),
           greaterThanOrEqualTo(4.5),
@@ -340,7 +342,6 @@ void main() {
       expect(app.primaryFillLabel, AppPalette.navy);
       expect(app.dangerFill, AppPalette.danger);
       expect(app.onDangerFill, AppPalette.white);
-      expect(app.navBarSurface, AppPalette.navy);
     }
     expect(AppColors.photoBackground, const Color(0xFF000000));
   });
@@ -519,11 +520,10 @@ void main() {
       // A post keeps its own corners.
       expect(AppRadius.postAttachment, 20);
       expect(AppRadius.mediaLabel, 6);
-      // The Dz artboards' floating bar: 64 tall, 16 inset, 14 above bottom.
+      // The floating bar: 64 tall, 12 from the sides and the bottom.
       expect(AppSize.floatingNavHeight, 64);
-      expect(AppSize.floatingNavInset, 16);
-      expect(AppSize.floatingNavBottom, 14);
-      expect(AppSize.fabRedesign, 58);
+      expect(AppSize.floatingNavInset, 12);
+      expect(AppSize.fab, 56);
       expect(AppSize.avatarRow, 44);
       expect(AppSize.avatarPost, 42);
       expect(AppSize.avatarLg, 56);

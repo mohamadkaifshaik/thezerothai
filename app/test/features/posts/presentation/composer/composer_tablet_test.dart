@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -455,7 +457,7 @@ void main() {
       final button = find.byTooltip('New post');
       Focus.of(
         tester.element(
-          find.descendant(of: button, matching: find.byType(Icon)).first,
+          find.descendant(of: button, matching: find.byType(DzIcon)).first,
         ),
       ).requestFocus();
       await tester.pump();
@@ -731,7 +733,7 @@ void main() {
     testWidgets('the phone FAB: full screen', (tester) async {
       final rig = ComposerTabletRig();
       await rig.pump(tester, width: 390, height: 844);
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byType(AppFab));
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.composePath);
       expect(dialogAround(findComposer()), findsNothing);

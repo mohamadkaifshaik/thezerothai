@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
@@ -13,6 +14,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
@@ -98,9 +100,7 @@ void main() {
     final desktop = size.width >= ShellGeometry.desktopFourColumnsMin;
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('Chat: the peer column beside the thread on a wide desktop '
-          'only', (
-        tester,
-      ) async {
+          'only', (tester) async {
         await _open(tester, size, chat);
         expect(
           find.byType(ThreadSideBoxes),
@@ -120,7 +120,7 @@ void main() {
           expect(_inColumn(find.text('Report @peer0')), findsOneWidget);
           expect(_inColumn(find.text('Delete conversation')), findsOneWidget);
           // The rail is the shell's: the thread is in the centre column.
-          expect(find.byType(NavigationRail), findsOneWidget);
+          expect(find.byType(AppNavRail), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       });

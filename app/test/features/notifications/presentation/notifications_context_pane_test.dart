@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
@@ -117,7 +117,7 @@ void main() {
       page: (path) => path == '/notifications'
           ? const NotificationsScreen()
           : Scaffold(
-              appBar: const AppTopBar(title: 'Page'),
+              appBar: const AppPageBar(title: 'Page'),
               body: Text('$path body'),
             ),
       wrap: (app) => MultiRepositoryProvider(

@@ -13,7 +13,6 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -48,6 +47,7 @@ import 'widgets/list_editor_sheet.dart';
 import 'widgets/list_side_boxes.dart';
 import 'widgets/list_unavailable_view.dart';
 import '../../../core/session/user_ids.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 
 /// `/lists/:id`: the List's header and its timeline.
 ///
@@ -297,7 +297,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     header != null &&
                     canFollowList(header, viewerUserId);
                 final menu = showReport
-                    ? AppRoundMenu(
+                    ? AppMoreButton(
+                        onCover: true,
                         tooltip: 'More options',
                         onSelected: (_) => unawaited(_report()),
                         itemBuilder: (context) => const [

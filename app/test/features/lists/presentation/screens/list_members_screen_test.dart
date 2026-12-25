@@ -342,7 +342,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(find.text('On this List'), findsOneWidget);
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(top(tester, 'Member 4'), lessThan(top(tester, 'Member 1')));
   });

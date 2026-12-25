@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+
 import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
@@ -18,6 +20,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/profile_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
+import '../../../../support/helpers/geometry.dart';
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
@@ -251,7 +254,7 @@ void main() {
 
       FocusNode nodeOf(Finder inside) => Focus.of(tester.element(inside.first));
       final close = nodeOf(
-        find.descendant(of: _close(), matching: find.byIcon(Icons.close)),
+        find.descendant(of: _close(), matching: find.byType(DzIcon)),
       );
       final preview = nodeOf(
         find.descendant(
@@ -303,10 +306,7 @@ void main() {
             location: AppRouter.editProfilePath,
           );
           expect(tester.takeException(), isNull);
-          expect(
-            tester.getSize(_previewAction()).height,
-            greaterThanOrEqualTo(48),
-          );
+          expectMinTarget(tester, _previewAction());
           await tester.tap(_previewAction());
           await tester.pumpAndSettle();
           expect(find.text(kEditProfilePreviewTitle), findsOneWidget);

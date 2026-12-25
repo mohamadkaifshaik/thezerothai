@@ -4,7 +4,7 @@ import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/widgets/shell/shell_bottom_inset_sliver.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -12,26 +12,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/helpers/contrast.dart';
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/theme_harness.dart';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 const _destinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
-  AppNavDestination(
-    icon: Icons.person_outline,
-    selectedIcon: Icons.person,
-    label: 'Profile',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
+  AppNavDestination(icon: DzIcons.person, label: 'Profile'),
 ];
 
 const _bodyKey = Key('body');
@@ -42,7 +32,7 @@ ShellFabAction? _fab(VoidCallback? onCompose, {bool showFab = true}) =>
     ? null
     : ShellFabAction(
         tooltip: 'New post',
-        icon: Icons.edit_outlined,
+        icon: DzIcons.compose,
         onPressed: onCompose,
       );
 const _sideKey = Key('side');
@@ -61,7 +51,7 @@ Widget _scaffold({
   selectedIndex: selected,
   onDestinationSelected: onSelected ?? (_) {},
   destinations: destinations,
-  onCompose: onCompose,
+  create: _fab(onCompose),
   fab: _fab(onCompose, showFab: showFab),
   drawer: drawer,
   sideColumn: side,
@@ -91,30 +81,28 @@ void main() {
       await _pump(tester, _scaffold());
 
       expect(find.byType(AppFloatingBottomBar), findsOneWidget);
-      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(AppNavRail), findsNothing);
       expect(find.byType(AppNavRail), findsNothing);
       // The page body gets the full width.
       expectSize(tester, find.byKey(_bodyKey), width: 360);
     });
 
-    testWidgets('the selected cell shows the filled glyph, the others the '
-        'outline; each has its name', (tester) async {
+    testWidgets('the selected cell is lit, the others are not; each '
+        'has its name', (tester) async {
       await _pump(tester, _scaffold(selected: 1));
 
-      expect(find.byIcon(Icons.notifications), findsOneWidget);
-      expect(find.byIcon(Icons.home_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(findNav(DzIcons.bell, selected: true), findsOneWidget);
+      expect(findNav(DzIcons.home, selected: false), findsOneWidget);
+      expect(findNav(DzIcons.person, selected: false), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
     });
 
-    testWidgets('with no selection every glyph is the outline one', (
-      tester,
-    ) async {
+    testWidgets('with no selection no cell is lit', (tester) async {
       await _pump(tester, _scaffold(selected: null));
 
-      expect(find.byIcon(Icons.home), findsNothing);
-      expect(find.byIcon(Icons.notifications), findsNothing);
-      expect(find.byIcon(Icons.person), findsNothing);
+      for (final d in _destinations) {
+        expect(findNav(d.icon, selected: true), findsNothing);
+      }
     });
 
     testWidgets('cells are announced as a selected / unselected group', (
@@ -124,7 +112,7 @@ void main() {
       await _pump(tester, _scaffold(selected: 0));
 
       expect(
-        tester.getSemantics(find.byIcon(Icons.home)),
+        tester.getSemantics(findDz(DzIcons.home)),
         isSemantics(
           label: 'Home',
           isButton: true,
@@ -141,17 +129,17 @@ void main() {
       var composed = 0;
       await _pump(tester, _scaffold(onCompose: () => composed++));
 
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(AppFab), findsOneWidget);
       await tester.tap(find.byTooltip('New post'));
       expect(composed, 1);
     });
 
     testWidgets('no floating button without a fab action', (tester) async {
       await _pump(tester, _scaffold(onCompose: () {}, showFab: false));
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppFab), findsNothing);
 
       await _pump(tester, _scaffold());
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppFab), findsNothing);
     });
 
     testWidgets('a scope opens the drawer; without a drawer there is no '
@@ -208,22 +196,21 @@ void main() {
 
       expect(find.byKey(_sideKey), findsNothing);
     });
-
   });
 
   group('desktop (>= 1200dp): extended rail', () {
     testWidgets('1200dp is already the extended layout', (tester) async {
       await _pump(tester, _scaffold(onCompose: () {}), width: 1200);
 
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.extended, isTrue);
       expect(find.text('Home'), findsOneWidget);
     });
 
-    testWidgets('no compose control without onCompose', (tester) async {
+    testWidgets('no create button without an action', (tester) async {
       await _pump(tester, _scaffold(), width: 1400);
 
-      expect(find.widgetWithText(AppPillButton, 'Post'), findsNothing);
+      expect(find.widgetWithText(AppPillButton, 'New post'), findsNothing);
       expect(find.byTooltip('New post'), findsNothing);
     });
 
@@ -289,7 +276,7 @@ void main() {
 
       expect(seen.last, isTrue);
       final chip = tester.getRect(find.byKey(const Key('chip')));
-      final rail = tester.getRect(find.byType(NavigationRail));
+      final rail = tester.getRect(find.byType(AppNavRail));
       expect(chip.bottom, greaterThan(rail.bottom - 24));
     });
 
@@ -298,71 +285,26 @@ void main() {
     ) async {
       await _pump(tester, _scaffold(selected: null), width: 1400);
 
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.selectedIndex, isNull);
     });
-
-    // PR 1.5: rail labels are labelMedium (14 sp) until the phase 3 rail
-    // restyle; weight, not colour alone, marks the selected one.
-    testWidgets('selected rail destinations are bold 14dp labels', (
-      tester,
-    ) async {
-      await _pump(tester, _scaffold(selected: 1), width: 1400);
-
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.selectedIndex, 1);
-      final theme = appLightTheme.navigationRailTheme;
-      expect(theme.selectedLabelTextStyle!.fontWeight, FontWeight.w700);
-      expect(theme.selectedLabelTextStyle!.fontSize, 14);
-      expect(theme.unselectedLabelTextStyle!.fontWeight, FontWeight.w600);
-    });
   });
 
   group('destination groups (ADR-0034)', () {
-    test('railOnly follows the group; the tooltip defaults to the label', () {
-      const primary = AppNavDestination(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Home',
-      );
-      const secondary = AppNavDestination(
-        icon: Icons.groups_outlined,
-        selectedIcon: Icons.groups,
-        label: 'Communities',
-        group: AppNavGroup.secondary,
-        tooltip: 'Your communities',
-      );
-      expect(primary.group, AppNavGroup.primary);
-      expect(primary.railOnly, isFalse);
-      expect(primary.tooltipText, 'Home');
-      expect(secondary.railOnly, isTrue);
-      expect(secondary.tooltipText, 'Your communities');
-    });
-
     testWidgets('the bar keeps the primaries in list order and maps taps '
         'back to the full list', (tester) async {
       const destinations = [
+        AppNavDestination(icon: DzIcons.home, label: 'Home'),
+        AppNavDestination(icon: DzIcons.calendar, label: 'Plans'),
         AppNavDestination(
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
-          label: 'Home',
-        ),
-        AppNavDestination(
-          icon: Icons.event_outlined,
-          selectedIcon: Icons.event,
-          label: 'Plans',
-        ),
-        AppNavDestination(
-          icon: Icons.list_alt_outlined,
-          selectedIcon: Icons.list_alt,
+          icon: DzIcons.list,
           label: 'Lists',
-          group: AppNavGroup.secondary,
+          group: AppNavGroup.more,
         ),
         AppNavDestination(
-          icon: Icons.person_outline,
-          selectedIcon: Icons.person,
+          icon: DzIcons.person,
           label: 'Profile',
-          group: AppNavGroup.secondary,
+          group: AppNavGroup.more,
         ),
       ];
       final taps = <int>[];
@@ -380,110 +322,26 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.home_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.event_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.list_alt_outlined), findsNothing);
-      expect(find.byIcon(Icons.person_outline), findsNothing);
-      // A secondary destination is selected: no bar cell is.
-      expect(find.byIcon(Icons.event), findsNothing);
+      // Another page is open: no cell is lit.
+      expect(findNav(DzIcons.home, selected: false), findsOneWidget);
+      expect(findNav(DzIcons.calendar, selected: false), findsOneWidget);
+      expect(findDz(DzIcons.list), findsNothing);
+      expect(findDz(DzIcons.person), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.event_outlined));
-      expect(taps, [1]);
-    });
-  });
-
-  group('destination groups (ADR-0034)', () {
-    test('railOnly follows the group; the tooltip defaults to the label', () {
-      const primary = AppNavDestination(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Home',
-      );
-      const secondary = AppNavDestination(
-        icon: Icons.groups_outlined,
-        selectedIcon: Icons.groups,
-        label: 'Communities',
-        group: AppNavGroup.secondary,
-        tooltip: 'Your communities',
-      );
-      expect(primary.group, AppNavGroup.primary);
-      expect(primary.railOnly, isFalse);
-      expect(primary.tooltipText, 'Home');
-      expect(secondary.railOnly, isTrue);
-      expect(secondary.tooltipText, 'Your communities');
-    });
-
-    testWidgets('the bar keeps the primaries in list order and maps taps '
-        'back to the full list', (tester) async {
-      const destinations = [
-        AppNavDestination(
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
-          label: 'Home',
-        ),
-        AppNavDestination(
-          icon: Icons.event_outlined,
-          selectedIcon: Icons.event,
-          label: 'Plans',
-        ),
-        AppNavDestination(
-          icon: Icons.list_alt_outlined,
-          selectedIcon: Icons.list_alt,
-          label: 'Lists',
-          group: AppNavGroup.secondary,
-        ),
-        AppNavDestination(
-          icon: Icons.person_outline,
-          selectedIcon: Icons.person,
-          label: 'Profile',
-          group: AppNavGroup.secondary,
-        ),
-      ];
-      final taps = <int>[];
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(360, 800);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ResponsiveScaffold(
-            selectedIndex: 3,
-            onDestinationSelected: taps.add,
-            destinations: destinations,
-            body: const SizedBox.expand(),
-          ),
-        ),
-      );
-
-      expect(find.byIcon(Icons.home_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.event_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.list_alt_outlined), findsNothing);
-      expect(find.byIcon(Icons.person_outline), findsNothing);
-      // A secondary destination is selected: no bar cell is.
-      expect(find.byIcon(Icons.event), findsNothing);
-
-      await tester.tap(find.byIcon(Icons.event_outlined));
+      await tester.tap(findDz(DzIcons.calendar));
       expect(taps, [1]);
     });
   });
 
   group('rail-only destinations (History, W2-7)', () {
     const withBookmarks = [
+      AppNavDestination(icon: DzIcons.home, label: 'Home'),
       AppNavDestination(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Home',
-      ),
-      AppNavDestination(
-        icon: Icons.bookmark_border,
-        selectedIcon: Icons.bookmark,
+        icon: DzIcons.save,
         label: 'History',
-        group: AppNavGroup.secondary,
+        group: AppNavGroup.more,
       ),
-      AppNavDestination(
-        icon: Icons.person_outline,
-        selectedIcon: Icons.person,
-        label: 'Profile',
-      ),
+      AppNavDestination(icon: DzIcons.person, label: 'Profile'),
     ];
 
     Widget scaffold({int? selected, ValueChanged<int>? onSelected}) =>
@@ -500,14 +358,14 @@ void main() {
       int? picked;
       await _pump(tester, scaffold(selected: 2, onSelected: (i) => picked = i));
 
-      expect(find.byIcon(Icons.bookmark_border), findsNothing);
+      expect(findDz(DzIcons.save), findsNothing);
       // Profile (index 2 of 3) is the second cell and shows selected.
-      expect(find.byIcon(Icons.person), findsOneWidget);
-      expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+      expect(findNav(DzIcons.person, selected: true), findsOneWidget);
+      expect(findNav(DzIcons.home, selected: false), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.person));
+      await tester.tap(findDz(DzIcons.person));
       expect(picked, 2);
-      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.tap(findDz(DzIcons.home));
       expect(picked, 0);
     });
 
@@ -516,9 +374,9 @@ void main() {
     ) async {
       await _pump(tester, scaffold(selected: 1));
 
-      expect(find.byIcon(Icons.home), findsNothing);
-      expect(find.byIcon(Icons.person), findsNothing);
-      expect(find.byIcon(Icons.bookmark), findsNothing);
+      expect(findNav(DzIcons.home, selected: true), findsNothing);
+      expect(findNav(DzIcons.person, selected: true), findsNothing);
+      expect(findDz(DzIcons.save), findsNothing);
     });
 
     for (final width in [1200.0]) {
@@ -532,12 +390,12 @@ void main() {
         );
 
         expect(find.byType(AppFloatingBottomBar), findsNothing);
-        final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
         expect(rail.destinations, hasLength(3));
         expect(rail.selectedIndex, 1);
-        expect(find.byIcon(Icons.bookmark), findsOneWidget);
+        expect(findNav(DzIcons.save, selected: true), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.person_outline));
+        await tester.tap(findDz(DzIcons.person));
         expect(picked, 2);
       });
     }
@@ -591,7 +449,6 @@ void main() {
             selectedIndex: 0,
             onDestinationSelected: onSelected ?? (_) {},
             destinations: _destinations,
-            onCompose: onCompose,
             fab: _fab(onCompose),
             body: body ?? const SizedBox.expand(key: _bodyKey),
           ),
@@ -614,12 +471,12 @@ void main() {
       );
       expect(
         tester.getRect(pillFinder),
-        const Rect.fromLTRB(16, 800 - 14 - 64, 344, 800 - 14),
+        const Rect.fromLTRB(12, 800 - 12 - 64, 348, 800 - 12),
       );
     });
 
     for (final safeBottom in [0.0, 34.0]) {
-      testWidgets('the body gets 64 + 14 + $safeBottom of bottom padding and '
+      testWidgets('the body gets 64 + 12 + $safeBottom of bottom padding and '
           'view padding', (tester) async {
         late MediaQueryData media;
         await pumpFloating(
@@ -633,8 +490,8 @@ void main() {
           ),
         );
 
-        expect(media.padding.bottom, 64 + 14 + safeBottom);
-        expect(media.viewPadding.bottom, 64 + 14 + safeBottom);
+        expect(media.padding.bottom, 64 + 12 + safeBottom);
+        expect(media.viewPadding.bottom, 64 + 12 + safeBottom);
         expect(media.padding.bottom, 800 - tester.getRect(pillFinder).top);
       });
     }
@@ -655,7 +512,7 @@ void main() {
         find.byKey(const ValueKey('row-${rows - 1}')),
       );
       expect(last.bottom, lessThanOrEqualTo(pill.top));
-      expect(last.bottom, 800 - 78);
+      expect(last.bottom, 800 - 76);
     });
 
     testWidgets('a SafeArea in the page ends above the bar', (tester) async {
@@ -672,7 +529,7 @@ void main() {
     });
 
     for (final brightness in Brightness.values) {
-      testWidgets('the compose button is the 58dp electric teal disc, above '
+      testWidgets('the floating button is the 56 dp teal disc, above '
           'the bar, in ${brightness.name}', (tester) async {
         var composed = 0;
         await pumpFloating(
@@ -681,39 +538,23 @@ void main() {
           brightness: brightness,
         );
 
-        final fab = find.byType(FloatingActionButton);
-        expectSize(tester, fab, width: 58, height: 58, tolerance: 0);
+        final fab = find.byType(AppFab);
+        expectSize(tester, fab, width: 56, height: 56, tolerance: 0);
         final pill = tester.getRect(pillFinder);
         final rect = tester.getRect(fab);
         expect(rect.overlaps(pill), isFalse);
-        // Design `bottom: 96px`: 18 above the 78 dp the bar reserves.
-        expect(rect.bottom, pill.top - 18);
+        expect(rect.bottom, pill.top - 14);
         // The pumped screen is 800 tall with no bottom inset.
-        expect(800 - rect.bottom, 96);
-        expect(AppFloatingBottomBar.reservedHeight + 18, 96);
-
-        final decoration =
-            tester
-                    .widget<DecoratedBox>(
-                      find
-                          .ancestor(
-                            of: fab,
-                            matching: find.byType(DecoratedBox),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as ShapeDecoration;
-        // Solid electric teal with the artboards' glow (was the primary
-        // gradient with primaryGlow before the Dz redesign).
-        expect(decoration.color, AppPalette.tealElectric);
-        expect(decoration.gradient, isNull);
-        expect(decoration.shadows, AppShadows.fab);
-        expect(decoration.shape, const CircleBorder());
-        final icon = tester.widget<Icon>(find.byIcon(Icons.edit_outlined));
-        final iconColor = IconTheme.of(tester.element(find.byWidget(icon)))
-            .color;
-        expect(iconColor, AppPalette.navy);
+        expect(800 - rect.bottom, 90);
+        expect(360 - rect.right, 16);
+        final button = tester.widget<IconButton>(
+          find.descendant(of: fab, matching: find.byType(IconButton)),
+        );
+        expect(
+          button.style!.backgroundColor!.resolve({}),
+          AppPalette.tealElectric,
+        );
+        expect(button.style!.foregroundColor!.resolve({}), AppPalette.navy);
 
         await tester.tap(find.byTooltip('New post'));
         expect(composed, 1);
@@ -755,13 +596,13 @@ void main() {
       );
 
       final pill = tester.getRect(pillFinder);
-      await tester.tapAt(Offset(8, pill.center.dy));
-      await tester.tapAt(Offset(352, pill.center.dy));
-      await tester.tapAt(Offset(180, pill.bottom + 12));
+      await tester.tapAt(Offset(6, pill.center.dy));
+      await tester.tapAt(Offset(354, pill.center.dy));
+      await tester.tapAt(Offset(180, pill.bottom + 10));
       expect(taps, 3);
       expect(picked, isEmpty);
 
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(findDz(DzIcons.person));
       expect(taps, 3);
       expect(picked, [2]);
     });
@@ -795,7 +636,7 @@ void main() {
       expect(tester.getRect(pillFinder).top, greaterThanOrEqualTo(800));
       await tester.tapAt(shown.center);
       expect(picked, isEmpty);
-      expect(padding.bottom, 78);
+      expect(padding.bottom, 76);
 
       await tester.drag(find.byType(ListView), const Offset(0, 100));
       await tester.pumpAndSettle();
@@ -812,13 +653,13 @@ void main() {
     testWidgets('the floating button drops into the corner while the bar is '
         'scrolled away, and rises with it', (tester) async {
       await pumpFloating(tester, onCompose: () {}, body: list());
-      final fab = find.byType(AppGradientFab);
+      final fab = find.byType(AppFab);
       final above = tester.getRect(fab);
 
       await tester.drag(find.byType(ListView), const Offset(0, -300));
       await tester.pumpAndSettle();
       final corner = tester.getRect(fab);
-      // From 18 above the bar's reserve (bottom: 96) to 16 off the edge.
+      // From above the bar to 16 off the edge.
       expect(
         corner.top - above.top,
         AppFloatingBottomBar.reservedHeight + AppSize.floatingFabGap - 16,
@@ -845,7 +686,7 @@ void main() {
           )
           .excluding;
       expect(excluded(), isFalse);
-      expect(tester.getSemantics(find.byIcon(Icons.home)).label, 'Home');
+      expect(tester.getSemantics(findDz(DzIcons.home)).label, 'Home');
 
       await tester.drag(find.byType(ListView), const Offset(0, -300));
       await tester.pumpAndSettle();
@@ -915,11 +756,10 @@ void main() {
       testWidgets('a TabBarView tab: scrolling down hides the bar; without '
           'the helper the last row ends where the pill comes back, with it '
           'the row ends above the pill', (tester) async {
-        // 13 rows end at 780, inside the 78 dp of the bar (its top: 722; it
-        // was 12 rows and 90 dp before the Dz bar).
+        // 13 rows end at 780, inside the 76 dp of the bar (its top: 724).
         await pumpFloating(tester, body: tabbedPage(inset: false, rows: 13));
         final shown = tester.getRect(pillFinder);
-        expect(shown.top, 722);
+        expect(shown.top, 724);
         await tester.drag(find.text('a 3'), const Offset(0, -300));
         await tester.pumpAndSettle();
         expect(
@@ -937,7 +777,7 @@ void main() {
 
         final last = tester.getRect(find.byKey(const ValueKey('a-12')));
         expect(last.bottom, lessThanOrEqualTo(shown.top));
-        expect(insetHeight(tester), 78);
+        expect(insetHeight(tester), 76);
       });
 
       for (final safeBottom in [0.0, 34.0]) {
@@ -950,7 +790,7 @@ void main() {
             body: tabbedPage(inset: true),
           );
 
-          expect(insetHeight(tester), 78 + safeBottom);
+          expect(insetHeight(tester), 76 + safeBottom);
         });
       }
 
@@ -1042,17 +882,15 @@ void main() {
         );
         expect(
           find.byType(
-            env.size.width >= AppBreakpoints.desktop
-                ? NavigationRail
-                : AppNavRail,
+            env.size.width >= AppBreakpoints.desktop ? AppNavRail : AppNavRail,
           ),
           phone ? findsNothing : findsOneWidget,
         );
         if (phone) {
-          expectMinTarget(tester, find.byType(FloatingActionButton));
+          expectMinTarget(tester, find.byType(AppFab));
           expect(
             tester
-                .getRect(find.byType(FloatingActionButton))
+                .getRect(find.byType(AppFab))
                 .overlaps(tester.getRect(pillFinder)),
             isFalse,
           );
@@ -1084,390 +922,39 @@ void main() {
     expectNoOverflow(tester);
   });
 
-  group('rail style (PR 3.5, 600dp and up)', () {
-    // The new shell's full rail: the five primaries, then the secondaries.
-    const shell = [
-      AppNavDestination(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Home',
-      ),
-      AppNavDestination(
-        icon: Icons.search,
-        selectedIcon: Icons.manage_search,
-        label: 'Explore',
-      ),
-      AppNavDestination(
-        icon: Icons.event_outlined,
-        selectedIcon: Icons.event,
-        label: 'Plans',
-      ),
-      AppNavDestination(
-        icon: Icons.notifications_none,
-        selectedIcon: Icons.notifications,
-        label: 'Notifications',
-      ),
-      AppNavDestination(
-        icon: Icons.mail_outline,
-        selectedIcon: Icons.mail,
-        label: 'Messages',
-      ),
-      AppNavDestination(
-        icon: Icons.list_alt_outlined,
-        selectedIcon: Icons.list_alt,
-        label: 'Lists',
-        group: AppNavGroup.secondary,
-      ),
-      AppNavDestination(
-        icon: Icons.groups_outlined,
-        selectedIcon: Icons.groups,
-        label: 'Communities',
-        group: AppNavGroup.secondary,
-      ),
-      AppNavDestination(
-        icon: Icons.bookmark_border,
-        selectedIcon: Icons.bookmark,
-        label: 'History',
-        group: AppNavGroup.secondary,
-      ),
-      AppNavDestination(
-        icon: Icons.person_outline,
-        selectedIcon: Icons.person,
-        label: 'Profile',
-        group: AppNavGroup.secondary,
-      ),
-      AppNavDestination(
-        icon: Icons.more_horiz,
-        selectedIcon: Icons.more_horiz,
-        label: 'More',
-        group: AppNavGroup.secondary,
-      ),
-    ];
-
-    NavigationRail rail(WidgetTester tester) =>
-        tester.widget<NavigationRail>(find.byType(NavigationRail));
-    Finder inRail(Finder f) =>
-        find.descendant(of: find.byType(NavigationRail), matching: f);
-    // The colour and style a text or glyph is painted with.
-    TextStyle painted(WidgetTester tester, Finder f) => tester
-        .widget<RichText>(
-          find.descendant(of: f, matching: find.byType(RichText)).first,
-        )
-        .text
-        .style!;
-    AppColors colorsOf(Brightness b) =>
-        b == Brightness.dark ? AppColors.dark : AppColors.light;
-    ThemeData themeOf(Brightness b) => buildAppTheme(brightness: b);
-
-    for (final width in [1440.0]) {
-      final desktop = width >= AppBreakpoints.desktop;
-      final w = '${width.toInt()}dp';
-
-      for (final brightness in Brightness.values) {
-        final b = brightness.name;
-
-        testWidgets('$w $b: the indicator is a selectedIndicator pill behind '
-            'the filled glyph; labels w800 / w600 text2', (tester) async {
-          await _pump(
-            tester,
-            _scaffold(selected: 3, destinations: shell),
-            width: width,
-            height: 1000,
-            brightness: brightness,
-          );
-          final colors = colorsOf(brightness);
-          final scheme = themeOf(brightness).colorScheme;
-          final r = rail(tester);
-
-          expect(r.indicatorShape, const StadiumBorder());
-          expect(r.indicatorColor, colors.selectedIndicator);
-          expect(r.selectedIconTheme!.color, scheme.onPrimary);
-          expect(r.unselectedIconTheme!.color, colors.text2);
-          expect(r.selectedLabelTextStyle!.fontWeight, FontWeight.w800);
-          expect(r.selectedLabelTextStyle!.color, scheme.onSurface);
-          expect(r.unselectedLabelTextStyle!.fontWeight, FontWeight.w600);
-          expect(r.unselectedLabelTextStyle!.color, colors.text2);
-          // Weight, never `fontVariations` (the engine maps the axis).
-          expect(
-            r.selectedLabelTextStyle!.fontVariations?.where(
-              (v) => v.axis == 'wght',
-            ),
-            anyOf(isNull, isEmpty),
-          );
-
-          // The selected glyph is the filled one, painted in the pill's ink.
-          expect(inRail(find.byIcon(Icons.notifications)), findsOneWidget);
-          expect(inRail(find.byIcon(Icons.notifications_none)), findsNothing);
-          expect(
-            painted(tester, inRail(find.byIcon(Icons.notifications))).color,
-            scheme.onPrimary,
-          );
-          expect(
-            painted(tester, inRail(find.byIcon(Icons.home_outlined))).color,
-            colors.text2,
-          );
-          // Contrast pairs: glyph on the pill, labels and glyphs on the page.
-          expect(
-            contrast(scheme.onPrimary, colors.selectedIndicator),
-            greaterThanOrEqualTo(4.5),
-          );
-          expect(
-            contrast(colors.text2, scheme.surface),
-            greaterThanOrEqualTo(4.5),
-          );
-          expect(
-            contrast(scheme.onSurface, scheme.surface),
-            greaterThanOrEqualTo(4.5),
-          );
-
-          if (desktop) {
-            // The labels as painted on the extended rail.
-            final selected = painted(
-              tester,
-              inRail(find.text('Notifications')),
-            );
-            expect(selected.fontWeight, FontWeight.w800);
-            expect(selected.color, scheme.onSurface);
-            final other = painted(tester, inRail(find.text('Home')));
-            expect(other.fontWeight, FontWeight.w600);
-            expect(other.color, colors.text2);
-          }
-        });
-
-        testWidgets('$w $b: the compose control is the teal primary with '
-            'a navy label that reads on both gradient stops', (tester) async {
-          var composed = 0;
-          await _pump(
-            tester,
-            _scaffold(
-              onCompose: () => composed++,
-              destinations: shell,
-            ),
-            width: width,
-            height: 1000,
-            brightness: brightness,
-          );
-          final colors = colorsOf(brightness);
-
-          final Color label;
-          if (desktop) {
-            final pill = find.widgetWithText(AppPillButton, 'Post');
-            expect(pill, findsOneWidget);
-            expectSize(
-              tester,
-              pill,
-              width: AppSize.railPostWidth,
-              height: AppSize.railPostHeight,
-            );
-            final ink = tester.widget<Ink>(
-              find.descendant(of: pill, matching: find.byType(Ink)),
-            );
-            final box = ink.decoration! as BoxDecoration;
-            expect(box.color, colors.primaryFill);
-            expect(box.gradient, isNull);
-            expect(box.boxShadow, isNull);
-            label = painted(tester, find.text('Post')).color!;
-            expect(find.byType(FilledButton), findsNothing);
-          } else {
-            final glyph = inRail(find.byIcon(Icons.edit_outlined));
-            final fill = tester.widget<DecoratedBox>(
-              find.ancestor(
-                of: glyph,
-                matching: find.byWidgetPredicate(
-                  (w) =>
-                      w is DecoratedBox &&
-                      w.decoration is ShapeDecoration &&
-                      (w.decoration as ShapeDecoration).shadows != null,
-                ),
-              ),
-            );
-            final shape = fill.decoration as ShapeDecoration;
-            expect(shape.shape, const CircleBorder());
-            expect(shape.color, colors.primaryFill);
-            expect(shape.shadows, AppShadows.primaryGlow);
-            expectSize(
-              tester,
-              find.byWidget(fill),
-              width: AppSize.railPostHeight,
-              height: AppSize.railPostHeight,
-            );
-            label = painted(tester, glyph).color!;
-          }
-          expect(label, colors.primaryFillLabel);
-          expect(
-            contrast(label, colors.primaryFill),
-            greaterThanOrEqualTo(4.5),
-          );
-
-          await tester.tap(find.byTooltip('New post'));
-          expect(composed, 1);
-        });
-      }
-
-      testWidgets('$w: the primaries, then the secondaries, in list order; no '
-          'divider on the NavigationRail', (tester) async {
-        // No selection: every glyph is the outline one.
-        await _pump(
-          tester,
-          _scaffold(selected: null, destinations: shell),
-          width: width,
-          height: 1000,
-        );
-
-        final r = rail(tester);
-        expect(r.destinations, hasLength(shell.length));
-        // Every primary sits before every secondary.
-        final groups = [for (final d in shell) d.group];
-        expect(groups.take(5), everyElement(AppNavGroup.primary));
-        expect(groups.skip(5), everyElement(AppNavGroup.secondary));
-        final ys = [
-          for (final d in shell)
-            tester.getCenter(inRail(find.byIcon(d.icon))).dy,
-        ];
-        for (var i = 1; i < ys.length; i++) {
-          expect(ys[i], greaterThan(ys[i - 1]), reason: shell[i].label);
-        }
-        // Ruling: `NavigationRail.leading`/`trailing` sit above or below all
-        // the items, so the group divider is `AppNavRail`'s (the tablet
-        // layout, asserted in the 'tablet layout' group below). This rail
-        // stays as it was.
-        expect(inRail(find.byType(Divider)), findsNothing);
-      });
-
-      testWidgets('$w: the selected destination is announced as selected', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await _pump(
-          tester,
-          _scaffold(selected: 3, destinations: shell),
-          width: width,
-          height: 1000,
-        );
-
-        expect(
-          tester.getSemantics(inRail(find.byIcon(Icons.notifications))),
-          isSemantics(isSelected: true, hasSelectedState: true),
-        );
-        expect(
-          tester.getSemantics(inRail(find.byIcon(Icons.home_outlined))),
-          isSemantics(isSelected: false, hasSelectedState: true),
-        );
-        handle.dispose();
-      });
-
-    }
-
-    void matrix(
-      List<double> widths,
-      List<double> scales, {
-      Map<double, double>? heights,
-      required String set,
-    }) => forEachThemeAndWidth(
-      '$set: no overflow and 48dp compose targets',
-      (tester, env) async {
-        await _pump(
-          tester,
-          _scaffold(
-            onCompose: () {},
-            destinations: shell,
-            side: const SizedBox(height: 100),
-            chip: (extended) => const SizedBox(width: 56, height: 56),
-            drawer: const Drawer(),
-          ),
-          width: env.size.width,
-          height: env.size.height,
-          brightness: env.brightness,
-          textScale: env.textScale,
-        );
-
-        expectNoOverflow(tester);
-        if (env.size.width >= AppBreakpoints.mobile) {
-          final rail = env.size.width >= AppBreakpoints.desktop
-              ? find.byType(NavigationRail)
-              : find.byType(AppNavRail);
-          final target = tester.getSize(
-            find.descendant(of: rail, matching: find.byTooltip('New post')),
-          );
-          expect(target.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-          expect(
-            target.height,
-            greaterThanOrEqualTo(AppSpacing.minTapTarget),
-          );
-        }
-      },
-      widths: widths,
-      textScales: scales,
-      heights: heights,
-    );
-
-    matrix(
-      kRedesignWidths,
-      kRedesignTextScales,
-      heights: kRedesignHeights,
-      set: 'redesign widths',
-    );
-    matrix(kMatrixWidths, kRedesignTextScales, set: 'boundaries');
-  });
-
   group('tablet layout (T1)', () {
     // The new shell's rail: five primaries, four secondaries and More.
     List<AppNavDestination> shell() => [
+      const AppNavDestination(icon: DzIcons.home, label: 'Home'),
+      const AppNavDestination(icon: DzIcons.search, label: 'Explore'),
+      const AppNavDestination(icon: DzIcons.plans, label: 'Plans'),
+      const AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
+      const AppNavDestination(icon: DzIcons.mail, label: 'Messages'),
       const AppNavDestination(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Home',
-      ),
-      const AppNavDestination(
-        icon: Icons.search,
-        selectedIcon: Icons.manage_search,
-        label: 'Explore',
-      ),
-      const AppNavDestination(
-        icon: Icons.track_changes,
-        selectedIcon: Icons.adjust,
-        label: 'Plans',
-      ),
-      const AppNavDestination(
-        icon: Icons.notifications_none,
-        selectedIcon: Icons.notifications,
-        label: 'Notifications',
-      ),
-      const AppNavDestination(
-        icon: Icons.mail_outline,
-        selectedIcon: Icons.mail,
-        label: 'Messages',
-      ),
-      const AppNavDestination(
-        icon: Icons.list_alt_outlined,
-        selectedIcon: Icons.list_alt,
+        icon: DzIcons.list,
         label: 'Lists',
-        group: AppNavGroup.secondary,
+        group: AppNavGroup.more,
       ),
       const AppNavDestination(
-        icon: Icons.groups_outlined,
-        selectedIcon: Icons.groups,
+        icon: DzIcons.people,
         label: 'Communities',
-        group: AppNavGroup.secondary,
+        group: AppNavGroup.more,
       ),
       const AppNavDestination(
-        icon: Icons.bookmark_border,
-        selectedIcon: Icons.bookmark,
+        icon: DzIcons.save,
         label: 'History',
-        group: AppNavGroup.secondary,
+        group: AppNavGroup.more,
       ),
       const AppNavDestination(
-        icon: Icons.person_outline,
-        selectedIcon: Icons.person,
+        icon: DzIcons.person,
         label: 'Profile',
-        group: AppNavGroup.secondary,
+        group: AppNavGroup.more,
       ),
       AppNavDestination(
-        icon: Icons.more_horiz,
-        selectedIcon: Icons.more_horiz,
+        icon: DzIcons.more,
         label: 'More',
         semanticsLabel: 'More, menu',
-        group: AppNavGroup.secondary,
+        group: AppNavGroup.rail,
         onActivate: (_) {},
       ),
     ];
@@ -1481,7 +968,11 @@ void main() {
       selectedIndex: selected,
       onDestinationSelected: onSelected ?? (_) {},
       destinations: shell(),
-      onCompose: () {},
+      create: ShellFabAction(
+        tooltip: 'New post',
+        icon: DzIcons.compose,
+        onPressed: () {},
+      ),
       onMoreFolded: onMoreFolded,
       drawer: const Drawer(),
       sideColumn: const SizedBox(key: _sideKey, height: 10),
@@ -1527,7 +1018,6 @@ void main() {
           'body fills the rest: no dead strip', (tester) async {
         await pumpTablet(tester, tablet(), width: width);
 
-        expect(find.byType(NavigationRail), findsNothing);
         expect(find.byType(AppFloatingBottomBar), findsNothing);
         expect(
           tester.getRect(find.byType(AppNavRail)),
@@ -1539,7 +1029,7 @@ void main() {
         );
         // No side column, drawer scope or phone compose button.
         expect(find.byKey(_sideKey), findsNothing);
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(AppFab), findsNothing);
         expect(find.byKey(const Key('chip')), findsOneWidget);
         expectSize(tester, find.byKey(const Key('chip')), width: 40);
         final geometry = ShellGeometry.maybeOf(
@@ -1549,56 +1039,6 @@ void main() {
         expect(geometry.content, tester.getRect(find.byKey(_bodyKey)));
       });
     }
-
-    testWidgets('the group divider sits between the primaries and the '
-        'secondaries (the phase 3.5 tripwire, tablet side)', (tester) async {
-      await pumpTablet(tester, tablet());
-
-      final divider = inRail(find.byType(Divider));
-      expect(divider, findsOneWidget);
-      final y = tester.getCenter(divider).dy;
-      expect(
-        y,
-        greaterThan(
-          tester.getCenter(inRail(find.byIcon(Icons.mail_outline))).dy,
-        ),
-      );
-      expect(
-        y,
-        lessThan(
-          tester.getCenter(inRail(find.byIcon(Icons.list_alt_outlined))).dy,
-        ),
-      );
-    });
-
-    testWidgets('the compose button is the 52 dp gradient circle "New '
-        'post"', (tester) async {
-      await pumpTablet(tester, tablet());
-
-      final glyph = inRail(find.byIcon(Icons.edit_outlined));
-      final fill = tester.widget<DecoratedBox>(
-        find.ancestor(
-          of: glyph,
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is DecoratedBox &&
-                w.decoration is ShapeDecoration &&
-                (w.decoration as ShapeDecoration).shadows != null,
-          ),
-        ),
-      );
-      expect(
-        (fill.decoration as ShapeDecoration).color,
-        AppColors.light.primaryFill,
-      );
-      expectSize(
-        tester,
-        find.byWidget(fill),
-        width: AppSize.railPostHeight,
-        height: AppSize.railPostHeight,
-      );
-      expect(inRail(find.byTooltip('New post')), findsOneWidget);
-    });
 
     testWidgets('per-pane safe areas: no outer SafeArea; the rail takes the '
         'leading inset, the pane stops at the trailing one and gets the top '
@@ -1698,7 +1138,7 @@ void main() {
       final home = tester.getRect(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: find.byIcon(Icons.home),
+          matching: findDz(DzIcons.home),
         ),
       );
       expect(home.center.dx, closeTo(808 + AppSize.railCompact / 2, 0.5));
@@ -1729,7 +1169,7 @@ void main() {
       final home = tester.getRect(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: find.byIcon(Icons.home),
+          matching: findDz(DzIcons.home),
         ),
       );
       expect(home.left, greaterThanOrEqualTo(44));
@@ -1773,8 +1213,7 @@ void main() {
 
       for (final width in [1200.0, 1440.0]) {
         await pumpTablet(tester, tablet(), width: width, height: 900);
-        expect(find.byType(AppNavRail), findsNothing);
-        final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
         expect(rail.extended, isTrue);
         expect(find.byKey(_sideKey), findsOneWidget);
         // (At 1200 the side column squeezes the column, as today.)
@@ -1782,7 +1221,6 @@ void main() {
           expectSize(tester, find.byKey(_bodyKey), width: AppSize.contentMax);
         }
       }
-
     });
 
     testWidgets('boundaries: the chrome at each side of 600, 840 and 1200', (
@@ -1791,14 +1229,16 @@ void main() {
       for (final width in kBoundaryWidths) {
         await pumpTablet(tester, tablet(), width: width, height: 900);
         final band = ShellBand.of(width);
+        final rail = tester
+            .widgetList<AppNavRail>(find.byType(AppNavRail))
+            .firstOrNull;
         expect(
-          find.byType(AppNavRail),
-          band.isTablet ? findsOneWidget : findsNothing,
-          reason: '$width',
-        );
-        expect(
-          find.byType(NavigationRail),
-          band == ShellBand.desktop ? findsOneWidget : findsNothing,
+          rail?.extended,
+          band.isTablet
+              ? isFalse
+              : band == ShellBand.desktop
+              ? isTrue
+              : isNull,
           reason: '$width',
         );
         expect(
@@ -1826,8 +1266,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(
-        Focus.of(tester.element(inRail(find.byIcon(Icons.notifications))))
-            .hasPrimaryFocus,
+        Focus.of(tester.element(inRail(findDz(DzIcons.bell)))).hasPrimaryFocus,
         isTrue,
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -1838,9 +1277,7 @@ void main() {
       );
     });
 
-    testWidgets('R2 (1024 x 640): More is handed the folded secondaries', (
-      tester,
-    ) async {
+    testWidgets('More is handed the pages it holds', (tester) async {
       final folded = <List<int>>[];
       await pumpTablet(
         tester,
@@ -1849,8 +1286,8 @@ void main() {
         height: 640,
       );
 
-      expect(inRail(find.byIcon(Icons.list_alt_outlined)), findsNothing);
-      await tester.tap(inRail(find.byIcon(Icons.more_horiz)));
+      expect(inRail(findDz(DzIcons.list)), findsNothing);
+      await tester.tap(inRail(findDz(DzIcons.more)));
       expect(folded, [
         [5, 6, 7, 8],
       ]);
@@ -1890,16 +1327,19 @@ void main() {
   group('list pane (band B, tablet layout, T4)', () {
     const masterKey = Key('master');
 
-    Widget shell() =>
-        ResponsiveScaffold(
-          selectedIndex: 0,
-          onDestinationSelected: (_) {},
-          destinations: _destinations,
-          onCompose: () {},
-          sideColumn: const SizedBox(key: _sideKey, height: 10),
-          masterPane: const SizedBox.expand(key: masterKey),
-          body: const SizedBox.expand(key: _bodyKey),
-        );
+    Widget shell() => ResponsiveScaffold(
+      selectedIndex: 0,
+      onDestinationSelected: (_) {},
+      destinations: _destinations,
+      create: ShellFabAction(
+        tooltip: 'New post',
+        icon: DzIcons.compose,
+        onPressed: () {},
+      ),
+      sideColumn: const SizedBox(key: _sideKey, height: 10),
+      masterPane: const SizedBox.expand(key: masterKey),
+      body: const SizedBox.expand(key: _bodyKey),
+    );
 
     Future<void> pumpAt(WidgetTester tester, Widget child, double width) =>
         pumpThemed(

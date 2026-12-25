@@ -68,7 +68,6 @@ void main() {
   ];
 
   for (final MapEntry(key: mode, value: flags) in modes.entries) {
-    final tablet = true;
     for (final (below, above) in crossings) {
       testWidgets('$mode: a shell page keeps its scroll offset, field text '
           'and cubit across ${below.toInt()} <-> ${above.toInt()} dp', (
@@ -173,15 +172,10 @@ void main() {
           final tabletBand =
               width >= AppBreakpoints.mobile && width < AppBreakpoints.desktop;
           expect(
-            find.byType(AppNavRail),
-            tablet && tabletBand ? findsOneWidget : findsNothing,
-            reason: reason,
-          );
-          expect(
-            find.byType(NavigationRail),
-            width >= AppBreakpoints.mobile && !(tablet && tabletBand)
-                ? findsOneWidget
-                : findsNothing,
+            tester
+                .widgetList<AppNavRail>(find.byType(AppNavRail))
+                .map((rail) => rail.extended),
+            [if (width >= AppBreakpoints.mobile) !tabletBand],
             reason: reason,
           );
           // Band B draws no context pane either: the page keeps its state

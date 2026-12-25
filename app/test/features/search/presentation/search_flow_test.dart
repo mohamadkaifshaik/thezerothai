@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/app/session_wiring.dart';
@@ -319,8 +320,7 @@ void main() {
     for (final s in [false, true]) {
       for (final t in [false, true]) {
         for (final f in [false, true]) {
-          final name =
-              'search=$s trends=$t follow_suggestions=$f';
+          final name = 'search=$s trends=$t follow_suggestions=$f';
           testWidgets(name, (tester) async {
             final flags = {
               'graph',
@@ -397,7 +397,10 @@ void main() {
       final bar = find.byType(AppFloatingBottomBar);
       expect(bar, findsOneWidget);
       expect(
-        find.descendant(of: bar, matching: byNavIcon(Icons.search)),
+        find.descendant(
+          of: bar,
+          matching: findNav(DzIcons.search, selected: false),
+        ),
         findsOneWidget,
       );
     });
@@ -479,9 +482,7 @@ void main() {
       expect(results, findsOneWidget);
       for (final tab in ['Posts', kSearchMediaLabel, 'People', 'Top']) {
         final label = find.descendant(
-          of: tab == kSearchMediaLabel
-              ? results
-              : find.byType(AppTabBar),
+          of: tab == kSearchMediaLabel ? results : find.byType(AppTabBar),
           matching: find.text(tab),
         );
         await tester.ensureVisible(label.first);

@@ -10,7 +10,6 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
@@ -21,6 +20,7 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/case_decision.dart';
 import '../../domain/community_rules.dart';
 import '../../domain/report_rules.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import 'case_decision_form.dart';
 import 'case_evidence.dart';
 import 'case_records_sheet.dart';
@@ -110,7 +110,7 @@ class _CaseDetailViewState extends State<CaseDetailView> {
               onBack: widget.onBack,
               actions: [
                 if (detail != null)
-                  AppRoundMenu(
+                  AppMoreButton(
                     tooltip: 'Case options',
                     onSelected: (choice) => _option(context, detail, choice),
                     itemBuilder: (_) => const [

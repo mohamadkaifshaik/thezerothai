@@ -139,7 +139,7 @@ void main() {
       await tester.tapAt(
         tester.getCenter(
           find.descendant(
-            of: find.byType(NavigationRail),
+            of: find.byType(AppNavRail),
             matching: find.text('Home'),
           ),
         ),

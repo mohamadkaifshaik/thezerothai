@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -76,6 +75,7 @@ import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../beacons/presentation/bloc/community_plans_cubit.dart';
 import '../../beacons/presentation/widgets/cards/beacon_row.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import 'widgets/community_plans.dart';
 
 /// The tabs of the page.
@@ -555,15 +555,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 action: _section == _Section.plans
                     ? ShellFabAction(
                         tooltip: 'New plan',
-                        icon: Icons.add,
-                        dzIcon: DzIcons.planAdd,
-                        dzIconSize: 26,
+                        icon: DzIcons.plus,
                         onPressed: _newPlan,
                       )
                     : fab.canCompose
                     ? ShellFabAction(
                         tooltip: 'Post in ${fab.name}',
-                        icon: Icons.edit_outlined,
+                        icon: DzIcons.compose,
                         onPressed: _composeHere,
                       )
                     : null,
@@ -653,7 +651,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             CommunityJoinState.banned;
                         final menu = !showReport
                             ? null
-                            : AppRoundMenu(
+                            : AppMoreButton(
+                                onCover: true,
                                 tooltip: 'Community options',
                                 onSelected: (_) => unawaited(_report()),
                                 itemBuilder: (_) => const [

@@ -42,6 +42,8 @@ _Reading _read(WidgetTester tester, Finder page) {
     if (data.flagsCollection.isHeader) out.headers.add(label);
     if (data.flagsCollection.isButton) out.buttons.add(label);
     if (data.hasAction(SemanticsAction.tap)) out.tappable.add(label);
+    // What is merged into this node is not read on its own.
+    if (n.mergeAllDescendantsIntoThisNode) return;
     n.visitChildren((c) {
       walk(c);
       return true;

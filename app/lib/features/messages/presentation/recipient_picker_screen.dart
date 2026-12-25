@@ -114,8 +114,7 @@ class RecipientPicker extends StatelessWidget {
         children: [
           AppBackHeader(
             title: title,
-            backTooltip: 'Close',
-            backIcon: Icons.close,
+            close: true,
             titleMaxLines: 2,
             onBack: () => _close(context, dialogRoute: share != null),
           ),
@@ -351,8 +350,7 @@ class _PickerViewState extends State<_PickerView> {
         children: [
           AppBackHeader(
             title: _share == null ? 'New message' : 'Send in a message',
-            backTooltip: 'Close',
-            backIcon: Icons.close,
+            close: true,
             titleMaxLines: 2,
             onBack: () => _close(context, dialogRoute: _share != null),
           ),

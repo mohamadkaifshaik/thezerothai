@@ -3,10 +3,11 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/media_feature_flag.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// Opens the image description (alt text) editor: a full-screen route below
 /// [AppBreakpoints.mobile] wide, a centred dialog above (the same split as
@@ -40,7 +41,7 @@ Future<String?> showAltTextEditor(
 }
 
 /// The content of the editor: Cancel, the "Description" title and a Save pill
-/// ([AppFormHeader]); the image preview; the description field with a
+/// ([AppBackHeader]); the image preview; the description field with a
 /// [CharacterCounter] against [kMaxAltTextLength] counted in code points (the
 /// unit `AttachmentsCubit.setAltText` clips to). Over the limit the counter
 /// turns red and Save is off; an empty description is valid (it clears the
@@ -82,13 +83,19 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppFormHeader(
+            AppBackHeader(
               title: 'Description',
-              onCancel: () => Navigator.of(context).pop(),
-              actionLabel: 'Save',
-              onAction: remaining < 0
-                  ? null
-                  : () => Navigator.of(context).pop(_controller.text),
+              close: true,
+              onBack: () => Navigator.of(context).pop(),
+              actions: [
+                AppPillButton(
+                  label: 'Save',
+                  compact: true,
+                  onPressed: remaining < 0
+                      ? null
+                      : () => Navigator.of(context).pop(_controller.text),
+                ),
+              ],
             ),
             Flexible(
               child: SingleChildScrollView(

@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -15,6 +14,7 @@ import '../../domain/lists_feature_flag.dart';
 import '../bloc/list_editor_cubit.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 
 /// Opens the create / edit form of a List: a full-screen page below
 /// 600dp, a dialog from 600dp. Resolves with the [ListEditorOutcome] (saved or
@@ -134,13 +134,19 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppFormHeader(
+            AppBackHeader(
               title: editing ? 'Edit List' : 'Create a List',
-              actionLabel: 'Save',
-              busy: busy,
-              busySemanticsLabel: 'Saving',
-              onCancel: () => Navigator.of(context).pop(),
-              onAction: _canSave && !busy ? _save : null,
+              close: true,
+              onBack: busy ? null : () => Navigator.of(context).pop(),
+              actions: [
+                AppPillButton(
+                  label: 'Save',
+                  compact: true,
+                  busy: busy,
+                  busySemanticsLabel: 'Saving',
+                  onPressed: _canSave && !busy ? _save : null,
+                ),
+              ],
             ),
             Flexible(
               child: SingleChildScrollView(

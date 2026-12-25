@@ -1,38 +1,39 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import 'app_icon_button.dart';
 
-/// A "more" menu on the same white disc as an [AppRoundAction], for a page
-/// whose actions sit on a drawing. [tooltip] is also its spoken name.
-class AppRoundMenu extends StatelessWidget {
-  const AppRoundMenu({
+/// The menu of a page: three dots on the box of an [AppIconButton], on a disc
+/// [onCover]. [tooltip] is also its spoken name.
+class AppMoreButton extends StatelessWidget {
+  const AppMoreButton({
     super.key,
     required this.tooltip,
     required this.onSelected,
     required this.itemBuilder,
     this.enabled = true,
+    this.onCover = false,
   });
 
   final String tooltip;
   final PopupMenuItemSelected<String> onSelected;
   final PopupMenuItemBuilder<String> itemBuilder;
   final bool enabled;
+  final bool onCover;
 
   @override
   Widget build(BuildContext context) {
-    final light = Theme.of(context).brightness == Brightness.light;
+    final colors = Theme.of(context).colorScheme;
     return AppTapArea(
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: const CircleBorder(),
-          color: light
-              ? AppPalette.white
-              : Theme.of(context).colorScheme.surfaceContainerHigh,
-          shadows: light ? AppShadows.softRaised : null,
+          color: onCover ? colors.surface : null,
         ),
         child: SizedBox.square(
-          dimension: AppHeaderTokens.action,
+          dimension: AppIconButton.size,
           child: Semantics(
             button: true,
             label: tooltip,
@@ -40,8 +41,8 @@ class AppRoundMenu extends StatelessWidget {
               tooltip: tooltip,
               enabled: enabled,
               padding: EdgeInsets.zero,
-              iconColor: Theme.of(context).colorScheme.onSurface,
-              icon: const Icon(Icons.more_horiz, size: AppIconSize.lg),
+              iconColor: colors.onSurface,
+              icon: const DzIcon(DzIcons.more, size: AppIconButton.iconSize),
               onSelected: onSelected,
               itemBuilder: itemBuilder,
             ),

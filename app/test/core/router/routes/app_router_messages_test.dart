@@ -12,7 +12,6 @@ import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
-import 'package:dzeroth/features/settings/presentation/widgets/message_settings_action.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/draft_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.dart';
@@ -276,10 +275,8 @@ void main() {
         'groups',
       }, groupChats: chats);
       expect(path, AppRouter.messagesPath);
-      // New group moved to Message settings: no inline action, the gear is
-      // there.
+      // New group is under New message: no inline action.
       expect(find.text(kNewGroupTitle), findsNothing);
-      expect(find.byType(MessageSettingsAction), findsOneWidget);
 
       await tester.tap(find.text('Trip'));
       await tester.pumpAndSettle();

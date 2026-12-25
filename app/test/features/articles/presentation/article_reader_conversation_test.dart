@@ -39,6 +39,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/fixtures/beacons_fixtures.dart';
+import '../../../support/helpers/geometry.dart';
 
 class _Articles extends Fake implements ArticlesRepository {
   _Articles(this.record);
@@ -468,18 +469,7 @@ void main() {
         expect(title.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
         // Every bar action is at least 48 dp square.
         for (final tooltip in ['Back', 'Focus mode', 'More options']) {
-          final box = tester.getSize(
-            find
-                .ancestor(
-                  of: find.byTooltip(tooltip),
-                  matching: find.byWidgetPredicate(
-                    (w) => w is IconButton || w is PopupMenuButton,
-                  ),
-                )
-                .first,
-          );
-          expect(box.width, greaterThanOrEqualTo(48), reason: tooltip);
-          expect(box.height, greaterThanOrEqualTo(48), reason: tooltip);
+          expectMinTarget(tester, find.byTooltip(tooltip), reason: tooltip);
         }
         await tester.scrollUntilVisible(
           find.text('Great read'),

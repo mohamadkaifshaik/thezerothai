@@ -7,12 +7,6 @@ abstract final class AppTypeTokens {
   static const double displayLineHeight = 1.02;
   static const double eyebrowSize = 12;
 
-  /// Tablet and desktop scale (dz.css, `--type-scale` 1): captions 12-13,
-  /// secondary 14, body and row titles 15, buttons and the Post pill 17, the
-  /// desktop rail labels 17 (one step with the Post pill under them), card
-  /// and section titles 17, bar titles 20.
-  static const double railLabelSize = 17;
-
   /// Inter optical sizes: text 14, display 32 from 20 sp up.
   static const double opszText = 14;
   static const double opszDisplay = 32;
@@ -235,11 +229,6 @@ abstract final class AppTextStyles {
   static TextStyle dzHeroTitle(ThemeData t) =>
       _dz(t, _b, 26, FontWeight.w800, line: 31, spacing: -0.6);
 
-  /// Screen title in a Dz header (DzPlans, DzMessages) and the Settings back
-  /// header (DzSettings): Inter Display 24/800.
-  static TextStyle dzScreenTitle(ThemeData t) =>
-      _dz(t, _h, 24, FontWeight.w800, line: 30);
-
   /// Screen title in a Z header (ZNotifications): Inter 24/800, -0.5.
   static TextStyle dzScreenTitleZ(ThemeData t) =>
       _dz(t, _b, 24, FontWeight.w800, line: 30, spacing: -0.5).copyWith(
@@ -249,7 +238,7 @@ abstract final class AppTextStyles {
   /// Back-header title of the Z screens (ZBookmarks, ZLists, ZSignIn...):
   /// Inter 22/800, -0.4.
   static TextStyle dzTitle(ThemeData t) =>
-      _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.4);
+      _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.44);
 
   /// The composer's header title (DzCompose): Inter Display 18/800.
   static TextStyle dzComposeTitle(ThemeData t) =>
@@ -271,7 +260,7 @@ abstract final class AppTextStyles {
   /// The wordmark in the Home bar (DzHome, DzMedia): Inter Display 17/800, 5 px
   /// spacing.
   static TextStyle dzWordmark(ThemeData t) =>
-      _dz(t, _h, 17, FontWeight.w800, line: 22, spacing: 5);
+      _dz(t, _b, 16, FontWeight.w800, line: 22, spacing: 1.28);
 
   /// The italic "D0" monogram inside an avatar: 14/800 italic (12 for a 36 dp
   /// avatar, 22-26 for hero avatars via [size]). [family] is [AppFonts.heading] (Inter Display) on

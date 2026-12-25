@@ -217,7 +217,13 @@ void main() {
           shellsTest('rail ${width.toInt()}dp, flags $flags', (tester) async {
             await pumpShellsApp(tester, flags: flags, size: Size(width, 800));
 
-            expect(moreItem(), expectEntries ? findsOneWidget : findsNothing);
+            // A tablet's also holds the pages off its rail.
+            expect(
+              moreItem(),
+              expectEntries || width < AppBreakpoints.desktop
+                  ? findsOneWidget
+                  : findsNothing,
+            );
           });
         }
       }
@@ -251,26 +257,20 @@ void main() {
               brightness: brightness,
               textScale: scale,
             );
-            if (width >= AppBreakpoints.desktop) {
-              final rail = tester.widget<NavigationRail>(
-                find.byType(NavigationRail),
-              );
-              // The last tab of the rail ("Tab 3 of 3").
-              final spoken = tester.getSemantics(moreItem()).label;
-              expect(RegExp(r'Tab (\d+) of \1$').hasMatch(spoken), isTrue);
-              expect(rail.selectedIndex, 0, reason: 'Home is selected');
-            } else {
-              final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
-              expect(rail.selectedIndex, 0, reason: 'Home is selected');
-            }
+            final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
+            expect(rail.selectedIndex, 0, reason: 'Home is selected');
+            expect(rail.destinations.last.label, 'More');
 
             await openMore(tester);
 
-            expect(menuLabels(), findsNWidgets(2));
-            expect([
-              for (final e in tester.widgetList<AppMenuItemRow>(menuLabels()))
-                e.label,
-            ], _labels);
+            // A tablet's starts with the pages off its rail.
+            expect(
+              [
+                for (final e in tester.widgetList<AppMenuItemRow>(menuLabels()))
+                  e.label,
+              ].where((label) => label != 'Profile'),
+              _labels,
+            );
             expectNoOverflow(tester);
             // Opening the menu does not navigate.
             expect(find.byType(CreatorStudioScreen), findsNothing);
@@ -317,7 +317,7 @@ void main() {
 
       expect(app.path, AppRouter.creatorStudioPath);
       expect(find.byType(CreatorStudioScreen), findsOneWidget);
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.selectedIndex, rail.destinations.length - 1);
 
       // More stays interactive while selected (selectedIcon keeps an anchor)
@@ -339,9 +339,7 @@ void main() {
             size: Size(width, 800),
           );
           if (width >= AppBreakpoints.desktop) {
-            final rail = tester.widget<NavigationRail>(
-              find.byType(NavigationRail),
-            );
+            final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
             expect(rail.selectedIndex, rail.destinations.length - 1);
           } else {
             final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
@@ -363,7 +361,7 @@ void main() {
 
       expect(find.byType(PremiumDialog), findsOneWidget);
       expect(app.path, AppRouter.premiumPath);
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.selectedIndex, 0);
 
       await tester.tap(find.byTooltip('Close'));

@@ -14,7 +14,6 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -30,6 +29,7 @@ import '../data/communities_repository.dart';
 import '../domain/community_role.dart';
 import '../domain/community_search.dart';
 import '../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'bloc/communities_cubit.dart';
 import 'bloc/communities_state.dart';
 import 'communities_error_messages.dart';
@@ -252,12 +252,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                   showBack: phone,
                   actions: [
                     _searchOpen
-                        ? AppRoundAction.material(
+                        ? AppIconButton(
                             icon: Icons.close,
                             tooltip: 'Close search',
                             onPressed: _toggleSearch,
                           )
-                        : AppRoundAction(
+                        : AppIconButton.dz(
                             icon: DzIcons.search,
                             tooltip: 'Search communities',
                             onPressed: _toggleSearch,
@@ -276,7 +276,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                                 onPressed: _create,
                               )
                             // Large text needs the room.
-                            : AppRoundAction(
+                            : AppIconButton.dz(
                                 icon: DzIcons.plus,
                                 tooltip: 'Create a community',
                                 onPressed: _create,
