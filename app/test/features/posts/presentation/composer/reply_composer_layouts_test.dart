@@ -83,7 +83,7 @@ final _cases =
         height: 768,
         flags: kComposerTabletFlags,
         cold: false,
-        expected: ComposerPresentation.tabletDialog,
+        expected: ComposerPresentation.dialog,
       ),
       (
         name: 'desktop',
@@ -91,7 +91,7 @@ final _cases =
         height: 900,
         flags: kComposerTabletFlags,
         cold: false,
-        expected: ComposerPresentation.legacyDialog,
+        expected: ComposerPresentation.dialog,
       ),
       (
         name: 'tablet cold start',
@@ -272,8 +272,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Still here');
     await tester.pump();
     for (final (width, presentation) in [
-      (1024.0, ComposerPresentation.tabletDialog),
-      (1440.0, ComposerPresentation.legacyDialog),
+      (1024.0, ComposerPresentation.dialog),
+      (1440.0, ComposerPresentation.dialog),
       (390.0, ComposerPresentation.fullScreen),
     ]) {
       await rig.resize(tester, width);
@@ -333,7 +333,7 @@ void main() {
       padding: const EdgeInsets.only(top: 24, bottom: 34),
     );
     await rig.push(tester, AppRouter.composeReplyPath(rig.parent.post.postId));
-    expect(_presentation(tester), ComposerPresentation.legacyDialog);
+    expect(_presentation(tester), ComposerPresentation.dialog);
     final dialog = tester.getRect(findReplyComposer());
     // The tools: 6 + 48 + 6 above the dialog's bottom edge, no more.
     expect(

@@ -9,7 +9,7 @@ import '../shell/app_nav_rail.dart';
 import '../shell/app_shell_scope.dart';
 import '../shell/shell_fab.dart';
 import '../shell/shell_geometry.dart';
-import 'tablet_modal.dart';
+import 'tablet_snack_bars.dart';
 
 export '../shell/app_nav_destination.dart';
 
@@ -218,19 +218,14 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final ltr = direction == TextDirection.ltr;
     final trailing = ltr ? padding.right : padding.left;
     final baseTheme = Theme.of(context);
-    // A modal opened from anywhere in the shell (the rail's account menu
-    // included, not only the panes) is over the rail: it centres on the
-    // content area. This is the root Scaffold of the shell's routes, so it
-    // shows their snack bars: centred over the pane area, not the rail.
+    // This is the root Scaffold of the shell's routes, so it shows their
+    // snack bars: centred over the pane area, not the rail.
     // Restoring [baseTheme] inside Scaffold.body prevents resize-driven
     // snackBarTheme.insetPadding updates from invalidating Theme.of(context)
     // dependents in the active screen.
-    return TabletModalScope(
-      host: const TabletModalHost(overShell: true),
-      child: TabletSnackBarTheme(
-        content: geometry.content,
-        child: _tabletScaffold(context, geometry, trailing, baseTheme),
-      ),
+    return TabletSnackBarTheme(
+      content: geometry.content,
+      child: _tabletScaffold(context, geometry, trailing, baseTheme),
     );
   }
 
@@ -254,105 +249,106 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       body: Theme(
         data: baseTheme,
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            key: const ValueKey('tablet-rail'),
-            width: geometry.railWidth,
-            // Focus order: the rail, then the pane.
-            child: FocusTraversalGroup(
-              child: AppNavRail(
-                destinations: widget.destinations,
-                selectedIndex: widget.selectedIndex,
-                onDestinationSelected: widget.onDestinationSelected,
-                compose: compose == null
-                    ? null
-                    : _ComposeCircle(onPressed: compose),
-                account: widget.accountChipBuilder?.call(false),
-                moreHasOwnRows: widget.moreHasOwnRows,
-                onMoreFolded: widget.onMoreFolded,
-              ),
-            ),
-          ),
-          // Focus order: the rail, the list pane, then the detail.
-          if (master != null)
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             SizedBox(
-              key: const ValueKey('tablet-list-pane'),
-              width: ShellGeometry.listPaneWidthFor(geometry.content.width) + 1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: BorderDirectional(
-                    end: BorderSide(color: colors.hairline),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 1),
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeLeft: true,
-                    removeRight: true,
-                    child: FocusTraversalGroup(child: master),
-                  ),
+              key: const ValueKey('tablet-rail'),
+              width: geometry.railWidth,
+              // Focus order: the rail, then the pane.
+              child: FocusTraversalGroup(
+                child: AppNavRail(
+                  destinations: widget.destinations,
+                  selectedIndex: widget.selectedIndex,
+                  onDestinationSelected: widget.onDestinationSelected,
+                  compose: compose == null
+                      ? null
+                      : _ComposeCircle(onPressed: compose),
+                  account: widget.accountChipBuilder?.call(false),
+                  moreHasOwnRows: widget.moreHasOwnRows,
+                  onMoreFolded: widget.onMoreFolded,
                 ),
               ),
             ),
-          Expanded(
-            // Keyed: the list pane appearing before it at 840dp must not
-            // remount the page (the shell navigator and its pages' state).
-            key: const ValueKey('tablet-primary'),
-            // The rail took the leading inset and the strip below takes the
-            // trailing one (a `ListView` pads only along its scroll axis, so
-            // the pane must stop there itself): the pane is
-            // `geometry.content` and keeps the top and bottom insets.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeLeft: true,
-              removeRight: true,
-              child: ShellGeometry(
-                data: geometry,
-                child: FocusTraversalGroup(child: _keyedBody),
-              ),
-            ),
-          ),
-          if (feed != null)
-            Container(
-              key: const ValueKey('tablet-side-column'),
-              width: geometry.content.width - feed,
-              alignment: AlignmentDirectional.topStart,
-              decoration: BoxDecoration(
-                border: BorderDirectional(
-                  start: BorderSide(color: colors.hairline),
-                ),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSize.tabletSideGutter,
-              ),
-              child: SafeArea(
-                left: false,
-                right: false,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSize.sideColumn,
+            // Focus order: the rail, the list pane, then the detail.
+            if (master != null)
+              SizedBox(
+                key: const ValueKey('tablet-list-pane'),
+                width:
+                    ShellGeometry.listPaneWidthFor(geometry.content.width) + 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: BorderDirectional(
+                      end: BorderSide(color: colors.hairline),
+                    ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.md,
+                    padding: const EdgeInsetsDirectional.only(end: 1),
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: true,
+                      removeRight: true,
+                      child: FocusTraversalGroup(child: master),
                     ),
-                    child: FocusTraversalGroup(child: widget.sideColumn!),
                   ),
                 ),
               ),
+            Expanded(
+              // Keyed: the list pane appearing before it at 840dp must not
+              // remount the page (the shell navigator and its pages' state).
+              key: const ValueKey('tablet-primary'),
+              // The rail took the leading inset and the strip below takes the
+              // trailing one (a `ListView` pads only along its scroll axis, so
+              // the pane must stop there itself): the pane is
+              // `geometry.content` and keeps the top and bottom insets.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: true,
+                removeRight: true,
+                child: ShellGeometry(
+                  data: geometry,
+                  child: FocusTraversalGroup(child: _keyedBody),
+                ),
+              ),
             ),
-          // The trailing inset (a landscape notch), in the page colour.
-          SizedBox(
-            width: trailing,
-            child: ColoredBox(
-              key: const ValueKey('tablet-trailing-inset'),
-              color: Theme.of(context).scaffoldBackgroundColor,
+            if (feed != null)
+              Container(
+                key: const ValueKey('tablet-side-column'),
+                width: geometry.content.width - feed,
+                alignment: AlignmentDirectional.topStart,
+                decoration: BoxDecoration(
+                  border: BorderDirectional(
+                    start: BorderSide(color: colors.hairline),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSize.tabletSideGutter,
+                ),
+                child: SafeArea(
+                  left: false,
+                  right: false,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSize.sideColumn,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md,
+                      ),
+                      child: FocusTraversalGroup(child: widget.sideColumn!),
+                    ),
+                  ),
+                ),
+              ),
+            // The trailing inset (a landscape notch), in the page colour.
+            SizedBox(
+              width: trailing,
+              child: ColoredBox(
+                key: const ValueKey('tablet-trailing-inset'),
+                color: Theme.of(context).scaffoldBackgroundColor,
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -500,9 +496,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     return Theme(
       data: theme.copyWith(
         snackBarTheme: snack.copyWith(
-          insetPadding: inset.copyWith(
-            bottom: inset.bottom + padding.bottom,
-          ),
+          insetPadding: inset.copyWith(bottom: inset.bottom + padding.bottom),
         ),
       ),
       child: scaffold,
@@ -540,38 +534,17 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   /// placed after it): [AppSize.railExtended], or more when its labels need
   /// it (large text).
   double _railWidth = AppSize.railExtended;
-  bool _railReported = false;
-
-  /// The panes last published to [DesktopShellSlots].
-  DesktopColumnSlots? _published;
 
   void _onRailWidth(double width) {
-    if (width == _railWidth && _railReported) return;
-    // Measured during layout: the modal scope and the snack bar theme take
-    // it in the next frame, and so do the modals and dialog pages on the
-    // root navigator (the next build publishes it, [_publish]).
-    final changed = width != _railWidth;
+    if (width == _railWidth) return;
+    // Measured during layout: the snack bar theme takes it in the next frame.
     _railWidth = width;
-    _railReported = true;
-    if (!changed) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
   }
 
-  /// Publishes the panes to the modals above the shell, after the frame (a
-  /// listener rebuilds in response, which a build must not trigger).
-  void _publish(DesktopColumnSlots slots) {
-    if (slots == _published) return;
-    _published = slots;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _published == slots) {
-        DesktopShellSlots.publish(context, slots);
-      }
-    });
-  }
-
-  /// The desktop layout (>= 1200 dp, D1). Modals and snack bars centre on
+  /// The desktop layout (>= 1200 dp, D1). Snack bars centre on
   /// the feed column, and Tab moves through the rail, the master pane, the
   /// column and the side column in turn.
   Widget _wide(BuildContext context) {
@@ -594,88 +567,79 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       body: Theme(
         data: baseTheme,
         child: SafeArea(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _WidthProbe(
-              key: const ValueKey('desktop-rail'),
-              onWidth: _onRailWidth,
-              child: group(_wideRail(style, compose, accountChip)),
-            ),
-            if (master != null)
-              SizedBox(
-                key: const ValueKey('desktop-master-pane'),
-                width: AppSize.sideColumn,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: colors.outlineVariant),
-                    ),
-                  ),
-                  child: group(master),
-                ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _WidthProbe(
+                key: const ValueKey('desktop-rail'),
+                onWidth: _onRailWidth,
+                child: group(_wideRail(style, compose, accountChip)),
               ),
-            // The feed column: at most 600dp (a wide page: 974dp), between
-            // two hairlines.
-            // Keyed so inserting or removing `master` before it never
-            // unmounts `widget.body` or reparents the shell navigator.
-            Flexible(
-              key: const ValueKey('desktop-primary'),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: wide ? AppSize.widePage : AppSize.contentMax,
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.symmetric(
-                      vertical: BorderSide(color: colors.outlineVariant),
-                    ),
-                  ),
-                  child: group(_keyedBody),
-                ),
-              ),
-            ),
-            if (side != null)
-              Padding(
-                key: const ValueKey('desktop-side-column'),
-                padding: const EdgeInsets.only(left: AppSpacing.lg),
-                child: SizedBox(
+              if (master != null)
+                SizedBox(
+                  key: const ValueKey('desktop-master-pane'),
                   width: AppSize.sideColumn,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.md,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: colors.outlineVariant),
+                      ),
                     ),
-                    child: group(side),
+                    child: group(master),
+                  ),
+                ),
+              // The feed column: at most 600dp (a wide page: 974dp), between
+              // two hairlines.
+              // Keyed so inserting or removing `master` before it never
+              // unmounts `widget.body` or reparents the shell navigator.
+              Flexible(
+                key: const ValueKey('desktop-primary'),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: wide ? AppSize.widePage : AppSize.contentMax,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.symmetric(
+                        vertical: BorderSide(color: colors.outlineVariant),
+                      ),
+                    ),
+                    child: group(_keyedBody),
                   ),
                 ),
               ),
-          ],
+              if (side != null)
+                Padding(
+                  key: const ValueKey('desktop-side-column'),
+                  padding: const EdgeInsets.only(left: AppSpacing.lg),
+                  child: SizedBox(
+                    width: AppSize.sideColumn,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md,
+                      ),
+                      child: group(side),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-      ),
     );
-    final slots = DesktopColumnSlots(
-      master: master != null,
-      side: side != null,
-      sideBesideMaster: master != null && side != null,
-      wide: wide,
-      railWidth: _railWidth,
-    );
-    _publish(slots);
-    // A modal opened from anywhere in the shell (the rail's account menu
-    // included) centres on the column, and so do the shell's snack bars.
-    return TabletModalScope(
-      host: TabletModalHost(overShell: true, desktop: slots),
-      followShell: false,
-      child: TabletSnackBarTheme(
-        content: slots.columnFor(
-          MediaQuery.sizeOf(context),
-          MediaQuery.paddingOf(context),
-          textDirection: Directionality.of(context),
-        ),
-        child: scaffold,
+    return TabletSnackBarTheme(
+      content: ShellGeometry.desktopColumnFor(
+        MediaQuery.sizeOf(context),
+        MediaQuery.paddingOf(context),
+        master: master != null,
+        side: side != null,
+        sideBesideMaster: master != null && side != null,
+        wide: wide,
+        railWidth: _railWidth,
+        textDirection: Directionality.of(context),
       ),
+      child: scaffold,
     );
   }
 

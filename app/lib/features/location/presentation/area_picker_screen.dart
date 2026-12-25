@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/app_exception.dart';
-import '../../../core/router/page_below.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/layout/tablet_modal.dart';
+import '../../../core/widgets/layout/dialog_layout.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -46,28 +46,23 @@ class AreaPickerPage extends Page<AreaRef> {
     settings: this,
     barrierDismissible: true,
     barrierLabel: 'Close',
-    // [DialogPageFrame] adds the safe area (but on the tablet layout).
+    barrierColor: context.appColors.scrim,
+    // The picker keeps clear of the safe area itself.
     useSafeArea: false,
-    builder: (context) => DialogPageFrame(
-      builder: (context, host) => AuthGate(
-        child: _PickerDialog(chosen: chosen, host: host),
-      ),
-    ),
+    builder: (_) => AuthGate(child: _PickerDialog(chosen: chosen)),
   );
 }
 
 class _PickerDialog extends StatelessWidget {
-  const _PickerDialog({required this.chosen, required this.host});
+  const _PickerDialog({required this.chosen});
 
   final AreaRef? chosen;
-  final TabletModalHost? host;
 
   static const _card = Size(760, 600);
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final wide = size.width >= AppBreakpoints.mobile;
+    final wide = opensAsDialog(context);
     final repository = context.read<LocationRepository?>();
     final picker = repository == null
         ? Column(
@@ -85,18 +80,13 @@ class _PickerDialog extends StatelessWidget {
                   ..loadCounts(),
             child: _Picker(wide: wide),
           );
-    if (!wide) return Dialog.fullscreen(child: SafeArea(child: picker));
-    return Dialog(
-      insetPadding:
-          host?.dialogInsets(context, maxWidth: _card.width) ??
-          const EdgeInsets.all(AppSpacing.lg),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: _card.width,
-        height: math.min(size.height - 2 * AppSpacing.lg, _card.height),
-        child: picker,
-      ),
-    );
+    return wide
+        ? AppDialogFrame(
+            maxWidth: _card.width,
+            height: _card.height,
+            child: picker,
+          )
+        : Dialog.fullscreen(child: SafeArea(child: picker));
   }
 }
 

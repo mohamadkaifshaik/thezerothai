@@ -405,7 +405,7 @@ abstract final class AppSize {
   static const double listPaneMin = 320;
   static const double listPaneMax = 400;
 
-  /// Max width of a dialog, and of the composer dialogs.
+  /// Max width of a dialog.
   static const double dialogMax = 560;
 
   /// A dialog that asks one thing (Report, Appeal).
@@ -414,16 +414,11 @@ abstract final class AppSize {
   /// The plans side by side (Subscriptions).
   static const double plansDialog = 680;
 
-  static const double composerDialogMax = 600;
-
-  /// Tallest the composer dialogs grow: `min(85 % of H, this)`.
-  static const double composerDialogMaxHeight = 720;
-
-  /// The desktop reply dialog (desktop ReplyComposer mock, dz.css `.scrim`
-  /// and `.modal`): hung 64 dp under the top of the window, at most this
-  /// tall (the mock's card: the bar, the post, four lines and the footer).
-  static const double desktopModalTop = 64;
-  static const double replyDialogDesktopHeight = 440;
+  /// The post editor over a page: a new post and a reply. What does not fit
+  /// scrolls inside.
+  static const double composerDialogMax = 620;
+  static const double composerDialogHeight = 560;
+  static const double replyDialogHeight = 470;
 
   /// The ring that counts down what is left of a post's length.
   static const double counterRing = 24;

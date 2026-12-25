@@ -1,8 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,13 +9,9 @@ import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../support/helpers/geometry.dart';
 
-/// Premium on the tablet layout (T8e): the guarded dialog page is
-/// `min(680, C - 48)` wide and centred on the content area beside the rail at
-/// 600-1199 dp, with the barrier over the whole window (rail included).
-/// Push-only, unchanged. Phones keep the full-screen dialog. On the desktop
-/// layout (>= 1200 dp, both flags; D1) it is the 680 dp card centred on the
-/// shell's feed column; desktop with either flag off keeps it centred on the
-/// window.
+/// Plus from 600 dp: a dialog page `min(680, W - 48)` wide in the middle of the
+/// window, the barrier over all of it (rail included). Push-only. Phones have
+/// the full-screen dialog.
 
 const _tablet = {...kShellFlags};
 
@@ -30,7 +24,6 @@ Future<ShellsApp> _open(
   EdgeInsets padding = EdgeInsets.zero,
   double textScale = 1,
   String location = AppRouter.creatorStudioPath,
-  ValueNotifier<double>? textScaleNotifier,
 }) async {
   final app = await pumpShellsApp(
     tester,
@@ -40,31 +33,11 @@ Future<ShellsApp> _open(
     textDirection: textDirection,
     padding: padding,
     textScale: textScale,
-    textScaleNotifier: textScaleNotifier,
   );
   app.router.router.push(AppRouter.premiumPath, extra: kShellPushExtra);
   await tester.pumpAndSettle();
   expect(find.byType(PremiumDialog), findsOneWidget);
   return app;
-}
-
-/// The content area (`C = W - 80 - insets`, the rail leading).
-Rect _content(
-  double width,
-  double height, {
-  EdgeInsets padding = EdgeInsets.zero,
-  TextDirection textDirection = TextDirection.ltr,
-}) {
-  final ltr = textDirection == TextDirection.ltr;
-  final leading = ltr ? padding.left : padding.right;
-  final trailing = ltr ? padding.right : padding.left;
-  final rail = AppSize.railCompact + leading;
-  return Rect.fromLTWH(
-    ltr ? rail : trailing,
-    0,
-    width - rail - trailing,
-    height,
-  );
 }
 
 void main() {
@@ -73,17 +46,14 @@ void main() {
     expect(kVisibleShells, contains(ShellKind.premium));
   });
 
-  group('the tablet layout: min(680, C - 48), centred on the content area', () {
+  group('the tablet layout: min(680, W - 48), in the middle of the window', () {
     for (final width in [600.0, 744.0, 839.0, 840.0, 1024.0, 1199.0]) {
       testWidgets('${width.toInt()}', (tester) async {
         await _open(tester, width: width);
-        final content = _content(width, 900);
         final dialog = openDialogRect(tester);
-        final expected = content.width - 48 < 680 ? content.width - 48 : 680.0;
+        final expected = width - 48 < 680 ? width - 48 : 680.0;
         expect(dialog.width, moreOrLessEquals(expected, epsilon: 0.5));
-        expect(dialog.center.dx, moreOrLessEquals(content.center.dx));
-        // Never over the rail.
-        expect(dialog.left, greaterThanOrEqualTo(content.left + 24 - 0.5));
+        expect(dialog.center.dx, moreOrLessEquals(width / 2));
         expectNoOverflow(tester);
       });
     }
@@ -98,39 +68,30 @@ void main() {
       expect(app.path, AppRouter.creatorStudioPath);
     });
 
-    testWidgets('RTL at 1024: centred on the content area left of the rail', (
-      tester,
-    ) async {
+    testWidgets('RTL at 1024: in the middle too', (tester) async {
       await _open(tester, width: 1024, textDirection: TextDirection.rtl);
-      final content = _content(1024, 900, textDirection: TextDirection.rtl);
-      expect(content.right, 1024 - 80);
       final dialog = openDialogRect(tester);
       expect(dialog.width, 680);
-      expect(dialog.center.dx, moreOrLessEquals(content.center.dx));
+      expect(dialog.center.dx, moreOrLessEquals(512));
     });
 
     for (final direction in TextDirection.values) {
       testWidgets('a landscape notch (44) and a status bar (32) at 700, '
-          '${direction.name}: counted once', (tester) async {
-        const padding = EdgeInsets.only(left: 44, top: 32);
+          '${direction.name}: clear of both, still in the middle', (
+        tester,
+      ) async {
         await _open(
           tester,
           width: 700,
-          padding: padding,
-          textDirection: direction,
-        );
-        final content = _content(
-          700,
-          900,
-          padding: padding,
+          padding: const EdgeInsets.only(left: 44, top: 32),
           textDirection: direction,
         );
         final dialog = openDialogRect(tester);
-        // C = 700 - 80 - 44 = 576 in both directions (the notch is on the
-        // left: the rail's side in LTR, the trailing side in RTL).
-        expect(content.width, 576);
-        expect(dialog.width, moreOrLessEquals(576 - 48, epsilon: 0.5));
-        expect(dialog.center.dx, moreOrLessEquals(content.center.dx));
+        expect(
+          dialog.width,
+          moreOrLessEquals(700 - 2 * (44 + 24), epsilon: 0.5),
+        );
+        expect(dialog.center.dx, moreOrLessEquals(350));
         expect(dialog.top, greaterThanOrEqualTo(32));
       });
     }
@@ -148,117 +109,28 @@ void main() {
     }
   });
 
-  // D1: the desktop layout (both flags, >= 1200 dp) centres it on the
-  // shell's column, placed by the page under it. Creator Studio takes the
-  // side column's room; Settings has its master pane beside it.
-  group('desktop layout: centred on the feed column', () {
-    /// The column, from the rendered rail (`desktop_column_test.dart` ties
-    /// the formula to the rendered column).
-    Rect column(
-      WidgetTester tester,
-      double width, {
-      bool master = false,
-      TextDirection textDirection = TextDirection.ltr,
-    }) {
-      final rail = tester.getRect(find.byType(NavigationRail));
-      final rect = ShellGeometry.desktopColumnFor(
-        Size(width, 900),
-        EdgeInsets.zero,
-        master: master,
-        side: false,
-        wide: !master,
-        railWidth: rail.width,
-        textDirection: textDirection,
-      );
-      // It starts where the rail (and the master pane) end.
-      final before = master ? AppSize.sideColumn : 0;
-      if (textDirection == TextDirection.ltr) {
-        expect(rect.left, moreOrLessEquals(rail.right + before));
-      } else {
-        expect(rect.right, moreOrLessEquals(rail.left - before));
-      }
-      return rect;
-    }
-
-    for (final width in [1200.0, 1280.0, 1440.0, 1920.0]) {
-      testWidgets('${width.toInt()}, over Creator Studio: 680 wide on the '
-          'column', (tester) async {
-        await _open(tester, width: width);
+  group('the desktop layout: in the middle of the window', () {
+    for (final (width, location) in [
+      (1200.0, AppRouter.creatorStudioPath),
+      (1440.0, AppRouter.creatorStudioPath),
+      (1920.0, AppRouter.creatorStudioPath),
+      (1440.0, AppRouter.settingsPath),
+    ]) {
+      testWidgets('${width.toInt()}, over $location: 680 wide', (tester) async {
+        await _open(tester, width: width, location: location);
         final dialog = openDialogRect(tester);
         expect(dialog.width, 680);
-        expect(
-          dialog.center.dx,
-          moreOrLessEquals(column(tester, width).center.dx),
-        );
+        expect(dialog.center.dx, moreOrLessEquals(width / 2));
       });
     }
 
-    testWidgets('1440, over Settings: on the column beside the master pane', (
-      tester,
-    ) async {
-      await _open(tester, width: 1440, location: AppRouter.settingsPath);
-      final dialog = openDialogRect(tester);
-      expect(dialog.width, 680);
-      expect(
-        dialog.center.dx,
-        moreOrLessEquals(column(tester, 1440, master: true).center.dx),
-      );
-    });
-
-    testWidgets('1440, right to left: on the column left of the rail', (
-      tester,
-    ) async {
-      await _open(tester, width: 1440, textDirection: TextDirection.rtl);
-      expect(
-        openDialogRect(tester).center.dx,
-        moreOrLessEquals(
-          column(tester, 1440, textDirection: TextDirection.rtl).center.dx,
-        ),
-      );
-    });
-
-    testWidgets('1440 at text scale 2.0: the wider rail is followed', (
-      tester,
-    ) async {
-      await _open(tester, width: 1440, textScale: 2);
-      expect(
-        openDialogRect(tester).center.dx,
-        moreOrLessEquals(column(tester, 1440).center.dx),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('text scale 1.0 -> 2.0 while it is open: the wider rail is '
-        'followed', (tester) async {
-      final scale = ValueNotifier<double>(1);
-      addTearDown(scale.dispose);
-      await _open(tester, width: 1440, textScaleNotifier: scale);
-      final before = tester.getRect(find.byType(NavigationRail)).width;
-
-      scale.value = 2;
-      await tester.pumpAndSettle();
-
-      expect(
-        tester.getRect(find.byType(NavigationRail)).width,
-        greaterThan(before),
-      );
-      expect(
-        openDialogRect(tester).center.dx,
-        moreOrLessEquals(column(tester, 1440).center.dx),
-      );
-    });
-
-    testWidgets('1440, over Settings, widened from 1024 while open: on the '
-        'column beside the master pane', (tester) async {
+    testWidgets('widened from 1024 to 1440 while open', (tester) async {
       await _open(tester, width: 1024, location: AppRouter.settingsPath);
 
       tester.view.physicalSize = const Size(1440, 900);
       await tester.pumpAndSettle();
 
-      expect(
-        openDialogRect(tester).center.dx,
-        moreOrLessEquals(column(tester, 1440, master: true).center.dx),
-      );
+      expect(openDialogRect(tester).center.dx, moreOrLessEquals(720));
     });
 
     testWidgets('the barrier covers the rail: a tap there closes it and '

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../buttons/app_pill_button.dart';
 
 /// The content of a `showAppSheet` that asks for something: a [title] over a
@@ -33,7 +33,7 @@ class AppSheetForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dialog = TabletModalHost.of(context) != null;
+    final dialog = opensAsDialog(context);
     final side = dialog ? 28.0 : 20.0;
     final beside =
         secondary ??

@@ -1,5 +1,5 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
+import 'package:dzeroth/core/widgets/layout/tablet_snack_bars.dart';
 import 'package:dzeroth/features/posts/domain/post_text_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,9 +28,7 @@ void main() {
                 data: MediaQueryData(size: Size(width, 800)),
                 child: TabletRouteSnackBars(child: child!),
               ),
-              child: _ThemeDependencyProbe(
-                onChanged: () => themeDepsChanged++,
-              ),
+              child: _ThemeDependencyProbe(onChanged: () => themeDepsChanged++),
             ),
           ),
         );

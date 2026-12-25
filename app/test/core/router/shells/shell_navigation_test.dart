@@ -4,7 +4,6 @@ import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
@@ -466,18 +465,7 @@ void main() {
                 ),
               );
               expect(dialog.width, lessThanOrEqualTo(AppSize.plansDialog));
-              final expectedCenter = width >= AppBreakpoints.desktop
-                  ? ShellGeometry.desktopColumnFor(
-                      Size(width, 800),
-                      EdgeInsets.zero,
-                      master: false,
-                      side: true,
-                      railWidth: tester
-                          .getRect(find.byType(NavigationRail))
-                          .width,
-                    ).center.dx
-                  : AppSize.railCompact + (width - AppSize.railCompact) / 2;
-              expect(dialog.center.dx, closeTo(expectedCenter, 1));
+              expect(dialog.center.dx, closeTo(width / 2, 0.5));
             }
             expectNoOverflow(tester);
           });

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import 'app_dialog.dart';
 
 /// What a bottom sheet becomes on the tablet layout (
@@ -15,7 +15,7 @@ enum AppSheetOnTablet {
   /// audience). Needs an `anchor`; without one it is a [dialog].
   menu,
 
-  /// A dialog centred on the content area, at most [AppSize.dialogMax] wide
+  /// A dialog in the middle of the window, at most [AppSize.dialogMax] wide
   /// (forms and longer content: report, add to lists, join note,
   /// appearance, image description).
   dialog,
@@ -61,14 +61,11 @@ class MaterialSheetOptions {
 /// below the anchor (above it when there is no room), clamped to the window, scrolling when taller than the room. Arrow
 /// keys move between its items.
 ///
-/// Tablet layout (600-1199 dp): never a bottom
-/// sheet. [onTablet] picks the anchored menu (with an [anchor]) or a dialog
-/// centred on the content area, `min(tabletDialogMaxWidth, C - 48)` wide,
+/// From 600 dp: never a bottom sheet. [onTablet] picks the anchored menu (with an [anchor]) or a dialog
+/// in the middle of the window, `min(tabletDialogMaxWidth, W - 48)` wide,
 /// on the root navigator with the barrier over the whole window (the rail
 /// is inert). The content keeps its own title. [tabletScrollable] scrolls
-/// content that does not scroll itself. [host] is as for [showAppDialog].
-/// The desktop layout (>= 1200 dp) does the same: the menu
-/// at the trigger, or the dialog centred on the shell's feed column (D1).
+/// content that does not scroll itself.
 ///
 /// The content sits in a `Flexible` under the handle: content that can be
 /// taller than the window (a long list) scrolls itself, with a shrink-wrapped
@@ -90,10 +87,8 @@ Future<T?> showAppSheet<T>({
   AppSheetOnTablet onTablet = AppSheetOnTablet.dialog,
   double tabletDialogMaxWidth = AppSize.dialogMax,
   bool tabletScrollable = false,
-  TabletModalHost? host,
 }) {
-  host ??= TabletModalHost.of(context);
-  if (host != null) {
+  if (opensAsDialog(context)) {
     if (onTablet == AppSheetOnTablet.menu && anchor != null) {
       return _showAnchoredMenu<T>(
         context: context,
@@ -102,12 +97,10 @@ Future<T?> showAppSheet<T>({
         width: menuWidth,
         semanticLabel: semanticLabel,
         isDismissible: isDismissible,
-        host: host,
       );
     }
     return showAppDialog<T>(
       context: context,
-      host: host,
       maxWidth: tabletDialogMaxWidth,
       barrierDismissible: isDismissible,
       builder: (dialogContext) => _TabletSheetContent(
@@ -167,7 +160,6 @@ Future<T?> _showAnchoredMenu<T>({
   required double width,
   required String? semanticLabel,
   required bool isDismissible,
-  TabletModalHost? host,
 }) {
   final box = anchor.findRenderObject() as RenderBox?;
   final rect = box != null && box.hasSize
@@ -184,43 +176,38 @@ Future<T?> _showAnchoredMenu<T>({
       opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
       child: child,
     ),
-    pageBuilder: (menuContext, _, _) {
-      final menu = CustomSingleChildLayout(
-        delegate: _AnchoredMenuLayout(
-          anchor: rect,
-          width: width,
-          padding: MediaQuery.paddingOf(menuContext),
-          viewInsets: MediaQuery.viewInsetsOf(menuContext),
-          textDirection: Directionality.of(menuContext),
+    pageBuilder: (menuContext, _, _) => CustomSingleChildLayout(
+      delegate: _AnchoredMenuLayout(
+        anchor: rect,
+        width: width,
+        padding: MediaQuery.paddingOf(menuContext),
+        viewInsets: MediaQuery.viewInsetsOf(menuContext),
+        textDirection: Directionality.of(menuContext),
+      ),
+      child: _AppMenuSurface(
+        semanticLabel: semanticLabel,
+        isDismissible: isDismissible,
+        // The tablet menu shows content written for a sheet: the window's
+        // safe area and keyboard are the layout's business, not the rows'.
+        child: MediaQuery.removeViewInsets(
+          context: menuContext,
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+          child: Builder(
+            builder: (context) => MediaQuery.removePadding(
+              context: context,
+              removeLeft: true,
+              removeTop: true,
+              removeRight: true,
+              removeBottom: true,
+              child: Builder(builder: builder),
+            ),
+          ),
         ),
-        child: _AppMenuSurface(
-          semanticLabel: semanticLabel,
-          isDismissible: isDismissible,
-          // The tablet menu shows content written for a sheet: the window's
-          // safe area and keyboard are the layout's business, not the rows'.
-          child: host == null
-              ? builder(menuContext)
-              : MediaQuery.removeViewInsets(
-                  context: menuContext,
-                  removeLeft: true,
-                  removeTop: true,
-                  removeRight: true,
-                  removeBottom: true,
-                  child: Builder(
-                    builder: (context) => MediaQuery.removePadding(
-                      context: context,
-                      removeLeft: true,
-                      removeTop: true,
-                      removeRight: true,
-                      removeBottom: true,
-                      child: Builder(builder: builder),
-                    ),
-                  ),
-                ),
-        ),
-      );
-      return host == null ? menu : TabletModalScope(host: host, child: menu);
-    },
+      ),
+    ),
   );
 }
 

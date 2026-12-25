@@ -2,7 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
-import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
+import 'package:dzeroth/core/widgets/layout/tablet_snack_bars.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -172,6 +172,10 @@ Rect desktopColumnRect(
   railWidth: tester.getSize(find.byType(NavigationRail)).width,
   textDirection: textDirection,
 );
+
+/// The middle of the window: where every dialog stands.
+double windowCentre(WidgetTester tester) =>
+    tester.view.physicalSize.width / tester.view.devicePixelRatio / 2;
 
 /// The visible box of the open dialog (its `Material`, inside the inset
 /// padding).

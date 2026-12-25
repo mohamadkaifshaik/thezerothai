@@ -8,7 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -107,7 +107,7 @@ Future<VideoProject?> showVideoEditor(
     frameAt: frameAt ?? videoFrameAt,
     editCover: editCover ?? editCoverInPhotoEditor,
   );
-  if (TabletModalHost.of(context) != null) {
+  if (opensAsDialog(context)) {
     return showEditorWindow(
       context,
       semanticLabel: 'Edit video',

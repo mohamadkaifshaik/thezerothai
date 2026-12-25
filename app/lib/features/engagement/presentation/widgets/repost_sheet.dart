@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 
@@ -39,7 +39,7 @@ Future<RepostChoice?> showRepostSheet(
           children: [
             // The design's sheet heading (States-PostActions). The tablet menu
             // hung from the button has none: it is a menu, not a sheet.
-            if (TabletModalHost.of(context) == null)
+            if (!opensAsDialog(context))
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Padding(

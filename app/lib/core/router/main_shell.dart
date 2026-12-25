@@ -68,7 +68,6 @@ import '../widgets/shell/shell_geometry.dart';
 import 'app_router.dart';
 import 'back_to_home.dart';
 import 'compose_gate.dart';
-import 'page_below.dart';
 
 /// The Plans pages, each with a side of its own: the list, My plans, a plan,
 /// its people, New plan and Edit plan.
@@ -519,7 +518,7 @@ class MainShell extends StatelessWidget {
     // the route draws itself (`SettingsScreen`), so the shell navigator is
     // never swapped out. The scaffold and `SettingsScreen` take the same
     // 840 / 1200 decisions from the same flags and width.
-    final onSettings = isSettingsLocation(location);
+    final onSettings = location.startsWith(AppRouter.settingsPath);
     final masterDetail = onSettings && band == ShellBand.desktop;
     final settingsListDetail =
         tabletLayout && onSettings && band == ShellBand.expanded;

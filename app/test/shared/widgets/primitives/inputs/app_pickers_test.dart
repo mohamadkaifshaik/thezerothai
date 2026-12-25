@@ -7,10 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart';
 import '../../../../support/rigs/theme_harness.dart' show kBoundaryWidths;
 
-/// The date and time pickers on the tablet layout (T8d; T2 deferred them):
-/// the same Material dialogs, on the root navigator and centred on the
-/// content area at 600-1199, and on the desktop shell's feed column from
-/// 1200 (D1); today's `showDatePicker` / `showTimePicker` on phones.
+/// The date and time pickers: the Material dialogs, on the root navigator and
+/// in the middle of the window at every width.
 void main() {
   Widget trigger(String kind, ValueSetter<Object?> onResult) => Builder(
     builder: (context) => TextButton(
@@ -42,14 +40,9 @@ void main() {
   for (final kind in ['date', 'time']) {
     group('$kind picker', () {
       for (final w in [...kBoundaryWidths, 1440.0]) {
-        final tablet = w >= 600 && w < 1200;
-        final desktop = w >= 1200;
-        testWidgets('at ${w.toInt()}: centred on the '
-            '${tablet
-                ? 'content area'
-                : desktop
-                ? 'desktop column'
-                : 'window'}', (tester) async {
+        testWidgets('at ${w.toInt()}: in the middle of the window', (
+          tester,
+        ) async {
           await pumpTabletModalHost(
             tester,
             width: w,
@@ -60,19 +53,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(dialogType(kind)), findsOneWidget);
           expect(tester.takeException(), isNull);
-          final centre = tablet
-              ? tabletContentRect(Size(w, 1000)).center.dx
-              : desktop
-              // D1: the shell's feed column (the harness has no side
-              // column).
-              ? desktopColumnRect(tester, Size(w, 1000)).center.dx
-              : w / 2;
-          expect(openDialogRect(tester).center.dx, closeTo(centre, 1));
+          expect(openDialogRect(tester).center.dx, closeTo(w / 2, 0.5));
         });
       }
 
       // Phones in landscape are band B (rail density R3): the picker fits the
-      // short window, on the content area.
+      // short window.
       for (final frame in const [Size(844, 390), Size(932, 430)]) {
         testWidgets('${frame.width.toInt()} x ${frame.height.toInt()}, '
             'tablet layout: no overflow, inside the window', (tester) async {
@@ -88,8 +74,7 @@ void main() {
           final rect = openDialogRect(tester);
           expect(rect.top, greaterThanOrEqualTo(0));
           expect(rect.bottom, lessThanOrEqualTo(frame.height));
-          final content = tabletContentRect(frame);
-          expect(rect.center.dx, closeTo(content.center.dx, 1));
+          expect(rect.center.dx, closeTo(frame.width / 2, 0.5));
         });
       }
 
@@ -192,16 +177,13 @@ void main() {
             expect(tester.takeException(), isNull);
             final rect = openDialogRect(tester);
             expect(rect.top, greaterThanOrEqualTo(top));
-            expect(
-              rect.center.dx,
-              closeTo(tabletContentRect(const Size(844, 390)).center.dx, 1),
-            );
+            expect(rect.center.dx, closeTo(422, 0.5));
           });
         }
       }
 
-      testWidgets('RTL at 1024 with side insets: centred on the content area '
-          'on the left of the rail', (tester) async {
+      testWidgets('RTL at 1024 with side insets: in the middle of the '
+          'safe area', (tester) async {
         const padding = EdgeInsets.only(left: 30, right: 44);
         await pumpTabletModalHost(
           tester,
@@ -213,14 +195,9 @@ void main() {
         );
         await tester.tap(find.text('open $kind'));
         await tester.pumpAndSettle();
-        final content = tabletContentRect(
-          const Size(1024, 768),
-          padding: padding,
-          textDirection: TextDirection.rtl,
-        );
         final rect = openDialogRect(tester);
-        expect(rect.center.dx, closeTo(content.center.dx, 1));
-        expect(rect.right, lessThanOrEqualTo(content.right - 24 + 1));
+        // The room between the two insets.
+        expect(rect.center.dx, closeTo(30 + (1024 - 30 - 44) / 2, 0.5));
         expect(tester.takeException(), isNull);
       });
 
@@ -255,7 +232,7 @@ void main() {
       });
 
       testWidgets('text scale 2.0 at 600 x 960: no overflow, inside the '
-          'content area', (tester) async {
+          'window', (tester) async {
         await pumpTabletModalHost(
           tester,
           width: 600,
@@ -267,8 +244,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final rect = openDialogRect(tester);
-        expect(rect.left, greaterThanOrEqualTo(AppSize.railCompact + 24 - 1));
-        expect(rect.right, lessThanOrEqualTo(600 - 24 + 1));
+        expect(rect.left, greaterThanOrEqualTo(16));
+        expect(rect.right, lessThanOrEqualTo(600 - 16));
       });
     });
   }
