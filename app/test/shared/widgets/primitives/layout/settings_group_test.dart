@@ -1,7 +1,6 @@
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +10,7 @@ import '../../../../support/rigs/theme_harness.dart';
 
 void main() {
   forEachThemeAndWidth(
-    'SettingsGroup look: card radius, tile, muted chevron, 48 dp rows, '
+    'SettingsGroup look: card radius, muted icon and chevron, 48 dp rows, '
     'button semantics',
     (tester, env) async {
       final handle = tester.ensureSemantics();
@@ -60,8 +59,11 @@ void main() {
       expect(shape.borderRadius, BorderRadius.circular(AppRadius.card));
       expect(shape.side.color, colors.hairline);
 
-      // Leading tile and muted chevron.
-      expect(find.byType(AppTileIcon), findsNWidgets(2));
+      // Muted icon and chevron; what is destructive is red.
+      Color? icon(IconData data) =>
+          tester.widget<Icon>(find.byIcon(data)).color;
+      expect(icon(Icons.person_outline), scheme.onSurfaceVariant);
+      expect(icon(Icons.logout), scheme.error);
       expect(
         tester
             .widget<DzIcon>(

@@ -29,6 +29,7 @@ import '../../timeline/data/timeline_repository.dart';
 import '../data/communities_repository.dart';
 import '../domain/community_role.dart';
 import '../domain/community_search.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/communities_cubit.dart';
 import 'bloc/communities_state.dart';
 import 'communities_error_messages.dart';
@@ -590,20 +591,16 @@ class _Topics extends StatelessWidget {
   final ValueChanged<CommunityTopic> onChosen;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-    child: Row(
-      spacing: AppSpacing.sm,
-      children: [
-        for (final topic in CommunityTopic.values)
-          ChoiceChip(
-            label: Text(topic.label),
-            selected: topic == chosen,
-            onSelected: (_) => onChosen(topic),
-          ),
-      ],
-    ),
+  Widget build(BuildContext context) => AppFilterPillRow(
+    label: 'Topics',
+    pills: [
+      for (final topic in CommunityTopic.values)
+        AppFilterPill(
+          label: topic.label,
+          selected: topic == chosen,
+          onPressed: () => onChosen(topic),
+        ),
+    ],
   );
 }
 

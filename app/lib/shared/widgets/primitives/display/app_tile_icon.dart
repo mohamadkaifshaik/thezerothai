@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 
-/// The default tile of a List or a Community and the leading tile of a
-/// settings row: a rounded square, quiet teal, and the [icon] in the accent
-/// colour. A [destructive] tile is red instead.
+/// The default tile of a List or a Community, of a fact or a step: a rounded
+/// square, quiet teal, and the [icon] in the accent colour. A [destructive]
+/// tile is red instead; [fill] and [ink] are for a tile on a tinted row.
 /// Decorative: it carries no semantics of its own, the row beside it names
 /// the thing.
 class AppTileIcon extends StatelessWidget {
@@ -13,11 +13,15 @@ class AppTileIcon extends StatelessWidget {
     required this.icon,
     this.size = AppSpacing.xxl,
     this.destructive = false,
+    this.fill,
+    this.ink,
   });
 
   final IconData icon;
   final double size;
   final bool destructive;
+  final Color? fill;
+  final Color? ink;
 
   /// The glyph colour for [context].
   static Color glyphColor(BuildContext context, {bool destructive = false}) =>
@@ -27,15 +31,17 @@ class AppTileIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = glyphColor(context, destructive: destructive);
+    final glyph = ink ?? glyphColor(context, destructive: destructive);
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: destructive
-              ? context.appColors.dangerTint
-              : context.appColors.tealTint,
+          color:
+              fill ??
+              (destructive
+                  ? context.appColors.dangerTint
+                  : context.appColors.tealTint),
           borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
         child: Icon(icon, size: AppIconSize.lg, color: glyph),

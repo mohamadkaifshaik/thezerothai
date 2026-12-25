@@ -19,7 +19,6 @@ import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -494,7 +493,11 @@ void main() {
     );
 
     final signOut = find.widgetWithText(AppPillButton, 'Sign out');
-    await tester.scrollUntilVisible(find.text('Version 1.2.3'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.text('Version 1.2.3'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(tester.getSize(signOut).width, 358);
     expect(
@@ -662,7 +665,7 @@ void main() {
     });
   });
 
-  testWidgets('Delete account is red on a red tile, and nothing else is', (
+  testWidgets('Delete account is red, icon and all, and nothing else is', (
     tester,
   ) async {
     await open(
@@ -677,13 +680,13 @@ void main() {
         tester.widget<Text>(find.text(label)).style?.color;
     expect(colorOf('Delete account'), scheme.error);
     expect(colorOf('Download my data'), isNot(scheme.error));
-    final tile = tester.widget<AppTileIcon>(
+    final icon = tester.widget<SettingsRowIcon>(
       find.descendant(
         of: find.widgetWithText(SettingsRow, 'Delete account'),
-        matching: find.byType(AppTileIcon),
+        matching: find.byType(SettingsRowIcon),
       ),
     );
-    expect(tile.destructive, isTrue);
+    expect(icon.destructive, isTrue);
   });
 
   group('semantics', () {

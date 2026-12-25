@@ -666,7 +666,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   ),
                                 ],
                               );
-                        const tabStyle = AppTabBarStyle.zExplore;
                         final sections = [
                           _Section.posts,
                           if (plans != null) _Section.plans,
@@ -712,10 +711,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             ),
                           ),
                           AppPinnedTabBarSliver(
-                            style: tabStyle,
                             child: AppTabBar(
-                              autoWidth: true,
-                              style: tabStyle,
                               tabs: [
                                 for (final section in sections)
                                   AppTab(
@@ -862,7 +858,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             // Under the pinned tab bar.
                             newPostsPillTop:
                                 MediaQuery.paddingOf(context).top +
-                                AppTabBar.heightFor(context, style: tabStyle) +
+                                AppTabBar.heightFor(context) +
                                 AppSpacing.sm,
                             unavailableView: const CommunityUnavailableView(),
                             headerSlivers: [

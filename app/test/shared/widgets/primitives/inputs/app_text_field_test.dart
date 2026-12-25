@@ -470,8 +470,8 @@ void main() {
         final label = tester.getRect(find.text('Email address'));
         final hint = tester.getRect(find.text('Hint'));
         final field = tester.getRect(find.byType(TextField));
-        expect(label.bottom, lessThanOrEqualTo(hint.top));
-        expect(hint.bottom, lessThanOrEqualTo(field.top));
+        expect(label.bottom, lessThanOrEqualTo(field.top));
+        expect(field.bottom, lessThanOrEqualTo(hint.top));
         expect(tester.takeException(), isNull);
       },
       widths: kRedesignWidths,

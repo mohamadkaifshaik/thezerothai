@@ -9,9 +9,9 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/moderation_admin_repository.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'appeal_queue_pane.dart';
 import 'case_detail_view.dart';
 import 'case_queue_pane.dart';
@@ -203,18 +203,12 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
       String label(String name, PagedState<Object> s) =>
           s.loading ? name : '$name, ${queueCount(s)}';
       return Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: AppTabBar(
-          segmented: true,
-          compactSegments: true,
-          equalWidth: true,
-          semanticLabel: 'Moderation',
-          selectedIndex: _tab,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: AppSegmentedChoice(
+          label: 'Moderation',
+          choices: [(0, label('Cases', cases)), (1, label('Appeals', appeals))],
+          selected: _tab,
           onChanged: (i) => setState(() => _tab = i),
-          tabs: [
-            AppTab(label: label('Cases', cases)),
-            AppTab(label: label('Appeals', appeals)),
-          ],
         ),
       );
     },

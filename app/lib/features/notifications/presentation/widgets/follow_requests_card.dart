@@ -13,6 +13,7 @@ import '../../../../core/widgets/shell/app_drawer.dart'
 import '../../../../core/widgets/shell/context_pane.dart' show ContextPaneCard;
 import '../../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/user/person_row.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
@@ -240,14 +241,14 @@ class _SkeletonRows extends StatelessWidget {
             children: [
               const Expanded(
                 child: AppSkeletonRow(
-                  avatarSize: AppSize.avatarMd,
+                  avatarSize: PersonRow.avatarSize,
                   barWidths: [0.6, 0.4],
                 ),
               ),
               const Padding(
                 padding: EdgeInsetsDirectional.only(end: AppSpacing.md),
                 child: SizedBox(
-                  height: AppSpacing.minTapTarget + 2 * AppSpacing.smd,
+                  height: AppSpacing.minTapTarget + 2 * 10,
                   child: Center(
                     child: AppSkeletonBlock(
                       width: AppSpacing.minButtonWidth,

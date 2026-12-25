@@ -85,19 +85,20 @@ extension _ArticlesLibrary on _ArticlesScreenState {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.only(
-            top: beside ? 2 : 12,
-            bottom: beside ? 10 : 12,
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            beside ? 2 : 12,
+            AppSpacing.md,
+            beside ? 10 : 12,
           ),
-          child: AppTabBar(
-            segmented: true,
-            semanticLabel: 'Articles library',
-            selectedIndex: _publishedTab ? 1 : 0,
-            onChanged: (index) => _showTab(index == 1),
-            tabs: [
-              AppTab(label: tab('Drafts', _draftCount)),
-              AppTab(label: tab('Published', _publishedCount)),
+          child: AppSegmentedChoice(
+            label: 'Articles library',
+            choices: [
+              (false, tab('Drafts', _draftCount)),
+              (true, tab('Published', _publishedCount)),
             ],
+            selected: _publishedTab,
+            onChanged: _showTab,
           ),
         ),
         Expanded(child: _libraryList(beside: beside)),

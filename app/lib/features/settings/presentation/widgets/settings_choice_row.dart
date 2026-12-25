@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
-import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 
@@ -64,19 +63,12 @@ class SettingsChoiceRow<T> extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppTileIcon(icon: icon, size: SettingsRow.tile),
-          const SizedBox(width: SettingsRow.gap),
+          SettingsRowIcon(icon),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text(title, style: SettingsRow.titleStyle(context)),
                 if (current != null)
                   Text(
                     current,
@@ -114,7 +106,7 @@ class SettingsChoiceRow<T> extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: SettingsRow.inset,
-        vertical: 10,
+        vertical: 11,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

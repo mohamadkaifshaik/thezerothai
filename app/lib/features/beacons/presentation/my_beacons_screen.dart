@@ -13,7 +13,6 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../data/beacons_repository.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacons_state.dart' show BeaconsLoad;
@@ -30,6 +29,7 @@ import '../../../shared/format/calendar_day.dart';
 import '../../messages/domain/messaging_feature_flag.dart';
 import '../../messages/presentation/open_conversation.dart';
 import '../domain/beacon_labels.dart';
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'bloc/plan_requests_cubit.dart';
 import 'bloc/plans_session.dart';
 import 'widgets/cards/plan_day_heading.dart';
@@ -152,21 +152,24 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
             child: Column(
               children: [
                 const SizedBox(height: AppSpacing.smd),
-                AppTabBar(
-                  segmented: true,
-                  compactSegments: true,
-                  equalWidth: true,
-                  semanticLabel: 'Plan groups',
-                  tabs: [
-                    for (final (label, _, _) in _tabs) AppTab(label: label),
-                  ],
-                  selectedIndex: state.window == _past
-                      ? 2
-                      : state.role == _hosting
-                      ? 1
-                      : 0,
-                  onChanged: (i) =>
-                      _cubit.select(role: _tabs[i].$2, window: _tabs[i].$3),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: AppSegmentedChoice(
+                    label: 'Plan groups',
+                    choices: [
+                      for (final (i, (label, _, _)) in _tabs.indexed)
+                        (i, label),
+                    ],
+                    selected: state.window == _past
+                        ? 2
+                        : state.role == _hosting
+                        ? 1
+                        : 0,
+                    onChanged: (i) =>
+                        _cubit.select(role: _tabs[i].$2, window: _tabs[i].$3),
+                  ),
                 ),
                 Expanded(
                   child: RefreshIndicator(

@@ -435,7 +435,14 @@ class SettingsPaneRow extends StatelessWidget {
               child: Row(
                 spacing: 12,
                 children: [
-                  AppTileIcon(icon: icon, size: SettingsRow.tile),
+                  AppTileIcon(
+                    icon: icon,
+                    size: 40,
+                    fill: selected
+                        ? theme.colorScheme.surfaceContainer
+                        : theme.colorScheme.surfaceContainerHigh,
+                    ink: selected ? null : theme.colorScheme.onSurface,
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

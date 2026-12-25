@@ -516,12 +516,12 @@ void main() {
     heights: {...kTabletHeights, 840: 1194},
   );
 
-  // T8e: the readable column. The tabs sit in the 680 column. The bar is
-  // the Notifications-style (Dz) bar: its hairline is its own bottom border,
-  // under the column, with no bleed across the rest of the page.
+  // T8e: the readable column. The tabs sit in the 680 column; the hairline
+  // under them spans the page.
   for (final width in [600.0, 834.0, 839.0, 1024.0]) {
-    testWidgets('${width.toInt()} dp: the tab bar in the column, its '
-        'hairline under it', (tester) async {
+    testWidgets('${width.toInt()} dp: the tab bar in the column', (
+      tester,
+    ) async {
       await open(tester, width: width);
       final primary = tester.getRect(
         find.byKey(const ValueKey('tablet-primary')),
@@ -530,19 +530,6 @@ void main() {
       final bar = tester.getRect(inScreen(find.byType(AppTabBar)));
       expect(bar.width, moreOrLessEquals(column));
       expect(bar.center.dx, moreOrLessEquals(primary.center.dx));
-      final hairline = find.descendant(
-        of: inScreen(find.byType(AppTabBar)),
-        matching: find.byWidgetPredicate((w) {
-          final decoration = w is DecoratedBox ? w.decoration : null;
-          final border = decoration is BoxDecoration ? decoration.border : null;
-          return border is Border && border.bottom.style != BorderStyle.none;
-        }),
-      );
-      final line = tester.getRect(hairline.first);
-      expect(line.left, moreOrLessEquals(bar.left));
-      expect(line.right, moreOrLessEquals(bar.right));
-      expect(line.bottom, moreOrLessEquals(bar.bottom));
-      expect(inScreen(find.byKey(AppTabBar.hairlineKey)), findsNothing);
     });
   }
 }

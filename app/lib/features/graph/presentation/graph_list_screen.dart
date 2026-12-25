@@ -297,7 +297,6 @@ class _GraphTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = DefaultTabController.of(context);
     return AppTabBar(
-      style: AppTabBarStyle.zNotifications,
       controller: controller,
       semanticLabel: showMutuals
           ? 'Followers, following and followers you know'

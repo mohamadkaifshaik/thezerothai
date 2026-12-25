@@ -276,20 +276,14 @@ void main() {
         expect(bar.width, closeTo(column, 0.5));
         expect(
           tester.renderObject(find.byKey(AppTabBar.hairlineKey)),
-          bleed == 0
-              ? isNot(paints..rect())
-              : (paints
-                  ..rect(
-                    rect: Rect.fromLTRB(-bleed, bar.height - 1, 0, bar.height),
-                  )
-                  ..rect(
-                    rect: Rect.fromLTRB(
-                      bar.width,
-                      bar.height - 1,
-                      bar.width + bleed,
-                      bar.height,
-                    ),
-                  )),
+          paints..rect(
+            rect: Rect.fromLTRB(
+              -bleed,
+              bar.height - 1,
+              bar.width + bleed,
+              bar.height,
+            ),
+          ),
         );
 
         // No hairlines at the column's edges: the pane's own hairlines
@@ -706,9 +700,12 @@ void main() {
           body.right - AppSpacing.xs,
         );
         expect(_headerDivider(tester).width, body.width);
+        final bar = tester.getSize(find.byType(AppTabBar));
         expect(
           tester.renderObject(find.byKey(AppTabBar.hairlineKey)),
-          isNot(paints..rect()),
+          paints..rect(
+            rect: Rect.fromLTRB(0, bar.height - 1, bar.width, bar.height),
+          ),
         );
         expect(_columnDecoration(tester).border, isNotNull);
       });

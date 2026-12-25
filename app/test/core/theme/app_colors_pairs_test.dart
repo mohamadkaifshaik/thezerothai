@@ -10,17 +10,15 @@ void main() {
   test('light pairs keep the original Pearl literals', () {
     const c = AppColors.light;
     expect(c.rule, AppPalette.notificationDividerLight);
-    expect(c.controlBorder, AppPostDetail.controlBorderLight);
+    expect(c.controlBorder, AppPalette.controlBorderLight);
     expect(c.tealTint, AppPalette.tealSurfaceLight);
-    expect(c.sunkenFill, AppPalette.lightContainerHigh);
   });
 
   test('dark pairs resolve to the Navy roles, never a light literal', () {
     const c = AppColors.dark;
     expect(c.rule, AppPalette.hairlineDark);
-    expect(c.controlBorder, AppPalette.uiBorderOnDark);
+    expect(c.controlBorder, AppPalette.controlBorderDark);
     expect(c.tealTint, AppPalette.tealSurfaceDark);
-    expect(c.sunkenFill, AppPalette.darkContainer);
     expect(c.rule, isNot(AppColors.light.rule));
     expect(c.tealTint, isNot(AppColors.light.tealTint));
   });
@@ -28,7 +26,6 @@ void main() {
   test('copyWith and lerp carry the new pairs', () {
     final swapped = AppColors.light.copyWith(rule: AppPalette.hairlineDark);
     expect(swapped.rule, AppPalette.hairlineDark);
-    expect(swapped.sunkenFill, AppColors.light.sunkenFill);
     final mid = AppColors.light.lerp(AppColors.dark, 1);
     expect(mid.controlBorder, AppColors.dark.controlBorder);
     expect(mid.tealTint, AppColors.dark.tealTint);

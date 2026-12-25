@@ -42,7 +42,6 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.warningTint,
     required this.infoTint,
     required this.infoText,
-    required this.sunkenFill,
   });
 
   /// Like heart and liked state: Rose Red in both themes.
@@ -140,9 +139,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color infoTint;
   final Color infoText;
 
-  /// A recessed area under content (the replies band, a field well).
-  final Color sunkenFill;
-
   /// Photo viewers retain a dark canvas in both light and dark themes.
   static const photoBackground = Color(0xFF000000);
   static const onPhotoBackground = Color(0xFFFFFFFF);
@@ -177,13 +173,12 @@ class AppColors extends ThemeExtension<AppColors> {
     navBarSelected: AppPalette.tealElectric,
     navBarUnselected: AppPalette.mutedOnDark,
     rule: AppPalette.hairlineDark,
-    controlBorder: AppPalette.uiBorderOnDark,
+    controlBorder: AppPalette.controlBorderDark,
     tealTint: AppPalette.tealSurfaceDark,
     dangerTint: AppPalette.dangerSurfaceDark,
     warningTint: AppPalette.warningSurfaceDark,
     infoTint: AppPalette.infoSurfaceDark,
     infoText: AppPalette.infoOnDark,
-    sunkenFill: AppPalette.darkContainer,
   );
 
   static const AppColors light = AppColors(
@@ -215,13 +210,12 @@ class AppColors extends ThemeExtension<AppColors> {
     navBarSelected: AppPalette.tealElectric,
     navBarUnselected: AppPalette.mutedOnDark,
     rule: AppPalette.notificationDividerLight,
-    controlBorder: AppPostDetail.controlBorderLight,
+    controlBorder: AppPalette.controlBorderLight,
     tealTint: AppPalette.tealSurfaceLight,
     dangerTint: AppPalette.dangerSurfaceLight,
     warningTint: AppPalette.warningSurfaceLight,
     infoTint: AppPalette.infoSurfaceLight,
     infoText: AppPalette.peopleBlue,
-    sunkenFill: AppPalette.lightContainerHigh,
   );
 
   @override
@@ -260,7 +254,6 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? warningTint,
     Color? infoTint,
     Color? infoText,
-    Color? sunkenFill,
   }) {
     return AppColors(
       like: like ?? this.like,
@@ -297,7 +290,6 @@ class AppColors extends ThemeExtension<AppColors> {
       warningTint: warningTint ?? this.warningTint,
       infoTint: infoTint ?? this.infoTint,
       infoText: infoText ?? this.infoText,
-      sunkenFill: sunkenFill ?? this.sunkenFill,
     );
   }
 
@@ -340,7 +332,6 @@ class AppColors extends ThemeExtension<AppColors> {
       warningTint: mix(warningTint, other.warningTint),
       infoTint: mix(infoTint, other.infoTint),
       infoText: mix(infoText, other.infoText),
-      sunkenFill: mix(sunkenFill, other.sunkenFill),
     );
   }
 }

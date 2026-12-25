@@ -90,9 +90,7 @@ void main() {
   });
 
   group('AppTileIcon.dz', () {
-    testWidgets('a 48 dp tile with its glyph', (
-      tester,
-    ) async {
+    testWidgets('a 48 dp tile with its glyph', (tester) async {
       await pumpThemed(
         tester,
         const Align(

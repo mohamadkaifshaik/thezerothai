@@ -454,11 +454,11 @@ void main() {
       final bar = tester.getRect(find.byType(AppTabBar));
       expect(
         tester.getCenter(find.text('All')).dx,
-        closeTo(bar.left + 12 + (bar.width - 24) / 4, 1),
+        closeTo(bar.left + 4 + (bar.width - 8) / 4, 1),
       );
       expect(
         tester.getCenter(find.text('Mentions')).dx,
-        closeTo(bar.right - 12 - (bar.width - 24) / 4, 1),
+        closeTo(bar.right - 4 - (bar.width - 8) / 4, 1),
       );
       expect(find.bySemanticsLabel('Notifications timelines'), findsOneWidget);
       handle.dispose();
@@ -1061,7 +1061,7 @@ void main() {
         for (final (i, label) in ['All', 'Plans', 'Mentions'].indexed) {
           expect(
             tester.getCenter(find.text(label)).dx,
-            closeTo(bar.left + 12 + (bar.width - 24) * (2 * i + 1) / 6, 1),
+            closeTo(bar.left + 4 + (bar.width - 8) * (2 * i + 1) / 6, 1),
             reason: label,
           );
         }
@@ -1490,16 +1490,15 @@ void main() {
         textScale: 1.3,
       );
       final bar = tester.getRect(find.byType(AppTabBar));
-      final innerWidth =
-          bar.width - 24; // AppTabTokens.rowPadding: 12 each side
+      final innerWidth = bar.width - 8;
       // One tab order on every band: All, Plans, Mentions.
       expect(
         tester.getCenter(find.text('Plans')).dx,
-        closeTo(bar.left + 12 + innerWidth * 3 / 6, 1),
+        closeTo(bar.left + 4 + innerWidth * 3 / 6, 1),
       );
       expect(
         tester.getCenter(find.text('Mentions')).dx,
-        closeTo(bar.left + 12 + innerWidth * 5 / 6, 1),
+        closeTo(bar.left + 4 + innerWidth * 5 / 6, 1),
       );
     });
 

@@ -445,7 +445,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
                     titleContent: searchField,
                   ),
                 AppTabBar(
-                  style: AppTabBarStyle.zSearch,
+                  startAligned: true,
                   controller: _tabController,
                   semanticLabel: 'Search results',
                   selectedIndex: tabs.indexOf(selected.onBar),

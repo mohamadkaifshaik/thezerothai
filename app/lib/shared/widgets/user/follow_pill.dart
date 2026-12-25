@@ -124,9 +124,7 @@ class _FollowPillState extends State<FollowPill> {
           ink = AppFollowButton.danger;
           border = AppFollowButton.dangerBorder;
         } else {
-          fill =
-              (widget.postDetail || widget.exploreSuggestion) &&
-                  !dark
+          fill = (widget.postDetail || widget.exploreSuggestion) && !dark
               ? AppPalette.white
               : Colors.transparent;
           ink = widget.photoViewer
@@ -135,7 +133,7 @@ class _FollowPillState extends State<FollowPill> {
           border = dark
               ? AppFollowButton.darkBorder
               : widget.postDetail
-              ? AppPostDetail.controlBorderLight
+              ? AppPalette.controlBorderLight
               : widget.exploreSuggestion
               ? AppPalette.navy
               : AppFollowButton.lightBorder;
@@ -153,12 +151,8 @@ class _FollowPillState extends State<FollowPill> {
       text,
       style: theme.textTheme.labelLarge?.copyWith(
         color: ink,
-        fontFamily: widget.exploreSuggestion
-            ? AppFonts.body
-            : null,
-        letterSpacing: widget.exploreSuggestion
-            ? 0
-            : null,
+        fontFamily: widget.exploreSuggestion ? AppFonts.body : null,
+        letterSpacing: widget.exploreSuggestion ? 0 : null,
         fontSize: fontSize,
         fontWeight: FontWeight.w700,
       ),

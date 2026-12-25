@@ -138,10 +138,6 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
-      expect(
-        tester.widget<AppTabBar>(find.byType(AppTabBar)).equalWidth,
-        isFalse,
-      );
       final scroller = find.descendant(
         of: find.byType(AppTabBar),
         matching: find.byType(Scrollable),
@@ -149,10 +145,6 @@ void main() {
       // The Notifications-style bar at every width: equal tabs with no
       // scroller; where the labels do not fit their share (a large text
       // scale) the scrolling bar takes over.
-      expect(
-        tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
-        AppTabBarStyle.zNotifications,
-      );
       final equalTabs = scroller.evaluate().isEmpty;
       if (env.size.width >= 600 && env.textScale == 1.0) {
         expect(equalTabs, isTrue);
@@ -483,21 +475,11 @@ void main() {
       expect(_editProfile(), findsOneWidget);
       expect(find.text('Follows you'), findsNothing);
       expect(find.widgetWithText(FollowPill, 'Follow'), findsNothing);
-      expectMinTarget(
-        tester,
-        _editProfile(),
-        reason: 'Edit profile',
-      );
-      expectInsideHorizontally(
-        tester,
-        _editProfile(),
-        env.size.width,
-      );
+      expectMinTarget(tester, _editProfile(), reason: 'Edit profile');
+      expectInsideHorizontally(tester, _editProfile(), env.size.width);
       if (!isD1Cell(env)) {
         expect(
-          tester
-              .getRect(_editProfile())
-              .overlaps(tester.getRect(headerName())),
+          tester.getRect(_editProfile()).overlaps(tester.getRect(headerName())),
           isFalse,
           reason: 'Edit profile over the display name',
         );

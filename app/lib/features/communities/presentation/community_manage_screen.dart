@@ -321,8 +321,6 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
         String counted(String label, String? count) =>
             count == null || count == '0' ? label : '$label, $count';
         return AppTabBar(
-          autoWidth: true,
-          style: AppTabBarStyle.zExplore,
           tabs: [
             for (final tab in tabs)
               AppTab(

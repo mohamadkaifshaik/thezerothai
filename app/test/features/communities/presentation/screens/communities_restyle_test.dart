@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -421,7 +422,7 @@ void main() {
         flags: _searchFlags,
       );
       await _type(tester, kSearchMembersHint, 'mo');
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Banned'));
+      await tester.tap(find.widgetWithText(AppFilterPill, 'Banned'));
       await tester.pumpAndSettle();
       expect(
         rig.server.calls.last,

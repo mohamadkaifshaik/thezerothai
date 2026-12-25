@@ -208,8 +208,6 @@ void main() {
         await rig.pump(tester, location: _community, width: 360);
         if (about) await tapCommunityTab(tester, 'About');
         final bar = find.byType(AppTabBar);
-        expect(tester.widget<AppTabBar>(bar).style, AppTabBarStyle.zExplore);
-        expect(tester.widget<AppTabBar>(bar).autoWidth, isTrue);
         // Short enough that the page scrolls past the header.
         tester.view.physicalSize = const Size(360, 350);
         await tester.pumpAndSettle();

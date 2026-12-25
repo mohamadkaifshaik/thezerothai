@@ -112,7 +112,6 @@ class _ProfileTabPagerState extends State<_ProfileTabPager>
     header: widget.header,
     onRefresh: widget.onRefresh,
     tabBar: AppTabBar(
-      style: AppTabBarStyle.zNotifications,
       controller: _controller,
       semanticLabel: 'Profile timelines',
       selectedIndex: _controller.index,

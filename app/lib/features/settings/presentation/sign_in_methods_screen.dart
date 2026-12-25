@@ -15,7 +15,6 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_badge.dart';
-import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -432,19 +431,15 @@ class _SignInMethodRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) >=
         SettingsRow.stackValueScale;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
       child: Row(
         children: [
-          AppTileIcon(
-            icon: signInProviderIcon(method.providerId),
-            size: SettingsRow.tile,
-          ),
-          const SizedBox(width: SettingsRow.gap),
+          SettingsRowIcon(signInProviderIcon(method.providerId)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: theme.textTheme.titleSmall),
+                Text(label, style: SettingsRow.titleStyle(context)),
                 if (method.email.isNotEmpty)
                   Text(
                     method.email,

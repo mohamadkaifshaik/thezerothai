@@ -250,7 +250,6 @@ void main() {
     final ladder = [
       colors.surfaceContainerLowest,
       colors.surface,
-      colors.surfaceContainerLow,
       colors.surfaceContainer,
       colors.surfaceContainerHigh,
       colors.surfaceContainerHighest,
@@ -270,7 +269,7 @@ void main() {
     expect(colors.surfaceContainerLowest, AppPalette.navyDeep);
     expect(colors.surface, AppPalette.darkSurface);
     expect(colors.surfaceContainerLow, AppPalette.darkContainerLow);
-    expect(colors.surfaceContainer, AppPalette.darkContainer);
+    expect(colors.surfaceContainer, AppPalette.darkContainerLow);
     expect(colors.surfaceContainerHigh, AppPalette.navy2);
     expect(colors.surfaceContainerHighest, AppPalette.darkContainerHighest);
     expect(colors.onSurface, AppPalette.pearl);
@@ -377,7 +376,6 @@ void main() {
 
   test('size tokens match the research values', () {
     expect(AppSpacing.smd, 12);
-    expect(AppSize.tabIndicator, 4);
     expect(AppSize.headerRow * 2, 106);
     expect(AppSize.contentMax, 600);
     expect(AppSize.sideColumn, 350);
@@ -454,14 +452,12 @@ void main() {
       expect(AppPalette.darkContainerLowest, const Color(0xFF08101F));
       expect(AppPalette.darkSurface, const Color(0xFF0A1020));
       expect(AppPalette.darkContainerLow, const Color(0xFF121C33));
-      expect(AppPalette.darkContainer, const Color(0xFF16223B));
       expect(AppPalette.darkContainerHigh, const Color(0xFF1B2A44));
       expect(AppPalette.darkContainerHighest, const Color(0xFF22324F));
       final ladder = [
         AppPalette.darkContainerLowest,
         AppPalette.darkSurface,
         AppPalette.darkContainerLow,
-        AppPalette.darkContainer,
         AppPalette.darkContainerHigh,
         AppPalette.darkContainerHighest,
       ];
@@ -528,7 +524,7 @@ void main() {
       expect(AppSize.floatingNavInset, 16);
       expect(AppSize.floatingNavBottom, 14);
       expect(AppSize.fabRedesign, 58);
-      expect(AppSize.avatarRow, 40);
+      expect(AppSize.avatarRow, 44);
       expect(AppSize.avatarPost, 42);
       expect(AppSize.avatarLg, 56);
       expect(AppSize.avatarXl, 120);
@@ -761,12 +757,12 @@ void _componentThemes() {
       test('text fields: tokens, labels above, >= 3:1 borders', () {
         final input = theme.inputDecorationTheme;
         final fill = input.fillColor!;
-        expect(fill, isDark ? AppPalette.fieldFillDark : AppPalette.white);
+        expect(fill, scheme.surfaceContainer);
         expect(input.filled, isTrue);
         expect(input.isDense, isFalse);
         expect(
           input.contentPadding,
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         );
         expect(input.floatingLabelBehavior, FloatingLabelBehavior.always);
 
@@ -778,7 +774,7 @@ void _componentThemes() {
           scheme.outline,
         );
         final focused = input.focusedBorder! as OutlineInputBorder;
-        expect(focused.borderSide.color, app.selectedIndicator);
+        expect(focused.borderSide.color, app.accentText);
         expect(focused.borderSide.width, 2);
         for (final b in [input.errorBorder!, input.focusedErrorBorder!]) {
           expect((b as OutlineInputBorder).borderSide.color, scheme.error);
@@ -829,28 +825,14 @@ void _componentThemes() {
         }
       });
 
-      test('chips: pill, 1 dp boundary, selected indicator, 12 sp w700', () {
+      test('chips look like the filter pill: card, light outline, 14/600', () {
         final chip = theme.chipTheme;
-        expect(
-          chip.shape,
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-        );
-        final side = chip.side! as WidgetStateBorderSide;
-        final on = side.resolve({WidgetState.selected})!;
-        final off = side.resolve({})!;
-        expect(on.color, app.selectedIndicator);
-        expect(on.width, 1);
-        expect(off.color, scheme.outline);
-        expect(off.width, 1);
-        for (final c in [on.color, off.color]) {
-          expect(contrast(c, scheme.surface), greaterThanOrEqualTo(3));
-        }
-        expect(chip.labelStyle!.fontSize, 12);
-        expect(chip.labelStyle!.fontWeight, FontWeight.w700);
-        expect(chip.elevation, 0);
-        expect(chip.pressElevation, 0);
+        expect(chip.shape, const StadiumBorder());
+        expect(chip.side, BorderSide(color: app.controlBorder));
+        expect(chip.backgroundColor, scheme.surfaceContainer);
+        expect(chip.labelStyle!.fontSize, 14);
+        expect(chip.labelStyle!.fontWeight, AppTypeTokens.weightUi);
+        expect(chip.labelStyle!.color, scheme.onSurface);
       });
 
       test('navigation bar and rail: indicator, labelMedium, glyph >= 3:1 '
@@ -946,9 +928,9 @@ void _componentThemes() {
         );
       });
 
-      test('tab bar: 4 dp indicator in the selected-indicator colour', () {
+      test('tab bar: 3 dp indicator in the selected-indicator colour', () {
         final indicator = theme.tabBarTheme.indicator! as UnderlineTabIndicator;
-        expect(indicator.borderSide.width, AppSize.tabIndicator);
+        expect(indicator.borderSide.width, 3);
         expect(indicator.borderSide.color, app.selectedIndicator);
         expect(
           indicator.borderSide.color,

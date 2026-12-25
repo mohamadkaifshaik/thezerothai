@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import 'app_choice_field.dart';
 
 /// A text field the way the designs draw it: its [label] above an outlined
 /// field, and under it the [error] or the [helper] with the count ("9 / 50")
@@ -89,17 +90,8 @@ class AppLabeledField extends StatelessWidget {
     final light = theme.brightness == Brightness.light;
     final muted = colors.onSurfaceVariant;
     final errorColor = light ? AppPalette.danger : colors.error;
-    final inputStyle = TextStyle(
-      fontFamily: AppFonts.body,
-      color: colors.onSurface,
-      fontSize: AppFontSize.row,
-      height: 1.25,
-    );
-    final small = inputStyle.copyWith(
-      color: muted,
-      fontSize: AppFontSize.small,
-      height: 1.2,
-    );
+    final inputStyle = appFieldTextStyle(theme);
+    final small = theme.textTheme.bodySmall?.copyWith(color: muted);
     final outline = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.field),
       borderSide: BorderSide(
@@ -123,16 +115,9 @@ class AppLabeledField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ExcludeSemantics(
-            child: Text(
-              label,
-              style: inputStyle.copyWith(
-                fontSize: AppFontSize.label,
-                height: 1.2,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: Text(label, style: appFieldLabelStyle(theme)),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 7),
           Semantics(
             label: '$label$spokenCount',
             child: TextField(
@@ -161,7 +146,7 @@ class AppLabeledField extends StatelessWidget {
                 filled: true,
                 fillColor: light ? AppPalette.white : colors.surfaceContainer,
                 hintText: hint,
-                hintStyle: inputStyle.copyWith(color: muted),
+                hintStyle: inputStyle?.copyWith(color: muted),
                 prefixIcon: switch ((prefixIcon, prefixText)) {
                   (final icon?, _) => Icon(
                     icon,
@@ -170,10 +155,10 @@ class AppLabeledField extends StatelessWidget {
                   ),
                   (_, final text?) => ExcludeSemantics(
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 14),
+                      padding: const EdgeInsetsDirectional.only(start: 16),
                       child: Text(
                         text,
-                        style: inputStyle.copyWith(color: muted),
+                        style: inputStyle?.copyWith(color: muted),
                       ),
                     ),
                   ),
@@ -183,16 +168,18 @@ class AppLabeledField extends StatelessWidget {
                   minWidth: prefixIcon == null ? 0 : 42,
                 ),
                 suffixIcon: suffixIcon,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 16,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.fieldHorizontal,
+                  vertical: maxLines == 1 ? 14 : 12,
                 ),
                 border: outline,
                 enabledBorder: outline,
                 disabledBorder: outline,
                 focusedBorder: outline.copyWith(
                   borderSide: BorderSide(
-                    color: error == null ? colors.primary : errorColor,
+                    color: error == null
+                        ? context.appColors.accentText
+                        : errorColor,
                     width: 2,
                   ),
                 ),
@@ -201,10 +188,10 @@ class AppLabeledField extends StatelessWidget {
           ),
           if (caption != null || left != null)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 7),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpacing.sm,
+                spacing: 12,
                 children: [
                   Expanded(
                     child: caption == null
@@ -214,10 +201,8 @@ class AppLabeledField extends StatelessWidget {
                             liveRegion: error != null || helperColor != null,
                             child: Text(
                               caption,
-                              style: small.copyWith(
-                                color: error == null
-                                    ? helperColor
-                                    : errorColor,
+                              style: small?.copyWith(
+                                color: error == null ? helperColor : errorColor,
                               ),
                             ),
                           ),
@@ -226,7 +211,7 @@ class AppLabeledField extends StatelessWidget {
                     ExcludeSemantics(
                       child: Text(
                         '${limit! - left} / $limit',
-                        style: small.copyWith(
+                        style: small?.copyWith(
                           color: left < 0 ? errorColor : null,
                         ),
                       ),

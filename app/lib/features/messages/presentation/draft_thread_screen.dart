@@ -31,6 +31,7 @@ import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../domain/e2ee/device/encryption_access.dart';
 import '../domain/e2ee/device/encryption_device.dart';
 import '../domain/messaging_feature_flag.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/message_composer_cubit.dart';
 import 'e2ee/encrypted_thread_items.dart';
 import 'e2ee/encryption_access_builder.dart';
@@ -567,9 +568,11 @@ class _Openers extends StatelessWidget {
                       runSpacing: AppSpacing.xs,
                       children: [
                         for (final opener in openers)
-                          ActionChip(
+                          AppFilterPill(
                             // A long title stays whole, over two lines.
-                            label: Text(opener, maxLines: 3),
+                            label: opener,
+                            maxLines: 3,
+                            selected: false,
                             onPressed: () => context
                                 .read<MessageComposerCubit>()
                                 .textChanged(opener),

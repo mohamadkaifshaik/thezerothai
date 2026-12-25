@@ -178,7 +178,7 @@ class OwnDeviceRow extends StatelessWidget {
         if (notes.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(
-              start: SettingsRow.inset + SettingsRow.tile + SettingsRow.gap,
+              start: SettingsRow.textInset,
               end: SettingsRow.inset,
               bottom: 10,
             ),

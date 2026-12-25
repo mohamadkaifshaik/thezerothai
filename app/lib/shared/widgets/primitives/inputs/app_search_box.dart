@@ -92,7 +92,7 @@ class AppSearchBox extends StatefulWidget {
       ),
       contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       prefixIcon: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 6),
         child: Align(
           widthFactor: 1,
           heightFactor: 1,
@@ -105,7 +105,7 @@ class AppSearchBox extends StatefulWidget {
         ),
       ),
       prefixIconConstraints: const BoxConstraints(
-        minWidth: 38,
+        minWidth: 42,
         minHeight: AppSpacing.minTapTarget,
       ),
       suffixIcon: suffix,

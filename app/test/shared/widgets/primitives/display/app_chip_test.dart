@@ -19,8 +19,6 @@ Widget _gallery() => Align(
     spacing: 8,
     runSpacing: 8,
     children: [
-      const AppChip(label: 'Verified', showDot: true),
-      AppChip(label: 'Open', onPressed: () {}),
       AppFilterPill(label: 'Following', selected: true, onPressed: () {}),
       AppFilterPill(label: 'Latest', selected: false, onPressed: () {}),
       const AppFilterPill(label: 'Off', selected: false, onPressed: null),
@@ -44,8 +42,8 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       expect(
-        tester.getSize(find.byType(AppChip).first).height,
-        greaterThanOrEqualTo(AppChip.minHeight),
+        tester.getSize(find.byType(AppFilterPill).first).height,
+        greaterThanOrEqualTo(AppFilterPill.minHeight),
       );
       await expectGolden(tester, find.byType(Scaffold), 'chips', env);
       handle.dispose();
@@ -55,97 +53,14 @@ void main() {
     heights: kRedesignHeights,
   );
 
-  testWidgets('a pressable chip has a 48dp hit area and taps', (tester) async {
-    var taps = 0;
-    await pumpThemed(
-      tester,
-      Align(
-        alignment: Alignment.topLeft,
-        child: AppChip(label: 'Open', onPressed: () => taps++),
-      ),
-    );
-    expect(
-      tester.getSize(find.byType(InkWell)).height,
-      greaterThanOrEqualTo(48),
-    );
-    await tester.tap(find.text('Open'));
-    expect(taps, 1);
-  });
-
-  testWidgets('a label-only chip has no hit area', (tester) async {
-    await pumpThemed(tester, const AppChip(label: 'Verified'));
-    expect(find.byType(InkWell), findsNothing);
-  });
-
-  testWidgets('chip semantics: label, button only when pressable', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pumpThemed(
-      tester,
-      Column(
-        children: [
-          AppChip(label: 'Open', onPressed: () {}),
-          const AppChip(label: 'Verified', semanticsLabel: 'Verified account'),
-        ],
-      ),
-    );
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Open')),
-      matchesSemantics(label: 'Open', isButton: true, hasTapAction: true),
-    );
-    expect(find.bySemanticsLabel('Verified account'), findsOneWidget);
-    handle.dispose();
-  });
-
-  testWidgets('the 1dp border grows with the text, no fixed box', (
-    tester,
-  ) async {
-    await pumpThemed(
-      tester,
-      const Align(
-        alignment: Alignment.topLeft,
-        child: AppChip(label: 'Verified', showDot: true),
-      ),
-      textScale: 2,
-      size: const Size(360, 800),
-    );
-    expect(tester.takeException(), isNull);
-    final deco =
-        tester
-                .widget<Container>(
-                  find
-                      .descendant(
-                        of: find.byType(AppChip),
-                        matching: find.byType(Container),
-                      )
-                      .first,
-                )
-                .decoration!
-            as BoxDecoration;
-    expect((deco.border! as Border).top.width, 1);
-    expect(
-      tester.getSize(find.byType(AppChip)).height,
-      greaterThan(AppChip.minHeight + 4),
-    );
-  });
-
   for (final brightness in Brightness.values) {
     final theme = buildAppTheme(brightness: brightness);
     final colors = theme.extension<AppColors>()!;
     final page = theme.colorScheme.surface;
     final name = brightness.name;
 
-    test('chip outline and label >= 4.5:1 on the page ($name)', () {
-      expect(
-        _contrast(colors.selectedIndicator, page),
-        greaterThanOrEqualTo(4.5),
-      );
-    });
-
-    test('pill: unselected outline >= 3:1, labels >= 4.5:1 ($name)', () {
+    test('pill: labels >= 4.5:1, the chosen fill >= 3:1 ($name)', () {
       final fill = AppFilterPill.unselectedFill(theme);
-      expect(_contrast(colors.uiBorder, fill), greaterThanOrEqualTo(3));
       expect(
         _contrast(theme.colorScheme.onSurface, fill),
         greaterThanOrEqualTo(4.5),
@@ -158,14 +73,7 @@ void main() {
     });
   }
 
-  test('on-dark chip is >= 4.5:1 on navy', () {
-    expect(
-      _contrast(AppPalette.tealElectric, AppPalette.navy),
-      greaterThanOrEqualTo(4.5),
-    );
-  });
-
-  testWidgets('the selected pill is text-only: navy fill, same 15/600 label '
+  testWidgets('the selected pill is text-only: navy fill, same 14/600 label '
       'so the pill never changes width', (tester) async {
     await pumpThemed(
       tester,
@@ -182,7 +90,7 @@ void main() {
     final texts = tester.widgetList<Text>(find.text('A')).toList();
     expect(texts.first.style!.fontWeight, FontWeight.w600);
     expect(texts.last.style!.fontWeight, FontWeight.w600);
-    expect(texts.first.style!.fontSize, 15);
+    expect(texts.first.style!.fontSize, 14);
     expect(tester.getSize(a), tester.getSize(b));
     Color? fillOf(Finder pill) =>
         (tester

@@ -69,6 +69,10 @@ abstract final class AppPalette {
   // Accessibility set.
   static const Color tealText = Color(0xFF087066);
   static const Color uiBorderOnLight = Color(0xFF7A8392);
+
+  /// The light outline of a pill that also has a fill.
+  static const Color controlBorderLight = Color(0xFFCBD5E1);
+  static const Color controlBorderDark = Color(0xFF33435F);
   static const Color uiBorderOnDark = Color(0xFF7B879B);
   static const Color mutedOnLight = Color(0xFF5B6475);
   static const Color mutedOnDark = Color(0xFF9AA3B2);
@@ -108,7 +112,6 @@ abstract final class AppPalette {
   /// brand [navy], which stays the ink, the hero and the launch splash.
   static const Color darkSurface = Color(0xFF0A1020);
   static const Color darkContainerLow = Color(0xFF121C33);
-  static const Color darkContainer = Color(0xFF16223B);
   static const Color darkContainerHigh = navy2;
   static const Color darkContainerHighest = Color(0xFF22324F);
 
@@ -166,9 +169,6 @@ abstract final class AppPalette {
   ];
   static const Color avatarInkOnTint = navy;
   static const Color avatarInkOnNavy = pearl;
-
-  /// Text field fill on dark: dz.css `rgba(250,250,250,.06)` (pearl at 6 %).
-  static const Color fieldFillDark = Color(0x0FFAFAFA);
 
   // The avatar drawer (Quick Access Navigation Drawer): the divider and the
   // aqua corner glow. Decorative.

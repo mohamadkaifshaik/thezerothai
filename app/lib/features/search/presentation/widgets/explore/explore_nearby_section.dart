@@ -16,6 +16,7 @@ import '../../../../beacons/presentation/beacons_error_messages.dart';
 import '../../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../../beacons/presentation/widgets/cards/beacon_row.dart';
 import '../../../../beacons/presentation/widgets/shared/plan_skeletons.dart';
+import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 
 const kNearbyPromptTitle = 'See plans near you';
 const kNearbyPromptBody =
@@ -217,10 +218,10 @@ class _Header extends StatelessWidget {
                       nearbyScopeCity(area!.cityName),
                     ),
                   ])
-                    ChoiceChip(
-                      label: Text(label),
+                    AppFilterPill(
+                      label: label,
                       selected: scope == state.scope,
-                      onSelected: (_) => unawaited(cubit.setScope(scope)),
+                      onPressed: () => unawaited(cubit.setScope(scope)),
                     ),
                 ],
               ),

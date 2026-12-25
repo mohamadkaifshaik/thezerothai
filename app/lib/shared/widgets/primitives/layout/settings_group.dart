@@ -4,7 +4,6 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../display/app_status_pill.dart';
-import '../display/app_tile_icon.dart';
 import '../feedback/app_skeleton.dart';
 import '../feedback/app_spinner.dart';
 
@@ -97,14 +96,12 @@ class _RowDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Divider(
     height: 1,
-    indent: icons
-        ? SettingsRow.inset + SettingsRow.tile + SettingsRow.gap
-        : SettingsRow.inset,
+    indent: icons ? SettingsRow.textInset : SettingsRow.inset,
     color: context.appColors.hairline,
   );
 }
 
-/// One row of a [SettingsGroup]: an [icon] in a small tile, a [title] with an
+/// One row of a [SettingsGroup]: a muted [icon], a [title] with an
 /// optional [subtitle] under it, what is set now ([value]) at the end, then
 /// the [trailing] widget (a chevron by default). With no [onTap] the row is
 /// static text (the Email row), not a button. A [destructive] row is red.
@@ -169,10 +166,20 @@ class SettingsRow extends StatelessWidget {
   /// [AppStatusPill].
   final String? valueLabel;
 
-  static const double inset = 14;
-  static const double tile = 40;
-  static const double gap = 14;
-  static const double _minHeight = 60;
+  static const double inset = 16;
+  static const double _iconBox = 26;
+  static const double _gap = 14;
+
+  /// Where the [title] starts after an [icon].
+  static const double textInset = inset + _iconBox + _gap;
+  static const double _verticalPadding = 11;
+  static const double _minHeight = 58;
+
+  /// The style of [title].
+  static TextStyle? titleStyle(BuildContext context) => Theme.of(context)
+      .textTheme
+      .bodyLarge
+      ?.copyWith(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600);
 
   /// Text scale from which [value] is stacked under the title.
   static const double stackValueScale = 1.3;
@@ -211,10 +218,8 @@ class SettingsRow extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: destructive ? colors.error : colors.onSurface,
-            fontWeight: FontWeight.w600,
-          ),
+          style: titleStyle(context)
+              ?.copyWith(color: destructive ? colors.error : colors.onSurface),
         ),
         if (subtitle case final subtitle?)
           Text(
@@ -239,7 +244,7 @@ class SettingsRow extends StatelessWidget {
                   ? DzIcons.back
                   : DzIcons.chevronRight,
               size: 18,
-              strokeWidth: 2.2,
+              strokeWidth: 2,
               color: colors.onSurfaceVariant,
             ),
       null => null,
@@ -249,17 +254,18 @@ class SettingsRow extends StatelessWidget {
       child: Padding(
         padding:
             padding ??
-            const EdgeInsets.symmetric(horizontal: inset, vertical: 10),
+            const EdgeInsets.symmetric(
+              horizontal: inset,
+              vertical: _verticalPadding,
+            ),
         child: LayoutBuilder(
           builder: (context, box) {
             final below =
                 value != null && (large || box.maxWidth < stackValueWidth);
             return Row(
               children: [
-                if (icon case final icon?) ...[
-                  AppTileIcon(icon: icon, size: tile, destructive: destructive),
-                  const SizedBox(width: gap),
-                ],
+                if (icon case final icon?)
+                  SettingsRowIcon(icon, destructive: destructive),
                 Expanded(child: words(below ? value : null)),
                 if (value != null && !below) ...[
                   const SizedBox(width: AppSpacing.sm),
@@ -272,7 +278,7 @@ class SettingsRow extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (end != null) ...[const SizedBox(width: 12), end],
+                if (end != null) ...[const SizedBox(width: _gap), end],
               ],
             );
           },
@@ -316,6 +322,31 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
+/// The muted icon at the start of a [SettingsRow], with the space after it.
+/// Decorative: the title beside it names the row.
+class SettingsRowIcon extends StatelessWidget {
+  const SettingsRowIcon(this.icon, {super.key, this.destructive = false});
+
+  final IconData icon;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: SettingsRow._gap),
+      child: SizedBox(
+        width: SettingsRow._iconBox,
+        child: Icon(
+          icon,
+          size: 22,
+          color: destructive ? colors.error : colors.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 /// The switch a [SettingsRow] draws. Only a picture: the row carries the tap,
 /// the focus and what a screen reader says.
 class SettingsSwitch extends StatelessWidget {
@@ -333,8 +364,8 @@ class SettingsSwitch extends StatelessWidget {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 160),
-        width: 48,
-        height: 28,
+        width: 50,
+        height: 30,
         padding: const EdgeInsets.all(3),
         alignment: value
             ? AlignmentDirectional.centerEnd
@@ -346,9 +377,9 @@ class SettingsSwitch extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: colors.surface,
+            color: colors.surfaceContainer,
           ),
-          child: const SizedBox.square(dimension: 22),
+          child: const SizedBox.square(dimension: 24),
         ),
       ),
     );
@@ -397,11 +428,11 @@ class SettingsGroupPlaceholder extends StatelessWidget {
       child: Row(
         children: [
           AppSkeletonBlock(
-            width: SettingsRow.tile,
-            height: SettingsRow.tile,
+            width: SettingsRow._iconBox,
+            height: SettingsRow._iconBox,
             radius: AppRadius.thumb,
           ),
-          SizedBox(width: SettingsRow.gap),
+          SizedBox(width: SettingsRow._gap),
           Expanded(
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,

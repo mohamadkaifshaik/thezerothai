@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
@@ -139,7 +140,11 @@ void main() {
   }
 
   Future<void> openNearby(WidgetTester tester, {Size? size}) async {
-    await open(tester, size: size ?? const Size(360, 800), tab: ExploreTab.nearby);
+    await open(
+      tester,
+      size: size ?? const Size(360, 800),
+      tab: ExploreTab.nearby,
+    );
   }
 
   List<String> tabLabels(WidgetTester tester) => [
@@ -262,14 +267,15 @@ void main() {
   });
 
   group('which tabs show', () {
-    testWidgets('location and beacons: Nearby has a tab, and For you its plans', (
-      tester,
-    ) async {
-      await open(tester);
-      expect(tabLabels(tester), ['For you', 'Nearby', 'Photos']);
-      expect(find.byType(ExplorePlansSection), findsOneWidget);
-      expect(beacons.calls, ['nearby']);
-    });
+    testWidgets(
+      'location and beacons: Nearby has a tab, and For you its plans',
+      (tester) async {
+        await open(tester);
+        expect(tabLabels(tester), ['For you', 'Nearby', 'Photos']);
+        expect(find.byType(ExplorePlansSection), findsOneWidget);
+        expect(beacons.calls, ['nearby']);
+      },
+    );
 
     testWidgets('the direct link opens Nearby with one call', (tester) async {
       await open(tester, tab: ExploreTab.nearby);
@@ -386,8 +392,11 @@ void main() {
 
       expect(find.text('In your area · Alpha'), findsOneWidget);
       expect(find.text('14 plans'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Your area'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'All of Xcity'), findsOneWidget);
+      expect(find.widgetWithText(AppFilterPill, 'Your area'), findsOneWidget);
+      expect(
+        find.widgetWithText(AppFilterPill, 'All of Xcity'),
+        findsOneWidget,
+      );
       expect(find.byType(BeaconRow), findsWidgets);
       expect(find.text('In your area'), findsWidgets);
       expect(find.text('Nearby: Beta'), findsOneWidget);
@@ -405,7 +414,7 @@ void main() {
     testWidgets('the City scope asks the server again', (tester) async {
       beacons.nearby.add(row(1));
       await openNearby(tester);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'All of Xcity'));
+      await tester.tap(find.widgetWithText(AppFilterPill, 'All of Xcity'));
       await tester.pumpAndSettle();
       expect(beacons.nearbyScopes.last, pb.NearbyScope.NEARBY_SCOPE_CITY);
     });
@@ -420,7 +429,7 @@ void main() {
       );
       beacons.nearby.add(row(1));
       await openNearby(tester);
-      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(AppFilterPill), findsNothing);
     });
 
     testWidgets('empty: No plans near <area> yet', (tester) async {

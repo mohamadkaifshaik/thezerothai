@@ -410,12 +410,7 @@ void main() {
     });
 
     testWidgets('a long menu scrolls within the room', (tester) async {
-      await _pump(
-        tester,
-        size: const Size(800, 300),
-        menu: true,
-        rows: 12,
-      );
+      await _pump(tester, size: const Size(800, 300), menu: true, rows: 12);
       await _open(tester);
       expect(tester.takeException(), isNull);
       expect(menuRect(tester).height, lessThanOrEqualTo(300));
