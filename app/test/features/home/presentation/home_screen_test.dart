@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
+import 'package:dzeroth/features/timeline/presentation/widgets/new_posts_pill.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/home_retap_signal.dart';
@@ -263,8 +264,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Show 1 new post'), findsOneWidget);
-    // The button floats under the header: no layout shift.
-    expect(tester.getTopLeft(find.text('post 2')), before);
+    // The button has a row of its own over the first post.
+    expect(
+      tester.getTopLeft(find.text('post 2')),
+      before + const Offset(0, NewPostsPill.rowHeight),
+    );
     expect(
       tester.getRect(find.text('Show 1 new post')).top,
       greaterThan(AppHeaderTokens.rowPhone),
@@ -276,6 +280,30 @@ void main() {
 
     expect(find.text('post 3'), findsOneWidget);
     expect(find.text('Show 1 new post'), findsNothing);
+    // The row goes with the button.
+    expect(tester.getTopLeft(find.text('post 3')), before);
+  });
+
+  testWidgets('further down, the button floats and the posts stay', (
+    tester,
+  ) async {
+    stubCached(snapshotOf(List.generate(24, (i) => 24 - i)));
+    final refreshed = Completer<TimelineSnapshot>();
+    when(() => timeline.refresh(feed)).thenAnswer((_) => refreshed.future);
+    await open(tester, settle: false);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pump(const Duration(seconds: 1));
+    final text = [for (var n = 24; n > 0; n--) 'post $n']
+        .firstWhere((t) => find.text(t).hitTestable().evaluate().isNotEmpty);
+    expect(text, isNot('post 24'));
+    final before = tester.getTopLeft(find.text(text));
+
+    refreshed.complete(
+      snapshotOf(List.generate(25, (i) => 25 - i), since: 's2'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Show 1 new post'), findsOneWidget);
+    expect(tester.getTopLeft(find.text(text)), before);
   });
 
   testWidgets('empty feed suggests following people', (tester) async {

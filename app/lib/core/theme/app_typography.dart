@@ -222,7 +222,6 @@ abstract final class AppTextStyles {
         fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
       );
 
-  static const _h = AppFonts.heading;
   static const _b = AppFonts.body;
 
   /// Hero title of a detail page (ZPlanDetail): Inter 26/800, -0.6, 31.
@@ -239,10 +238,6 @@ abstract final class AppTextStyles {
   /// Inter 22/800, -0.4.
   static TextStyle dzTitle(ThemeData t) =>
       _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.44);
-
-  /// The composer's header title (DzCompose): Inter Display 18/800.
-  static TextStyle dzComposeTitle(ThemeData t) =>
-      _dz(t, _h, 18, FontWeight.w800, line: 24);
 
   /// Card and section heading (ZCommunities, ZExplore, ZDataUsage): Inter
   /// 18/800.

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -66,9 +69,9 @@ class UnsentRow extends StatelessWidget {
   });
 
   final String text;
-  final IconData icon;
+  final DzIconData icon;
 
-  /// "Edited 5m ago", "9:00 AM", or why it was not sent ([failed]).
+  /// "Edited 5 min ago", "9:00 AM", or why it was not sent ([failed]).
   final String when;
 
   /// [when] in full words for a screen reader.
@@ -112,7 +115,7 @@ class UnsentRow extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 2, end: 6),
-              child: Icon(
+              child: DzIcon(
                 icon,
                 size: MediaQuery.textScalerOf(context).scale(15),
                 color: tone,
@@ -246,8 +249,9 @@ class UnsentMenu extends StatelessWidget {
       for (final (label, onPressed) in items)
         MenuItemButton(onPressed: onPressed, child: Text(label)),
     ],
-    builder: (context, controller, _) => AppIconButton(
-      icon: Icons.more_horiz,
+    builder: (context, controller, _) => AppIconButton.dz(
+      icon: DzIcons.more,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
       tooltip: 'More options',
       onPressed: () =>
           controller.isOpen ? controller.close() : controller.open(),

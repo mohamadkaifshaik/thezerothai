@@ -264,6 +264,31 @@ abstract final class DzIcons {
     DzPathShape('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
   ], cap: StrokeCap.round);
 
+  static const poll = DzIconData([DzPathShape('M5 20V10M12 20V4M19 20v-7')]);
+
+  static const gif = DzIconData([
+    DzRectShape(3, 5, 18, 14, rx: 3),
+    DzPathShape(
+      'M10 10.3a2.2 2.2 0 1 0 0 3.4V12H8.8M13 9.8v4.4M16 14.2V9.8h2.4M16 12h2',
+    ),
+  ]);
+
+  static const smile = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape('M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01'),
+  ]);
+
+  static const keyboard = DzIconData([
+    DzRectShape(3, 6, 18, 12, rx: 2),
+    DzPathShape('M7 10h.01M11 10h.01M15 10h.01M8 14h8'),
+  ]);
+
+  static const expand = DzIconData([
+    DzPathShape('M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'),
+  ]);
+
+  static const tag = DzIconData([DzPathShape('M4 4h8l8 8-8 8-8-8zM8 8h.01')]);
+
   static const document = DzIconData([
     DzPathShape('M5 3h10l4 4v14H5zM15 3v4h4'),
   ]);

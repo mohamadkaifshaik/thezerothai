@@ -101,13 +101,13 @@ Future<ThreadShellRig> _open(
 }
 
 void main() {
-  testWidgets('header: Post, Thread · 2 posts, 64 dp and a hairline', (
+  testWidgets('header: Post, Thread · 2 posts, 60 dp and a hairline', (
     tester,
   ) async {
     await _open(tester);
     expect(find.text('Post'), findsOneWidget);
     expect(find.text('Thread · 2 posts'), findsOneWidget);
-    expect(tester.getSize(find.byType(PostPageHeader)).height, 65);
+    expect(tester.getSize(find.byType(PostPageHeader)).height, 61);
     expectMinTarget(tester, find.byTooltip('Back'));
   });
 

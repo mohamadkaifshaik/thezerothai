@@ -289,12 +289,6 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x470F172A), offset: Offset(0, 10), blurRadius: 24),
   ];
 
-  /// The round header action and similar soft raised circles (Dz artboards:
-  /// 0 1px 4px rgba(15,23,42,.08)).
-  static const List<BoxShadow> softRaised = [
-    BoxShadow(color: Color(0x140F172A), offset: Offset(0, 1), blurRadius: 4),
-  ];
-
   /// The teal FAB's glow (Dz artboards: 0 8px 20px rgba(20,184,166,.35)).
   static const List<BoxShadow> fab = [
     BoxShadow(color: Color(0x380D1528), offset: Offset(0, 6), blurRadius: 16),

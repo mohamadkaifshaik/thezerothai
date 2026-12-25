@@ -69,16 +69,6 @@ void main() {
           0,
           22,
         ),
-        // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
-        // brand system sets them in Inter Display and the font is not bundled.
-        'composeTitle (DzCompose)': (
-          AppTextStyles.dzComposeTitle,
-          'PlusJakartaSans',
-          18,
-          FontWeight.w800,
-          0,
-          24,
-        ),
         'wordmark (DzHome)': (
           AppTextStyles.dzWordmark,
           'Inter',

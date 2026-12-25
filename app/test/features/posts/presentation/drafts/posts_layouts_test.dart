@@ -329,7 +329,7 @@ void main() {
       expect(find.byIcon(Icons.chevron_right), findsNothing);
       expect(find.byIcon(Icons.edit_note_outlined), findsNothing);
       expect(
-        tester.getRect(find.text('Edited 2h ago')).top,
+        tester.getRect(find.text('Edited 2 hours ago')).top,
         greaterThanOrEqualTo(
           tester.getRect(find.textContaining('Coffee and a slow chat')).bottom,
         ),

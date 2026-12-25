@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
@@ -14,7 +15,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/poll_rules.dart';
-import 'package:dzeroth/features/posts/presentation/composer/composer_extras_buttons.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_poll_builder.dart';
 import 'package:dzeroth/features/timeline/presentation/widgets/feed_post_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -36,6 +36,7 @@ import '../../../../support/fixtures/poll_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/rigs/composer_rig.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -468,12 +469,7 @@ void main() {
       expect(rig.drafts, isNotNull);
 
       // Compose: open the builder, fill it, post.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ComposerPollButton),
-          matching: find.byType(IconButton),
-        ),
-      );
+      await tester.tap(composerTool(DzIcons.poll));
       await tester.pumpAndSettle();
       Finder field(String label) => find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == label,

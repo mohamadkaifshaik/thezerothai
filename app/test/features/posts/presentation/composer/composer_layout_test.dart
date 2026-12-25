@@ -209,11 +209,11 @@ void main() {
     ) async {
       await open(tester);
       final avatar = find.byType(AppAvatar);
-      expect(tester.getSize(avatar), const Size.square(40));
+      expect(tester.getSize(avatar), const Size.square(44));
       expect(tester.getTopLeft(avatar).dx, 16);
       // The words stand beside the photo.
       final field = find.byType(TextField);
-      expect(tester.getTopLeft(field).dx, 68);
+      expect(tester.getTopLeft(field).dx, 72);
       final style = tester.widget<TextField>(field).style;
       expect(style?.fontSize, 18);
       expect(style?.height, closeTo(26 / 18, 0.001));

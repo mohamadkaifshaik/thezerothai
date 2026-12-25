@@ -296,7 +296,7 @@ void main() {
         final tabs = find.byType(AppTabBar);
         double gap() =>
             tester.getRect(button).top - tester.getRect(tabs).bottom;
-        expect(gap(), closeTo(AppSpacing.sm, 1.5));
+        expect(gap(), closeTo(NewPostsPill.top, 1.5));
 
         // Away and back: the header returns above the button.
         final feed = find.byType(NestedScrollView);
@@ -304,7 +304,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.drag(feed, const Offset(0, 300));
         await tester.pumpAndSettle();
-        expect(gap(), closeTo(AppSpacing.sm, 1.5));
+        expect(gap(), closeTo(NewPostsPill.top, 1.5));
       });
     }
 

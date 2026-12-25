@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../timeline/presentation/widgets/new_posts_pill.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
 import 'widgets/profile_skeleton.dart';
 
