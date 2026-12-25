@@ -18,6 +18,8 @@ import '../shell/app_drawer.dart'
         followRequestBadgeText,
         followRequestsEntryVisible;
 import '../../theme/app_theme.dart';
+import '../../icons/dz_icon.dart';
+import '../../icons/dz_icons.dart';
 
 enum _AccountAction { profile, followRequests, settings, signOut }
 
@@ -98,62 +100,56 @@ class AppAccountChip extends StatelessWidget {
                   horizontal: AppSpacing.smd,
                   vertical: AppSpacing.sm,
                 )
-              : const EdgeInsets.all(AppSpacing.sm),
+              : const EdgeInsets.all(AppSpacing.xs),
           child: extended
-              // As wide as the Post pill above it, the "more" glyph at the
-              // end (dz.css `.acct .who { flex: 1 }`).
-              ? SizedBox(
-                  width: AppSize.railPostWidth - 2 * AppSpacing.smd,
-                  child: Row(
-                    children: [
-                      avatar,
-                      const SizedBox(width: AppSpacing.smd),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Your own tick after the name: the name
-                            // ellipsizes, the tick stays. A tap on it opens
-                            // its sheet, not the menu.
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleSmall,
-                                  ),
+              ? Row(
+                  children: [
+                    avatar,
+                    const SizedBox(width: AppSpacing.smd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Your own tick after the name. A tap on it opens
+                          // its sheet, not the menu.
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.dzRowTitleS(theme),
                                 ),
-                                if (tick != null) ...[
-                                  const SizedBox(width: AppSpacing.xs),
-                                  VerifiedBadge(
-                                    kind: tick,
-                                    nameStyle: theme.textTheme.titleSmall,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            Text(
-                              '@${profile.handle}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
                               ),
+                              if (tick != null) ...[
+                                const SizedBox(width: AppSpacing.xs),
+                                VerifiedBadge(
+                                  kind: tick,
+                                  nameStyle: AppTextStyles.dzRowTitleS(theme),
+                                ),
+                              ],
+                            ],
+                          ),
+                          Text(
+                            '@${profile.handle}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Icon(
-                        Icons.more_horiz,
-                        size: AppIconSize.md,
-                        color: context.appColors.text2,
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    DzIcon(
+                      DzIcons.more,
+                      size: AppIconSize.md,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
                 )
               : avatar,
         ),

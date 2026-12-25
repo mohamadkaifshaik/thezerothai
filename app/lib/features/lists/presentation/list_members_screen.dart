@@ -225,23 +225,18 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                         : '$count people',
                     actions: [
                       if (isOwner && ready)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: AppSpacing.sm,
-                          ),
-                          // Large text leaves the title no room beside a pill.
-                          child: MediaQuery.textScalerOf(context).scale(1) > 1.3
-                              ? AppIconButton(
-                                  icon: Icons.person_add_alt,
-                                  tooltip: 'Add people',
-                                  onPressed: () => unawaited(_addPeople()),
-                                )
-                              : AppPillButton(
-                                  label: 'Add people',
-                                  compact: true,
-                                  onPressed: () => unawaited(_addPeople()),
-                                ),
-                        ),
+                        // Large text leaves the title no room beside a pill.
+                        MediaQuery.textScalerOf(context).scale(1) > 1.3
+                            ? AppIconButton(
+                                icon: Icons.person_add_alt,
+                                tooltip: 'Add people',
+                                onPressed: () => unawaited(_addPeople()),
+                              )
+                            : AppPillButton(
+                                label: 'Add people',
+                                compact: true,
+                                onPressed: () => unawaited(_addPeople()),
+                              ),
                     ],
                   ),
                   if (ready && count > 0)

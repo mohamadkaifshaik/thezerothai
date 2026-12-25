@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../buttons/app_round_action.dart';
 import '../display/app_scene.dart';
+import '../buttons/app_icon_button.dart';
+import '../../../../core/icons/dz_icons.dart';
 
 /// The drawing on top of a List's or a community's page, with Back and
 /// [actions] on it. It runs behind the status bar.
@@ -43,8 +44,9 @@ class AppPageCover extends StatelessWidget {
               child: Row(
                 spacing: AppSpacing.sm,
                 children: [
-                  AppRoundAction.material(
-                    icon: Icons.arrow_back,
+                  AppIconButton.dz(
+                    onCover: true,
+                    icon: DzIcons.back,
                     tooltip: MaterialLocalizations.of(context)
                         .backButtonTooltip,
                     onPressed: onBack,

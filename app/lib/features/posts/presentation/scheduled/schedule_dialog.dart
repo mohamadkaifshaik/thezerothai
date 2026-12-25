@@ -4,11 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../domain/schedule_rules.dart';
 import 'schedule_dialog_cubit.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/inputs/app_pickers.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 
 /// The L-9 note (security review, founder-approved): shown only when
 /// photos are attached, because an uploaded image has a public URL before the
@@ -253,12 +253,17 @@ class _ScheduleDialogBody extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppFormHeader(
+            AppBackHeader(
               title: 'Schedule',
-              cancelLabel: 'Close',
-              onCancel: () => Navigator.of(context).pop(),
-              actionLabel: 'Confirm',
-              onAction: state.canConfirm ? () => _confirm(context) : null,
+              close: true,
+              onBack: () => Navigator.of(context).pop(),
+              actions: [
+                AppPillButton(
+                  label: 'Confirm',
+                  compact: true,
+                  onPressed: state.canConfirm ? () => _confirm(context) : null,
+                ),
+              ],
             ),
             Flexible(
               child: SingleChildScrollView(

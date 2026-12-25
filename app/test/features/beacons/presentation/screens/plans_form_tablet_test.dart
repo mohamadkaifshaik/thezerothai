@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -35,6 +37,7 @@ import '../../../../support/rigs/context_pane_rig.dart' show expectTabletPanes;
 import '../../../../support/rigs/plans_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/dz_finders.dart';
 
 /// The create or edit form (the route child).
 Finder _formPage() => find.byWidgetPredicate(
@@ -145,7 +148,7 @@ void main() {
       final rig = PlansTabletRig();
       await rig.pump(tester, realForms: true);
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'New plan'));
+      await tester.tap(find.byTooltip('New plan'));
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsNothing);
       expect(_previewAction, findsOneWidget);
@@ -993,7 +996,7 @@ void main() {
           realForms: true,
         );
         bool focused(Finder f) => Focus.of(tester.element(f)).hasPrimaryFocus;
-        final close = _inForm(find.byIcon(Icons.close));
+        final close = _inForm(findDz(DzIcons.close));
         Focus.of(tester.element(close)).requestFocus();
         await tester.pump();
         expect(focused(close), isTrue);

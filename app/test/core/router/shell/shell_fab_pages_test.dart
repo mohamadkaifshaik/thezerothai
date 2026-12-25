@@ -1,8 +1,8 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/rigs/communities_tablet_rig.dart';
@@ -22,10 +22,10 @@ const _phone = 390.0;
 String? _fabTooltip(WidgetTester tester) {
   final fab = find.descendant(
     of: find.byType(ResponsiveScaffold),
-    matching: find.byType(FloatingActionButton),
+    matching: find.byType(AppFab),
   );
   if (fab.evaluate().isEmpty) return null;
-  return tester.widget<FloatingActionButton>(fab.first).tooltip;
+  return tester.widget<AppFab>(fab.first).tooltip;
 }
 
 void main() {

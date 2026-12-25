@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -34,7 +35,7 @@ Rect _renderedColumn(WidgetTester tester) => tester.getRect(
 
 /// A context inside the shell (its rail).
 BuildContext _shell(WidgetTester tester) =>
-    tester.element(find.byType(NavigationRail));
+    tester.element(find.byType(AppNavRail));
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -73,7 +74,6 @@ void main() {
               master: master,
               side: !master && !wide,
               wide: wide,
-              railWidth: tester.getSize(find.byType(NavigationRail)).width,
             ),
           );
 
@@ -126,7 +126,6 @@ void main() {
         EdgeInsets.zero,
         master: false,
         side: true,
-        railWidth: tester.getSize(find.byType(NavigationRail)).width,
         textDirection: TextDirection.rtl,
       ),
     );

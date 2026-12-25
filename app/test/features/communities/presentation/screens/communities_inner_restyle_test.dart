@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
@@ -18,6 +19,7 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
+import '../../../../support/helpers/geometry.dart';
 
 /// R10b: the four inner screens match the mobile designs
 /// (Community, CommunityMembers, CreateCommunity, ModLog). These pin the
@@ -249,13 +251,13 @@ void main() {
         'community, and the header has no second Post', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _community, width: 360);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(AppFab), findsOneWidget);
       expect(find.byTooltip('Post in Chess club'), findsOneWidget);
       expect(_inPage(find.text('Post')), findsNothing);
       // The directory offers Create in the page.
       final list = CommunitiesTabletRig();
       await list.pump(tester, width: 360);
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppFab), findsNothing);
       expect(find.text('Create'), findsOneWidget);
     });
 
@@ -401,10 +403,7 @@ void main() {
         find.descendant(of: card, matching: find.text('Rule 1')),
         findsOneWidget,
       );
-      expect(
-        tester.getSize(find.byTooltip('Remove rule 1')).shortestSide,
-        greaterThanOrEqualTo(48),
-      );
+      expectMinTarget(tester, find.byTooltip('Remove rule 1'));
       expect(
         find.descendant(of: card, matching: find.byType(AppTextField)),
         findsNWidgets(2),

@@ -420,9 +420,7 @@ void main() {
       // Tapping it asks to cancel the request, so it is live.
       expect(requested.onPressed, isNotNull);
       for (final b in tester.widgetList<Widget>(
-        find.byWidgetPredicate(
-          (w) => w is ButtonStyleButton || w is FollowPill,
-        ),
+        find.byWidgetPredicate((w) => w is FollowPill),
       )) {
         expect(
           tester.getSize(find.byWidget(b)).height,

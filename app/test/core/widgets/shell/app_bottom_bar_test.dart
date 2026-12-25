@@ -1,468 +1,284 @@
+import 'dart:ui' show Tristate;
+
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_destination.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_badge.dart';
-
-import '../../../support/helpers/ui_tooltip_finder.dart';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/helpers/contrast.dart';
-import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/rigs/theme_harness.dart';
 
 const _home = AppNavDestination(
-  icon: Icons.home_outlined,
-  selectedIcon: Icons.home,
   label: 'Home',
+  icon: DzIcons.home,
+  fillWhenSelected: true,
 );
-const _explore = AppNavDestination(
-  icon: Icons.search,
-  selectedIcon: Icons.manage_search,
-  label: 'Explore',
-);
-const _plans = AppNavDestination(
-  icon: Icons.event_outlined,
-  selectedIcon: Icons.event,
-  label: 'Plans',
-);
-const _alerts = AppNavDestination(
-  icon: Icons.notifications_none,
-  selectedIcon: Icons.notifications,
+const _search = AppNavDestination(label: 'Explore', icon: DzIcons.search);
+const _plans = AppNavDestination(label: 'Plans', icon: DzIcons.plans);
+const _bell = AppNavDestination(
   label: 'Notifications',
-  barLabel: 'Alerts',
+  shortLabel: 'Alerts',
+  icon: DzIcons.bell,
+  fillWhenSelected: true,
+  badgeLabel: '1',
+  badgeSemanticLabel: 'New activity',
 );
-const _messages = AppNavDestination(
-  icon: Icons.mail_outline,
-  selectedIcon: Icons.mail,
-  label: 'Messages',
+const _mail = AppNavDestination(label: 'Messages', icon: DzIcons.mail);
+const _five = [_home, _search, _plans, _bell, _mail];
+
+Future<void> _pump(
+  WidgetTester tester, {
+  int? selected = 0,
+  ValueChanged<int>? onSelected,
+  Brightness brightness = Brightness.light,
+  bool disableAnimations = false,
+  double width = 390,
+  double textScale = 1,
+}) => pumpThemed(
+  tester,
+  Align(
+    alignment: Alignment.bottomCenter,
+    child: AppFloatingBottomBar(
+      destinations: _five,
+      selectedIndex: selected,
+      onSelected: onSelected ?? (_) {},
+    ),
+  ),
+  size: Size(width, 844),
+  brightness: brightness,
+  textScale: textScale,
+  disableAnimations: disableAnimations,
 );
 
-/// The five primaries of ADR-0034, in order.
-const _five = [_home, _explore, _plans, _alerts, _messages];
-
-/// Two cells.
-const _two = [_home, _alerts];
+/// The one shown [AppNewsDot]'s dot.
+final _dot = find.descendant(
+  of: find.byType(AppNewsDot),
+  matching: find.byType(Container),
+);
 
 final _pill = find.descendant(
   of: find.byType(AppFloatingBottomBar),
   matching: find.byType(Material),
 );
 
-const _underKey = Key('under');
-
-/// The bar at the bottom of a [width] x 800 screen, over a full-screen
-/// tappable page.
-Future<void> _pump(
-  WidgetTester tester, {
-  List<AppNavDestination> destinations = _five,
-  int? selected = 0,
-  ValueChanged<int>? onSelected,
-  VoidCallback? onUnderTap,
-  double width = 360,
-  double textScale = 1,
-  Brightness brightness = Brightness.light,
-  EdgeInsets safeArea = EdgeInsets.zero,
-}) {
-  final size = Size(width, 800);
-  return pumpThemed(
-    tester,
-    MediaQuery(
-      data: MediaQueryData(
-        size: size,
-        textScaler: TextScaler.linear(textScale),
-        padding: safeArea,
-        viewPadding: safeArea,
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              key: _underKey,
-              behavior: HitTestBehavior.opaque,
-              onTap: onUnderTap,
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: AppFloatingBottomBar(
-              destinations: destinations,
-              selectedIndex: selected,
-              onSelected: onSelected ?? (_) {},
-            ),
-          ),
-        ],
-      ),
-    ),
-    size: size,
-    brightness: brightness,
-    textScale: textScale,
-  );
-}
-
-Rect _cell(WidgetTester tester, String label) =>
-    tester.getRect(find.bySemanticsLabel(RegExp('^$label')));
-
 void main() {
-  group('geometry', () {
-    testWidgets('a 64dp pill, inset 16dp and 14dp above the bottom', (
-      tester,
-    ) async {
-      await _pump(tester);
-
-      final pill = tester.getRect(_pill);
-      expect(pill.height, AppSize.floatingNavHeight);
-      expect(pill.height, 64);
-      expect(pill.left, 16);
-      expect(pill.right, 360 - 16);
-      expect(pill.bottom, 800 - 14);
-    });
-
-    testWidgets('the bottom safe area lifts the pill; the side insets stay', (
-      tester,
-    ) async {
-      await _pump(tester, safeArea: const EdgeInsets.only(bottom: 34));
-
-      final pill = tester.getRect(_pill);
-      expect(pill.bottom, 800 - 34 - 14);
-      expect(pill.left, 16);
-      expect(pill.right, 344);
-      expectSize(
-        tester,
-        find.byType(AppFloatingBottomBar),
-        height: AppFloatingBottomBar.reservedHeight + 34,
-      );
-    });
-
-    for (final brightness in Brightness.values) {
-      testWidgets('navy with the nav bar shadow in ${brightness.name}', (
-        tester,
-      ) async {
-        await _pump(tester, brightness: brightness);
-
-        final material = tester.widget<Material>(_pill);
-        expect(material.color, AppPalette.navy);
-        expect(material.shape, const StadiumBorder());
-        final shadow = tester.widget<DecoratedBox>(
-          find.ancestor(of: _pill, matching: find.byType(DecoratedBox)).first,
-        );
-        expect(
-          (shadow.decoration as ShapeDecoration).shadows,
-          AppShadows.navBar,
-        );
-      });
-    }
-
-    for (final width in [320.0, 360.0, 599.0]) {
-      testWidgets('five equal cells of at least 48dp at ${width.toInt()}dp', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await _pump(tester, width: width);
-
-        final cells = [
-          for (final d in _five) _cell(tester, d.barLabel ?? d.label),
-        ];
-        for (final cell in cells) {
-          expect(cell.width, closeTo(cells.first.width, 0.01));
-          expect(cell.width, greaterThanOrEqualTo(48));
-          expect(cell.height, greaterThanOrEqualTo(48));
-        }
-        for (var i = 1; i < cells.length; i++) {
-          expect(cells[i].left, closeTo(cells[i - 1].right, 0.01));
-        }
-        handle.dispose();
-      });
-    }
-
-    testWidgets('taps report the index of the cell', (tester) async {
-      final taps = <int>[];
-      await _pump(tester, onSelected: taps.add);
-
-      await tester.tap(find.byIcon(Icons.mail_outline));
-      await tester.tap(find.byIcon(Icons.home));
-      expect(taps, [4, 0]);
-    });
+  testWidgets('the pill is 64 tall, 12 from the sides and the bottom', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final pill = tester.getRect(_pill.first);
+    expect(pill.height, 64);
+    expect(pill.left, 12);
+    expect(pill.right, 390 - 12);
+    expect(pill.bottom, 844 - 12);
+    final material = tester.widget<Material>(_pill.first);
+    expect(material.shape, const StadiumBorder());
+    expect(material.color, AppColors.light.navBarSurface);
+    expect(AppFloatingBottomBar.reservedHeight, 76);
   });
 
-  group('selection', () {
-    testWidgets('the selected cell is the filled glyph in navBarSelected; '
-        'the others are the outline in navBarUnselected', (tester) async {
-      await _pump(tester, selected: 2);
-
-      final selected = tester.widget<Icon>(find.byIcon(Icons.event));
-      expect(selected.color, AppColors.light.navBarSelected);
-      expect(find.byIcon(Icons.event_outlined), findsNothing);
-      final other = tester.widget<Icon>(find.byIcon(Icons.home_outlined));
-      expect(other.color, AppColors.light.navBarUnselected);
-    });
-
-    testWidgets('with no selection every glyph is the outline one', (
-      tester,
-    ) async {
-      await _pump(tester, selected: null);
-
-      for (final d in _five) {
-        expect(find.byIcon(d.icon), findsOneWidget);
-      }
-      expect(find.byIcon(Icons.home), findsNothing);
-    });
-
-    testWidgets('cells are announced as a selected / unselected group', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester, selected: 0);
-
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Home')),
-        isSemantics(
-          label: 'Home',
-          isButton: true,
-          isSelected: true,
-          hasSelectedState: true,
-          isInMutuallyExclusiveGroup: true,
-          hasTapAction: true,
-        ),
-      );
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Explore')),
-        isSemantics(
-          label: 'Explore',
-          isButton: true,
-          isSelected: false,
-          hasSelectedState: true,
-          isInMutuallyExclusiveGroup: true,
-          hasTapAction: true,
-        ),
-      );
-      handle.dispose();
-    });
-  });
-
-  group('names', () {
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('x$scale: a short name in view, the full one in the '
-          'tooltip', (tester) async {
-        final handle = tester.ensureSemantics();
-        await _pump(tester, destinations: _two, textScale: scale, selected: 1);
-
-        expect(find.text('Home'), findsOneWidget);
-        expect(find.text('Alerts'), findsOneWidget);
-        expect(find.byUiTooltip('Home'), findsOneWidget);
-        expect(find.byUiTooltip('Notifications'), findsOneWidget);
-        expect(
-          tester.getSemantics(find.bySemanticsLabel('Alerts')),
-          isSemantics(
-            label: 'Alerts',
-            isButton: true,
-            isSelected: true,
-            hasSelectedState: true,
-            isInMutuallyExclusiveGroup: true,
-            hasTapAction: true,
-          ),
-        );
-        // The pill keeps its height at every text scale.
-        expect(tester.getRect(_pill).height, 64);
-        expectNoOverflow(tester);
-        handle.dispose();
-      });
+  testWidgets('draws the design icons, not the Material glyphs', (
+    tester,
+  ) async {
+    await _pump(tester);
+    for (final icon in [
+      DzIcons.home,
+      DzIcons.search,
+      DzIcons.plans,
+      DzIcons.bell,
+      DzIcons.mail,
+    ]) {
+      expect(findDz(icon), findsOneWidget);
+      expect(tester.getSize(findDz(icon)), const Size.square(23));
     }
-
-    testWidgets('a custom tooltip wins over the label', (tester) async {
-      await _pump(
-        tester,
-        textScale: 2,
-        destinations: const [
-          AppNavDestination(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home,
-            label: 'Home',
-            tooltip: 'Your timeline',
-          ),
-        ],
-      );
-
-      expect(find.byUiTooltip('Your timeline'), findsOneWidget);
-    });
+    expect(find.byType(Icon), findsNothing);
   });
 
-  group('badges', () {
-    const unreadAlerts = AppNavDestination(
-      icon: Icons.notifications_none,
-      selectedIcon: Icons.notifications,
-      label: 'Notifications',
-      badgeLabel: '7',
-      badgeSemanticLabel: '7 unread',
+  testWidgets('every icon stands over its name, in cells wide enough to tap', (
+    tester,
+  ) async {
+    await _pump(tester);
+    for (final (icon, name) in [
+      (DzIcons.home, 'Home'),
+      (DzIcons.search, 'Explore'),
+      (DzIcons.plans, 'Plans'),
+      (DzIcons.bell, 'Alerts'),
+      (DzIcons.mail, 'Messages'),
+    ]) {
+      final glyph = tester.getRect(findDz(icon));
+      final label = tester.getRect(find.text(name));
+      expect(label.top, greaterThan(glyph.bottom), reason: name);
+      expect(label.center.dx, closeTo(glyph.center.dx, 0.6), reason: name);
+    }
+    final cells = find.descendant(
+      of: find.byType(AppFloatingBottomBar),
+      matching: find.byType(InkResponse),
     );
-    const unreadMessages = AppNavDestination(
-      icon: Icons.mail_outline,
-      selectedIcon: Icons.mail,
-      label: 'Messages',
-      badgeLabel: '3',
-      badgeSemanticLabel: '3 unread conversations',
+    for (var i = 0; i < 5; i++) {
+      final size = tester.getSize(cells.at(i));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('only the selected item has the teal icon and name', (
+    tester,
+  ) async {
+    await _pump(tester, selected: 2);
+    final selected = AppColors.light.navBarSelected;
+    final other = AppColors.light.navBarUnselected;
+    expect(dzIconOf(tester, DzIcons.plans).color, selected);
+    expect(tester.widget<Text>(find.text('Plans')).style!.color, selected);
+    expect(dzIconOf(tester, DzIcons.home).color, other);
+    expect(tester.widget<Text>(find.text('Home')).style!.color, other);
+    // Only the house and the bell turn solid when selected.
+    expect(paintedFill(tester, DzIcons.plans), 0);
+  });
+
+  testWidgets('Home is solid when selected, an outline otherwise', (
+    tester,
+  ) async {
+    await _pump(tester, selected: 0);
+    expect(dzIconOf(tester, DzIcons.home).fill, 1);
+    await _pump(tester, selected: 1);
+    expect(dzIconOf(tester, DzIcons.home).fill, 0);
+  });
+
+  testWidgets('semantics: items carry their names, selection, badge', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, selected: 1);
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Plans'), findsOneWidget);
+    expect(find.bySemanticsLabel('Messages'), findsOneWidget);
+    expect(find.bySemanticsLabel('Alerts, New activity'), findsOneWidget);
+    final selected = tester.getSemantics(find.bySemanticsLabel('Explore'));
+    expect(selected.flagsCollection.isSelected, Tristate.isTrue);
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Home'))
+          .flagsCollection
+          .isSelected,
+      Tristate.isFalse,
     );
-
-    for (final brightness in Brightness.values) {
-      testWidgets('news is a red dot, no digits, readable on navy in '
-          '${brightness.name}', (tester) async {
-        await _pump(
-          tester,
-          destinations: const [_home, unreadAlerts, unreadMessages],
-          brightness: brightness,
-        );
-
-        final dots = find.byType(AppUnreadDot);
-        expect(dots, findsNWidgets(2));
-        expect(find.text('7'), findsNothing);
-        expect(find.text('3'), findsNothing);
-        expect(
-          contrast(AppPalette.phoneNavDot, AppPalette.navy),
-          greaterThanOrEqualTo(3),
-        );
-        final pill = tester.getRect(_pill);
-        for (var i = 0; i < 2; i++) {
-          final rect = tester.getRect(dots.at(i));
-          expect(rect.top, greaterThanOrEqualTo(pill.top));
-          expect(rect.bottom, lessThanOrEqualTo(pill.bottom));
-        }
-      });
-    }
-
-    testWidgets('the badge is spoken with the cell: "Messages, 3 unread '
-        'conversations"', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pump(
-        tester,
-        destinations: const [_home, unreadAlerts, unreadMessages],
-      );
-
-      expect(
-        find.bySemanticsLabel('Messages, 3 unread conversations'),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel('Notifications, 7 unread'), findsOneWidget);
-      // One node per cell: the badge is not announced a second time.
-      expect(find.bySemanticsLabel('3 unread conversations'), findsNothing);
-      expect(find.bySemanticsLabel('7 unread'), findsNothing);
-      handle.dispose();
-    });
-
-    testWidgets('no badge without a badge label', (tester) async {
-      await _pump(tester);
-
-      expect(find.byType(AppUnreadDot), findsNothing);
-    });
+    handle.dispose();
   });
 
-  group('contrast on navy', () {
-    for (final colors in [AppColors.light, AppColors.dark]) {
-      test('glyphs in ${colors == AppColors.dark ? 'dark' : 'light'}'
-          ' are AA', () {
-        expect(colors.navBarSurface, AppPalette.navy);
-        expect(colors.navBarUnselected, AppPalette.mutedOnDark);
-        // 7.15: the unselected glyph and its name (>= 4.5).
-        expect(
-          contrast(colors.navBarUnselected, colors.navBarSurface),
-          closeTo(7.15, 0.05),
-        );
-        expect(
-          contrast(colors.navBarSelected, colors.navBarSurface),
-          greaterThanOrEqualTo(4.5),
-        );
-      });
-    }
+  testWidgets('the unread dot: red, ringed, on the top end of the icon', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final dot = _dot;
+    expect(dot, findsOneWidget);
+    final look = tester.widget<Container>(dot).decoration! as BoxDecoration;
+    expect(look.color, AppPalette.newsDot);
+    expect((look.border! as Border).top.color, AppColors.light.navBarSurface);
+    expect(tester.getSize(dot), const Size.square(9 + 2 * 2));
+    final glyph = tester.getRect(findDz(DzIcons.bell));
+    expect(tester.getRect(dot).overlaps(glyph), isTrue);
+    expect(tester.getCenter(dot).dx, greaterThan(glyph.center.dx));
+    expect(tester.getCenter(dot).dy, lessThan(glyph.center.dy));
+    // The page itself shows what is new there.
+    await _pump(tester, selected: 3);
+    expect(dot, findsNothing);
   });
 
-  group('hit testing around the pill', () {
-    testWidgets('the page stays tappable beside and below the pill', (
+  testWidgets('a bottom safe area lifts the pill; the page takes the taps '
+      'around it', (tester) async {
+    final taps = <int>[];
+    var under = 0;
+    await pumpThemed(
       tester,
-    ) async {
-      var under = 0;
-      final taps = <int>[];
-      await _pump(tester, onUnderTap: () => under++, onSelected: taps.add);
-
-      final pill = tester.getRect(_pill);
-      // Left and right of the pill, in its row.
-      await tester.tapAt(Offset(10, pill.center.dy));
-      await tester.tapAt(Offset(350, pill.center.dy));
-      // The 14dp strip under it.
-      await tester.tapAt(Offset(180, pill.bottom + 7));
-      expect(under, 3);
-      expect(taps, isEmpty);
-
-      // The pill itself takes the tap.
-      await tester.tapAt(pill.center);
-      expect(under, 3);
-      expect(taps, [2]);
-    });
-
-    testWidgets('the padding of the pill does not leak taps to the page', (
-      tester,
-    ) async {
-      var under = 0;
-      await _pump(tester, onUnderTap: () => under++);
-
-      final pill = tester.getRect(_pill);
-      await tester.tapAt(Offset(pill.left + 2, pill.center.dy));
-      expect(under, 0);
-    });
-  });
-
-  group('matrix', () {
-    forEachThemeAndWidth(
-      'fits with 48dp cells',
-      (tester, env) async {
-        final handle = tester.ensureSemantics();
-        await _pump(
-          tester,
-          width: env.size.width,
-          brightness: env.brightness,
-          textScale: env.textScale,
-          destinations: const [
-            _home,
-            _explore,
-            _plans,
-            AppNavDestination(
-              icon: Icons.notifications_none,
-              selectedIcon: Icons.notifications,
-              label: 'Notifications',
-              badgeLabel: '7',
-              badgeSemanticLabel: '7 unread',
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(390, 844),
+          padding: EdgeInsets.only(bottom: 34),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => under++,
+              ),
             ),
-            AppNavDestination(
-              icon: Icons.mail_outline,
-              selectedIcon: Icons.mail,
-              label: 'Messages',
-              badgeLabel: '99+',
-              badgeSemanticLabel: '99+ unread conversations',
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: AppFloatingBottomBar(
+                destinations: _five,
+                selectedIndex: 0,
+                onSelected: taps.add,
+              ),
             ),
           ],
-        );
-
-        expectNoOverflow(tester);
-        for (final label in ['Home', 'Explore', 'Plans']) {
-          final cell = _cell(tester, label);
-          expect(cell.width, greaterThanOrEqualTo(48));
-          expect(cell.height, greaterThanOrEqualTo(48));
-        }
-        handle.dispose();
-      },
-      // The shared widths (the shell only mounts the bar below 600 dp, so
-      // the narrowest phone and the last phone width are added).
-      widths: {320.0, ...kRedesignWidths, ...kMatrixWidths, 599.0}.toList(),
-      textScales: kMatrixTextScalesLarge,
+        ),
+      ),
+      size: const Size(390, 844),
     );
+    final pill = tester.getRect(_pill.first);
+    expect(pill.bottom, 844 - 34 - 12);
+    await tester.tapAt(Offset(6, pill.center.dy));
+    await tester.tapAt(Offset(195, pill.bottom + 6));
+    expect(under, 2);
+    expect(taps, isEmpty);
+    // Its own padding leaks nothing.
+    await tester.tapAt(Offset(pill.left + 2, pill.center.dy));
+    expect(under, 2);
+    await tester.tapAt(pill.center);
+    expect(taps, [2]);
   });
 
-  test('the legacy bar keeps its 56dp token', () {
-    expect(AppSize.bottomNav, 56);
-    // The Dz artboards: 64 tall, 16 inset, 14 above the bottom (was 66 / 20 /
-    // 24, reserved 90).
-    expect(AppSize.floatingNavHeight, 64);
-    expect(AppSize.floatingNavInset, 16);
-    expect(AppSize.floatingNavBottom, 14);
-    expect(AppFloatingBottomBar.reservedHeight, 78);
+  testWidgets('at 2x text the bar keeps its height and shows every name', (
+    tester,
+  ) async {
+    await _pump(tester, width: 320, textScale: 2);
+    expect(tester.getSize(_pill.first).height, 64);
+    expect(find.text('Messages'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+
+  test('names read on the bar in both themes', () {
+    for (final colors in [AppColors.light, AppColors.dark]) {
+      for (final ink in [colors.navBarSelected, colors.navBarUnselected]) {
+        expect(contrast(ink, colors.navBarSurface), greaterThanOrEqualTo(4.5));
+      }
+    }
+  });
+
+  testWidgets('tapping a cell selects it; the page below gets no tap', (
+    tester,
+  ) async {
+    final taps = <int>[];
+    await _pump(tester, onSelected: taps.add);
+    await tester.tap(findDz(DzIcons.mail));
+    await tester.tap(findDz(DzIcons.search));
+    expect(taps, [4, 1]);
+  });
+
+  testWidgets('the bell fills when Alerts opens, at once under reduce motion', (
+    tester,
+  ) async {
+    await _pump(tester, selected: 3);
+    expect(dzIconOf(tester, DzIcons.bell).fill, 1);
+    expect(
+      dzIconOf(tester, DzIcons.bell).fillDuration,
+      const Duration(milliseconds: 160),
+    );
+    await _pump(tester, selected: 0, disableAnimations: true);
+    expect(dzIconOf(tester, DzIcons.bell).fillDuration, Duration.zero);
+  });
+
+  for (final width in [360.0, 390.0, 700.0, 1100.0]) {
+    for (final brightness in Brightness.values) {
+      testWidgets('lays out at $width dp (${brightness.name})', (tester) async {
+        await _pump(tester, width: width, brightness: brightness);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

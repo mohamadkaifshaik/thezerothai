@@ -432,10 +432,8 @@ class _NotificationsViewState extends State<_NotificationsView>
             ? NestedScrollView(
                 floatHeaderSlivers: true,
                 headerSliverBuilder: (context, _) => [
-                  AppTopBar.sliver(
-                    style: AppTopBarStyle.primary,
+                  AppTopBar(
                     title: 'Notifications',
-                    showAccountAvatar: false,
                     actions: const [NotificationSettingsAction()],
                     bottom: Material(child: tabBar),
                     bottomHeight: AppTabBar.heightFor(context),
@@ -447,10 +445,8 @@ class _NotificationsViewState extends State<_NotificationsView>
                 floatHeaderSlivers: true,
                 controller: _controller,
                 headerSliverBuilder: (context, _) => [
-                  AppTopBar.sliver(
-                    style: AppTopBarStyle.primary,
+                  AppTopBar(
                     title: 'Notifications',
-                    showAccountAvatar: false,
                     actions: const [NotificationSettingsAction()],
                     divider: false,
                   ),

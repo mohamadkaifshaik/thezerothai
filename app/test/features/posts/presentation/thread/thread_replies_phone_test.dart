@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/thread_shell_rig.dart';
+import '../../../../support/helpers/geometry.dart';
 
 // Screen 41 on a phone: a two-post thread by its author, the reply box, then
 // "Replies · N" with who each reply answers.
@@ -107,7 +108,7 @@ void main() {
     expect(find.text('Post'), findsOneWidget);
     expect(find.text('Thread · 2 posts'), findsOneWidget);
     expect(tester.getSize(find.byType(PostPageHeader)).height, 65);
-    expect(tester.getSize(find.byTooltip('Back')), const Size.square(48));
+    expectMinTarget(tester, find.byTooltip('Back'));
   });
 
   testWidgets('a rail runs from the first post into the opened last one, '

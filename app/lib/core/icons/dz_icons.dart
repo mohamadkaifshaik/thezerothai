@@ -116,12 +116,6 @@ abstract final class DzIcons {
     DzPathShape('M12 5v14M5 12h14'),
   ], cap: StrokeCap.round);
 
-  static const planAdd = DzIconData(
-    [DzPathShape('M12 5v14M5 12h14')],
-    strokeWidth: 2.2,
-    cap: StrokeCap.round,
-  );
-
   static const check = DzIconData(
     [DzPathShape('M5 12l5 5 9-10')],
     strokeWidth: 2.2,
@@ -204,6 +198,19 @@ abstract final class DzIcons {
   static const personAdd = DzIconData([
     DzCircleShape(9, 8, 3.5),
     DzPathShape('M2 20a7 7 0 0 1 14 0M18 8v6M15 11h6'),
+  ], cap: StrokeCap.round);
+
+  static const people = DzIconData([
+    DzCircleShape(9, 8, 3.5),
+    DzPathShape(
+      'M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8',
+    ),
+  ], cap: StrokeCap.round);
+
+  static const trophy = DzIconData([
+    DzPathShape(
+      'M7 4h10v5a5 5 0 0 1-10 0zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4',
+    ),
   ], cap: StrokeCap.round);
 
   static const trash = DzIconData([
@@ -319,6 +326,8 @@ abstract final class DzIcons {
     'image': image,
     'person': person,
     'personAdd': personAdd,
+    'people': people,
+    'trophy': trophy,
     'trash': trash,
     'sliders': sliders,
     'download': download,

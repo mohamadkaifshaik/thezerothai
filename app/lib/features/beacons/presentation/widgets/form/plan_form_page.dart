@@ -142,16 +142,9 @@ class PlanFormPage extends StatelessWidget {
         AppBackHeader(
           title: title,
           namesRoute: true,
-          backTooltip: 'Close',
-          backIcon: Icons.close,
+          close: true,
           onBack: busy ? null : onClose,
-          actions: [
-            if (!phone && plan != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                child: action,
-              ),
-          ],
+          actions: [if (!phone && plan != null) action],
         ),
         Expanded(
           child: plan == null

@@ -25,6 +25,8 @@ import '../../../support/fakes/fake_push_messaging.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
 import '../../../support/fixtures/timeline_fixtures.dart';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
@@ -32,16 +34,8 @@ class _MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
 
 const _destinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// The Home feed (`TimelineFeedView`, the scroll view Home, lists,
@@ -174,7 +168,7 @@ void main() {
         matching: find.byType(Material),
       ),
     );
-    expect(pill.top, height - 78);
+    expect(pill.top, height - 76);
     final row = tester.getRect(lastRow());
     expect(row.bottom, lessThanOrEqualTo(pill.top));
     // A tap at the foot of the row hits the row, not the bar.
@@ -185,5 +179,4 @@ void main() {
     expect(hits.path.any((entry) => entry.target == rowBox), isTrue);
     expect(barTaps, isEmpty);
   });
-
 }

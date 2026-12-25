@@ -1,93 +1,89 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../icons/dz_icon.dart';
 import '../../icons/dz_icon_data.dart';
 
-/// Where a destination lives (ADR-0034): [primary] ones are the phone bottom
-/// bar and the first rail items; [secondary] ones are rail-only on >= 600dp
-/// and live in the drawer on phones.
-enum AppNavGroup { primary, secondary }
+/// Where a destination stands: on the phone bar and on every rail ([bar]), on
+/// every rail ([rail]), or on the desktop rail with a place in the tablet
+/// rail's More menu ([more]). Phones reach the last two through the drawer.
+enum AppNavGroup { bar, rail, more }
 
 /// A destination in the app's navigation (Home, Notifications, Profile...),
-/// shared by the bottom bar and the navigation rail.
-///
-/// [group] decides the placement: primary destinations show on every form
-/// factor, secondary ones only on the rail (phones reach them through the
-/// drawer). The list order is the display order; the shell lists primaries
-/// first.
+/// shared by the phone bar and the rails. The list order is the display order.
 class AppNavDestination {
   const AppNavDestination({
     required this.icon,
-    required this.selectedIcon,
     required this.label,
+    this.fillWhenSelected = false,
+    this.shortLabel,
+    this.barLast = false,
     this.badgeLabel = '',
     this.badgeSemanticLabel,
-    this.group = AppNavGroup.primary,
-    this.tooltip,
+    this.group = AppNavGroup.bar,
     this.onActivate,
     this.semanticsLabel,
-    this.dzIcon,
-    this.dzFilledWhenSelected = false,
-    this.barLabel,
-    this.barLast = false,
   });
 
-  /// The design's stroke icon for the floating phone bar (see `DzIcons`);
-  /// null draws [icon] / [selectedIcon] instead. The rail always uses the
-  /// Material pair.
-  final DzIconData? dzIcon;
+  final DzIconData icon;
+  final String label;
 
-  /// Fill [dzIcon] when selected (the house and the bell are solid when
-  /// active; the other bar icons only turn teal).
-  final bool dzFilledWhenSelected;
+  /// Fill [icon] when selected (the house and the bell are solid when active;
+  /// the others only change colour).
+  final bool fillWhenSelected;
 
-  /// The shorter name under the phone bar's icon ("Alerts"); defaults to
-  /// [label].
-  final String? barLabel;
+  /// The shorter name under the icon ("Alerts") on the phone bar and the
+  /// tablet rail; [label] when null.
+  final String? shortLabel;
 
   /// Stands at the end of the phone bar, whatever its place on the rail.
   final bool barLast;
 
-  /// Primary (bar and rail) or secondary (rail only, the drawer on phones).
-  final AppNavGroup group;
-
-  /// Shown by the navigation rail (>= 600dp) only: below that the bottom bar
-  /// leaves it out and the drawer carries the entry (Lists, History...).
-  bool get railOnly => group == AppNavGroup.secondary;
-
-  /// Hover/long-press text for icon-only presentations; defaults to [label].
-  final String? tooltip;
-
-  /// When set, the rail calls this with a context at the item's icon (the
-  /// anchor of a menu) instead of `onDestinationSelected`: the destination is
-  /// a menu button, not a page (the "More" item). Only the rail honours it,
-  /// so pair it with a secondary [group].
-  final void Function(BuildContext anchor)? onActivate;
-
-  /// Spoken form of the rail label (`More, menu`); defaults to [label].
-  final String? semanticsLabel;
-
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-
-  String get tooltipText => tooltip ?? label;
-
-  /// Short text on a badge over the icon (`3`, `99+`; the phone bar draws a
-  /// dot); empty hides it.
+  /// How many wait (`3`, `99+`): a number on the desktop rail, a dot
+  /// elsewhere; empty hides it.
   final String badgeLabel;
 
   /// Spoken form of the badge (`3 unread`); defaults to [badgeLabel].
   final String? badgeSemanticLabel;
+  final AppNavGroup group;
 
-  Widget iconWidget(IconData data) {
-    final icon = Icon(data);
-    if (badgeLabel.isEmpty) return icon;
-    return Semantics(
-      label: badgeSemanticLabel ?? badgeLabel,
-      child: Badge(
-        label: ExcludeSemantics(child: Text(badgeLabel)),
-        child: icon,
-      ),
-    );
-  }
+  /// When set, the rail calls this with a context at the item (the anchor of
+  /// a menu) instead of selecting it: the More item.
+  final void Function(BuildContext anchor)? onActivate;
+
+  /// Spoken form of the label (`More, menu`); defaults to [label].
+  final String? semanticsLabel;
+
+  AppNavDestination withBadge(String label, String spoken) => AppNavDestination(
+    icon: icon,
+    label: this.label,
+    fillWhenSelected: fillWhenSelected,
+    shortLabel: shortLabel,
+    barLast: barLast,
+    badgeLabel: label,
+    badgeSemanticLabel: spoken,
+    group: group,
+    onActivate: onActivate,
+    semanticsLabel: semanticsLabel,
+  );
+
+  /// What a screen reader says: the name and what waits there.
+  String spokenAs(String name) =>
+      badgeLabel.isEmpty ? name : '$name, ${badgeSemanticLabel ?? badgeLabel}';
+
+  /// The icon at [size] in [color]; the filled look eases in (not under
+  /// reduce-motion).
+  Widget glyph(
+    BuildContext context, {
+    required bool selected,
+    required double size,
+    required Color color,
+  }) => DzIcon(
+    icon,
+    size: size,
+    color: color,
+    fill: selected && fillWhenSelected ? 1 : 0,
+    fillDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
+  );
 }

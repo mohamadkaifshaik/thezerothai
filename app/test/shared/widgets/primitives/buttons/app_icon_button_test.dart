@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,90 +18,77 @@ Widget _host(
   ),
 );
 
+Color? _fill(WidgetTester tester) => tester
+    .widget<IconButton>(find.byType(IconButton))
+    .style
+    ?.backgroundColor
+    ?.resolve(<WidgetState>{});
+
 void main() {
   group('AppIconButton', () {
-    testWidgets('is 48x48, announces its tooltip and taps', (tester) async {
+    testWidgets('44 with a 22 glyph and nothing behind it; the 48 around it '
+        'takes taps and is its node', (tester) async {
       final handle = tester.ensureSemantics();
       var taps = 0;
-      for (final raised in [false, true]) {
-        await tester.pumpWidget(
-          _host(
-            AppIconButton(
-              icon: Icons.add,
-              tooltip: 'Add',
-              raised: raised,
-              onPressed: () => taps++,
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            height: 60,
+            child: Center(
+              child: AppIconButton(
+                icon: Icons.add,
+                tooltip: 'Add',
+                onPressed: () => taps++,
+              ),
             ),
           ),
-        );
-        expect(tester.getSize(find.byType(IconButton)), const Size(48, 48));
-        expect(find.byTooltip('Add'), findsOneWidget);
-        expect(tester.getSemantics(find.byType(IconButton)).tooltip, 'Add');
-        await tester.tap(find.byType(IconButton));
-      }
+        ),
+      );
+      final button = tester.getRect(find.byType(IconButton));
+      expect(button.size, const Size.square(44));
+      expect(tester.getSize(find.byType(Icon)), const Size.square(22));
+      expect(_fill(tester), isNull);
+      final node = tester.getSemantics(find.byTooltip('Add'));
+      expect(node.getSemanticsData().tooltip, 'Add');
+      expect(node.rect.size.shortestSide, greaterThanOrEqualTo(48));
+      await tester.tap(find.byType(IconButton));
+      await tester.tapAt(button.topCenter - const Offset(0, 1.5));
       expect(taps, 2);
       handle.dispose();
     });
 
-    testWidgets('raised is the white disc in light mode only; in dark it '
-        'is the plain grey icon of an unraised button', (tester) async {
-      Color? fill(WidgetTester t) => t
-          .widget<IconButton>(find.byType(IconButton))
-          .style
-          ?.backgroundColor
-          ?.resolve(<WidgetState>{});
-      Color? ink(WidgetTester t) => t
-          .widget<IconButton>(find.byType(IconButton))
-          .style
-          ?.foregroundColor
-          ?.resolve(<WidgetState>{});
+    testWidgets('on a cover it has a disc of the page colour; over media it '
+        'is 48 with a 24 glyph', (tester) async {
       for (final brightness in Brightness.values) {
         await tester.pumpWidget(
           _host(
-            AppIconButton(
-              icon: Icons.add,
-              tooltip: 'Add',
-              raised: true,
+            AppIconButton.dz(
+              icon: DzIcons.share,
+              tooltip: 'Share',
+              onCover: true,
               onPressed: () {},
             ),
             brightness: brightness,
           ),
         );
-        await tester.pumpAndSettle(); // the theme change animates
-        if (brightness == Brightness.light) {
-          expect(fill(tester), AppPalette.white);
-          expect(ink(tester), AppPalette.navy);
-        } else {
-          expect(fill(tester), isNull, reason: 'no white disc in dark mode');
-          expect(ink(tester), isNull, reason: 'the theme grey, like Explore');
-        }
+        await tester.pumpAndSettle();
+        expect(
+          _fill(tester),
+          buildAppTheme(brightness: brightness).colorScheme.surface,
+        );
       }
-    });
-
-    testWidgets('raised is a flat white disc: no shadow', (tester) async {
       await tester.pumpWidget(
         _host(
           AppIconButton(
             icon: Icons.add,
             tooltip: 'Add',
-            raised: true,
+            overMedia: true,
             onPressed: () {},
           ),
         ),
       );
-      final shadowed = tester
-          .widgetList<DecoratedBox>(
-            find.descendant(
-              of: find.byType(AppIconButton),
-              matching: find.byType(DecoratedBox),
-            ),
-          )
-          .where(
-            (b) =>
-                b.decoration is BoxDecoration &&
-                (b.decoration as BoxDecoration).boxShadow != null,
-          );
-      expect(shadowed, isEmpty);
+      expect(tester.getSize(find.byType(IconButton)), const Size.square(48));
+      expect(tester.getSize(find.byType(Icon)), const Size.square(24));
     });
 
     forEachThemeAndWidth(

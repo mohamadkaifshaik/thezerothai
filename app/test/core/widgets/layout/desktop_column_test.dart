@@ -1,5 +1,8 @@
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,19 +59,15 @@ Future<void> _pump(
       home: ResponsiveScaffold(
         selectedIndex: 0,
         onDestinationSelected: (_) {},
-        onCompose: () {},
-        // The account chip is as wide as the Post pill.
-        accountChipBuilder: (extended) => const SizedBox(
-          width: AppSize.railPostWidth,
-          height: AppSize.avatarRow,
+        create: ShellFabAction(
+          tooltip: 'New post',
+          icon: DzIcons.compose,
+          onPressed: () {},
         ),
+        accountChipBuilder: (extended) => const SizedBox(height: 56),
         destinations: [
           for (final label in _labels)
-            AppNavDestination(
-              icon: Icons.circle_outlined,
-              selectedIcon: Icons.circle,
-              label: label,
-            ),
+            AppNavDestination(icon: DzIcons.hash, label: label),
         ],
         masterPane: master ? const SizedBox.expand() : null,
         sideColumn: side ? const SizedBox.expand() : null,
@@ -92,7 +91,6 @@ Rect _formula(
   padding,
   master: master,
   side: side,
-  railWidth: tester.getSize(find.byType(NavigationRail)).width,
   textDirection: textDirection,
 );
 
@@ -125,11 +123,9 @@ void main() {
               side: slot.side,
               textDirection: direction,
             );
-            // At least Material's 256; wider when a label needs it (270
-            // here: "Notifications" in the test font).
             expect(
-              tester.getSize(find.byType(NavigationRail)).width,
-              greaterThanOrEqualTo(AppSize.railExtended),
+              tester.getSize(find.byType(AppNavRail)).width,
+              AppSize.railExtended,
             );
             _expectRect(
               tester.getRect(find.byKey(_bodyKey)),

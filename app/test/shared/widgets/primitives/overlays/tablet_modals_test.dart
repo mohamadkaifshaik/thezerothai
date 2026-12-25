@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/layout/dialog_layout.dart';
@@ -16,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -251,7 +253,7 @@ void main() {
       final explore = tester.getCenter(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: find.text('Explore'),
+          matching: findDz(DzIcons.search),
         ),
       );
 
@@ -523,7 +525,7 @@ void main() {
       final explore = tester.getCenter(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: find.text('Explore'),
+          matching: findDz(DzIcons.search),
         ),
       );
 

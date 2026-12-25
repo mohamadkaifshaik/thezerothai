@@ -93,8 +93,7 @@ class _PickerDialog extends StatelessWidget {
 Widget _header(BuildContext context, {required bool wide}) => AppBackHeader(
   title: kLocationPickerTitle,
   namesRoute: true,
-  backTooltip: wide ? 'Close' : 'Back',
-  backIcon: wide ? Icons.close : null,
+  close: wide,
   onBack: () => context.pop(),
 );
 

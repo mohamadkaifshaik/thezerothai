@@ -206,7 +206,7 @@ void main() {
       // The title, and the pill that changes it.
       expect(find.text('Karnataka'), findsNWidgets(2));
       expect(find.text('Rankings'), findsNothing);
-      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/rankings');
     });

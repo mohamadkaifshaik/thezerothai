@@ -340,7 +340,6 @@ void main() {
       await open(tester, isOwnProfile: true, onEditProfile: () {});
 
       expect(semanticLabels(tester), [
-        'Settings',
         'Alice Archer',
         '@alice',
         'Designer. Walks, coffee and typography.',

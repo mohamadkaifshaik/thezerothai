@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -143,129 +145,92 @@ class MainShell extends StatelessWidget {
     required bool rankings,
     void Function(BuildContext anchor)? onMore,
   }) {
-    const secondary = AppNavGroup.secondary;
     // Home, Explore, Plans, Messages, Notifications are the primaries
     // (ADR-0034); Rankings, Communities, Lists, Saved, Profile, More follow
     // as secondary.
-    const home = _Destination(
-      _Tab.home,
-      AppNavDestination(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Home',
-        dzIcon: DzIcons.home,
-        dzFilledWhenSelected: true,
-      ),
-    );
-    final exploreTab = explore
-        ? const _Destination(
-            _Tab.explore,
-            AppNavDestination(
-              icon: Icons.search,
-              selectedIcon: Icons.manage_search,
-              label: 'Explore',
-              dzIcon: DzIcons.search,
-            ),
-          )
-        : null;
-    final plansTab = plans
-        ? const _Destination(
-            _Tab.plans,
-            AppNavDestination(
-              // The design's target glyph, from the bundled icon font.
-              icon: Icons.track_changes,
-              selectedIcon: Icons.adjust,
-              label: 'Plans',
-              dzIcon: DzIcons.plans,
-            ),
-          )
-        : null;
-    final rankingsTab = rankings
-        ? const _Destination(
-            _Tab.rankings,
-            AppNavDestination(
-              icon: Icons.emoji_events_outlined,
-              selectedIcon: Icons.emoji_events,
-              label: 'Rankings',
-              // Off the phone bar: the drawer opens it.
-              group: secondary,
-            ),
-          )
-        : null;
-    final notificationsTab = notifications
-        ? const _Destination(
-            _Tab.notifications,
-            AppNavDestination(
-              icon: Icons.notifications_none,
-              selectedIcon: Icons.notifications,
-              label: 'Notifications',
-              barLabel: 'Alerts',
-              dzIcon: DzIcons.bell,
-              dzFilledWhenSelected: true,
-            ),
-          )
-        : null;
-    final messagesTab = messages
-        ? const _Destination(
-            _Tab.messages,
-            AppNavDestination(
-              icon: Icons.mail_outline,
-              selectedIcon: Icons.mail,
-              label: 'Messages',
-              barLast: true,
-              dzIcon: DzIcons.mail,
-            ),
-          )
-        : null;
-    final profileTab = _Destination(
-      _Tab.profile,
-      AppNavDestination(
-        icon: Icons.person_outline,
-        selectedIcon: Icons.person,
-        label: 'Profile',
-        // Off the phone bar: the avatar and the drawer header open it
-        // (ADR-0034 section 2).
-        group: secondary,
-      ),
-    );
+    const rail = AppNavGroup.rail;
+    const inMore = AppNavGroup.more;
     return [
-      home,
-      ?exploreTab,
-      ?plansTab,
-      ?messagesTab,
-      ?notificationsTab,
-      ?rankingsTab,
+      const _Destination(
+        _Tab.home,
+        AppNavDestination(
+          icon: DzIcons.home,
+          label: 'Home',
+          fillWhenSelected: true,
+        ),
+      ),
+      if (explore)
+        const _Destination(
+          _Tab.explore,
+          AppNavDestination(icon: DzIcons.search, label: 'Explore'),
+        ),
+      if (plans)
+        const _Destination(
+          _Tab.plans,
+          AppNavDestination(icon: DzIcons.plans, label: 'Plans'),
+        ),
+      if (messages)
+        const _Destination(
+          _Tab.messages,
+          AppNavDestination(
+            icon: DzIcons.mail,
+            label: 'Messages',
+            barLast: true,
+          ),
+        ),
+      if (notifications)
+        const _Destination(
+          _Tab.notifications,
+          AppNavDestination(
+            icon: DzIcons.bell,
+            label: 'Notifications',
+            shortLabel: 'Alerts',
+            fillWhenSelected: true,
+          ),
+        ),
+      if (rankings)
+        const _Destination(
+          _Tab.rankings,
+          AppNavDestination(
+            icon: DzIcons.trophy,
+            label: 'Rankings',
+            group: rail,
+          ),
+        ),
       if (communities)
         const _Destination(
           _Tab.communities,
           AppNavDestination(
-            icon: Icons.groups_outlined,
-            selectedIcon: Icons.groups,
+            icon: DzIcons.people,
+            fillWhenSelected: true,
             label: 'Communities',
-            group: secondary,
+            group: inMore,
           ),
         ),
       if (lists)
         const _Destination(
           _Tab.lists,
-          AppNavDestination(
-            icon: Icons.list_alt_outlined,
-            selectedIcon: Icons.list_alt,
-            label: 'Lists',
-            group: secondary,
-          ),
+          AppNavDestination(icon: DzIcons.list, label: 'Lists', group: inMore),
         ),
       if (bookmarks)
         const _Destination(
           _Tab.bookmarks,
           AppNavDestination(
-            icon: Icons.bookmark_border,
-            selectedIcon: Icons.bookmark,
+            icon: DzIcons.save,
+            fillWhenSelected: true,
             label: kSavedTitle,
-            group: secondary,
+            group: inMore,
           ),
         ),
-      profileTab,
+      const _Destination(
+        _Tab.profile,
+        AppNavDestination(
+          icon: DzIcons.person,
+          label: 'Profile',
+          fillWhenSelected: true,
+          group: inMore,
+        ),
+      ),
       // Rail only: the menu of the shell entries (Creator Studio, Premium, ...).
       // It opens a menu at the item and never navigates; below 600dp the
       // drawer carries those entries.
@@ -273,11 +238,10 @@ class MainShell extends StatelessWidget {
         _Destination(
           _Tab.more,
           AppNavDestination(
-            icon: Icons.more_horiz,
-            selectedIcon: Icons.more_horiz,
+            icon: DzIcons.more,
             label: 'More',
             semanticsLabel: 'More, menu',
-            group: secondary,
+            group: rail,
             onActivate: onMore,
           ),
         ),
@@ -384,8 +348,7 @@ class MainShell extends StatelessWidget {
       return canCompose && registry?.fallbackSuppressedAt(location) != true
           ? ShellFabAction(
               tooltip: 'New post',
-              icon: Icons.edit_outlined,
-              dzIcon: DzIcons.compose,
+              icon: DzIcons.compose,
               onPressed: openCompose,
             )
           : null;
@@ -396,8 +359,6 @@ class MainShell extends StatelessWidget {
     return ShellFabAction(
       tooltip: offered.tooltip,
       icon: offered.icon,
-      dzIcon: offered.dzIcon,
-      dzIconSize: offered.dzIconSize,
       onPressed: () => registry.actionAt(location)?.onPressed(),
     );
   }
@@ -463,9 +424,8 @@ class MainShell extends StatelessWidget {
       // Never gated on `beacons` (ADR-0034 section 4).
       plans: true,
       rankings: true,
-      // The tablet rail keeps More whenever it has rows, folded secondary
-      // destinations included (a short window); `AppNavRail` hides it when
-      // it has none.
+      // On a tablet More also opens the destinations of its group;
+      // `AppNavRail` hides it when it has no row.
       onMore: moreHasOwnRows || tabletLayout
           ? (anchor) => AppMoreMenu.show(anchor, entries: shellEntries)
           : null,
@@ -480,30 +440,14 @@ class MainShell extends StatelessWidget {
     final destinations = [
       for (final t in tabs)
         if (t.tab == _Tab.notifications && unread > 0)
-          AppNavDestination(
-            icon: t.destination.icon,
-            selectedIcon: t.destination.selectedIcon,
-            label: t.destination.label,
-            badgeLabel: unreadBadgeLabel(unread),
-            badgeSemanticLabel: '${unreadBadgeLabel(unread)} unread',
-            dzIcon: t.destination.dzIcon,
-            dzFilledWhenSelected: t.destination.dzFilledWhenSelected,
-            barLabel: t.destination.barLabel,
-            barLast: t.destination.barLast,
-            group: t.destination.group,
+          t.destination.withBadge(
+            unreadBadgeLabel(unread),
+            '${unreadBadgeLabel(unread)} unread',
           )
         else if (t.tab == _Tab.messages && unreadMessages > 0)
-          AppNavDestination(
-            icon: t.destination.icon,
-            selectedIcon: t.destination.selectedIcon,
-            label: t.destination.label,
-            dzIcon: t.destination.dzIcon,
-            dzFilledWhenSelected: t.destination.dzFilledWhenSelected,
-            barLabel: t.destination.barLabel,
-            barLast: t.destination.barLast,
-            group: t.destination.group,
-            badgeLabel: unreadBadgeLabel(unreadMessages),
-            badgeSemanticLabel: unreadMessages == 1
+          t.destination.withBadge(
+            unreadBadgeLabel(unreadMessages),
+            unreadMessages == 1
                 ? '1 unread conversation'
                 : '${unreadBadgeLabel(unreadMessages)} unread conversations',
           )
@@ -669,8 +613,8 @@ class MainShell extends StatelessWidget {
             AppRouter.messagesPath,
           }.contains(_shellTopLocation(context) ?? location),
           moreHasOwnRows: moreHasOwnRows,
-          // A short tablet rail folds Lists, Communities, Saved and Profile
-          // into More: they head its menu and open as from the rail.
+          // The tablet rail's More starts with Communities, Lists, Saved and
+          // Profile: they open as from the desktop's.
           onMoreFolded: (anchor, folded) => AppMoreMenu.show(
             anchor,
             entries: shellEntries,
@@ -715,7 +659,19 @@ class MainShell extends StatelessWidget {
           selectedIndex: selectedIndex == null || selectedIndex < 0
               ? null
               : selectedIndex,
-          onCompose: canCompose ? openCompose : null,
+          create: selected == _Tab.plans
+              ? ShellFabAction(
+                  tooltip: 'New plan',
+                  icon: DzIcons.plus,
+                  onPressed: () => unawaited(_newPlan(context)),
+                )
+              : canCompose
+              ? ShellFabAction(
+                  tooltip: 'New post',
+                  icon: DzIcons.compose,
+                  onPressed: openCompose,
+                )
+              : null,
           fab: _fabAt(
             context,
             canCompose: canCompose,
@@ -899,6 +855,16 @@ class MainShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens New plan; the plans are read again on return, so a plan made there
+/// shows.
+Future<void> _newPlan(BuildContext context) async {
+  final session = context.read<PlansSession?>();
+  await context.push(AppRouter.planNewPath);
+  if (session == null) return;
+  unawaited(session.yourPlans.refresh());
+  await session.list.load();
 }
 
 /// The location of the top page inside the shell's navigator (a page pushed

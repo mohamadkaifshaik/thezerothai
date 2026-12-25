@@ -1,29 +1,51 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../feedback/app_spinner.dart';
 
-/// A 48 x 48 icon button (dz.css `.iconbtn`). [raised] is the flat white disc
-/// (`.iconbtn.raised`) with no shadow, like the Feed's pinned-timelines
-/// button, in light mode only: in dark mode a white disc glares, so a raised
-/// button is the plain grey icon of an unraised one (owner, 2026-11-14:
-/// match the Explore header's Settings). A [tooltip] is required: it is the
-/// semantics label and the long-press hint.
+/// The one icon button: 44 dp with a 22 dp glyph and nothing behind it, inside
+/// a 48 dp tap area. [AppIconButton.dz] takes a Dz glyph instead of a Material
+/// one. A [tooltip] is required: it is the spoken name and the long-press
+/// hint. A null [onPressed] dims it.
+///
+/// [onCover] puts it on a disc of the page's colour, for a drawing or a photo
+/// behind it; [overMedia] is the 48 dp one of the photo and video viewers.
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
     super.key,
-    required this.icon,
+    required IconData this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.raised = false,
+    this.onCover = false,
+    this.overMedia = false,
     this.color,
     this.busy = false,
-  });
+  }) : dzIcon = null,
+       glyphSize = overMedia ? AppIconSize.lg : iconSize;
 
-  final IconData icon;
+  const AppIconButton.dz({
+    super.key,
+    required DzIconData icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.onCover = false,
+    this.glyphSize = iconSize,
+  }) : dzIcon = icon,
+       icon = null,
+       overMedia = false,
+       color = null,
+       busy = false;
+
+  final IconData? icon;
+  final DzIconData? dzIcon;
   final String tooltip;
   final VoidCallback? onPressed;
-  final bool raised;
+  final bool onCover;
+  final bool overMedia;
+  final double glyphSize;
 
   /// The glyph's colour when it is not the theme's (red for Delete, white on
   /// a photo).
@@ -32,27 +54,34 @@ class AppIconButton extends StatelessWidget {
   /// Shows a spinner in place of the glyph and ignores taps.
   final bool busy;
 
+  static const double size = 44;
+  static const double iconSize = 22;
+
   @override
   Widget build(BuildContext context) {
-    const target = Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget);
-    final colors = context.appColors;
-    final disc = raised && Theme.of(context).brightness == Brightness.light;
-    final button = IconButton(
-      icon: busy ? const AppSpinner() : Icon(icon),
-      tooltip: tooltip,
-      onPressed: busy ? null : onPressed,
-      style: IconButton.styleFrom(
-        minimumSize: target,
-        fixedSize: target,
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.padded,
-        shape: const CircleBorder(),
-        backgroundColor: disc ? AppPalette.white : null,
-        foregroundColor: color ?? (disc ? AppPalette.navy : null),
-        disabledBackgroundColor: disc ? colors.disabledPillFill : null,
-        disabledForegroundColor: colors.disabledPillLabel,
+    final box = Size.square(overMedia ? AppSpacing.minTapTarget : size);
+    return AppTapArea(
+      child: IconButton(
+        icon: busy
+            ? const AppSpinner()
+            : dzIcon == null
+            ? Icon(icon, size: glyphSize)
+            : DzIcon(dzIcon!, size: glyphSize),
+        tooltip: tooltip,
+        onPressed: busy ? null : onPressed,
+        style: IconButton.styleFrom(
+          minimumSize: box,
+          fixedSize: box,
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: const CircleBorder(),
+          backgroundColor: onCover
+              ? Theme.of(context).colorScheme.surface
+              : null,
+          foregroundColor: color,
+          disabledForegroundColor: context.appColors.disabledPillLabel,
+        ),
       ),
     );
-    return button;
   }
 }

@@ -6,7 +6,6 @@ import '../../../../core/widgets/shell/shell_fab.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
@@ -16,6 +15,7 @@ import '../../../../shared/widgets/user/people_line.dart';
 import '../../domain/community_look.dart';
 import '../../domain/community_role.dart';
 import '../bloc/community_detail_state.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'community_about.dart' show communityModeratorsOf;
 import 'community_avatar.dart';
 import 'community_join_control.dart';
@@ -136,7 +136,8 @@ class CommunityHeader extends StatelessWidget {
           actions: [
             if (share != null)
               Builder(
-                builder: (context) => AppRoundAction(
+                builder: (context) => AppIconButton.dz(
+                  onCover: true,
                   icon: DzIcons.share,
                   tooltip: 'Share Community',
                   onPressed: () => share(context),

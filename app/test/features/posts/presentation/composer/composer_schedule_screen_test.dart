@@ -358,7 +358,7 @@ void main() {
     testWidgets('Close keeps things as they were', (tester) async {
       await open(tester);
       await openDialog(tester);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       expect(willSendLine(), findsNothing);
       expect(primaryButton('Post'), findsOneWidget);
@@ -402,7 +402,7 @@ void main() {
       await open(tester, features: {...both, 'media'});
       await openDialog(tester);
       expect(find.text(kScheduleImagesNote), findsNothing);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
 
       await addPhotos(tester, ['a']);
@@ -481,7 +481,7 @@ void main() {
 
       expect(find.text(kScheduleTooSoonMessage), findsOneWidget);
       expect(find.text('Confirm'), findsOneWidget, reason: 'the dialog stays');
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       expect(willSendLine(), findsNothing);
       expect(primaryButton('Post'), findsOneWidget);

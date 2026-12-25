@@ -1,8 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/core/widgets/layout/tablet_snack_bars.dart';
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -98,26 +100,18 @@ Future<void> pumpTabletModalHost(
       ? ResponsiveScaffold(
           selectedIndex: 0,
           onDestinationSelected: tabletHarnessSelections.add,
-          onCompose: () {},
+          create: ShellFabAction(
+            tooltip: 'New post',
+            icon: DzIcons.compose,
+            onPressed: () {},
+          ),
           accountChipBuilder: accountChipBuilder,
           sideColumn: sideColumn,
           masterPane: masterPane,
           destinations: const [
-            AppNavDestination(
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home,
-              label: 'Home',
-            ),
-            AppNavDestination(
-              icon: Icons.search,
-              selectedIcon: Icons.search,
-              label: 'Explore',
-            ),
-            AppNavDestination(
-              icon: Icons.event_outlined,
-              selectedIcon: Icons.event,
-              label: 'Plans',
-            ),
+            AppNavDestination(icon: DzIcons.home, label: 'Home'),
+            AppNavDestination(icon: DzIcons.search, label: 'Explore'),
+            AppNavDestination(icon: DzIcons.calendar, label: 'Plans'),
           ],
           body: page,
         )
@@ -169,7 +163,6 @@ Rect desktopColumnRect(
   padding,
   master: master,
   side: side,
-  railWidth: tester.getSize(find.byType(NavigationRail)).width,
   textDirection: textDirection,
 );
 

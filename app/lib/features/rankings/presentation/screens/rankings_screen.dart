@@ -15,7 +15,6 @@ import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -30,6 +29,7 @@ import '../widgets/podium.dart';
 import '../widgets/rank_row.dart';
 import '../widgets/rankings_header.dart';
 import '../widgets/your_place.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
 /// The boards: who leads a city, a state, India or the world this week or
 /// month. The first three on a podium, the rest in rows, and the viewer's own
@@ -133,8 +133,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
     final data = state.data;
     final links = ShareLinksScope.maybeOf(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    return AppTopBar.sliver(
-      style: AppTopBarStyle.primary,
+    return AppTopBar(
       title: widget.link == null ? 'Rankings' : _region(state),
       divider: false,
       onBack: phone || widget.link != null ? _back : null,
@@ -146,7 +145,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
           ),
         if (links != null && data != null && data.geoCode.isNotEmpty)
           Builder(
-            builder: (anchor) => AppRoundAction(
+            builder: (anchor) => AppIconButton.dz(
               icon: DzIcons.share,
               tooltip: 'Share this board',
               onPressed: () => showPostShareMenu(

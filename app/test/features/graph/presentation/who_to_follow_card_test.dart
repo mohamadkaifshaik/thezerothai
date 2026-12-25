@@ -509,9 +509,7 @@ void main() {
         isSemantics(label: 'Who to follow', isHeader: true),
       );
       for (final tooltip in ['Dismiss @user1', 'Dismiss @user3']) {
-        final size = tester.getSize(find.byTooltip(tooltip));
-        expect(size.width, greaterThanOrEqualTo(48));
-        expect(size.height, greaterThanOrEqualTo(48));
+        expectMinTarget(tester, find.byTooltip(tooltip));
       }
       for (final button in followButtons().evaluate()) {
         expect(

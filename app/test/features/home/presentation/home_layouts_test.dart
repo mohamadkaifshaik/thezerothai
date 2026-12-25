@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart'
+    show AppAvatarButton;
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/home/presentation/widgets/home_list_tab.dart';
@@ -154,7 +156,7 @@ void main() {
       page: (path) => path == '/home'
           ? const HomeScreen()
           : Scaffold(
-              appBar: const AppTopBar(title: 'Page'),
+              appBar: const AppPageBar(title: 'Page'),
               body: Text('$path body'),
             ),
       wrap: (app) => MultiRepositoryProvider(
@@ -325,7 +327,7 @@ void main() {
       expect(name.left, greaterThan(mark.right));
       expect(avatar.left, greaterThan(name.left));
       // The avatar itself ends 16 in; its tap target is wider.
-      expect(avatar.right - (48 - 36) / 2, 390 - 16);
+      expect(avatar.right - (48 - 34) / 2, 390 - 16);
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
       expect(find.text("What's your plan?"), findsNothing);

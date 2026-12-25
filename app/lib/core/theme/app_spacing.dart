@@ -26,10 +26,9 @@ abstract final class AppPostDetail {
 /// Colours and dimensions of a conversation's rows.
 abstract final class AppThread {
   /// The rail between a reply and its answer.
-  static Color railOf(BuildContext context) => Theme.of(context)
-      .colorScheme
-      .primary
-      .withValues(alpha: AppOpacity.threadRail);
+  static Color railOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primary
+          .withValues(alpha: AppOpacity.threadRail);
 
   /// A reply the viewer just sent.
   static const ownReply = Color(0xFFF0FAF8);
@@ -297,11 +296,6 @@ abstract final class AppSize {
   /// One row of a header: the top bar row, and the tab row below it.
   static const double headerRow = 53;
 
-  /// The hairline under a Dz header, outside its row (content-box border).
-  static const double dzHeaderBorder = 1;
-
-  static const double dzHeaderAction = 44;
-
   /// Bottom navigation bar height (X: 54; ours keeps the 56dp M3 height).
   static const double bottomNav = 56;
 
@@ -344,22 +338,14 @@ abstract final class AppSize {
   /// Visual heights of compact pills (the 48dp tap target stays around them).
   static const double pillCompact = 36;
 
-  /// The wide-layout "Post" pill in the navigation rail (X: 233 x 52).
-  static const double railPostWidth = 233;
-  static const double railPostHeight = 52;
-
-  /// The floating bar as the Dz artboards draw it: 64 tall (radius 32), 16
-  /// from the sides, 14 above the bottom, five 50 round items (was 66 / 20 /
-  /// 24 before the Dz redesign).
+  /// The phone's floating bar: 64 high, 12 from the sides and the bottom.
   static const double floatingNavHeight = 64;
-  static const double floatingNavInset = 16;
-  static const double floatingNavBottom = 14;
+  static const double floatingNavInset = 12;
   static const double floatingNavIcon = 23;
 
-  /// The compose button's gap above the floating bar (artboards: FAB
-  /// `bottom: 96px` = 64 + 14 + 18).
-  static const double floatingFabGap = 18;
-  static const double fabRedesign = 58;
+  /// The floating button, and its gap above the bar.
+  static const double floatingFabGap = 14;
+  static const double fab = 56;
   static const double avatarRow = 44;
   static const double avatarPost = 42;
   static const double avatarLg = 56;
@@ -373,9 +359,9 @@ abstract final class AppSize {
   /// Width of the pinned `AppNavRail` (plus the leading safe-area inset).
   static const double railCompact = 80;
 
-  /// Width of the extended `NavigationRail` of the desktop layout (>= 1200
-  /// dp): Material's `minExtendedWidth`, which the app's theme keeps.
-  static const double railExtended = 256;
+  /// Width of the desktop rail and its gap before the page.
+  static const double railExtended = 240;
+  static const double railExtendedGap = 16;
 
   /// Widest a reading column (posts, forms, settings rows) grows inside a
   /// tablet pane; the pane and its header span the full width.
@@ -420,43 +406,16 @@ abstract final class AppSize {
 }
 
 /// Redesign motion tokens.
-/// The one top header of every primary screen (Home, Explore, Plans,
-/// Rankings, Messages, Notifications): [AppTopBarStyle.primary]. Every
-/// dimension of that header comes from here; screens never override them.
+/// The header of every page (`AppHeaderRow`), and the search field that can
+/// stand in it.
 abstract final class AppHeaderTokens {
-  /// The header row (the hairline, when drawn, is under it).
-  static const double row = 64;
+  /// The row's least height on a phone and on wider windows.
+  static const double rowPhone = 60;
+  static const double rowWide = 68;
 
-  /// The hairline under the header when no tab bar follows it.
-  static const double divider = 1;
+  /// Between Back, the title and each action.
+  static const double gap = 4;
 
-  /// Visual inset of the leading and trailing controls from the screen edge
-  /// (the content gutter of the pills, search field and rows below).
-  static const double visualInset = 16;
-
-  /// Row padding at the start: the 48 dp avatar target adds 4 dp of slack
-  /// around the 40 dp avatar, so the avatar is drawn [visualInset] in.
-  static const double paddingStart = visualInset - (target - avatar) / 2;
-
-  /// Row padding at the end: the 44 dp disc's 48 dp tap ring hangs outside
-  /// its layout box (into this padding), so the disc is drawn [visualInset]
-  /// in.
-  static const double paddingEnd = visualInset;
-
-  /// The account avatar (opens the drawer) and its tap target.
-  static const double avatar = 40;
-  static const double target = 48;
-
-  /// Visual gap between the avatar and the title (or search field).
-  static const double titleGap = 12;
-
-  /// The round action disc, its icon, and the gap between two actions.
-  static const double action = 44;
-  static const double actionIcon = 20;
-  static const double actionGap = 8;
-
-  /// The search field in the Search variant (Explore) and the inbox search
-  /// (Messages): one 44 dp pill.
   static const double searchHeight = 44;
   static const double searchIcon = 20;
   static const double searchFont = 15;

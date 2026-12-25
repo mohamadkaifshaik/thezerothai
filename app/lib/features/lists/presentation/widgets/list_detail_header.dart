@@ -7,7 +7,6 @@ import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_card.dart'
     show PostLinkPreview;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_cover.dart';
@@ -16,6 +15,7 @@ import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../domain/list_look.dart';
 import '../bloc/list_detail_state.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'list_follow_button.dart';
 
 /// The top of a List's page: its drawing with Back, Share and the menu on it,
@@ -77,7 +77,8 @@ class ListDetailHeader extends StatelessWidget {
                   !list.isPrivate &&
                   ShareLinksScope.maybeOf(context) != null)
                 Builder(
-                  builder: (context) => AppRoundAction(
+                  builder: (context) => AppIconButton.dz(
+                    onCover: true,
                     icon: DzIcons.share,
                     tooltip: 'Share List',
                     onPressed: () => onShare(context),

@@ -112,9 +112,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
     child: ShellFab(
       action: ShellFabAction(
         tooltip: 'New plan',
-        icon: Icons.add,
-        dzIcon: DzIcons.planAdd,
-        dzIconSize: 26,
+        icon: DzIcons.plus,
         onPressed: () => context.push(AppRouter.planNewPath),
       ),
       child: Scaffold(

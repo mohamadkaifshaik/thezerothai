@@ -95,7 +95,8 @@ class _ReportOnlyMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppRoundMenu(
+    return AppMoreButton(
+      onCover: true,
       tooltip: 'More options',
       onSelected: (value) {
         if (listsEnabled && _handleListsValue(context, value, profile)) {
@@ -139,7 +140,8 @@ class _OverflowMenu extends StatelessWidget {
       builder: (context, state) {
         final cubit = context.read<RelationshipCubit>();
         final relationship = state.relationship;
-        return AppRoundMenu(
+        return AppMoreButton(
+          onCover: true,
           tooltip: 'More options',
           onSelected: (value) async {
             if (listsEnabled && _handleListsValue(context, value, profile)) {

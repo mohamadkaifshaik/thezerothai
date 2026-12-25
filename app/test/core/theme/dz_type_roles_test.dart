@@ -42,7 +42,7 @@ void main() {
           'Inter',
           22,
           FontWeight.w800,
-          -0.4,
+          -0.44,
           28,
         ),
         'heading (ZCommunities)': (
@@ -71,14 +71,6 @@ void main() {
         ),
         // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
         // brand system sets them in Inter Display and the font is not bundled.
-        'screenTitle (DzPlans)': (
-          AppTextStyles.dzScreenTitle,
-          'PlusJakartaSans',
-          24,
-          FontWeight.w800,
-          0,
-          30,
-        ),
         'composeTitle (DzCompose)': (
           AppTextStyles.dzComposeTitle,
           'PlusJakartaSans',
@@ -89,10 +81,10 @@ void main() {
         ),
         'wordmark (DzHome)': (
           AppTextStyles.dzWordmark,
-          'PlusJakartaSans',
-          17,
+          'Inter',
+          16,
           FontWeight.w800,
-          5,
+          1.28,
           22,
         ),
         'rowTitle': (
@@ -135,10 +127,7 @@ void main() {
         });
       }
 
-      test('headings set in Inter Display, body in Inter', () {
-        final title = AppTextStyles.dzScreenTitle(theme);
-        expect(title.fontFamily, 'Inter');
-        expect(title.fontVariations?.single.value, 32);
+      test('body text is Inter at its text size', () {
         expect(AppTextStyles.dzBody(theme).fontFamily, 'Inter');
         expect(AppTextStyles.dzBody(theme).fontVariations?.single.value, 14);
       });

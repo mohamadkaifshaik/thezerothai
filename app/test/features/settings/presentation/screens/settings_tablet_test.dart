@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -30,6 +31,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/dz_finders.dart';
 
 /// The categories list, in order.
 const _categoryList = [
@@ -993,7 +995,7 @@ void main() {
           tester.element(
             find.descendant(
               of: find.byType(AppNavRail),
-              matching: find.byIcon(Icons.home_outlined),
+              matching: findDz(DzIcons.home),
             ),
           ),
         ).requestFocus();

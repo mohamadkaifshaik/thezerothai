@@ -137,27 +137,21 @@ class _ListsScreenState extends State<ListsScreen> {
                     onBack: _back,
                     showBack: isListsPhone(context),
                     actions: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: AppSpacing.sm,
-                        ),
-                        child: Tooltip(
-                          message: state.atCap
-                              ? 'You have $kMaxListsPerUser Lists, the most '
-                                    'allowed. Delete one to create another.'
-                              : 'Create a new List',
-                          child: AppPillButton(
-                            label: 'New List',
-                            // Large text needs the room.
-                            icon:
-                                MediaQuery.textScalerOf(context).scale(1) > 1.3
-                                ? null
-                                : Icons.add,
-                            compact: true,
-                            onPressed: canCreate
-                                ? () => unawaited(_openEditor())
-                                : null,
-                          ),
+                      Tooltip(
+                        message: state.atCap
+                            ? 'You have $kMaxListsPerUser Lists, the most '
+                                  'allowed. Delete one to create another.'
+                            : 'Create a new List',
+                        child: AppPillButton(
+                          label: 'New List',
+                          // Large text needs the room.
+                          icon: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                              ? null
+                              : Icons.add,
+                          compact: true,
+                          onPressed: canCreate
+                              ? () => unawaited(_openEditor())
+                              : null,
                         ),
                       ),
                     ],

@@ -70,11 +70,11 @@ import 'widgets/messages_encryption_note.dart';
 import 'widgets/inbox_filters.dart';
 import '../../graph/presentation/bloc/common_ground_cubit.dart';
 import '../../graph/presentation/widgets/shared_with_line.dart';
-import '../../settings/presentation/widgets/message_settings_action.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
 final _kAndroidPlayListingUri = Uri.parse(
   'https://play.google.com/store/apps/details?id=com.dzeroth.dzeroth',
@@ -129,14 +129,8 @@ class ConversationsScreen extends StatelessWidget {
     // prompt takes the inbox's place (the Messages tab and every messages
     // deep link land here). Nothing below is built, so no cubit starts.
     if (featureNeedsUpdate(context, kFeatureMessaging)) {
-      // The inbox's own header (`AppTopBar`), so the prompt has the same top
-      // bar as the inbox in each shell and at each width.
       return Scaffold(
-        appBar: AppTopBar.of(
-          context,
-          style: AppTopBarStyle.primary,
-          title: 'Messages',
-        ),
+        appBar: const AppPageBar(title: 'Messages', showBack: false),
         body: const MessagingUpdateRequired(onUpdate: _openAndroidPlayListing),
       );
     }
@@ -768,11 +762,10 @@ class _ConversationsViewState extends State<ConversationsList>
   /// Messages with its search and New message; while a name is searched, the
   /// field.
   Widget _header() => _finding
-      ? AppTopBar.sliver(
-          style: AppTopBarStyle.primary,
-          showAccountAvatar: false,
+      ? AppTopBar.search(
           onBack: () => _find(false),
-          titleWidget: ShellSearchTarget(
+          searchHeight: AppSearchBox.height(context),
+          search: ShellSearchTarget(
             child: AppSearchBox(
               controller: _peopleSearch,
               autofocus: true,
@@ -781,30 +774,24 @@ class _ConversationsViewState extends State<ConversationsList>
             ),
           ),
         )
-      : AppTopBar.sliver(
-          style: AppTopBarStyle.primary,
+      : AppTopBar(
           title: 'Messages',
           actions: [
             // The shell's `/` opens the search.
             ShellSearchTarget(
               onOpen: () => _find(true),
-              child: AppTopBarAction(
+              child: AppIconButton(
                 icon: Icons.search,
                 tooltip: 'Search people and groups',
                 onPressed: () => _find(true),
               ),
             ),
             if (widget.canCompose)
-              AppTopBarAction(
+              AppIconButton(
                 icon: Icons.edit_outlined,
                 tooltip: kNewMessageLabel,
                 onPressed: widget.onNewMessage,
               ),
-            // At large text on a phone the title needs its room; Settings
-            // has the same page.
-            if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile ||
-                MediaQuery.textScalerOf(context).scale(1) <= 1.3)
-              const MessageSettingsAction(),
           ],
         );
 

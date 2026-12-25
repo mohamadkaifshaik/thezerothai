@@ -15,7 +15,7 @@ import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/media/presentation/widgets/alt_text_editor.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
-import 'package:dzeroth/shared/widgets/primitives/inputs/app_form_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -31,6 +31,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -531,7 +532,7 @@ void main() {
     );
     final editorCancel = find.descendant(
       of: editor,
-      matching: find.text('Cancel'),
+      matching: find.byTooltip('Close'),
     );
     final tileAlt = find.descendant(
       of: find.byType(AttachmentTile),
@@ -760,7 +761,7 @@ void main() {
             fullScreen ? findsNothing : findsOneWidget,
           );
           final box = tester.getRect(
-            find.descendant(of: editor, matching: find.byType(AppFormHeader)),
+            find.descendant(of: editor, matching: find.byType(AppBackHeader)),
           );
           if (fullScreen) {
             expect(box.left, 0);
@@ -792,12 +793,9 @@ void main() {
           expect(tester.takeException(), isNull);
           for (final target in [
             find.widgetWithText(AppPillButton, 'Save'),
-            find.widgetWithText(AppPillButton, 'Cancel'),
+            find.byTooltip('Close'),
           ]) {
-            expect(
-              tester.getSize(target).height,
-              greaterThanOrEqualTo(AppSpacing.minTapTarget),
-            );
+            expectMinTarget(tester, target);
           }
         });
       }
@@ -848,10 +846,10 @@ void main() {
               final screen = Rect.fromLTWH(0, 0, width, 900);
               for (final target in [
                 inEditor(find.widgetWithText(AppPillButton, 'Save')),
-                inEditor(find.widgetWithText(AppPillButton, 'Cancel')),
+                inEditor(find.byTooltip('Close')),
               ]) {
                 final r = tester.getRect(target);
-                expect(r.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+                expectMinTarget(tester, target);
                 expect(screen.inflate(0.5).contains(r.topLeft), isTrue);
                 expect(screen.inflate(0.5).contains(r.bottomRight), isTrue);
               }
@@ -887,7 +885,7 @@ void main() {
       expect(tester.takeException(), isNull);
       for (final target in [
         inEditor(find.widgetWithText(AppPillButton, 'Save')),
-        inEditor(find.widgetWithText(AppPillButton, 'Cancel')),
+        inEditor(find.byTooltip('Close')),
       ]) {
         final r = tester.getRect(target);
         expect(r.bottom, lessThanOrEqualTo(640 - 300 + 0.5));

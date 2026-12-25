@@ -22,7 +22,6 @@ import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../location/data/location_repository.dart';
 import '../../location/presentation/widgets/area_picture.dart';
@@ -30,6 +29,8 @@ import '../data/beacons_repository.dart';
 import '../domain/beacon_labels.dart';
 import '../domain/beacons_feature_flag.dart';
 import '../domain/plan_day.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacons_cubit.dart';
 import 'bloc/beacons_state.dart';
@@ -119,10 +120,9 @@ class _PlansPausedColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AppTopBar.of(
-          context,
-          style: AppTopBarStyle.primary,
+        AppBackHeader(
           title: 'Plans',
+          showBack: _plansBack(context) != null,
           onBack: _plansBack(context),
         ),
         // The bar spans the pane; the notice sits in the reading column.
@@ -273,12 +273,11 @@ class _PlansRouteState extends State<_PlansRoute> {
           ),
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            AppTopBar.sliver(
-              style: AppTopBarStyle.primary,
+            AppTopBar(
               title: 'Plans',
               actions: [
                 if (phone || !roomy)
-                  AppRoundAction(
+                  AppIconButton.dz(
                     icon: DzIcons.calendarCheck,
                     tooltip: 'My plans',
                     onPressed: _myPlans,
@@ -291,16 +290,16 @@ class _PlansRouteState extends State<_PlansRoute> {
                     compact: true,
                     onPressed: _myPlans,
                   ),
-                const SizedBox(width: AppSpacing.sm),
-                if (roomy)
+                // Wide windows have it on the rail.
+                if (phone && roomy)
                   AppPillButton(
                     label: 'New plan',
                     icon: Icons.add,
                     compact: true,
                     onPressed: _newPlan,
                   )
-                else
-                  AppRoundAction.material(
+                else if (phone)
+                  AppIconButton(
                     icon: Icons.add,
                     tooltip: 'New plan',
                     onPressed: _newPlan,

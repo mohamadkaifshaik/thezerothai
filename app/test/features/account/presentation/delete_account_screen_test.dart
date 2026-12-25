@@ -50,6 +50,8 @@ import 'package:mocktail/mocktail.dart';
 import '../../../core/telemetry/fake_telemetry.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 class _MockAccounts extends Mock implements AccountRepository {}
 
 class _MockAuth extends Mock implements AuthRepository {}
@@ -63,16 +65,8 @@ class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 const _shellDestinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// [screen] inside the shell's phone chrome: the floating bar (`ui_shell` on)
@@ -1138,7 +1132,7 @@ void main() {
 
       expect(_barOpacity(tester), 1);
       final pill = _pillRect(tester);
-      expect(pill.top, size.height - 78);
+      expect(pill.top, size.height - 76);
       expect(tester.getRect(button()).bottom, lessThanOrEqualTo(pill.top));
     });
   });

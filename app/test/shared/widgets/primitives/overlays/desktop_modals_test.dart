@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/post/menus/post_share_menu.dart';
@@ -371,7 +372,7 @@ void main() {
       await _tap(tester, _alertKey);
       final explore = tester.getCenter(
         find.descendant(
-          of: find.byType(NavigationRail),
+          of: find.byType(AppNavRail),
           matching: find.text('Explore'),
         ),
       );
@@ -609,15 +610,9 @@ void main() {
       expect(_snackRect(tester).center.dx, closeTo(column.center.dx, 0.5));
     });
 
-    testWidgets('1440 dp at text scale 2.0: over the column beside the wider '
-        'rail', (tester) async {
+    testWidgets('1440 dp at text scale 2.0: over the column', (tester) async {
       await _pump(tester, width: 1440, textScale: 2);
       final column = _renderedColumn(tester);
-      expect(
-        tester.getSize(find.byType(NavigationRail)).width,
-        greaterThan(AppSize.railExtended),
-      );
-
       await _tap(tester, _snackKey);
 
       expect(_snackRect(tester).center.dx, closeTo(column.center.dx, 0.5));
@@ -639,7 +634,7 @@ void main() {
       'and the side column in turn', () {
     /// Which pane each focus stop of a full Tab cycle is in.
     Future<List<String>> tabCycle(WidgetTester tester) async {
-      final rail = find.byType(NavigationRail);
+      final rail = find.byType(AppNavRail);
       String paneOf(BuildContext context) {
         bool inside(Finder f) =>
             f.evaluate().isNotEmpty &&

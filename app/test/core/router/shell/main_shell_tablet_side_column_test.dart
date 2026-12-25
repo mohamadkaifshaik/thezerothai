@@ -1,6 +1,6 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -51,7 +51,7 @@ void main() {
   }
 
   final column = find.byType(AppSideColumn);
-  Rect page(WidgetTester tester) => tester.getRect(find.byType(AppTopBar));
+  Rect page(WidgetTester tester) => tester.getRect(find.byType(AppPageBar));
   Finder inColumn(Finder of) => find.descendant(of: column, matching: of);
 
   for (final (width, feed) in const [

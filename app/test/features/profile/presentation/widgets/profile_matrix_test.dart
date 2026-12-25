@@ -2,7 +2,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_menu.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_more_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
@@ -113,7 +113,7 @@ void main() {
       );
       // Drawn at 44, its target is 48.
       expect(
-        tester.getSemantics(find.byType(AppRoundMenu)).rect.size,
+        tester.getSemantics(find.byType(AppMoreButton)).rect.size,
         const Size.square(AppSpacing.minTapTarget),
         reason: 'profile menu',
       );

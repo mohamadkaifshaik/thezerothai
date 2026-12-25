@@ -22,7 +22,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/free_upsell_repository.dart';
+
+import 'package:dzeroth/core/icons/dz_icons.dart';
 
 class _MemoryThemeStore implements ThemeModeStore {
   @override
@@ -38,16 +41,8 @@ class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 const _shellDestinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// [screen] inside the shell's phone chrome: the floating bar (`ui_shell` on)
@@ -194,7 +189,9 @@ void main() {
     );
     addTearDown(subscription.close);
 
-    await tester.pumpWidget(wrap(category: 'account', subscription: subscription));
+    await tester.pumpWidget(
+      wrap(category: 'account', subscription: subscription),
+    );
 
     expect(find.text(kSubscriptionRowTitle), findsOneWidget);
   });
@@ -450,7 +447,7 @@ void main() {
 
       expect(_barOpacity(tester), 1);
       final pill = _pillRect(tester);
-      expect(pill.top, height - 78);
+      expect(pill.top, height - 76);
       expect(tester.getRect(signOut()).bottom, lessThanOrEqualTo(pill.top));
       await tester.tap(signOut());
       await tester.pump();

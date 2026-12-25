@@ -136,6 +136,8 @@ void main() {
       void walk(SemanticsNode n) {
         final data = n.getSemanticsData();
         if (data.flagsCollection.isButton) buttons.add(data.label);
+        // A merged node speaks for its children.
+        if (n.mergeAllDescendantsIntoThisNode) return;
         n.visitChildren((c) {
           walk(c);
           return true;

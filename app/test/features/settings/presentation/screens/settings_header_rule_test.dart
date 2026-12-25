@@ -82,7 +82,7 @@ void main() {
               reason: '${entry.key} leads at ${entry.value}, not $reference',
             );
           }
-          expect(reference, moreOrLessEquals(AppSpacing.xs));
+          expect(reference, moreOrLessEquals(8));
         },
       );
     }

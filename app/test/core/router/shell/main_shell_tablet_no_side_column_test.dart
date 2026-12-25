@@ -1,7 +1,7 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
@@ -24,7 +24,7 @@ const _page = '/bookmarks';
 void main() {
   /// The page's header (the stub page's top bar spans the page).
   Rect primaryRect(WidgetTester tester) =>
-      tester.getRect(find.byType(AppTopBar));
+      tester.getRect(find.byType(AppPageBar));
 
   /// Nothing of a side pane is drawn or fetched.
   void expectNoPane(WidgetTester tester, ContextPaneRig rig) {
@@ -49,7 +49,7 @@ void main() {
         expect(rail.width + header.width, width);
         expectNoPane(tester, rig);
         final geometry = ShellGeometry.maybeOf(
-          tester.element(find.byType(AppTopBar)),
+          tester.element(find.byType(AppPageBar)),
         )!;
         expect(geometry.content, Rect.fromLTWH(80, 0, width - 80, 834));
         expectNoOverflow(tester);
@@ -88,7 +88,7 @@ void main() {
         tester.getRect(find.byType(AppNavRail)),
         const Rect.fromLTWH(944, 0, 80, 768),
       );
-      expect(primaryRect(tester), const Rect.fromLTWH(0, 0, 944, 53));
+      expect(primaryRect(tester), const Rect.fromLTWH(0, 0, 944, 69));
       expectNoPane(tester, rig);
     });
   });
@@ -162,19 +162,20 @@ void main() {
             flags: {...base, ...modeFlags},
           );
 
-          // Off the tablet layout the tree around the page is today's: the
-          // legacy NavigationRail, the centred 600 dp column.
+          // Off the tablet layout: the desktop's rail, the centred 600 dp
+          // column.
           if (width < AppBreakpoints.mobile) {
             // Phones: the bar, no rail of either kind, nothing fetched.
             expect(find.byType(AppFloatingBottomBar), findsOneWidget);
-            expect(find.byType(NavigationRail), findsNothing);
             expect(find.byType(AppNavRail), findsNothing);
             expect(find.byType(AppSideColumn), findsNothing);
             expect(rig.trendCalls, 0);
             expect(rig.suggestionCalls, 0);
           } else if (!(tablet && tabletBand)) {
-            expect(find.byType(NavigationRail), findsOneWidget);
-            expect(find.byType(AppNavRail), findsNothing);
+            expect(
+              tester.widget<AppNavRail>(find.byType(AppNavRail)).extended,
+              isTrue,
+            );
             if (width < AppBreakpoints.desktop) {
               // No side column below 1200, and nothing fetched for one.
               expect(find.byType(AppSideColumn), findsNothing);
@@ -231,7 +232,10 @@ void main() {
 
       expect(find.byType(SettingsCategoriesPane), findsOneWidget);
       final list = ShellGeometry.listPaneWidthFor(1024 - 80);
-      expect(primaryRect(tester).width, 1024 - 80 - list - 1);
+      expect(
+        tester.getRect(find.byType(AppPageBar).last).width,
+        1024 - 80 - list - 1,
+      );
       expect(rig.trendCalls, 0);
       expect(rig.suggestionCalls, 0);
     });

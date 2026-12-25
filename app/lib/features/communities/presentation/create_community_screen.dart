@@ -290,25 +290,19 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                   AppBackHeader(
                     title: _editing ? 'Edit community' : 'New community',
                     namesRoute: true,
-                    backTooltip: 'Close',
-                    backIcon: Icons.close,
+                    close: true,
                     onBack: busy ? null : _leave,
                     actions: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: AppSpacing.sm,
-                        ),
-                        child: AppPillButton(
-                          label: _editing ? 'Save' : 'Create',
-                          compact: true,
-                          busy: busy,
-                          busySemanticsLabel: _editing
-                              ? 'Saving community'
-                              : 'Creating community',
-                          onPressed: busy || state.preparingAvatar
-                              ? null
-                              : _submit,
-                        ),
+                      AppPillButton(
+                        label: _editing ? 'Save' : 'Create',
+                        compact: true,
+                        busy: busy,
+                        busySemanticsLabel: _editing
+                            ? 'Saving community'
+                            : 'Creating community',
+                        onPressed: busy || state.preparingAvatar
+                            ? null
+                            : _submit,
                       ),
                     ],
                   ),
