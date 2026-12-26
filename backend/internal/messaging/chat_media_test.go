@@ -223,3 +223,21 @@ func TestChatMedia_Files(t *testing.T) {
 		t.Errorf("another caller: %v", err)
 	}
 }
+
+// A download is a read: someone the staged rollout has not reached, or has dropped, can still open what they were sent.
+func TestChatMedia_DownloadNeedsTheFlagOnlyNotGloballyOff(t *testing.T) {
+	r, _ := chatMediaRig(t, true)
+	gid := r.createEnc(t, bob).GetId()
+	up, err := r.svc.CreateChatMediaUpload(verifiedCtx(), alice, uploadReq(gid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.svc.flags = flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On},
+		flags.Spec{Name: keys.FlagName, Mode: flags.On}, flags.Spec{Name: ChatMediaFlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{alice: {}}})
+	if _, err := r.svc.GetChatMediaDownload(verifiedCtx(), bob, &messagingv1.GetChatMediaDownloadRequest{GroupId: gid, ObjectId: up.GetObjectId()}); err != nil {
+		t.Fatalf("bob, off the list, cannot open what alice sent: %v", err)
+	}
+	if _, err := r.svc.CreateChatMediaUpload(verifiedCtx(), bob, uploadReq(gid)); err == nil {
+		t.Fatal("bob, off the list, can upload")
+	}
+}
