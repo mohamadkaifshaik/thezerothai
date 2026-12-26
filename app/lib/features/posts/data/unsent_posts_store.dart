@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 
 import '../../../core/storage/app_database.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
-import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
+import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
+    show ContentLabel, ReplyPolicy;
 import '../../media/domain/processed_image.dart';
 import '../domain/composer_draft.dart';
 import '../domain/reply_audience.dart';
@@ -62,6 +63,7 @@ class UnsentPostRecord {
     this.poll,
     this.replyAudience = ReplyAudience.everyone,
     this.policy = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
+    this.contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
     this.communityId = '',
     this.beaconId = '',
     this.gif = false,
@@ -90,6 +92,7 @@ class UnsentPostRecord {
   final DraftPoll? poll;
   final ReplyAudience replyAudience;
   final ReplyPolicy policy;
+  final ContentLabel contentLabel;
   final String communityId;
   final String beaconId;
   final bool gif;
@@ -195,6 +198,7 @@ class UnsentPostsStore {
               ),
               replyAudience: Value(record.replyAudience.name),
               policyValue: Value(record.policy.value),
+              contentLabel: Value(record.contentLabel.value),
               communityId: Value(record.communityId),
               beaconId: Value(record.beaconId),
               isGif: Value(record.gif),
@@ -522,6 +526,9 @@ class UnsentPostsStore {
       policy:
           ReplyPolicy.valueOf(row.policyValue) ??
           ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
+      contentLabel:
+          ContentLabel.valueOf(row.contentLabel) ??
+          ContentLabel.CONTENT_LABEL_UNSPECIFIED,
       communityId: row.communityId,
       beaconId: row.beaconId,
       gif: row.isGif,

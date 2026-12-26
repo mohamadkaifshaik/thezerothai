@@ -4357,6 +4357,18 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _contentLabelMeta = const VerificationMeta(
+    'contentLabel',
+  );
+  @override
+  late final GeneratedColumn<int> contentLabel = GeneratedColumn<int>(
+    'content_label',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -4436,6 +4448,7 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
     paidPartnership,
     madeWithAi,
     communityId,
+    contentLabel,
     createdAt,
     updatedAt,
     sendKey,
@@ -4524,6 +4537,15 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
         communityId.isAcceptableOrUnknown(
           data['community_id']!,
           _communityIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('content_label')) {
+      context.handle(
+        _contentLabelMeta,
+        contentLabel.isAcceptableOrUnknown(
+          data['content_label']!,
+          _contentLabelMeta,
         ),
       );
     }
@@ -4618,6 +4640,10 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
         DriftSqlType.string,
         data['${effectivePrefix}community_id'],
       )!,
+      contentLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}content_label'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -4676,6 +4702,9 @@ class ComposerDraftRow extends DataClass
 
   /// The community the post was going into; '' = Everyone.
   final String communityId;
+
+  /// The wire value of the post's `ContentLabel`; 0 = none.
+  final int contentLabel;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -4706,6 +4735,7 @@ class ComposerDraftRow extends DataClass
     required this.paidPartnership,
     required this.madeWithAi,
     required this.communityId,
+    required this.contentLabel,
     required this.createdAt,
     required this.updatedAt,
     this.sendKey,
@@ -4725,6 +4755,7 @@ class ComposerDraftRow extends DataClass
     map['paid_partnership'] = Variable<bool>(paidPartnership);
     map['made_with_ai'] = Variable<bool>(madeWithAi);
     map['community_id'] = Variable<String>(communityId);
+    map['content_label'] = Variable<int>(contentLabel);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || sendKey != null) {
@@ -4753,6 +4784,7 @@ class ComposerDraftRow extends DataClass
       paidPartnership: Value(paidPartnership),
       madeWithAi: Value(madeWithAi),
       communityId: Value(communityId),
+      contentLabel: Value(contentLabel),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       sendKey: sendKey == null && nullToAbsent
@@ -4785,6 +4817,7 @@ class ComposerDraftRow extends DataClass
       paidPartnership: serializer.fromJson<bool>(json['paidPartnership']),
       madeWithAi: serializer.fromJson<bool>(json['madeWithAi']),
       communityId: serializer.fromJson<String>(json['communityId']),
+      contentLabel: serializer.fromJson<int>(json['contentLabel']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       sendKey: serializer.fromJson<String?>(json['sendKey']),
@@ -4806,6 +4839,7 @@ class ComposerDraftRow extends DataClass
       'paidPartnership': serializer.toJson<bool>(paidPartnership),
       'madeWithAi': serializer.toJson<bool>(madeWithAi),
       'communityId': serializer.toJson<String>(communityId),
+      'contentLabel': serializer.toJson<int>(contentLabel),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'sendKey': serializer.toJson<String?>(sendKey),
@@ -4825,6 +4859,7 @@ class ComposerDraftRow extends DataClass
     bool? paidPartnership,
     bool? madeWithAi,
     String? communityId,
+    int? contentLabel,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<String?> sendKey = const Value.absent(),
@@ -4841,6 +4876,7 @@ class ComposerDraftRow extends DataClass
     paidPartnership: paidPartnership ?? this.paidPartnership,
     madeWithAi: madeWithAi ?? this.madeWithAi,
     communityId: communityId ?? this.communityId,
+    contentLabel: contentLabel ?? this.contentLabel,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     sendKey: sendKey.present ? sendKey.value : this.sendKey,
@@ -4871,6 +4907,9 @@ class ComposerDraftRow extends DataClass
       communityId: data.communityId.present
           ? data.communityId.value
           : this.communityId,
+      contentLabel: data.contentLabel.present
+          ? data.contentLabel.value
+          : this.contentLabel,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       sendKey: data.sendKey.present ? data.sendKey.value : this.sendKey,
@@ -4896,6 +4935,7 @@ class ComposerDraftRow extends DataClass
           ..write('paidPartnership: $paidPartnership, ')
           ..write('madeWithAi: $madeWithAi, ')
           ..write('communityId: $communityId, ')
+          ..write('contentLabel: $contentLabel, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('sendKey: $sendKey, ')
@@ -4917,6 +4957,7 @@ class ComposerDraftRow extends DataClass
     paidPartnership,
     madeWithAi,
     communityId,
+    contentLabel,
     createdAt,
     updatedAt,
     sendKey,
@@ -4937,6 +4978,7 @@ class ComposerDraftRow extends DataClass
           other.paidPartnership == this.paidPartnership &&
           other.madeWithAi == this.madeWithAi &&
           other.communityId == this.communityId &&
+          other.contentLabel == this.contentLabel &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.sendKey == this.sendKey &&
@@ -4955,6 +4997,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
   final Value<bool> paidPartnership;
   final Value<bool> madeWithAi;
   final Value<String> communityId;
+  final Value<int> contentLabel;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<String?> sendKey;
@@ -4972,6 +5015,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     this.paidPartnership = const Value.absent(),
     this.madeWithAi = const Value.absent(),
     this.communityId = const Value.absent(),
+    this.contentLabel = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.sendKey = const Value.absent(),
@@ -4990,6 +5034,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     this.paidPartnership = const Value.absent(),
     this.madeWithAi = const Value.absent(),
     this.communityId = const Value.absent(),
+    this.contentLabel = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.sendKey = const Value.absent(),
@@ -5012,6 +5057,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     Expression<bool>? paidPartnership,
     Expression<bool>? madeWithAi,
     Expression<String>? communityId,
+    Expression<int>? contentLabel,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<String>? sendKey,
@@ -5030,6 +5076,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
       if (paidPartnership != null) 'paid_partnership': paidPartnership,
       if (madeWithAi != null) 'made_with_ai': madeWithAi,
       if (communityId != null) 'community_id': communityId,
+      if (contentLabel != null) 'content_label': contentLabel,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (sendKey != null) 'send_key': sendKey,
@@ -5050,6 +5097,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     Value<bool>? paidPartnership,
     Value<bool>? madeWithAi,
     Value<String>? communityId,
+    Value<int>? contentLabel,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<String?>? sendKey,
@@ -5068,6 +5116,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
       paidPartnership: paidPartnership ?? this.paidPartnership,
       madeWithAi: madeWithAi ?? this.madeWithAi,
       communityId: communityId ?? this.communityId,
+      contentLabel: contentLabel ?? this.contentLabel,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       sendKey: sendKey ?? this.sendKey,
@@ -5108,6 +5157,9 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     if (communityId.present) {
       map['community_id'] = Variable<String>(communityId.value);
     }
+    if (contentLabel.present) {
+      map['content_label'] = Variable<int>(contentLabel.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5144,6 +5196,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
           ..write('paidPartnership: $paidPartnership, ')
           ..write('madeWithAi: $madeWithAi, ')
           ..write('communityId: $communityId, ')
+          ..write('contentLabel: $contentLabel, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('sendKey: $sendKey, ')
@@ -5498,6 +5551,18 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _contentLabelMeta = const VerificationMeta(
+    'contentLabel',
+  );
+  @override
+  late final GeneratedColumn<int> contentLabel = GeneratedColumn<int>(
+    'content_label',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _communityIdMeta = const VerificationMeta(
     'communityId',
   );
@@ -5750,6 +5815,7 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
     pollJson,
     replyAudience,
     policyValue,
+    contentLabel,
     communityId,
     beaconId,
     isGif,
@@ -5825,6 +5891,15 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
         policyValue.isAcceptableOrUnknown(
           data['policy_value']!,
           _policyValueMeta,
+        ),
+      );
+    }
+    if (data.containsKey('content_label')) {
+      context.handle(
+        _contentLabelMeta,
+        contentLabel.isAcceptableOrUnknown(
+          data['content_label']!,
+          _contentLabelMeta,
         ),
       );
     }
@@ -6000,6 +6075,10 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
         DriftSqlType.int,
         data['${effectivePrefix}policy_value'],
       )!,
+      contentLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}content_label'],
+      )!,
       communityId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}community_id'],
@@ -6102,6 +6181,10 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
 
   /// The wire value of the reply policy the send uses.
   final int policyValue;
+
+  /// The wire value of the post's `ContentLabel`; 0 = none. Part of what the
+  /// server compares under [sendKey].
+  final int contentLabel;
   final String communityId;
   final String beaconId;
   final bool isGif;
@@ -6146,6 +6229,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     required this.pollJson,
     required this.replyAudience,
     required this.policyValue,
+    required this.contentLabel,
     required this.communityId,
     required this.beaconId,
     required this.isGif,
@@ -6175,6 +6259,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     map['poll_json'] = Variable<String>(pollJson);
     map['reply_audience'] = Variable<String>(replyAudience);
     map['policy_value'] = Variable<int>(policyValue);
+    map['content_label'] = Variable<int>(contentLabel);
     map['community_id'] = Variable<String>(communityId);
     map['beacon_id'] = Variable<String>(beaconId);
     map['is_gif'] = Variable<bool>(isGif);
@@ -6215,6 +6300,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       pollJson: Value(pollJson),
       replyAudience: Value(replyAudience),
       policyValue: Value(policyValue),
+      contentLabel: Value(contentLabel),
       communityId: Value(communityId),
       beaconId: Value(beaconId),
       isGif: Value(isGif),
@@ -6259,6 +6345,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       pollJson: serializer.fromJson<String>(json['pollJson']),
       replyAudience: serializer.fromJson<String>(json['replyAudience']),
       policyValue: serializer.fromJson<int>(json['policyValue']),
+      contentLabel: serializer.fromJson<int>(json['contentLabel']),
       communityId: serializer.fromJson<String>(json['communityId']),
       beaconId: serializer.fromJson<String>(json['beaconId']),
       isGif: serializer.fromJson<bool>(json['isGif']),
@@ -6290,6 +6377,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       'pollJson': serializer.toJson<String>(pollJson),
       'replyAudience': serializer.toJson<String>(replyAudience),
       'policyValue': serializer.toJson<int>(policyValue),
+      'contentLabel': serializer.toJson<int>(contentLabel),
       'communityId': serializer.toJson<String>(communityId),
       'beaconId': serializer.toJson<String>(beaconId),
       'isGif': serializer.toJson<bool>(isGif),
@@ -6319,6 +6407,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     String? pollJson,
     String? replyAudience,
     int? policyValue,
+    int? contentLabel,
     String? communityId,
     String? beaconId,
     bool? isGif,
@@ -6345,6 +6434,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     pollJson: pollJson ?? this.pollJson,
     replyAudience: replyAudience ?? this.replyAudience,
     policyValue: policyValue ?? this.policyValue,
+    contentLabel: contentLabel ?? this.contentLabel,
     communityId: communityId ?? this.communityId,
     beaconId: beaconId ?? this.beaconId,
     isGif: isGif ?? this.isGif,
@@ -6379,6 +6469,9 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       policyValue: data.policyValue.present
           ? data.policyValue.value
           : this.policyValue,
+      contentLabel: data.contentLabel.present
+          ? data.contentLabel.value
+          : this.contentLabel,
       communityId: data.communityId.present
           ? data.communityId.value
           : this.communityId,
@@ -6430,6 +6523,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
           ..write('pollJson: $pollJson, ')
           ..write('replyAudience: $replyAudience, ')
           ..write('policyValue: $policyValue, ')
+          ..write('contentLabel: $contentLabel, ')
           ..write('communityId: $communityId, ')
           ..write('beaconId: $beaconId, ')
           ..write('isGif: $isGif, ')
@@ -6461,6 +6555,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     pollJson,
     replyAudience,
     policyValue,
+    contentLabel,
     communityId,
     beaconId,
     isGif,
@@ -6491,6 +6586,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
           other.pollJson == this.pollJson &&
           other.replyAudience == this.replyAudience &&
           other.policyValue == this.policyValue &&
+          other.contentLabel == this.contentLabel &&
           other.communityId == this.communityId &&
           other.beaconId == this.beaconId &&
           other.isGif == this.isGif &&
@@ -6519,6 +6615,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
   final Value<String> pollJson;
   final Value<String> replyAudience;
   final Value<int> policyValue;
+  final Value<int> contentLabel;
   final Value<String> communityId;
   final Value<String> beaconId;
   final Value<bool> isGif;
@@ -6546,6 +6643,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     this.pollJson = const Value.absent(),
     this.replyAudience = const Value.absent(),
     this.policyValue = const Value.absent(),
+    this.contentLabel = const Value.absent(),
     this.communityId = const Value.absent(),
     this.beaconId = const Value.absent(),
     this.isGif = const Value.absent(),
@@ -6574,6 +6672,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     this.pollJson = const Value.absent(),
     this.replyAudience = const Value.absent(),
     this.policyValue = const Value.absent(),
+    this.contentLabel = const Value.absent(),
     this.communityId = const Value.absent(),
     this.beaconId = const Value.absent(),
     this.isGif = const Value.absent(),
@@ -6605,6 +6704,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     Expression<String>? pollJson,
     Expression<String>? replyAudience,
     Expression<int>? policyValue,
+    Expression<int>? contentLabel,
     Expression<String>? communityId,
     Expression<String>? beaconId,
     Expression<bool>? isGif,
@@ -6633,6 +6733,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
       if (pollJson != null) 'poll_json': pollJson,
       if (replyAudience != null) 'reply_audience': replyAudience,
       if (policyValue != null) 'policy_value': policyValue,
+      if (contentLabel != null) 'content_label': contentLabel,
       if (communityId != null) 'community_id': communityId,
       if (beaconId != null) 'beacon_id': beaconId,
       if (isGif != null) 'is_gif': isGif,
@@ -6663,6 +6764,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     Value<String>? pollJson,
     Value<String>? replyAudience,
     Value<int>? policyValue,
+    Value<int>? contentLabel,
     Value<String>? communityId,
     Value<String>? beaconId,
     Value<bool>? isGif,
@@ -6691,6 +6793,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
       pollJson: pollJson ?? this.pollJson,
       replyAudience: replyAudience ?? this.replyAudience,
       policyValue: policyValue ?? this.policyValue,
+      contentLabel: contentLabel ?? this.contentLabel,
       communityId: communityId ?? this.communityId,
       beaconId: beaconId ?? this.beaconId,
       isGif: isGif ?? this.isGif,
@@ -6734,6 +6837,9 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     }
     if (policyValue.present) {
       map['policy_value'] = Variable<int>(policyValue.value);
+    }
+    if (contentLabel.present) {
+      map['content_label'] = Variable<int>(contentLabel.value);
     }
     if (communityId.present) {
       map['community_id'] = Variable<String>(communityId.value);
@@ -6807,6 +6913,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
           ..write('pollJson: $pollJson, ')
           ..write('replyAudience: $replyAudience, ')
           ..write('policyValue: $policyValue, ')
+          ..write('contentLabel: $contentLabel, ')
           ..write('communityId: $communityId, ')
           ..write('beaconId: $beaconId, ')
           ..write('isGif: $isGif, ')
@@ -10290,6 +10397,7 @@ typedef $$ComposerDraftEntriesTableCreateCompanionBuilder =
       Value<bool> paidPartnership,
       Value<bool> madeWithAi,
       Value<String> communityId,
+      Value<int> contentLabel,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<String?> sendKey,
@@ -10309,6 +10417,7 @@ typedef $$ComposerDraftEntriesTableUpdateCompanionBuilder =
       Value<bool> paidPartnership,
       Value<bool> madeWithAi,
       Value<String> communityId,
+      Value<int> contentLabel,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<String?> sendKey,
@@ -10369,6 +10478,11 @@ class $$ComposerDraftEntriesTableFilterComposer
 
   ColumnFilters<String> get communityId => $composableBuilder(
     column: $table.communityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get contentLabel => $composableBuilder(
+    column: $table.contentLabel,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10457,6 +10571,11 @@ class $$ComposerDraftEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get contentLabel => $composableBuilder(
+    column: $table.contentLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -10529,6 +10648,11 @@ class $$ComposerDraftEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get communityId => $composableBuilder(
     column: $table.communityId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get contentLabel => $composableBuilder(
+    column: $table.contentLabel,
     builder: (column) => column,
   );
 
@@ -10607,6 +10731,7 @@ class $$ComposerDraftEntriesTableTableManager
                 Value<bool> paidPartnership = const Value.absent(),
                 Value<bool> madeWithAi = const Value.absent(),
                 Value<String> communityId = const Value.absent(),
+                Value<int> contentLabel = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String?> sendKey = const Value.absent(),
@@ -10624,6 +10749,7 @@ class $$ComposerDraftEntriesTableTableManager
                 paidPartnership: paidPartnership,
                 madeWithAi: madeWithAi,
                 communityId: communityId,
+                contentLabel: contentLabel,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 sendKey: sendKey,
@@ -10643,6 +10769,7 @@ class $$ComposerDraftEntriesTableTableManager
                 Value<bool> paidPartnership = const Value.absent(),
                 Value<bool> madeWithAi = const Value.absent(),
                 Value<String> communityId = const Value.absent(),
+                Value<int> contentLabel = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<String?> sendKey = const Value.absent(),
@@ -10660,6 +10787,7 @@ class $$ComposerDraftEntriesTableTableManager
                 paidPartnership: paidPartnership,
                 madeWithAi: madeWithAi,
                 communityId: communityId,
+                contentLabel: contentLabel,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 sendKey: sendKey,
@@ -10898,6 +11026,7 @@ typedef $$UnsentPostEntriesTableCreateCompanionBuilder =
       Value<String> pollJson,
       Value<String> replyAudience,
       Value<int> policyValue,
+      Value<int> contentLabel,
       Value<String> communityId,
       Value<String> beaconId,
       Value<bool> isGif,
@@ -10927,6 +11056,7 @@ typedef $$UnsentPostEntriesTableUpdateCompanionBuilder =
       Value<String> pollJson,
       Value<String> replyAudience,
       Value<int> policyValue,
+      Value<int> contentLabel,
       Value<String> communityId,
       Value<String> beaconId,
       Value<bool> isGif,
@@ -10985,6 +11115,11 @@ class $$UnsentPostEntriesTableFilterComposer
 
   ColumnFilters<int> get policyValue => $composableBuilder(
     column: $table.policyValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get contentLabel => $composableBuilder(
+    column: $table.contentLabel,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11123,6 +11258,11 @@ class $$UnsentPostEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get contentLabel => $composableBuilder(
+    column: $table.contentLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get communityId => $composableBuilder(
     column: $table.communityId,
     builder: (column) => ColumnOrderings(column),
@@ -11250,6 +11390,11 @@ class $$UnsentPostEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get contentLabel => $composableBuilder(
+    column: $table.contentLabel,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get communityId => $composableBuilder(
     column: $table.communityId,
     builder: (column) => column,
@@ -11374,6 +11519,7 @@ class $$UnsentPostEntriesTableTableManager
                 Value<String> pollJson = const Value.absent(),
                 Value<String> replyAudience = const Value.absent(),
                 Value<int> policyValue = const Value.absent(),
+                Value<int> contentLabel = const Value.absent(),
                 Value<String> communityId = const Value.absent(),
                 Value<String> beaconId = const Value.absent(),
                 Value<bool> isGif = const Value.absent(),
@@ -11401,6 +11547,7 @@ class $$UnsentPostEntriesTableTableManager
                 pollJson: pollJson,
                 replyAudience: replyAudience,
                 policyValue: policyValue,
+                contentLabel: contentLabel,
                 communityId: communityId,
                 beaconId: beaconId,
                 isGif: isGif,
@@ -11430,6 +11577,7 @@ class $$UnsentPostEntriesTableTableManager
                 Value<String> pollJson = const Value.absent(),
                 Value<String> replyAudience = const Value.absent(),
                 Value<int> policyValue = const Value.absent(),
+                Value<int> contentLabel = const Value.absent(),
                 Value<String> communityId = const Value.absent(),
                 Value<String> beaconId = const Value.absent(),
                 Value<bool> isGif = const Value.absent(),
@@ -11457,6 +11605,7 @@ class $$UnsentPostEntriesTableTableManager
                 pollJson: pollJson,
                 replyAudience: replyAudience,
                 policyValue: policyValue,
+                contentLabel: contentLabel,
                 communityId: communityId,
                 beaconId: beaconId,
                 isGif: isGif,

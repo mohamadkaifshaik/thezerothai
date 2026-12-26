@@ -1,3 +1,4 @@
+import 'content_label.dart';
 import 'reply_audience.dart';
 
 /// Name of the drafts flag as exposed through `GetMeResponse.enabled_features`
@@ -148,6 +149,7 @@ class ComposerDraft {
     this.replyAudience = ReplyAudience.everyone,
     this.paidPartnership = false,
     this.madeWithAi = false,
+    this.contentLabel = PostContentLabel.none,
     this.communityId = '',
   });
 
@@ -163,6 +165,7 @@ class ComposerDraft {
   final ReplyAudience replyAudience;
   final bool paidPartnership;
   final bool madeWithAi;
+  final PostContentLabel contentLabel;
 
   /// The community the post was going into, or empty for
   /// Everyone. The id only: the name is read from the caller's communities when
@@ -185,6 +188,7 @@ class ComposerDraft {
     ReplyAudience? replyAudience,
     bool? paidPartnership,
     bool? madeWithAi,
+    PostContentLabel? contentLabel,
     String? communityId,
     DateTime? updatedAt,
   }) => ComposerDraft(
@@ -196,6 +200,7 @@ class ComposerDraft {
     replyAudience: replyAudience ?? this.replyAudience,
     paidPartnership: paidPartnership ?? this.paidPartnership,
     madeWithAi: madeWithAi ?? this.madeWithAi,
+    contentLabel: contentLabel ?? this.contentLabel,
     communityId: communityId ?? this.communityId,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -212,6 +217,7 @@ class ComposerDraft {
       other.replyAudience == replyAudience &&
       other.paidPartnership == paidPartnership &&
       other.madeWithAi == madeWithAi &&
+      other.contentLabel == contentLabel &&
       other.communityId == communityId &&
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt;
@@ -226,6 +232,7 @@ class ComposerDraft {
     replyAudience,
     paidPartnership,
     madeWithAi,
+    contentLabel,
     communityId,
     createdAt,
     updatedAt,

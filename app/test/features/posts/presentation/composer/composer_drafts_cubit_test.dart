@@ -5,6 +5,7 @@ import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart'
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
+import 'package:dzeroth/features/posts/domain/content_label.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
@@ -76,6 +77,7 @@ void main() {
     bool polls = true,
     bool engagement = true,
     bool schedule = false,
+    bool labels = false,
     DraftsRepository? store,
     AttachmentsCubit? attachments,
   }) {
@@ -87,6 +89,7 @@ void main() {
       pollsFlag: polls,
       engagementOn: engagement,
       scheduleEnabled: schedule,
+      contentLabelsEnabled: labels,
       attachments: attachments,
       onUnexpectedError: (error, _) => reported.add(error),
       drafts: withDrafts ? (store ?? drafts) : null,
@@ -127,6 +130,25 @@ void main() {
       updatedAt: t,
     );
   }
+
+  test('a draft keeps its label, and a new label is an edit', () async {
+    final cubit = make(labels: true)..textChanged('hm');
+    cubit.contentLabelChanged(PostContentLabel.opinion);
+    final row = (await until(
+      (l) => l.length == 1 && l.single.contentLabel != PostContentLabel.none,
+    )).single;
+    expect(row.contentLabel, PostContentLabel.opinion);
+
+    expect(
+      make(labels: true, initial: row).state.contentLabel,
+      row.contentLabel,
+    );
+    final other = make(labels: true);
+    expect(other.loadDraft(row), DraftLoadResult.loaded);
+    expect(other.state.contentLabel, PostContentLabel.opinion);
+    // Not offered now: not loaded.
+    expect(make(initial: row).state.contentLabel, PostContentLabel.none);
+  });
 
   group('autosave', () {
     test('killed mid-typing: the text is in the store afterwards', () async {

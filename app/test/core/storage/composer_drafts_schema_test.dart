@@ -157,10 +157,10 @@ void main() {
     },
   );
 
-  test('a fresh database is at schema version 18', () async {
+  test('a fresh database is at schema version 19', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 18);
+    expect(db.schemaVersion, 19);
   });
 
   test('migrates a v10 database to v11: same rows and send-key values, key '
@@ -297,6 +297,11 @@ void main() {
         raw.execute(
           "INSERT INTO composer_draft_entries (draft_id, uid, draft_text, "
           "created_at, updated_at) VALUES ('a', 'u1', 'kept', $s, $s)",
+        );
+        // Every v17 database has it (since v15).
+        raw.execute(
+          'CREATE TABLE unsent_post_entries (uid TEXT NOT NULL, '
+          'post_id TEXT NOT NULL, PRIMARY KEY (uid, post_id))',
         );
         raw.execute('PRAGMA user_version = 17');
       },

@@ -326,6 +326,9 @@ class ComposerDraftEntries extends Table {
 
   /// The community the post was going into; '' = Everyone.
   TextColumn get communityId => text().withDefault(const Constant(''))();
+
+  /// The wire value of the post's `ContentLabel`; 0 = none.
+  IntColumn get contentLabel => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -398,6 +401,10 @@ class UnsentPostEntries extends Table {
 
   /// The wire value of the reply policy the send uses.
   IntColumn get policyValue => integer().withDefault(const Constant(0))();
+
+  /// The wire value of the post's `ContentLabel`; 0 = none. Part of what the
+  /// server compares under [sendKey].
+  IntColumn get contentLabel => integer().withDefault(const Constant(0))();
   TextColumn get communityId => text().withDefault(const Constant(''))();
   TextColumn get beaconId => text().withDefault(const Constant(''))();
   BoolColumn get isGif => boolean().withDefault(const Constant(false))();
@@ -549,7 +556,7 @@ class AppDatabase extends _$AppDatabase {
   final SessionEpoch sessionEpoch = SessionEpoch();
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -642,6 +649,14 @@ class AppDatabase extends _$AppDatabase {
           composerDraftEntries.planJson,
         );
       }
+      // v18 -> v19: a draft keeps its content label (as v18 above).
+      if (from >= 9 && from < 19) {
+        await _addColumnIfMissing(
+          m,
+          composerDraftEntries,
+          composerDraftEntries.contentLabel,
+        );
+      }
       // v10 -> v11 (I-1): the drafts key becomes {uid, draftId}. The
       // table is rebuilt with every column copied by name (the send key
       // columns included). A database older than v9 just got the table above
@@ -684,6 +699,14 @@ class AppDatabase extends _$AppDatabase {
           m,
           unsentPostEntries,
           unsentPostEntries.isVideo,
+        );
+      }
+      // v18 -> v19: and an unsent post its content label.
+      if (from >= 15 && from < 19) {
+        await _addColumnIfMissing(
+          m,
+          unsentPostEntries,
+          unsentPostEntries.contentLabel,
         );
       }
     },

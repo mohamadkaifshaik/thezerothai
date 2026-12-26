@@ -22,6 +22,7 @@ import '../../data/posts_repository.dart';
 import '../../data/unsent_posts_store.dart';
 import '../../domain/composer_attachment_rules.dart';
 import '../../domain/composer_draft.dart';
+import '../../domain/content_label.dart';
 import '../../domain/poll_rules.dart';
 import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_audience.dart';
@@ -114,6 +115,7 @@ class PostEditSeed {
     required this.text,
     this.poll,
     this.replyAudience = ReplyAudience.everyone,
+    this.contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
     this.communityId = '',
     this.beaconId = '',
     this.draftId,
@@ -132,6 +134,7 @@ class PostEditSeed {
   final String text;
   final DraftPoll? poll;
   final ReplyAudience replyAudience;
+  final ContentLabel contentLabel;
   final String communityId;
   final String beaconId;
 
@@ -148,6 +151,7 @@ class PostEditSeed {
     text: text,
     poll: poll,
     replyAudience: replyAudience,
+    contentLabel: PostContentLabel.fromWire(contentLabel),
     communityId: communityId,
     createdAt: now,
     updatedAt: now,
@@ -559,6 +563,7 @@ class PostSender {
       replyAudience: e.clearAudience
           ? ReplyAudience.everyone
           : job.replyAudience,
+      contentLabel: job.contentLabel,
       communityId: e.clearCommunity ? '' : job.communityId,
       beaconId: e.clearPlan ? '' : job.beaconId,
       draftId: job.draftId,
@@ -625,6 +630,7 @@ class PostSender {
       text: record.text,
       author: _viewer ?? record.author,
       policy: record.policy,
+      contentLabel: record.contentLabel,
       replyAudience: record.replyAudience,
       poll: record.poll,
       communityId: record.communityId,
@@ -1402,6 +1408,7 @@ class PostSender {
       poll: job.poll,
       replyAudience: job.replyAudience,
       policy: job.policy,
+      contentLabel: job.contentLabel,
       communityId: job.communityId,
       beaconId: job.beaconId,
       gif: job.gif,

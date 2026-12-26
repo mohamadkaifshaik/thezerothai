@@ -131,6 +131,7 @@ class ComposerCubit extends Cubit<ComposerState>
            initialDraft,
            pollsOffered: pollsFlag && engagementOn,
            audienceEnabled: replyAudienceEnabled,
+           labelsEnabled: contentLabelsEnabled,
            // A plan rides on a root post, never on a quote.
            plan: quoteOfPostId.isEmpty ? plan : null,
            plansOffered: planFlag && quoteOfPostId.isEmpty,
@@ -255,6 +256,7 @@ class ComposerCubit extends Cubit<ComposerState>
     ComposerDraft? d, {
     required bool pollsOffered,
     required bool audienceEnabled,
+    required bool labelsEnabled,
     bool plansOffered = false,
     DraftPlan? plan,
   }) => d == null
@@ -268,6 +270,7 @@ class ComposerCubit extends Cubit<ComposerState>
           replyAudience: audienceEnabled
               ? d.replyAudience
               : ReplyAudience.everyone,
+          contentLabel: labelsEnabled ? d.contentLabel : PostContentLabel.none,
         );
 
   @override

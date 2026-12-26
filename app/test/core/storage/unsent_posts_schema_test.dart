@@ -9,7 +9,9 @@ import 'package:dzeroth/features/posts/data/drafts_repository.dart'
 import 'package:dzeroth/features/posts/data/unsent_posts_store.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
+import 'package:dzeroth/features/posts/domain/content_label.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fixtures/legacy_profile_cache.dart';
@@ -39,6 +41,7 @@ UnsentPostRecord _post(
   createdAt: at ?? DateTime.now(),
   poll: const DraftPoll(choices: ['a', 'b'], durationMinutes: 60),
   replyAudience: ReplyAudience.following,
+  contentLabel: ContentLabel.CONTENT_LABEL_OPINION,
   communityId: '1234567890123456789',
   key: 'key-$id',
   keyStartedAt: DateTime.now().subtract(const Duration(hours: 2)),
@@ -71,13 +74,58 @@ void main() {
 
     expect(await db.readSetting('theme'), 'dark');
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 18);
+    expect(version.read<int>('user_version'), 19);
 
     final store = UnsentPostsStore(db, keepsPhotoBytes: true);
     await store.save(_post('u1', 'p1'), epoch: db.sessionEpoch.value);
     final back = await store.load('u1');
     expect(back.single.postId, 'p1');
     expect(back.single.photos, hasLength(1));
+    expect(back.single.contentLabel, ContentLabel.CONTENT_LABEL_OPINION);
+  });
+
+  test('migrates a v18 database to v19: unsent posts and drafts gain the '
+      'content label', () async {
+    final dir = await Directory.systemTemp.createTemp('unsent-v18-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/app.sqlite');
+    final current = AppDatabase.forTesting(NativeDatabase(file));
+    await UnsentPostsStore(
+      current,
+      keepsPhotoBytes: true,
+    ).save(_post('u1', 'old'), epoch: current.sessionEpoch.value);
+    await current.close();
+
+    final db = AppDatabase.forTesting(
+      NativeDatabase(
+        file,
+        setup: (raw) {
+          for (final t in ['unsent_post_entries', 'composer_draft_entries']) {
+            raw.execute('ALTER TABLE $t DROP COLUMN content_label');
+          }
+          raw.execute('PRAGMA user_version = 18');
+        },
+      ),
+    );
+    addTearDown(db.close);
+    final old = (await UnsentPostsStore(db).load('u1')).single;
+    expect(old.contentLabel, ContentLabel.CONTENT_LABEL_UNSPECIFIED);
+    final drafts = DraftsRepository(db);
+    final now = DateTime.now().toUtc();
+    await drafts.upsert(
+      ComposerDraft(
+        id: 'd1',
+        uid: 'u1',
+        text: 'hm',
+        contentLabel: PostContentLabel.rumor,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect(
+      (await drafts.read('u1', 'd1'))!.contentLabel,
+      PostContentLabel.rumor,
+    );
   });
 
   test('migrates a v16 database to v17: unsent posts keep their rows and '
@@ -113,7 +161,7 @@ void main() {
     );
     addTearDown(db.close);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 18);
+    expect(version.read<int>('user_version'), 19);
     expect(downgraded, isTrue);
 
     final store = UnsentPostsStore(db, keepsPhotoBytes: true);
@@ -160,7 +208,7 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase(file));
       addTearDown(db.close);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 18);
+      expect(version.read<int>('user_version'), 19);
       expect(await db.readSetting('theme'), 'dark');
       final kept = (await UnsentPostsStore(
         db,

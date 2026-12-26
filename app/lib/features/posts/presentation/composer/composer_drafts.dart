@@ -18,6 +18,7 @@ mixin _ComposerDrafts on _ComposerHost {
     plan: state.plan,
     clearPlan: state.plan == null,
     replyAudience: state.replyAudience,
+    contentLabel: state.contentLabel,
     communityId: _draftCommunity(state),
   );
 
@@ -116,6 +117,9 @@ mixin _ComposerDrafts on _ComposerHost {
         replyAudience: canChooseReplyAudience
             ? draft.replyAudience
             : ReplyAudience.everyone,
+        contentLabel: canChooseContentLabel
+            ? draft.contentLabel
+            : PostContentLabel.none,
         clearScheduledAt: loadsPoll || loadsPlan,
         clearError: true,
         audience: ComposeAudience.everyone,
@@ -201,6 +205,7 @@ mixin _ComposerDrafts on _ComposerHost {
         a.poll == b.poll &&
         a.plan == b.plan &&
         a.replyAudience == b.replyAudience &&
+        a.contentLabel == b.contentLabel &&
         a.audience == b.audience) {
       return;
     }
@@ -212,6 +217,7 @@ mixin _ComposerDrafts on _ComposerHost {
         plan: b.plan,
         clearPlan: b.plan == null,
         replyAudience: b.replyAudience,
+        contentLabel: b.contentLabel,
         communityId: _draftCommunity(b),
       ),
     );
