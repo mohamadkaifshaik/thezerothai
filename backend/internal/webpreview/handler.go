@@ -393,7 +393,7 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) renderNotFound(w http.ResponseWriter, r *http.Request) {
 	h.renderHTML(w, r, http.StatusNotFound, pageData{
 		Kind: "not_found",
-		Meta: buildNotFoundMeta(h.origin),
+		Meta: buildNotFoundMeta(h.origin, r.URL.Path),
 	})
 }
 

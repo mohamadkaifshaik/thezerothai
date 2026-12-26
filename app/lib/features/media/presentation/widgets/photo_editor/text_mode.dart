@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/inputs/emoji_panel.dart';
 import '../../../domain/edit_layer.dart';
@@ -225,7 +226,7 @@ class TextModeState extends State<TextMode> {
             wide: wide,
             child: EditorPill(
               label: _emoji ? 'Close emoji' : 'Add emoji',
-              icon: Icons.sentiment_satisfied_alt,
+              icon: DzIcons.smile,
               onPressed: _toggleEmoji,
             ),
           ),
@@ -238,7 +239,7 @@ class TextModeState extends State<TextMode> {
                 _looks(wide),
                 Expanded(child: size),
                 EditorRoundButton(
-                  icon: Icons.sentiment_satisfied_alt,
+                  icon: DzIcons.smile,
                   label: 'Emoji',
                   selected: _emoji,
                   onPressed: _toggleEmoji,

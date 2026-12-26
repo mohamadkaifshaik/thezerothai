@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
@@ -52,7 +53,7 @@ class ScheduledPostRow extends StatelessWidget {
         text: due == null
             ? 'A scheduled post'
             : 'A post due ${formatScheduledTime(due, use24Hour: use24Hour)}',
-        icon: Icons.error_outline,
+        icon: DzIcons.warning,
         when: scheduledFailureMessage(item.failure),
         failed: true,
         action: Semantics(
@@ -77,7 +78,7 @@ class ScheduledPostRow extends StatelessWidget {
     final thumb = item.media.isEmpty ? '' : item.media.first.thumbUrl;
     return UnsentRow(
       text: item.text.trim(),
-      icon: Icons.schedule_outlined,
+      icon: DzIcons.clock,
       when: due == null
           ? 'Scheduled$photos'
           : '${formatScheduledClock(due, use24Hour: use24Hour)}$photos',

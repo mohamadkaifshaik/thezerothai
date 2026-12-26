@@ -5,11 +5,17 @@ const kLocationConsentCopyVersion = 2;
 
 const kLocationSettingsTitle = 'Location';
 const kLocationExplainer =
-    "Dzeroth stores only the area you choose. It never reads your phone's "
+    "We only know the area you picked. DZEROTH never reads your device's "
     'location.';
 const kLocationChooseArea = 'Choose your area';
-const kLocationChangeArea = 'Change area';
+const kLocationAreaTitle = 'Your area';
+const kLocationAreaUse = 'Used for plans here and in Explore';
+const kLocationChangeArea = 'Change';
+const kLocationWhoTitle = 'Who can see it';
+const kLocationWhoValue = 'Only you';
+const kLocationAgreedTitle = 'What you agreed to';
 const kLocationClearArea = 'Clear my area';
+const kLocationClearNote = 'Nearby plans will be hidden';
 const kLocationCleared = 'Location cleared';
 const kLocationNotSet = 'Not set';
 const kLocationOffTitle = 'Location is not available';
@@ -17,6 +23,31 @@ const kLocationOffBody = 'There is no area stored for your account.';
 const kLocationOffStoredNote =
     'Location is switched off for now. Your stored area stays private to '
     'you, and you can clear it here.';
+
+/// The consent page: its title, its headline and the notice in short, as
+/// (title, body). The notice itself is below, word for word, one tap away.
+const kLocationConsentTitle = 'Your area';
+const kLocationConsentHeadline = 'See plans near you';
+const kLocationConsentFacts = <(String, String)>[
+  (
+    'We store the one area you pick',
+    "No coordinates, and never your device's location.",
+  ),
+  (
+    'Only you see it',
+    "Other people don't see your area, unless you add one to a plan you host.",
+  ),
+  (
+    'Clear it any time',
+    "It's removed at once. A backup can hold it for up to 14 days.",
+  ),
+];
+const kLocationReadNotice = 'Read the full notice';
+const kLocationNotNow = 'Not now';
+
+/// Over the notice of today, for a person who agreed to version [agreed].
+String locationOlderNotice(int agreed) =>
+    'You agreed to version $agreed. This is the notice today.';
 
 const kLocationRationaleTitle = 'Before you choose an area';
 const kLocationRationaleStored =

@@ -28,6 +28,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -144,7 +145,7 @@ void main() {
   }
 
   Finder menu() => find.byTooltip('More options');
-  Finder reportItem() => find.text('Report List');
+  Finder reportItem() => find.text('Report list');
   Finder send() => find.widgetWithText(AppPillButton, 'Send report');
 
   Future<void> openReportSheet(WidgetTester tester) async {
@@ -155,7 +156,7 @@ void main() {
   }
 
   Future<void> sendSpam(WidgetTester tester) async {
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.ensureVisible(send());
     await tester.pumpAndSettle();
@@ -180,14 +181,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Report this List'), findsOneWidget);
-    expect(find.text("It's spam"), findsOneWidget);
+    expect(findReportSheet('this list'), findsOneWidget);
+    expect(find.text('Spam'), findsOneWidget);
   }, textScales: kMatrixTextScalesLarge);
 
   testWidgets('owner: no report entry', (tester) async {
     when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
     await open(tester);
-    expect(find.text('Edit List'), findsOneWidget);
+    expect(find.text('Edit list'), findsOneWidget);
     expect(menu(), findsNothing);
   });
 
@@ -257,7 +258,7 @@ void main() {
       );
     });
 
-    testWidgets('own List (VALIDATION target_id)', (tester) async {
+    testWidgets('own list (VALIDATION target_id)', (tester) async {
       await failWith(
         tester,
         const ValidationException('own list', field: 'target_id'),

@@ -25,7 +25,7 @@ class ListSuggestedMembersCard extends StatefulWidget {
     super.key,
     required this.listId,
     required this.onAdded,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
+    this.margin = const EdgeInsets.only(bottom: AppSize.sideGap),
   });
 
   final String listId;
@@ -80,7 +80,10 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
             : items;
         return ContextPaneCard(
           title: 'Suggested members',
+          rows: 0,
           margin: widget.margin,
+          actionLabel: collapsed ? 'Show more' : null,
+          onAction: collapsed ? () => setState(() => _expanded = true) : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -91,19 +94,11 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
                   key: ValueKey('suggested-${person.user.userId}'),
                   item: person,
                   showDivider: false,
+                  beside: true,
                   trailing: AddSuggestionButton(
                     handle: person.user.handle,
                     busy: state.busyIds.contains(person.user.userId),
                     onPressed: () => _add(person.user.userId),
-                  ),
-                ),
-              if (collapsed)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppPillButton(
-                    label: 'Show more',
-                    variant: AppButtonVariant.text,
-                    onPressed: () => setState(() => _expanded = true),
                   ),
                 ),
             ],
@@ -133,7 +128,7 @@ class AddSuggestionButton extends StatelessWidget {
       container: true,
       button: true,
       enabled: !busy,
-      label: 'Add @$handle to this List',
+      label: 'Add @$handle to this list',
       excludeSemantics: true,
       onTap: busy ? null : onPressed,
       child: AppPillButton(

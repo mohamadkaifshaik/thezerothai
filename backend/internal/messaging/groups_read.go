@@ -349,7 +349,7 @@ func (s *service) groupProtoMarked(ctx context.Context, uid, gid string, g Group
 		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.unreadAfter(uid, mark),
 		CreatedAt: timestamppb.New(g.CreatedAt), UpdatedAt: timestamppb.New(g.UpdatedAt),
 		Description: g.Description, InfoAdminsOnly: g.InfoAdminsOnly, CallerMuted: g.mutedFor(uid, s.d.Now(), s.organizes(uid)),
-		BeaconId: g.BeaconID,
+		BeaconId: g.BeaconID, AvatarUrl: g.AvatarURL, AvatarThumbUrl: g.AvatarThumbURL,
 	}
 	if s.organizes(uid) {
 		out.Settings = groupSettings(g, uid, s.d.Now())
@@ -464,6 +464,8 @@ func groupEventOf(kind string) messagingv1.GroupEventKind {
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_ENCRYPTION_RESET
 	case groupEvPlan:
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_PLAN_CHANGED
+	case groupEvPhoto:
+		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_PHOTO_CHANGED
 	}
 	return messagingv1.GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
 }

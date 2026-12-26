@@ -1,119 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// A small outlined chip (dz.css `.chip`): 1.5 dp `selectedIndicator` outline,
-/// 12 sp w700 label, an optional 6 dp dot. The visual is at least 26 dp tall
-/// and grows with the text scale, never a fixed box.
-///
-/// A chip that only labels (a post meta tag) has no hit area; give it
-/// [onPressed] and it becomes a button with a 48 dp target around the visual.
-/// Set [onDark] on a navy or photo surface (teal electric in both themes).
-class AppChip extends StatelessWidget {
-  const AppChip({
-    super.key,
-    required this.label,
-    this.showDot = false,
-    this.onDark = false,
-    this.danger = false,
-    this.onPressed,
-    this.semanticsLabel,
-  });
-
-  final String label;
-
-  /// A leading 6 dp status dot.
-  final bool showDot;
-
-  /// Use the teal-electric colours (a navy surface in a light theme).
-  final bool onDark;
-
-  /// The error colour (danger text on dark, the theme's error on light).
-  final bool danger;
-  final VoidCallback? onPressed;
-
-  /// Spoken label when it differs from [label].
-  final String? semanticsLabel;
-
-  /// Minimum visual height (dp).
-  static const double minHeight = 26;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = danger
-        ? (onDark ? AppPalette.dangerOnDark : theme.colorScheme.error)
-        : onDark
-        ? AppPalette.tealElectric
-        : context.appColors.selectedIndicator;
-    final visual = Container(
-      constraints: const BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: color, width: AppSize.componentBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showDot) ...[
-            DecoratedBox(
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: const SizedBox.square(dimension: 6),
-            ),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: AppTypeTokens.weightUi,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    final pressed = onPressed;
-    if (pressed == null) {
-      return Semantics(
-        container: true,
-        label: semanticsLabel ?? label,
-        child: ExcludeSemantics(child: visual),
-      );
-    }
-    return Semantics(
-      container: true,
-      button: true,
-      onTap: pressed,
-      label: semanticsLabel ?? label,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: pressed,
-          customBorder: const StadiumBorder(),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTapTarget,
-              minWidth: AppSpacing.minTapTarget,
-            ),
-            child: Center(widthFactor: 1, child: visual),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The one filter pill of the app (Plans, Rankings, Messages, Search,
-/// Settings), sized only by [AppPillTokens]: a 36 dp stadium (it grows with
-/// the text scale) inside a 48 dp hit area, 16 dp side padding, an Inter
-/// 15/600 label ([AppTextStyles.dzChip]) in both states so the pill never
-/// changes width, and a 1.5 dp outline (#9AA3B2 on light, 3:1). The selected
-/// pill is text-only: navy fill and white label (pearl and navy on dark),
-/// announced as a selected button.
+/// The one filter pill of the app, sized by [AppPillTokens]: 36 dp (it grows
+/// with the text scale) inside a 48 dp hit area, a 14/600 label in both states
+/// so the pill never changes width. Chosen it is navy with a white label
+/// (pearl and navy on dark), announced as a selected button; else a card with a
+/// light outline.
 class AppFilterPill extends StatelessWidget {
   const AppFilterPill({
     super.key,
@@ -130,7 +26,7 @@ class AppFilterPill extends StatelessWidget {
   final bool selected;
 
   /// Before the label (the place of the Plans list); null: text only.
-  final IconData? icon;
+  final DzIconData? icon;
 
   /// The pill opens a choice: a chevron after the label says so.
   final bool opens;
@@ -150,9 +46,7 @@ class AppFilterPill extends StatelessWidget {
 
   /// The unselected fill for [theme].
   static Color unselectedFill(ThemeData theme) =>
-      theme.brightness == Brightness.dark
-      ? theme.colorScheme.surfaceContainer
-      : AppPalette.white;
+      theme.colorScheme.surfaceContainer;
 
   @override
   Widget build(BuildContext context) {
@@ -163,26 +57,22 @@ class AppFilterPill extends StatelessWidget {
     final labelColor = selected
         ? colors.strongPillLabel
         : theme.colorScheme.onSurface;
-    final border = selected
-        ? colors.strongPillFill
-        : theme.brightness == Brightness.light
-        ? AppPalette.mutedOnDark
-        : colors.uiBorder;
+    final border = selected ? colors.strongPillFill : colors.controlBorder;
     final visual = Container(
       constraints: const BoxConstraints(minHeight: AppPillTokens.height),
       padding: const EdgeInsets.symmetric(horizontal: AppPillTokens.paddingH),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: border, width: AppPillTokens.border),
+        border: Border.all(color: border),
       ),
       // The row takes the 36 dp minimum height and centres the label in it.
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon case final icon?) ...[
-            Icon(icon, size: AppIconSize.sm, color: labelColor),
-            const SizedBox(width: 6),
+            DzIcon(icon, size: AppIconSize.sm, color: labelColor),
+            const SizedBox(width: 7),
           ],
           Flexible(
             child: Text(
@@ -194,9 +84,9 @@ class AppFilterPill extends StatelessWidget {
             ),
           ),
           if (opens) ...[
-            const SizedBox(width: 4),
-            Icon(
-              Icons.keyboard_arrow_down,
+            const SizedBox(width: 7),
+            DzIcon(
+              DzIcons.chevronDown,
               size: AppIconSize.sm,
               color: labelColor,
             ),

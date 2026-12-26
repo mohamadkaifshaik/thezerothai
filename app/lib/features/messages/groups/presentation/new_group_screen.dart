@@ -1,11 +1,21 @@
+import 'dart:typed_data';
+
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'group_photo_upload.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../../shared/widgets/primitives/display/app_seats.dart';
@@ -37,6 +47,7 @@ class NewGroupScreen extends StatefulWidget {
     required this.onCancel,
     this.own,
     this.pickPlan,
+    this.photo,
   });
 
   final GroupChats chats;
@@ -47,6 +58,9 @@ class NewGroupScreen extends StatefulWidget {
 
   /// Null: no plan can be chosen (plans are off).
   final PickPlan? pickPlan;
+
+  /// The photo of the new group; null while uploads are off.
+  final GroupPhotoUpload? photo;
   final void Function(pb.Group group) onCreated;
   final VoidCallback onCancel;
 
@@ -59,6 +73,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   final Map<String, graph.UserListItem> _picked = {};
   beacons.BeaconView? _plan;
   bool _creating = false;
+
+  /// Of the first build: a page that builds again keeps the pick.
+  late final GroupPhotoUpload? _photo = widget.photo;
   String? _error;
 
   @override
@@ -78,6 +95,28 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     if (plan != null && mounted) setState(() => _plan = plan);
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      if (await _photo!.pick() && mounted) setState(() => _error = null);
+    } on Object {
+      if (mounted) setState(() => _error = kGroupPhotoUnusable);
+    }
+  }
+
+  /// [group] with the picked photo. The group is there whatever comes of it.
+  Future<pb.Group> _withPhoto(pb.Group group) async {
+    if (_photo?.preview == null) return group;
+    try {
+      final id = await _photo!.upload();
+      return id == null
+          ? group
+          : await widget.chats.updateSettings(group, avatarMediaId: id);
+    } on Object {
+      if (mounted) showAppSnack(context, kGroupPhotoNotAdded);
+      return group;
+    }
+  }
+
   Future<void> _create() async {
     setState(() {
       _creating = true;
@@ -89,7 +128,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         memberIds: _picked.keys.toList(),
         beaconId: _plan?.beacon.beaconId ?? '',
       );
-      if (mounted) widget.onCreated(group);
+      final made = await _withPhoto(group);
+      if (mounted) widget.onCreated(made);
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -109,6 +149,31 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         busy: _creating,
         onBack: widget.onCancel,
         actions: [
+          if (widget.pickPlan != null)
+            AppMoreButton<bool>(
+              tooltip: 'More options',
+              enabled: !_creating,
+              onSelected: (choose) => choose
+                  ? unawaited(_choosePlan())
+                  : setState(() => _plan = null),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: true,
+                  child: AppMenuItemRow(
+                    icon: DzIcons.calendar,
+                    label: _plan == null ? kGroupChoosePlan : kGroupChangePlan,
+                  ),
+                ),
+                if (_plan != null)
+                  const PopupMenuItem(
+                    value: false,
+                    child: AppMenuItemRow(
+                      icon: DzIcons.close,
+                      label: kGroupPlanOff,
+                    ),
+                  ),
+              ],
+            ),
           AppPillButton(
             label: 'Create',
             busy: _creating,
@@ -130,33 +195,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
               child: _group(context, limit),
             ),
             if (_plan case final plan?)
-              Row(
-                children: [
-                  Expanded(
-                    child: PlanLine(view: plan, onTap: _choosePlan),
-                  ),
-                  AppIconButton(
-                    icon: Icons.close,
-                    tooltip: 'Take the plan off',
-                    onPressed: () => setState(() => _plan = null),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-              )
-            else if (widget.pickPlan != null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: AppPillButton(
-                    label: kGroupChoosePlan,
-                    icon: Icons.event_outlined,
-                    variant: AppButtonVariant.text,
-                    compact: true,
-                    onPressed: _choosePlan,
-                  ),
-                ),
-              ),
+              PlanLine(view: plan, onTap: _choosePlan),
           ],
         ),
       ),
@@ -177,47 +216,69 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.smd),
         Row(
           children: [
-            GroupPicture(
-              group: pb.Group(
-                name: _name.text.trim(),
-                faces: [for (final p in people) p.user],
+            if (_photo == null)
+              GroupPicture(
+                group: pb.Group(
+                  name: _name.text.trim(),
+                  faces: [for (final p in people) p.user],
+                ),
+                ownUserId: '',
+                size: 60,
+              )
+            else
+              _PhotoButton(
+                preview: _photo.preview,
+                onPick: _pickPhoto,
+                onRemove: () => setState(_photo.discard),
               ),
-              ownUserId: '',
-              size: 60,
-            ),
-            const SizedBox(width: AppSpacing.md),
+            const SizedBox(width: 14),
             Expanded(
-              child: TextField(
-                controller: _name,
-                autofocus: true,
-                maxLength: kMaxGroupNameLength,
-                textCapitalization: TextCapitalization.sentences,
-                style: theme.textTheme.titleLarge,
-                decoration: InputDecoration(
-                  labelText: kGroupNameLabel,
-                  border: const UnderlineInputBorder(),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: colors.outline),
-                  ),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(
-                      color: context.appColors.accentText,
-                      width: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(child: Text(kGroupNameLabel, style: muted)),
+                  Semantics(
+                    label: kGroupNameLabel,
+                    child: TextField(
+                      controller: _name,
+                      autofocus: true,
+                      maxLength: kMaxGroupNameLength,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: const UnderlineInputBorder(),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: colors.outline,
+                            width: 2,
+                          ),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: context.appColors.accentText,
+                            width: 2,
+                          ),
+                        ),
+                        filled: false,
+                        counterText: '',
+                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                      ),
+                      onChanged: (_) => setState(() {}),
                     ),
                   ),
-                  filled: false,
-                  counterText: '',
-                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                ),
-                onChanged: (_) => setState(() {}),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.smd),
         // The words under them say how many.
         ExcludeSemantics(
           child: AppSeats(
@@ -234,35 +295,21 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.smd),
         Semantics(
           liveRegion: true,
-          child: Text('$taken of up to $limit people', style: muted),
+          child: Text('${groupPeople(taken)} so far', style: muted),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              chats.createsEncrypted
-                  ? Icons.lock_outline
-                  : Icons.lock_open_outlined,
-              size: AppIconSize.sm,
-              color: theme.colorScheme.onSurfaceVariant,
+        if (!chats.createsEncrypted)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              chats.createBlocked
+                  ? kGroupCreateNeedsEncryption
+                  : kGroupPlainNote,
+              style: muted,
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                chats.createsEncrypted
-                    ? kGroupCreateEncrypted
-                    : chats.createBlocked
-                    ? kGroupCreateNeedsEncryption
-                    : kGroupPlainNote,
-                style: muted,
-              ),
-            ),
-          ],
-        ),
+          ),
         if (_error case final error?)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -276,6 +323,80 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
           ),
         const SizedBox(height: AppSpacing.xs),
       ],
+    );
+  }
+}
+
+/// Where the group's photo goes: a dashed ring with a camera, or the picked
+/// photo, which can be changed and taken off again.
+class _PhotoButton extends StatelessWidget {
+  const _PhotoButton({
+    required this.preview,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final Uint8List? preview;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  static const double _size = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = this.preview;
+    if (preview != null) {
+      return PopupMenuButton<VoidCallback>(
+        tooltip: kGroupChangePhoto,
+        padding: EdgeInsets.zero,
+        onSelected: (run) => run(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: onPick,
+            child: const AppMenuItemRow(
+              icon: DzIcons.camera,
+              label: kGroupChangePhoto,
+            ),
+          ),
+          PopupMenuItem(
+            value: onRemove,
+            child: const AppMenuItemRow(
+              icon: DzIcons.trash,
+              label: kGroupRemovePhoto,
+            ),
+          ),
+        ],
+        child: AppAvatar(url: '', bytes: preview, radius: _size / 2),
+      );
+    }
+    return Tooltip(
+      message: kGroupAddPhoto,
+      child: Semantics(
+        button: true,
+        label: kGroupAddPhoto,
+        excludeSemantics: true,
+        onTap: onPick,
+        child: InkResponse(
+          onTap: onPick,
+          radius: _size / 2,
+          child: CustomPaint(
+            painter: DashedRingPainter(
+              color: Theme.of(context).colorScheme.outline,
+              stroke: 2,
+            ),
+            child: SizedBox.square(
+              dimension: _size,
+              child: Center(
+                child: DzIcon(
+                  DzIcons.camera,
+                  size: 24,
+                  color: context.appColors.accentText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

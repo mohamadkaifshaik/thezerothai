@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../domain/e2ee/conversation/thread_view.dart' show quoteOfEntry;
@@ -218,7 +219,7 @@ class _MessageComposerState extends State<MessageComposer> {
             onSubmit: (edit?.canSave ?? state.canSend) ? _submit : null,
             busy: edit?.saving ?? false,
             sendTooltip: edit == null ? null : kSaveEditLabel,
-            sendIcon: edit == null ? null : Icons.check,
+            sendIcon: edit == null ? null : DzIcons.check,
             hintText: encrypted ? 'Encrypted message' : 'Message',
             header: [
               if (_photo.preparing) PreparingVideoLine(onCancel: _photo.cancel),

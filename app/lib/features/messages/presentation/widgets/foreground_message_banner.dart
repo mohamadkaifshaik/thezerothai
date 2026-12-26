@@ -1,3 +1,6 @@
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 
@@ -39,7 +42,7 @@ class ForegroundMessageAlert {
   final String? route;
 
   /// Optional leading icon (defaults to chat bubble for DMs).
-  final IconData? icon;
+  final DzIconData? icon;
 }
 
 /// Tappable top banner for foreground direct-message and social pushes.
@@ -169,9 +172,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                       child: Row(
                         children: [
                           AppIconDisc(
-                            icon:
-                                current.icon ??
-                                Icons.chat_bubble_outline_rounded,
+                            icon: current.icon ?? DzIcons.mail,
                             size: 36,
                             iconSize: 18,
                           ),
@@ -206,7 +207,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                             button: true,
                             child: IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.close_rounded, size: 18),
+                              icon: const DzIcon(DzIcons.close, size: 18),
                               onPressed: widget.onDismiss,
                             ),
                           ),

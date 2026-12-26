@@ -30,7 +30,10 @@ void main() {
 
     final repo = PostHistoryRepository(db);
     await repo.recordOpen(uid: 'u1', postId: 'p1');
-    expect(await repo.recentPostIds('u1'), ['p1']);
+    expect(
+      [for (final row in await repo.recentOpens('u1')) row.postId],
+      ['p1'],
+    );
   });
 
   group('PostHistoryRepository', () {
@@ -53,7 +56,10 @@ void main() {
       await repo.recordOpen(uid: 'u1', postId: 'a');
       await repo.recordOpen(uid: 'u1', postId: 'b');
       await repo.recordOpen(uid: 'u1', postId: 'a');
-      expect(await repo.recentPostIds('u1'), ['a', 'b']);
+      expect(
+        [for (final row in await repo.recentOpens('u1')) row.postId],
+        ['a', 'b'],
+      );
     });
 
     test(
@@ -62,7 +68,9 @@ void main() {
         for (var i = 0; i <= kBookmarkHistoryCap; i++) {
           await repo.recordOpen(uid: 'u1', postId: 'p$i');
         }
-        final ids = await repo.recentPostIds('u1');
+        final ids = [
+          for (final row in await repo.recentOpens('u1')) row.postId,
+        ];
         expect(ids.length, kBookmarkHistoryCap);
         expect(ids.first, 'p$kBookmarkHistoryCap');
         expect(ids, isNot(contains('p0')));
@@ -72,15 +80,23 @@ void main() {
     test('each uid sees only its own rows', () async {
       await repo.recordOpen(uid: 'u1', postId: 'a');
       await repo.recordOpen(uid: 'u2', postId: 'b');
-      expect(await repo.recentPostIds('u1'), ['a']);
-      expect(await repo.recentPostIds('u2'), ['b']);
+      expect(
+        [for (final row in await repo.recentOpens('u1')) row.postId],
+        ['a'],
+      );
+      expect(
+        [for (final row in await repo.recentOpens('u2')) row.postId],
+        ['b'],
+      );
     });
 
     test('an open from an ended session writes nothing', () async {
       final stale = db.sessionEpoch.value;
       db.sessionEpoch.end();
       await repo.recordOpen(uid: 'u1', postId: 'a', epoch: stale);
-      expect(await repo.recentPostIds('u1'), isEmpty);
+      expect([
+        for (final row in await repo.recentOpens('u1')) row.postId,
+      ], isEmpty);
     });
 
     test(
@@ -91,21 +107,33 @@ void main() {
         await repo.recordOpen(uid: 'u2', postId: 'c');
 
         await repo.remove(uid: 'u1', postId: 'a');
-        expect(await repo.recentPostIds('u1'), ['b']);
+        expect(
+          [for (final row in await repo.recentOpens('u1')) row.postId],
+          ['b'],
+        );
 
         await repo.clear('u1');
-        expect(await repo.recentPostIds('u1'), isEmpty);
-        expect(await repo.recentPostIds('u2'), ['c']);
+        expect([
+          for (final row in await repo.recentOpens('u1')) row.postId,
+        ], isEmpty);
+        expect(
+          [for (final row in await repo.recentOpens('u2')) row.postId],
+          ['c'],
+        );
 
         await repo.clearSession();
-        expect(await repo.recentPostIds('u2'), isEmpty);
+        expect([
+          for (final row in await repo.recentOpens('u2')) row.postId,
+        ], isEmpty);
       },
     );
 
     test('AppDatabase.clearAll wipes the history', () async {
       await repo.recordOpen(uid: 'u1', postId: 'a');
       await db.clearAll();
-      expect(await repo.recentPostIds('u1'), isEmpty);
+      expect([
+        for (final row in await repo.recentOpens('u1')) row.postId,
+      ], isEmpty);
     });
   });
 
@@ -120,8 +148,13 @@ void main() {
     await repo.recordOpen(uid: 'u1', postId: 'a');
     await repo.recordOpen(uid: 'u1', postId: 'b');
     await repo.recordOpen(uid: 'u1', postId: 'a');
-    expect(await repo.recentPostIds('u1'), ['a', 'b']);
+    expect(
+      [for (final row in await repo.recentOpens('u1')) row.postId],
+      ['a', 'b'],
+    );
     await repo.clear('u1');
-    expect(await repo.recentPostIds('u1'), isEmpty);
+    expect([
+      for (final row in await repo.recentOpens('u1')) row.postId,
+    ], isEmpty);
   });
 }

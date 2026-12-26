@@ -68,10 +68,11 @@ class DataUsageCubit extends Cubit<DataUsageState> {
       emit(
         state.copyWith(
           dataSaver: saver == 'true',
-          images: HighQualityImages.fromId(images),
-          uploads: HighQualityUploads.fromId(uploads),
-          autoplay: AutoplayMedia.fromId(autoplay),
+          images: DataUse.fromId(images),
+          uploads: DataUse.fromId(uploads),
+          autoplay: DataUse.fromId(autoplay),
           metered: _network.metered,
+          networkKnown: _network.canDistinguish,
           loaded: true,
         ),
       );
@@ -86,17 +87,17 @@ class DataUsageCubit extends Cubit<DataUsageState> {
     return _save(dataSaverKey, on.toString());
   }
 
-  Future<void> setImages(HighQualityImages value) {
+  Future<void> setImages(DataUse value) {
     emit(state.copyWith(images: value));
     return _save(imagesKey, value.id);
   }
 
-  Future<void> setUploads(HighQualityUploads value) {
+  Future<void> setUploads(DataUse value) {
     emit(state.copyWith(uploads: value));
     return _save(uploadsKey, value.id);
   }
 
-  Future<void> setAutoplay(AutoplayMedia value) {
+  Future<void> setAutoplay(DataUse value) {
     emit(state.copyWith(autoplay: value));
     return _save(autoplayKey, value.id);
   }

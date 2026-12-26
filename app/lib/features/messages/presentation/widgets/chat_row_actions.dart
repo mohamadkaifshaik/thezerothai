@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -34,16 +37,16 @@ const kChatMuteChoices = <(ChatMute, String)>[
 
 /// What the menu of a chat's row offers.
 enum ChatAction {
-  pin(Icons.push_pin_outlined, kChatPinLabel),
-  unpin(Icons.push_pin, kChatUnpinLabel),
-  mute(Icons.notifications_off_outlined, kChatMuteLabel),
-  unmute(Icons.notifications_none_outlined, kChatUnmuteLabel),
-  archive(Icons.archive_outlined, kChatArchiveLabel),
-  unarchive(Icons.unarchive_outlined, kChatUnarchiveLabel);
+  pin(DzIcons.pin, kChatPinLabel),
+  unpin(DzIcons.pin, kChatUnpinLabel),
+  mute(DzIcons.bellOff, kChatMuteLabel),
+  unmute(DzIcons.bell, kChatUnmuteLabel),
+  archive(DzIcons.archive, kChatArchiveLabel),
+  unarchive(DzIcons.archive, kChatUnarchiveLabel);
 
   const ChatAction(this.icon, this.label);
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
 
   /// Its entry in the menu.
@@ -277,7 +280,7 @@ class _OrganizedChatRowState extends State<OrganizedChatRow> {
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpacing.sm,
               children: [
-                Icon(action.icon, color: colors.onPrimaryContainer),
+                DzIcon(action.icon, color: colors.onPrimaryContainer),
                 Text(
                   action.label,
                   style: TextStyle(color: colors.onPrimaryContainer),
@@ -312,8 +315,8 @@ class _OrganizedChatRowState extends State<OrganizedChatRow> {
                     onTap: () => unawaited(
                       _menu(MessageMenuAnchor(_rectOf(context), touch: false)),
                     ),
-                    child: Icon(
-                      Icons.more_horiz,
+                    child: DzIcon(
+                      DzIcons.more,
                       size: AppIconSize.md,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),

@@ -32,7 +32,8 @@ const (
 )
 
 // Caps (document-size budget: following 5,000 + blocked 2,000 + muted 2,000 + requested
-// 500 + blockedBy 10,000 ~= 566 KB, safely under Firestore's 1 MiB doc limit).
+// 500 + blockedBy 10,000 ~= 566 KB, plus the 4,000 dates of blockedSince and mutedSince ~= 148 KB, safely under
+// Firestore's 1 MiB doc limit).
 const (
 	maxFollowing = 5_000
 	maxBlocked   = 2_000
@@ -43,13 +44,17 @@ const (
 // doc is the graph/{uid} shape. Arrays are exempt from indexing.
 // blockedByOverflow stays indexed (a tiny bool; it lets moderation query overflowed accounts).
 type doc struct {
-	Following         []string  `firestore:"following"`
-	Blocked           []string  `firestore:"blocked"`
-	Muted             []string  `firestore:"muted"`
-	Requested         []string  `firestore:"requested"`
-	BlockedBy         []string  `firestore:"blockedBy"`
-	BlockedByOverflow bool      `firestore:"blockedByOverflow"`
-	UpdatedAt         time.Time `firestore:"updatedAt"`
+	Following []string `firestore:"following"`
+	Blocked   []string `firestore:"blocked"`
+	Muted     []string `firestore:"muted"`
+	// BlockedSince and MutedSince say when an entry of blocked and of muted was made, by uid. They change in the write
+	// that changes the array; an entry from before they existed has no date.
+	BlockedSince      map[string]time.Time `firestore:"blockedSince,omitempty"`
+	MutedSince        map[string]time.Time `firestore:"mutedSince,omitempty"`
+	Requested         []string             `firestore:"requested"`
+	BlockedBy         []string             `firestore:"blockedBy"`
+	BlockedByOverflow bool                 `firestore:"blockedByOverflow"`
+	UpdatedAt         time.Time            `firestore:"updatedAt"`
 }
 
 func toSet(vals []string) map[string]bool {

@@ -76,6 +76,19 @@ class ConsoleListFooter extends StatelessWidget {
   }
 }
 
+/// The heading of a part of the console.
+class ConsoleTitle extends StatelessWidget {
+  const ConsoleTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+}
+
 /// A titled block of the case detail.
 class ConsoleSection extends StatelessWidget {
   const ConsoleSection({
@@ -88,21 +101,15 @@ class ConsoleSection extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(title, style: theme.textTheme.titleSmall),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ...children,
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConsoleTitle(title),
+        const SizedBox(height: AppSpacing.sm),
+        ...children,
+      ],
+    ),
+  );
 }

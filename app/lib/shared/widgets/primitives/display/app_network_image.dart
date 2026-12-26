@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../media/media_cache_key.dart';
 
 /// A picture from the network: the shared disk cache, the signed link's stable
@@ -71,10 +73,7 @@ class AppImageError extends StatelessWidget {
     return ColoredBox(
       color: colors.surfaceContainerHigh,
       child: Center(
-        child: Icon(
-          Icons.broken_image_outlined,
-          color: colors.onSurfaceVariant,
-        ),
+        child: DzIcon(DzIcons.image, color: colors.onSurfaceVariant),
       ),
     );
   }

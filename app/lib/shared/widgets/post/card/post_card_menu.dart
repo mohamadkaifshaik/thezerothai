@@ -5,6 +5,7 @@ enum _MenuAction {
   block,
   mute,
   report,
+  log,
   pin,
   communityPin,
   hide,
@@ -40,6 +41,7 @@ class _MenuTarget {
     required this.isOwn,
     required this.reportLabel,
     required this.subject,
+    required this.labelled,
   });
 
   final String userId;
@@ -50,6 +52,9 @@ class _MenuTarget {
   final bool isOwn;
   final String reportLabel;
   final String subject;
+
+  /// The author gave it a label, so it has a log.
+  final bool labelled;
 }
 
 /// What the card's long press needs from the [_PostMenu] inside it: its
@@ -259,6 +264,10 @@ class _PostMenuState extends State<_PostMenu> {
         widget.reportsEnabled &&
         target.userId.isNotEmpty &&
         target.postId.isNotEmpty;
+    final showLog =
+        target.labelled &&
+        target.postId.isNotEmpty &&
+        isFeatureEnabled(context, kFeatureContentChallenges);
     final pin = widget.pinControl;
     // Unpin is a clear, so it is on offer on the pinned post whatever the
     // flag; Pin is a set and follows [PostPinControl.canPin].
@@ -275,6 +284,7 @@ class _PostMenuState extends State<_PostMenu> {
         canDelete ||
         canGraph ||
         canReport ||
+        showLog ||
         showPin ||
         showHide ||
         showCommunityPin ||
@@ -309,7 +319,7 @@ class _PostMenuState extends State<_PostMenu> {
           _item(
             context,
             _MenuAction.delete,
-            Icons.delete_outline,
+            DzIcons.trash,
             'Delete',
             destructive: true,
           ),
@@ -317,7 +327,7 @@ class _PostMenuState extends State<_PostMenu> {
           _item(
             context,
             _MenuAction.pin,
-            Icons.push_pin_outlined,
+            DzIcons.pin,
             pin.isPinned(widget.post.postId)
                 ? 'Unpin from profile'
                 : 'Pin to your profile',
@@ -326,7 +336,7 @@ class _PostMenuState extends State<_PostMenu> {
           _item(
             context,
             _MenuAction.communityPin,
-            Icons.push_pin_outlined,
+            DzIcons.pin,
             mod.isPinned(widget.post.postId)
                 ? 'Unpin from community'
                 : 'Pin to community',
@@ -335,7 +345,7 @@ class _PostMenuState extends State<_PostMenu> {
           _item(
             context,
             _MenuAction.hide,
-            Icons.visibility_off_outlined,
+            DzIcons.eyeOff,
             'Remove from community',
             destructive: true,
           ),
@@ -343,16 +353,13 @@ class _PostMenuState extends State<_PostMenu> {
           _item(
             context,
             _MenuAction.addContext,
-            Icons.add_comment_outlined,
+            DzIcons.reply,
             'Add Missing Context',
           ),
+        if (showLog)
+          _item(context, _MenuAction.log, DzIcons.clock, kPostLogTitle),
         if (canReport)
-          _item(
-            context,
-            _MenuAction.report,
-            Icons.flag_outlined,
-            target.reportLabel,
-          ),
+          _item(context, _MenuAction.report, DzIcons.flag, target.reportLabel),
         // Built when the menu opens (the overlay builds lazily), so the
         // relationship cubit is still only created on first open.
         if (canGraph)
@@ -366,9 +373,7 @@ class _PostMenuState extends State<_PostMenu> {
                   _item(
                     context,
                     _MenuAction.block,
-                    relationship.blocking
-                        ? Icons.lock_open_outlined
-                        : Icons.block,
+                    relationship.blocking ? DzIcons.unlock : DzIcons.ban,
                     relationship.blocking
                         ? 'Unblock @$handle'
                         : 'Block @$handle',
@@ -376,9 +381,7 @@ class _PostMenuState extends State<_PostMenu> {
                   _item(
                     context,
                     _MenuAction.mute,
-                    relationship.muting
-                        ? Icons.volume_up_outlined
-                        : Icons.volume_off_outlined,
+                    relationship.muting ? DzIcons.sound : DzIcons.mute,
                     relationship.muting ? 'Unmute @$handle' : 'Mute @$handle',
                   ),
                 ],
@@ -390,8 +393,8 @@ class _PostMenuState extends State<_PostMenu> {
         if (widget.longPressOnly) return const SizedBox.shrink();
         final button = IconButton(
           tooltip: 'More options',
-          icon: Icon(
-            Icons.more_horiz,
+          icon: DzIcon(
+            DzIcons.more,
             size: widget.compact ? 18 : AppIconSize.lg,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -439,7 +442,7 @@ class _PostMenuState extends State<_PostMenu> {
                 ),
                 child: const Padding(
                   padding: EdgeInsetsDirectional.only(end: 12),
-                  child: FollowButton(large: true, postDetail: true),
+                  child: FollowButton(),
                 ),
               ),
             );
@@ -453,7 +456,7 @@ class _PostMenuState extends State<_PostMenu> {
   MenuItemButton _item(
     BuildContext context,
     _MenuAction action,
-    IconData icon,
+    DzIconData icon,
     String label, {
     bool destructive = false,
   }) => MenuItemButton(
@@ -469,6 +472,8 @@ class _PostMenuState extends State<_PostMenu> {
         await _blockFlow(context);
       case _MenuAction.report:
         await _report(context);
+      case _MenuAction.log:
+        await showPostLogSheet(context, postId: widget.target.postId);
       case _MenuAction.pin:
         await _pin(context);
       case _MenuAction.communityPin:
@@ -620,7 +625,7 @@ class _PostMenuState extends State<_PostMenu> {
           'Remove this ${control.repliesOnly ? 'reply' : 'post'} from '
           '${control.communityName}?',
       message: control.repliesOnly
-          ? "It leaves this Community's conversation for everyone but "
+          ? "It leaves this community's conversation for everyone but "
                 'its author. The reply stays on their profile. You can '
                 'restore it from the moderation log.'
           : 'It leaves the community feed for everyone. The post stays '
@@ -722,7 +727,7 @@ class _PostMenuState extends State<_PostMenu> {
       }
       if (error is CommunityForbiddenException &&
           error.reason == CommunityForbiddenReason.notOwner) {
-        return "Only the Community owner can remove a reply by the owner or "
+        return "Only the community owner can remove a reply by the owner or "
             'another moderator.';
       }
     }

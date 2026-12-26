@@ -5,15 +5,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/icons/dz_icons.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
-import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../data/beacons_repository.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacons_state.dart' show BeaconsLoad;
@@ -30,6 +29,7 @@ import '../../../shared/format/calendar_day.dart';
 import '../../messages/domain/messaging_feature_flag.dart';
 import '../../messages/presentation/open_conversation.dart';
 import '../domain/beacon_labels.dart';
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'bloc/plan_requests_cubit.dart';
 import 'bloc/plans_session.dart';
 import 'widgets/cards/plan_day_heading.dart';
@@ -67,10 +67,6 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
     ('Past', _all, _past),
   ];
 
-  /// The narrowest page with a column beside the list, and that column.
-  static const double _besideMin = 760;
-  static const double _side = 340;
-
   @override
   void initState() {
     super.initState();
@@ -79,6 +75,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
 
   @override
   void dispose() {
+    _side.dispose();
     _cubit.close();
     _requests.close();
     super.dispose();
@@ -106,17 +103,34 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
   void _openRequests(String id) =>
       unawaited(_open(AppRouter.planPeoplePath(id)));
 
+  final _side = ShellSideColumnLease();
+
+  /// Who waits for an answer, then plans to join.
+  Widget _boxes(BuildContext context) =>
+      BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
+        bloc: _cubit,
+        builder: (context, state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            WaitingRequestsCard(
+              plans: [
+                for (final v in state.views)
+                  if (_hosts(v)) v.beacon,
+              ],
+              requests: _requests,
+              onReview: _openRequests,
+            ),
+            if (context.read<PlansSession?>() case final session?)
+              UpcomingPlansCard(session: session),
+          ],
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => RefreshOnResume(
-    onRefresh: () => unawaited(_refresh()),
-    child: ShellFab(
-      action: ShellFabAction(
-        tooltip: 'New plan',
-        icon: Icons.add,
-        dzIcon: DzIcons.planAdd,
-        dzIconSize: 26,
-        onPressed: () => context.push(AppRouter.planNewPath),
-      ),
+  Widget build(BuildContext context) {
+    _side.set(context, active: true, builder: _boxes);
+    return RefreshOnResume(
+      onRefresh: () => unawaited(_refresh()),
       child: Scaffold(
         body: SafeArea(
           // The floating bar overlays the page: the scroll view runs behind
@@ -129,7 +143,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                 child: BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
                   bloc: _cubit,
                   builder: (context, state) => LayoutBuilder(
-                    builder: (context, box) => _columns(state, box.maxWidth),
+                    builder: (context, box) => _page(state, box.maxWidth),
                   ),
                 ),
               ),
@@ -137,75 +151,37 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
           ),
         ),
       ),
-    ),
-  );
-
-  Widget _columns(MyBeaconsState state, double width) {
-    final beside = width >= _besideMin;
-    final inset = beside ? 0.0 : ShellGeometry.readableInset(context, width);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: inset),
-            child: Column(
-              children: [
-                const SizedBox(height: AppSpacing.smd),
-                AppTabBar(
-                  segmented: true,
-                  compactSegments: true,
-                  equalWidth: true,
-                  semanticLabel: 'Plan groups',
-                  tabs: [
-                    for (final (label, _, _) in _tabs) AppTab(label: label),
-                  ],
-                  selectedIndex: state.window == _past
-                      ? 2
-                      : state.role == _hosting
-                      ? 1
-                      : 0,
-                  onChanged: (i) =>
-                      _cubit.select(role: _tabs[i].$2, window: _tabs[i].$3),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: _list(state),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (beside)
-          SizedBox(
-            width: _side + AppSpacing.md,
-            child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.only(
-                top: AppSpacing.md,
-                end: AppSpacing.md,
-              ).add(shellBottomInsets(context)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  WaitingRequestsCard(
-                    plans: [
-                      for (final v in state.views)
-                        if (_hosts(v)) v.beacon,
-                    ],
-                    requests: _requests,
-                    onReview: _openRequests,
-                  ),
-                  if (context.read<PlansSession?>() case final session?)
-                    UpcomingPlansCard(session: session),
-                ],
-              ),
-            ),
-          ),
-      ],
     );
   }
+
+  Widget _page(MyBeaconsState state, double width) => Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: ShellGeometry.readableInset(context, width),
+    ),
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: AppSegmentedChoice(
+            label: 'Plan groups',
+            choices: [
+              for (final (i, (label, _, _)) in _tabs.indexed) (i, label),
+            ],
+            selected: state.window == _past
+                ? 2
+                : state.role == _hosting
+                ? 1
+                : 0,
+            onChanged: (i) =>
+                _cubit.select(role: _tabs[i].$2, window: _tabs[i].$3),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(onRefresh: _refresh, child: _list(state)),
+        ),
+      ],
+    ),
+  );
 
   /// Someone may wait for this viewer's answer on [view].
   static bool _hosts(pb.BeaconView view) =>
@@ -225,7 +201,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
       case BeaconsLoad.error:
         return _scrollable(
           AppEmptyView(
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             title: beaconsErrorMessage(state.error!),
             action: AppPillButton(
               label: 'Retry',
@@ -328,14 +304,14 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
   Widget _empty(MyBeaconsState state) {
     if (state.window == _past) {
       return const AppEmptyView(
-        icon: Icons.event_outlined,
+        icon: DzIcons.plans,
         title: 'No past plans',
         subtitle: 'Plans stay here for 30 days.',
       );
     }
     final hosting = state.role == _hosting;
     return AppEmptyView(
-      icon: Icons.event_outlined,
+      icon: DzIcons.plans,
       title: hosting ? 'You’re not organising a plan' : 'Nothing planned yet',
       subtitle: hosting
           ? 'Make one and invite people along.'

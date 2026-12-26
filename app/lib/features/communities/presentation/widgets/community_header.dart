@@ -1,14 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell/shell_fab.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
-import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_cover.dart';
@@ -16,10 +16,9 @@ import '../../../../shared/widgets/user/people_line.dart';
 import '../../domain/community_look.dart';
 import '../../domain/community_role.dart';
 import '../bloc/community_detail_state.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'community_about.dart' show communityModeratorsOf;
-import 'community_avatar.dart';
 import 'community_join_control.dart';
-import 'community_row.dart' show communityRoleBadge;
 
 /// The facepile's people: the most recently joined members once they are
 /// known, else the owner and moderators `GetCommunity` returned.
@@ -49,7 +48,6 @@ class CommunityHeader extends StatelessWidget {
     required this.onRetry,
     this.menu,
     this.onShare,
-    this.onCompose,
     this.onEdit,
     this.onManage,
     this.waiting = '0',
@@ -68,10 +66,6 @@ class CommunityHeader extends StatelessWidget {
   /// Called with the button's own context (the menu opens from it); null
   /// hides Share.
   final ValueChanged<BuildContext>? onShare;
-
-  /// Opens the composer on this community; null hides "Post". A phone has the
-  /// floating button for it.
-  final VoidCallback? onCompose;
 
   /// Opens the Edit form; null hides the button. The screen passes it only
   /// for the owner of a community that is not archived.
@@ -136,38 +130,37 @@ class CommunityHeader extends StatelessWidget {
           actions: [
             if (share != null)
               Builder(
-                builder: (context) => AppRoundAction(
+                builder: (context) => AppIconButton(
+                  onCover: true,
                   icon: DzIcons.share,
-                  tooltip: 'Share Community',
+                  tooltip: 'Share community',
                   onPressed: () => share(context),
                 ),
               ),
             ?menu,
           ],
         ),
-        LayoutBuilder(
-          builder: (context, constraints) => Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: constraints.maxWidth < AppBreakpoints.mobile
-                  ? AppSpacing.md
-                  : AppProfileLayout.gutterWide,
-              vertical: AppSpacing.smd,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: community != null
-                  ? _text(context, community)
-                  : [
-                      if (state.status == CommunityDetailStatus.error)
-                        AppPillButton(
-                          label: "Couldn't load Community details. Retry",
-                          variant: AppButtonVariant.text,
-                          onPressed: onRetry,
-                        )
-                      else
-                        const _Loading(),
-                    ],
-            ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                ? AppSpacing.md
+                : AppProfileLayout.gutterWide,
+            vertical: 14,
+          ).copyWith(bottom: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: community != null
+                ? _text(context, community)
+                : [
+                    if (state.status == CommunityDetailStatus.error)
+                      AppPillButton(
+                        label: "Couldn't load community details. Retry",
+                        variant: AppButtonVariant.text,
+                        onPressed: onRetry,
+                      )
+                    else
+                      const _Loading(),
+                  ],
           ),
         ),
       ],
@@ -177,11 +170,9 @@ class CommunityHeader extends StatelessWidget {
   List<Widget> _text(BuildContext context, pb.Community community) {
     final theme = Theme.of(context);
     final about = community.description.trim();
-    final badge = communityRoleBadge(community.role);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final join = joinStateOf(state);
     final banned = join == CommunityJoinState.banned;
-    // On a phone in the shell the floating button posts.
-    final compose = shellFabCovers(context) ? null : onCompose;
     final hint = banned
         ? null
         : pinToHomeHint(
@@ -190,43 +181,26 @@ class CommunityHeader extends StatelessWidget {
             writeUnavailable: state.pinWriteUnavailable,
           );
     return [
-      Row(
-        spacing: AppSpacing.smd,
-        children: [
-          // A community without a photo has its drawing above.
-          if (community.avatarUrl.isNotEmpty)
-            CommunityAvatar(
-              key: const ValueKey('community-header-photo'),
-              url: community.avatarUrl,
-              size: AppCommunitiesLayout.rowTile,
-            ),
-          Expanded(
-            child: Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    community.name.trim(),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontSize: AppProfileLayout.namePhone,
-                      height: AppTypeTokens.displayLineHeight,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (badge != null) AppStatusPill(label: badge),
-              ],
-            ),
+      Semantics(
+        header: true,
+        child: Text(
+          community.name.trim(),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontSize: phone ? AppProfileLayout.namePhone : 28,
+            height: phone ? 30 / 24 : 34 / 28,
+            fontWeight: FontWeight.w800,
           ),
-        ],
+        ),
       ),
       if (about.isNotEmpty) ...[
-        const SizedBox(height: AppSpacing.xs),
-        Text(about, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 6),
+        Text(
+          about,
+          style: AppTextStyles.dzBody(theme)
+              .copyWith(color: context.appColors.text2),
+        ),
       ],
+      const SizedBox(height: 2),
       PeopleLine(
         faces: communityFacepileOf(state),
         counts: [(community.memberCount.toInt(), 'member', 'members')],
@@ -245,20 +219,10 @@ class CommunityHeader extends StatelessWidget {
               semanticsLabel: waiting == '0'
                   ? 'Manage community'
                   : 'Manage community, $waiting waiting',
-              icon: Icons.shield_outlined,
+              icon: DzIcons.shield,
               variant: AppButtonVariant.navy,
               compact: true,
               onPressed: onManage,
-            ),
-          if (compose != null)
-            AppPillButton(
-              label: 'Post',
-              semanticsLabel: 'Post in ${community.name}',
-              variant: onManage == null
-                  ? AppButtonVariant.navy
-                  : AppButtonVariant.outline,
-              compact: true,
-              onPressed: compose,
             ),
           if (community.role.isOwner)
             AppPillButton(
@@ -277,6 +241,7 @@ class CommunityHeader extends StatelessWidget {
             ),
           if (!banned)
             PinToHomeButton(
+              pinnedLabel: phone ? 'Pinned' : 'Pinned to Home',
               pinned: state.pinned,
               full: state.pinFull,
               writeUnavailable: state.pinWriteUnavailable,
@@ -298,7 +263,7 @@ class _Loading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    final about = Theme.of(context).textTheme.bodyLarge!;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     Widget line(double height, double width, double bar) => SizedBox(
       height: height,
       child: Align(
@@ -311,15 +276,15 @@ class _Loading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          line(scaler.scale(phone ? 30 : 34), 180, 24),
+          const SizedBox(height: 6),
+          line(scaler.scale(22), 240, 14),
+          const SizedBox(height: 2),
           line(
-            scaler.scale(AppProfileLayout.namePhone) *
-                AppTypeTokens.displayLineHeight,
-            180,
-            24,
+            AppSpacing.sm + math.max(kAppFacepileSize, scaler.scale(20)),
+            140,
+            16,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          line(scaler.scale(about.fontSize!) * about.height!, 240, 14),
-          line(AppSpacing.minTapTarget, 140, 16),
           line(AppSpacing.minTapTarget, 200, AppSize.pillCompact),
         ],
       ),

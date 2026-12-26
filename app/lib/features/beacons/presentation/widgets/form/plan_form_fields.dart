@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/icons/dz_icon_data.dart';
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../location/domain/location_models.dart';
-import 'plan_choice_field.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
@@ -67,7 +70,7 @@ class PlanWhenField extends StatelessWidget {
   final String label;
   final String value;
   final String tooltip;
-  final IconData icon;
+  final DzIconData icon;
   final VoidCallback? onTap;
 
   @override
@@ -80,7 +83,12 @@ class PlanWhenField extends StatelessWidget {
       label: '$label, $value',
       onTap: onTap,
       excludeSemantics: true,
-      child: PlanFieldBox(label: label, value: value, icon: icon, onTap: onTap),
+      child: AppFieldButton(
+        label: label,
+        value: value,
+        icon: icon,
+        onTap: onTap,
+      ),
     ),
   );
 }
@@ -209,7 +217,7 @@ class PlanAreaField extends StatelessWidget {
                     ),
                     child: InputDecorator(
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.place_outlined),
+                        prefixIcon: DzIcon(DzIcons.mapPin),
                       ),
                       child: Text(
                         has ? label! : kPlanAreaChoose,
@@ -229,7 +237,7 @@ class PlanAreaField extends StatelessWidget {
             if (has)
               AppIconButton(
                 key: const ValueKey('plan-area-clear'),
-                icon: Icons.close,
+                icon: DzIcons.close,
                 tooltip: kPlanAreaClear,
                 onPressed: enabled ? onClear : null,
               )
@@ -256,7 +264,7 @@ class PlanAreaField extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.md, bottom: 6),
-          child: Text(kPlanAreaTitle, style: planFieldLabelStyle(theme)),
+          child: Text(kPlanAreaTitle, style: appFieldLabelStyle(theme)),
         ),
         body,
       ],
@@ -285,74 +293,27 @@ class PlanFormError extends StatelessWidget {
   }
 }
 
-/// A quiet note over the form.
-class PlanFormNotice extends StatelessWidget {
-  const PlanFormNotice(this.message, {super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.tealTint,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.smd,
-          children: [
-            Icon(
-              Icons.info_outline,
-              size: AppIconSize.md,
-              color: colors.accentText,
-            ),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// "Can't make it?": the way to cancel the plan from its form.
 class PlanCancelCard extends StatelessWidget {
   const PlanCancelCard({super.key, required this.onCancel});
 
-  final VoidCallback? onCancel;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) => ContextPaneCard(
     title: "Can't make it?",
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.sm,
-        children: [
-          Text(kPlanCancelNote, style: Theme.of(context).textTheme.bodyMedium),
-          AppPillButton(
-            label: 'Cancel plan',
-            variant: AppButtonVariant.danger,
-            compact: true,
-            onPressed: onCancel,
-          ),
-        ],
-      ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        Text(kPlanCancelNote, style: AppTextStyles.dzBody(Theme.of(context))),
+        AppPillButton(
+          label: 'Cancel plan',
+          variant: AppButtonVariant.dangerOutline,
+          compact: true,
+          onPressed: onCancel,
+        ),
+      ],
     ),
   );
 }

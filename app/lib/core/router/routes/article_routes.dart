@@ -7,8 +7,7 @@ import '../shell_framed_page.dart';
 
 /// The article editor, preview, focus and reader routes. Root routes (the
 /// editor opens over the composer too); on wide screens they keep the rail
-/// ([ShellFramedPage]) except in focus mode. The editor keeps the whole
-/// desktop window for its library pane.
+/// ([ShellFramedPage]) except in focus mode.
 List<RouteBase> articleRoutes() => [
   for (final suffix in [
     '',
@@ -25,7 +24,6 @@ List<RouteBase> articleRoutes() => [
           location: state.matchedLocation,
           pageKey: state.pageKey,
           framed: !suffix.endsWith('/focus'),
-          framedOnDesktop: false,
           child: ArticlesScreen(
             articleId: state.pathParameters['id'],
             preview: suffix.contains('/preview'),

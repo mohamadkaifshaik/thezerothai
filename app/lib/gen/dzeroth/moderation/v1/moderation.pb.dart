@@ -1736,12 +1736,14 @@ class GetCaseResponse extends $pb.GeneratedMessage {
     $core.Iterable<CaseReport>? reports,
     CaseEvidence? evidence,
     $core.Iterable<AuditTrailEntry>? audit,
+    $core.Iterable<AccountHistoryEntry>? accountHistory,
   }) {
     final result = GetCaseResponse._();
     if (case_1 != null) result.case_1 = case_1;
     if (reports != null) result.reports.addAll(reports);
     if (evidence != null) result.evidence = evidence;
     if (audit != null) result.audit.addAll(audit);
+    if (accountHistory != null) result.accountHistory.addAll(accountHistory);
     return result;
   }
 
@@ -1767,6 +1769,8 @@ class GetCaseResponse extends $pb.GeneratedMessage {
         subBuilder: CaseEvidence.$_createMessage)
     ..pPM<AuditTrailEntry>(4, _omitFieldNames ? '' : 'audit',
         subBuilder: AuditTrailEntry.$_createMessage)
+    ..pPM<AccountHistoryEntry>(5, _omitFieldNames ? '' : 'accountHistory',
+        subBuilder: AccountHistoryEntry.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1818,6 +1822,155 @@ class GetCaseResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(4)
   $pb.PbList<AuditTrailEntry> get audit => $_getList(3);
+
+  /// What was decided about the account behind the case before, newest first (at most 20): the enforcements against it
+  /// and its other cases that were dismissed. Empty when the case has no account, or it is gone.
+  @$pb.TagNumber(5)
+  $pb.PbList<AccountHistoryEntry> get accountHistory => $_getList(4);
+}
+
+/// One earlier decision about the account behind a case.
+class AccountHistoryEntry extends $pb.GeneratedMessage {
+  factory AccountHistoryEntry({
+    EnforcementKind? enforcementKind,
+    $core.String? ruleCode,
+    $0.Timestamp? decidedAt,
+    $core.bool? decidedByYou,
+    AppealState? appealState,
+    $0.Timestamp? expiresAt,
+    $core.String? caseId,
+  }) {
+    final result = AccountHistoryEntry._();
+    if (enforcementKind != null) result.enforcementKind = enforcementKind;
+    if (ruleCode != null) result.ruleCode = ruleCode;
+    if (decidedAt != null) result.decidedAt = decidedAt;
+    if (decidedByYou != null) result.decidedByYou = decidedByYou;
+    if (appealState != null) result.appealState = appealState;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (caseId != null) result.caseId = caseId;
+    return result;
+  }
+
+  AccountHistoryEntry._();
+
+  factory AccountHistoryEntry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountHistoryEntry()..mergeFromBuffer(data, registry);
+  factory AccountHistoryEntry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountHistoryEntry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountHistoryEntry',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: AccountHistoryEntry.$_createMessage)
+    ..aE<EnforcementKind>(1, _omitFieldNames ? '' : 'enforcementKind',
+        enumValues: EnforcementKind.values)
+    ..aOS(2, _omitFieldNames ? '' : 'ruleCode')
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'decidedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'decidedByYou')
+    ..aE<AppealState>(5, _omitFieldNames ? '' : 'appealState',
+        enumValues: AppealState.values)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(7, _omitFieldNames ? '' : 'caseId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountHistoryEntry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountHistoryEntry copyWith(void Function(AccountHistoryEntry) updates) =>
+      super.copyWith((message) => updates(message as AccountHistoryEntry))
+          as AccountHistoryEntry;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use AccountHistoryEntry() / AccountHistoryEntry.new instead')
+  static AccountHistoryEntry create() => AccountHistoryEntry._();
+  static $pb.GeneratedMessage $_createMessage() => AccountHistoryEntry._();
+  @$core.override
+  AccountHistoryEntry createEmptyInstance() => AccountHistoryEntry._();
+  @$core.pragma('dart2js:noInline')
+  static AccountHistoryEntry getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountHistoryEntry>(
+          AccountHistoryEntry.$_createMessage);
+  static AccountHistoryEntry? _defaultInstance;
+
+  /// The enforcement issued; UNSPECIFIED: a report about the account or its content was dismissed.
+  @$pb.TagNumber(1)
+  EnforcementKind get enforcementKind => $_getN(0);
+  @$pb.TagNumber(1)
+  set enforcementKind(EnforcementKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcementKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcementKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get ruleCode => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set ruleCode($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRuleCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRuleCode() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $0.Timestamp get decidedAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set decidedAt($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDecidedAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDecidedAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureDecidedAt() => $_ensure(2);
+
+  /// Whether the caller decided it; another moderator is never named here.
+  @$pb.TagNumber(4)
+  $core.bool get decidedByYou => $_getBF(3);
+  @$pb.TagNumber(4)
+  set decidedByYou($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDecidedByYou() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDecidedByYou() => $_clearField(4);
+
+  /// Of an enforcement: whether it was appealed, and how that ended.
+  @$pb.TagNumber(5)
+  AppealState get appealState => $_getN(4);
+  @$pb.TagNumber(5)
+  set appealState(AppealState value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAppealState() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAppealState() => $_clearField(5);
+
+  /// Of an enforcement that ends: when.
+  @$pb.TagNumber(6)
+  $0.Timestamp get expiresAt => $_getN(5);
+  @$pb.TagNumber(6)
+  set expiresAt($0.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.Timestamp ensureExpiresAt() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  $core.String get caseId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set caseId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCaseId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCaseId() => $_clearField(7);
 }
 
 class ClaimCaseRequest extends $pb.GeneratedMessage {
@@ -2291,6 +2444,7 @@ class Enforcement extends $pb.GeneratedMessage {
     ReportTargetType? targetType,
     $core.String? contentId,
     $0.Timestamp? appealDecidedAt,
+    $core.String? message,
   }) {
     final result = Enforcement._();
     if (enforcementId != null) result.enforcementId = enforcementId;
@@ -2303,6 +2457,7 @@ class Enforcement extends $pb.GeneratedMessage {
     if (targetType != null) result.targetType = targetType;
     if (contentId != null) result.contentId = contentId;
     if (appealDecidedAt != null) result.appealDecidedAt = appealDecidedAt;
+    if (message != null) result.message = message;
     return result;
   }
 
@@ -2336,6 +2491,7 @@ class Enforcement extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'contentId')
     ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'appealDecidedAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(11, _omitFieldNames ? '' : 'message')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2460,6 +2616,16 @@ class Enforcement extends $pb.GeneratedMessage {
   void clearAppealDecidedAt() => $_clearField(10);
   @$pb.TagNumber(10)
   $0.Timestamp ensureAppealDecidedAt() => $_ensure(9);
+
+  /// What the moderator wrote to the person (EnforceAccountRequest.message_to_author). "" when nothing was written.
+  @$pb.TagNumber(11)
+  $core.String get message => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set message($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasMessage() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearMessage() => $_clearField(11);
 }
 
 /// An enforcement as staff see it.
@@ -2855,6 +3021,7 @@ class EnforceAccountRequest extends $pb.GeneratedMessage {
     $core.String? ruleCode,
     $core.String? note,
     $core.String? idempotencyKey,
+    $core.String? messageToAuthor,
   }) {
     final result = EnforceAccountRequest._();
     if (caseId != null) result.caseId = caseId;
@@ -2863,6 +3030,7 @@ class EnforceAccountRequest extends $pb.GeneratedMessage {
     if (ruleCode != null) result.ruleCode = ruleCode;
     if (note != null) result.note = note;
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (messageToAuthor != null) result.messageToAuthor = messageToAuthor;
     return result;
   }
 
@@ -2887,6 +3055,7 @@ class EnforceAccountRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'ruleCode')
     ..aOS(5, _omitFieldNames ? '' : 'note')
     ..aOS(6, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(7, _omitFieldNames ? '' : 'messageToAuthor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2967,6 +3136,17 @@ class EnforceAccountRequest extends $pb.GeneratedMessage {
   $core.bool hasIdempotencyKey() => $_has(5);
   @$pb.TagNumber(6)
   void clearIdempotencyKey() => $_clearField(6);
+
+  /// Optional, <= 500 code points; the person the decision is about reads it (Enforcement.message). Kept apart from
+  /// note: the server never copies one into the other.
+  @$pb.TagNumber(7)
+  $core.String get messageToAuthor => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set messageToAuthor($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMessageToAuthor() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMessageToAuthor() => $_clearField(7);
 }
 
 class EnforceAccountResponse extends $pb.GeneratedMessage {

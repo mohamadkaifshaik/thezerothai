@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
@@ -60,15 +61,13 @@ class EntryPage extends StatelessWidget {
             360 * media.textScaler.scale(1);
     final back = showBack
         ? AppIconButton(
-            icon: Icons.arrow_back,
+            icon: DzIcons.back,
+            glyphSize: 24,
             tooltip: backLabel,
             onPressed: onBack,
           )
         : null;
-    const controls = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [AuthAppearanceControl(), AuthHelpButton()],
-    );
+    const help = AuthHelpButton();
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [body, if (!pinned) actions, ?after],
@@ -93,11 +92,7 @@ class EntryPage extends StatelessWidget {
                   ),
                   if (back != null)
                     PositionedDirectional(top: 12, start: 12, child: back),
-                  const PositionedDirectional(
-                    top: 12,
-                    end: 12,
-                    child: controls,
-                  ),
+                  const PositionedDirectional(top: 12, end: 12, child: help),
                 ],
               ),
             ),
@@ -111,7 +106,9 @@ class EntryPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(back == null ? gutter : 4, 8, 8, 0),
+              padding: back == null
+                  ? EdgeInsets.fromLTRB(gutter, 20, 8, 0)
+                  : const EdgeInsets.fromLTRB(4, 8, 8, 0),
               child: Row(
                 children: [
                   if (back != null) ...[
@@ -119,7 +116,7 @@ class EntryPage extends StatelessWidget {
                     const Spacer(),
                   ] else
                     const Expanded(child: EntryBrand()),
-                  controls,
+                  help,
                 ],
               ),
             ),
@@ -172,12 +169,12 @@ class _CentredScroll extends StatelessWidget {
 
 /// The app's icon and name.
 class EntryBrand extends StatelessWidget {
-  const EntryBrand({super.key, this.onDark = false});
+  const EntryBrand({super.key, this.onDark = false, this.size = 36});
 
   /// On the navy panel, where the icon is light, in both themes.
   final bool onDark;
 
-  static const double _size = 36;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +189,7 @@ class EntryBrand extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
           ),
           child: DzMark(
-            size: _size,
+            size: size,
             color: light ? AppPalette.navy : AppPalette.white,
           ),
         ),
@@ -233,7 +230,7 @@ class EntryPanel extends StatelessWidget {
             child: EntryFill(
               padding: EdgeInsets.all(padding),
               children: [
-                const EntryBrand(onDark: true),
+                const EntryBrand(onDark: true, size: 40),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: ConstrainedBox(
@@ -241,7 +238,7 @@ class EntryPanel extends StatelessWidget {
                     child: EntryPlanCard(coverHeight: desktop ? 180 : 130),
                   ),
                 ),
-                EntryPitch(size: desktop ? 56 : 40),
+                EntryPitch(size: desktop ? 56 : 40, lead: desktop ? 18 : 16),
               ],
             ),
           ),
@@ -279,9 +276,12 @@ class EntryFill extends StatelessWidget {
 
 /// The headline of the app and the sentence under it, on navy.
 class EntryPitch extends StatelessWidget {
-  const EntryPitch({super.key, required this.size});
+  const EntryPitch({super.key, required this.size, this.lead = 16});
 
   final double size;
+
+  /// The size of the sentence.
+  final double lead;
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +298,7 @@ class EntryPitch extends StatelessWidget {
               kEntryHeadline,
               style: text.displaySmall?.copyWith(
                 fontSize: size,
-                height: 1.06,
+                height: 1.045,
                 letterSpacing: -.035 * size,
                 color: AppPalette.white,
               ),
@@ -308,9 +308,8 @@ class EntryPitch extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           kEntryPitch,
-          style: text.bodyLarge?.copyWith(
-            color: appDarkTheme.colorScheme.onSurfaceVariant,
-          ),
+          style: AppTextStyles.dzLead(appDarkTheme)
+              .copyWith(fontSize: lead, height: lead == 18 ? 28 / 18 : 24 / 16),
         ),
       ],
     );
@@ -337,9 +336,9 @@ class EntryPlanCard extends StatelessWidget {
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: colors.surfaceContainer,
+              color: colors.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.dark.hairline),
+              border: Border.all(color: AppColors.dark.controlBorder),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -350,7 +349,10 @@ class EntryPlanCard extends StatelessWidget {
                   child: const AppScene(AppSceneKind.coffee),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Row(
                     spacing: 12,
                     children: [
@@ -360,16 +362,16 @@ class EntryPlanCard extends StatelessWidget {
                           children: [
                             Text(
                               'Today, 5:30 PM',
-                              style: text.labelMedium?.copyWith(
+                              style: text.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.dark.accentText,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Filter coffee and sketching',
-                              style: text.titleSmall?.copyWith(
-                                color: colors.onSurface,
-                              ),
+                              style: AppTextStyles.dzRowTitle(appDarkTheme)
+                                  .copyWith(height: 21 / 16),
                             ),
                             const SizedBox(height: 6),
                             Wrap(

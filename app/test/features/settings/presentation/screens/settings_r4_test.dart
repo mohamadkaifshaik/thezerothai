@@ -4,23 +4,19 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
-import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/domain/notification_prefs.dart';
 import 'package:dzeroth/features/notifications/domain/notifications_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
-import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/settings/data/own_privacy_store.dart';
 import 'package:dzeroth/features/settings/domain/message_privacy.dart';
 import 'package:dzeroth/features/settings/presentation/message_settings_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,8 +25,6 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 
 class _MockNotifications extends Mock implements NotificationsRepository {}
-
-class _MockPosts extends Mock implements PostsRepository {}
 
 class _MemoryTextSize implements TextSizeStore {
   String? value;
@@ -54,16 +48,16 @@ const _allWidths = [
   1440.0,
 ];
 
-/// Phones: the flat list (no categories). From 600dp the rig's flags draw the
-/// categories (list or master) and a category page; desktop included.
-bool _flat(double width) => width < 600;
-
 const _prefsFlags = {kFeatureNotifications, kFeatureNotificationPrefs};
 const _privacyFlags = {
   kFeatureMessaging,
   kFeatureReadReceipts,
   kFeatureDmPolicy,
 };
+
+/// What the first row of that title says is set now.
+String? _valueOf(WidgetTester tester, String title) =>
+    (tester.widget<SettingsRow>(_row(title).first).value as Text?)?.data;
 
 const _server = NotificationPushPrefs(
   plans: true,
@@ -98,6 +92,19 @@ Finder _row(String title) => find.byWidgetPredicate(
       (w is SettingsChoiceRow && w.title == title),
 );
 
+/// A category: a row of the home, or of the list beside an open page.
+Finder _category(String title) => find.byWidgetPredicate(
+  (w) =>
+      (w is SettingsRow && w.title == title) ||
+      (w is SettingsPaneRow && w.title == title),
+);
+
+String? _summaryOf(Widget row) => switch (row) {
+  SettingsRow(:final subtitle) => subtitle,
+  SettingsPaneRow(:final subtitle) => subtitle,
+  _ => throw StateError('$row'),
+};
+
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -107,7 +114,6 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   late _MockNotifications notifications;
-  late _MockPosts postsRepo;
 
   setUpAll(() {
     registerFallbackValue(_server);
@@ -117,7 +123,6 @@ void main() {
   setUp(() {
     notifications = _MockNotifications();
     when(() => notifications.getPushPrefs()).thenAnswer((_) async => _server);
-    postsRepo = _MockPosts();
   });
 
   void stubUpdate(
@@ -149,35 +154,19 @@ void main() {
             flags: {...kSettingsTabletFlags, ...extra},
             notifications: notifications,
           );
-          final entry = _row(
-            width < 600 ? 'Push notifications' : 'Notifications',
-          );
+          final entry = _category('Notifications');
           expect(entry, shown ? findsOneWidget : findsNothing);
           if (shown) {
-            final row = tester.widget<SettingsRow>(entry);
-            // The flat row and the tablet category say the same.
-            expect(row.subtitle, 'Mentions, followers');
+            expect(
+              _summaryOf(tester.widget(entry)),
+              'Push, previews, quiet hours',
+            );
           }
           // Opening Settings sends nothing; the page loads its own.
           verifyNever(() => notifications.getPushPrefs());
         });
       }
     }
-
-    testWidgets('the subtitle names Plans with beacons on', (tester) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 360,
-        height: 2000,
-        flags: {...kSettingsTabletFlags, ..._prefsFlags, kFeatureBeacons},
-        notifications: notifications,
-      );
-      expect(
-        tester.widget<SettingsRow>(_row('Push notifications')).subtitle,
-        'Plans, mentions, followers',
-      );
-    });
 
     testWidgets('phone: the row opens the page with the server values', (
       tester,
@@ -195,9 +184,8 @@ void main() {
         },
         notifications: notifications,
       );
-      await _tap(tester, _row('Push notifications'));
-      expect(rig.uri.path, AppRouter.notificationSettingsPath);
-      expect(find.text('Notification settings'), findsOneWidget);
+      await _tap(tester, _category('Notifications'));
+      expect(rig.uri.toString(), '/settings?c=notifications');
       final switches = {
         for (final row in tester.widgetList<SettingsRow>(
           find.byType(SettingsRow),
@@ -205,14 +193,12 @@ void main() {
           row.title: row.toggled,
       };
       expect(switches, {
+        // The schedule (P1-9): each opens a sheet.
+        'Pause all': null,
+        'Quiet hours': null,
         'Plans': true,
-        'Mentions and replies': true,
-        'Likes and reposts': false,
-        'Followers': true,
+        'Posts and people': true,
         'Messages': true,
-        // The schedule (P1-9): pause opens a sheet, quiet hours is a switch.
-        'Pause notifications': null,
-        'Quiet hours': false,
       });
       verify(() => notifications.getPushPrefs()).called(1);
     });
@@ -229,19 +215,11 @@ void main() {
             flags: {...kSettingsTabletFlags, ..._prefsFlags},
             notifications: notifications,
           );
-          final category = find.byWidgetPredicate(
-            (w) => w is SettingsRow && w.title == 'Notifications',
-          );
-          // Your account, Privacy & safety, Notifications, Display, ...
-          expect(category, findsOneWidget);
-          expect(
-            tester.widget<SettingsRow>(category).subtitle,
-            'Mentions, followers',
-          );
+          final category = _category('Notifications');
           await _tap(tester, category);
           expect(rig.uri.toString(), '/settings?c=notifications');
           // Plans needs beacons, Messages needs messaging: hidden here.
-          // The schedule rows follow the groups.
+          // The schedule rows come first.
           expect(
             [
               for (final row in tester.widgetList<SettingsRow>(
@@ -252,13 +230,7 @@ void main() {
               ))
                 row.title,
             ],
-            [
-              'Mentions and replies',
-              'Likes and reposts',
-              'Followers',
-              'Pause notifications',
-              'Quiet hours',
-            ],
+            ['Pause all', 'Quiet hours', 'Posts and people'],
           );
         },
       );
@@ -282,11 +254,10 @@ void main() {
         find.bySemanticsLabel('Loading notification settings'),
         findsOneWidget,
       );
-      expect(find.byType(SettingsPhoneSwitch), findsNothing);
+      expect(find.byType(SettingsSwitch), findsNothing);
       pending.complete(_server);
       await tester.pumpAndSettle();
-      // Three groups and the quiet-hours switch.
-      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(4));
+      expect(find.byType(SettingsSwitch), findsOneWidget);
     });
 
     testWidgets('a load failure shows the error and Retry loads again', (
@@ -305,10 +276,9 @@ void main() {
         flags: {...kSettingsTabletFlags, ..._prefsFlags},
         notifications: notifications,
       );
-      expect(find.byType(SettingsPhoneSwitch), findsNothing);
+      expect(find.byType(SettingsSwitch), findsNothing);
       await _tap(tester, find.text('Retry'));
-      // Three groups and the quiet-hours switch.
-      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(4));
+      expect(find.byType(SettingsSwitch), findsOneWidget);
     });
 
     testWidgets('a switch shows the server value while saving and after a '
@@ -328,21 +298,19 @@ void main() {
         flags: {...kSettingsTabletFlags, ..._prefsFlags},
         notifications: notifications,
       );
-      SettingsRow followers() => tester.widget<SettingsRow>(_row('Followers'));
-      await tester.tap(_row('Followers'));
+      SettingsRow people() =>
+          tester.widget<SettingsRow>(_row('Posts and people'));
+      await tester.tap(_row('Posts and people'));
       await tester.pump();
       // Still the server's ON, and every switch waits.
-      expect(followers().toggled, isTrue);
-      expect(followers().onTap, isNull);
-      expect(
-        tester.widget<SettingsRow>(_row('Mentions and replies')).onTap,
-        isNull,
-      );
+      expect(people().toggled, isTrue);
+      expect(people().onTap, isNull);
+      expect(tester.widget<SettingsRow>(_row('Pause all')).onTap, isNull);
 
       pending.completeError(const NetworkException('offline'));
       await tester.pumpAndSettle();
-      expect(followers().toggled, isTrue);
-      expect(followers().onTap, isNotNull);
+      expect(people().toggled, isTrue);
+      expect(people().onTap, isNotNull);
       expect(find.textContaining('No connection'), findsOneWidget);
       final sent =
           verify(
@@ -353,7 +321,10 @@ void main() {
               ).captured.single
               as NotificationPushPrefs;
       // Every group sent, from the server's values, one changed.
-      expect(sent, _server.withGroup(NotificationPrefsGroup.followers, false));
+      expect(
+        sent,
+        _server.withGroup(NotificationPrefsGroup.postsPeople, false),
+      );
     });
 
     group('P1-9 schedule', () {
@@ -386,12 +357,16 @@ void main() {
           );
 
       for (final width in [360.0, 1024.0]) {
-        testWidgets('${width.toInt()}: quiet hours on shows 22:00 to 07:00 in '
-            'the device offset, with start and end rows', (tester) async {
+        testWidgets('${width.toInt()}: quiet hours open a sheet; on is 22:00 '
+            'to 07:00 in the device offset, with start and end rows', (
+          tester,
+        ) async {
           echo();
           await open(tester, width);
-          expect(_row('Starts'), findsNothing);
+          expect(_valueOf(tester, 'Quiet hours'), 'Off');
           await _tap(tester, _row('Quiet hours'));
+          expect(_row('Starts'), findsNothing);
+          await _tap(tester, _row('Quiet hours').last);
           final quiet = sent().quietHours!;
           expect(quiet.startMinute, 22 * 60);
           expect(quiet.endMinute, 7 * 60);
@@ -399,26 +374,29 @@ void main() {
             quiet.timeZone,
             fixedOffsetZone(DateTime.now().timeZoneOffset),
           );
-          expect(tester.widget<SettingsRow>(_row('Quiet hours')).toggled, true);
-          expect(_row('Starts'), findsOneWidget);
-          expect(_row('Ends'), findsOneWidget);
+          expect(
+            tester.widget<SettingsRow>(_row('Quiet hours').last).toggled,
+            true,
+          );
+          expect(_valueOf(tester, 'Starts'), '10 PM');
+          expect(_valueOf(tester, 'Ends'), '7 AM');
+          // The row behind says it too.
+          expect(find.text('10 PM to 7 AM'), findsOneWidget);
 
           // Off again: the rows go, an explicit "off" is saved.
-          await _tap(tester, _row('Quiet hours'));
+          await _tap(tester, _row('Quiet hours').last);
           expect(sent().quietHours, isNull);
           expect(_row('Starts'), findsNothing);
+          expect(find.text('10 PM to 7 AM'), findsNothing);
         });
 
         testWidgets('${width.toInt()}: Pause opens the lengths, one pauses, '
             'Resume clears it', (tester) async {
           echo();
           await open(tester, width);
-          expect(
-            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
-            'Off',
-          );
+          expect(_valueOf(tester, 'Pause all'), 'Off');
           final before = DateTime.now();
-          await _tap(tester, _row('Pause notifications'));
+          await _tap(tester, _row('Pause all'));
           expect(find.text('For 1 hour'), findsOneWidget);
           expect(find.text('For 1 week'), findsOneWidget);
           expect(find.text('Resume now'), findsNothing);
@@ -428,36 +406,14 @@ void main() {
             until.difference(before).inMinutes,
             inInclusiveRange(8 * 60 - 1, 8 * 60 + 1),
           );
-          expect(
-            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
-            startsWith('Paused until'),
-          );
+          expect(_valueOf(tester, 'Pause all'), startsWith('Until '));
 
-          await _tap(tester, _row('Pause notifications'));
+          await _tap(tester, _row('Pause all'));
           await _tap(tester, find.text('Resume now'));
           expect(sent().pausedUntil, isNull);
-          expect(
-            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
-            'Off',
-          );
+          expect(_valueOf(tester, 'Pause all'), 'Off');
         });
       }
-
-      testWidgets('with communities on, Communities is a switch', (
-        tester,
-      ) async {
-        echo();
-        await SettingsTabletRig().pump(
-          tester,
-          width: 360,
-          location: AppRouter.notificationSettingsPath,
-          flags: {...kSettingsTabletFlags, ..._prefsFlags, kFeatureCommunities},
-          notifications: notifications,
-        );
-        expect(tester.widget<SettingsRow>(_row('Communities')).toggled, true);
-        await _tap(tester, _row('Communities'));
-        expect(sent().communities, isFalse);
-      });
     });
 
     testWidgets('typed without notification_prefs: "not available", nothing '
@@ -507,7 +463,7 @@ void main() {
           tester,
           width: width,
           height: 2000,
-          location: _flat(width) ? '/settings' : '/settings?c=privacy',
+          location: '/settings?c=privacy',
           flags: {...kSettingsTabletFlags, ..._privacyFlags},
           ownPrivacy: _store(
             policy: identity.DmPolicy.DM_POLICY_FOLLOWING_ONLY,
@@ -515,11 +471,14 @@ void main() {
         );
         final titles = _titles(tester);
         final i = titles.indexOf(kMessageSettingsTitle);
-        expect(i, greaterThan(titles.indexOf('Blocked & Muted Accounts')));
+        expect(i, greaterThan(titles.indexOf('Blocked and muted accounts')));
         expect(titles[i + 1], kReadReceiptsTitle);
         expect(
-          tester.widget<SettingsRow>(_row(kMessageSettingsTitle)).subtitle,
-          'People you follow',
+          find.descendant(
+            of: _row(kMessageSettingsTitle),
+            matching: find.text('People you follow'),
+          ),
+          findsOneWidget,
         );
         expect(
           tester.widget<SettingsRow>(_row(kReadReceiptsTitle)).toggled,
@@ -573,6 +532,7 @@ void main() {
           tester,
           width: 360,
           height: 2000,
+          location: '/settings?c=privacy',
           flags: {...kSettingsTabletFlags, ...flags},
           ownPrivacy: store ?? OwnPrivacyStore(),
         );
@@ -598,6 +558,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: store,
       );
@@ -632,6 +593,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: _store(receipts: true),
       );
@@ -657,6 +619,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: _store(),
       );
@@ -679,22 +642,22 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: _store(),
       );
       await _tap(tester, _row(kMessageSettingsTitle));
       expect(rig.uri.path, AppRouter.messageSettingsPath);
-      AppFilterPill pill(String label) => tester.widget<AppFilterPill>(
-        find.widgetWithText(AppFilterPill, label),
-      );
-      expect(pill('Everyone').selected, isTrue);
+      SettingsRow choice(String label) =>
+          tester.widget<SettingsRow>(_row(label));
+      expect(choice('Everyone').chosen, isTrue);
       expect(_row(kReadReceiptsTitle), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppFilterPill, 'People you follow'));
+      await tester.tap(_row('People you follow'));
       await tester.pump();
-      expect(pill('Everyone').selected, isTrue);
-      expect(pill('People you follow').selected, isFalse);
-      expect(pill('Everyone').onPressed, isNull);
+      expect(choice('Everyone').chosen, isTrue);
+      expect(choice('People you follow').chosen, isFalse);
+      expect(choice('Everyone').onTap, isNull);
 
       pending.complete(
         identity.Profile(
@@ -703,7 +666,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(pill('People you follow').selected, isTrue);
+      expect(choice('People you follow').chosen, isTrue);
       verify(
         () => rig.identityRepository.updateProfile(
           idempotencyKey: any(named: 'idempotencyKey'),
@@ -722,7 +685,7 @@ void main() {
         flags: {...kSettingsTabletFlags, kFeatureMessaging},
         ownPrivacy: _store(policy: identity.DmPolicy.DM_POLICY_FOLLOWING_ONLY),
       );
-      expect(find.byType(AppFilterPill), findsNWidgets(2));
+      expect(find.byType(SettingsRing), findsNWidgets(2));
       expect(_row(kReadReceiptsTitle), findsNothing);
 
       final rig2 = SettingsTabletRig();
@@ -733,34 +696,26 @@ void main() {
         flags: {...kSettingsTabletFlags, kFeatureMessaging},
         ownPrivacy: _store(),
       );
-      expect(find.byType(AppFilterPill), findsNothing);
+      expect(find.byType(SettingsRing), findsNothing);
       expect(find.text(kMessageSettingsUnavailableTitle), findsOneWidget);
     });
 
-    testWidgets('tablet band B: Message settings is a Privacy & safety leaf', (
-      tester,
-    ) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 1024,
-        location: '/settings?c=privacy',
-        flags: {...kSettingsTabletFlags, ..._privacyFlags},
-        ownPrivacy: _store(),
-      );
-      await _tap(tester, inSettingsPage(_row(kMessageSettingsTitle)));
-      expect(rig.uri.path, AppRouter.messageSettingsPath);
-      final pane = tester.widgetList<SettingsRow>(
-        inCategoriesPane(find.byType(SettingsRow)),
-      );
-      expect(
-        [
-          for (final r in pane)
-            if (r.selected) r.title,
-        ],
-        ['Privacy & safety'],
-      );
-    });
+    testWidgets(
+      'tablet band B: Message settings is a Privacy and safety leaf',
+      (tester) async {
+        final rig = SettingsTabletRig();
+        await rig.pump(
+          tester,
+          width: 1024,
+          location: '/settings?c=privacy',
+          flags: {...kSettingsTabletFlags, ..._privacyFlags},
+          ownPrivacy: _store(),
+        );
+        await _tap(tester, inSettingsPage(_row(kMessageSettingsTitle)));
+        expect(rig.uri.path, AppRouter.messageSettingsPath);
+        expect(selectedInCategoriesPane(tester), 'Privacy and safety');
+      },
+    );
   });
 
   group('F7 text size', () {
@@ -776,7 +731,7 @@ void main() {
           tester,
           width: width,
           height: 2400,
-          location: _flat(width) ? '/settings' : '/settings?c=display',
+          location: '/settings?c=display',
           textSize: cubit,
         );
         final titles = _titles(tester);
@@ -798,101 +753,11 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 1024, textSize: cubit);
       expect(
-        tester.widget<SettingsRow>(inCategoriesPane(_row('Display'))).subtitle,
-        'Appearance, text size',
-      );
-    });
-  });
-
-  group('F33 posts waiting', () {
-    posts.ScheduledPost item(posts.ScheduledPostStatus status) =>
-        posts.ScheduledPost(status: status);
-
-    for (final (label, items, next, subtitle) in [
-      (
-        'pending only, not failed',
-        [
-          item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING),
-          item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_FAILED),
-          item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING),
-        ],
-        '',
-        '2 posts waiting',
-      ),
-      (
-        'one',
-        [item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING)],
-        '',
-        '1 post waiting',
-      ),
-      (
-        'more pages: a lower bound',
-        [item(posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING)],
-        'next',
-        '1+ posts waiting',
-      ),
-      ('none: nothing drawn', <posts.ScheduledPost>[], '', null),
-    ]) {
-      testWidgets(label, (tester) async {
-        when(
-          () => postsRepo.listScheduledPosts(
-            pageSize: any(named: 'pageSize'),
-            pageToken: any(named: 'pageToken'),
-          ),
-        ).thenAnswer(
-          (_) async => posts.ListScheduledPostsResponse(
-            scheduledPosts: items,
-            nextPageToken: next,
-          ),
-        );
-        final rig = SettingsTabletRig();
-        await rig.pump(tester, width: 360, height: 2000, posts: postsRepo);
-        expect(
-          tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-          subtitle,
-        );
-        verify(() => postsRepo.listScheduledPosts(pageSize: 20)).called(1);
-      });
-    }
-
-    testWidgets('a failure draws no subtitle and no message', (tester) async {
-      when(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
+        _summaryOf(
+          tester.widget(inCategoriesPane(_category('Display and data'))),
         ),
-      ).thenThrow(const NetworkException('offline'));
-      final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 1024, posts: postsRepo);
-      expect(
-        tester
-            .widget<SettingsRow>(inCategoriesPane(_row('Scheduled posts')))
-            .subtitle,
-        isNull,
+        'Theme, text size',
       );
-      expect(find.byType(SnackBar), findsNothing);
-    });
-
-    testWidgets('band B: one call for the pane and the detail', (tester) async {
-      when(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).thenAnswer((_) async => posts.ListScheduledPostsResponse());
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 1024,
-        location: '/settings?c=account',
-        posts: postsRepo,
-      );
-      verify(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).called(1);
     });
   });
 
@@ -917,7 +782,7 @@ void main() {
             height: height,
             textScale: 2,
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-            location: _flat(width) ? '/settings' : '/settings?c=privacy',
+            location: '/settings?c=privacy',
             flags: {...kSettingsTabletFlags, ..._prefsFlags, ..._privacyFlags},
             ownPrivacy: _store(),
             textSize: cubit,
@@ -961,21 +826,15 @@ void main() {
           notifications: notifications,
         );
         Finder inMaster(Finder f) => inCategoriesPane(f);
-        String? selected() => [
-          for (final r in tester.widgetList<SettingsRow>(
-            inMaster(find.byType(SettingsRow)),
-          ))
-            if (r.selected) r.title,
-        ].singleOrNull;
+        String? selected() => selectedInCategoriesPane(tester);
         Finder inDetail(Finder f) => find.descendant(
           of: find.byType(SettingsDesktopDetail),
           matching: f,
         );
 
         // The Notifications category: its page is the push switches.
-        await _tap(tester, inMaster(_row('Notifications')));
+        await _tap(tester, inMaster(_category('Notifications')));
         expect(rig.uri.toString(), '/settings?c=notifications');
-        expect(find.byType(SettingsList), findsNothing);
         expect(selected(), 'Notifications');
         expect(
           [
@@ -985,23 +844,16 @@ void main() {
               row.title,
           ],
           // Messages shows with the messaging flag (_privacyFlags).
-          [
-            'Mentions and replies',
-            'Likes and reposts',
-            'Followers',
-            'Messages',
-            'Pause notifications',
-            'Quiet hours',
-          ],
+          ['Pause all', 'Quiet hours', 'Posts and people', 'Messages'],
         );
 
-        // A leaf of Privacy & safety opens in the detail; its category stays.
-        await _tap(tester, inMaster(_row('Privacy & safety')));
+        // A leaf of Privacy and safety opens in the detail; its category stays.
+        await _tap(tester, inMaster(_category('Privacy and safety')));
         await _tap(tester, inDetail(_row(kMessageSettingsTitle)));
         expect(rig.uri.path, AppRouter.messageSettingsPath);
         expect(findCategoriesPane(), findsOneWidget);
-        expect(selected(), 'Privacy & safety');
-        expect(find.widgetWithText(AppFilterPill, 'Everyone'), findsOneWidget);
+        expect(selected(), 'Privacy and safety');
+        expect(_row('Everyone'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -1016,55 +868,13 @@ void main() {
           flags: {...kSettingsTabletFlags, ..._prefsFlags},
           notifications: notifications,
         );
-        final selected = [
-          for (final r in tester.widgetList<SettingsRow>(
-            inCategoriesPane(find.byType(SettingsRow)),
-          ))
-            if (r.selected) r.title,
-        ];
-        expect(selected, ['Notifications']);
+        expect(selectedInCategoriesPane(tester), 'Notifications');
         expect(find.text('Notification settings'), findsOneWidget);
       });
     }
   });
 
   group('R4 review', () {
-    testWidgets('UX 6: back from Scheduled posts reloads the count', (
-      tester,
-    ) async {
-      var calls = 0;
-      when(
-        () => postsRepo.listScheduledPosts(
-          pageSize: any(named: 'pageSize'),
-          pageToken: any(named: 'pageToken'),
-        ),
-      ).thenAnswer(
-        (_) async => posts.ListScheduledPostsResponse(
-          scheduledPosts: [
-            if (calls++ == 0)
-              posts.ScheduledPost(
-                status: posts.ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING,
-              ),
-          ],
-        ),
-      );
-      final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 360, height: 2000, posts: postsRepo);
-      expect(
-        tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-        '1 post waiting',
-      );
-      await _tap(tester, _row('Scheduled posts'));
-      expect(find.text('Scheduled stub'), findsOneWidget);
-      rig.router.pop();
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
-        isNull,
-      );
-      expect(calls, 2);
-    });
-
     for (final (scale, note) in [(1.0, false), (1.5, false), (2.0, true)]) {
       testWidgets('UX 10: device text x$scale ${note ? 'notes' : 'no note'}', (
         tester,
@@ -1076,6 +886,7 @@ void main() {
           tester,
           width: 360,
           height: 3000,
+          location: '/settings?c=display',
           textScale: scale,
           textSize: cubit,
         );
@@ -1085,20 +896,5 @@ void main() {
         );
       });
     }
-
-    testWidgets('UX 11: no "Notifications" header over the lone row', (
-      tester,
-    ) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 360,
-        height: 2400,
-        flags: {...kSettingsTabletFlags, ..._prefsFlags},
-        notifications: notifications,
-      );
-      expect(find.text('NOTIFICATIONS'), findsNothing);
-      expect(_row('Push notifications'), findsOneWidget);
-    });
   });
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show ReactionSummary;
@@ -109,62 +110,62 @@ class ReactionChips extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final accent = context.appColors.accentText;
-    return Wrap(
-      key: chipsKey,
-      spacing: 4,
-      runSpacing: 4,
-      children: [
-        for (final r in reactions)
-          Semantics(
-            button: onToggle != null,
-            selected: r.mine,
-            label: '${r.emoji} ${r.count}${r.mine ? ', including you' : ''}',
-            excludeSemantics: true,
-            child: Material(
-              color: r.mine
-                  ? accent.withValues(alpha: 0.16)
-                  : colors.surfaceContainerHigh,
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: r.mine ? accent : colors.outlineVariant,
-                  width: 1,
-                ),
-              ),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: onToggle == null ? null : () => onToggle!(r.emoji),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 32),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
+    // Up over the bubble's edge.
+    return Transform.translate(
+      offset: const Offset(0, -6),
+      child: Wrap(
+        key: chipsKey,
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final r in reactions)
+            AppTapArea(
+              child: Semantics(
+                button: onToggle != null,
+                selected: r.mine,
+                label:
+                    '${r.emoji} ${r.count}${r.mine ? ', including you' : ''}',
+                excludeSemantics: true,
+                child: Material(
+                  color: r.mine
+                      ? context.appColors.tealTint
+                      : colors.surfaceContainer,
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: r.mine ? accent : context.appColors.hairline,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          r.emoji,
-                          style: const TextStyle(fontSize: AppFontSize.label),
-                        ),
-                        if (r.count > 1) ...[
-                          const SizedBox(width: 4),
+                  ),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: onToggle == null ? null : () => onToggle!(r.emoji),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          Text(r.emoji, style: const TextStyle(fontSize: 13)),
                           Text(
                             '${r.count}',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: r.mine ? accent : colors.onSurfaceVariant,
+                              fontSize: 12,
+                              height: 16 / 12,
                               fontWeight: FontWeight.w700,
+                              color: r.mine ? accent : null,
                             ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

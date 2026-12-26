@@ -83,6 +83,8 @@ type service struct {
 	// users/{uid}.authBaseline / sessionsValidAfter); nil disables mutations (UNAVAILABLE).
 	signInMethodsStore         SignInMethodsStore
 	signInMethodRemovalsPerDay int64
+	// push drops the push registrations of the sessions that are ended (sessions.go); nil = none.
+	push PushDropper
 }
 
 // Option configures optional identity.New dependencies that didn't exist in the Phase 0 bootstrap
@@ -355,6 +357,7 @@ func (s *service) GetMe(ctx context.Context, uid string) (MeResult, error) {
 	profile = s.ensurePublicID(ctx, profile)
 	// Warn-only: no result, no error, no read; it cannot change what GetMe answers.
 	s.auditAuthIdentity(ctx, profile)
+	s.noteSession(ctx, profile)
 	var enabled []string
 	if s.features != nil {
 		enabled = s.features.EnabledFeatures(uid)
@@ -547,7 +550,8 @@ func (s *service) GetProfile(ctx context.Context, callerUID string, target Profi
 	out := s.present(profile)
 	s.showPublicID(&out, profile, callerUID)
 	if callerUID != uid {
-		out.ReadReceipts = false // the setting is the owner's alone
+		out.ReadReceipts = false // the settings are the owner's alone
+		out.GroupAddsOff = false
 	}
 	if out.PinnedPostID != "" && callerUID != uid {
 		out.PinnedPostID = s.pinForViewer(ctx, callerUID, uid, out.PinnedPostID)
@@ -889,6 +893,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if params.ReadReceipts != nil {
 			note("read_receipts", *params.ReadReceipts != p.ReadReceipts)
 			p.ReadReceipts = *params.ReadReceipts
+		}
+		if params.GroupAddsOff != nil {
+			note("group_adds", *params.GroupAddsOff != p.GroupAddsOff)
+			p.GroupAddsOff = *params.GroupAddsOff
 		}
 		if params.DMPolicy != nil {
 			note("dm_policy", *params.DMPolicy != p.DMPolicy)

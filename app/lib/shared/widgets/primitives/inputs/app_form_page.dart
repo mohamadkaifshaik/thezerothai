@@ -1,10 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../layout/app_form_column.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell/shell_geometry.dart';
-import '../display/app_accent_headline.dart';
 import '../buttons/app_pill_button.dart';
 import '../layout/app_page_bar.dart';
 
@@ -25,181 +23,170 @@ class AppFormAction {
   /// Null shows the action disabled.
   final VoidCallback? onPressed;
   final AppButtonVariant variant;
-  final IconData? icon;
+  final DzIconData? icon;
   final bool busy;
   final String? busySemanticsLabel;
 }
 
-/// A single-purpose page (Change handle, Download my data, Delete account):
-/// the app bar, a [eyebrow] kicker (upper-cased by the caller) over the headline, the [children], then
-/// the actions. One page, two arrangements from the mocks: below 600 dp the
-/// actions are pinned to the bottom as full-width pills (the [secondary] one
-/// quiet, as a text button); from 600 dp they follow the content, the
-/// [secondary] one first as an outline pill.
+/// A page with one job (Change handle, Export data, Delete account): the bar,
+/// the [children] in a column of [maxWidth], then its actions.
+///
+/// On a phone the [primary] action is pinned at the bottom with
+/// [phoneSecondary] under it as text, unless the window is too low for that.
+/// On wider windows they follow the content, [wideSecondary] outlined beside
+/// the [primary] one.
+///
+/// The children bring the space above them (a field has its own). A
+/// [SettingsGroup] keeps its own side margin; anything else goes in an
+/// [AppFormInset].
 class AppFormPage extends StatelessWidget {
   const AppFormPage({
     super.key,
     required this.title,
-    required this.headlineLead,
-    this.headlineAccent,
-    this.headlineTail = '.',
     required this.children,
-    this.onBack,
-    this.eyebrow,
-    this.eyebrowColor,
+    required this.onBack,
+    this.busy = false,
     this.primary,
-    this.secondary,
+    this.phoneSecondary,
+    this.wideSecondary,
+    this.evenChoice = false,
   });
 
   final String title;
-
-  /// The display headline: [headlineLead], the accented [headlineAccent]
-  /// (none: a plain headline, with no tail) and [headlineTail].
-  final String headlineLead;
-  final String? headlineAccent;
-  final String headlineTail;
   final List<Widget> children;
+  final VoidCallback onBack;
 
-  /// As [AppPageBar.onBack].
-  final VoidCallback? onBack;
-  final String? eyebrow;
-
-  /// Defaults to the accent text colour.
-  final Color? eyebrowColor;
+  /// The page cannot be left now.
+  final bool busy;
   final AppFormAction? primary;
-  final AppFormAction? secondary;
+  final AppFormAction? phoneSecondary;
+  final AppFormAction? wideSecondary;
+
+  /// A phone gives both actions the same room, side by side, the [primary] one
+  /// last: neither answer is the expected one (a consent). At large text they
+  /// stand under each other.
+  final bool evenChoice;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final size = phone
-        ? AppAccountLayout.phoneHeadline
-        : AppAccountLayout.wideHeadline;
-    final headline = headlineAccent == null
-        ? AppAccentHeadline.plain(headlineLead, size: size)
-        : AppAccentHeadline(
-            lead: headlineLead,
-            accent: headlineAccent!,
-            size: size,
-            tail: headlineTail,
+    final media = MediaQuery.of(context);
+    final phone = media.size.width < AppBreakpoints.mobile;
+    final pinned =
+        phone &&
+        media.size.height - media.viewInsets.bottom >=
+            360 * media.textScaler.scale(1);
+    final secondary = phone ? phoneSecondary : wideSecondary;
+    final actions = [
+      if (primary case final action?)
+        _pill(
+          action,
+          size: phone ? AppButtonSize.large : AppButtonSize.regular,
+        ),
+      if (secondary != null)
+        _pill(
+          secondary,
+          variant: phone && !evenChoice
+              ? AppButtonVariant.text
+              : AppButtonVariant.outline,
+          size: phone && evenChoice
+              ? AppButtonSize.large
+              : AppButtonSize.regular,
+        ),
+    ];
+    final beside =
+        phone &&
+        evenChoice &&
+        actions.length == 2 &&
+        media.textScaler.scale(1) < 1.3;
+    final column = beside
+        ? IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                for (final action in actions.reversed) Expanded(child: action),
+              ],
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: evenChoice ? AppSpacing.sm : AppSpacing.xs,
+            children: actions,
           );
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (eyebrow != null) ...[
-          Text(
-            eyebrow!,
-            style: AppTextStyles.eyebrow(theme)
-                .copyWith(color: eyebrowColor ?? context.appColors.accentText),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-        headline,
-        for (final child in children) ...[
-          SizedBox(height: AppAccountLayout.sectionGap),
-          child,
-        ],
-      ],
-    );
-    final actions = _actions(phone);
-    final horizontalPadding = AppAccountLayout.pagePaddingH;
-    final bottomPadding = AppAccountLayout.pagePaddingBottom;
-    final body = Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        // 680 as a leaf in the tablet shell (the readable column); 600
-        // everywhere else, including routes outside the shell.
-        constraints: BoxConstraints(
-          maxWidth: (ShellGeometry.maybeOf(context)?.tablet ?? false)
-              ? AppSize.readableMax
-              : AppSize.contentMax,
-        ),
-        // On the phone the page fills the screen, so the actions sit at the
-        // bottom (the mock's `margin-top: auto`); it scrolls when it cannot
-        // fit. Wider layouts keep the actions under the content.
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              AppAccountLayout.pagePaddingTop,
-              horizontalPadding,
-              // The floating bar's inset;
-              // bar.
-              bottomPadding + MediaQuery.paddingOf(context).bottom,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: !phone
-                    ? 0
-                    : math.max(
-                        0,
-                        constraints.maxHeight -
-                            AppAccountLayout.pagePaddingTop -
-                            bottomPadding -
-                            MediaQuery.paddingOf(context).bottom,
-                      ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  content,
-                  if (actions != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: AppAccountLayout.actionsTop,
-                      ),
-                      child: actions,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
     return Scaffold(
-      appBar: AppPageBar(title: title, onBack: onBack),
-      body: body,
+      appBar: AppPageBar(title: title, busy: busy, onBack: onBack),
+      body: Column(
+        children: [
+          Expanded(
+            child: AppFormColumn(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: AppSpacing.lg + (pinned ? 0 : media.padding.bottom),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...children,
+                    if (!pinned && actions.isNotEmpty)
+                      AppFormInset(
+                        top: AppSpacing.xs,
+                        child: phone
+                            ? column
+                            : Wrap(
+                                spacing: 10,
+                                runSpacing: AppSpacing.sm,
+                                children: actions,
+                              ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (pinned && actions.isNotEmpty) ...[
+            Divider(height: 1, color: context.appColors.hairline),
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: column,
+            ),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget? _actions(bool phone) {
-    final first = primary;
-    final second = secondary;
-    if (first == null && second == null) return null;
-    Widget pill(
-      AppFormAction action, {
-      AppButtonVariant? variant,
-      AppButtonSize size = AppButtonSize.regular,
-    }) => AppPillButton(
-      label: action.label,
-      onPressed: action.onPressed,
-      variant: variant ?? action.variant,
-      size: size,
-      icon: action.icon,
-      busy: action.busy,
-      busySemanticsLabel: action.busySemanticsLabel,
-    );
-    if (phone) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (first != null) pill(first, size: AppButtonSize.large),
-          if (first != null && second != null)
-            const SizedBox(height: AppAccountLayout.actionsGap),
-          if (second != null) pill(second, variant: AppButtonVariant.text),
-        ],
-      );
-    }
-    return Wrap(
-      spacing: AppAccountLayout.actionsGap,
-      runSpacing: AppAccountLayout.actionsGap,
-      children: [
-        if (second != null) pill(second, variant: AppButtonVariant.outline),
-        if (first != null) pill(first),
-      ],
-    );
-  }
+  static Widget _pill(
+    AppFormAction action, {
+    AppButtonVariant? variant,
+    AppButtonSize size = AppButtonSize.regular,
+  }) => AppPillButton(
+    label: action.label,
+    onPressed: action.onPressed,
+    variant: variant ?? action.variant,
+    size: size,
+    icon: action.icon,
+    busy: action.busy,
+    busySemanticsLabel: action.busySemanticsLabel,
+  );
+}
+
+/// The side margin of an [AppFormPage] around [child].
+class AppFormInset extends StatelessWidget {
+  const AppFormInset({
+    super.key,
+    this.top = 0,
+    this.bottom = 0,
+    required this.child,
+  });
+
+  final double top;
+  final double bottom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(AppSpacing.md, top, AppSpacing.md, bottom),
+    child: child,
+  );
 }

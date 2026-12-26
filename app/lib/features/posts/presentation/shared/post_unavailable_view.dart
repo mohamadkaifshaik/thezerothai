@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
@@ -22,8 +24,8 @@ class PostUnavailableView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.speaker_notes_off_outlined,
+              DzIcon(
+                DzIcons.reply,
                 size: AppIconSize.xl,
                 color: theme.colorScheme.error,
               ),

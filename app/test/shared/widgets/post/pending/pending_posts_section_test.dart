@@ -1,5 +1,8 @@
+import '../../../../support/helpers/dz_finders.dart';
+
 import 'dart:typed_data';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
@@ -187,7 +190,7 @@ void main() {
         expect(find.text('Waiting for connection'), findsOneWidget);
         expect(find.text('Retry'), findsNothing);
         await tester.tap(find.text('Edit'));
-        await tester.tap(find.byIcon(Icons.close));
+        await tester.tap(findDz(DzIcons.close));
         expect((edited, dismissed), (1, 1));
         // No progress bar: nothing is in flight.
         expect(find.byType(LinearProgressIndicator), findsNothing);

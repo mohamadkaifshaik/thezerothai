@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
@@ -237,7 +238,7 @@ class _BrushModeState extends State<BrushMode> {
               Expanded(
                 child: EditorPill(
                   label: 'Undo',
-                  icon: Icons.undo,
+                  icon: DzIcons.undo,
                   onPressed: _layers.any(_ownStroke) ? _undo : null,
                 ),
               ),
@@ -248,7 +249,7 @@ class _BrushModeState extends State<BrushMode> {
                       selected: _eraser,
                       child: EditorPill(
                         label: 'Eraser',
-                        icon: Icons.auto_fix_normal,
+                        icon: DzIcons.eraser,
                         light: _eraser,
                         onPressed: () => setState(() => _eraser = !_eraser),
                       ),

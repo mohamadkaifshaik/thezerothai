@@ -12,8 +12,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.onBack,
     this.showBack = true,
-    this.backTooltip = 'Back',
-    this.backIcon,
+    this.close = false,
     this.titleContent,
     this.actions = const [],
     this.busy = false,
@@ -27,15 +26,13 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.busy = false,
   }) : showBack = true,
-       backTooltip = 'Close',
-       backIcon = Icons.close,
+       close = true,
        titleContent = null;
 
   final String title;
   final VoidCallback? onBack;
   final bool showBack;
-  final String backTooltip;
-  final IconData? backIcon;
+  final bool close;
   final Widget? titleContent;
   final List<Widget> actions;
 
@@ -61,8 +58,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
         namesRoute: true,
         showBack: showBack && back != null,
         onBack: busy ? null : back,
-        backTooltip: backTooltip,
-        backIcon: backIcon,
+        close: close,
         titleContent: titleContent,
         actions: actions,
       ),

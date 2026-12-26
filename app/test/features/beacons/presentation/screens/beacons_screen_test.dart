@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -109,9 +110,8 @@ void main() {
   });
 
   group('phone chrome (ADR-0034)', () {
-    testWidgets('inside the shell the header leads with the account avatar '
-        '(drawer), not Back', (tester) async {
-      var opened = 0;
+    testWidgets('inside the shell the header has no Back and no account '
+        'avatar', (tester) async {
       await pumpPlansRouter(
         tester,
         beacons: server,
@@ -119,17 +119,14 @@ void main() {
         routes: [
           GoRoute(
             path: '/plans',
-            builder: (_, _) => AppShellScope(
-              openDrawer: () => opened++,
-              child: const BeaconsScreen(),
-            ),
+            builder: (_, _) =>
+                AppShellScope(openDrawer: () {}, child: const BeaconsScreen()),
           ),
         ],
       );
 
       expect(find.byUiTooltip('Back'), findsNothing);
-      await tester.tap(find.bySemanticsLabel('Open account menu'));
-      expect(opened, 1);
+      expect(find.byType(AppAvatarButton), findsNothing);
     });
 
     testWidgets('when a page can be popped, Back stays', (tester) async {

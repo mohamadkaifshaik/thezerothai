@@ -1,8 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
@@ -12,14 +12,12 @@ import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
-import '../../../messages/presentation/history/message_history_sheet.dart'
-    show kHistoryTitle;
 
 /// One of the user's own devices (R4, K5, R17). Shows dates and differences only: never an id or a key. The one
 /// exception is a held device's verification code (Keys audit K-5), shown while it is held, on the held device and on
 /// the device that approves it, so the user can check they match.
 ///
-/// - This device: [kDeviceThisTitle] and "Added {date}" (or [kDeviceNotSetUp] when it is neither in the directory
+/// - This device: "This phone" with the pill [kDeviceThisTitle], and "Added {date}" (or [kDeviceNotSetUp] when it is neither in the directory
 ///   nor in a conversation); no Remove (signing out removes it).
 /// - Another device: "Device added {date}" and "Last active {relative}", or [kDeviceInactive] (not used, never
 ///   "removed", still removable).
@@ -27,13 +25,9 @@ import '../../../messages/presentation/history/message_history_sheet.dart'
 /// - In the directory but in no conversation: a neutral pill.
 /// With [directoryKnown] false the server list could not be read, so "not in your device list" and "not set up" are
 /// unknowable: no pill, no note and no [kDeviceNotSetUp] then.
-/// Remove is a separate 48 dp button, shown when [onRemove] is set; [removing] swaps it for a progress indicator
+/// Remove is a text button of its own, 48 dp, shown when [onRemove] is set; [removing] swaps it for a progress indicator
 /// (a disabled, non-announcing node under the same label).
 class OwnDeviceRow extends StatelessWidget {
-  static const _phoneIcon = DzIconData([DzPathShape('M7 2h10v20H7zM11 18h2')]);
-  static const _computerIcon = DzIconData([
-    DzPathShape('M4 5h16v10H4zM2 19h20'),
-  ]);
   const OwnDeviceRow({
     super.key,
     required this.device,
@@ -41,10 +35,8 @@ class OwnDeviceRow extends StatelessWidget {
     this.directoryKnown = true,
     this.onRemove,
     this.removing = false,
-    this.phone = false,
     this.onApprove,
     this.approving = false,
-    this.onHistory,
   });
 
   final OwnDevice device;
@@ -52,16 +44,11 @@ class OwnDeviceRow extends StatelessWidget {
   final bool directoryKnown;
   final VoidCallback? onRemove;
   final bool removing;
-  final bool phone;
 
   /// The new-device hold (audit P1-14): Approve, shown for another device
   /// still held when set; [approving] shows it busy.
   final VoidCallback? onApprove;
   final bool approving;
-
-  /// Opens the message history between this device and [device] (messages plan
-  /// P3.1); null where that is not possible.
-  final VoidCallback? onHistory;
 
   /// The local date and time the hold ends, e.g. "on Dec 14 at 9:30 AM".
   static String _when(DateTime at) {
@@ -70,12 +57,10 @@ class OwnDeviceRow extends StatelessWidget {
         '${DateFormat.jm().format(local)}';
   }
 
-  static String _date(DateTime at) => formatFullDay(at);
-
   @override
   Widget build(BuildContext context) {
     final addedAt = device.addedAt;
-    final date = addedAt == null ? '' : _date(addedAt);
+    final date = addedAt == null ? '' : formatDayNear(addedAt, now);
     final unlisted =
         directoryKnown && !device.inDirectory && device.inConversations;
     final notJoined =
@@ -85,14 +70,14 @@ class OwnDeviceRow extends StatelessWidget {
     final heldUntil = device.heldUntil;
     final held = heldUntil != null && heldUntil.isAfter(now);
     if (device.thisDevice) {
-      title = kDeviceThisTitle;
+      title = 'This ${deviceNoun(context)}';
       subtitle = held
           ? deviceThisHeldSubtitle(_when(heldUntil))
           : directoryKnown && !device.inDirectory && !device.inConversations
           ? kDeviceNotSetUp
           : (addedAt == null ? null : deviceAddedSubtitle(date));
     } else {
-      title = addedAt == null ? kDeviceUnknownDate : deviceAddedTitle(date);
+      title = ownDeviceTitle(device, now);
       final lastSeen = device.lastSeenAt;
       subtitle = held
           ? deviceHeldSubtitle(_when(heldUntil))
@@ -109,197 +94,136 @@ class OwnDeviceRow extends StatelessWidget {
             label: kDeviceUnlistedPill,
             tone: AppStatusTone.danger,
           )
+        : device.thisDevice
+        ? const AppStatusPill(label: kDeviceThisTitle, tone: AppStatusTone.info)
         : notJoined && !held
         ? const AppStatusPill(label: kDeviceNotJoinedPill)
         : null;
-    final canRemove = onRemove != null || removing;
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final icon = device.thisDevice
-        ? Icons.smartphone_outlined
-        : Icons.devices_other_outlined;
-    return Padding(
-      padding: phone
-          ? const EdgeInsets.fromLTRB(14, 8, 14, 8)
-          : EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: phone ? 48 : 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: phone
-                      ? Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: AppPalette.drawerTileTeal,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.thumb,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: DzIcon(
-                                device.thisDevice ? _phoneIcon : _computerIcon,
-                                size: 20,
-                                color: AppPalette.tealText,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.smd),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    title,
-                                    style: TextStyle(
-                                      fontSize: AppFontSize.body,
-                                      fontWeight: FontWeight.w700,
-                                      color: theme.colorScheme.onSurface,
-                                    ),
-                                  ),
-                                  if (subtitle != null)
-                                    Text(
-                                      subtitle,
-                                      style: TextStyle(
-                                        fontSize: AppFontSize.small,
-                                        color: light
-                                            ? AppPalette.mutedOnLight
-                                            : theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ?pill,
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : SettingsRow(
-                          icon: icon,
-                          title: title,
-                          subtitle: subtitle,
-                          subtitleMaxLines: null,
-                          value: pill,
-                        ),
-                ),
-                if (showApprove)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: Semantics(
-                      container: true,
-                      button: true,
-                      enabled: onApprove != null && !approving,
-                      label: deviceApproveLabel(date),
-                      excludeSemantics: true,
-                      onTap: approving ? null : onApprove,
-                      child: AppPillButton(
-                        label: kDeviceApproveAction,
-                        compact: true,
-                        busy: approving,
-                        onPressed: approving ? null : onApprove,
-                      ),
-                    ),
-                  ),
-                if (canRemove)
-                  Padding(
-                    padding: phone
-                        ? const EdgeInsetsDirectional.only(start: AppSpacing.sm)
-                        : const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                    child: removing
-                        ? Semantics(
-                            container: true,
-                            button: true,
-                            enabled: false,
-                            label: deviceRemoveLabel(date),
-                            excludeSemantics: true,
-                            child: const SizedBox(
-                              width: AppSpacing.minTapTarget,
-                              height: AppSpacing.minTapTarget,
-                              child: Center(child: AppSpinner()),
-                            ),
-                          )
-                        : Semantics(
-                            container: true,
-                            button: true,
-                            label: deviceRemoveLabel(date),
-                            excludeSemantics: true,
-                            onTap: onRemove,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minWidth: AppSpacing.minTapTarget,
-                                minHeight: phone ? 0 : AppSpacing.minTapTarget,
-                              ),
-                              child: AppPillButton(
-                                label: kDeviceRemoveAction,
-                                variant: phone
-                                    ? AppButtonVariant.outline
-                                    : AppButtonVariant.text,
-                                compact: phone,
-                                onPressed: onRemove,
-                              ),
-                            ),
-                          ),
-                  ),
-              ],
+    final remove = removing
+        ? Semantics(
+            container: true,
+            button: true,
+            enabled: false,
+            label: deviceRemoveLabel(date),
+            excludeSemantics: true,
+            child: const SizedBox.square(
+              dimension: AppSpacing.minTapTarget,
+              child: Center(child: AppSpinner()),
+            ),
+          )
+        : onRemove == null
+        ? null
+        : Semantics(
+            container: true,
+            button: true,
+            label: deviceRemoveLabel(date),
+            excludeSemantics: true,
+            onTap: onRemove,
+            child: AppPillButton(
+              label: kDeviceRemoveAction,
+              variant: AppButtonVariant.text,
+              onPressed: onRemove,
+            ),
+          );
+    final approve = showApprove
+        ? Semantics(
+            container: true,
+            button: true,
+            enabled: onApprove != null && !approving,
+            label: deviceApproveLabel(date),
+            excludeSemantics: true,
+            onTap: approving ? null : onApprove,
+            child: AppPillButton(
+              label: kDeviceApproveAction,
+              compact: true,
+              busy: approving,
+              onPressed: approving ? null : onApprove,
+            ),
+          )
+        : null;
+    final row = SettingsRow(
+      icon: device.thisDevice ? DzIcons.phoneDev : DzIcons.laptop,
+      title: title,
+      subtitle: subtitle,
+      // A pill with something to press beside it stands under the words.
+      value: remove == null ? pill : null,
+    );
+    final code = held ? device.code : null;
+    final notes = [
+      if (remove != null && pill != null) pill,
+      if (code != null)
+        _Note(
+          device.thisDevice ? deviceThisCodeLine(code) : deviceCodeLine(code),
+        ),
+      if (unlisted) const _Note(kDeviceUnlistedNote),
+      // Two actions do not fit beside the words.
+      if (approve != null) Wrap(children: [approve, ?remove]),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (remove == null || approve != null)
+          row
+        else
+          Row(
+            children: [
+              Expanded(child: row),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 14),
+                child: remove,
+              ),
+            ],
+          ),
+        if (notes.isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: SettingsRow.textInset,
+              end: SettingsRow.inset,
+              bottom: 10,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.xs,
+              children: notes,
             ),
           ),
-          if (held && device.code != null)
-            Padding(
-              padding: phone
-                  ? const EdgeInsetsDirectional.only(start: 54, top: 4)
-                  : const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                    ),
-              child: Text(
-                device.thisDevice
-                    ? deviceThisCodeLine(device.code!)
-                    : deviceCodeLine(device.code!),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          if (onHistory != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: phone ? 42 : AppSpacing.xs,
-                ),
-                child: AppPillButton(
-                  label: kHistoryTitle,
-                  variant: AppButtonVariant.text,
-                  onPressed: onHistory,
-                ),
-              ),
-            ),
-          if (unlisted)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Text(
-                kDeviceUnlistedNote,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-        ],
+      ],
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }
 }
+
+/// What this device is, in a sentence: "phone", "tablet", "browser".
+String deviceNoun(BuildContext context) => kIsWeb
+    ? 'browser'
+    : switch (defaultTargetPlatform) {
+        TargetPlatform.android || TargetPlatform.iOS =>
+          MediaQuery.sizeOf(context).shortestSide < AppBreakpoints.mobile
+              ? 'phone'
+              : 'tablet',
+        _ => 'device',
+      };
+
+/// How another device of the person is named: they have no names, only dates.
+String ownDeviceTitle(OwnDevice device, DateTime now) =>
+    switch (device.addedAt) {
+      final at? => deviceAddedTitle(formatDayNear(at, now)),
+      null => kDeviceUnknownDate,
+    };

@@ -41,10 +41,14 @@ const (
 	// PurposeCommunityAvatar is a community's avatar: uploaded like AVATAR (one image, the stricter Racy rule), attached
 	// to one community by UpdateCommunity (Doc.CommunityID) and retired by the same job when replaced or removed.
 	PurposeCommunityAvatar Purpose = "COMMUNITY_AVATAR"
+	// PurposeGroupAvatar is a group chat's photo: as a community's avatar, attached by UpdateGroupSettings (Doc.GroupID).
+	PurposeGroupAvatar Purpose = "GROUP_AVATAR"
 )
 
-// IsAvatarPurpose reports whether p is a single-image avatar purpose (the profile's or a community's).
-func IsAvatarPurpose(p Purpose) bool { return p == PurposeAvatar || p == PurposeCommunityAvatar }
+// IsAvatarPurpose reports whether p is a single-image avatar purpose (the profile's, a community's or a group's).
+func IsAvatarPurpose(p Purpose) bool {
+	return p == PurposeAvatar || p == PurposeCommunityAvatar || p == PurposeGroupAvatar
+}
 
 // Content types (adds the GIF). The content-type table lives in this package: posts sees only
 // MediaClaim.

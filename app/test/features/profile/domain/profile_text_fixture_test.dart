@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dzeroth/shared/format/profile_website.dart';
 import 'package:dzeroth/features/profile/domain/profile_extras_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,7 +108,7 @@ void main() {
     'website',
     valid: (raw) => websiteIssue(raw) == null,
     stored: normalizeProfileWebsite,
-    host: websiteHostPreview,
+    host: (raw) => parseProfileWebsite(normalizeProfileWebsite(raw))?.host,
   );
   _runFile(
     'location',

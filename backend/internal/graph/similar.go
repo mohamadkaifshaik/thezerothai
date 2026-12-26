@@ -4,6 +4,7 @@ package graph
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -94,9 +95,21 @@ func (s *service) similarTo(ctx context.Context, targetUID string) ([]string, er
 	if err != nil || len(in) == 0 {
 		return nil, err
 	}
-	followers := make([]string, len(in))
-	for i, e := range in {
-		followers[i] = e.FollowerID
+	// Whom a protected account follows is for its followers only, and this answer is shared by every caller.
+	var protected identity.ProtectedSet
+	if s.protected != nil {
+		if protected, err = s.protected.Current(ctx); err != nil {
+			return nil, fmt.Errorf("graph: similar users: protected set: %w", err)
+		}
+	}
+	followers := make([]string, 0, len(in))
+	for _, e := range in {
+		if protected == nil || !protected.Has(e.FollowerID) {
+			followers = append(followers, e.FollowerID)
+		}
+	}
+	if len(followers) == 0 {
+		return nil, nil
 	}
 	out, err := s.repo.ListEdgesByFollowers(ctx, followers, similarEdges)
 	if err != nil {

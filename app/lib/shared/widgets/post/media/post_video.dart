@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/media/domain/video_edit.dart';
 import '../../../../features/media/data/image/photo_gallery.dart';
@@ -16,6 +18,7 @@ import '../../primitives/feedback/app_snack.dart';
 import '../../primitives/feedback/app_spinner.dart';
 import 'feed_autoplay.dart';
 import 'video_dock.dart';
+import 'video_picture.dart';
 
 part 'post_community_video.dart';
 
@@ -574,7 +577,7 @@ class _PostVideoState extends State<PostVideo>
               child: Center(
                 child: AspectRatio(
                   aspectRatio: value!.aspectRatio,
-                  child: VideoPlayer(player!),
+                  child: VideoPicture(player!),
                 ),
               ),
             )
@@ -675,7 +678,7 @@ class _PostVideoState extends State<PostVideo>
                       onPressed: _downloading ? null : _download,
                       icon: _downloading
                           ? const AppSpinner()
-                          : const Icon(Icons.download_outlined),
+                          : const DzIcon(DzIcons.download),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -734,7 +737,7 @@ class _PostVideoState extends State<PostVideo>
                 if (_failed)
                   Center(
                     child: AppIconDisc(
-                      icon: Icons.refresh,
+                      icon: DzIcons.undo,
                       size: 40,
                       fill: colors.primary,
                       ink: colors.onPrimary,
@@ -773,7 +776,7 @@ class _PostVideoState extends State<PostVideo>
             child: Center(
               child: AspectRatio(
                 aspectRatio: value.aspectRatio,
-                child: VideoPlayer(player),
+                child: VideoPicture(player),
               ),
             ),
           );
@@ -785,7 +788,7 @@ class _PostVideoState extends State<PostVideo>
               Center(
                 child: AspectRatio(
                   aspectRatio: value.aspectRatio,
-                  child: VideoPlayer(player),
+                  child: VideoPicture(player),
                 ),
               ),
               Align(
@@ -795,7 +798,7 @@ class _PostVideoState extends State<PostVideo>
                   child: Row(
                     children: [
                       AppIconButton(
-                        icon: value.isPlaying ? Icons.pause : Icons.play_arrow,
+                        icon: value.isPlaying ? DzIcons.pause : DzIcons.play,
                         tooltip: value.isPlaying ? 'Pause video' : 'Play video',
                         onPressed: value.isPlaying ? _pause : _play,
                       ),
@@ -806,9 +809,7 @@ class _PostVideoState extends State<PostVideo>
                         ),
                       ),
                       AppIconButton(
-                        icon: value.volume == 0
-                            ? Icons.volume_off
-                            : Icons.volume_up,
+                        icon: value.volume == 0 ? DzIcons.mute : DzIcons.sound,
                         tooltip: value.volume == 0
                             ? 'Unmute video'
                             : 'Mute video',
@@ -863,7 +864,7 @@ class _PostVideoState extends State<PostVideo>
                             fit: BoxFit.cover,
                             child: SizedBox.fromSize(
                               size: value.size,
-                              child: VideoPlayer(player),
+                              child: VideoPicture(player),
                             ),
                           ),
                         ),
@@ -916,7 +917,7 @@ class _PostVideoState extends State<PostVideo>
                   iconSize: 18,
                   minimumSize: const Size.square(AppSpacing.minTapTarget),
                 ),
-                icon: Icon(isMuted ? Icons.volume_off : Icons.volume_up),
+                icon: DzIcon(isMuted ? DzIcons.mute : DzIcons.sound),
               ),
             ),
           ),

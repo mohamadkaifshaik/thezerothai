@@ -46,12 +46,3 @@ String formatPastDay(DateTime time, DateTime now) {
     _ => formatDayNear(time, now),
   };
 }
-
-/// `Today, 3:05 PM` on [now]'s day, else `Dec 4`.
-String formatTodayOrDay(DateTime time, DateTime now) {
-  final at = time.toLocal();
-  final today = now.toLocal();
-  final same =
-      at.year == today.year && at.month == today.month && at.day == today.day;
-  return same ? 'Today, ${DateFormat.jm().format(at)}' : formatDay(at);
-}

@@ -161,7 +161,7 @@ void main() {
   });
 
   testWidgets('posts alone is enough: a caller dropped from the bookmarks '
-      'allowlist still reaches the list (the List RPC is sent)', (
+      'allowlist still reaches the list (the list RPC is sent)', (
     tester,
   ) async {
     final script = FakeBookmarksServer()

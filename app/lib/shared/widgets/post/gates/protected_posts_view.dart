@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../primitives/feedback/app_empty_view.dart';
 
 /// What a stranger sees in place of a protected account's posts (X's own wording):
@@ -31,7 +32,7 @@ class ProtectedPostsView extends StatelessWidget {
     return Semantics(
       container: true,
       child: AppEmptyView(
-        icon: Icons.lock_outline,
+        icon: DzIcons.lock,
         title: title,
         subtitle:
             message ??

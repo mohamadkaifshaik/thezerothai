@@ -89,10 +89,10 @@ String? communityCategoryLabel(pb.CommunityCategory category) =>
 
 /// The owner's choices on Create and Edit, in display order.
 const kCommunityCategoryChoices = [
+  pb.CommunityCategory.COMMUNITY_CATEGORY_ART,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD,
   pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS,
   pb.CommunityCategory.COMMUNITY_CATEGORY_TECH,
-  pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD,
-  pb.CommunityCategory.COMMUNITY_CATEGORY_ART,
   pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC,
   pb.CommunityCategory.COMMUNITY_CATEGORY_GAMING,
   pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
@@ -105,9 +105,9 @@ const kCommunityCategoryChoices = [
 enum CommunityTopic {
   forYou(pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED),
   sports(pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS),
-  tech(pb.CommunityCategory.COMMUNITY_CATEGORY_TECH),
   food(pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD),
   art(pb.CommunityCategory.COMMUNITY_CATEGORY_ART),
+  tech(pb.CommunityCategory.COMMUNITY_CATEGORY_TECH),
   music(pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC),
   gaming(pb.CommunityCategory.COMMUNITY_CATEGORY_GAMING),
   learning(pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING);

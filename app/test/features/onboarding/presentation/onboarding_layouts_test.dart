@@ -1,11 +1,9 @@
-import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
-import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/onboarding/domain/handle_rules.dart'
     show HandleCheckStatus;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -13,7 +11,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/create_profile_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/features/auth/presentation/widgets/entry_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,8 +24,6 @@ class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
-
-class _MockImagePicker extends Mock implements ImagePickerService {}
 
 /// Create profile at phone, tablet and desktop widths.
 void main() {
@@ -72,7 +67,6 @@ void main() {
     WidgetTester tester, {
     required Size size,
     double textScale = 1,
-    ImagePickerService? imagePicker,
     bool settle = true,
   }) async {
     tester.view.physicalSize = size;
@@ -102,43 +96,39 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(
-      imagePicker == null
-          ? screen
-          : RepositoryProvider<ImagePickerService>.value(
-              value: imagePicker,
-              child: screen,
-            ),
-    );
+    await tester.pumpWidget(screen);
     // A spinner (Continue in flight) never settles.
     settle ? await tester.pumpAndSettle() : await tester.pump();
   }
 
-  Finder cont(Size size) => size == phone
-      ? find.widgetWithText(AppPillButton, 'Continue')
-      : find.widgetWithText(AppPillButton, 'Continue');
+  Finder cont() => find.widgetWithText(AppPillButton, 'Continue');
 
-  testWidgets('phone: Sign out below Continue, actions pinned to the bottom, '
-      'the name before the handle', (tester) async {
-    await open(tester, size: phone);
-    expect(find.text('Create your profile.'), findsOneWidget);
-    expect(
-      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
-      greaterThan(tester.getRect(cont(phone)).bottom),
-    );
-    expect(tester.getRect(cont(phone)), const Rect.fromLTWH(20, 720, 350, 52));
-    expect(
-      tester.getRect(find.text('Display name')).top,
-      lessThan(tester.getRect(find.text('Handle')).top),
-    );
-    expect(find.text('Handle is available'), findsOneWidget);
-  });
-
-  testWidgets('phone: taken handle, suggestions and photo action', (
+  testWidgets('phone: Sign out at the top, Continue pinned to the bottom and '
+      'above the keyboard, the name before the handle before the bio', (
     tester,
   ) async {
-    final imagePicker = _MockImagePicker();
-    when(imagePicker.pickAvatar).thenAnswer((_) async => null);
+    await open(tester, size: phone);
+    expect(find.text('Create your profile'), findsOneWidget);
+    expect(
+      tester.getRect(find.text('Sign out')).bottom,
+      lessThan(tester.getRect(find.text('Create your profile')).top),
+    );
+    final button = tester.getRect(cont());
+    expect(button.width, phone.width - 40);
+    expect(button.bottom, phone.height - 20);
+    double top(String label) => tester.getRect(find.text(label)).top;
+    expect(top('Display name'), lessThan(top('Handle')));
+    expect(top('Handle'), lessThan(top('Bio')));
+    expect(find.text('Handle is available'), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(cont()).bottom, phone.height - 300 - 20);
+  });
+
+  testWidgets('a taken handle says so; tapping an idea fills it in', (
+    tester,
+  ) async {
     whenListen(
       bloc,
       const Stream<OnboardingState>.empty(),
@@ -151,89 +141,72 @@ void main() {
         handleSuggestions: ['kaif_builds', 'kaif_plans', 'kaif26'],
       ),
     );
-    await open(tester, size: phone, imagePicker: imagePicker);
-    expect(tester.widget<AppPillButton>(cont(phone)).onPressed, isNull);
+    await open(tester, size: phone);
+    expect(tester.widget<AppPillButton>(cont()).onPressed, isNull);
     expect(find.text('That handle is taken.'), findsOneWidget);
-    final photo = find.byKey(const ValueKey('photo-step-circle'));
-    expect(tester.getRect(photo), const Rect.fromLTWH(20, 178, 84, 84));
-    await tester.tap(photo);
-    await tester.pumpAndSettle();
-    verify(imagePicker.pickAvatar).called(1);
-
-    await tester.tap(find.widgetWithText(AppFilterPill, '@kaif_builds'));
+    await tester.tap(find.text('@kaif_builds'));
     await tester.pump();
     expect(
-      tester.widget<TextField>(find.byType(TextField).last).controller?.text,
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('field-Handle')))
+          .controller
+          ?.text,
       'kaif_builds',
     );
     verify(() => bloc.add(any(that: isA<OnboardingHandleChanged>()))).called(1);
   });
 
-  testWidgets('tablet and desktop offer the photo inline, like the phone '
-      '(audit P3-14)', (tester) async {
-    final imagePicker = _MockImagePicker();
-    when(imagePicker.pickAvatar).thenAnswer((_) async => null);
-    for (final size in [tablet, desktop]) {
-      await open(tester, size: size, imagePicker: imagePicker);
-      final photo = find.byKey(const ValueKey('photo-step-circle'));
-      expect(photo, findsOneWidget);
-      expect(find.text('Add a photo'), findsOneWidget);
-      // Above the display name, as on the phone.
+  testWidgets(
+    'tablet: one card in the middle; desktop: the profile beside it',
+    (tester) async {
+      await open(tester, size: tablet);
       expect(
-        tester.getRect(photo).bottom,
-        lessThan(tester.getRect(find.byType(TextField).first).top),
+        tester.getRect(cont()).center.dx,
+        moreOrLessEquals(tablet.width / 2),
       );
-      await tester.tap(photo);
-      await tester.pumpAndSettle();
-    }
-    verify(imagePicker.pickAvatar).called(2);
-  });
+      expect(find.text('How others will see you'), findsNothing);
+      await open(tester, size: desktop);
+      final preview = find.text('How others will see you');
+      expect(preview, findsOneWidget);
+      expect(
+        tester.getRect(preview).left,
+        greaterThan(tester.getRect(cont()).right),
+      );
+    },
+  );
 
-  testWidgets('without a photo picker the wide layout shows no photo row', (
+  testWidgets('says which step it is of every step there can be', (
     tester,
   ) async {
-    await open(tester, size: desktop);
-    expect(find.byKey(const ValueKey('photo-step-circle')), findsNothing);
+    await open(tester, size: phone);
+    expect(find.bySemanticsLabel('Step 1 of 4'), findsOneWidget);
   });
 
-  testWidgets('tablet: one centred column, Sign out under Continue', (
-    tester,
-  ) async {
-    await open(tester, size: tablet);
-    final column = tester.getRect(cont(tablet));
-    expect(column.width, AppAuthLayout.tabletFormWidth);
-    expect(column.center.dx, moreOrLessEquals(tablet.width / 2));
-    expect(
-      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
-      greaterThan(column.bottom),
-    );
-  });
-
-  testWidgets('desktop: the panel beside the form, Sign out under Continue', (
-    tester,
-  ) async {
-    await open(tester, size: desktop);
-    expect(find.byType(EntryPanel), findsOneWidget);
-    expect(tester.getRect(cont(desktop)).left, greaterThan(desktop.width * .5));
-    expect(
-      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
-      greaterThan(tester.getRect(cont(desktop)).bottom),
-    );
+  testWidgets('the bio is optional and counted', (tester) async {
+    await open(tester, size: phone);
+    expect(find.text('Optional'), findsOneWidget);
+    expect(find.text('0 / 160'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('field-Bio')), 'Hello');
+    verify(
+      () => bloc.add(
+        any(
+          that: isA<OnboardingBioChanged>().having(
+            (e) => e.bio,
+            'bio',
+            'Hello',
+          ),
+        ),
+      ),
+    ).called(1);
   });
 
   testWidgets('the same actions at every width', (tester) async {
     for (final size in [phone, tablet, desktop]) {
       await open(tester, size: size);
-      await tester.tap(cont(size));
+      await tester.tap(cont());
       final delete = find.widgetWithText(AppPillButton, 'Delete account');
-      if (size == phone) {
-        expect(delete.hitTestable(), findsNothing);
-        await tester.drag(
-          find.byType(SingleChildScrollView),
-          const Offset(0, -80),
-        );
-        await tester.pumpAndSettle();
-      }
+      await tester.ensureVisible(delete);
+      await tester.pumpAndSettle();
       await tester.tap(delete);
       await tester.pumpAndSettle();
       expect(find.text('delete stub'), findsOneWidget);

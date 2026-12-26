@@ -164,6 +164,7 @@ void main() {
       );
       final memory = PlanFormMemory(store: store);
       await open(tester, memory: memory);
+      await openPlanOptions(tester);
       expect(planAnswer('Length', '1 hr 30 min'), findsOneWidget);
       expect(planAnswer('Cost', 'Split evenly'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
@@ -188,18 +189,16 @@ void main() {
   });
 
   group('title suggestions', () {
-    testWidgets('a chip fills an empty title and then goes away', (
+    final ideas = find.byTooltip('Ideas for a title');
+
+    testWidgets('one fills an empty title, and the button goes away', (
       tester,
     ) async {
       await open(tester);
-      final chip = find.byKey(
-        const ValueKey('title-suggestion-Coffee and a chat'),
-      );
-      expect(chip, findsOneWidget);
-      await tester.ensureVisible(chip);
+      await tester.tap(ideas);
       await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pump();
+      await tester.tap(planMenuRow('Coffee and a chat'));
+      await tester.pumpAndSettle();
       final field = tester.widget<EditableText>(
         find.descendant(
           of: find.byKey(const ValueKey('field-Title')),
@@ -207,7 +206,7 @@ void main() {
         ),
       );
       expect(field.controller.text, 'Coffee and a chat');
-      expect(chip, findsNothing);
+      expect(ideas, findsNothing);
     });
 
     testWidgets('follow the activity', (tester) async {
@@ -216,15 +215,13 @@ void main() {
       await tester.ensureVisible(walk);
       await tester.pumpAndSettle();
       await tester.tap(walk);
-      await tester.pump();
-      expect(
-        find.byKey(const ValueKey('title-suggestion-Evening walk')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('title-suggestion-Coffee and a chat')),
-        findsNothing,
-      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(ideas);
+      await tester.pumpAndSettle();
+      await tester.tap(ideas);
+      await tester.pumpAndSettle();
+      expect(planMenuRow('Evening walk'), findsOneWidget);
+      expect(planMenuRow('Coffee and a chat'), findsNothing);
     });
   });
 }

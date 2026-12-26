@@ -28,6 +28,7 @@ func TestRevocationCheckedProcedures(t *testing.T) {
 		"/dzeroth.identity.v1.IdentityService/ConfirmSignInMethods",
 		"/dzeroth.identity.v1.IdentityService/DeleteAccount",
 		"/dzeroth.identity.v1.IdentityService/EndOtherSessions",
+		"/dzeroth.identity.v1.IdentityService/EndSession",
 		"/dzeroth.identity.v1.IdentityService/RemoveSignInMethod",
 		"/dzeroth.identity.v1.IdentityService/RequestAccountExport",
 		"/dzeroth.keys.v1.KeyService/RemoveKeyDevice",

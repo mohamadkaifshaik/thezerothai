@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
-import '../../../core/widgets/layout/tablet_modal.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../messages/domain/e2ee/device/encryption_device.dart';
@@ -82,10 +81,6 @@ Future<void> requestSignOut(BuildContext context) async {
   if (_deciding[auth] ?? false) return;
   _deciding[auth] = true;
   final navigator = Navigator.of(context, rootNavigator: true);
-  // Where the dialog sits on the tablet layout is decided here, from the
-  // button (a shell page or the rail: beside the rail); the navigator's own
-  // context below knows nothing of the shell.
-  final host = TabletModalHost.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   final report = context.read<UnexpectedErrorReporter?>();
   try {
@@ -96,7 +91,6 @@ Future<void> requestSignOut(BuildContext context) async {
         confirmed =
             await showAppDialog<bool>(
               context: navigator.context,
-              host: host,
               destructive: true,
               maxWidth: AppSize.alertDialogMax,
               builder: (_) => const AppConfirmDialog(
@@ -132,7 +126,7 @@ Future<void> requestSignOut(BuildContext context) async {
       return;
     }
     if (!navigator.mounted) return;
-    final choice = await showSignOutDraftsDialog(navigator.context, host: host);
+    final choice = await showSignOutDraftsDialog(navigator.context);
     if (choice == null) return;
     if (choice == SignOutDraftsChoice.delete) {
       try {

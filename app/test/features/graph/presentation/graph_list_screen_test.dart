@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/domain/graph_list_extra.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/helpers/verified_ticks.dart';
 
@@ -444,7 +446,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Retry'), findsNothing);
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(findDz(DzIcons.lock), findsOneWidget);
     });
 
     testWidgets('the Following tab says whose list it is', (tester) async {

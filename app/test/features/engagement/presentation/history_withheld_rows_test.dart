@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -208,8 +209,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder cards() =>
-      find.byType(PostCard);
+  Finder cards() => find.byType(PostCard);
   Finder boxes() => find.byType(ProtectedPostBox);
   Finder button(String label) => find.widgetWithText(AppPillButton, label);
 
@@ -501,7 +501,7 @@ void main() {
           find
               .descendant(
                 of: cards(),
-                matching: byActionIcon(Icons.bookmark),
+                matching: findDz(DzIcons.save, filled: true),
               )
               .first,
         );

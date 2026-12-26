@@ -127,26 +127,27 @@ void main() {
 
   testWidgets('info: a plan is added, changed and taken off', (tester) async {
     await pump(tester, aGroup(), info(picks: server.public.first));
+    await tester.tap(find.byKey(GroupInfoScreen.menuKey));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(kGroupChoosePlan));
     await tester.pumpAndSettle();
     expect(chats.calls, contains('settings plan=$kBeaconIdA'));
     expect(find.text('Doubles, all levels'), findsOneWidget);
-    expect(find.text(kGroupChoosePlan), findsNothing);
 
     // The same one again changes nothing.
     final before = chats.calls.length;
-    await tester.tap(find.byKey(GroupInfoScreen.planMenuKey));
+    await tester.tap(find.byKey(GroupInfoScreen.menuKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose another plan'));
+    await tester.tap(find.text(kGroupChangePlan));
     await tester.pumpAndSettle();
     expect(chats.calls, hasLength(before));
 
-    await tester.tap(find.byKey(GroupInfoScreen.planMenuKey));
+    await tester.tap(find.byKey(GroupInfoScreen.menuKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Take the plan off'));
+    await tester.tap(find.text(kGroupPlanOff));
     await tester.pumpAndSettle();
     expect(chats.calls, contains('settings plan='));
-    expect(find.text(kGroupChoosePlan), findsOneWidget);
+    expect(find.text('Doubles, all levels'), findsNothing);
   });
 
   testWidgets('info: who may not edit the group sees the plan, no menu', (
@@ -158,7 +159,7 @@ void main() {
       info(),
     );
     expect(find.text('Doubles, all levels'), findsOneWidget);
-    expect(find.byKey(GroupInfoScreen.planMenuKey), findsNothing);
+    expect(find.byKey(GroupInfoScreen.menuKey), findsNothing);
     await pump(tester, aGroup(admin: false)..infoAdminsOnly = true, info());
     expect(find.text(kGroupChoosePlan), findsNothing);
   });
@@ -168,7 +169,7 @@ void main() {
   ) async {
     await pump(tester, about('999'), info());
     expect(find.text(kGroupPlanUnseen), findsOneWidget);
-    expect(find.byKey(GroupInfoScreen.planMenuKey), findsOneWidget);
+    expect(find.byKey(GroupInfoScreen.menuKey), findsOneWidget);
     await pump(
       tester,
       about('999', admin: false)..infoAdminsOnly = true,

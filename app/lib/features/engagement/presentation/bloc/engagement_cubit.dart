@@ -192,23 +192,6 @@ class EngagementCubit extends Cubit<EngagementState> {
     emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
   }
 
-  /// Drops session reply deltas for [postIds] unconditionally. Only for
-  /// counts known to include every reply of this session; a refreshed feed
-  /// uses [reconcileReplyCounts].
-  void clearReplyDeltasFor(Iterable<String> postIds) {
-    if (isClosed || state.replyDeltas.isEmpty) return;
-    Map<String, int>? next;
-    for (final id in postIds) {
-      if (state.replyDeltas.containsKey(id)) {
-        next ??= Map<String, int>.of(state.replyDeltas);
-        next.remove(id);
-        _replyMeta.remove(id);
-      }
-    }
-    if (next == null) return;
-    emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
-  }
-
   /// Reconciles session reply deltas with server reply counts
   /// ([serverCounts], post id to `replyCount`) that were requested at
   /// [requestedAt]. A delta is dropped once the server's count shows it;

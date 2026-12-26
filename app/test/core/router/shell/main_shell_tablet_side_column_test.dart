@@ -1,6 +1,6 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -51,12 +51,19 @@ void main() {
   }
 
   final column = find.byType(AppSideColumn);
-  Rect page(WidgetTester tester) => tester.getRect(find.byType(AppTopBar));
+  /// The page with the line between it and the column.
+  Rect page(WidgetTester tester) {
+    final rect = tester.getRect(find.byType(AppPageBar));
+    if (column.evaluate().isEmpty) return rect;
+    return Directionality.of(tester.element(column)) == TextDirection.ltr
+        ? Rect.fromLTRB(rect.left, rect.top, rect.right + 1, rect.bottom)
+        : Rect.fromLTRB(rect.left - 1, rect.top, rect.right, rect.bottom);
+  }
   Finder inColumn(Finder of) => find.descendant(of: column, matching: of);
 
   for (final (width, feed) in const [
     (1024.0, 600.0),
-    (1080.0, 610.0),
+    (1080.0, 656.0),
     (1180.0, 680.0),
     (1199.0, 680.0),
   ]) {
@@ -156,11 +163,21 @@ void main() {
     expectNoOverflow(tester);
   });
 
-  testWidgets('another page keeps the whole width, Home has it back', (
+  testWidgets('beside any other page: trends and the links', (tester) async {
+    final rig = await pump(tester, location: '/bookmarks');
+    expect(page(tester).width, AppSize.contentMax);
+    expect(inColumn(find.text('#tag4')), findsOneWidget);
+    expect(inColumn(find.text('Your next plans')), findsNothing);
+    expect(inColumn(find.text('Help')), findsOneWidget);
+    expect(rig.suggestionCalls, 0);
+    expectNoOverflow(tester);
+  });
+
+  testWidgets('Plans keeps the whole width, Home has the column back', (
     tester,
   ) async {
     final rig = await pump(tester);
-    rig.router.go('/bookmarks');
+    rig.router.go('/plans');
     await tester.pumpAndSettle();
     expect(column, findsNothing);
     expect(page(tester).width, 1024 - 80);

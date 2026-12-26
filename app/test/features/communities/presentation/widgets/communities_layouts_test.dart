@@ -91,7 +91,7 @@ void main() {
           await _open(tester, _pages['communities']!, size);
           expect(find.byTooltip('Back'), phone ? findsOneWidget : findsNothing);
           final card = find.byKey(const ValueKey('mine-$kRigCommunityId'));
-          expect(tester.getSize(card).width, 156);
+          expect(tester.getSize(card).width, 148);
           expect(
             find.descendant(of: card, matching: find.byType(AppScene)),
             findsOneWidget,
@@ -127,7 +127,7 @@ void main() {
 
       group('Community', () {
         testWidgets('the look: the drawing with Back on it, then the name, as '
-            'on a List', (tester) async {
+            'on a list', (tester) async {
           await _open(tester, _pages['community']!, size);
           final cover = tester.getRect(find.byType(AppPageCover));
           expect(cover.height, phone ? 110 : 130);

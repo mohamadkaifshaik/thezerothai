@@ -26,6 +26,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -143,12 +144,12 @@ void main() {
   Future<void> openReportSheet(WidgetTester tester) async {
     await tester.tap(menu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Report Community'));
+    await tester.tap(find.text('Report community'));
     await tester.pumpAndSettle();
   }
 
   Future<void> sendSpam(WidgetTester tester) async {
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.ensureVisible(send());
     await tester.pumpAndSettle();
@@ -160,7 +161,7 @@ void main() {
     pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
     pb.CommunityRole.COMMUNITY_ROLE_NONE,
   ]) {
-    testWidgets('${role.name}: the menu offers Report Community', (
+    testWidgets('${role.name}: the menu offers Report community', (
       tester,
     ) async {
       stubRole(role);
@@ -168,7 +169,7 @@ void main() {
       expect(menu(), findsOneWidget);
       await tester.tap(menu());
       await tester.pumpAndSettle();
-      expect(find.text('Report Community'), findsOneWidget);
+      expect(find.text('Report community'), findsOneWidget);
     });
   }
 
@@ -197,7 +198,7 @@ void main() {
     stubReport();
     await open(tester);
     await openReportSheet(tester);
-    expect(find.text('Report Chess club'), findsOneWidget);
+    expect(findReportSheet('Chess club'), findsOneWidget);
     await sendSpam(tester);
 
     final call = verify(

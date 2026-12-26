@@ -194,8 +194,6 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
             );
           });
           final header = !widget.inViewer;
-          final phone =
-              MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
           final content = Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -233,37 +231,15 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               }
             },
             child: Scaffold(
-              appBar: phone || !header
-                  ? null
-                  : AppTopBar.of(
-                      context,
-                      title: 'Post',
-                      subtitle: chain.length > 0
-                          ? 'Thread · ${chain.length} posts'
-                          : null,
-                      onBack: () => leavePostScreen(context),
-                      actions: [
-                        if (chain.backToRootPostId case final rootId?)
-                          AppPillButton(
-                            key: const ValueKey('back-to-root-post'),
-                            label: 'Back to Post',
-                            icon: Icons.turn_left_rounded,
-                            variant: AppButtonVariant.text,
-                            onPressed: () =>
-                                navigateBackToRootPost(context, rootId),
-                          ),
-                      ],
-                    ),
               body: SafeArea(
                 // The floating bar overlays the page: the scroll view runs
                 // behind it and ends with the bar's inset.
                 bottom: false,
-                child: phone && header
+                child: header
                     ? Column(
                         children: [
                           PostPageHeader(
                             threadLength: chain.length,
-                            authorHandle: chain.handle,
                             backToRootPostId: chain.backToRootPostId,
                           ),
                           Expanded(child: content),

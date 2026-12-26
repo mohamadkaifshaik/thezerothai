@@ -6,9 +6,11 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -107,7 +109,7 @@ Future<VideoProject?> showVideoEditor(
     frameAt: frameAt ?? videoFrameAt,
     editCover: editCover ?? editCoverInPhotoEditor,
   );
-  if (TabletModalHost.of(context) != null) {
+  if (opensAsDialog(context)) {
     return showEditorWindow(
       context,
       semanticLabel: 'Edit video',
@@ -765,7 +767,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       bar: (wide) => EditorTopBar(
         leading: [
           EditorRoundButton(
-            icon: Icons.close,
+            icon: DzIcons.close,
             label: 'Cancel',
             onPressed: _close,
           ),
@@ -901,11 +903,11 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   // ---- Tool buttons ------------------------------------------------------
 
   static const _icons = {
-    _Tool.trim: Icons.content_cut,
-    _Tool.captions: Icons.closed_caption_outlined,
-    _Tool.text: Icons.text_fields,
-    _Tool.cover: Icons.add_photo_alternate_outlined,
-    _Tool.settings: Icons.sell_outlined,
+    _Tool.trim: DzIcons.cut,
+    _Tool.captions: DzIcons.alt,
+    _Tool.text: DzIcons.text,
+    _Tool.cover: DzIcons.image,
+    _Tool.settings: DzIcons.tag,
   };
 
   /// The tools beside the picture; choosing one keeps the open one's changes
@@ -938,7 +940,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       ),
     if (_canSave)
       EditorTool(
-        icon: Icons.download_outlined,
+        icon: DzIcons.download,
         label: 'Save',
         onPressed: _busy ? null : _save,
       ),
@@ -1091,13 +1093,13 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     final at = project.coverFrame ?? project.range.start;
     final edit = EditorPill(
       label: 'Edit cover',
-      icon: Icons.edit_outlined,
+      icon: DzIcons.compose,
       light: true,
       onPressed: _busy ? null : _editCover,
     );
     final upload = EditorPill(
       label: 'Upload new',
-      icon: Icons.upload_outlined,
+      icon: DzIcons.upload,
       onPressed: _busy ? null : _uploadCover,
     );
     return Column(
@@ -1179,7 +1181,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       ? null
       : EditorPill(
           label: 'Use a video frame',
-          icon: Icons.movie_outlined,
+          icon: DzIcons.video,
           onPressed: _busy
               ? null
               : () => _chooseCoverFrame(
@@ -1189,7 +1191,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
 
   // ---- Strips ------------------------------------------------------------
 
-  VideoPlaybackRow _playback(VideoProject project, {String? keeping}) =>
+  VideoPlaybackRow _playback(VideoProject project, {TextSpan? keeping}) =>
       VideoPlaybackRow(
         player: _player,
         duration: _duration,
@@ -1258,8 +1260,20 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       playback: _playback(
         project,
         keeping: kept == _duration
-            ? 'Keeping the whole video'
-            : 'Keeping ${videoLength(kept)} of ${videoLength(_duration)}',
+            ? const TextSpan(text: 'Keeping the whole video')
+            : TextSpan(
+                text: 'Keeping ',
+                children: [
+                  TextSpan(
+                    text: videoLength(kept),
+                    style: const TextStyle(
+                      color: EditorColors.onButton,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextSpan(text: ' of ${videoLength(_duration)}'),
+                ],
+              ),
       ),
       strip: (position) => _tool == _Tool.cover
           ? Padding(
@@ -1340,11 +1354,7 @@ class _PlayMark extends StatelessWidget {
         shape: BoxShape.circle,
         color: EditorColors.background.withValues(alpha: 0.66),
       ),
-      child: const Icon(
-        Icons.play_arrow,
-        size: 28,
-        color: EditorColors.onButton,
-      ),
+      child: const DzIcon(DzIcons.play, size: 28, color: EditorColors.onButton),
     ),
   );
 }

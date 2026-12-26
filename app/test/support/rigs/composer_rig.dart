@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/router/routes/compose_routes.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -103,7 +103,7 @@ Future<W6ComposerRig> pumpW6Composer(
   /// Wraps the whole app (extra providers a home page needs).
   Widget Function(Widget app)? wrapApp,
 
-  /// Mounts the app's real `/compose` route (`AppRouter.composeRoute()`,
+  /// Mounts the app's real `/compose` route (`buildComposeRoute()`,
   /// which reads `?quote=` and the route extras) in place of the bare
   /// `ComposerScreen` route.
   bool realComposeRoute = false,
@@ -171,7 +171,7 @@ Future<W6ComposerRig> pumpW6Composer(
             home?.call(context) ?? const Scaffold(body: Text('home page')),
       ),
       if (realComposeRoute)
-        AppRouter.composeRoute()
+        buildComposeRoute()
       else
         GoRoute(
           path: '/compose',

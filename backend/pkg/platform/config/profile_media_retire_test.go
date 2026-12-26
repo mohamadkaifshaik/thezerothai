@@ -51,7 +51,7 @@ func TestLoad_ProfileMediaRetire(t *testing.T) {
 }
 
 // TestProfileMediaRetire_Allows is the one rule publish, handler and opsctl share: off allows nothing, all allows
-// AVATAR; a POST image, a legacy BANNER image (or anything unknown) is never retired by this step.
+// the three avatars; a POST image, a legacy BANNER image (or anything unknown) is never retired by this step.
 func TestProfileMediaRetire_Allows(t *testing.T) {
 	tests := []struct {
 		mode    ProfileMediaRetire
@@ -60,6 +60,9 @@ func TestProfileMediaRetire_Allows(t *testing.T) {
 	}{
 		{ProfileMediaRetireOff, "AVATAR", false},
 		{ProfileMediaRetireAll, "AVATAR", true},
+		{ProfileMediaRetireAll, "COMMUNITY_AVATAR", true},
+		{ProfileMediaRetireAll, "GROUP_AVATAR", true},
+		{ProfileMediaRetireOff, "GROUP_AVATAR", false},
 		{ProfileMediaRetireAll, "BANNER", false}, // legacy banners are never retired
 		{ProfileMediaRetireAll, "POST", false},
 		{ProfileMediaRetireAll, "", false},

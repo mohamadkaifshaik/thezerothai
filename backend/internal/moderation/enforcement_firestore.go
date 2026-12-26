@@ -7,12 +7,15 @@
 //	mine     uid == U ORDER BY createdAt DESC LIMIT 50                         -> (uid ASC, createdAt DESC) index
 //	active   uid == U LIMIT 50 (inside the transaction; filtered in code)      -> single-field index
 //	appeals  appealState == PENDING ORDER BY appealedAt ASC, __name__ ASC      -> (appealState, appealedAt ASC, __name__ ASC)
+//	history  the subject's enforcements as in "mine", LIMIT 20; moderationCases targetOwnerId == U AND resolution ==
+//	         DISMISSED LIMIT 50 (sorted in code)                               -> single-field indexes
 //	ranked   accountRestrictions leaderboardUntil > now LIMIT 1000             -> single-field index
 package moderation
 
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -47,6 +50,7 @@ type enforcementDoc struct {
 	TargetType   string     `firestore:"targetType"`
 	TargetID     string     `firestore:"targetId"`
 	Note         string     `firestore:"note"`
+	Message      string     `firestore:"message,omitempty"`
 	IssuedBy     string     `firestore:"issuedBy"`
 	CreatedAt    time.Time  `firestore:"createdAt"`
 	ExpiresAt    *time.Time `firestore:"expiresAt"`
@@ -66,7 +70,7 @@ type enforcementDoc struct {
 func toEnforcementDoc(e Enforcement) enforcementDoc {
 	d := enforcementDoc{
 		UID: e.UID, Kind: string(e.Kind), RuleCode: e.RuleCode, CaseID: e.CaseID, TargetType: string(e.TargetType), TargetID: e.TargetID,
-		Note: e.Note, IssuedBy: e.IssuedBy, CreatedAt: e.CreatedAt.UTC(), ExpiresAt: optTime(e.ExpiresAt), LiftedAt: optTime(e.LiftedAt),
+		Note: e.Note, Message: e.Message, IssuedBy: e.IssuedBy, CreatedAt: e.CreatedAt.UTC(), ExpiresAt: optTime(e.ExpiresAt), LiftedAt: optTime(e.LiftedAt),
 		LiftedReason: e.LiftedReason, AppealState: string(e.Appeal), AppealText: e.AppealText, AppealedAt: optTime(e.AppealedAt),
 		AppealKey: e.AppealKey, DecidedBy: e.DecidedBy, DecidedAt: optTime(e.DecidedAt), DecisionNote: e.DecisionNote,
 	}
@@ -79,7 +83,7 @@ func toEnforcementDoc(e Enforcement) enforcementDoc {
 func (d enforcementDoc) toEnforcement(id string) Enforcement {
 	return Enforcement{
 		ID: id, UID: d.UID, Kind: EnforcementKind(d.Kind), RuleCode: d.RuleCode, CaseID: d.CaseID, TargetType: TargetType(d.TargetType),
-		TargetID: d.TargetID, Note: d.Note, IssuedBy: d.IssuedBy, CreatedAt: d.CreatedAt.UTC(), ExpiresAt: fromOpt(d.ExpiresAt),
+		TargetID: d.TargetID, Note: d.Note, Message: d.Message, IssuedBy: d.IssuedBy, CreatedAt: d.CreatedAt.UTC(), ExpiresAt: fromOpt(d.ExpiresAt),
 		LiftedAt: fromOpt(d.LiftedAt), LiftedReason: d.LiftedReason, Appeal: AppealState(d.AppealState), AppealText: d.AppealText,
 		AppealedAt: fromOpt(d.AppealedAt), AppealKey: d.AppealKey, DecidedBy: d.DecidedBy, DecidedAt: fromOpt(d.DecidedAt),
 		DecisionNote: d.DecisionNote,
@@ -163,11 +167,13 @@ func (r *FirestoreRepo) writeRestrictions(b store.Batch, uid string, es []Enforc
 
 // EnforceParams is one EnforceAccount.
 type EnforceParams struct {
-	CaseID         string
-	Kind           EnforcementKind
-	Days           int
-	RuleCode       string
-	Note           string
+	CaseID   string
+	Kind     EnforcementKind
+	Days     int
+	RuleCode string
+	Note     string
+	// Message is shown to the subject.
+	Message        string
 	IdempotencyKey string
 	Now            time.Time
 }
@@ -196,11 +202,8 @@ func (r *FirestoreRepo) EnforceAccount(ctx context.Context, actor Actor, p Enfor
 		if !cs.exists {
 			return ErrCaseNotFound
 		}
-		subject := cs.c.TargetOwnerID
-		if cs.c.TargetType == TargetAccount {
-			subject = cs.c.TargetID
-		}
-		if subject == "" || subject == deletedAccount {
+		subject := cs.c.subject()
+		if subject == "" {
 			return ErrNoSubject
 		}
 		id := EnforcementID(subject, p.IdempotencyKey)
@@ -222,7 +225,7 @@ func (r *FirestoreRepo) EnforceAccount(ctx context.Context, actor Actor, p Enfor
 		if err != nil {
 			return err
 		}
-		e = Enforcement{ID: id, UID: subject, Kind: p.Kind, RuleCode: p.RuleCode, CaseID: cs.c.ID, Note: p.Note, IssuedBy: a.UID,
+		e = Enforcement{ID: id, UID: subject, Kind: p.Kind, RuleCode: p.RuleCode, CaseID: cs.c.ID, Note: p.Note, Message: p.Message, IssuedBy: a.UID,
 			CreatedAt: p.Now.UTC(), Appeal: AppealNone}
 		if cs.c.TargetType != TargetAccount {
 			e.TargetType, e.TargetID = cs.c.TargetType, cs.c.TargetID
@@ -263,6 +266,66 @@ func (r *FirestoreRepo) MyEnforcements(ctx context.Context, uid string) ([]Enfor
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// HistoryEntry is one earlier decision about an account: an enforcement, or (Kind "") a dismissed case.
+type HistoryEntry struct {
+	Kind      EnforcementKind
+	RuleCode  string
+	DecidedAt time.Time
+	DecidedBy string
+	Appeal    AppealState
+	ExpiresAt time.Time
+	CaseID    string
+}
+
+const (
+	// MaxAccountHistory bounds what GetCase says about the account before.
+	MaxAccountHistory = 20
+	// maxDismissedRead bounds the dismissed cases one history reads; they come unordered (no composite index) and the
+	// newest of them are kept.
+	maxDismissedRead = 50
+)
+
+// AccountHistory returns what was decided about the account behind c before, newest first, at most MaxAccountHistory:
+// its enforcements, and its other cases that were dismissed. Nil when c has no account to speak of.
+func (r *FirestoreRepo) AccountHistory(ctx context.Context, c Case) ([]HistoryEntry, error) {
+	uid := c.subject()
+	if uid == "" {
+		return nil, nil
+	}
+	enf, err := r.client.Collection(enforcementsCollection).Where("uid", "==", uid).OrderBy("createdAt", firestore.Desc).
+		Limit(MaxAccountHistory).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("moderation: account history: %w", err)
+	}
+	var out []HistoryEntry
+	for _, s := range enf {
+		e, err := decodeEnforcement(s)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, HistoryEntry{Kind: e.Kind, RuleCode: e.RuleCode, DecidedAt: e.CreatedAt, DecidedBy: e.IssuedBy, Appeal: e.Appeal,
+			ExpiresAt: e.ExpiresAt, CaseID: e.CaseID})
+	}
+	dismissed, err := r.client.Collection(casesCollection).Where("targetOwnerId", "==", uid).Where("resolution", "==", string(CaseActionDismiss)).
+		Limit(maxDismissedRead).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("moderation: account history: dismissed cases: %w", err)
+	}
+	for _, s := range dismissed {
+		var d caseDoc
+		if err := s.DataTo(&d); err != nil {
+			return nil, fmt.Errorf("moderation: decode case: %w", err)
+		}
+		other := d.toCase(s.Ref.ID)
+		if other.ID == c.ID || other.State.Open() || other.ResolvedAt.IsZero() {
+			continue // this case, or one that new reports opened again
+		}
+		out = append(out, HistoryEntry{RuleCode: other.RuleCode, DecidedAt: other.ResolvedAt, DecidedBy: other.ResolvedBy, CaseID: other.ID})
+	}
+	slices.SortStableFunc(out, func(a, b HistoryEntry) int { return b.DecidedAt.Compare(a.DecidedAt) })
+	return out[:min(len(out), MaxAccountHistory)], nil
 }
 
 // SubmitAppeal records uid's one appeal of enforcement id (ErrEnforcementNotFound when it is missing or someone

@@ -1,9 +1,11 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/engagement/domain/poll_display.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/menus/poll_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/poll_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -128,7 +130,7 @@ void main() {
         onCancel: () => cancels++,
         onChange: () {},
       );
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
       expect(find.byKey(const ValueKey('poll-change-vote')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('poll-choice-2')));
       expect(votes, [2]);

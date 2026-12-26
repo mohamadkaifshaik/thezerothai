@@ -40,6 +40,7 @@ class MockAuthRepository extends Mock implements AuthRepository {}
 MockAuthRepository deleteScreenAuth() {
   final auth = MockAuthRepository();
   when(() => auth.reauthUsesPassword).thenReturn(false);
+  when(() => auth.linkedSignInProviders).thenReturn(const ['google.com']);
   return auth;
 }
 
@@ -262,7 +263,7 @@ void main() {
     );
 
     expect(path, AppRouter.accountDeletedPath);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('/settings/export also redirects with the flag off', (

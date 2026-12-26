@@ -47,6 +47,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../support/helpers/composer_tools.dart';
 import '../support/fakes/fake_beacons_server.dart';
 import '../support/fakes/fake_drafts_repository.dart';
 import '../support/fakes/fake_recent_photos.dart';
@@ -467,8 +468,7 @@ void main() {
   );
   pictureScreen('composer_photos', (tester, look) async {
     await _openComposer(tester, look);
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
+    await addMedia(tester, 'Photos');
     await tester.tap(find.bySemanticsLabel('Recent photo 1'));
     await tester.pumpAndSettle();
   }, looks: kOverlayLooks);

@@ -1,7 +1,10 @@
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:dzeroth/core/widgets/states/app_error_view.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/join_note_sheet.dart';
@@ -11,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   group('Batch 4 responsive overflow regressions', () {
     testWidgets(
-      'H-12: desktop NavigationRail does not overflow vertically at 1280x600',
+      'H-12: desktop AppNavRail does not overflow vertically at 1280x600',
       (tester) async {
         tester.view.physicalSize = const Size(1280, 600);
         tester.view.devicePixelRatio = 1.0;
@@ -20,10 +23,9 @@ void main() {
         final destinations = [
           for (var i = 0; i < 11; i++)
             AppNavDestination(
-              icon: Icons.circle_outlined,
-              selectedIcon: Icons.circle,
+              icon: DzIcons.hash,
               label: 'Tab $i',
-              group: i < 5 ? AppNavGroup.primary : AppNavGroup.secondary,
+              group: i < 5 ? AppNavGroup.bar : AppNavGroup.more,
             ),
         ];
 
@@ -34,11 +36,13 @@ void main() {
               destinations: destinations,
               selectedIndex: 0,
               onDestinationSelected: (_) {},
-              onCompose: () {},
-              accountChipBuilder: (_) => const SizedBox(
-                height: 52,
-                child: Text('Account'),
+              create: ShellFabAction(
+                tooltip: 'New post',
+                icon: DzIcons.compose,
+                onPressed: () {},
               ),
+              accountChipBuilder: (_) =>
+                  const SizedBox(height: 52, child: Text('Account')),
               body: const SizedBox.expand(),
             ),
           ),
@@ -48,43 +52,42 @@ void main() {
       },
     );
 
-    testWidgets(
-      'M-15: centered AppTopBar does not overflow at 320px with 2 actions',
-      (tester) async {
-        tester.view.physicalSize = const Size(320, 640);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.reset);
+    testWidgets('M-15: AppTopBar does not overflow at 320px with 2 actions', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: appLightTheme,
-            home: Scaffold(
-              body: CustomScrollView(
-                slivers: [
-                  AppTopBar.sliver(
-                    title: 'Settings',
-                    actions: [
-                      AppTopBarAction(
-                        icon: Icons.search,
-                        tooltip: 'Search',
-                        onPressed: () {},
-                      ),
-                      AppTopBarAction(
-                        icon: Icons.more_horiz,
-                        tooltip: 'More',
-                        onPressed: () {},
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme,
+          home: Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                AppTopBar(
+                  title: 'Settings',
+                  actions: [
+                    AppIconButton(
+                      icon: DzIcons.search,
+                      tooltip: 'Search',
+                      onPressed: () {},
+                    ),
+                    AppIconButton(
+                      icon: DzIcons.more,
+                      tooltip: 'More',
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        );
-        await tester.pump();
-        expect(tester.takeException(), isNull);
-      },
-    );
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('M-15: AppErrorView scrolls cleanly in short viewport', (
       tester,
@@ -122,7 +125,10 @@ void main() {
               ),
               child: SizedBox(
                 height: 300,
-                child: JoinNoteSheet(title: 'Coffee meetup', noteRequired: true),
+                child: JoinNoteSheet(
+                  title: 'Coffee meetup',
+                  noteRequired: true,
+                ),
               ),
             ),
           ),
@@ -140,10 +146,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: appDarkTheme,
-          home: const SplashScreen(),
-        ),
+        MaterialApp(theme: appDarkTheme, home: const SplashScreen()),
       );
       await tester.pump();
       expect(find.text('DZEROTH'), findsOneWidget);

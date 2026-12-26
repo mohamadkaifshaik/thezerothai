@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -291,7 +292,7 @@ class _TapToView extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppPillButton(
       label: ChatImageCopy.tapToView,
-      icon: Icons.photo_outlined,
+      icon: DzIcons.image,
       variant: AppButtonVariant.white,
       compact: true,
       onPressed: onTap,

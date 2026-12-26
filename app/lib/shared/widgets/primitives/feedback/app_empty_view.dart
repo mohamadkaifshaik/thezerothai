@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// An empty list state: an optional [icon], a short [title] and an optional
@@ -21,7 +23,7 @@ class AppEmptyView extends StatelessWidget {
     this.iconColor,
   });
 
-  final IconData? icon;
+  final DzIconData? icon;
   final String title;
   final String? subtitle;
 
@@ -71,7 +73,7 @@ class AppEmptyView extends StatelessWidget {
               ? CrossAxisAlignment.center
               : CrossAxisAlignment.start,
           children: [
-            if (icon != null) ...[
+            if (icon case final icon?) ...[
               ExcludeSemantics(
                 child: Container(
                   width: 60,
@@ -81,7 +83,7 @@ class AppEmptyView extends StatelessWidget {
                     color: theme.colorScheme.surfaceContainerHigh,
                     border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
-                  child: Icon(
+                  child: DzIcon(
                     icon,
                     size: 28,
                     color: iconColor ?? theme.colorScheme.primary,

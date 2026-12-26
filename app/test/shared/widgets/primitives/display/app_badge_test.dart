@@ -59,22 +59,21 @@ void main() {
     final page = theme.colorScheme.surface;
     final name = brightness.name;
 
-    test('tint badge accent label >= 4.5:1 on its tint ($name)', () {
-      expect(
-        _contrast(colors.accentText, AppTintBadge.accentFill(page)),
-        greaterThanOrEqualTo(4.5),
-      );
-    });
-
-    test('tint badge neutral label >= 4.5:1 ($name)', () {
-      expect(
-        _contrast(
-          colors.secondaryOnRaised,
-          theme.colorScheme.surfaceContainerHigh,
-        ),
-        greaterThanOrEqualTo(4.5),
-      );
-    });
+    for (final (tone, ink, fill) in [
+      ('accent', colors.accentText, colors.tealTint),
+      ('danger', theme.colorScheme.error, colors.dangerTint),
+      ('warning', colors.warning, colors.warningTint),
+      ('info', colors.infoText, colors.infoTint),
+      (
+        'neutral',
+        theme.colorScheme.onSurface,
+        theme.colorScheme.surfaceContainerHigh,
+      ),
+    ]) {
+      test('$tone ink >= 4.5:1 on its tint ($name)', () {
+        expect(_contrast(ink, fill), greaterThanOrEqualTo(4.5));
+      });
+    }
 
     test('unread dot is >= 3:1 against its ring ($name)', () {
       expect(_contrast(colors.accentText, page), greaterThanOrEqualTo(3));

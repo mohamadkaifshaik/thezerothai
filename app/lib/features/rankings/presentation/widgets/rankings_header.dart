@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/display/app_menu_pill.dart';
 import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../domain/ranking_models.dart';
@@ -19,7 +21,6 @@ class RankingsFilters extends StatelessWidget {
     required this.scope,
     required this.window,
     required this.category,
-    this.region,
     required this.onScope,
     required this.onWindow,
     required this.onCategory,
@@ -29,8 +30,6 @@ class RankingsFilters extends StatelessWidget {
   final RankingWindow window;
   final RankingCategory category;
 
-  /// First of the pills, where the header has no room for it.
-  final Widget? region;
   final ValueChanged<RankingScope> onScope;
   final ValueChanged<RankingWindow> onWindow;
   final ValueChanged<RankingCategory> onCategory;
@@ -40,13 +39,18 @@ class RankingsFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Four words side by side would break at large text.
+    // The world is chosen from the place's menu, and shows once it is.
+    final scopes = [
+      for (final s in RankingScope.values)
+        if (s != RankingScope.global || scope == s) s,
+    ];
+    // The words side by side would break at large text.
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final Widget tiers = large
         ? AppFilterPillRow(
             label: 'Board',
             pills: [
-              for (final s in RankingScope.values)
+              for (final s in scopes)
                 AppFilterPill(
                   label: s.label,
                   selected: s == scope,
@@ -56,7 +60,7 @@ class RankingsFilters extends StatelessWidget {
           )
         : AppSegmentedChoice<RankingScope>(
             label: 'Board',
-            choices: [for (final s in RankingScope.values) (s, s.label)],
+            choices: [for (final s in scopes) (s, s.label)],
             selected: scope,
             onChanged: onScope,
           );
@@ -80,9 +84,9 @@ class RankingsFilters extends StatelessWidget {
                   : Row(
                       spacing: AppSpacing.sm,
                       children: [
-                        Expanded(flex: 8, child: tiers),
-                        Expanded(
-                          flex: 5,
+                        Expanded(child: tiers),
+                        SizedBox(
+                          width: 220,
                           child: AppSegmentedChoice<RankingWindow>(
                             label: 'Period',
                             choices: [
@@ -99,7 +103,6 @@ class RankingsFilters extends StatelessWidget {
             AppFilterPillRow(
               label: 'What the points came from',
               pills: [
-                ?region,
                 if (!wide) _WindowPill(window: window, onChanged: onWindow),
                 for (final c in RankingCategory.values)
                   AppFilterPill(
@@ -123,7 +126,7 @@ class _WindowPill extends StatelessWidget {
   final ValueChanged<RankingWindow> onChanged;
 
   @override
-  Widget build(BuildContext context) => _MenuPill<RankingWindow>(
+  Widget build(BuildContext context) => AppMenuPill<RankingWindow>(
     label: rankingWindowLabel(window),
     spoken: 'Period, ${rankingWindowLabel(window)}',
     onSelected: onChanged,
@@ -132,7 +135,7 @@ class _WindowPill extends StatelessWidget {
         PopupMenuItem(
           value: w,
           child: AppMenuItemRow(
-            icon: Icons.schedule,
+            icon: DzIcons.clock,
             label: rankingWindowLabel(w),
             selected: w == window,
           ),
@@ -152,6 +155,8 @@ class RankingRegionPill extends StatelessWidget {
     required this.onChanged,
     required this.ownCityLabel,
     required this.onOwnCity,
+    this.onWorld,
+    this.onShare,
   });
 
   /// The region shown now.
@@ -164,16 +169,26 @@ class RankingRegionPill extends StatelessWidget {
   final String ownCityLabel;
   final VoidCallback onOwnCity;
 
-  /// Not a geo_code.
+  /// Shows the world's board; null while it is shown.
+  final VoidCallback? onWorld;
+
+  /// Shares the board shown, from the pill's place on the screen.
+  final ValueChanged<BuildContext>? onShare;
+
+  // Not geo_codes.
   static const _ownCity = '#own-city';
+  static const _world = '#world';
+  static const _share = '#share';
 
   @override
-  Widget build(BuildContext context) => _MenuPill<String>(
+  Widget build(BuildContext context) => AppMenuPill<String>(
     label: label,
     spoken: 'Region, $label',
-    icon: Icons.place_outlined,
+    icon: DzIcons.mapPin,
     onSelected: (code) {
       if (code == _ownCity) return onOwnCity();
+      if (code == _world) return onWorld!();
+      if (code == _share) return onShare!(context);
       final name = code.isEmpty
           ? ''
           : regions.firstWhere((r) => r.code == code).name;
@@ -184,7 +199,7 @@ class RankingRegionPill extends StatelessWidget {
         PopupMenuItem(
           value: '',
           child: AppMenuItemRow(
-            icon: Icons.home_outlined,
+            icon: DzIcons.home,
             label: 'Where you are',
             selected: selectedCode.isEmpty,
           ),
@@ -193,7 +208,7 @@ class RankingRegionPill extends StatelessWidget {
           PopupMenuItem(
             value: r.code,
             child: AppMenuItemRow(
-              icon: Icons.location_on_outlined,
+              icon: DzIcons.mapPin,
               label: r.name,
               selected: r.code == selectedCode,
             ),
@@ -202,52 +217,18 @@ class RankingRegionPill extends StatelessWidget {
       ],
       PopupMenuItem(
         value: _ownCity,
-        child: AppMenuItemRow(
-          icon: Icons.emoji_events_outlined,
-          label: ownCityLabel,
-        ),
+        child: AppMenuItemRow(icon: DzIcons.trophy, label: ownCityLabel),
       ),
-    ],
-  );
-}
-
-/// An [AppFilterPill] that opens a menu under itself.
-class _MenuPill<T> extends StatelessWidget {
-  const _MenuPill({
-    required this.label,
-    required this.spoken,
-    required this.items,
-    required this.onSelected,
-    this.icon,
-  });
-
-  final String label;
-  final String spoken;
-  final IconData? icon;
-  final PopupMenuItemBuilder<T> items;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) => AppFilterPill(
-    label: label,
-    semanticsLabel: spoken,
-    icon: icon,
-    opens: true,
-    selected: false,
-    onPressed: () async {
-      final pill = context.findRenderObject()! as RenderBox;
-      final overlay =
-          Overlay.of(context).context.findRenderObject()! as RenderBox;
-      final chosen = await showMenu<T>(
-        context: context,
-        position: RelativeRect.fromRect(
-          pill.localToGlobal(Offset(0, pill.size.height), ancestor: overlay) &
-              Size(pill.size.width, 0),
-          Offset.zero & overlay.size,
+      if (onWorld != null)
+        const PopupMenuItem(
+          value: _world,
+          child: AppMenuItemRow(icon: DzIcons.globe, label: 'World'),
         ),
-        items: items(context),
-      );
-      if (chosen != null && context.mounted) onSelected(chosen);
-    },
+      if (onShare != null)
+        const PopupMenuItem(
+          value: _share,
+          child: AppMenuItemRow(icon: DzIcons.share, label: 'Share this board'),
+        ),
+    ],
   );
 }

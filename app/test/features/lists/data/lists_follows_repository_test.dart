@@ -153,7 +153,7 @@ void main() {
     expect(gate.enabled, isTrue);
   });
 
-  test('FEATURE_DISABLED of a follow RPC does not switch Lists off', () async {
+  test('FEATURE_DISABLED of a follow RPC does not switch lists off', () async {
     answer = (_) => const FeatureDisabledException('off', feature: 'x');
     await expectLater(
       repo.listSuggestedMembers(listId: '1'),

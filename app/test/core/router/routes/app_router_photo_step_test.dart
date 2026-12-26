@@ -150,7 +150,7 @@ void main() {
     );
 
     expect(result, AppRouter.onboardingAreaPath);
-    expect(find.text('Skip for now'), findsOneWidget);
+    expect(find.text('Plans happen close by'), findsOneWidget);
   });
 
   testWidgets('a signed-out visitor never sees the photo step', (tester) async {

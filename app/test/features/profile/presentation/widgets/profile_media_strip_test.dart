@@ -82,13 +82,13 @@ Finder _tile(String id) => find.byKey(ValueKey('profile-media-$id-0'));
 
 void main() {
   group('profileMediaTiles', () {
-    test('newest post first, each post in its own order, at most 6', () {
+    test('newest post first, each post in its own order, at most 3', () {
       final tiles = profileMediaTiles([
         _post('a', images: 2),
         _post('b', images: 3),
         _post('c', images: 4),
       ]);
-      expect(_ids(tiles), ['a/0', 'a/1', 'b/0', 'b/1', 'b/2', 'c/0']);
+      expect(_ids(tiles), ['a/0', 'a/1', 'b/0']);
     });
 
     test('gaps, reposts and images with no thumbnail are skipped', () {
@@ -247,7 +247,9 @@ void main() {
           ),
           findsOneWidget,
         );
-        // Tab from nothing lands on the first tile.
+        // The heading's action takes the first Tab, the first tile the next.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         final element = tester.element(ink);

@@ -1,15 +1,13 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/engagement/domain/engagement_feature_flag.dart';
 import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
-import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart'
-    show AddPhotoButton;
-import 'package:dzeroth/features/posts/presentation/composer/composer_extras_buttons.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/schedule_controls.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -19,6 +17,7 @@ import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/rigs/composer_rig.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -42,15 +41,10 @@ void main() {
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
   });
 
-  Finder gifBtn() => find.byType(ComposerGifButton);
-  Finder pollBtn() => find.byType(ComposerPollButton);
-  Finder inner(Finder f) =>
-      find.descendant(of: f, matching: find.byType(IconButton));
+  Finder pollBtn() => composerTool(DzIcons.poll);
   Finder draftsBtn() => find.widgetWithText(AppPillButton, 'Drafts');
-  Finder photoBtn() => inner(find.byType(AddPhotoButton));
-  Finder scheduleBtn() => inner(find.byType(ScheduleButton));
-  bool pressable(WidgetTester tester, Finder f) =>
-      tester.widget<IconButton>(f).onPressed != null;
+  Finder photoBtn() => mediaTool;
+  Finder scheduleBtn() => composerTool(DzIcons.clock);
 
   group('flag product', () {
     for (final polls in [false, true]) {
@@ -84,8 +78,16 @@ void main() {
                   pollBtn(),
                   polls && engagement ? findsOneWidget : findsNothing,
                 );
-                expect(gifBtn(), gif && media ? findsOneWidget : findsNothing);
                 expect(photoBtn(), media ? findsOneWidget : findsNothing);
+                if (media) {
+                  await openMediaMenu(tester);
+                  expect(
+                    mediaMenuRow('GIF'),
+                    gif ? findsOneWidget : findsNothing,
+                  );
+                  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+                  await tester.pumpAndSettle();
+                }
                 expect(draftsBtn(), draftsOn ? findsOneWidget : findsNothing);
                 // Typing never throws and, with drafts off, never writes.
                 await tester.enterText(find.byType(TextField), 'hello');
@@ -112,14 +114,13 @@ void main() {
         features: features,
         drafts: drafts,
       );
-      expect(pressable(tester, photoBtn()), isTrue);
-      expect(pressable(tester, scheduleBtn()), isTrue);
-      await tester.ensureVisible(inner(pollBtn()));
-      await tester.tap(inner(pollBtn()));
+      expect(toolIsOn(tester, photoBtn()), isTrue);
+      expect(toolIsOn(tester, scheduleBtn()), isTrue);
+      await tester.ensureVisible(pollBtn());
+      await tester.tap(pollBtn());
       await tester.pumpAndSettle();
-      expect(pressable(tester, photoBtn()), isFalse);
-      expect(pressable(tester, inner(gifBtn())), isFalse);
-      expect(pressable(tester, scheduleBtn()), isFalse);
+      expect(toolIsOn(tester, photoBtn()), isFalse);
+      expect(toolIsOn(tester, scheduleBtn()), isFalse);
       expect(tester.takeException(), isNull);
     });
 
@@ -132,15 +133,14 @@ void main() {
         features: features,
         drafts: drafts,
       );
-      await tester.ensureVisible(inner(pollBtn()));
-      await tester.tap(inner(pollBtn()));
+      await tester.ensureVisible(pollBtn());
+      await tester.tap(pollBtn());
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Remove poll'));
       await tester.tap(find.text('Remove poll'));
       await tester.pumpAndSettle();
-      expect(pressable(tester, photoBtn()), isTrue);
-      expect(pressable(tester, scheduleBtn()), isTrue);
-      expect(pressable(tester, inner(gifBtn())), isTrue);
+      expect(toolIsOn(tester, photoBtn()), isTrue);
+      expect(toolIsOn(tester, scheduleBtn()), isTrue);
     });
   });
 
@@ -161,9 +161,7 @@ void main() {
         features: flags ?? kW6AllFlags,
       );
       rig.gifSource.next = imageBytes('a');
-      await tester.ensureVisible(inner(gifBtn()));
-      await tester.tap(inner(gifBtn()));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'GIF');
       return rig;
     }
 
@@ -240,9 +238,7 @@ void main() {
         textScale: env.textScale,
       );
       rig.gifSource.next = imageBytes('a');
-      await tester.ensureVisible(inner(gifBtn()));
-      await tester.tap(inner(gifBtn()));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'GIF');
       await tester.enterText(find.byType(TextField), 'look at this');
       await tester.pump();
       await tester.tap(find.byTooltip('Close'));
@@ -264,9 +260,7 @@ void main() {
         textScale: env.textScale,
       );
       rig.gifSource.next = imageBytes('a');
-      await tester.ensureVisible(inner(gifBtn()));
-      await tester.tap(inner(gifBtn()));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'GIF');
       await tester.enterText(find.byType(TextField), '🇮🇳' * 100);
       await tester.pump();
       expect(find.byTooltip('Remove GIF'), findsOneWidget);

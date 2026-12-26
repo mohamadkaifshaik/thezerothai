@@ -408,20 +408,20 @@ void main() {
       await open(tester, env: reference);
 
       expect(find.text(notice), findsOneWidget);
-      expect(find.text('2 pending'), findsOneWidget);
+      expect(find.text('2 waiting'), findsOneWidget);
       expect(find.text('@user1'), findsOneWidget);
       expect(find.text('Profile context'), findsOneWidget);
       expect(find.text('@user2'), findsOneWidget);
-      expect(tester.getTopLeft(find.byType(ListView)).dy, 65);
+      expect(tester.getTopLeft(find.byType(ListView)).dy, 61);
       final avatar = tester.getRect(find.byType(AppAvatar).first);
       expect(avatar.left, 16);
-      expect(avatar.size, const Size.square(40));
+      expect(avatar.size, const Size.square(44));
       // The line about the person is under their handle.
       expect(
         tester.getTopLeft(find.text('Profile context')).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(find.text('@user1')).dy),
       );
-      expect(tester.getTopLeft(find.text('User 1')).dx, 68);
+      expect(tester.getTopLeft(find.text('User 1')).dx, 72);
       expect(find.byType(Divider), findsOneWidget); // under the header
     });
 
@@ -528,9 +528,9 @@ void main() {
       final semantics = tester.ensureSemantics();
       await open(tester, env: wide);
 
-      expect(find.text('3 pending'), findsOneWidget);
+      expect(find.text('3 waiting'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('3 pending')).dy,
+        tester.getTopLeft(find.text('3 waiting')).dy,
         greaterThan(tester.getTopLeft(find.text('Follow requests')).dy),
       );
       semantics.dispose();
@@ -567,7 +567,7 @@ void main() {
           );
 
           expectNoOverflow(tester);
-          expect(find.text('1000 or more pending'), findsOneWidget);
+          expect(find.text('1000 or more waiting'), findsOneWidget);
           for (final label in ['Accept', 'Decline']) {
             final pill = answer(label);
             expectMinTarget(tester, pill);
@@ -615,8 +615,8 @@ void main() {
 
   group('rows follow the FollowRequests design', () {
     for (final width in const [600.0, 1024.0]) {
-      testWidgets('at ${width.toInt()}: a 16 dp gutter, 12 dp above and '
-          'below, a 40 dp avatar, a 12 dp gap, no dividers', (tester) async {
+      testWidgets('at ${width.toInt()}: a 16 dp gutter, 10 dp above and '
+          'below, a 44 dp avatar, a 12 dp gap, no dividers', (tester) async {
         stubList([
           page([request(1), request(2)]),
         ]);
@@ -631,11 +631,11 @@ void main() {
 
         final avatars = find.byType(AppAvatar);
         final first = tester.getRect(avatars.at(0));
-        expect(first.size, const Size.square(40));
+        expect(first.size, const Size.square(44));
         final column = tester.getRect(find.byType(PersonRow).first);
         expect(first.left - column.left, AppSpacing.md);
-        // Centred on the 48 dp pills: 12 dp plus the 4 dp the pills add.
-        expect(first.top - column.top, closeTo(16, 0.5));
+        // Centred on the 48 dp pills: 10 dp plus the 2 dp the pills add.
+        expect(first.top - column.top, closeTo(12, 0.5));
         expect(
           tester.getRect(find.text('User 1')).left - first.right,
           closeTo(12, 0.5),

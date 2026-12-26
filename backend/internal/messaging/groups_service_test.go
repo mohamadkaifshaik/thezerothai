@@ -190,6 +190,23 @@ func TestCreateGroup_RefusesPeopleTheCallerCannotMessage(t *testing.T) {
 	}
 }
 
+// "Let people add you to groups" off: nobody can, whoever they follow, and the answer is the one any refusal gives.
+func TestGroups_AddsTurnedOff(t *testing.T) {
+	r := newGroupRig(t)
+	g := r.create(t, bob)
+	off := r.profs.profiles[gCarol]
+	off.GroupAddsOff = true
+	r.profs.profiles[gCarol] = off
+	writes := r.groups.writes
+	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "n", MemberIds: []string{gCarol}})
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
+	_, err = r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: g.GetId(), MemberIds: []string{gCarol}})
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
+	if r.groups.writes != writes {
+		t.Errorf("writes = %d, want none", r.groups.writes-writes)
+	}
+}
+
 func TestGroups_NonMemberGetsOneNotFound(t *testing.T) {
 	r := newGroupRig(t)
 	g := r.create(t, bob)

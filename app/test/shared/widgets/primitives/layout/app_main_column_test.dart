@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
@@ -6,8 +7,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
-import 'package:dzeroth/shared/widgets/primitives/inputs/app_form_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
@@ -56,6 +57,11 @@ class _CounterState extends State<_Counter> {
   Widget build(BuildContext context) => const SizedBox(height: 10);
 }
 
+/// The header's insets from 600 dp, and the gap after Back.
+const double _start = 8;
+const double _end = 12;
+const double _gap = 4;
+
 int _cancelTaps = 0;
 int _actionTaps = 0;
 
@@ -63,24 +69,21 @@ Widget _header({
   bool form = false,
   String? title,
   String actionLabel = 'Save',
-}) => form
-    ? AppFormHeader(
-        title: title ?? 'Edit',
-        onCancel: () => _cancelTaps++,
-        actionLabel: actionLabel,
-        onAction: () => _actionTaps++,
-      )
-    : AppBackHeader(
-        title: title ?? 'Title',
-        onBack: () => _backTaps++,
-        actions: [
-          IconButton(
-            tooltip: 'More',
-            icon: const Icon(Icons.more_vert),
-            onPressed: () => _actionTaps++,
-          ),
-        ],
-      );
+}) => AppBackHeader(
+  title: title ?? (form ? 'Edit' : 'Title'),
+  close: form,
+  onBack: () => form ? _cancelTaps++ : _backTaps++,
+  actions: [
+    if (form)
+      AppPillButton(label: actionLabel, onPressed: () => _actionTaps++)
+    else
+      AppIconButton(
+        tooltip: 'More',
+        icon: DzIcons.moreVertical,
+        onPressed: () => _actionTaps++,
+      ),
+  ],
+);
 
 Widget _page({
   bool form = false,
@@ -159,16 +162,8 @@ Future<void> _pump(
           selectedIndex: 0,
           onDestinationSelected: (_) {},
           destinations: const [
-            AppNavDestination(
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home,
-              label: 'Home',
-            ),
-            AppNavDestination(
-              icon: Icons.search,
-              selectedIcon: Icons.search,
-              label: 'Explore',
-            ),
+            AppNavDestination(icon: DzIcons.home, label: 'Home'),
+            AppNavDestination(icon: DzIcons.search, label: 'Explore'),
           ],
           masterPane: pane == _Pane.detail
               ? const ColoredBox(color: Colors.transparent)
@@ -217,23 +212,10 @@ Rect _body(WidgetTester tester) => tester.getRect(find.byKey(_bodyKey));
 
 Rect _headerDivider(WidgetTester tester, {bool form = false}) => tester.getRect(
   find.descendant(
-    of: find.byType(form ? AppFormHeader : AppBackHeader),
+    of: find.byType(AppBackHeader),
     matching: find.byType(Divider),
   ),
 );
-
-BoxDecoration _columnDecoration(WidgetTester tester) =>
-    tester
-            .widget<DecoratedBox>(
-              find
-                  .descendant(
-                    of: find.byType(AppMainColumn),
-                    matching: find.byType(DecoratedBox),
-                  )
-                  .first,
-            )
-            .decoration
-        as BoxDecoration;
 
 void main() {
   setUp(() {
@@ -276,25 +258,16 @@ void main() {
         expect(bar.width, closeTo(column, 0.5));
         expect(
           tester.renderObject(find.byKey(AppTabBar.hairlineKey)),
-          bleed == 0
-              ? isNot(paints..rect())
-              : (paints
-                  ..rect(
-                    rect: Rect.fromLTRB(-bleed, bar.height - 1, 0, bar.height),
-                  )
-                  ..rect(
-                    rect: Rect.fromLTRB(
-                      bar.width,
-                      bar.height - 1,
-                      bar.width + bleed,
-                      bar.height,
-                    ),
-                  )),
+          paints..rect(
+            rect: Rect.fromLTRB(
+              -bleed,
+              bar.height - 1,
+              bar.width + bleed,
+              bar.height,
+            ),
+          ),
         );
 
-        // No hairlines at the column's edges: the pane's own hairlines
-        // bound it, and the background is continuous.
-        expect(_columnDecoration(tester).border, isNull);
         expect(tester.takeException(), isNull);
       });
     }
@@ -318,7 +291,7 @@ void main() {
       expect(_backTaps, 1);
       // T8f: the back button leads the pane, outside the 680 column.
       final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.left, _paneRect(839).left + AppSpacing.xs);
+      expect(back.left, _paneRect(839).left + _start);
       expect(back.left, lessThan(_body(tester).left));
     });
 
@@ -351,7 +324,7 @@ void main() {
         expect(divider.left, closeTo(paneRect.left, 0.5));
         expect(divider.right, closeTo(paneRect.right, 0.5));
         final back = tester.getRect(find.byTooltip('Back'));
-        expect(back.right, closeTo(paneRect.right - AppSpacing.xs, 0.5));
+        expect(back.right, closeTo(paneRect.right - _start, 0.5));
         expect(back.right, greaterThan(body.center.dx));
       });
     }
@@ -415,13 +388,13 @@ void main() {
           final more = tester.getRect(find.byTooltip('More'));
           final title = tester.getRect(find.text('Title'));
           if (rtl) {
-            expect(back.right, closeTo(area.right - AppSpacing.xs, 0.5));
-            expect(more.left, closeTo(area.left + AppSpacing.xs, 0.5));
-            expect(title.right, closeTo(back.left - AppSpacing.xs, 0.5));
+            expect(back.right, closeTo(area.right - _start, 0.5));
+            expect(more.left, closeTo(area.left + _end, 0.5));
+            expect(title.right, closeTo(back.left - _gap, 0.5));
           } else {
-            expect(back.left, closeTo(area.left + AppSpacing.xs, 0.5));
-            expect(more.right, closeTo(area.right - AppSpacing.xs, 0.5));
-            expect(title.left, closeTo(back.right + AppSpacing.xs, 0.5));
+            expect(back.left, closeTo(area.left + _start, 0.5));
+            expect(more.right, closeTo(area.right - _end, 0.5));
+            expect(title.left, closeTo(back.right + _gap, 0.5));
           }
           // The content stays in the column.
           final column = area.width < AppSize.readableMax
@@ -447,16 +420,14 @@ void main() {
             form: true,
           );
           final area = _paneRect(width, pane: pane, textDirection: dir);
-          final cancel = tester.getRect(
-            find.widgetWithText(AppPillButton, 'Cancel'),
-          );
+          final cancel = tester.getRect(find.byTooltip('Close'));
           final save = tester.getRect(find.byType(AppPillButton).last);
           if (rtl) {
-            expect(cancel.right, closeTo(area.right - AppSpacing.xs, 0.5));
-            expect(save.left, closeTo(area.left + AppSpacing.xs, 0.5));
+            expect(cancel.right, closeTo(area.right - _start, 0.5));
+            expect(save.left, closeTo(area.left + _end, 0.5));
           } else {
-            expect(cancel.left, closeTo(area.left + AppSpacing.xs, 0.5));
-            expect(save.right, closeTo(area.right - AppSpacing.xs, 0.5));
+            expect(cancel.left, closeTo(area.left + _start, 0.5));
+            expect(save.right, closeTo(area.right - _end, 0.5));
           }
           await tester.tapAt(cancel.center);
           await tester.tapAt(save.center);
@@ -473,11 +444,11 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _pump(tester, width: 1024, pane: _Pane.root);
       final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.left, AppSpacing.xs);
+      expect(back.left, _start);
       expect(back.right, lessThan(_body(tester).left));
       expect(
         tester.getSemantics(find.byTooltip('Back')).rect.width,
-        closeTo(back.width, 0.5),
+        AppSpacing.minTapTarget,
       );
       await tester.longPressAt(back.center);
       await tester.pump(const Duration(milliseconds: 100));
@@ -513,7 +484,7 @@ void main() {
         wrapHeader: (header) => IgnorePointer(child: header),
       );
       final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.left, AppSpacing.xs);
+      expect(back.left, _start);
       await tester.tapAt(back.center);
       await tester.pumpAndSettle();
       expect(_backTaps, 0);
@@ -528,7 +499,7 @@ void main() {
         wrapHeader: (header) => ClipRect(child: header),
       );
       final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.left, _body(tester).left + AppSpacing.xs);
+      expect(back.left, _body(tester).left + _start);
       await tester.tapAt(back.center);
       expect(_backTaps, 1);
     });
@@ -563,7 +534,7 @@ void main() {
             expect(tester.takeException(), isNull);
             final controls = form
                 ? [
-                    find.widgetWithText(AppPillButton, 'Cancel'),
+                    find.byTooltip('Close'),
                     find.widgetWithText(AppPillButton, 'Schedule'),
                   ]
                 : [find.byTooltip('Back'), find.byTooltip('More')];
@@ -608,7 +579,7 @@ void main() {
         final back = tester.getRect(
           find.byTooltip('Back', skipOffstage: false),
         );
-        if (widened) expect(back.left, AppSpacing.xs);
+        if (widened) expect(back.left, _start);
         await tester.tapAt(back.center);
         await tester.pumpAndSettle();
         expect(_backTaps, 0);
@@ -638,9 +609,7 @@ void main() {
       }
       final rect = MatrixUtils.transformRect(matrix, node.rect);
       expect(rect.width, greaterThan(0));
-      final cancel = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Cancel'),
-      );
+      final cancel = tester.getRect(find.byTooltip('Close'));
       final action = tester.getRect(find.byType(AppPillButton).last);
       expect(rect.left, greaterThanOrEqualTo(cancel.right - 0.5));
       expect(rect.right, lessThanOrEqualTo(action.left + 0.5));
@@ -676,7 +645,7 @@ void main() {
         final tablet = width >= 600 && width < 1200;
         expect(
           back.left,
-          tablet ? AppSpacing.xs : _body(tester).left + AppSpacing.xs,
+          (tablet ? 0 : _body(tester).left) + (width < 600 ? 4 : _start),
           reason: '$width',
         );
         expect(tester.state(find.byType(_Counter)), same(state));
@@ -699,18 +668,20 @@ void main() {
         // T8f: the controls stay where they were (pixel-equal).
         expect(
           tester.getRect(find.byTooltip('Back')).left,
-          body.left + AppSpacing.xs,
+          body.left + (width < 600 ? 4 : 8),
         );
         expect(
           tester.getRect(find.byTooltip('More')).right,
-          body.right - AppSpacing.xs,
+          body.right - (width < 600 ? 8 : 12),
         );
         expect(_headerDivider(tester).width, body.width);
+        final bar = tester.getSize(find.byType(AppTabBar));
         expect(
           tester.renderObject(find.byKey(AppTabBar.hairlineKey)),
-          isNot(paints..rect()),
+          paints..rect(
+            rect: Rect.fromLTRB(0, bar.height - 1, bar.width, bar.height),
+          ),
         );
-        expect(_columnDecoration(tester).border, isNotNull);
       });
     }
 
@@ -725,12 +696,12 @@ void main() {
         await _pump(tester, width: width, pane: pane, flags: flags, form: true);
         final body = _body(tester);
         expect(
-          tester.getRect(find.widgetWithText(AppPillButton, 'Cancel')).left,
-          body.left + AppSpacing.sm,
+          tester.getRect(find.byTooltip('Close')).left,
+          body.left + (width < 600 ? 4 : 8),
         );
         expect(
           tester.getRect(find.byType(AppPillButton).last).right,
-          body.right - AppSpacing.sm,
+          body.right - (width < 600 ? 8 : 12),
         );
       });
     }
@@ -799,7 +770,6 @@ void main() {
         const Rect.fromLTWH(0, 0, 839, 900),
       );
       expect(tester.getRect(find.byType(SizedBox).last).width, 680);
-      expect(_columnDecoration(tester).border, isNull);
     });
 
     for (final width in [360.0, 1440.0]) {
@@ -810,10 +780,32 @@ void main() {
         final rect = tester.getRect(find.byKey(key));
         expect(rect.width, width < 600 ? width : 600);
         expect(rect.center.dx, width / 2);
-        expect(_columnDecoration(tester).border, isNotNull);
       });
     }
   });
+  testWidgets('a pane of the desktop shell is filled, not cut at 600', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    const pane = Rect.fromLTWH(722, 0, 612, 900);
+    const key = ValueKey('page');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Stack(
+          children: [
+            Positioned.fromRect(
+              rect: pane,
+              child: const AppMainColumn(child: SizedBox.expand(key: key)),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getRect(find.byKey(key)), pane);
+  });
+
   group('T8f: a header inside a scroll view', () {
     const rows = ValueKey('rows');
 
@@ -888,11 +880,8 @@ void main() {
     ) async {
       await pumpScrolling(tester, across: true);
       final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.left, AppSpacing.xs);
-      expect(
-        tester.getRect(find.byTooltip('More')).right,
-        1024 - AppSpacing.xs,
-      );
+      expect(back.left, _start);
+      expect(tester.getRect(find.byTooltip('More')).right, 1024 - _end);
       await tester.tapAt(back.center);
       await tester.pumpAndSettle();
       expect(_backTaps, 1);
@@ -1011,7 +1000,7 @@ void main() {
       final column = tester.getRect(find.byKey(rows));
       expect(column.width, AppSize.readableMax);
       final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.left, column.left + AppSpacing.xs);
+      expect(back.left, column.left + _start);
       await tester.tapAt(back.center);
       expect(_backTaps, 1);
     });

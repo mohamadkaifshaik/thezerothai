@@ -27,6 +27,8 @@ import '../../../support/fakes/fake_push_messaging.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
 import '../../../support/fixtures/timeline_fixtures.dart';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
@@ -34,16 +36,8 @@ class _MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
 
 const _destinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// `j` and `k` on the Home feed under the shell's keyboard (roadmap P2-2,

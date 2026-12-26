@@ -88,7 +88,7 @@ final _sites = [
       targetId: '1234567890123456789',
       subject: "@alice's post",
     ),
-    "Report @alice's post",
+    'Why are you reporting this?',
   ),
   _Site(
     'add to lists',
@@ -153,10 +153,7 @@ void main() {
   for (final site in _sites) {
     for (final textScale in [1.0, 2.0]) {
       for (final width in [599.0, 834.0, 1024.0, 1200.0, 1440.0]) {
-        // D1: the desktop layout (>= 1200, both flags) maps the sheets as
-        // the tablet layout does, centred on the desktop column.
         final tablet = width >= 600;
-        final desktop = width >= 1200;
         final expected = !tablet
             ? 'a bottom sheet'
             : site.shape == _Shape.menu
@@ -189,10 +186,7 @@ void main() {
           if (site.shape == _Shape.dialog) {
             expect(find.byType(Dialog), findsOneWidget);
             final box = openDialogRect(tester);
-            final content = desktop
-                ? desktopColumnRect(tester, Size(width, 1194))
-                : tabletContentRect(Size(width, 1194));
-            expect(box.center.dx, closeTo(content.center.dx, 1));
+            expect(box.center.dx, closeTo(width / 2, 0.5));
             expect(box.width, lessThanOrEqualTo(560.5));
           } else {
             expect(find.byType(Dialog), findsNothing);

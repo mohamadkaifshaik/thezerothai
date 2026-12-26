@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../media/media_cache_key.dart';
 import '../buttons/app_icon_button.dart';
@@ -67,10 +69,7 @@ class _AppImageViewerState extends State<AppImageViewer> {
       mainAxisSize: MainAxisSize.min,
       spacing: AppSpacing.sm,
       children: [
-        const Icon(
-          Icons.broken_image_outlined,
-          color: AppColors.onPhotoBackground,
-        ),
+        const DzIcon(DzIcons.image, color: AppColors.onPhotoBackground),
         if (onRetry != null)
           AppPillButton(
             label: 'Retry',
@@ -113,7 +112,7 @@ class _AppImageViewerState extends State<AppImageViewer> {
                 top: AppSpacing.sm,
                 start: AppSpacing.sm,
                 child: AppIconButton(
-                  icon: Icons.close,
+                  icon: DzIcons.close,
                   tooltip: widget.closeTooltip,
                   color: AppColors.onPhotoBackground,
                   onPressed: () => Navigator.of(context).maybePop(),

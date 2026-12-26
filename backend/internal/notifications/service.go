@@ -614,7 +614,11 @@ func (s *service) RegisterDevice(ctx context.Context, uid string, in DeviceInput
 	if err := s.checkToken(ctx, uid, in.Token); err != nil {
 		return err
 	}
-	err := s.d.Repo.RegisterDevice(ctx, uid, Device{ID: in.DeviceID, Token: in.Token, Platform: in.Platform}, s.d.Now().UTC())
+	d := Device{ID: in.DeviceID, Token: in.Token, Platform: in.Platform}
+	if claims, ok := authn.ClaimsFromContext(ctx); ok && !claims.AuthTime.IsZero() {
+		d.SignedInAt = claims.AuthTime.UTC().Truncate(time.Second)
+	}
+	err := s.d.Repo.RegisterDevice(ctx, uid, d, s.d.Now().UTC())
 	if err != nil {
 		return logger.RedactErr(fmt.Errorf("notifications: register device: %w", err), uid)
 	}

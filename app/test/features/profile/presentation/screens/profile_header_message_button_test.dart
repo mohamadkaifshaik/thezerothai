@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -20,6 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
+import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 import '../../../../support/fakes/mock_graph.dart';
@@ -109,10 +112,10 @@ void main() {
       final message = tester.getRect(button());
       final follow = tester.getRect(find.byType(FollowButton));
       expect(message.right, lessThanOrEqualTo(follow.left));
-      expect(message.width, greaterThanOrEqualTo(48));
-      expect(message.height, greaterThanOrEqualTo(48));
+      expect(message.size, const Size.square(36));
+      expectMinTarget(tester, button());
       expect(find.byTooltip('Message @kaif'), findsOneWidget);
-      expect(find.byIcon(Icons.mail_outline), findsOneWidget);
+      expect(findDz(DzIcons.mail), findsOneWidget);
 
       await tester.tap(button());
       expect(taps, 1);

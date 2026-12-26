@@ -234,7 +234,7 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if err := RegisterCommunitiesLifecycle(l, communitiesRepo, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := RegisterBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil)); err != nil {
+	if err := RegisterBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil), nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := RegisterOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {

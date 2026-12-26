@@ -137,5 +137,5 @@ const kAvatarGoneMessage =
 /// Snackbar text when the photo picker could not open or read the choice
 /// (permission denied, or the platform picker failed).
 const kPickFailedMessage =
-    "Couldn't open your photos. Check that Dzeroth is allowed to access "
+    "Couldn't open your photos. Check that DZEROTH is allowed to access "
     'them in Settings, then try again.';

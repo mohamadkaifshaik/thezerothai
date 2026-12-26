@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/engagement/domain/poll_display.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -271,7 +273,7 @@ class _ChoiceRow extends StatelessWidget {
       child: Row(
         children: [
           if (mine) ...[
-            Icon(Icons.check_circle, size: AppIconSize.md, color: accent),
+            DzIcon(DzIcons.checkCircle, size: AppIconSize.md, color: accent),
             const SizedBox(width: AppSpacing.sm),
           ],
           Expanded(
@@ -395,7 +397,7 @@ class PollEmbedSummary extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.poll_outlined, size: AppIconSize.md, color: muted),
+                DzIcon(DzIcons.poll, size: AppIconSize.md, color: muted),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(

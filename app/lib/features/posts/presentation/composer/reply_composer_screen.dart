@@ -42,8 +42,8 @@ import '../../domain/reply_start.dart';
 import '../../domain/viewer_author_snapshot.dart';
 import 'composer_cubit.dart';
 import 'reply_sender.dart';
-import 'composer_extras_buttons.dart' show ComposerGifButton;
 import 'composer_frame.dart';
+import 'composer_media_button.dart';
 import 'composer_panel.dart';
 import 'composer_route.dart';
 import 'composer_screen.dart';
@@ -389,7 +389,6 @@ class _ReplyEditorState extends State<_ReplyEditor>
               child: Scaffold(
                 body: SafeArea(
                   child: AppMainColumn(
-                    showVerticalBorders: false,
                     child: ComposerFrame(
                       title: 'Reply',
                       onClose: state.isSubmitting ? null : _close,
@@ -415,6 +414,7 @@ class _ReplyEditorState extends State<_ReplyEditor>
                           ),
                         ),
                         ComposerWords(
+                          answers: true,
                           avatarUrl: viewer.avatarUrl,
                           avatarName: viewer.displayName,
                           children: [
@@ -422,28 +422,22 @@ class _ReplyEditorState extends State<_ReplyEditor>
                               handle: widget.parent.post.author.handle,
                             ),
                             _field(blocked, state, cubit, keyboardContent),
-                            if (widget.tools)
-                              const Padding(
-                                padding: EdgeInsets.only(top: AppSpacing.sm),
-                                child: AttachmentGrid(),
-                              ),
+                            if (widget.tools) const AttachmentGrid(),
                             if (blocked)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.sm,
-                                ),
-                                child: Text(
-                                  repliesOn
-                                      ? replyNotAllowedHint(widget.parent)
-                                      : 'Replies are not available.',
-                                ),
+                              Text(
+                                repliesOn
+                                    ? replyNotAllowedHint(widget.parent)
+                                    : 'Replies are not available.',
                               ),
                           ],
                         ),
                       ],
                       tools: [
                         if (widget.tools && !blocked)
-                          ..._tools(context, state.isSubmitting),
+                          ComposerMediaButton(
+                            photo: cubit.rules.photo,
+                            gif: cubit.rules.showGif ? cubit.rules.gif : null,
+                          ),
                         if (!blocked) emojiTool(enabled: !state.isSubmitting),
                       ],
                       problem: state.draft.problem == null
@@ -466,23 +460,6 @@ class _ReplyEditorState extends State<_ReplyEditor>
         );
       },
     );
-  }
-
-  /// The Photo and GIF tools; the cubit's rules read what is attached now.
-  List<Widget> _tools(BuildContext context, bool submitting) {
-    final rules = context.read<ComposerCubit>().rules;
-    final attachBusy = context.select<AttachmentsCubit, bool>(
-      (c) => c.state.isBusy,
-    );
-    return [
-      AddPhotoButton(block: rules.photo),
-      if (rules.showGif)
-        ComposerGifButton(
-          block: rules.gif,
-          enabled: !submitting && !attachBusy,
-          onPressed: () => context.read<AttachmentsCubit>().pickGif(),
-        ),
-    ];
   }
 
   Widget _field(
@@ -512,7 +489,7 @@ class _ReplyEditorState extends State<_ReplyEditor>
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 6),
+        contentPadding: EdgeInsets.zero,
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,

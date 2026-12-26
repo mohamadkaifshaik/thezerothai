@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -16,6 +17,7 @@ import '../../../../beacons/presentation/beacons_error_messages.dart';
 import '../../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../../beacons/presentation/widgets/cards/beacon_row.dart';
 import '../../../../beacons/presentation/widgets/shared/plan_skeletons.dart';
+import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 
 const kNearbyPromptTitle = 'See plans near you';
 const kNearbyPromptBody =
@@ -86,7 +88,7 @@ class ExploreNearbySection extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: AppEmptyView(
-                  icon: Icons.place_outlined,
+                  icon: DzIcons.mapPin,
                   title: kNearbyPromptTitle,
                   subtitle: kNearbyPromptBody,
                   action: AppPillButton(
@@ -102,7 +104,7 @@ class ExploreNearbySection extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: AppEmptyView(
-                  icon: Icons.error_outline,
+                  icon: DzIcons.warning,
                   title: beaconsErrorMessage(state.error!),
                   action: AppPillButton(
                     label: 'Try again',
@@ -132,7 +134,7 @@ class ExploreNearbySection extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: AppEmptyView(
-                icon: Icons.event_outlined,
+                icon: DzIcons.plans,
                 title: nearbyEmptyTitle(area?.name ?? 'you'),
                 // Nearby lists open and full public plans: a full plan cannot
                 // be joined, so the copy promises public plans only.
@@ -217,10 +219,10 @@ class _Header extends StatelessWidget {
                       nearbyScopeCity(area!.cityName),
                     ),
                   ])
-                    ChoiceChip(
-                      label: Text(label),
+                    AppFilterPill(
+                      label: label,
                       selected: scope == state.scope,
-                      onSelected: (_) => unawaited(cubit.setScope(scope)),
+                      onPressed: () => unawaited(cubit.setScope(scope)),
                     ),
                 ],
               ),

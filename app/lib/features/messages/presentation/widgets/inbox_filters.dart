@@ -20,8 +20,9 @@ class InboxFilters extends StatelessWidget {
   final bool archived;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
+  // The pills stand close under the header; their tap area reaches into it.
+  Widget build(BuildContext context) => Transform.translate(
+    offset: const Offset(0, -4),
     child: AppFilterPillRow(
       label: 'Filter conversations',
       pills: [

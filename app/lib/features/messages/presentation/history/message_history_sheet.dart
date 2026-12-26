@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -234,7 +235,7 @@ class MessageHistorySheet extends StatelessWidget {
                   ),
                   AppIconButton(
                     key: closeKey,
-                    icon: Icons.close,
+                    icon: DzIcons.close,
                     tooltip: 'Close',
                     onPressed: state.running
                         ? null

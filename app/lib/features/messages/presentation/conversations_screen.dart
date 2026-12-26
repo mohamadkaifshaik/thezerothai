@@ -14,6 +14,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/states/app_tap_area.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
@@ -69,12 +73,12 @@ import 'widgets/messaging_update_required.dart';
 import 'widgets/messages_encryption_note.dart';
 import 'widgets/inbox_filters.dart';
 import '../../graph/presentation/bloc/common_ground_cubit.dart';
-import '../../graph/presentation/widgets/shared_with_line.dart';
-import '../../settings/presentation/widgets/message_settings_action.dart';
+import '../../graph/presentation/widgets/shared_line_builder.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
 final _kAndroidPlayListingUri = Uri.parse(
   'https://play.google.com/store/apps/details?id=com.dzeroth.dzeroth',
@@ -129,14 +133,8 @@ class ConversationsScreen extends StatelessWidget {
     // prompt takes the inbox's place (the Messages tab and every messages
     // deep link land here). Nothing below is built, so no cubit starts.
     if (featureNeedsUpdate(context, kFeatureMessaging)) {
-      // The inbox's own header (`AppTopBar`), so the prompt has the same top
-      // bar as the inbox in each shell and at each width.
       return Scaffold(
-        appBar: AppTopBar.of(
-          context,
-          style: AppTopBarStyle.primary,
-          title: 'Messages',
-        ),
+        appBar: const AppPageBar(title: 'Messages', showBack: false),
         body: const MessagingUpdateRequired(onUpdate: _openAndroidPlayListing),
       );
     }
@@ -149,7 +147,7 @@ class ConversationsScreen extends StatelessWidget {
             appBar: const AppPageBar(title: 'Messages'),
             body: const Center(
               child: AppEmptyView(
-                icon: Icons.mail_outline,
+                icon: DzIcons.mail,
                 title: "Messages aren't available yet",
               ),
             ),
@@ -660,6 +658,7 @@ class _ConversationsViewState extends State<ConversationsList>
                                   child: AppBackHeader(
                                     title: 'Message requests',
                                     onBack: _back,
+                                    line: false,
                                   ),
                                 ),
                               )
@@ -768,11 +767,10 @@ class _ConversationsViewState extends State<ConversationsList>
   /// Messages with its search and New message; while a name is searched, the
   /// field.
   Widget _header() => _finding
-      ? AppTopBar.sliver(
-          style: AppTopBarStyle.primary,
-          showAccountAvatar: false,
+      ? AppTopBar.search(
           onBack: () => _find(false),
-          titleWidget: ShellSearchTarget(
+          searchHeight: AppSearchBox.height(context),
+          search: ShellSearchTarget(
             child: AppSearchBox(
               controller: _peopleSearch,
               autofocus: true,
@@ -781,30 +779,25 @@ class _ConversationsViewState extends State<ConversationsList>
             ),
           ),
         )
-      : AppTopBar.sliver(
-          style: AppTopBarStyle.primary,
+      : AppTopBar(
           title: 'Messages',
+          divider: false,
           actions: [
             // The shell's `/` opens the search.
             ShellSearchTarget(
               onOpen: () => _find(true),
-              child: AppTopBarAction(
-                icon: Icons.search,
+              child: AppIconButton(
+                icon: DzIcons.search,
                 tooltip: 'Search people and groups',
                 onPressed: () => _find(true),
               ),
             ),
             if (widget.canCompose)
-              AppTopBarAction(
-                icon: Icons.edit_outlined,
+              AppIconButton(
+                icon: DzIcons.compose,
                 tooltip: kNewMessageLabel,
                 onPressed: widget.onNewMessage,
               ),
-            // At large text on a phone the title needs its room; Settings
-            // has the same page.
-            if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile ||
-                MediaQuery.textScalerOf(context).scale(1) <= 1.3)
-              const MessageSettingsAction(),
           ],
         );
 
@@ -880,7 +873,7 @@ class _ConversationsViewState extends State<ConversationsList>
       final Widget child;
       if (state.status == ConversationsStatus.error && state.error != null) {
         child = AppEmptyView(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           title: messagingErrorMessage(state.error!),
           action: noticeCanRetry(state.error!)
               ? AppPillButton(
@@ -902,7 +895,7 @@ class _ConversationsViewState extends State<ConversationsList>
         final centered =
             MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         child = AppEmptyView(
-          icon: Icons.mail_outline,
+          icon: DzIcons.mail,
           title: 'Welcome to your inbox',
           subtitle: 'Start a conversation',
           // "Start a conversation" was text only: the way to do it sits
@@ -929,13 +922,13 @@ class _ConversationsViewState extends State<ConversationsList>
         );
       } else if (_isArchive) {
         child = const AppEmptyView(
-          icon: Icons.archive_outlined,
+          icon: DzIcons.archive,
           title: 'No archived chats',
           subtitle: 'Chats you archive wait here. $kArchivedChatsNote',
         );
       } else {
         child = const AppEmptyView(
-          icon: Icons.mark_email_unread_outlined,
+          icon: DzIcons.mail,
           title: 'No message requests',
           subtitle:
               'When someone new wants to message you, it will show up '
@@ -995,9 +988,9 @@ class _ConversationsViewState extends State<ConversationsList>
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                AppSpacing.sm,
+                0,
                 AppSpacing.md,
-                AppSpacing.xs,
+                AppSpacing.sm,
               ),
               child: Text(
                 _isArchive ? kArchivedChatsNote : kRequestsUnseenText,
@@ -1028,8 +1021,8 @@ class _ConversationsViewState extends State<ConversationsList>
           SliverToBoxAdapter(
             child: AppEmptyView(
               icon: _filter == InboxFilter.groups
-                  ? Icons.group_outlined
-                  : Icons.search,
+                  ? DzIcons.people
+                  : DzIcons.search,
               title: switch (_filter) {
                 InboxFilter.groups when query.isEmpty =>
                   'No group conversations',
@@ -1238,7 +1231,7 @@ class _RequestsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _QuietRow(
-    icon: Icons.person_add_alt,
+    icon: DzIcons.personAdd,
     title: 'Message requests',
     count: formatCompactCount(count),
     semanticsLabel: 'Message requests ($count)',
@@ -1255,7 +1248,7 @@ class _SearchMessagesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _QuietRow(
-    icon: Icons.manage_search,
+    icon: DzIcons.search,
     title: 'Search messages for “$query”',
     onTap: onTap,
   );
@@ -1270,7 +1263,7 @@ class _QuietRow extends StatelessWidget {
     this.semanticsLabel,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final String? count;
   final String? semanticsLabel;
@@ -1288,29 +1281,26 @@ class _QuietRow extends StatelessWidget {
         AppMessagesLayout.gutter,
         6,
       ),
-      child: Semantics(
-        button: true,
-        label: semanticsLabel ?? title,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: Material(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
+      child: AppTapArea(
+        child: Semantics(
+          button: true,
+          label: semanticsLabel ?? title,
+          excludeSemantics: true,
+          onTap: onTap,
+          child: Material(
+            color: colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: AppSpacing.sm,
+                  vertical: 10,
                 ),
                 child: Row(
                   children: [
-                    Icon(icon, size: AppIconSize.md, color: accent),
+                    DzIcon(icon, size: 21, color: accent),
                     const SizedBox(width: AppSpacing.smd),
                     Expanded(
                       child: Text(
@@ -1332,9 +1322,9 @@ class _QuietRow extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(width: AppSpacing.sm),
-                    Icon(
-                      Icons.chevron_right,
-                      size: AppIconSize.action,
+                    DzIcon(
+                      DzIcons.chevronRight,
+                      size: 17,
                       color: colors.onSurfaceVariant,
                     ),
                   ],

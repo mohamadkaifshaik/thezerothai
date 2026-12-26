@@ -1,6 +1,5 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/cards/upcoming_plans_card.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -173,7 +172,7 @@ void main() {
   testWidgets('beside: who waits for an answer, with Review', (tester) async {
     await open(tester, 1440);
     expect(find.text('Waiting for your answer'), findsOneWidget);
-    expect(find.text(kUpcomingPlansTitle), findsOneWidget);
+    expect(find.text('Upcoming plans'), findsOneWidget);
     expect(find.text('Arjun'), findsOneWidget);
     expect(find.text('Sana'), findsOneWidget);
     await tester.tap(find.widgetWithText(AppPillButton, 'Review').first);

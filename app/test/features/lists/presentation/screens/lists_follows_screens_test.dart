@@ -167,7 +167,7 @@ void main() {
       await openLists(tester, _off, env: env);
 
       expectNoOverflow(tester);
-      expect(find.text('Your Lists'), findsOneWidget);
+      expect(find.text('Your lists'), findsOneWidget);
       expect(find.text('Discover'), findsNothing);
       expect(find.text('Lists you follow'), findsNothing);
       verifyNoFollowRpcs();
@@ -182,8 +182,8 @@ void main() {
     stubFollowed([]);
     await openLists(tester, _on);
 
-    expect(find.text('No Lists yet'), findsOneWidget);
-    expect(find.text('Follow a List and it is kept here.'), findsOneWidget);
+    expect(find.text('No lists yet'), findsOneWidget);
+    expect(find.text('Follow a list and it is kept here.'), findsOneWidget);
     expect(find.text('Discover'), findsOneWidget);
   });
 
@@ -198,9 +198,9 @@ void main() {
     ).thenThrow(const NetworkException('off'));
     await openLists(tester, _on);
 
-    expect(find.text('Your Lists'), findsOneWidget);
+    expect(find.text('Your lists'), findsOneWidget);
     expect(find.text('Discover'), findsOneWidget);
-    expect(find.text('Follow a List and it is kept here.'), findsNothing);
+    expect(find.text('Follow a list and it is kept here.'), findsNothing);
     expect(find.text("Couldn't load these. Retry"), findsOneWidget);
   });
 
@@ -308,7 +308,7 @@ void main() {
 
   forEachThemeAndWidth(
     'Discover: rows with follower counts and a Follow toggle; no toggle on '
-    'my own List',
+    'my own list',
     (tester, env) async {
       stubDiscover([
         _list('1'),
@@ -318,7 +318,7 @@ void main() {
       await openDiscover(tester, env: env);
 
       expectNoOverflow(tester);
-      expect(find.text('Discover Lists'), findsOneWidget);
+      expect(find.text('Discover lists'), findsOneWidget);
       expect(find.text('Follow'), findsOneWidget);
       expect(find.text('Following'), findsOneWidget);
       // Large text pushes the last row off the page.
@@ -341,7 +341,7 @@ void main() {
     textScales: _scales,
   );
 
-  testWidgets('Discover: a topic asks for its Lists, Popular for all', (
+  testWidgets('Discover: a topic asks for its lists, Popular for all', (
     tester,
   ) async {
     stubDiscover([_list('1', name: 'Coffee club')]);
@@ -369,7 +369,7 @@ void main() {
 
     await tester.tap(find.text('Art'));
     await tester.pumpAndSettle();
-    expect(find.text('No Lists about Art yet'), findsOneWidget);
+    expect(find.text('No lists about Art yet'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Popular'));
     await tester.tap(find.text('Popular'));
@@ -468,7 +468,7 @@ void main() {
     await tester.tap(find.text('Follow'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('follow up to 100 Lists'), findsOneWidget);
+    expect(find.textContaining('follow up to 100 lists'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
   });
 
@@ -496,7 +496,7 @@ void main() {
   testWidgets('Discover: empty and error states', (tester) async {
     stubDiscover([]);
     await openDiscover(tester);
-    expect(find.text('No Lists to discover yet'), findsOneWidget);
+    expect(find.text('No lists to discover yet'), findsOneWidget);
   });
 
   // --------------------------------------------------------------- Detail
@@ -557,7 +557,7 @@ void main() {
   );
 
   forEachThemeAndWidth(
-    'Detail, list_follows on, someone else\'s public List: Follow and the '
+    'Detail, list_follows on, someone else\'s public list: Follow and the '
     'count',
     (tester, env) async {
       await openDetail(tester, _on, detail(), env: env);
@@ -603,7 +603,7 @@ void main() {
     expect(find.text('Following'), findsNothing);
   });
 
-  testWidgets('Detail, on: a private List of someone else has no Follow', (
+  testWidgets('Detail, on: a private list of someone else has no Follow', (
     tester,
   ) async {
     await openDetail(tester, _on, detail(isPrivate: true));
@@ -684,7 +684,7 @@ void main() {
     await tester.tap(find.text('Follow'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('follow up to 100 Lists'), findsOneWidget);
+    expect(find.textContaining('follow up to 100 lists'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
   });
 }

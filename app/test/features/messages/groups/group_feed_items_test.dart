@@ -56,19 +56,18 @@ void main() {
     final rows = buildGroupFeed([
       textItem('a1', 'x', at: t),
       textItem('a2', 'x', at: t.add(const Duration(days: 1))),
-    ], historyComplete: false);
+    ]);
     expect(rows.first, isA<GroupFeedMessage>());
     expect(rows.whereType<GroupFeedDay>(), hasLength(2));
-    expect(rows.whereType<GroupFeedEncryptionNote>(), isEmpty);
+    expect(rows.whereType<GroupFeedPlainNote>(), isEmpty);
     final m = messages(rows);
     expect(m[0].lastOfRun, isTrue);
     expect(m[1].firstOfRun, isTrue);
   });
 
-  test('the encryption note tops a complete history', () {
-    final rows = buildGroupFeed([textItem('a1', 'x', at: t)], encrypted: true);
-    expect(rows.last, isA<GroupFeedEncryptionNote>());
-    expect((rows.last as GroupFeedEncryptionNote).encrypted, isTrue);
+  test('that it is not encrypted tops a complete history', () {
+    final rows = buildGroupFeed([textItem('a1', 'x', at: t)], plainNote: true);
+    expect(rows.last, isA<GroupFeedPlainNote>());
   });
 
   test('the unread divider splits a run and skips own messages', () {

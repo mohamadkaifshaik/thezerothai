@@ -119,7 +119,7 @@ void main() {
 
     await tester.pumpWidget(wrap());
 
-    expect(find.textContaining('a@example.com'), findsOneWidget);
+    expect(find.text('a@example.com'), findsOneWidget);
     expect(
       find.text('Too many attempts. Please wait and try again.'),
       findsOneWidget,
@@ -145,6 +145,25 @@ void main() {
         .called(1);
   });
 
+  testWidgets('a wrong address has a way out: it signs out', (tester) async {
+    whenListen(
+      authBloc,
+      Stream<AuthState>.empty(),
+      initialState: const AuthState(
+        status: AuthStatus.needsEmailVerification,
+        user: user,
+      ),
+    );
+
+    await tester.pumpWidget(wrap());
+    final other = find.text('Use a different email');
+    await tester.ensureVisible(other);
+    await tester.tap(other);
+    await tester.pump();
+
+    verify(() => authBloc.add(any(that: isA<AuthSignOutRequested>()))).called(1);
+  });
+
   testWidgets('tapping Resend email dispatches the resend event', (
     tester,
   ) async {
@@ -158,6 +177,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
+    await tester.ensureVisible(find.text('Resend email'));
     await tester.tap(find.text('Resend email'));
 
     verify(() => authBloc.add(const AuthEmailVerificationResendRequested()))
@@ -297,6 +317,7 @@ void main() {
       find.text('Verify your email to finish creating your profile.'),
       findsOneWidget,
     );
+    await tester.ensureVisible(find.text('Go back'));
     await tester.tap(find.text('Go back'));
     expect(backTapped, isTrue);
   });

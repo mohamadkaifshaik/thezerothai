@@ -29,6 +29,8 @@ class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
 /// The optional "Add a profile photo" step: the dashed 84 dp circle, a pick
 /// and save through Edit profile's avatar path, and a skip that stores
 /// nothing. The step's gating on `media` is the router's and the screen's.
+class _MockCamera extends Mock implements CameraPhotoService {}
+
 void main() {
   setUpAll(() {
     registerMediaFallbacks();
@@ -60,6 +62,7 @@ void main() {
     WidgetTester tester, {
     bool mediaOn = true,
     MatrixEnv? env,
+    CameraPhotoService? camera,
   }) async {
     whenListen(
       bloc,
@@ -84,6 +87,7 @@ void main() {
           RepositoryProvider<IdentityRepository>.value(value: identityRepo),
           RepositoryProvider<MediaRepository>.value(value: media),
           RepositoryProvider<ImagePickerService>.value(value: picker),
+          RepositoryProvider<CameraPhotoService?>.value(value: camera),
           RepositoryProvider<ImageProcessor>.value(value: FakeImageProcessor()),
           RepositoryProvider<UnexpectedErrorReporter>.value(
             value: (error, stack) {},
@@ -111,11 +115,11 @@ void main() {
   final circle = find.byKey(const ValueKey('photo-step-circle'));
 
   forEachThemeAndWidth(
-    'media on: the 84 dp circle, Skip and the pick button fit',
+    'media on: the photo, Skip and the pick button fit',
     (tester, env) async {
       await open(tester, env: env);
       expectNoOverflow(tester);
-      expect(tester.getSize(circle), const Size.square(84));
+      expect(circle, findsOneWidget);
       expect(find.text('Skip'), findsWidgets);
       expect(find.widgetWithText(AppPillButton, 'Choose a photo'), findsOne);
     },
@@ -148,6 +152,29 @@ void main() {
     final events = verify(() => bloc.add(captureAny())).captured;
     expect(events.whereType<OnboardingProfileUpdated>(), hasLength(1));
     expect(events.whereType<OnboardingPhotoStepFinished>(), hasLength(1));
+  });
+
+  testWidgets('with a camera a photo can be taken; its failure is said', (
+    tester,
+  ) async {
+    final camera = _MockCamera();
+    when(camera.takePhoto).thenAnswer((_) async => imageBytes('a'));
+    await open(tester, camera: camera);
+    expect(find.text('Library'), findsOneWidget);
+    await tester.ensureVisible(find.text('Take a photo'));
+    await tester.tap(find.text('Take a photo'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Change photo'), findsOneWidget);
+    when(camera.takePhoto).thenThrow(Exception('denied'));
+    await tester.tap(find.text('Take a photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open the camera. Try again.'), findsOneWidget);
+  });
+
+  testWidgets('without a camera there is only the library', (tester) async {
+    await open(tester);
+    expect(find.text('Take a photo'), findsNothing);
+    expect(find.text('Choose a photo'), findsOneWidget);
   });
 
   testWidgets('skip finishes the step and stores nothing', (tester) async {

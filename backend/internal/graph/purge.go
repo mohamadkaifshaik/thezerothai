@@ -282,7 +282,11 @@ func (r *FirestoreRepo) removeFromCounterparts(ctx context.Context, uid string, 
 			warnMissingCounterpart(slog.Default(), uid, other)
 			continue
 		}
-		b.Update(r.graphRef(other), []firestore.Update{{Path: field, Value: firestore.ArrayRemove(uid)}})
+		update := []firestore.Update{{Path: field, Value: firestore.ArrayRemove(uid)}}
+		if field == "blocked" {
+			update = append(update, firestore.Update{FieldPath: sincePath(field, uid), Value: firestore.Delete})
+		}
+		b.Update(r.graphRef(other), update)
 		updates++
 	}
 	if updates == 0 {

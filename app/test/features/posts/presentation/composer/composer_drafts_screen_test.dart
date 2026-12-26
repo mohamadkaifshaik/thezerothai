@@ -255,7 +255,7 @@ void main() {
       ];
       expect(xs, orderedEquals([...xs]..sort()));
       final post = find.widgetWithText(AppPillButton, 'Post');
-      expect(tester.getTopRight(post).dx, closeTo(390 - 12, 1));
+      expect(tester.getTopRight(post).dx, closeTo(390 - 8, 1));
     });
 
     testWidgets('a quote has no Drafts button', (tester) async {

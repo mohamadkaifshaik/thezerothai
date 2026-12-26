@@ -203,6 +203,21 @@ service IdentityService {
   // cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
   // Writes one PII-safe auth_event=sessions_ended audit line with the reason.
   rpc EndOtherSessions(EndOtherSessionsRequest) returns (EndOtherSessionsResponse);
+
+  // ListSessions is where the caller's account is signed in: the sessions GetMe has seen in the last 90 days that were
+  // not ended, this one first, then by last use. Nothing but the kind of app and two dates is kept of a session: no
+  // address, no place, no device name. FEATURE_DEVICE_SIGN_OUT. No extra Firestore read (the cached profile, up to 60 s old).
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // EndSession ends one other session of the account: from then on it gets UNAUTHENTICATED + SESSION_ENDED on every RPC
+  // (another server instance may accept it for up to 60 s), and that session's push registrations are dropped, so its
+  // device gets no more notifications and every other device keeps them. Rules as EndOtherSessions.
+  // The caller's own session is refused (VALIDATION "session_id"); one that is unknown or already ended is a no-op.
+  // LIMIT_REACHED "ended_sessions" once 40 are kept: EndOtherSessions clears them. 1 Auth read, 1 Firestore transaction
+  // (1 read, at most 1 write). Writes one PII-safe auth_event=session_ended audit line.
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
 }
 
 enum AccountStatus {
@@ -288,6 +303,9 @@ message Profile {
   // at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
   repeated SocialLink social_links = 26;
   string location_city_id = 27;
+  // Nobody can add the account to a group chat. Owner only: false in every Profile of another user. Default false: the
+  // people who can message the account (dm_policy, blocks) can also add it.
+  bool group_adds_off = 28;
 }
 
 // Supported social platforms for structured profile links.
@@ -466,6 +484,9 @@ message UpdateProfileRequest {
   // Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
   optional bool update_social_links = 15;
   optional string location_city_id = 16;
+  // Stops (true) or allows (false) being added to group chats; never gated by a flag. The change reaches the messaging
+  // RPCs on other instances within the profile cache TTL (60 s). Groups the caller is in stay.
+  optional bool group_adds_off = 17;
 }
 
 message UpdateProfileResponse {
@@ -574,6 +595,8 @@ message CreatorTopPost {
   int64 repost_count = 6;
   int64 reply_count = 7;
   int64 quote_count = 8;
+  // The thumbnail of its first photo or video; empty for a post without one.
+  string thumb_url = 9;
 }
 
 message GetCreatorInsightsResponse {
@@ -651,6 +674,37 @@ enum EndSessionsReason {
 message EndOtherSessionsRequest {
   EndSessionsReason reason = 1;
 }
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated AccountSession sessions = 1;
+}
+
+// The kind of app a session uses, as the app says (x-dz-client).
+enum SessionPlatform {
+  SESSION_PLATFORM_UNSPECIFIED = 0;
+  SESSION_PLATFORM_ANDROID = 1;
+  SESSION_PLATFORM_IOS = 2;
+  SESSION_PLATFORM_WEB = 3;
+}
+
+message AccountSession {
+  // Opaque.
+  string id = 1;
+  SessionPlatform platform = 2;
+  google.protobuf.Timestamp signed_in_at = 3;
+  // The last use, a day old at most.
+  google.protobuf.Timestamp last_seen_at = 4;
+  // The session that asks.
+  bool current = 5;
+}
+
+message EndSessionRequest {
+  string session_id = 1;
+}
+
+message EndSessionResponse {}
 
 message EndOtherSessionsResponse {
   // The account's session cut after the call: every session that signed in before it is refused.

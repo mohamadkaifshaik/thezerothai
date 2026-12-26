@@ -8,12 +8,10 @@ import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/presentation/profile_screen.dart';
-import 'package:dzeroth/features/profile/presentation/widgets/avatar_editor.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/edit_profile_preview.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_media_strip.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
@@ -172,7 +170,7 @@ void main() {
             );
             expect(
               [for (final t in bar.tabs) t.label],
-              ['Posts', 'Reposts', 'Media', 'Articles'],
+              ['Posts', 'Media', 'Articles'],
             );
             expect(bar.selectedIndex, 0);
             expect(
@@ -225,7 +223,7 @@ void main() {
           );
         });
 
-        testWidgets('the overflow menu holds Block, Mute, Lists and '
+        testWidgets('the overflow menu holds Block, Mute, lists and '
             'Report', (tester) async {
           await pumpOther(tester);
 
@@ -234,7 +232,7 @@ void main() {
 
           expect(find.text('Block'), findsOneWidget);
           expect(find.text('Mute'), findsOneWidget);
-          expect(find.text('Add or remove from Lists'), findsOneWidget);
+          expect(find.text('Add or remove from lists'), findsOneWidget);
           expect(find.text('Report @$kRigOtherHandle'), findsOneWidget);
         });
 
@@ -432,15 +430,15 @@ void main() {
   });
 
   group('desktop: the side column carries the Media grid', () {
-    testWidgets('Media then You might like, beside the header', (tester) async {
+    testWidgets('Media then the links, beside the header', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: _desktop, flags: _fullFlags);
 
       expect(find.byType(ProfileMediaStrip), findsOneWidget);
-      expect(find.text('You might like'), findsOneWidget);
+      expect(find.text('Who to follow'), findsNothing);
       expect(
         tester.getTopLeft(find.byType(ProfileMediaStrip)).dy,
-        lessThan(tester.getTopLeft(find.text('You might like')).dy),
+        lessThan(tester.getTopLeft(find.text('Privacy Policy')).dy),
       );
       expect(
         tester.getTopLeft(find.byType(ProfileMediaStrip)).dx,
@@ -627,58 +625,14 @@ void main() {
         expect(find.text('Save'), findsOneWidget);
         expect(find.byTooltip('Close'), findsOneWidget);
         final preview = find.byTooltip(kEditProfilePreviewTitle);
-        if (width < AppBreakpoints.mobile) {
+        if (width == _phone || width == _desktop) {
           expect(preview, findsNothing);
-          expect(find.text('Handle'), findsOneWidget);
         } else {
           await tester.tap(preview);
           await tester.pumpAndSettle();
           expect(find.byType(Dialog), findsOneWidget);
         }
       });
-    }
-
-    for (final MapEntry(key: look, value: width) in _looks.entries) {
-      testWidgets(
-        '$look: the avatar hangs over the full-width cover; Change photo '
-        'only from 600',
-        (tester) async {
-          final rig = EditProfileRig(profile: editableProfile());
-          await openEditProfile(
-            tester,
-            rig,
-            flags: extrasFlags,
-            size: Size(width, 900),
-          );
-          final phone = width < AppBreakpoints.mobile;
-          final band = tester.getRect(
-            phone
-                ? find.byKey(const ValueKey('edit-profile-phone-cover'))
-                : find.byType(AppScene),
-          );
-          final avatar = tester.getRect(find.byType(AvatarEditor));
-          expect(
-            band.height,
-            phone
-                ? 120
-                : AppExplorePeopleLayout.editBandWide,
-          );
-          // Half the avatar over the band's bottom edge, the rest below it.
-          expect(avatar.top, lessThan(band.bottom));
-          expect(avatar.bottom, greaterThan(band.bottom));
-          final column = tester.getRect(find.byType(ListView));
-          expect(band.left, column.left);
-          expect(band.width, column.width);
-          if (phone) {
-            expect(avatar.size, const Size.square(88));
-            expect(avatar.center.dy, band.bottom);
-          }
-          expect(
-            find.widgetWithText(AppPillButton, 'Change photo'),
-            phone ? findsNothing : findsOneWidget,
-          );
-        },
-      );
     }
 
     testWidgets('Save sends the edit at every width', (tester) async {
@@ -705,14 +659,9 @@ void main() {
           flags: extrasFlags,
           size: Size(width, 900),
         );
-        await tester.tap(find.byType(AvatarEditor));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Change photo'));
         await tester.pumpAndSettle();
         expect(rig.picker.calls, 1, reason: '$width');
-        if (width >= 600) {
-          await tester.tap(find.widgetWithText(AppPillButton, 'Change photo'));
-          await tester.pumpAndSettle();
-          expect(rig.picker.calls, 2, reason: '$width');
-        }
       }
     });
 
@@ -736,10 +685,8 @@ void main() {
       }
     });
 
-    testWidgets('"How others see you" opens on tablet and desktop', (
-      tester,
-    ) async {
-      for (final width in [_tablet, _desktop]) {
+    testWidgets('"How others see you" opens on tablet', (tester) async {
+      for (final width in [_tablet]) {
         final rig = EditProfileRig(profile: editableProfile());
         await openEditProfile(tester, rig, size: Size(width, 900));
         await tester.tap(find.byTooltip(kEditProfilePreviewTitle));
@@ -762,7 +709,7 @@ void main() {
         textScale: 2,
       );
       expect(tester.takeException(), isNull);
-      await reveal(tester, find.byKey(const ValueKey('edit-links-row')));
+      await reveal(tester, find.byKey(const ValueKey('edit-links-add')));
       expect(tester.takeException(), isNull);
     });
   });

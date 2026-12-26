@@ -234,8 +234,6 @@ class ApiRankingsRepository implements RankingsRepository {
     optedIn: v.optedIn,
     rank: v.rank,
     totalPoints: v.totalPoints.toInt(),
-    pointsToNext: v.pointsToNext.toInt(),
-    nextRank: v.nextRank,
     geoCode: v.geoCode,
     regionLabel: v.regionLabel,
     suggestedCityId: v.suggestedCityId,

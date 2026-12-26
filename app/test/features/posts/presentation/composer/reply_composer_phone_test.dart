@@ -20,6 +20,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/helpers/verified_ticks.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _Posts extends Mock implements PostsRepository {}
 
@@ -184,7 +186,7 @@ void main() {
   // An article post carries its cover in `media` and its title as the text
   // (or a caption): the page shows the article card, as the feed does.
   group('an article post', () {
-    const title = 'Dzeroth want to become Google of social media';
+    const title = 'DZEROTH want to become Google of social media';
     void stubArticle({String text = 'what suroj'}) {
       final view = postView(1, text: text);
       view.post.media.add(
@@ -289,18 +291,17 @@ void main() {
     });
   });
 
-  testWidgets('tools: photo, GIF, emoji and the counter in one row', (
+  testWidgets('tools: photo or GIF, emoji and the counter in one row', (
     tester,
   ) async {
     await open(tester);
-    expect(find.byTooltip('Add photos'), findsOneWidget);
-    expect(find.byTooltip('Add a GIF'), findsOneWidget);
-    final photo = tester.getRect(find.byTooltip('Add photos'));
-    for (final other in [
-      find.byTooltip('Add a GIF'),
-      find.byTooltip('Add emoji'),
-      find.text('280'),
-    ]) {
+    await openMediaMenu(tester);
+    expect(mediaMenuRow('Photos'), findsOneWidget);
+    expect(mediaMenuRow('GIF'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    final photo = tester.getRect(mediaTool);
+    for (final other in [find.byTooltip('Add emoji'), find.text('280')]) {
       expect(tester.getCenter(other).dy, closeTo(photo.center.dy, 1));
     }
   });

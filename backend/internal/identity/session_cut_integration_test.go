@@ -88,3 +88,42 @@ func TestSessionCut_Integration(t *testing.T) {
 		t.Error("the missing document was created")
 	}
 }
+
+// TestUpdateSessions_Integration: the sessions are stored field-level, survive a whole-document rewrite, are not written
+// when nothing changed, and a missing document is never created.
+func TestUpdateSessions_Integration(t *testing.T) {
+	ctx := context.Background()
+	client := newTestClient(t)
+	repo := identity.NewFirestoreRepo(client, graph.NewFirestoreRepo(client))
+	sfx := fmt.Sprintf("%d", time.Now().UnixNano())
+	uid := "uid-ses-" + sfx
+	now := time.Now().UTC().Truncate(time.Second)
+	if _, _, err := repo.CreateProfile(ctx, uid, "ses"+sfx[len(sfx)-8:], "ses"+sfx[len(sfx)-8:], "Ses", "", now, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := identity.AccountSession{SignedInAt: now, Platform: "web", LastSeenAt: now, Ended: true}
+	set := func(changed bool) func(identity.Profile) ([]identity.AccountSession, bool, error) {
+		return func(p identity.Profile) ([]identity.AccountSession, bool, error) {
+			return append(p.Sessions(), want), changed, nil
+		}
+	}
+	if wrote, err := repo.UpdateSessions(ctx, uid, set(true)); err != nil || !wrote {
+		t.Fatalf("UpdateSessions = %v, %v", wrote, err)
+	}
+	if wrote, err := repo.UpdateSessions(ctx, uid, set(false)); err != nil || wrote {
+		t.Fatalf("no change = %v, %v; want nothing written", wrote, err)
+	}
+	if _, err := repo.UpdateProfile(ctx, uid, func(p *identity.Profile) { p.Bio = "kept" }); err != nil {
+		t.Fatal(err)
+	}
+	p, err := repo.GetProfile(ctx, uid)
+	if got := p.Sessions(); err != nil || len(got) != 1 || !got[0].SignedInAt.Equal(now) || got[0].Platform != "web" || !got[0].Ended {
+		t.Errorf("sessions = %+v, %v; want %+v", got, err, want)
+	}
+	if !p.SessionEnded(now) || p.SessionEnded(now.Add(time.Second)) {
+		t.Error("only the stored session is ended")
+	}
+	if _, err := repo.UpdateSessions(ctx, "missing-"+sfx, set(true)); !errors.Is(err, identity.ErrNotFound) {
+		t.Errorf("a missing document = %v, want ErrNotFound", err)
+	}
+}

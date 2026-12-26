@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -38,7 +39,7 @@ pb.ListInfo _list(
 
 // 25 code points of every kind the name field accepts.
 const _names = <String>[
-  'A very long List name 25 c',
+  'A very long list name 25 c',
   'Books \u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}',
   'רשימה ארוכה מאוד עם',
   'Z​W​S​P​j​o​i​n',
@@ -104,13 +105,13 @@ void main() {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openLists(tester, env);
       expectNoOverflow(tester);
-      final empty = find.text('No Lists yet');
+      final empty = find.text('No lists yet');
       await scrollListsPageTo(tester, empty);
       expect(empty, findsOneWidget);
       // 40dp on desktop platforms: the theme uses adaptivePlatformDensity
       // (observation O3, not a Lists defect).
       expect(
-        tester.getSize(find.byTooltip('Create a new List')).width,
+        tester.getSize(find.byTooltip('Create a new list')).width,
         greaterThanOrEqualTo(40),
       );
     }, textScales: kMatrixTextScalesLarge);
@@ -134,7 +135,7 @@ void main() {
       expect(find.text('Retry'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
 
-    forEachThemeAndWidth('20 Lists with long, emoji, RTL and zero-width names: '
+    forEachThemeAndWidth('20 lists with long, emoji, RTL and zero-width names: '
         'Create is disabled with the reason', (tester, env) async {
       listCall().thenAnswer(
         (_) async => ListsPage(
@@ -146,12 +147,12 @@ void main() {
       );
       await openLists(tester, env);
       expectNoOverflow(tester);
-      final create = find.byTooltip(RegExp('You have 20 Lists'));
+      final create = find.byTooltip(RegExp('You have 20 lists'));
       expect(create, findsOneWidget);
       expect(
         tester
             .widget<AppPillButton>(
-              find.widgetWithText(AppPillButton, 'New List'),
+              find.widgetWithText(AppPillButton, 'New list'),
             )
             .onPressed,
         isNull,
@@ -162,12 +163,13 @@ void main() {
         'Cancel fit; the keyboard does not hide Save', (tester, env) async {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openLists(tester, env);
-      final create = find.byTooltip('Create a new List');
+      final create = find.byTooltip('Create a new list');
       await tester.tap(create);
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      expect(find.text('Create a List'), findsOneWidget);
-      expectMinTarget(tester, find.byType(Switch));
+      expect(find.text('Create a list'), findsOneWidget);
+      // The row carries the tap, its switch is only a picture.
+      expectMinTarget(tester, find.byType(SettingsRow));
 
       // A software keyboard of 300 dp: the sheet scrolls, nothing overflows.
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -184,7 +186,7 @@ void main() {
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('the edit sheet: a 100-character mixed-script '
-        'description and Delete List fit', (tester, env) async {
+        'description and Delete list fit', (tester, env) async {
       listCall().thenAnswer(
         (_) async => ListsPage(
           lists: [
@@ -203,12 +205,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(options);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit List'));
+      await tester.tap(find.text('Edit list'));
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      await tester.ensureVisible(find.text('Delete List'));
+      await tester.ensureVisible(find.text('Delete list'));
       await tester.pumpAndSettle();
-      expect(find.text('Delete List'), findsOneWidget);
+      expect(find.text('Delete list'), findsOneWidget);
       expectNoOverflow(tester);
     }, textScales: kMatrixTextScalesLarge);
   });
@@ -218,14 +220,14 @@ void main() {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openUserLists(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('No public Lists'), findsOneWidget);
+      expect(find.text('No public lists'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('NOT_FOUND', (tester, env) async {
       listCall().thenThrow(const NotFoundException('x'));
       await openUserLists(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('These Lists are unavailable'), findsOneWidget);
+      expect(find.text('These lists are unavailable'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('error with Retry', (tester, env) async {
@@ -275,7 +277,7 @@ void main() {
           textScale: env.textScale,
         );
         expectNoOverflow(tester);
-        expect(find.text('This List is unavailable'), findsOneWidget);
+        expect(find.text('This list is unavailable'), findsOneWidget);
         // One text for private, deleted, hidden and blocked.
         expect(find.textContaining('private'), findsNothing);
         expect(find.textContaining('deleted'), findsNothing);

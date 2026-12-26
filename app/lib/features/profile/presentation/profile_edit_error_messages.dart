@@ -34,7 +34,7 @@ String updateProfileErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so profile changes are '
+          'DZEROTH is in a limited mode right now, so profile changes are '
           'paused. Please try again shortly.',
       networkMessage:
           'No connection. Your changes were not saved; check your network and '
@@ -67,7 +67,7 @@ String changeHandleErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so profile changes are '
+          'DZEROTH is in a limited mode right now, so profile changes are '
           'paused. Please try again shortly.',
       networkMessage:
           'No connection. Your handle was not changed; check your network and '

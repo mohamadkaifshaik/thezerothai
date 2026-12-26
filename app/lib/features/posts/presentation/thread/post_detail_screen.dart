@@ -6,9 +6,7 @@ import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
-import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/widgets/post/gates/blocked_post_gate.dart';
 import '../../../../shared/widgets/post/card/post_card.dart';
@@ -92,20 +90,12 @@ class _Frame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: phone || !header
-          ? null
-          : AppTopBar.of(
-              context,
-              title: 'Post',
-              onBack: () => leavePostScreen(context),
-            ),
       // The floating bar overlays the page: the scroll view runs behind it and
       // ends with the bar's inset.
       body: SafeArea(
         bottom: false,
-        child: phone && header
+        child: header
             ? Column(
                 children: [
                   const PostPageHeader(),

@@ -203,3 +203,79 @@ func TestEnforce_BanRecordLiftAndLeaderboard(t *testing.T) {
 		t.Fatalf("summary survived deletion: %+v", r)
 	}
 }
+
+// The message is stored beside the note, and an account's history holds its enforcements and its other dismissed cases,
+// newest first: not the case asked about, not an open one, not another account's.
+func TestAccountHistory_EnforcementsAndDismissedCases(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	dismiss := func(post, owner string, at time.Time) Case {
+		t.Helper()
+		cs, mod := claimedCase(t, repo, post, owner)
+		res, err := repo.ResolveCase(ctx, mod, ResolveCaseParams{ID: cs.ID, Expected: cs.Version, Action: CaseActionDismiss, RuleCode: "NONE",
+			IdempotencyKey: "resolve-" + post, Now: at})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Case
+	}
+	first := dismiss(pidN(921), "owner-h", enfIT0.Add(time.Minute))
+	dismiss(pidN(922), "owner-other", enfIT0.Add(2*time.Minute))
+	open, mod := claimedCase(t, repo, pidN(923), "owner-h")
+	e, _, err := repo.EnforceAccount(ctx, mod, EnforceParams{CaseID: open.ID, Kind: EnforceRestrictPosting, Days: 7, RuleCode: "SPAM_LINKS",
+		Note: "for us", Message: "for you", IdempotencyKey: "enforce-history-012345", Now: enfIT0.Add(3 * time.Minute)})
+	if err != nil || e.Message != "for you" {
+		t.Fatalf("enforce = %+v %v", e, err)
+	}
+	if mine, err := repo.MyEnforcements(ctx, "owner-h"); err != nil || len(mine) != 1 || mine[0].Message != "for you" || mine[0].Note != "for us" {
+		t.Fatalf("mine = %+v %v", mine, err)
+	}
+
+	h, err := repo.AccountHistory(ctx, open)
+	if err != nil || len(h) != 2 {
+		t.Fatalf("history = %+v %v", h, err)
+	}
+	if h[0].Kind != EnforceRestrictPosting || h[0].DecidedBy != mod.UID || !h[0].DecidedAt.Equal(enfIT0.Add(3*time.Minute)) || h[0].ExpiresAt.IsZero() {
+		t.Errorf("newest = %+v", h[0])
+	}
+	if h[1].Kind != "" || h[1].CaseID != first.ID || !h[1].DecidedAt.Equal(enfIT0.Add(time.Minute)) {
+		t.Errorf("dismissed = %+v", h[1])
+	}
+	if h, err = repo.AccountHistory(ctx, first); err != nil || len(h) != 1 || h[0].Kind == "" {
+		t.Fatalf("seen from the dismissed case itself = %+v %v", h, err)
+	}
+	if h, err = repo.AccountHistory(ctx, Case{TargetType: TargetPost, TargetOwnerID: deletedAccount}); err != nil || h != nil {
+		t.Fatalf("a deleted account = %+v %v", h, err)
+	}
+}
+
+// A case closes as "the account was acted on" only when it was, and then it is no dismissal in the account's history.
+func TestResolveCase_AccountEnforced(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	cs, mod := claimedCase(t, repo, pidN(941), "owner-e")
+	p := ResolveCaseParams{ID: cs.ID, Expected: cs.Version, Action: CaseActionEnforced, RuleCode: "SPAM", IdempotencyKey: "resolve-enforced-01", Now: enfIT0.Add(2 * time.Minute)}
+	if _, err := repo.ResolveCase(ctx, mod, p); !errors.Is(err, ErrCaseState) {
+		t.Fatalf("closed as enforced without an enforcement: %v", err)
+	}
+	if _, _, err := repo.EnforceAccount(ctx, mod, EnforceParams{CaseID: cs.ID, Kind: EnforceWarn, RuleCode: "SPAM", IdempotencyKey: "enforce-enforced-01", Now: enfIT0.Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := repo.ResolveCase(ctx, mod, p)
+	if err != nil || res.Case.State != CaseStateActioned || res.Case.Resolution != CaseActionEnforced || res.ReportsResolved != 1 {
+		t.Fatalf("enforced = %+v %v", res, err)
+	}
+	if again, err := repo.ResolveCase(ctx, mod, p); err != nil || !again.Replay {
+		t.Fatalf("retry = %+v %v", again, err)
+	}
+	d, err := repo.GetCase(ctx, cs.ID)
+	if err != nil || d.Reports[0].Resolution != ResolutionEnforced {
+		t.Fatalf("reports = %+v %v", d.Reports, err)
+	}
+	h, err := repo.AccountHistory(ctx, Case{TargetType: TargetPost, TargetOwnerID: "owner-e"})
+	if err != nil || len(h) != 1 || h[0].Kind != EnforceWarn {
+		t.Fatalf("history = %+v %v", h, err)
+	}
+}

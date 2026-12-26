@@ -124,7 +124,6 @@ Widget _thread() {
             OwnDeviceAlertItem() => OwnDeviceAlert(onCheckDevices: () {}),
             DaySeparatorItem() => const SizedBox.shrink(),
             MessageItem() => const SizedBox.shrink(),
-            EncryptionNoteItem() ||
             PlaintextBoundaryItem() => const SizedBox.shrink(),
           },
       ],
@@ -169,7 +168,7 @@ void main() {
   );
 
   for (final width in kRedesignWidths) {
-    testWidgets('bubbles are capped at 270 dp at $width', (tester) async {
+    testWidgets('a bubble leaves the other side free at $width', (tester) async {
       await pumpThemed(
         tester,
         MessageBubble.encrypted(
@@ -183,7 +182,8 @@ void main() {
         size: Size(width, 800),
       );
       final box = tester.getSize(find.byKey(const ValueKey('bubble-w')));
-      expect(box.width, lessThanOrEqualTo(270));
+      expect(box.width, lessThanOrEqualTo(width * .76));
+      expect(box.width, lessThanOrEqualTo(480));
     });
 
     testWidgets('a system line is at most the bubble column at $width', (

@@ -5,8 +5,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/post/media/video_picture.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -211,8 +214,8 @@ class _ChatVideoViewState extends State<ChatVideoView> {
                             color: AppColors.onPhotoBackground,
                             semanticsLabel: VideoCopy.sending,
                           )
-                        : const Icon(
-                            Icons.play_arrow_rounded,
+                        : const DzIcon(
+                            DzIcons.play,
                             size: 32,
                             color: AppColors.onPhotoBackground,
                           ),
@@ -411,7 +414,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 child: Center(
                   child: AspectRatio(
                     aspectRatio: player.value.aspectRatio,
-                    child: VideoPlayer(player),
+                    child: VideoPicture(player),
                   ),
                 ),
               )
@@ -440,7 +443,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
               top: AppSpacing.sm,
               start: AppSpacing.sm,
               child: AppIconButton(
-                icon: Icons.close,
+                icon: DzIcons.close,
                 tooltip: VideoCopy.close,
                 color: AppColors.onPhotoBackground,
                 onPressed: () => Navigator.of(context).maybePop(),
@@ -453,7 +456,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 child: _saving == null
                     ? AppIconButton(
                         key: ChatVideoScreen.saveKey,
-                        icon: Icons.download_outlined,
+                        icon: DzIcons.download,
                         tooltip: VideoCopy.save,
                         color: AppColors.onPhotoBackground,
                         onPressed: () => unawaited(_save()),
@@ -537,9 +540,7 @@ class _Controls extends StatelessWidget {
               children: [
                 AppIconButton(
                   key: ChatVideoScreen.playKey,
-                  icon: now.isPlaying
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
+                  icon: now.isPlaying ? DzIcons.pause : DzIcons.play,
                   tooltip: now.isPlaying ? VideoCopy.pause : VideoCopy.play,
                   color: AppColors.onPhotoBackground,
                   onPressed: onToggle,

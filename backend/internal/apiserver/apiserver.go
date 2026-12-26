@@ -277,6 +277,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		// overflow lookup applied), not the raw count().
 		identity.WithNotificationBadge(notifications.NewUnreadBadge(notifRepo, graphSvc, graphSvc), log),
 		identity.WithExtrasFlags(featureFlags),
+		identity.WithPushDrop(notifRepo), // an ended sign-in gets no more notifications
 		// An unprotect publishes the privacy_public job (graph accepts the pending requests).
 		identity.WithPrivacyListener(graph.NewPrivacyListener(jobsPublisher), log),
 		identity.WithPrivacy(identity.PrivacyDeps{
@@ -496,6 +497,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		WithAvatars(communityAvatarLoader{lib: mediaMod.library}) // UpdateCommunity's avatar attach
 	mediaMod.jobs.WithCommunityImages(communitiesRepo) // the COMMUNITY_AVATAR retire step's fresh read
 	registerCommunityAvatarRetirement(ob, communitiesRepo, cfg.ProfileMediaRetire)
+	messagingRepo.WithGroupPhotos(groupPhotoLoader{lib: mediaMod.library}) // UpdateGroupSettings' photo attach
+	mediaMod.jobs.WithGroupImages(messagingRepo)
+	registerGroupPhotoRetirement(ob, messagingRepo, cfg.ProfileMediaRetire)
 	// F-03: every feed drops rows whose author is not ACTIVE through identity's Directory (the page fails closed without it),
 	// so a wiring regression refuses to start instead.
 	timelineDir := identitySvc.(identity.Directory)
@@ -578,7 +582,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	}
 	// beacons: the erase step and export section are registered whether or not FEATURE_BEACONS is on; the step runs
 	// after communities, before identity (appended, never inserted: step names are persisted).
-	if err := apilifecycle.RegisterBeaconsLifecycle(lifecycle, beaconsRepo); err != nil {
+	if err := apilifecycle.RegisterBeaconsLifecycle(lifecycle, beaconsRepo, beaconNotifier{slot: notifSlot}, cfg.Beacons.MaxOpenSpots); err != nil {
 		return nil, nil, fmt.Errorf("beacons lifecycle registry: %w", err)
 	}
 	// outbox: the user's pending work items (outbox/{kind}:{key}, uid ==); appended after beacons, before identity.

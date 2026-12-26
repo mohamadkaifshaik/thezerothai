@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../icons/dz_icon.dart';
+import '../../icons/dz_icons.dart';
 import '../../../shared/format/rate_limited_message.dart';
 import '../../network/app_exception.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -32,71 +34,67 @@ class AppErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, title, canRetry) = switch (error) {
       DegradedModeException() => (
-        Icons.cloud_off_outlined,
-        'Dzeroth is in a limited mode right now. Some actions are paused '
+        DzIcons.warning,
+        'DZEROTH is in a limited mode right now. Some actions are paused '
             'to keep the service healthy. Please try again shortly.',
         false,
       ),
       QuotaExceededException() => (
-        Icons.hourglass_bottom_outlined,
+        DzIcons.clock,
         "You've hit today's limit for this action. It resets tomorrow.",
         false,
       ),
       final RateLimitedException e => (
-        e.isDaily ? Icons.hourglass_bottom_outlined : Icons.speed_outlined,
+        DzIcons.clock,
         rateLimitedMessage(e),
         false,
       ),
       // Provider-not-allowed / unverified-password gates reuse these codes
       //EMAIL_NOT_VERIFIED on exempt RPCs.
       EmailNotVerifiedException() => (
-        Icons.mark_email_unread_outlined,
+        DzIcons.mail,
         'Please verify your email address to continue.',
         false,
       ),
-      NetworkException() => (
-        Icons.wifi_off_outlined,
-        kNetworkFailureMessage,
-        true,
-      ),
+      NetworkException() => (DzIcons.warning, kNetworkFailureMessage, true),
       UnauthenticatedException() => (
-        Icons.lock_outline,
+        DzIcons.lock,
         'Your session expired. Please sign in again.',
         false,
       ),
       AccountRestrictedException(:final restriction?, :final until) => (
-        Icons.block_outlined,
+        DzIcons.ban,
         restrictionMessage(restriction, until),
         false,
       ),
       AccountRestrictedException() => (
-        Icons.block_outlined,
+        DzIcons.ban,
         'This account is restricted.',
         false,
       ),
       SignInMethodUnconfirmedException() => (
-        Icons.verified_user_outlined,
+        DzIcons.shield,
         SignInMethodUnconfirmedException.userMessage,
         false,
       ),
       // Byte-identical wording for "missing" and "blocked me":
       // never let the UI hint at which one it actually was.
       NotFoundException() => (
-        Icons.person_off_outlined,
+        DzIcons.personRemove,
         "This account doesn't exist.",
         false,
       ),
       TargetBlockedException() => (
-        Icons.block_outlined,
+        DzIcons.ban,
         'You blocked this account. Unblock them first to do that.',
         false,
       ),
       FeatureDisabledException() => (
-        Icons.hourglass_empty_outlined,
+        DzIcons.clock,
         "This feature isn't available yet.",
         false,
       ),
-      _ => (Icons.error_outline, error.message, true),
+      _ => (DzIcons.warning, error.message, true),
     };
 
     return Semantics(
@@ -108,7 +106,7 @@ class AppErrorView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: Icon(
+                child: DzIcon(
                   icon,
                   size: 40,
                   color: Theme.of(context).colorScheme.error,

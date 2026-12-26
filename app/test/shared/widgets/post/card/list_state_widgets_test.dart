@@ -1,3 +1,6 @@
+import '../../../../support/helpers/dz_finders.dart';
+
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -36,7 +39,7 @@ void main() {
     await tester.pumpWidget(
       host(
         const AppEmptyView(
-          icon: Icons.chat_bubble_outline,
+          icon: DzIcons.reply,
           title: 'No replies yet',
           subtitle: 'Start the conversation below.',
         ),
@@ -44,7 +47,7 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+    expect(findDz(DzIcons.reply), findsOneWidget);
     expect(find.text('No replies yet'), findsOneWidget);
     expect(find.text('Start the conversation below.'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -65,7 +68,7 @@ void main() {
                 Expanded(
                   child: Center(
                     child: AppEmptyView(
-                      icon: Icons.mail_outline,
+                      icon: DzIcons.mail,
                       title: 'New message to Sam Rivera',
                       subtitle: 'Write your first message below.',
                     ),
@@ -98,7 +101,7 @@ void main() {
         theme: appDarkTheme,
         home: const Scaffold(
           body: Center(
-            child: AppEmptyView(icon: Icons.mail_outline, title: 'Nothing'),
+            child: AppEmptyView(icon: DzIcons.mail, title: 'Nothing'),
           ),
         ),
       ),

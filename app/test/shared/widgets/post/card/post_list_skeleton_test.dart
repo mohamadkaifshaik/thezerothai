@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_list_skeleton.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart'
@@ -81,7 +82,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: AppEmptyView(
-            icon: Icons.dynamic_feed_outlined,
+            icon: DzIcons.home,
             title: 'Nothing here',
             subtitle: 'Yet.',
             action: TextButton(

@@ -8,6 +8,7 @@ import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../domain/featured_cities.dart';
 import '../domain/ranking_models.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/rankings_cubit.dart';
 import 'rankings_error_messages.dart';
 
@@ -114,7 +115,6 @@ Future<void> showRankingRegionSheet(
     onTablet: AppSheetOnTablet.dialog,
     builder: (sheetCtx) {
       final theme = Theme.of(sheetCtx);
-      final cs = theme.colorScheme;
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -162,9 +162,9 @@ Future<void> showRankingRegionSheet(
               runSpacing: AppSpacing.sm,
               children: [
                 for (final city in kFeaturedRankingCities)
-                  ActionChip(
-                    label: Text(city.name),
-                    backgroundColor: cs.surfaceContainerHigh,
+                  AppFilterPill(
+                    label: city.name,
+                    selected: false,
                     onPressed: () {
                       Navigator.of(sheetCtx).pop();
                       _changeRegion(

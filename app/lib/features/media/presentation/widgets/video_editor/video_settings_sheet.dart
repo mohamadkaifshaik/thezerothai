@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon_data.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/layout/settings_group.dart';
@@ -59,7 +61,7 @@ class _VideoSettings extends StatelessWidget {
                   ),
                 ),
                 AppIconButton(
-                  icon: Icons.close,
+                  icon: DzIcons.close,
                   tooltip: 'Close',
                   color: EditorColors.onButton,
                   onPressed: () => Navigator.of(context).pop(),
@@ -95,10 +97,10 @@ class VideoContentSettings extends StatelessWidget {
   final ValueChanged<int> onToggle;
 
   static const _flags = [
-    (VideoLabel.nudity, 'Nudity', Icons.checkroom_outlined),
-    (VideoLabel.violence, 'Violence', Icons.sentiment_dissatisfied_outlined),
-    (VideoLabel.sensitive, 'Sensitive', Icons.shield_outlined),
-    (VideoLabel.ai, 'Made with AI', Icons.auto_awesome_outlined),
+    (VideoLabel.nudity, 'Nudity', DzIcons.shirt),
+    (VideoLabel.violence, 'Violence', DzIcons.frown),
+    (VideoLabel.sensitive, 'Sensitive', DzIcons.shield),
+    (VideoLabel.ai, 'Made with AI', DzIcons.sparkle),
   ];
 
   @override
@@ -109,7 +111,7 @@ class VideoContentSettings extends StatelessWidget {
       for (final (label, name, icon) in _flags) _row(name, icon, label.bit),
       const Divider(color: EditorColors.line, height: AppSpacing.xl),
       _heading('Permissions'),
-      _row('Allow downloads', Icons.download_outlined, kAllowVideoDownload),
+      _row('Allow downloads', DzIcons.download, kAllowVideoDownload),
     ],
   );
 
@@ -125,7 +127,7 @@ class VideoContentSettings extends StatelessWidget {
     ),
   );
 
-  Widget _row(String label, IconData icon, int bit) => Theme(
+  Widget _row(String label, DzIconData icon, int bit) => Theme(
     data: appViewerTheme,
     child: Material(
       type: MaterialType.transparency,

@@ -2,10 +2,8 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
-import 'package:dzeroth/features/messages/presentation/thread/thread_lines.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/conversation_state_notice.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,43 +62,16 @@ void main() {
     );
   }
 
-  for (final width in [390.0, 700.0, 1000.0, 1300.0]) {
-    testWidgets('the note row is centred at $width dp', (tester) async {
-      await pumpAt(tester, width);
-      expect(tester.takeException(), isNull);
-      // Measure the notice container, including its padding.
-      final note = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(ThreadEncryptionNote),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      final list = tester.getRect(find.byType(CustomScrollView));
-      expect(
-        (note.center.dx - list.center.dx).abs(),
-        lessThan(4),
-        reason: 'the note sits on the centre of the message list column',
-      );
-      expect(note.left, greaterThanOrEqualTo(list.left));
-      expect(note.right, lessThanOrEqualTo(list.right));
-      expect(note.top - list.top, closeTo(16, 1));
-      final header = tester.getRect(find.byType(AppBackHeader));
-      expect(list.top, closeTo(header.bottom, 1));
-    });
-  }
-
   testWidgets('the encrypted thread wraps at text scale 2.0', (tester) async {
     await pumpAt(tester, 390, textScale: 2);
     expect(tester.takeException(), isNull);
-    expect(find.text(kEncryptedNoteText), findsOneWidget);
+    expect(find.text('End-to-end encrypted'), findsOneWidget);
   });
 
   testWidgets('the encrypted thread builds in RTL', (tester) async {
     await pumpAt(tester, 390, direction: TextDirection.rtl);
     expect(tester.takeException(), isNull);
-    expect(find.text(kEncryptedNoteText), findsOneWidget);
+    expect(find.text('End-to-end encrypted'), findsOneWidget);
   });
 
   group('the state notices', () {

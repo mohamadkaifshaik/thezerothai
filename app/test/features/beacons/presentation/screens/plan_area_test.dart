@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/shared/area_label.dart';
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
@@ -64,12 +66,12 @@ void main() {
     testWidgets('shows the icon and the name with location on', (tester) async {
       await pump(tester, _summary(), const {'location'});
       expect(find.text('Alpha Nagar, Testville'), findsOneWidget);
-      expect(find.byIcon(Icons.place_outlined), findsOneWidget);
+      expect(findDz(DzIcons.mapPin), findsOneWidget);
     });
 
     testWidgets('nothing when the area is unset', (tester) async {
       await pump(tester, null, const {'location'});
-      expect(find.byIcon(Icons.place_outlined), findsNothing);
+      expect(findDz(DzIcons.mapPin), findsNothing);
       expect(tester.getSize(find.byType(AreaLabel)), Size.zero);
     });
 
@@ -77,9 +79,9 @@ void main() {
       tester,
     ) async {
       await pump(tester, _summary(), const {'beacons'});
-      expect(find.byIcon(Icons.place_outlined), findsNothing);
+      expect(findDz(DzIcons.mapPin), findsNothing);
       await pump(tester, _summary(), null);
-      expect(find.byIcon(Icons.place_outlined), findsNothing);
+      expect(findDz(DzIcons.mapPin), findsNothing);
     });
   });
 
@@ -225,7 +227,9 @@ void main() {
 
     bool saveEnabled(WidgetTester tester) =>
         tester
-            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save changes'))
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'Save changes'),
+            )
             .onPressed !=
         null;
 
@@ -245,7 +249,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(saveEnabled(tester), isTrue);
 
-      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save changes'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(AppPillButton, 'Save changes'),
+      );
 
       final sent = server.lastUpdate!;
       expect(sent.areaId, 'in.tcity.beta');
@@ -258,7 +265,10 @@ void main() {
       await tapVisible(tester, find.byKey(const ValueKey('plan-area-clear')));
       expect(saveEnabled(tester), isTrue);
 
-      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save changes'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(AppPillButton, 'Save changes'),
+      );
 
       final sent = server.lastUpdate!;
       expect(sent.hasAreaId(), isTrue);
@@ -270,7 +280,10 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('field-Title')), 'Tea');
       await tester.pump();
 
-      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save changes'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(AppPillButton, 'Save changes'),
+      );
 
       expect(server.lastUpdate!.hasAreaId(), isFalse);
     });

@@ -71,6 +71,11 @@ func TestFirestoreRevisionPublicationAndLifecycle(t *testing.T) {
 	if err != nil || loaded.PendingKey != pending.PendingKey {
 		t.Fatalf("recovery roundtrip: %v", err)
 	}
+	for published, want := range map[bool]int{false: 1, true: 0} {
+		if n, err := fresh.count(ctx, uid, published); err != nil || n != want {
+			t.Fatalf("count(published %v) = %d, %v, want %d", published, n, err, want)
+		}
+	}
 	rows, err := fresh.list(ctx, uid, false, 20, nil)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("draft query: %d %v", len(rows), err)

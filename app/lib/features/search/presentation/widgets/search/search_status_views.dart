@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/network/app_exception.dart';
-import '../../../../../core/widgets/states/app_error_view.dart' show rateLimitedMessage;
+import '../../../../../core/widgets/states/app_error_view.dart'
+    show rateLimitedMessage;
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
@@ -10,7 +12,7 @@ const kSearchUnavailableBody = 'Please check back later.';
 
 /// "Not available" (FEATURE_DISABLED): no Retry.
 const searchUnavailableView = AppEmptyView(
-  icon: Icons.search_off,
+  icon: DzIcons.search,
   title: kSearchUnavailableTitle,
   subtitle: kSearchUnavailableBody,
 );
@@ -29,7 +31,7 @@ class SearchRateLimitedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppEmptyView(
-      icon: error.isDaily ? Icons.hourglass_bottom_outlined : Icons.speed,
+      icon: DzIcons.clock,
       title: 'Too many searches',
       subtitle: rateLimitedMessage(error),
       action: error.isDaily

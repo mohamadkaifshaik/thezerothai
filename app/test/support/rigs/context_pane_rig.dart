@@ -2,7 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -194,7 +194,7 @@ class ContextPaneRig {
     addTearDown(messages.close);
 
     Widget stub(String path) => Scaffold(
-      appBar: const AppTopBar(title: 'Page'),
+      appBar: const AppPageBar(title: 'Page', showBack: false),
       body: ListView(
         key: const Key('primary-list'),
         children: [

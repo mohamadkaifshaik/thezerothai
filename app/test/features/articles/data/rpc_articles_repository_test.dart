@@ -191,6 +191,40 @@ void main() {
     expect(page.nextPageToken, 'b' * 32);
   });
 
+  test('a published list carries the day, cover and numbers of its posts, and '
+      'how many there are', () async {
+    final day = DateTime.now().toUtc();
+    reply.complete(
+      pb.ListArticlesResponse(
+        articles: [
+          pb.Article(articleId: 'a' * 32, authorId: 'alice', postId: 'p1'),
+          pb.Article(articleId: 'b' * 32, authorId: 'alice', postId: 'p2'),
+        ],
+        posts: [
+          posts.PostView(
+            post: posts.Post(
+              postId: 'p1',
+              viewCount: Int64(1200),
+              replyCount: Int64(21),
+              createdAt: Timestamp.fromDateTime(day),
+              media: [common.MediaRef(thumbUrl: 'https://m.test/t.jpg')],
+            ),
+          ),
+        ],
+        draftCount: 0,
+        publishedCount: 2,
+      ),
+    );
+    final page = await repo.list(published: true);
+    final [first, second] = page.articles;
+    expect(first.publishedAt, day);
+    expect(first.coverUrl, 'https://m.test/t.jpg');
+    expect((first.viewCount, first.replyCount), (1200, 21));
+    // Its post could not be read: the row is whole without it.
+    expect((second.viewCount, second.replyCount), (null, 0));
+    expect((page.draftCount, page.publishedCount), (0, 2));
+  });
+
   test('get decodes the full body and publication metadata', () async {
     final now = DateTime.now().toUtc();
     final publishedAt = DateTime.utc(now.year, now.month, now.day);

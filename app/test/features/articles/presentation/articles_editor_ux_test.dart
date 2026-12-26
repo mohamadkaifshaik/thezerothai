@@ -255,7 +255,7 @@ void main() {
 
     await tester.tap(_blockFields().at(1));
     await tester.pumpAndSettle();
-    expect(_styleLabel(tester), 'Body');
+    expect(_styleLabel(tester), 'Body text');
     _controller(tester, 1).selection = const TextSelection(
       baseOffset: 0,
       extentOffset: 4,
@@ -263,9 +263,13 @@ void main() {
     await tester.pump();
     expect(_selected(tester, 'Bold'), isTrue);
     expect(_selected(tester, 'Italic'), isFalse);
-    // Underline and inline code have buttons now.
     expect(find.byTooltip('Underline'), findsOneWidget);
-    expect(find.byTooltip('Inline code'), findsOneWidget);
+    // What is not in view is under the text style.
+    await tester.tap(find.byTooltip('Text style'));
+    await tester.pumpAndSettle();
+    for (final name in ['Strikethrough', 'Inline code', 'Numbered list']) {
+      expect(find.text(name), findsOneWidget);
+    }
   });
 
   testWidgets('Ctrl+B and Ctrl+I format the selection', (tester) async {
@@ -314,7 +318,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_blockFields(), findsNWidgets(3));
     expect(find.text('3. '), findsNothing);
-    expect(_styleLabel(tester), 'Body');
+    expect(_styleLabel(tester), 'Body text');
   });
 
   testWidgets('Enter in a heading starts body text after it', (tester) async {
@@ -323,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_controller(tester, 0).text, 'Gear');
     expect(_controller(tester, 1).text, 'Boots first.');
-    expect(_styleLabel(tester), 'Body');
+    expect(_styleLabel(tester), 'Body text');
   });
 
   testWidgets('a divider goes after the block being edited, with body text '
@@ -337,7 +341,7 @@ void main() {
     );
     await tester.tap(_blockFields().first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Insert'));
+    await tester.tap(find.byTooltip('Text style'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Divider'));
     await tester.pump(const Duration(seconds: 1));
@@ -386,9 +390,7 @@ void main() {
     Future<void> insertImage(WidgetTester tester) async {
       await tester.tap(_blockFields().first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Insert'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Image'));
+      await tester.tap(find.byTooltip('Add image'));
       await tester.pump();
       await tester.pump();
     }

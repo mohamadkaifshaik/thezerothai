@@ -108,7 +108,7 @@ func (f *fakeImages) ResolveArticleImages(_ context.Context, _ string, _ string,
 	out := map[string]*commonv1.MediaRef{}
 	for _, id := range ids {
 		if f.usable[id] {
-			out[id] = &commonv1.MediaRef{MediaId: id, Url: "https://cdn.example/" + id}
+			out[id] = &commonv1.MediaRef{MediaId: id, Url: "https://cdn.example/" + id, ThumbUrl: "https://cdn.example/t/" + id}
 		}
 	}
 	return out, nil
@@ -205,5 +205,38 @@ func TestCheckNewImagesCrossUserReturnsNotFound(t *testing.T) {
 	}
 	if len(imgs.calls) != 0 {
 		t.Fatalf("expected 0 image resolver calls, got %d", len(imgs.calls))
+	}
+}
+
+// TestListArticlesDraftCovers: a page of drafts has its covers' thumbnails from one batch, and is whole without them.
+func TestListArticlesDraftCovers(t *testing.T) {
+	s, r, _, ctx := setup()
+	images := &fakeImages{usable: map[string]bool{imgA: true}}
+	s.WithImages(images, nil)
+	r.rows["abcdefghijklmnop0001"] = &record{ID: "abcdefghijklmnop0001", AuthorID: "alice", CoverMediaID: imgA}
+	r.rows["abcdefghijklmnop0002"] = &record{ID: "abcdefghijklmnop0002", AuthorID: "alice", CoverMediaID: imgB}
+	r.rows["abcdefghijklmnop0003"] = &record{ID: "abcdefghijklmnop0003", AuthorID: "alice"}
+	covers := func() map[string]string {
+		t.Helper()
+		res, err := s.ListArticles(ctx, connect.NewRequest(&av.ListArticlesRequest{PageSize: 10}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, a := range res.Msg.Articles {
+			out[a.ArticleId] = a.CoverUrl
+		}
+		return out
+	}
+	got := covers()
+	if len(images.calls) != 1 || len(images.calls[0]) != 2 {
+		t.Fatalf("calls = %v, want one batch of 2", images.calls)
+	}
+	if got["abcdefghijklmnop0001"] != "https://cdn.example/t/"+imgA || got["abcdefghijklmnop0002"] != "" || got["abcdefghijklmnop0003"] != "" {
+		t.Fatalf("covers = %v", got)
+	}
+	images.err = errors.New("down")
+	if again := covers(); len(again) != 3 {
+		t.Fatalf("a failed cover read lost the list: %v", again)
 	}
 }

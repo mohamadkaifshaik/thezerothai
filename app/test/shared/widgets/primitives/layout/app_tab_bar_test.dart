@@ -1,11 +1,9 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/helpers/contrast.dart';
-import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 const _tabs = [
@@ -15,325 +13,238 @@ const _tabs = [
   AppTab(label: 'Crypto'),
 ];
 
+/// Too long to share 390 equally.
+const _long = [
+  AppTab(label: 'For you'),
+  AppTab(label: 'Following'),
+  AppTab(label: 'A much longer feed'),
+  AppTab(label: 'Another long one'),
+];
+
 Widget _bar({
   List<AppTab> tabs = _tabs,
   int selected = 0,
   ValueChanged<int>? onChanged,
-  bool equalWidth = false,
-  Widget? trailing,
-}) => AppTabBar(
-  tabs: tabs,
-  selectedIndex: selected,
-  onChanged: onChanged ?? (_) {},
-  equalWidth: equalWidth,
-  trailing: trailing,
-  semanticLabel: 'Timelines',
+  TabController? controller,
+  bool startAligned = false,
+}) => Align(
+  alignment: Alignment.topCenter,
+  child: AppTabBar(
+    tabs: tabs,
+    selectedIndex: selected,
+    onChanged: onChanged ?? (_) {},
+    controller: controller,
+    startAligned: startAligned,
+    semanticLabel: 'Timelines',
+  ),
+);
+
+/// The bar under the chosen tab as painted right now (global rect).
+Rect _line(WidgetTester tester) {
+  for (final element
+      in find
+          .descendant(
+            of: find.byType(AppTabBar),
+            matching: find.byType(CustomPaint),
+          )
+          .evaluate()) {
+    final rect = debugTabBarRect(element.renderObject!);
+    if (rect != null) return rect;
+  }
+  fail('no bar painted under a tab');
+}
+
+Rect _label(WidgetTester tester, String text) =>
+    tester.getRect(find.text(text));
+
+/// The tab cell (its InkWell) of [text].
+Rect _cell(WidgetTester tester, String text) => tester.getRect(
+  find.ancestor(of: find.text(text), matching: find.byType(InkWell)).first,
 );
 
 void main() {
   group('AppTabBar', () {
-    forEachThemeAndWidth(
-      'is at least 48dp tall, nothing overflows, targets and contrast hold',
-      (tester, env) async {
-        final handle = tester.ensureSemantics();
-        await pumpThemed(
-          tester,
-          _bar(selected: 1),
-          brightness: env.brightness,
-          size: env.size,
-          textScale: env.textScale,
-        );
+    testWidgets('tabs share the width; 48 dp over a hairline; a 36 x 3 bar '
+        'under the middle of the chosen one', (tester) async {
+      await pumpThemed(tester, _bar(selected: 1), size: const Size(800, 844));
+      final bar = tester.getRect(find.byType(AppTabBar));
+      expect(bar.height, 48 + 1);
+      final cells = [for (final t in _tabs) _cell(tester, t.label)];
+      expect(cells.first.left, 4);
+      expect(cells.last.right, closeTo(800 - 4, .01));
+      for (final cell in cells) {
+        expect(cell.width, closeTo((800 - 8) / 4, .01));
+      }
+      final line = _line(tester);
+      expect(line.size, const Size(36, 3));
+      expect(line.center.dx, closeTo(cells[1].center.dx, .01));
+      expect(line.bottom, bar.bottom);
+      expect(
+        tester.renderObject(find.byKey(AppTabBar.hairlineKey)),
+        paints..rect(rect: const Rect.fromLTRB(0, 48, 800, 49)),
+      );
+    });
 
-        final height = tester.getSize(find.byType(AppTabBar)).height;
-        expect(height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-        if (env.textScale == 1.0) {
-          expect(height, lessThan(AppSpacing.minTapTarget + 8));
-        } else {
-          // Grows with the text instead of clipping.
-          expect(height, greaterThan(AppSpacing.minTapTarget + 8));
-        }
-        expectNoOverflow(tester);
-        for (final label in ['For you', 'Following']) {
-          final tab = find.ancestor(
-            of: find.text(label),
-            matching: find.byType(InkWell),
-          );
-          expectMinTarget(tester, tab, reason: 'tab $label');
-        }
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    testWidgets('labels are 15 at 700 chosen and 600 not, never colour alone', (
+      tester,
+    ) async {
+      await pumpThemed(tester, _bar(selected: 1));
+      final chosen = tester.widget<Text>(find.text('Following')).style!;
+      final other = tester.widget<Text>(find.text('For you')).style!;
+      expect((chosen.fontSize, chosen.fontWeight), (15, FontWeight.w700));
+      expect((other.fontSize, other.fontWeight), (15, FontWeight.w600));
+      final colors = buildAppTheme(brightness: Brightness.light).colorScheme;
+      expect(chosen.color, colors.onSurface);
+      expect(other.color, colors.onSurfaceVariant);
+    });
 
-        final theme = Theme.of(tester.element(find.byType(AppTabBar)));
-        final surface = theme.colorScheme.surface;
-        final selected = tester.widget<Text>(find.text('Following')).style!;
-        final unselected = tester.widget<Text>(find.text('For you')).style!;
-        expect(contrast(selected.color!, surface), greaterThanOrEqualTo(4.5));
-        expect(contrast(unselected.color!, surface), greaterThanOrEqualTo(4.5));
-        expect(
-          contrast(theme.extension<AppColors>()!.selectedIndicator, surface),
-          greaterThanOrEqualTo(3.0),
-        );
-        handle.dispose();
-      },
-      widths: kRedesignWidths,
-      textScales: kRedesignTextScales,
-      heights: kRedesignHeights,
-    );
-
-    forEachThemeAndWidth(
-      'four tabs: no overflow, scrollable only when needed, last tab '
-      'reachable',
-      (tester, env) async {
-        await pumpThemed(
-          tester,
-          _bar(selected: 3),
-          brightness: env.brightness,
-          size: env.size,
-          textScale: env.textScale,
-        );
-
-        expectNoOverflow(tester);
-        final scroller = tester.state<ScrollableState>(find.byType(Scrollable));
-        final overflows = scroller.position.maxScrollExtent > 0;
-        if (env.size.width >= 834 && env.textScale == 1.0) {
-          expect(overflows, isFalse);
-        }
-        if (env.size.width == 360 && env.textScale == 2.0) {
-          // Four tabs at 2.0 cannot fit 360dp: the row scrolls.
-          expect(overflows, isTrue);
-          await tester.dragUntilVisible(
-            find.text('Crypto'),
-            find.byType(Scrollable),
-            const Offset(-200, 0),
-          );
-          await tester.pumpAndSettle();
-          expect(find.text('Crypto').hitTestable(), findsOneWidget);
-          expectNoOverflow(tester);
-        }
-      },
-      widths: kRedesignWidths,
-      textScales: kRedesignTextScales,
-      heights: kRedesignHeights,
-    );
-
-    forEachThemeAndWidth(
-      'the indicator is 4 x 44dp in the selectedIndicator token, centred '
-      'under the active tab, flush with the hairline',
-      (tester, env) async {
-        await pumpThemed(
-          tester,
-          _bar(selected: 1),
-          brightness: env.brightness,
-          size: env.size,
-          textScale: env.textScale,
-        );
-
-        final indicator = find.byKey(const ValueKey('tab-indicator'));
-        expect(indicator, findsOneWidget);
-        expectSize(tester, indicator, width: 44, height: AppSize.tabIndicator);
-        final decoration =
-            tester.widget<Container>(indicator).decoration! as BoxDecoration;
-        final tokens = env.isDark ? AppColors.dark : AppColors.light;
-        expect(decoration.color, tokens.selectedIndicator);
-        final tab = find.ancestor(
-          of: find.text('Following'),
-          matching: find.byType(InkWell),
-        );
-        expect(
-          tester.getCenter(indicator).dx,
-          closeTo(tester.getCenter(tab).dx, 0.5),
-        );
-        expect(
-          tester.getRect(indicator).bottom,
-          closeTo(tester.getRect(find.byType(AppTabBar)).bottom - 1, 1.01),
-        );
-      },
-      widths: kRedesignWidths,
-      textScales: kRedesignTextScales,
-      heights: kRedesignHeights,
-    );
-
-    for (final brightness in Brightness.values) {
-      testWidgets('golden: four tabs ${brightness.name}', (tester) async {
-        final env = MatrixEnv(
-          brightness: brightness,
-          size: const Size(360, 800),
-          textScale: 1.0,
-        );
-        await pumpThemed(
-          tester,
-          RepaintBoundary(child: _bar(selected: 1)),
-          brightness: brightness,
-          size: env.size,
-        );
-        await expectGolden(tester, find.byType(AppTabBar), 'app_tab_bar', env);
-      });
-    }
-
-    testWidgets('equal-width: tabs share the width, indicator stays 44dp '
-        'and centred in its tab', (tester) async {
+    testWidgets('a label too long for its share takes it from the others', (
+      tester,
+    ) async {
       await pumpThemed(
         tester,
         _bar(
           tabs: const [
-            AppTab(label: 'All'),
-            AppTab(label: 'Mentions'),
+            AppTab(label: 'A'),
+            AppTab(label: 'Sunday Sketchers'),
+            AppTab(label: 'B'),
           ],
-          equalWidth: true,
         ),
-        size: const Size(500, 800),
+        size: const Size(390, 844),
       );
-
-      final all = tester.getCenter(find.text('All')).dx;
-      final mentions = tester.getCenter(find.text('Mentions')).dx;
-      expect(mentions - all, closeTo(250, 1));
-      final indicator = find.byKey(const ValueKey('tab-indicator'));
-      expectSize(tester, indicator, width: 44);
-      expect(tester.getCenter(indicator).dx, closeTo(all, 0.5));
+      final long = _cell(tester, 'Sunday Sketchers');
+      final label = _label(tester, 'Sunday Sketchers');
+      expect(long.width, greaterThan(382 / 3));
+      expect(label.left - long.left, inInclusiveRange(4, 5));
+      final a = _cell(tester, 'A').width;
+      expect(_cell(tester, 'B').width, closeTo(a, .01));
+      expect(2 * a + long.width, closeTo(382, .01));
+      expect(find.byType(SingleChildScrollView), findsNothing);
     });
 
-    testWidgets('content-sized gap between labels is 44dp on a phone and '
-        '60dp on a wide screen', (tester) async {
-      await pumpThemed(tester, _bar(), size: const Size(400, 800));
-      expectHorizontalGap(
-        tester,
-        find.text('For you'),
-        find.text('Following'),
-        2 * AppSize.tabPaddingNarrow,
+    testWidgets('labels that do not all fit scroll whole, 24 apart, '
+        '16 from the edge', (tester) async {
+      await pumpThemed(tester, _bar(tabs: _long), size: const Size(390, 844));
+      expect(_label(tester, 'For you').left, 16);
+      expect(
+        _label(tester, 'Following').left - _label(tester, 'For you').right,
+        closeTo(24, .01),
       );
-      await pumpThemed(tester, _bar(), size: const Size(1200, 800));
-      expectHorizontalGap(
+      expect(_label(tester, 'Another long one').right, greaterThan(390));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('startAligned never spreads', (tester) async {
+      await pumpThemed(
         tester,
-        find.text('For you'),
-        find.text('Following'),
-        2 * AppSize.tabPaddingWide,
+        _bar(startAligned: true),
+        size: const Size(1200, 844),
+      );
+      expect(_label(tester, 'For you').left, 16);
+      expect(_cell(tester, 'Crypto').right, lessThan(500));
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('grows at 2x text in ${brightness.name}', (tester) async {
+        await pumpThemed(
+          tester,
+          _bar(),
+          size: const Size(360, 800),
+          textScale: 2,
+          brightness: brightness,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(AppTabBar)).height,
+          greaterThan(48 + 1),
+        );
+      });
+    }
+
+    testWidgets('the bar follows a swipe: half way is half way', (
+      tester,
+    ) async {
+      final controller = TabController(length: 4, vsync: const TestVSync());
+      addTearDown(controller.dispose);
+      await pumpThemed(
+        tester,
+        _bar(tabs: _long, controller: controller),
+        size: const Size(390, 844),
+      );
+      final a = _cell(tester, 'For you').center.dx;
+      final b = _cell(tester, 'Following').center.dx;
+      expect(_line(tester).center.dx, closeTo(a, .01));
+      controller.offset = .5;
+      await tester.pump();
+      expect(_line(tester).center.dx, closeTo((a + b) / 2, .01));
+
+      // A far tab is brought into view whole.
+      controller.offset = 0;
+      controller.animateTo(3);
+      await tester.pumpAndSettle();
+      final shown = _label(tester, 'Another long one');
+      expect(_line(tester).center.dx, closeTo(shown.center.dx, .01));
+      expect(shown.left, greaterThanOrEqualTo(0));
+      expect(shown.right, lessThanOrEqualTo(390));
+    });
+
+    testWidgets('without a controller it eases to a new choice', (
+      tester,
+    ) async {
+      final selected = ValueNotifier(0);
+      addTearDown(selected.dispose);
+      await pumpThemed(
+        tester,
+        ValueListenableBuilder<int>(
+          valueListenable: selected,
+          builder: (context, index, _) => _bar(selected: index),
+        ),
+      );
+      final a = _cell(tester, 'For you').center.dx;
+      final b = _cell(tester, 'Following').center.dx;
+      selected.value = 1;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(_line(tester).center.dx, inExclusiveRange(a, b));
+      await tester.pumpAndSettle();
+      expect(_line(tester).center.dx, closeTo(b, .01));
+    });
+
+    testWidgets('reduce motion: the bar jumps, never in between', (
+      tester,
+    ) async {
+      final controller = TabController(length: 4, vsync: const TestVSync());
+      addTearDown(controller.dispose);
+      await pumpThemed(
+        tester,
+        _bar(controller: controller),
+        disableAnimations: true,
+      );
+      controller.offset = .4;
+      await tester.pump();
+      expect(
+        _line(tester).center.dx,
+        closeTo(_cell(tester, 'For you').center.dx, .01),
+      );
+      controller.offset = .6;
+      await tester.pump();
+      expect(
+        _line(tester).center.dx,
+        closeTo(_cell(tester, 'Following').center.dx, .01),
       );
     });
 
     testWidgets('a single tab is valid (Home: Following only)', (tester) async {
       await pumpThemed(tester, _bar(tabs: const [AppTab(label: 'Following')]));
-
-      expect(find.text('Following'), findsOneWidget);
-      expect(find.byKey(const ValueKey('tab-indicator')), findsOneWidget);
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('selected label is w700 primary text, unselected is w600 '
-        'secondary text (weight, not colour alone)', (tester) async {
-      await pumpThemed(tester, _bar(), brightness: Brightness.dark);
-      final colors = appDarkTheme.colorScheme;
-
-      final active = tester.widget<Text>(find.text('For you')).style!;
-      final inactive = tester.widget<Text>(find.text('Following')).style!;
-      expect(active.fontWeight, FontWeight.w700);
-      expect(active.color, colors.onSurface);
-      expect(inactive.fontWeight, FontWeight.w600);
-      expect(inactive.color, colors.onSurfaceVariant);
-      expect(active.fontSize, 15);
+      expect(tester.takeException(), isNull);
+      expect(_line(tester).width, 36);
     });
 
     testWidgets('tapping a tab reports its index', (tester) async {
-      int? picked;
-      // Wide enough that every label is on screen (test text is as wide as
-      // the font size: 15dp per glyph).
-      await pumpThemed(
-        tester,
-        _bar(onChanged: (i) => picked = i),
-        size: const Size(1200, 800),
-      );
-
-      await tester.tap(find.text('Crypto'));
-      expect(picked, 3);
-    });
-
-    testWidgets('overflowing content-sized tabs scroll horizontally', (
-      tester,
-    ) async {
-      await pumpThemed(
-        tester,
-        _bar(tabs: [for (var i = 0; i < 8; i++) AppTab(label: 'Section $i')]),
-        size: const Size(360, 800),
-      );
-      expectNoOverflow(tester);
-      final scrollable = find.byType(Scrollable);
-      expect(scrollable, findsOneWidget);
-      await tester.dragUntilVisible(
-        find.text('Section 7'),
-        scrollable,
-        const Offset(-200, 0),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Section 7').hitTestable(), findsOneWidget);
-    });
-
-    testWidgets('a fixed trailing widget stays at the right edge', (
-      tester,
-    ) async {
-      await pumpThemed(
-        tester,
-        AppTabBar(
-          tabs: [for (var i = 0; i < 8; i++) AppTab(label: 'Section $i')],
-          selectedIndex: 0,
-          onChanged: (_) {},
-          fixedTrailing: const SizedBox(
-            key: ValueKey('fixed'),
-            width: 48,
-            height: 48,
-          ),
-        ),
-        size: const Size(320, 800),
-      );
-
-      expectNoOverflow(tester);
-      expect(
-        tester.getRect(find.byKey(const ValueKey('fixed'))).right,
-        closeTo(320, 1),
-      );
-      // The tabs still scroll behind it.
-      await tester.dragUntilVisible(
-        find.text('Section 7'),
-        find.byType(Scrollable),
-        const Offset(-200, 0),
-      );
-      expect(
-        tester.getRect(find.byKey(const ValueKey('fixed'))).right,
-        closeTo(320, 1),
-      );
-    });
-
-    testWidgets('shows the trailing widget after the last tab', (tester) async {
-      await pumpThemed(
-        tester,
-        _bar(
-          trailing: const Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Icon(Icons.add, key: Key('plus')),
-          ),
-        ),
-      );
-
-      expect(
-        tester.getRect(find.byKey(const Key('plus'))).left,
-        greaterThan(tester.getRect(find.text('Crypto')).right),
-      );
-    });
-
-    testWidgets('an icon is drawn before the label', (tester) async {
-      await pumpThemed(
-        tester,
-        _bar(
-          tabs: const [
-            AppTab(label: 'Bookmarks', icon: Icons.bookmark_border),
-            AppTab(label: 'Likes', icon: Icons.favorite_border),
-          ],
-          equalWidth: true,
-        ),
-      );
-
-      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
-      expect(
-        tester.getRect(find.byIcon(Icons.bookmark_border)).right,
-        lessThan(tester.getRect(find.text('Bookmarks')).left),
-      );
+      final picked = <int>[];
+      await pumpThemed(tester, _bar(onChanged: picked.add));
+      await tester.tap(find.text('AI'));
+      expect(picked, [2]);
     });
 
     testWidgets('semantics: a mutually exclusive group, the selected tab is '

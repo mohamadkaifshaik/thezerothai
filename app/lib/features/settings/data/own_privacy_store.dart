@@ -53,6 +53,7 @@ OwnPrivacy ownPrivacyOf(identity.Profile profile) => OwnPrivacy(
       // unknown fields and reads the field as UNSPECIFIED. Never Everyone.
       ? null
       : whoCanMessageOf(profile.dmPolicy),
+  groupAdds: !profile.groupAddsOff,
 );
 
 /// `Profile.dm_policy`'s field number.

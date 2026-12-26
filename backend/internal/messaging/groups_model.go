@@ -53,6 +53,7 @@ const (
 	groupEvInfoUnlocked = "info_unlocked"
 	groupEvReset        = "enc_reset"
 	groupEvPlan         = "plan"
+	groupEvPhoto        = "photo"
 )
 
 // Operation names of the group key digests (keyDigest).
@@ -103,7 +104,13 @@ type GroupDoc struct {
 	// the members who muted the group (no push for them; leaving drops the entry).
 	Description string `firestore:"description,omitempty"`
 	// BeaconID is the plan the group is about (groups_plan.go), an id that is never followed here.
-	BeaconID       string   `firestore:"beaconId,omitempty"`
+	BeaconID string `firestore:"beaconId,omitempty"`
+	// The group's photo (groups_photo.go): its GROUP_AVATAR media id, the member who uploaded it ("" once they
+	// left) and its public URLs.
+	AvatarMediaID  string   `firestore:"avatarMediaId,omitempty"`
+	AvatarBy       string   `firestore:"avatarBy,omitempty"`
+	AvatarURL      string   `firestore:"avatarUrl,omitempty"`
+	AvatarThumbURL string   `firestore:"avatarThumbUrl,omitempty"`
 	InfoAdminsOnly bool     `firestore:"infoAdminsOnly,omitempty"`
 	Muted          []string `firestore:"muted,omitempty"`
 	// Each member's own settings (UpdateChatSettings, chat_settings.go), dropped when they leave. MutedUntil is a mute with
@@ -192,6 +199,12 @@ func (g *GroupDoc) removeMember(uid string) (promoted string) {
 	g.Muted, g.PinnedBy, g.ArchivedBy = setMember(g.Muted, uid, false), setMember(g.PinnedBy, uid, false), setMember(g.ArchivedBy, uid, false)
 	delete(g.MutedUntil, uid)
 	delete(g.JoinedAt, uid)
+	if g.AvatarBy == uid {
+		g.AvatarBy = "" // the photo stays the group's
+	}
+	if len(g.Members) == 0 {
+		g.setPhoto("", "")
+	}
 	delete(g.Unread, uid)
 	if len(g.Admins) == 0 && len(g.Members) > 0 {
 		g.Admins = []string{g.Members[0]}

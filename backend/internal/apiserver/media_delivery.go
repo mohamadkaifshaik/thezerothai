@@ -29,8 +29,11 @@ var mediaFields = map[protoreflect.FullName]bool{
 	"dzeroth.identity.v1.Profile.avatar_thumb_url":      true,
 	"dzeroth.communities.v1.Community.avatar_url":       true,
 	"dzeroth.communities.v1.Community.avatar_thumb_url": true,
+	"dzeroth.messaging.v1.Group.avatar_url":             true,
+	"dzeroth.messaging.v1.Group.avatar_thumb_url":       true,
 	"dzeroth.articles.v1.Article.cover_url":             true,
 	"dzeroth.posts.v1.ArticlePreview.cover_url":         true,
+	"dzeroth.identity.v1.CreatorTopPost.thumb_url":      true,
 }
 
 // servingName matches the published object names media writes: m/<19-digit id>[-<32 hex>][_t].<ext>, where <ext> is

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
 import 'app_dialog.dart';
 
 /// Asks a yes or no question: [title], an optional [message], and two
@@ -12,7 +11,6 @@ import 'app_dialog.dart';
 /// focus, so Enter never does it.
 ///
 /// It is an [AppConfirmDialog] at the alert width ([AppSize.alertDialogMax]).
-/// [host] is as for [showAppDialog].
 Future<bool> showAppAlertConfirm(
   BuildContext context, {
   required String title,
@@ -20,13 +18,11 @@ Future<bool> showAppAlertConfirm(
   required String confirmLabel,
   String cancelLabel = 'Cancel',
   bool destructive = false,
-  TabletModalHost? host,
 }) async {
   final confirmed = await showAppDialog<bool>(
     context: context,
     destructive: destructive,
     maxWidth: AppSize.alertDialogMax,
-    host: host,
     builder: (_) => AppConfirmDialog(
       title: title,
       message: message,

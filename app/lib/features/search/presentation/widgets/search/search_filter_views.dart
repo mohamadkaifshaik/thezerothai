@@ -102,42 +102,34 @@ class SearchFiltersCard extends StatelessWidget {
     );
     return ContextPaneCard(
       title: 'Narrow it down',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.sm,
-          children: [
-            if (followingEnabled)
-              group('From', [
-                AppFilterPill(
-                  label: kSearchFromAnyoneLabel,
-                  selected: !filters.fromFollowing,
-                  onPressed: () =>
-                      onChanged(filters.copyWith(fromFollowing: false)),
-                ),
-                AppFilterPill(
-                  label: kSearchFromFollowingLabel,
-                  selected: filters.fromFollowing,
-                  onPressed: () =>
-                      onChanged(filters.copyWith(fromFollowing: true)),
-                ),
-              ]),
-            group('When', [
-              for (final when in SearchWhen.values)
-                AppFilterPill(
-                  label: when.label,
-                  selected: filters.when == when,
-                  onPressed: () => onChanged(filters.copyWith(when: when)),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          if (followingEnabled)
+            group('From', [
+              AppFilterPill(
+                label: kSearchFromAnyoneLabel,
+                selected: !filters.fromFollowing,
+                onPressed: () =>
+                    onChanged(filters.copyWith(fromFollowing: false)),
+              ),
+              AppFilterPill(
+                label: kSearchFromFollowingLabel,
+                selected: filters.fromFollowing,
+                onPressed: () =>
+                    onChanged(filters.copyWith(fromFollowing: true)),
+              ),
             ]),
-          ],
-        ),
+          group('When', [
+            for (final when in SearchWhen.values)
+              AppFilterPill(
+                label: when.label,
+                selected: filters.when == when,
+                onPressed: () => onChanged(filters.copyWith(when: when)),
+              ),
+          ]),
+        ],
       ),
     );
   }

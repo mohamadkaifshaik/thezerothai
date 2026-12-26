@@ -11,11 +11,12 @@ import '../../domain/message_privacy.dart';
 
 part 'message_privacy_cubit.freezed.dart';
 
-/// State of the "Read receipts" switch and the "Who can message you" choice.
+/// State of the "Who can message you" choice, the "Read receipts" switch and
+/// the "Let people add you to groups" switch.
 ///
 /// [confirmed] is the server's value (null until this session has one): the
 /// controls always show it. While a save runs, [savingReceipts] /
-/// [savingWho] hold the value being saved and the controls are disabled, but
+/// [savingWho] / [savingGroupAdds] hold the value being saved and the controls are disabled, but
 /// they never show it as set before the server answers (no optimistic
 /// privacy state). [error] is the last failure; [serial] makes each one a new
 /// event for the snackbar. [receiptsRefused] / [followingRefused]: the server
@@ -27,6 +28,7 @@ abstract class MessagePrivacyState with _$MessagePrivacyState {
     OwnPrivacy? confirmed,
     bool? savingReceipts,
     WhoCanMessage? savingWho,
+    bool? savingGroupAdds,
     AppException? error,
     @Default(0) int serial,
     @Default(false) bool receiptsRefused,
@@ -36,11 +38,12 @@ abstract class MessagePrivacyState with _$MessagePrivacyState {
   const MessagePrivacyState._();
 
   /// A save is running: every control waits (one change at a time).
-  bool get busy => savingReceipts != null || savingWho != null;
+  bool get busy =>
+      savingReceipts != null || savingWho != null || savingGroupAdds != null;
 }
 
 /// Saves the message-privacy settings through `UpdateProfile`
-/// (`read_receipts`, `dm_policy`), one field per call.
+/// (`read_receipts`, `dm_policy`, `group_adds_off`), one field per call.
 ///
 /// - One `idempotency_key` per intent (`receipts:on`, `who:following`, ...),
 ///   reused when the same intent is retried after a failure and dropped once
@@ -100,8 +103,7 @@ class MessagePrivacyCubit extends Cubit<MessagePrivacyState> {
       call: (key) =>
           _identity.updateProfile(idempotencyKey: key, readReceipts: on),
       onDone: () => state.copyWith(savingReceipts: null),
-      refusedNow: (error) => on && error is FeatureDisabledException,
-      receipts: true,
+      onRefused: on ? (state) => state.copyWith(receiptsRefused: true) : null,
     );
   }
 
@@ -119,9 +121,23 @@ class MessagePrivacyCubit extends Cubit<MessagePrivacyState> {
         dmPolicy: dmPolicyOf(who),
       ),
       onDone: () => state.copyWith(savingWho: null),
-      refusedNow: (error) =>
-          who == WhoCanMessage.following && error is FeatureDisabledException,
-      receipts: false,
+      onRefused: who == WhoCanMessage.following
+          ? (state) => state.copyWith(followingRefused: true)
+          : null,
+    );
+  }
+
+  /// Lets the people who can message the caller add them to groups, or nobody.
+  /// Never refused.
+  Future<void> setGroupAdds({required bool on}) async {
+    final current = state.confirmed;
+    if (state.busy || current == null || current.groupAdds == on) return;
+    emit(state.copyWith(savingGroupAdds: on));
+    await _save(
+      intent: on ? 'groups:on' : 'groups:off',
+      call: (key) =>
+          _identity.updateProfile(idempotencyKey: key, groupAdds: on),
+      onDone: () => state.copyWith(savingGroupAdds: null),
     );
   }
 
@@ -129,8 +145,7 @@ class MessagePrivacyCubit extends Cubit<MessagePrivacyState> {
     required String intent,
     required Future<identity.Profile> Function(String key) call,
     required MessagePrivacyState Function() onDone,
-    required bool Function(AppException error) refusedNow,
-    required bool receipts,
+    MessagePrivacyState Function(MessagePrivacyState state)? onRefused,
   }) async {
     final key = _keys[intent] ??= _uuid.v4();
     final epoch = _epoch?.value;
@@ -145,14 +160,11 @@ class MessagePrivacyCubit extends Cubit<MessagePrivacyState> {
       if (!isClosed) emit(onDone());
     } on AppException catch (error) {
       if (isClosed) return;
-      final refused = refusedNow(error);
+      final failed = onDone().copyWith(error: error, serial: state.serial + 1);
       emit(
-        onDone().copyWith(
-          error: error,
-          serial: state.serial + 1,
-          receiptsRefused: state.receiptsRefused || (receipts && refused),
-          followingRefused: state.followingRefused || (!receipts && refused),
-        ),
+        onRefused != null && error is FeatureDisabledException
+            ? onRefused(failed)
+            : failed,
       );
     } catch (_) {
       if (isClosed) return;

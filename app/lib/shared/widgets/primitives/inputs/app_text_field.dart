@@ -1,7 +1,13 @@
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+
+import 'app_choice_field.dart';
 
 /// What a field collects. It decides the autofill hints, the keyboard and the
 /// text-entry flags, so a credential field cannot ship without hints.
@@ -104,7 +110,7 @@ class AppTextField extends StatefulWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
 
-  /// Muted help under the label; replaced by [errorText] while there is one.
+  /// Muted help under the field; [errorText] or [okText] takes its place.
   final String? hint;
 
   /// The error. Non-empty shows the error row (icon + text), turns the border
@@ -200,6 +206,7 @@ class _AppTextFieldState extends State<AppTextField> {
       maxLines: secret
           ? 1
           : (multiline ? (widget.maxLines ?? 10) : widget.maxLines ?? 1),
+      style: appFieldTextStyle(theme),
       onChanged: widget.onChanged,
       onFieldSubmitted: widget.onSubmitted,
       onEditingComplete: widget.onEditingComplete,
@@ -215,11 +222,7 @@ class _AppTextFieldState extends State<AppTextField> {
         suffixIcon: secret
             ? IconButton(
                 tooltip: _obscured ? 'Show password' : 'Hide password',
-                icon: Icon(
-                  _obscured
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
+                icon: DzIcon(_obscured ? DzIcons.eye : DzIcons.eyeOff),
                 onPressed: () => setState(() => _obscured = !_obscured),
               )
             : null,
@@ -231,23 +234,9 @@ class _AppTextFieldState extends State<AppTextField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         ExcludeSemantics(
-          child: Text(
-            widget.label,
-            style: theme.textTheme.labelMedium?.copyWith(color: colors.text2),
-          ),
+          child: Text(widget.label, style: appFieldLabelStyle(theme)),
         ),
-        if (_hasHint && !_hasError) ...[
-          const SizedBox(height: AppSpacing.xs),
-          ExcludeSemantics(
-            child: Text(
-              widget.hint!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 7),
         ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: multiline ? _areaMinHeight : 0,
@@ -265,7 +254,7 @@ class _AppTextFieldState extends State<AppTextField> {
           _Message(
             key: const ValueKey('app-text-field-error'),
             text: widget.errorText!,
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             color: scheme.error,
             live: true,
           )
@@ -273,9 +262,21 @@ class _AppTextFieldState extends State<AppTextField> {
           _Message(
             key: const ValueKey('app-text-field-ok'),
             text: widget.okText!,
-            icon: Icons.check_circle_outline,
+            icon: DzIcons.checkCircle,
             color: colors.selectedIndicator,
             live: true,
+          )
+        else if (_hasHint)
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: ExcludeSemantics(
+              child: Text(
+                widget.hint!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -294,7 +295,7 @@ class _Message extends StatelessWidget {
   });
 
   final String text;
-  final IconData icon;
+  final DzIconData icon;
   final Color color;
   final bool live;
 
@@ -302,7 +303,7 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: color);
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      padding: const EdgeInsets.only(top: 7),
       child: Semantics(
         liveRegion: live,
         container: true,
@@ -313,7 +314,7 @@ class _Message extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(icon, size: AppIconSize.sm, color: color),
+                child: DzIcon(icon, size: AppIconSize.sm, color: color),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(child: Text(text, style: style)),
