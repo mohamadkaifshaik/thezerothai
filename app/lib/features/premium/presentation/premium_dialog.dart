@@ -138,7 +138,7 @@ class _Page extends StatelessWidget {
     final lead = Text(
       PremiumDialog.subtitle,
       style: theme.textTheme.bodyLarge?.copyWith(
-        fontSize: 16,
+        fontSize: AppFontSize.row,
         height: 24 / 16,
         color: theme.colorScheme.onSurfaceVariant,
       ),
@@ -348,7 +348,7 @@ class _Actions extends StatelessWidget {
       if (closed &&
           view.hasStoreUi &&
           billing.state.access?.purchasesAvailable == true)
-        link('Try again', cubit.retryOfferings),
+        link('Retry', cubit.retryOfferings),
       if (signedIn)
         link(
           view.hasStoreUi ? 'Restore purchases' : 'Recover subscription status',

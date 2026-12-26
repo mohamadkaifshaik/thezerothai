@@ -98,24 +98,6 @@ class InboxChatRow extends StatelessWidget {
   /// The pinned marker.
   static const pinnedMarkerKey = ValueKey('inbox-pinned-marker');
 
-  static const _avatarTints = [
-    AppPalette.communityAvatarPurple,
-    AppPalette.communityAvatarBlue,
-    AppPalette.navy,
-    AppPalette.tealText,
-  ];
-
-  /// The colour behind the initials of a chat called [title] without a photo.
-  static Color avatarTint(BuildContext context, String title) {
-    final tint =
-        _avatarTints[avatarTintIndex(title, tintCount: _avatarTints.length)];
-    final theme = Theme.of(context);
-    // Navy is the page itself in the dark theme.
-    return tint == AppPalette.navy && theme.brightness == Brightness.dark
-        ? theme.colorScheme.surfaceContainerHighest
-        : tint;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -155,7 +137,7 @@ class InboxChatRow extends StatelessWidget {
     );
     final timeStyle = theme.textTheme.bodySmall?.copyWith(
       color: unread ? context.appColors.accentText : secondary,
-      fontSize: 13,
+      fontSize: AppFontSize.small,
       fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
     );
     // At large text the time leaves the name its whole line.
@@ -185,7 +167,6 @@ class InboxChatRow extends StatelessWidget {
                 AppAvatar(
                   url: avatarUrl,
                   radius: AppMessagesLayout.avatar / 2,
-                  fallbackTint: avatarTint(context, title),
                   name: title,
                 ),
             const SizedBox(width: AppMessagesLayout.rowGap),
@@ -238,7 +219,7 @@ class InboxChatRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: unread || lines > 1 ? ink : secondary,
-                            fontSize: 14,
+                            fontSize: AppFontSize.label,
                             height: 20 / 14,
                             fontWeight: unread && lines == 1
                                 ? FontWeight.w600
@@ -309,7 +290,7 @@ class _UnreadCount extends StatelessWidget {
     child: Text(
       count > 99 ? '99+' : '$count',
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        fontSize: 12,
+        fontSize: AppFontSize.caption,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).colorScheme.surface,
       ),

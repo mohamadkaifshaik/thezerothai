@@ -218,7 +218,7 @@ class RequestBanner extends StatelessWidget {
                 'Accept to reply. $peerName won’t see that you’ve read this '
                 'until you do.',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 15,
+                  fontSize: AppFontSize.body,
                   height: 21 / 15,
                   fontWeight: FontWeight.w600,
                 ),

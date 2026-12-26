@@ -89,6 +89,7 @@ class AppAvatar extends StatefulWidget {
     this.threadPost = false,
     this.monogram,
     this.fallbackTint,
+    this.tintName,
     this.fallbackFontSize,
   });
 
@@ -120,7 +121,15 @@ class AppAvatar extends StatefulWidget {
   final bool communityPost;
   final bool threadPost;
   final String? monogram;
+
+  /// In place of the tint of the name: a group and its members' sender
+  /// colours. A person has the name's everywhere else, so they keep one colour
+  /// from screen to screen.
   final Color? fallbackTint;
+
+  /// The full name, where [name] is only a part of it (one letter in a small
+  /// face): the tint is the full name's.
+  final String? tintName;
   final double? fallbackFontSize;
 
   /// Upper bound for the decoded width/height in pixels.
@@ -207,23 +216,22 @@ class _AppAvatarState extends State<AppAvatar> {
         : null;
     final initials = widget.monogram ?? avatarInitials(widget.name);
     final brand = widget.threadPost || widget.monogram != null;
+    final picked =
+        AppPalette.avatarTints[avatarTintIndex(widget.tintName ?? widget.name)];
+    final deep = picked == AppPalette.avatarTintNavy;
     final tint =
         widget.fallbackTint ??
         (brand
             ? AppPalette.navyDeep
             : initials.isEmpty
             ? null
-            : widget.communityPost
-            ? const [
-                AppPalette.navyDeep,
-                AppPalette.communityAvatarBlue,
-                AppPalette.navy,
-                AppPalette.communityAvatarPurple,
-              ][avatarTintIndex(widget.name)]
-            : AppPalette.avatarTints[avatarTintIndex(widget.name)]);
-    final ink = widget.communityPost || brand || widget.fallbackTint != null
+            // Navy is all but the page itself in the dark theme.
+            : deep && Theme.of(context).brightness == Brightness.dark
+            ? AppPalette.darkContainerHighest
+            : picked);
+    final ink = brand || widget.fallbackTint != null
         ? AppPalette.white
-        : tint == AppPalette.avatarTintNavy
+        : deep
         ? AppPalette.avatarInkOnNavy
         : AppPalette.avatarInkOnTint;
     Widget avatar = CircleAvatar(

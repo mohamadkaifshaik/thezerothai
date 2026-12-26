@@ -302,15 +302,6 @@ class PostCard extends StatelessWidget {
       letterSpacing: 0,
       color: ink,
     );
-    const tints = [
-      AppPalette.amberOnLight,
-      AppPalette.navy,
-      AppPalette.avatarViolet,
-      AppPalette.communityAvatarBlue,
-      AppPalette.avatarGreen,
-      AppPalette.avatarMagenta,
-      AppPalette.avatarTeal,
-    ];
     final handle =
         author.handle.isNotEmpty && displayName != '@${author.handle}'
         ? '@${author.handle}'
@@ -329,8 +320,6 @@ class PostCard extends StatelessWidget {
           AppAvatar(
             url: author.avatarUrl,
             name: displayName,
-            fallbackTint:
-                tints[avatarTintIndex(displayName, tintCount: tints.length)],
             fallbackFontSize: 14,
           ),
           const SizedBox(width: 12),

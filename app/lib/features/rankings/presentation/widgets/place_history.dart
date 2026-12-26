@@ -19,7 +19,7 @@ class PlaceHistory extends StatelessWidget {
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final small = theme.textTheme.bodySmall!.copyWith(
-      fontSize: 12,
+      fontSize: AppFontSize.caption,
       color: theme.colorScheme.onSurfaceVariant,
     );
     return Semantics(
@@ -36,7 +36,7 @@ class PlaceHistory extends StatelessWidget {
           scaler: scaler,
           axis: small,
           last: small.copyWith(
-            fontSize: 14,
+            fontSize: AppFontSize.label,
             fontWeight: FontWeight.w700,
             color: theme.colorScheme.onSurface,
           ),

@@ -15,6 +15,7 @@ import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_picture.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_sender_colors.dart';
 import 'package:dzeroth/features/messages/presentation/thread/newest_button.dart';
@@ -245,7 +246,7 @@ void main() {
       final context = tester.element(find.byType(SizedBox));
       for (var i = 0; i < 40; i++) {
         expect(
-          InboxChatRow.avatarTint(context, 'Chat $i'),
+          groupTint(context, 'Chat $i'),
           isNot(theme.scaffoldBackgroundColor),
         );
       }

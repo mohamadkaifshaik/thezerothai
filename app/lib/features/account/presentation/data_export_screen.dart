@@ -214,7 +214,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       DataExportPhase.failed when state.jobFailed => (again, null),
       DataExportPhase.failed => (
         AppFormAction(
-          label: 'Try again',
+          label: 'Retry',
           onPressed: _export.canResume ? _export.resume : _request,
         ),
         null,

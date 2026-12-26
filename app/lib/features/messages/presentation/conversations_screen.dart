@@ -1306,7 +1306,7 @@ class _QuietRow extends StatelessWidget {
                       child: Text(
                         title,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 15,
+                          fontSize: AppFontSize.body,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

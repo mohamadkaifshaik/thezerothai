@@ -21,17 +21,22 @@ class ListRowSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSkeletonScope(
       semanticsLabel: semanticsLabel,
-      child: Column(
-        children: [
-          for (var i = 0; i < rows; i++) ...[
-            const AppSkeletonRow(
-              avatarSize: AppListsLayout.tileSize,
-              leadingRadius: AppListsLayout.tileRadius,
-              barWidths: [0.45, 0.25],
-            ),
-            const Divider(height: 1),
+      // It takes its natural height in a sliver, and clips (never overflows)
+      // in a smaller window.
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            for (var i = 0; i < rows; i++) ...[
+              const AppSkeletonRow(
+                avatarSize: AppListsLayout.tileSize,
+                leadingRadius: AppListsLayout.tileRadius,
+                barWidths: [0.45, 0.25],
+              ),
+              const Divider(height: 1),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

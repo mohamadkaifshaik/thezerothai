@@ -34,7 +34,8 @@ extension RelationshipUpdate on graph.Relationship {
 /// Taps never get lost: one made while a call is in flight shows at once and
 /// is sent when that call answers (last tap wins, so Follow, Unfollow,
 /// Follow sends at most two calls and a tap back to the in-flight state
-/// sends none). A failure rolls back to what the server last confirmed.
+/// sends none), also when the page closes meanwhile. A failure rolls back to
+/// what the server last confirmed.
 class RelationshipCubit extends Cubit<RelationshipState> {
   RelationshipCubit({
     required GraphRepository graphRepository,
@@ -172,20 +173,22 @@ class RelationshipCubit extends Cubit<RelationshipState> {
     while (true) {
       final target = op.optimistic(confirmed);
       _inFlightTarget = target;
-      emit(state.copyWith(relationship: target, isUpdating: true, error: null));
+      // Closed with a tap still waiting: it is sent all the same, unseen. A
+      // Block must not be lost because the page was left.
+      if (!isClosed) {
+        emit(
+          state.copyWith(relationship: target, isUpdating: true, error: null),
+        );
+      }
       try {
         final updated = await op.call(op.keyOf());
         op.onSuccess();
-        if (isClosed) {
-          _complete(op);
-          return _dropQueued();
-        }
         confirmed = updated;
         final next = _queued;
         _queued = null;
         if (next == null || _same(next.optimistic(updated), updated)) {
           _inFlightTarget = null;
-          emit(RelationshipState(relationship: updated));
+          if (!isClosed) emit(RelationshipState(relationship: updated));
           _complete(op);
           next?.done.complete();
           return;

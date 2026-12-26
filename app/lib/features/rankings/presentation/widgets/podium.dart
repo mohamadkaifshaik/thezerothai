@@ -111,7 +111,7 @@ class _Step extends StatelessWidget {
             Text(
               formatFullCount(entry.totalPoints),
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 18 / 13,
                 color: theme.colorScheme.onSurfaceVariant,
                 fontFeatures: const [FontFeature.tabularFigures()],

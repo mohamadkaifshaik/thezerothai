@@ -168,7 +168,7 @@ void main() {
     await pumpNew(tester, source: source);
     expect(find.text("Couldn't load people. Try again."), findsOneWidget);
     source.fails = false;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('Page0'), findsOneWidget);
   });

@@ -65,7 +65,7 @@ class ConsoleListFooter extends StatelessWidget {
           if (hasMore || e != null)
             AppPillButton(
               key: const ValueKey('console-load-more'),
-              label: e == null ? 'Load more' : 'Try again',
+              label: e == null ? 'Load more' : 'Retry',
               variant: AppButtonVariant.outline,
               stretch: true,
               onPressed: onMore,

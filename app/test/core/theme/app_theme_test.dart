@@ -400,8 +400,9 @@ void main() {
           'RadialGradient',
           'SweepGradient',
           'fromSeed',
-          'colors.tertiary',
-          'colorScheme.tertiary',
+          // Whatever the scheme is called there.
+          '.tertiary',
+          '.onTertiary',
         ]) {
           if (text.contains(banned)) offenders.add('${file.path}: $banned');
         }

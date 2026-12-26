@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart' hide VideoScrubber;
 
+import '../../../../shared/widgets/post/card/post_content_label_badge.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
@@ -919,7 +920,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 AppPostsLayout.photoButton +
                 AppSpacing.sm,
             start: AppPostsLayout.photoHeaderPadH,
-            child: const _AiChip(),
+            child: const IgnorePointer(
+              child: AiGeneratedBadge(onDarkOverlay: true),
+            ),
           ),
         Positioned(
           left: 0,
@@ -1298,7 +1301,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
               maxLines: 1,
               softWrap: false,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: AppFontSize.label,
                 fontWeight: FontWeight.w700,
                 color: AppColors.onPhotoBackground,
               ),
@@ -1671,7 +1674,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 const PositionedDirectional(
                   top: AppSpacing.smd,
                   start: AppSpacing.smd,
-                  child: _AiChip(),
+                  child: IgnorePointer(
+                    child: AiGeneratedBadge(onDarkOverlay: true),
+                  ),
                 ),
             ],
           ),
@@ -1867,26 +1872,6 @@ class _MoreSheet extends StatelessWidget {
             onTap: () => Navigator.pop(context, option),
           ),
       ],
-    ),
-  );
-}
-
-/// "Made with AI" over the clip.
-class _AiChip extends StatelessWidget {
-  const _AiChip();
-
-  @override
-  Widget build(BuildContext context) => const IgnorePointer(
-    child: Material(
-      color: AppColors.mediaDisclosureBackground,
-      borderRadius: BorderRadius.all(Radius.circular(AppRadius.mediaLabel)),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Text(
-          'Made with AI',
-          style: TextStyle(color: AppColors.onPhotoBackground),
-        ),
-      ),
     ),
   );
 }

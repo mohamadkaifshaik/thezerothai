@@ -322,4 +322,37 @@ void main() {
     expect(cubit.state.directory.single.communityId, 'c2');
     expect(cubit.state.directoryLoadingMore, isFalse);
   });
+
+  test('a refresh that fails while the next page loads leaves Show more '
+      'working', () async {
+    stubPage(rows: [_c(1)], next: 't1');
+    final cubit = CommunitiesCubit(repository: repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    final page = Completer<CommunitiesPage>();
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: 't1',
+        sort: null,
+      ),
+    ).thenAnswer((_) => page.future);
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: '',
+        sort: null,
+      ),
+    ).thenThrow(const NetworkException('offline'));
+    final more = cubit.loadMoreDirectory();
+    await cubit.load();
+    page.complete(const CommunitiesPage(communities: [], nextPageToken: ''));
+    await more;
+    expect(cubit.state.directoryLoadingMore, isFalse);
+
+    stubPage(token: 't1', rows: [_c(2)]);
+    await cubit.loadMoreDirectory();
+    expect(cubit.state.directory.map((c) => c.communityId), ['c1', 'c2']);
+  });
 }

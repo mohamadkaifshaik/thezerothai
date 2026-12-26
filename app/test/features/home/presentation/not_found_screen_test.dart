@@ -60,4 +60,19 @@ void main() {
     expect(find.text('Go to Home'), findsOneWidget);
     expect(find.textContaining('connection'), findsNothing);
   });
+
+  for (final (width, scale) in [
+    (600.0, 1.0),
+    (600.0, 2.0),
+    (667.0, 1.3),
+    (700.0, 1.0),
+  ]) {
+    testWidgets('the 404 fits beside the plans at ${width.toInt()} dp, text '
+        'x$scale', (tester) async {
+      await NotFoundRig(plans: plans)
+          .pump(tester, size: Size(width, 900), textScale: scale);
+      expect(find.text('Happening nearby'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

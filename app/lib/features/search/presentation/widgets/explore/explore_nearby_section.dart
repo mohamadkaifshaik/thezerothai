@@ -108,7 +108,7 @@ class ExploreNearbySection extends StatelessWidget {
                   icon: DzIcons.warning,
                   title: beaconsErrorMessage(state.error!),
                   action: AppPillButton(
-                    label: 'Try again',
+                    label: 'Retry',
                     variant: AppButtonVariant.text,
                     onPressed: () => unawaited(cubit.load()),
                   ),

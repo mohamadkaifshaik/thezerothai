@@ -86,7 +86,7 @@ class _SessionErrorScreenState extends State<SessionErrorScreen> {
       actions: [
         AppPillButton(
           key: const Key('session-error-retry'),
-          label: 'Try again',
+          label: 'Retry',
           size: AppButtonSize.large,
           busy: error == null,
           busySemanticsLabel: 'Trying again',

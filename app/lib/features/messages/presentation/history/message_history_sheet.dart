@@ -267,7 +267,7 @@ class MessageHistorySheet extends StatelessWidget {
                           ),
                         )
                       : AppPillButton(
-                          label: 'Try again',
+                          label: 'Retry',
                           onPressed: () => unawaited(cubit.load()),
                         )
                 else ...[

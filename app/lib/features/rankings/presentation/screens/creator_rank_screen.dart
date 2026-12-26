@@ -148,7 +148,7 @@ class CreatorRankScreen extends StatelessWidget {
             fallback: 'Unable to load this place right now.',
           ),
           action: AppPillButton(
-            label: 'Try again',
+            label: 'Retry',
             compact: true,
             onPressed: () => context.read<CreatorRankCubit>().load(),
           ),

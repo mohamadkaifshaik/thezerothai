@@ -61,6 +61,8 @@ void main() {
     expect(find.text('Sensitive video'), findsOneWidget);
     expect(find.text('Violence'), findsOneWidget);
     expect(find.byType(CachedNetworkImage), findsNothing);
+    // Said once, also while the clip is covered.
+    expect(find.text('Made with AI'), findsOneWidget);
     await tester.tap(find.text('Show video'));
     await tester.pump();
     expect(find.byType(CachedNetworkImage), findsOneWidget);

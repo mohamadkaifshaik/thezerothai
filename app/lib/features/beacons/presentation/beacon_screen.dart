@@ -33,6 +33,7 @@ import '../domain/beacon_labels.dart';
 import '../domain/beacon_text_rules.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacon_detail_cubit.dart';
+import 'bloc/plans_session.dart';
 import 'bloc/beacon_detail_state.dart';
 import 'widgets/form/plan_form_fields.dart';
 import 'widgets/detail/plan_share.dart';
@@ -164,9 +165,18 @@ class _BeaconScreenState extends State<BeaconScreen> {
     return confirmed && mounted;
   }
 
+  /// Does [write]; when it went through, the plans beside this page and under
+  /// it are read again.
+  Future<bool> _write(Future<bool> Function() write) async {
+    final session = context.read<PlansSession?>();
+    final done = await write();
+    if (done) session?.refreshAfterWrite();
+    return done;
+  }
+
   Future<void> _cancel() async {
     if (!await confirmCancelPlan(context) || !mounted) return;
-    await _cubit.cancel();
+    await _write(_cubit.cancel);
   }
 
   void _startNote({required bool requiredNote}) {
@@ -191,7 +201,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
   Future<void> _send(String note) async {
     final cubit = _cubit;
     FocusScope.of(context).unfocus();
-    final sent = await cubit.request(note);
+    final sent = await _write(() => cubit.request(note));
     if (!mounted || cubit != _cubit) return;
     if (sent) {
       _clearNote();
@@ -211,7 +221,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
   }
 
   Future<void> _withdraw() async {
-    await _cubit.withdraw();
+    await _write(_cubit.withdraw);
   }
 
   Future<void> _leave() async {
@@ -223,7 +233,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
     )) {
       return;
     }
-    await _cubit.leave();
+    await _write(_cubit.leave);
   }
 
   /// Opens [path] and reloads the view on return (an edit or a removal there).

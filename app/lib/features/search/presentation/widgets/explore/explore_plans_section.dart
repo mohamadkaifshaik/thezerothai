@@ -77,7 +77,7 @@ class ExplorePlansSection extends StatelessWidget {
       case NearbyLoad.error:
         return _Note(
           beaconsErrorMessage(state.error!),
-          action: 'Try again',
+          action: 'Retry',
           onAction: () => unawaited(cubit.load()),
         );
       case NearbyLoad.ready:

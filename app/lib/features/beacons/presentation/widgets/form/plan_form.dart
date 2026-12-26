@@ -568,7 +568,7 @@ class PlanSpotsCard extends StatelessWidget {
                         '$value',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 20,
+                          fontSize: AppFontSize.heading,
                           fontWeight: FontWeight.w800,
                         ),
                       ),

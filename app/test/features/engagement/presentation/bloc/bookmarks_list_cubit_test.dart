@@ -573,4 +573,22 @@ void main() {
     await loading;
     expect(cubit.isClosed, isTrue);
   });
+
+  test('a refresh that fails while the next page loads leaves the list able '
+      'to load it again', () async {
+    server.pages[''] = () => bookmarksPage([3, 2], 'p2');
+    await cubit.load();
+    server.pages['p2'] = () => bookmarksPage([1]);
+    server.pages[''] = () => throw serverError(
+      connect.Code.unavailable,
+      common.ErrorReason.ERROR_REASON_UNSPECIFIED,
+    );
+    await Future.wait([cubit.loadMore(), cubit.refresh()]);
+    await settle();
+    expect(cubit.state.status, BookmarksListStatus.ready);
+    expect(cubit.state.notice, isNotNull);
+
+    await cubit.loadMore();
+    expect(ids(cubit.state), [postId(3), postId(2), postId(1)]);
+  });
 }

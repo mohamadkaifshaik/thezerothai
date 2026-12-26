@@ -485,7 +485,7 @@ class _ProfileHeaderBody extends StatelessWidget {
             Text(
               profile.bio,
               style: AppTextStyles.dzBody(theme).copyWith(
-                fontSize: 16,
+                fontSize: AppFontSize.row,
                 height: 23 / 16,
                 color: context.appColors.text2,
               ),

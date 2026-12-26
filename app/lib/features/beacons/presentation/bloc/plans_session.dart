@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' show BeaconView;
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
@@ -80,11 +81,25 @@ class PlansSession {
 
   /// The plan [beaconId] as this account may see it, asked for at most once a
   /// minute: cards of one plan in a chat come and go while it scrolls. A
-  /// refusal is kept as long.
+  /// refusal is kept as long; no connection is no answer and is not kept.
   Future<BeaconView> view(String beaconId) {
     final now = DateTime.now();
     _views.removeWhere((_, kept) => now.difference(kept.$1) >= keepView);
-    return (_views[beaconId] ??= (now, _repository.getBeacon(beaconId))).$2;
+    if (_views[beaconId] case final kept?) return kept.$2;
+    final asked = _repository.getBeacon(beaconId);
+    _views[beaconId] = (now, asked);
+    unawaited(
+      asked.then<void>(
+        (_) {},
+        onError: (Object error) {
+          if (error is NetworkException &&
+              identical(_views[beaconId]?.$2, asked)) {
+            _views.remove(beaconId);
+          }
+        },
+      ),
+    );
+    return asked;
   }
 
   /// Ticks when a cubit was replaced or dropped: a placement listening to
@@ -154,8 +169,8 @@ class PlansSession {
     if (_drop()) _notify();
   }
 
-  /// A plan was joined from a card: what was loaded is asked for again, on
-  /// the page that never left the screen.
+  /// The viewer joined, left, changed or cancelled a plan: what was loaded is
+  /// asked for again, also beside a page that never left the screen.
   void refreshAfterWrite() {
     _views.clear();
     if (_list case final list? when list.started) unawaited(list.load());

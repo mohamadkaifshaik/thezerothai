@@ -45,7 +45,7 @@ class AreaMap extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontFamily: AppFonts.body,
-                    fontSize: 14,
+                    fontSize: AppFontSize.label,
                     height: 18 / 14,
                     fontWeight: FontWeight.w700,
                     color: AppPalette.pearl,

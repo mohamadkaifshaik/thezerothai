@@ -22,6 +22,7 @@ import '../domain/beacons_feature_flag.dart';
 import '../domain/plan_preview.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/edit_beacon_cubit.dart';
+import 'bloc/plans_session.dart';
 import 'create_beacon_screen.dart'
     show platformPickPlanDate, platformPickPlanTime;
 import 'widgets/shared/area_label.dart';
@@ -402,7 +403,10 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       if (state.view != null && !_filled) {
         _update(() => _fill(state.view!.beacon));
       }
-      if (state.saved != null || state.cancelled) _back();
+      if (state.saved != null || state.cancelled) {
+        context.read<PlansSession?>()?.refreshAfterWrite();
+        _back();
+      }
     },
     builder: (context, state) {
       final b = _filled ? state.view?.beacon : null;

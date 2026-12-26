@@ -49,7 +49,7 @@ class SmallPlanCard extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               color: context.appColors.accentText,
               fontWeight: FontWeight.w700,
-              fontSize: 13,
+              fontSize: AppFontSize.small,
               height: 18 / 13,
             ),
           ),
@@ -59,7 +59,7 @@ class SmallPlanCard extends StatelessWidget {
             maxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.5 ? 4 : 2,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.dzCardTitle(theme)
-                .copyWith(fontSize: 15, height: 20 / 15),
+                .copyWith(fontSize: AppFontSize.body, height: 20 / 15),
           ),
           if (fixedHeight) const Spacer(),
           const SizedBox(height: 7),

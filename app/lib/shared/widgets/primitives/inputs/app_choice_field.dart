@@ -261,5 +261,5 @@ TextStyle? appFieldLabelStyle(ThemeData theme) =>
     theme.textTheme.labelLarge?.copyWith(height: 18 / 14);
 
 /// What a field holds, and its placeholder.
-TextStyle? appFieldTextStyle(ThemeData theme) =>
-    theme.textTheme.bodyLarge?.copyWith(fontSize: 16, height: 23 / 16);
+TextStyle? appFieldTextStyle(ThemeData theme) => theme.textTheme.bodyLarge
+    ?.copyWith(fontSize: AppFontSize.row, height: 23 / 16);

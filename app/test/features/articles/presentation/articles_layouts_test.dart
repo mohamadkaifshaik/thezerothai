@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -210,6 +211,25 @@ void main() {
       await tester.tap(find.byTooltip(label));
     }
     await tester.pumpAndSettle();
+  }
+
+  for (final width in [600.0, 744.0, 840.0, 870.0, 960.0, 1024.0, 1200.0]) {
+    testWidgets('${width.toInt()} dp: the preview\'s header has room for its '
+        'buttons, and the choice of page or card is on screen once', (
+      tester,
+    ) async {
+      final router = await open(tester, Size(width, 800));
+      unawaited(router.push('/compose/articles/edit/draft/preview'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(AppPillButton, 'Publish'), findsOneWidget);
+      expect(find.byTooltip('Focus mode'), findsOneWidget);
+      expect(
+        find.text('Feed card').evaluate().length +
+            find.text('Card in the feed').evaluate().length,
+        1,
+      );
+    });
   }
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {

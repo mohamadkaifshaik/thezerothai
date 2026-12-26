@@ -57,7 +57,7 @@ class _Part extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final line = theme.textTheme.bodyMedium?.copyWith(
-      fontSize: 14,
+      fontSize: AppFontSize.label,
       height: 20 / 14,
     );
     return MergeSemantics(
@@ -112,7 +112,7 @@ class _Part extends StatelessWidget {
             Text(
               note,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 18 / 13,
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -50,7 +50,7 @@ class RankRow extends StatelessWidget {
     final points = Text(
       formatFullCount(entry.totalPoints),
       style: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 15,
+        fontSize: AppFontSize.body,
         fontWeight: FontWeight.w700,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
@@ -80,7 +80,7 @@ class RankRow extends StatelessWidget {
                     tied ? '=${entry.rank}' : '${entry.rank}',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 16,
+                      fontSize: AppFontSize.row,
                       fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -100,7 +100,7 @@ class RankRow extends StatelessWidget {
                       Text(
                         entry.displayName,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontSize: 15,
+                          fontSize: AppFontSize.body,
                           height: 20 / 15,
                           fontWeight: FontWeight.w700,
                         ),
@@ -108,7 +108,7 @@ class RankRow extends StatelessWidget {
                       Text(
                         '@${entry.handle}',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
+                          fontSize: AppFontSize.small,
                           height: 18 / 13,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -167,7 +167,7 @@ class _Movement extends StatelessWidget {
         Text(
           '${moved.abs()}',
           style: theme.textTheme.bodySmall?.copyWith(
-            fontSize: 13,
+            fontSize: AppFontSize.small,
             color: color,
             fontWeight: moved == 0 ? FontWeight.w400 : FontWeight.w700,
           ),

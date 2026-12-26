@@ -35,6 +35,12 @@ import '../support/rigs/shells_harness.dart';
 const _id = 'article-0123456789ab';
 
 /// A tablet lying down, where the library stands beside the page.
+/// The author's library beside the page leaves the header its least room.
+const _tabletLeast = ScreenLook(
+  'tablet_least_light',
+  Size(840, 1000),
+  Brightness.light,
+);
 const _tabletWide = ScreenLook(
   'tablet_wide_light',
   Size(1024, 768),
@@ -312,7 +318,7 @@ void main() {
     'article_preview',
     (tester, look) =>
         open(tester, look, location: '$editor/preview', published: false),
-    looks: [...kScreenLooks, kPhoneLargeText],
+    looks: [...kScreenLooks, _tabletLeast, kPhoneLargeText],
   );
   pictureScreen('article_preview_card', (tester, look) async {
     await open(tester, look, location: '$editor/preview', published: false);
@@ -330,18 +336,13 @@ void main() {
 
   pictureScreen(
     'articles',
-    (tester, look) => open(
-      tester,
-      look,
-      location: AppRouter.articlesPath,
-      published: false,
-    ),
+    (tester, look) =>
+        open(tester, look, location: AppRouter.articlesPath, published: false),
     looks: [...kScreenLooks, _tabletWide, kPhoneLargeText],
   );
   pictureScreen(
     'article_editor',
-    (tester, look) =>
-        open(tester, look, location: editor, published: false),
+    (tester, look) => open(tester, look, location: editor, published: false),
     looks: [...kScreenLooks, _tabletWide, kPhoneLargeText],
   );
   pictureScreen('article_editor_focus', (tester, look) async {
