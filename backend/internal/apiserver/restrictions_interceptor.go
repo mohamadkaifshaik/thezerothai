@@ -25,12 +25,13 @@ import (
 
 // restrictions_interceptor.go enforces moderation restrictions (accountRestrictions/{uid}, written with each
 // enforcement) on every call, right after account status: a temporary suspension refuses everything but
-// enforcementReachable, a posting restriction refuses postingProcedures, a messaging restriction messagingProcedures.
+// enforcementReachable and SuspendedAllowedProcedures, a posting restriction refuses postingProcedures, a messaging restriction messagingProcedures.
 // Leaderboard disqualification is applied by the rankings rollup instead. The summary is cached per instance for
 // moderation.RestrictionTTL, so an account costs at most one read a minute per instance.
 
-// enforcementReachable is what a temporarily suspended caller may still call: their enforcements, an appeal, and
-// erasing the account. RestrictedAllowedProcedures gives a SUSPENDED (banned) account the same set.
+// enforcementReachable is what a temporarily suspended caller may still call, besides SuspendedAllowedProcedures:
+// their enforcements, an appeal, and erasing the account. RestrictedAllowedProcedures gives a SUSPENDED (banned) or
+// DELETING account the same set.
 func enforcementReachable() []string {
 	return []string{
 		identityv1connect.IdentityServiceDeleteAccountProcedure,
@@ -109,7 +110,7 @@ func restricted(what string, until time.Time) error {
 // blockEngagement is RESTRICTED_BLOCKS_ENGAGEMENT: when true, engagementProcedures (likes and poll votes) are refused
 // while posting is restricted too; when false they stay open.
 func restrictionsInterceptorWith(rc restrictionGetter, now func() time.Time, blockEngagement bool) connect.UnaryInterceptorFunc {
-	reachable, posting, messaging := procedureSet(enforcementReachable()), procedureSet(postingProcedures()), procedureSet(messagingProcedures())
+	reachable, posting, messaging := procedureSet(append(enforcementReachable(), SuspendedAllowedProcedures()...)), procedureSet(postingProcedures()), procedureSet(messagingProcedures())
 	if blockEngagement {
 		for _, p := range engagementProcedures() {
 			posting[p] = struct{}{}

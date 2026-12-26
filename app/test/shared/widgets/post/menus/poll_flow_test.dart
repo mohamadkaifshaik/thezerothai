@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
@@ -14,7 +15,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/poll_rules.dart';
-import 'package:dzeroth/features/posts/presentation/composer/composer_extras_buttons.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_poll_builder.dart';
 import 'package:dzeroth/features/timeline/presentation/widgets/feed_post_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fakes/fake_transport.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
@@ -36,6 +37,7 @@ import '../../../../support/fixtures/poll_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/rigs/composer_rig.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -211,7 +213,7 @@ void main() {
       expect(votes.single.idempotencyKey, isNotEmpty);
       expect(find.text('post detail page'), findsNothing);
       expect(find.text('6 votes · 2 days left'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
       expect(
         find.byKey(const ValueKey('poll-change-vote')),
         findsOneWidget,
@@ -257,7 +259,7 @@ void main() {
 
       expect(votes, hasLength(1));
       expect(find.text('9 votes · 2 days left'), findsNWidgets(2));
-      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(findDz(DzIcons.checkCircle), findsNWidgets(2));
       expect(
         find.byKey(const ValueKey('poll-change-vote')),
         findsNWidgets(2),
@@ -280,7 +282,7 @@ void main() {
         find.text("Couldn't register your vote. Please try again."),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(findDz(DzIcons.checkCircle), findsNothing);
 
       await tester.tap(choice(0));
       await tester.pumpAndSettle();
@@ -311,7 +313,7 @@ void main() {
 
       expect(votes, hasLength(2));
       expect(votes[1].idempotencyKey, votes[0].idempotencyKey);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
     });
 
     testWidgets('UNAVAILABLE carrying DEGRADED_MODE reads as paused voting', (
@@ -358,7 +360,7 @@ void main() {
       await tester.tap(choice(0));
       await tester.pumpAndSettle();
       expect(votes, hasLength(2));
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
       expect(find.text('6 votes · 2 days left'), findsOneWidget);
     });
   });
@@ -468,12 +470,7 @@ void main() {
       expect(rig.drafts, isNotNull);
 
       // Compose: open the builder, fill it, post.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ComposerPollButton),
-          matching: find.byType(IconButton),
-        ),
-      );
+      await tester.tap(composerTool(DzIcons.poll));
       await tester.pumpAndSettle();
       Finder field(String label) => find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == label,
@@ -536,7 +533,7 @@ void main() {
       expect(votes.last.choiceIndex, 1);
       expect(find.text('100%'), findsOneWidget);
       expect(find.text('0%'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
       expect(find.text('1 vote · 2 days left'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

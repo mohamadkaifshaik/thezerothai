@@ -70,12 +70,12 @@ void main() {
         await tester.tap(find.text('Trigger'));
         await tester.pumpAndSettle();
 
-        // Picker offers both Google and Email & password.
+        // Picker offers both Google and Email and password.
         expect(find.text('Google'), findsOneWidget);
-        expect(find.text('Email & password'), findsOneWidget);
+        expect(find.text('Email and password'), findsOneWidget);
 
-        // User chooses Email & password instead of Google.
-        await tester.tap(find.text('Email & password'));
+        // User chooses Email and password instead of Google.
+        await tester.tap(find.text('Email and password'));
         await tester.pumpAndSettle();
 
         // Password prompt dialog opens.

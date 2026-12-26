@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -20,7 +22,7 @@ import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
-import '../../beacons/presentation/widgets/form/plan_choice_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
 import '../../media/data/upload/media_uploader.dart';
@@ -164,6 +166,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
       children: [
         ContextPaneCard(
           title: 'Preview',
+          rows: 10,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -181,7 +184,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                   AppSpacing.md,
                   0,
                   AppSpacing.md,
-                  AppSpacing.md,
+                  10,
                 ),
                 child: Text(
                   'This is how it looks in Communities and search.',
@@ -196,6 +199,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
         if (draft.rules.isNotEmpty)
           ContextPaneCard(
             title: 'Rules',
+            rows: CommunityRuleRow.gap,
             actionLabel: 'Edit',
             onAction: _editRules,
             child: Column(
@@ -290,25 +294,19 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                   AppBackHeader(
                     title: _editing ? 'Edit community' : 'New community',
                     namesRoute: true,
-                    backTooltip: 'Close',
-                    backIcon: Icons.close,
+                    close: true,
                     onBack: busy ? null : _leave,
                     actions: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: AppSpacing.sm,
-                        ),
-                        child: AppPillButton(
-                          label: _editing ? 'Save' : 'Create',
-                          compact: true,
-                          busy: busy,
-                          busySemanticsLabel: _editing
-                              ? 'Saving community'
-                              : 'Creating community',
-                          onPressed: busy || state.preparingAvatar
-                              ? null
-                              : _submit,
-                        ),
+                      AppPillButton(
+                        label: _editing ? 'Save' : 'Create',
+                        compact: true,
+                        busy: busy,
+                        busySemanticsLabel: _editing
+                            ? 'Saving community'
+                            : 'Creating community',
+                        onPressed: busy || state.preparingAvatar
+                            ? null
+                            : _submit,
                       ),
                     ],
                   ),
@@ -408,10 +406,9 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
           rows: [
             if (_editing)
               SettingsRow(
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: 'Private community',
                 subtitle: "Set when it was created. This can't be changed.",
-                subtitleMaxLines: null,
                 value: AppStatusPill(
                   label: _private ? 'Private' : 'Public',
                   tone: AppStatusTone.neutral,
@@ -420,19 +417,18 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             else
               SettingsRow(
                 key: const ValueKey('community-private-switch'),
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: 'Private community',
                 subtitle:
                     'Only members see posts and members. You approve who '
                     "joins. This can't be changed later.",
-                subtitleMaxLines: null,
                 toggled: _private,
                 onTap: busy ? null : () => _changed(() => _private = !_private),
               ),
             Builder(
               builder: (context) => SettingsRow(
                 key: const ValueKey('community-post-approval'),
-                icon: Icons.check,
+                icon: DzIcons.check,
                 title: 'Approve posts first',
                 subtitle: switch (_approval) {
                   pb
@@ -444,14 +440,13 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                     "Every member's new post waits for you or a moderator.",
                   _ => null,
                 },
-                subtitleMaxLines: null,
                 onTap: busy ? null : () => _chooseApproval(context),
                 trailing: _Answer(_approvalLabel(_approval)),
               ),
             ),
             SettingsRow(
               key: const ValueKey('community-rules'),
-              icon: Icons.format_list_numbered,
+              icon: DzIcons.list,
               title: 'Rules',
               onTap: busy ? null : _editRules,
               trailing: _Answer(_rules.isEmpty ? 'Add' : '${_rules.length}'),
@@ -477,7 +472,7 @@ class _Answer extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
-        Icon(Icons.chevron_right, size: AppIconSize.md, color: muted),
+        DzIcon(DzIcons.chevronRight, size: AppIconSize.md, color: muted),
       ],
     );
   }
@@ -513,7 +508,7 @@ class CommunityCategoryPicker extends StatelessWidget {
     children: [
       Semantics(
         header: true,
-        child: Text('Category', style: planFieldLabelStyle(Theme.of(context))),
+        child: Text('Category', style: appFieldLabelStyle(Theme.of(context))),
       ),
       Wrap(
         spacing: AppSpacing.sm,

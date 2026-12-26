@@ -8,16 +8,16 @@ import '../../../../core/widgets/shell/shell_geometry.dart';
 
 /// Keeps a page in a reading column. Purely presentational.
 ///
-/// - Phones, desktop and the legacy layout (today's page): centred, at most
-///   [AppLayout.mainColumnMaxWidth] wide, between 1dp borders; edge to edge
-///   on a phone.
-/// - The tablet layout ([ShellGeometry.readableTabletAt]): the reading content
-///   is at most [AppSize.readableMax] wide and centred in its pane, with no
-///   borders (the pane's own hairlines bound it and the background is
-///   continuous). A pane narrower than that is filled. The header's divider
-///   ([AppFullBleed]) and the tab bar's hairline span the whole pane: the
-///   column publishes the space on each side through [AppMainColumnBleed]. The
-///   header's controls stay in the column, so their hit areas are real.
+/// - A page beside something else, and the tablet layout: at most
+///   [AppSize.readableMax] wide and centred in its pane, which draws the lines
+///   beside it. A pane narrower than that is filled.
+/// - A page over the whole window, outside the tablet layout: at most
+///   [AppLayout.mainColumnMaxWidth] wide.
+///
+/// On the tablet layout the header's divider ([AppFullBleed]) and the tab
+/// bar's hairline span the whole pane: the column publishes the space on each
+/// side through [AppMainColumnBleed]. The header's controls stay in the
+/// column, so their hit areas are real.
 ///
 /// The same widgets at every width (only values change), so crossing 600,
 /// 840 or 1200 dp keeps the page's state.
@@ -33,17 +33,15 @@ class AppMainColumn extends StatelessWidget {
     super.key,
     required this.child,
     this.scrollsAcrossPane = false,
-    this.showVerticalBorders = true,
   });
 
   final Widget child;
   final bool scrollsAcrossPane;
-  final bool showVerticalBorders;
 
   @override
   Widget build(BuildContext context) {
     final tablet = ShellGeometry.readableTabletAt(context);
-    final border = Theme.of(context).colorScheme.outlineVariant;
+    final window = MediaQuery.sizeOf(context).width;
     return LayoutBuilder(
       builder: (context, constraints) {
         final pane = constraints.maxWidth;
@@ -56,23 +54,20 @@ class AppMainColumn extends StatelessWidget {
           );
         } else {
           column = pane;
-          box = const BoxConstraints(maxWidth: AppLayout.mainColumnMaxWidth);
+          box = BoxConstraints(
+            maxWidth: pane < window
+                ? AppSize.readableMax
+                : AppLayout.mainColumnMaxWidth,
+          );
         }
         return AppBleedHitRegion(
           allowsScrollView: scrollsAcrossPane,
           child: Center(
             child: ConstrainedBox(
               constraints: box,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: tablet || !showVerticalBorders
-                      ? null
-                      : Border.symmetric(vertical: BorderSide(color: border)),
-                ),
-                child: AppMainColumnBleed(
-                  bleed: tablet ? math.max(0.0, (pane - column) / 2) : 0,
-                  child: child,
-                ),
+              child: AppMainColumnBleed(
+                bleed: tablet ? math.max(0.0, (pane - column) / 2) : 0,
+                child: child,
               ),
             ),
           ),

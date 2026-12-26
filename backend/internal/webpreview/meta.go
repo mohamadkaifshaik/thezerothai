@@ -394,12 +394,14 @@ func buildProfileMeta(origin string, p *ProfilePreview) PageMeta {
 	}
 }
 
-func buildNotFoundMeta(origin string) PageMeta {
+// buildNotFoundMeta keeps the link the visitor followed (path): a private account's follower, or anyone while the previews are
+// off, still reaches it once they are in the app. The app checks next itself (deepLinkTarget).
+func buildNotFoundMeta(origin, path string) PageMeta {
 	return PageMeta{
 		Title:         "Dzeroth — Your plans deserve company.",
 		Description:   "Meet builders, founders, and thoughtful people nearby. Turn ideas into real-world plans with calm feeds and E2EE chat.",
 		CanonicalURL:  origin + "/",
-		OpenAppPath:   "/welcome",
+		OpenAppPath:   "/welcome?next=" + url.QueryEscape(path),
 		OGType:        "website",
 		OGImageURL:    origin + "/og/default.png",
 		OGImageAlt:    "Dzeroth",

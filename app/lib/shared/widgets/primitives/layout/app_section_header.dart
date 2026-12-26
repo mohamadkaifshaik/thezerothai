@@ -1,91 +1,54 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../buttons/app_pill_button.dart';
+import '../buttons/app_text_action.dart';
 
-/// The heading of a section: an optional [eyebrow] kicker (uppercased, accent
-/// colour, never the only carrier of meaning), a [title] (Inter, announced
-/// as a header), an optional [subtitle] and an optional text action ([actionLabel] + [onAction], given
+/// The heading of a section: a [title] (announced as a header) and an optional
+/// text action at the end of its line ([actionLabel] + [onAction], given
 /// together or not at all). Purely presentational.
 class AppSectionHeader extends StatelessWidget {
   const AppSectionHeader({
     super.key,
     required this.title,
-    this.eyebrow,
-    this.subtitle,
     this.actionLabel,
     this.onAction,
   }) : assert((actionLabel == null) == (onAction == null));
 
   final String title;
-  final String? eyebrow;
-  final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.sm,
-        horizontal: AppSpacing.md,
-      ),
-      child: Row(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.smd,
+      AppSpacing.md,
+      0,
+    ),
+    child: LayoutBuilder(
+      builder: (context, box) => Row(
+        spacing: AppSpacing.smd,
         children: [
-          // The action takes at most a quarter of the row, so a long label
-          // wraps inside its button instead of overflowing at large text.
           Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (eyebrow != null) ...[
-                  Text(
-                    eyebrow!.toUpperCase(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.eyebrow(theme)
-                        .copyWith(color: context.appColors.accentText),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                ],
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    subtitle!,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (onAction != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: AppPillButton(
-                  label: actionLabel!,
-                  variant: AppButtonVariant.text,
-                  onPressed: onAction,
-                ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.dzHeadingS(Theme.of(context)),
               ),
             ),
-          ],
+          ),
+          if (onAction case final onAction?)
+            // A long label wraps at large text before the title is lost.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * .45),
+              child: AppTextAction(label: actionLabel!, onPressed: onAction),
+            ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }

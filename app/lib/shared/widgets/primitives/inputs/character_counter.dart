@@ -61,7 +61,8 @@ class CharacterCounter extends StatelessWidget {
         : null;
     final text = Text(
       limit == null ? '$remaining' : '${limit! - remaining} / $limit',
-      style: theme.textTheme.labelLarge?.copyWith(
+      style: theme.textTheme.bodySmall?.copyWith(
+        fontWeight: FontWeight.w600,
         color: alert ?? theme.colorScheme.onSurfaceVariant,
       ),
     );

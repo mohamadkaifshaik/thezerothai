@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../posts/presentation/composer/composer_panel.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -111,7 +116,7 @@ class EditLastScope extends InheritedWidget {
 }
 
 /// The message field and Send button under every conversation, one-to-one
-/// and group alike: the white pill, the round Send button, the counter and
+/// and group alike: the pill with its emoji button, the round Send button, the counter and
 /// problem hint near the limit, and the keyboard rules.
 ///
 /// - Enter sends and Shift+Enter adds a line on the web and desktop
@@ -172,7 +177,7 @@ class MessageInputBar extends StatefulWidget {
   /// The Send button's label and icon; default "Send message" and an arrow
   /// (a group's edit says "Save edit" with a tick).
   final String? sendTooltip;
-  final IconData? sendIcon;
+  final DzIconData? sendIcon;
   final List<Widget> header;
 
   /// The field's focus, when the caller moves it (a reply focuses the
@@ -200,6 +205,9 @@ class MessageInputBar extends StatefulWidget {
   /// Sends what [voice] recorded.
   final VoidCallback? onSendVoice;
 
+  /// Key of the button that opens the emoji.
+  static const emojiKey = ValueKey('message-emoji');
+
   /// Key of the microphone.
   static const recordKey = ValueKey('message-record');
 
@@ -207,10 +215,24 @@ class MessageInputBar extends StatefulWidget {
   State<MessageInputBar> createState() => _MessageInputBarState();
 }
 
-class _MessageInputBarState extends State<MessageInputBar> {
+class _MessageInputBarState extends State<MessageInputBar>
+    with ComposerPanelHost {
   final _ownFocus = FocusNode(debugLabel: 'message composer');
 
   FocusNode get _focus => widget.focusNode ?? _ownFocus;
+
+  @override
+  TextEditingController get words => widget.controller;
+  @override
+  FocusNode get wordsFocus => _focus;
+  @override
+  void wordsChanged(String text) => widget.onChanged(text);
+
+  @override
+  void initState() {
+    super.initState();
+    initPanel();
+  }
 
   @override
   void dispose() {
@@ -287,13 +309,12 @@ class _MessageInputBarState extends State<MessageInputBar> {
     final colors = theme.colorScheme;
     final draft = widget.draft;
     final recorder = voice == null ? null : maybeVoiceRecorder(context);
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    final height = wide ? AppMessagesLayout.composerWide : 44.0;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: AppPostDetail.rule(context))),
-      ),
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    const height = AppMessagesLayout.composerField;
+    final accent = context.appColors.accentText;
+    final showEmoji = panel == ComposerPanel.emoji && widget.enabled;
+    return ColoredBox(
+      color: colors.surface,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -301,13 +322,14 @@ class _MessageInputBarState extends State<MessageInputBar> {
             MessageInputErrorLine(text: error),
           ...widget.header,
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 14),
+            padding: phone
+                ? const EdgeInsets.fromLTRB(8, 10, 8, 14)
+                : const EdgeInsets.fromLTRB(16, 10, 16, 16),
             child: voice != null && voice.stage != VoiceStage.idle
                 ? VoiceRecordingBar(
                     voice: voice,
                     sendButton: _SendButton(
-                      size: height,
-                      icon: Icons.arrow_forward,
+                      icon: DzIcons.arrowRight,
                       tooltip: VoiceRecordCopy.send,
                       busy: voice.stage == VoiceStage.starting,
                       onPressed: voice.stage == VoiceStage.starting
@@ -323,9 +345,9 @@ class _MessageInputBarState extends State<MessageInputBar> {
                           dimension: height,
                           child: AppIconButton(
                             key: MessageInputBar.attachKey,
-                            icon: widget.attachPhotosOnly
-                                ? Icons.photo_outlined
-                                : Icons.add,
+                            icon: DzIcons.plus,
+                            glyphSize: 24,
+                            color: accent,
                             tooltip: widget.attachPhotosOnly
                                 ? 'Send a photo'
                                 : 'Send photos, a video or a file',
@@ -335,11 +357,21 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 : widget.onAttach,
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: _gap),
                       ],
                       Expanded(
                         child: _Pill(
                           minHeight: height,
+                          end: AppIconButton(
+                            key: MessageInputBar.emojiKey,
+                            icon: showEmoji ? DzIcons.keyboard : DzIcons.smile,
+                            tooltip: showEmoji ? 'Show keyboard' : 'Add emoji',
+                            dimension: 38,
+                            color: colors.onSurfaceVariant,
+                            onPressed: widget.enabled
+                                ? () => togglePanel(ComposerPanel.emoji)
+                                : null,
+                          ),
                           child: Focus(
                             onKeyEvent: _onKey,
                             skipTraversal: true,
@@ -383,29 +415,29 @@ class _MessageInputBarState extends State<MessageInputBar> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: _gap),
                       if (voice != null &&
                           recorder != null &&
                           !widget.busy &&
                           widget.sendIcon == null &&
                           widget.enabled &&
                           widget.controller.text.trim().isEmpty)
-                        IconButton(
-                          key: MessageInputBar.recordKey,
-                          tooltip: VoiceRecordCopy.record,
-                          constraints: BoxConstraints.tightFor(
-                            width: height,
-                            height: height,
+                        SizedBox.square(
+                          dimension: height,
+                          child: AppIconButton(
+                            key: MessageInputBar.recordKey,
+                            icon: DzIcons.mic,
+                            glyphSize: 23,
+                            color: accent,
+                            tooltip: VoiceRecordCopy.record,
+                            onPressed: () => unawaited(
+                              voice.start(recorder, maybeVoicePlayer(context)),
+                            ),
                           ),
-                          onPressed: () => unawaited(
-                            voice.start(recorder, maybeVoicePlayer(context)),
-                          ),
-                          icon: const Icon(Icons.mic_none, size: 24),
                         )
                       else
                         _SendButton(
-                          size: height,
-                          icon: widget.sendIcon ?? Icons.arrow_forward,
+                          icon: widget.sendIcon ?? DzIcons.arrowRight,
                           tooltip: widget.sendTooltip ?? 'Send message',
                           busy: widget.busy,
                           onPressed: widget.busy ? null : widget.onSubmit,
@@ -421,10 +453,20 @@ class _MessageInputBarState extends State<MessageInputBar> {
               bottom: AppSpacing.sm,
             ),
           ),
+          if (showEmoji)
+            // Back closes the emoji first, as it would the keyboard.
+            PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (_, _) => closePanel(),
+              child: emojiPanel(),
+            ),
         ],
       ),
     );
   }
+
+  /// Between the field and the buttons beside it.
+  static const double _gap = 6;
 }
 
 /// Above the field while a video is made ready: what takes so long, and a way
@@ -500,91 +542,75 @@ class MessageInputErrorLine extends StatelessWidget {
   }
 }
 
-/// The field's white pill (dzeroth-mobile Chat): a hairline border, no
-/// shadow, at least [minHeight] tall; a longer message grows it.
+/// The field's pill, [minHeight] tall and growing with a longer message, with
+/// [end] at its end.
 class _Pill extends StatelessWidget {
-  const _Pill({required this.minHeight, required this.child});
+  const _Pill({
+    required this.minHeight,
+    required this.end,
+    required this.child,
+  });
 
   final double minHeight;
+  final Widget end;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final fill = theme.brightness == Brightness.dark
-        ? theme.colorScheme.surfaceContainerHigh
-        : AppPalette.white;
-    return Container(
-      constraints: BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      alignment: AlignmentDirectional.centerStart,
-      decoration: BoxDecoration(
-        color: fill,
-        border: Border.all(
-          color: theme.brightness == Brightness.light
-              ? AppFollowRequests.declineBorderLight
-              : theme.colorScheme.outlineVariant,
-          width: 1.5,
-        ),
-        borderRadius: BorderRadius.circular(minHeight / 2),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    constraints: BoxConstraints(minHeight: minHeight),
+    padding: const EdgeInsetsDirectional.only(start: 18, end: 6),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(minHeight / 2),
+    ),
+    child: Row(
+      children: [
+        Expanded(child: child),
+        end,
+      ],
+    ),
+  );
 }
 
 /// The circular Send action and its enabled and disabled colors.
 class _SendButton extends StatelessWidget {
   const _SendButton({
-    required this.size,
     required this.icon,
     required this.tooltip,
     required this.busy,
     required this.onPressed,
   });
 
-  final double size;
-  final IconData icon;
+  final DzIconData icon;
   final String tooltip;
   final bool busy;
   final VoidCallback? onPressed;
 
+  static const double _size = AppMessagesLayout.composerField;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final enabled = onPressed != null;
-    final light = Theme.of(context).brightness == Brightness.light;
-    final button = IconButton.filled(
-      key: MessageInputBar.sendKey,
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: light
-          ? IconButton.styleFrom(
-              backgroundColor: AppPalette.tealElectric,
-              foregroundColor: AppPalette.navy,
-              disabledBackgroundColor: AppPostDetail.ruleLight,
-              disabledForegroundColor: AppPostDetail.mutedLight,
-              minimumSize: Size.square(size),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.padded,
-            )
-          : enabled
-          ? IconButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: colors.primaryFillLabel,
-            )
-          : null,
-      constraints: BoxConstraints.tightFor(width: size, height: size),
-      icon: busy ? const AppSpinner() : Icon(icon, size: 20),
-    );
-    if (light || !enabled) return button;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: const CircleBorder(),
-        color: colors.primaryFill,
-        shadows: AppShadows.primaryGlow,
+    return AppTapArea(
+      child: IconButton(
+        key: MessageInputBar.sendKey,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          backgroundColor: colors.primaryFill,
+          foregroundColor: colors.primaryFillLabel,
+          disabledBackgroundColor: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHigh,
+          disabledForegroundColor: colors.disabledPillLabel,
+          minimumSize: const Size.square(_size),
+          fixedSize: const Size.square(_size),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: const CircleBorder(),
+        ),
+        icon: busy ? const AppSpinner() : DzIcon(icon, size: 21),
       ),
-      child: button,
     );
   }
 }

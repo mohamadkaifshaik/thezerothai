@@ -20,13 +20,15 @@ import (
 type fakeRepo struct {
 	// mu serialises the methods the concurrent public id tests reach (GetProfile, CreateProfile, EnsurePublicID,
 	// ResolvePublicIDs, GetProfiles, UnreadNotificationCount): each call is one "transaction".
-	mu        sync.Mutex
-	profiles  map[string]Profile
-	publicIDs map[string]string // publicIds/{id} -> uid
-	handles   map[string]string // handleLower -> uid
-	unread    map[string]int64
-	createErr error
-	changeErr error
+	mu sync.Mutex
+	// sessionWrites counts UpdateSessions' writes (sessions_test.go).
+	sessionWrites int
+	profiles      map[string]Profile
+	publicIDs     map[string]string // publicIds/{id} -> uid
+	handles       map[string]string // handleLower -> uid
+	unread        map[string]int64
+	createErr     error
+	changeErr     error
 
 	createCalls      int
 	updateCalls      int

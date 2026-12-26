@@ -69,7 +69,7 @@ func toProtoInsights(c CreatorInsights) *identityv1.GetCreatorInsightsResponse {
 	for _, p := range c.TopPosts {
 		out.TopPosts = append(out.TopPosts, &identityv1.CreatorTopPost{
 			PostId: p.ID, Text: p.Text, CreatedAt: timestamppb.New(p.CreatedAt), ViewCount: p.ViewCount,
-			LikeCount: p.LikeCount, RepostCount: p.RepostCount, ReplyCount: p.ReplyCount, QuoteCount: p.QuoteCount,
+			LikeCount: p.LikeCount, RepostCount: p.RepostCount, ReplyCount: p.ReplyCount, QuoteCount: p.QuoteCount, ThumbUrl: p.ThumbURL,
 		})
 	}
 	return out

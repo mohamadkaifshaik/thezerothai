@@ -108,10 +108,6 @@ class ConversationContext {
   /// Device id hexes met unknown in this run (for `unknownDevicePresent`).
   final Set<String> unknownDevices = {};
 
-  /// Device id hex -> pair at which an `unknownDevice` row was written this
-  /// run (once per device and pair).
-  final Set<String> unknownRowsWritten = {};
-
   /// A member was concluded (attributed or flagged) in this run for the
   /// current pair, so [attributeMembers] need not run again.
   bool attributionConcluded = false;

@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_menu_item_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -38,12 +41,12 @@ void main() {
       for (final brightness in Brightness.values) {
         await tester.pumpWidget(
           _host(
-            const AppMenuItemRow(icon: Icons.block, label: 'Block @alice'),
+            const AppMenuItemRow(icon: DzIcons.ban, label: 'Block @alice'),
             brightness: brightness,
           ),
         );
         expect(find.text('Block @alice'), findsOneWidget);
-        expect(find.byIcon(Icons.block), findsOneWidget);
+        expect(findDz(DzIcons.ban), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
     });
@@ -52,7 +55,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        _host(const AppMenuItemRow(icon: Icons.block, label: 'Block')),
+        _host(const AppMenuItemRow(icon: DzIcons.ban, label: 'Block')),
       );
       final colors = appDarkTheme.colorScheme;
       expect(
@@ -60,7 +63,7 @@ void main() {
         colors.onSurface,
       );
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.block)).color,
+        tester.widget<DzIcon>(findDz(DzIcons.ban)).color,
         colors.onSurfaceVariant,
       );
     });
@@ -71,7 +74,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             const AppMenuItemRow(
-              icon: Icons.delete_outline,
+              icon: DzIcons.trash,
               label: 'Delete',
               destructive: true,
             ),
@@ -86,7 +89,7 @@ void main() {
           colors.error,
         );
         expect(
-          tester.widget<Icon>(find.byIcon(Icons.delete_outline)).color,
+          tester.widget<DzIcon>(findDz(DzIcons.trash)).color,
           colors.error,
         );
         expect(
@@ -102,9 +105,7 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
-        _host(
-          const AppMenuItemRow(icon: Icons.flag_outlined, label: 'Report post'),
-        ),
+        _host(const AppMenuItemRow(icon: DzIcons.flag, label: 'Report post')),
       );
       expect(find.bySemanticsLabel('Report post'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('flag')), findsNothing);
@@ -116,7 +117,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           const AppMenuItemRow(
-            icon: Icons.volume_off_outlined,
+            icon: DzIcons.mute,
             label: 'Mute @a_very_long_handle_name_indeed',
           ),
           textScale: 2,
@@ -133,14 +134,14 @@ void main() {
           tester,
           const Column(
             children: [
-              AppMenuItemRow(icon: Icons.block, label: 'Block'),
+              AppMenuItemRow(icon: DzIcons.ban, label: 'Block'),
               AppMenuItemRow(
-                icon: Icons.volume_off_outlined,
+                icon: DzIcons.mute,
                 label: 'Mute @a_very_long_handle_name_indeed for a week',
                 selected: true,
               ),
               AppMenuItemRow(
-                icon: Icons.delete_outline,
+                icon: DzIcons.trash,
                 label: 'Delete',
                 destructive: true,
               ),
@@ -173,12 +174,12 @@ void main() {
             const Column(
               children: [
                 AppMenuItemRow(
-                  icon: Icons.sort,
+                  icon: DzIcons.sliders,
                   label: 'Newest',
                   selected: true,
                 ),
                 AppMenuItemRow(
-                  icon: Icons.sort,
+                  icon: DzIcons.sliders,
                   label: 'Oldest',
                   selected: false,
                 ),
@@ -190,7 +191,7 @@ void main() {
         await tester.pumpAndSettle();
         final theme = buildAppTheme(brightness: brightness);
         final accent = theme.extension<AppColors>()!.accentText;
-        expect(find.byIcon(Icons.check), findsOneWidget);
+        expect(findDz(DzIcons.check), findsOneWidget);
         expect(tester.widget<Text>(find.text('Newest')).style?.color, accent);
         expect(
           tester.widget<Text>(find.text('Oldest')).style?.color,
@@ -216,7 +217,7 @@ void main() {
       await pumpThemed(
         tester,
         const AppMenuItemRow(
-          icon: Icons.block,
+          icon: DzIcons.ban,
           label: 'Block this account and hide their posts',
           destructive: true,
         ),

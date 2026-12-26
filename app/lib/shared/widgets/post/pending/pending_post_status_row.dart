@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/posts/presentation/drafts/pending_posts_cubit.dart';
 import '../../primitives/buttons/app_icon_button.dart';
@@ -221,10 +223,10 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
     final status = PendingPostStatusRow.statusText(post, seconds: _seconds);
     final thumb = post.thumbnails.isEmpty ? null : post.thumbnails.first;
     final icon = failed
-        ? Icons.error_outline
+        ? DzIcons.warning
         : posted
-        ? Icons.check_circle_outline
-        : Icons.schedule_send_outlined;
+        ? DzIcons.checkCircle
+        : DzIcons.clock;
     final tone = failed ? scheme.error : scheme.onSurfaceVariant;
     final preview = PendingPostStatusRow.preview(post);
     // Labels and tooltips name the post by its first words only.
@@ -273,7 +275,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
                     child: thumb == null
                         ? ColoredBox(
                             color: scheme.surfaceContainer,
-                            child: Icon(icon, color: tone),
+                            child: DzIcon(icon, color: tone),
                           )
                         : ExcludeSemantics(
                             child: Image.memory(
@@ -287,7 +289,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
                               fit: BoxFit.cover,
                               gaplessPlayback: true,
                               errorBuilder: (_, _, _) =>
-                                  Icon(icon, color: tone),
+                                  DzIcon(icon, color: tone),
                             ),
                           ),
                   ),
@@ -327,13 +329,13 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
                 ),
                 if (posted)
                   ExcludeSemantics(
-                    child: Icon(Icons.check_circle, color: scheme.primary),
+                    child: DzIcon(DzIcons.checkCircle, color: scheme.primary),
                   )
                 else if (holding && onUndo != null)
                   action('Undo', 'Undo sending $about', onUndo)
                 else if ((failed || waiting) && onDismiss != null)
                   AppIconButton(
-                    icon: Icons.close,
+                    icon: DzIcons.close,
                     tooltip: 'Dismiss $about',
                     onPressed: onDismiss,
                   ),

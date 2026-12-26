@@ -6,6 +6,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
+import 'package:dzeroth/features/onboarding/domain/handle_rules.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -213,7 +214,7 @@ void main() {
       expect(save(tester).onPressed, isNull);
     });
 
-    testWidgets('51 characters: counter goes negative, Save disabled', (
+    testWidgets('51 characters: the counter says so, Save disabled', (
       tester,
     ) async {
       await open(tester, '/settings/profile');
@@ -221,7 +222,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Kaif'), 'a' * 51);
       await tester.pump();
 
-      expect(find.text('-1'), findsOneWidget);
+      expect(find.text('51 / 50'), findsOneWidget);
       expect(find.text('At most 50 characters.'), findsOneWidget);
       expect(save(tester).onPressed, isNull);
     });
@@ -365,9 +366,13 @@ void main() {
       );
     }
 
-    AppPillButton change(WidgetTester tester) => tester.widget(
-      find.widgetWithText(AppPillButton, 'Change handle').first,
-    );
+    // "Change to @new_one" once it can be, "Change handle" till then.
+    Finder action() => find
+        .byWidgetPredicate(
+          (w) => w is AppPillButton && w.label.startsWith('Change '),
+        )
+        .first;
+    AppPillButton change(WidgetTester tester) => tester.widget(action());
 
     Future<void> type(WidgetTester tester, String value) async {
       await tester.enterText(find.byType(TextField), value);
@@ -380,8 +385,8 @@ void main() {
     ) async {
       await open(tester, '/settings/handle');
 
-      expect(find.text('CURRENT · @kaif'), findsOneWidget);
-      expect(find.textContaining('once every 7 days'), findsOneWidget);
+      expect(find.text('@kaif'), findsOneWidget);
+      expect(find.textContaining('again in 7 days'), findsOneWidget);
       expect(change(tester).onPressed, isNull);
     });
 
@@ -400,7 +405,9 @@ void main() {
       expect(find.bySemanticsLabel('Handle is available'), findsOneWidget);
       expect(change(tester).onPressed, isNotNull);
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+      await tester.ensureVisible(action());
+      await tester.pumpAndSettle();
+      await tester.tap(action());
       await tester.pumpAndSettle();
       expect(find.text('Change your handle to @new_one?'), findsOneWidget);
       expect(
@@ -438,7 +445,9 @@ void main() {
       ).thenAnswer((_) => done.future);
       await open(tester, '/settings/handle');
       await type(tester, 'new_one');
-      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+      await tester.ensureVisible(action());
+      await tester.pumpAndSettle();
+      await tester.tap(action());
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(AppPillButton, 'Change handle').last,
@@ -465,7 +474,9 @@ void main() {
       await open(tester, '/settings/handle');
       await type(tester, 'new_one');
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+      await tester.ensureVisible(action());
+      await tester.pumpAndSettle();
+      await tester.tap(action());
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppPillButton, 'Cancel').last);
       await tester.pumpAndSettle();
@@ -498,7 +509,7 @@ void main() {
       await type(tester, 'ab');
 
       expect(
-        find.text('3-15 characters: lowercase letters, numbers, underscore.'),
+        find.text(kHandleFormatHint),
         findsOneWidget,
       );
       verifyNever(() => repo.checkHandleAvailability(any()));
@@ -521,7 +532,9 @@ void main() {
       await open(tester, '/settings/handle');
       await type(tester, 'new_one');
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+      await tester.ensureVisible(action());
+      await tester.pumpAndSettle();
+      await tester.tap(action());
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(AppPillButton, 'Change handle').last,
@@ -535,7 +548,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('CURRENT · @kaif'), findsOneWidget);
+      expect(find.text('@kaif'), findsOneWidget);
       // Save stays off until the cooldown passes, with the time left inline.
       expect(
         find.text('You can change your handle again in 5 days.'),
@@ -557,7 +570,9 @@ void main() {
       await open(tester, '/settings/handle');
       await type(tester, 'new_one');
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+      await tester.ensureVisible(action());
+      await tester.pumpAndSettle();
+      await tester.tap(action());
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(AppPillButton, 'Change handle').last,
@@ -596,7 +611,7 @@ void main() {
         find.text("Your profile isn't available right now."),
         findsOneWidget,
       );
-      expect(find.textContaining('CURRENT'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('FEATURE_DISABLED degrades: friendly text and a flag refresh', (
@@ -612,7 +627,9 @@ void main() {
       await open(tester, '/settings/handle');
       await type(tester, 'new_one');
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+      await tester.ensureVisible(action());
+      await tester.pumpAndSettle();
+      await tester.tap(action());
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(AppPillButton, 'Change handle').last,

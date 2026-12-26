@@ -43,10 +43,14 @@ Uri communityRulesUri() {
       : Uri.parse('$staticPagesOrigin/rules.html#polls');
 }
 
-/// Opens the community rules in the system browser.
-Future<void> launchCommunityRules(BuildContext context) => launchStaticPage(
+/// Opens the community rules in the system browser: at the part about polls,
+/// or [fromTheTop] (a decision that cites a rule).
+Future<void> launchCommunityRules(
+  BuildContext context, {
+  bool fromTheTop = false,
+}) => launchStaticPage(
   context,
-  communityRulesUri(),
+  fromTheTop ? sitePageUri('rules') : communityRulesUri(),
   "Couldn't open the community rules.",
 );
 

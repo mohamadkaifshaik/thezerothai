@@ -52,6 +52,7 @@ class Profile extends $pb.GeneratedMessage {
     $1.VerificationTier? verificationTier,
     $core.Iterable<SocialLink>? socialLinks,
     $core.String? locationCityId,
+    $core.bool? groupAddsOff,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -81,6 +82,7 @@ class Profile extends $pb.GeneratedMessage {
     if (verificationTier != null) result.verificationTier = verificationTier;
     if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     if (locationCityId != null) result.locationCityId = locationCityId;
+    if (groupAddsOff != null) result.groupAddsOff = groupAddsOff;
     return result;
   }
 
@@ -128,6 +130,7 @@ class Profile extends $pb.GeneratedMessage {
     ..pPM<SocialLink>(26, _omitFieldNames ? '' : 'socialLinks',
         subBuilder: SocialLink.$_createMessage)
     ..aOS(27, _omitFieldNames ? '' : 'locationCityId')
+    ..aOB(28, _omitFieldNames ? '' : 'groupAddsOff')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -414,6 +417,17 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasLocationCityId() => $_has(24);
   @$pb.TagNumber(27)
   void clearLocationCityId() => $_clearField(27);
+
+  /// Nobody can add the account to a group chat. Owner only: false in every Profile of another user. Default false: the
+  /// people who can message the account (dm_policy, blocks) can also add it.
+  @$pb.TagNumber(28)
+  $core.bool get groupAddsOff => $_getBF(25);
+  @$pb.TagNumber(28)
+  set groupAddsOff($core.bool value) => $_setBool(25, value);
+  @$pb.TagNumber(28)
+  $core.bool hasGroupAddsOff() => $_has(25);
+  @$pb.TagNumber(28)
+  void clearGroupAddsOff() => $_clearField(28);
 }
 
 /// A single structured social profile link on a user's profile.
@@ -1302,6 +1316,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     $core.Iterable<SocialLink>? socialLinks,
     $core.bool? updateSocialLinks,
     $core.String? locationCityId,
+    $core.bool? groupAddsOff,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1320,6 +1335,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     if (updateSocialLinks != null) result.updateSocialLinks = updateSocialLinks;
     if (locationCityId != null) result.locationCityId = locationCityId;
+    if (groupAddsOff != null) result.groupAddsOff = groupAddsOff;
     return result;
   }
 
@@ -1355,6 +1371,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
         subBuilder: SocialLink.$_createMessage)
     ..aOB(15, _omitFieldNames ? '' : 'updateSocialLinks')
     ..aOS(16, _omitFieldNames ? '' : 'locationCityId')
+    ..aOB(17, _omitFieldNames ? '' : 'groupAddsOff')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1540,6 +1557,17 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasLocationCityId() => $_has(14);
   @$pb.TagNumber(16)
   void clearLocationCityId() => $_clearField(16);
+
+  /// Stops (true) or allows (false) being added to group chats; never gated by a flag. The change reaches the messaging
+  /// RPCs on other instances within the profile cache TTL (60 s). Groups the caller is in stay.
+  @$pb.TagNumber(17)
+  $core.bool get groupAddsOff => $_getBF(15);
+  @$pb.TagNumber(17)
+  set groupAddsOff($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(17)
+  $core.bool hasGroupAddsOff() => $_has(15);
+  @$pb.TagNumber(17)
+  void clearGroupAddsOff() => $_clearField(17);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {
@@ -2507,6 +2535,7 @@ class CreatorTopPost extends $pb.GeneratedMessage {
     $fixnum.Int64? repostCount,
     $fixnum.Int64? replyCount,
     $fixnum.Int64? quoteCount,
+    $core.String? thumbUrl,
   }) {
     final result = CreatorTopPost._();
     if (postId != null) result.postId = postId;
@@ -2517,6 +2546,7 @@ class CreatorTopPost extends $pb.GeneratedMessage {
     if (repostCount != null) result.repostCount = repostCount;
     if (replyCount != null) result.replyCount = replyCount;
     if (quoteCount != null) result.quoteCount = quoteCount;
+    if (thumbUrl != null) result.thumbUrl = thumbUrl;
     return result;
   }
 
@@ -2543,6 +2573,7 @@ class CreatorTopPost extends $pb.GeneratedMessage {
     ..aInt64(6, _omitFieldNames ? '' : 'repostCount')
     ..aInt64(7, _omitFieldNames ? '' : 'replyCount')
     ..aInt64(8, _omitFieldNames ? '' : 'quoteCount')
+    ..aOS(9, _omitFieldNames ? '' : 'thumbUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2642,6 +2673,16 @@ class CreatorTopPost extends $pb.GeneratedMessage {
   $core.bool hasQuoteCount() => $_has(7);
   @$pb.TagNumber(8)
   void clearQuoteCount() => $_clearField(8);
+
+  /// The thumbnail of its first photo or video; empty for a post without one.
+  @$pb.TagNumber(9)
+  $core.String get thumbUrl => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set thumbUrl($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasThumbUrl() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearThumbUrl() => $_clearField(9);
 }
 
 class GetCreatorInsightsResponse extends $pb.GeneratedMessage {
@@ -3303,6 +3344,319 @@ class EndOtherSessionsRequest extends $pb.GeneratedMessage {
   void clearReason() => $_clearField(1);
 }
 
+class ListSessionsRequest extends $pb.GeneratedMessage {
+  factory ListSessionsRequest() => ListSessionsRequest._();
+
+  ListSessionsRequest._();
+
+  factory ListSessionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionsRequest()..mergeFromBuffer(data, registry);
+  factory ListSessionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSessionsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: ListSessionsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionsRequest copyWith(void Function(ListSessionsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSessionsRequest))
+          as ListSessionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListSessionsRequest() / ListSessionsRequest.new instead')
+  static ListSessionsRequest create() => ListSessionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSessionsRequest._();
+  @$core.override
+  ListSessionsRequest createEmptyInstance() => ListSessionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSessionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSessionsRequest>(
+          ListSessionsRequest.$_createMessage);
+  static ListSessionsRequest? _defaultInstance;
+}
+
+class ListSessionsResponse extends $pb.GeneratedMessage {
+  factory ListSessionsResponse({
+    $core.Iterable<AccountSession>? sessions,
+  }) {
+    final result = ListSessionsResponse._();
+    if (sessions != null) result.sessions.addAll(sessions);
+    return result;
+  }
+
+  ListSessionsResponse._();
+
+  factory ListSessionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionsResponse()..mergeFromBuffer(data, registry);
+  factory ListSessionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSessionsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: ListSessionsResponse.$_createMessage)
+    ..pPM<AccountSession>(1, _omitFieldNames ? '' : 'sessions',
+        subBuilder: AccountSession.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionsResponse copyWith(void Function(ListSessionsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSessionsResponse))
+          as ListSessionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSessionsResponse() / ListSessionsResponse.new instead')
+  static ListSessionsResponse create() => ListSessionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSessionsResponse._();
+  @$core.override
+  ListSessionsResponse createEmptyInstance() => ListSessionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSessionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSessionsResponse>(
+          ListSessionsResponse.$_createMessage);
+  static ListSessionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<AccountSession> get sessions => $_getList(0);
+}
+
+class AccountSession extends $pb.GeneratedMessage {
+  factory AccountSession({
+    $core.String? id,
+    SessionPlatform? platform,
+    $0.Timestamp? signedInAt,
+    $0.Timestamp? lastSeenAt,
+    $core.bool? current,
+  }) {
+    final result = AccountSession._();
+    if (id != null) result.id = id;
+    if (platform != null) result.platform = platform;
+    if (signedInAt != null) result.signedInAt = signedInAt;
+    if (lastSeenAt != null) result.lastSeenAt = lastSeenAt;
+    if (current != null) result.current = current;
+    return result;
+  }
+
+  AccountSession._();
+
+  factory AccountSession.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountSession()..mergeFromBuffer(data, registry);
+  factory AccountSession.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountSession()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountSession',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: AccountSession.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aE<SessionPlatform>(2, _omitFieldNames ? '' : 'platform',
+        enumValues: SessionPlatform.values)
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'signedInAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'lastSeenAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(5, _omitFieldNames ? '' : 'current')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountSession clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountSession copyWith(void Function(AccountSession) updates) =>
+      super.copyWith((message) => updates(message as AccountSession))
+          as AccountSession;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AccountSession() / AccountSession.new instead')
+  static AccountSession create() => AccountSession._();
+  static $pb.GeneratedMessage $_createMessage() => AccountSession._();
+  @$core.override
+  AccountSession createEmptyInstance() => AccountSession._();
+  @$core.pragma('dart2js:noInline')
+  static AccountSession getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccountSession>(
+          AccountSession.$_createMessage);
+  static AccountSession? _defaultInstance;
+
+  /// Opaque.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  SessionPlatform get platform => $_getN(1);
+  @$pb.TagNumber(2)
+  set platform(SessionPlatform value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPlatform() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPlatform() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $0.Timestamp get signedInAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set signedInAt($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSignedInAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSignedInAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureSignedInAt() => $_ensure(2);
+
+  /// The last use, a day old at most.
+  @$pb.TagNumber(4)
+  $0.Timestamp get lastSeenAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set lastSeenAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLastSeenAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLastSeenAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureLastSeenAt() => $_ensure(3);
+
+  /// The session that asks.
+  @$pb.TagNumber(5)
+  $core.bool get current => $_getBF(4);
+  @$pb.TagNumber(5)
+  set current($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCurrent() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCurrent() => $_clearField(5);
+}
+
+class EndSessionRequest extends $pb.GeneratedMessage {
+  factory EndSessionRequest({
+    $core.String? sessionId,
+  }) {
+    final result = EndSessionRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    return result;
+  }
+
+  EndSessionRequest._();
+
+  factory EndSessionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndSessionRequest()..mergeFromBuffer(data, registry);
+  factory EndSessionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndSessionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EndSessionRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: EndSessionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndSessionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndSessionRequest copyWith(void Function(EndSessionRequest) updates) =>
+      super.copyWith((message) => updates(message as EndSessionRequest))
+          as EndSessionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EndSessionRequest() / EndSessionRequest.new instead')
+  static EndSessionRequest create() => EndSessionRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EndSessionRequest._();
+  @$core.override
+  EndSessionRequest createEmptyInstance() => EndSessionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EndSessionRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EndSessionRequest>(
+          EndSessionRequest.$_createMessage);
+  static EndSessionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+}
+
+class EndSessionResponse extends $pb.GeneratedMessage {
+  factory EndSessionResponse() => EndSessionResponse._();
+
+  EndSessionResponse._();
+
+  factory EndSessionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndSessionResponse()..mergeFromBuffer(data, registry);
+  factory EndSessionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndSessionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EndSessionResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: EndSessionResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndSessionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndSessionResponse copyWith(void Function(EndSessionResponse) updates) =>
+      super.copyWith((message) => updates(message as EndSessionResponse))
+          as EndSessionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EndSessionResponse() / EndSessionResponse.new instead')
+  static EndSessionResponse create() => EndSessionResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EndSessionResponse._();
+  @$core.override
+  EndSessionResponse createEmptyInstance() => EndSessionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EndSessionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EndSessionResponse>(
+          EndSessionResponse.$_createMessage);
+  static EndSessionResponse? _defaultInstance;
+}
+
 class EndOtherSessionsResponse extends $pb.GeneratedMessage {
   factory EndOtherSessionsResponse({
     $0.Timestamp? sessionsValidAfter,
@@ -3666,6 +4020,25 @@ class IdentityServiceApi {
           $pb.ClientContext? ctx, EndOtherSessionsRequest request) =>
       _client.invoke<EndOtherSessionsResponse>(ctx, 'IdentityService',
           'EndOtherSessions', request, EndOtherSessionsResponse());
+
+  /// ListSessions is where the caller's account is signed in: the sessions GetMe has seen in the last 90 days that were
+  /// not ended, this one first, then by last use. Nothing but the kind of app and two dates is kept of a session: no
+  /// address, no place, no device name. FEATURE_DEVICE_SIGN_OUT. No extra Firestore read (the cached profile, up to 60 s old).
+  $async.Future<ListSessionsResponse> listSessions(
+          $pb.ClientContext? ctx, ListSessionsRequest request) =>
+      _client.invoke<ListSessionsResponse>(ctx, 'IdentityService',
+          'ListSessions', request, ListSessionsResponse());
+
+  /// EndSession ends one other session of the account: from then on it gets UNAUTHENTICATED + SESSION_ENDED on every RPC
+  /// (another server instance may accept it for up to 60 s), and that session's push registrations are dropped, so its
+  /// device gets no more notifications and every other device keeps them. Rules as EndOtherSessions.
+  /// The caller's own session is refused (VALIDATION "session_id"); one that is unknown or already ended is a no-op.
+  /// LIMIT_REACHED "ended_sessions" once 40 are kept: EndOtherSessions clears them. 1 Auth read, 1 Firestore transaction
+  /// (1 read, at most 1 write). Writes one PII-safe auth_event=session_ended audit line.
+  $async.Future<EndSessionResponse> endSession(
+          $pb.ClientContext? ctx, EndSessionRequest request) =>
+      _client.invoke<EndSessionResponse>(
+          ctx, 'IdentityService', 'EndSession', request, EndSessionResponse());
 }
 
 const $core.bool _omitFieldNames =

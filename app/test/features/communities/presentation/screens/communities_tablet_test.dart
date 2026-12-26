@@ -65,7 +65,7 @@ void main() {
     }
 
     testWidgets('band B: Join in the directory is the page Join (one '
-        'call, the row and My Communities follow)', (tester) async {
+        'call, the row and My communities follow)', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024);
       await showDirectory(tester);
@@ -133,7 +133,7 @@ void main() {
       await rig.pump(tester, width: 1024);
       await showDirectory(tester);
       expect(
-        inCommunitiesPage(find.text('No Communities to explore yet.')),
+        inCommunitiesPage(find.text('No communities to explore yet.')),
         findsOneWidget,
       );
     });
@@ -230,7 +230,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         inCommunitiesPage(
-          find.text("This Community hasn't set any rules yet."),
+          find.text("This community hasn't set any rules yet."),
         ),
         findsOneWidget,
       );
@@ -317,7 +317,7 @@ void main() {
         final button = find.byTooltip('Community options');
         await tester.tap(button);
         await tester.pumpAndSettle();
-        final item = find.text('Report Community');
+        final item = find.text('Report community');
         expect(item, findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
@@ -346,8 +346,7 @@ void main() {
         expect(find.text('Leave Chess club?'), findsOneWidget);
         final rect = openDialogRect(tester);
         expect(rect.width, inInclusiveRange(280, 400));
-        final content = w - AppSize.railCompact;
-        expect(rect.center.dx, closeTo(AppSize.railCompact + content / 2, 1));
+        expect(rect.center.dx, closeTo(w / 2, 0.5));
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(rig.server.count('leave:'), 0);
@@ -403,20 +402,17 @@ void main() {
     });
 
     for (final w in <double>[700, 1024]) {
-      testWidgets('at $w Ban asks in a dialog on the content area', (
-        tester,
-      ) async {
+      testWidgets('at $w Ban asks in a dialog in the middle', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
         await rig.pump(tester, location: _membersPath, width: w);
         await tester.tap(find.byTooltip('Actions for @member1'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Ban from Community'));
+        await tester.tap(find.text('Ban from community'));
         await tester.pumpAndSettle();
         expect(find.byType(AppDialog), findsOneWidget);
         final rect = openDialogRect(tester);
-        final content = w - AppSize.railCompact;
-        expect(rect.center.dx, closeTo(AppSize.railCompact + content / 2, 1));
+        expect(rect.center.dx, closeTo(w / 2, 0.5));
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(rig.server.count('role:'), 0);
@@ -530,7 +526,7 @@ void main() {
       'show anyway)', () {
     final off = {...kCommunitiesTabletFlags}..remove('communities');
 
-    testWidgets('/communities at 1024: no pane, and Explore Communities '
+    testWidgets('/communities at 1024: no pane, and Explore communities '
         'stays inline', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024, flags: off);

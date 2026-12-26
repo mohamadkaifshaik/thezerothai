@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/scheduled_time.dart';
-import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
@@ -36,11 +39,9 @@ class PlanOverview extends StatelessWidget {
     super.key,
     required this.beacon,
     this.faces = const [],
-    this.hosted = 0,
     this.showOrganiser = true,
     this.organiserAction,
     this.onPeople,
-    this.goingPrivate = false,
     this.onCalendar,
     this.titlePlaceholder,
     this.venuePlaceholder,
@@ -51,18 +52,12 @@ class PlanOverview extends StatelessWidget {
   /// The people going this viewer may see.
   final List<pb.Participant> faces;
 
-  /// How many plans the organiser has hosted; 0 is not told.
-  final int hosted;
-
   /// False when the organiser is not known (a preview without a profile).
   final bool showOrganiser;
   final Widget? organiserAction;
 
   /// Opens the list of people; null for a viewer who may not see it.
   final VoidCallback? onPeople;
-
-  /// Says who may see the people going.
-  final bool goingPrivate;
 
   /// Adds the plan to a calendar, from the button's place on the screen.
   final ValueChanged<Rect>? onCalendar;
@@ -117,8 +112,11 @@ class PlanOverview extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             beacon.details,
-            style: AppTextStyles.dzBody(theme)
-                .copyWith(color: context.appColors.text2, height: 24 / 16),
+            style: AppTextStyles.dzBody(theme).copyWith(
+              color: context.appColors.text2,
+              fontSize: 16,
+              height: 24 / 16,
+            ),
           ),
         ],
         if (beacon.hidden) ...[
@@ -138,12 +136,11 @@ class PlanOverview extends StatelessWidget {
                 faces.map(participantName).toList(),
                 beacon.acceptedCount,
               ),
-            if (goingPrivate) kPeopleListNote,
           ],
         ),
         if (showOrganiser) ...[
           const SizedBox(height: _gap),
-          _Organiser(beacon: beacon, hosted: hosted, action: organiserAction),
+          _Organiser(beacon: beacon, action: organiserAction),
         ],
         const SizedBox(height: _gap),
         _Facts(
@@ -159,14 +156,9 @@ class PlanOverview extends StatelessWidget {
 }
 
 class _Organiser extends StatelessWidget {
-  const _Organiser({
-    required this.beacon,
-    required this.hosted,
-    required this.action,
-  });
+  const _Organiser({required this.beacon, required this.action});
 
   final pb.Beacon beacon;
-  final int hosted;
   final Widget? action;
 
   @override
@@ -181,6 +173,7 @@ class _Organiser extends StatelessWidget {
     );
     return PlanCardFrame(
       onTap: null,
+      radius: AppRadius.box,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: LayoutBuilder(
@@ -207,11 +200,7 @@ class _Organiser extends StatelessWidget {
                           ],
                         ],
                       ),
-                      Text(switch (hosted) {
-                        0 => 'Organiser',
-                        1 => 'Organiser, hosted 1 plan',
-                        _ => 'Organiser, hosted $hosted plans',
-                      }, style: AppTextStyles.dzMeta(theme)),
+                      Text('Organiser', style: AppTextStyles.dzMeta(theme)),
                       if (under) ...[
                         const SizedBox(height: AppSpacing.sm),
                         action!,
@@ -250,17 +239,17 @@ class _Facts extends StatelessWidget {
         : null;
     final rows = [
       _Fact(
-        icon: Icons.schedule_outlined,
+        icon: DzIcons.clock,
         // The date in full; the line over the title may say "Tomorrow".
         title: formatScheduledTime(b.startAt.toDateTime().toLocal()),
         line: planLengthText(b.durationMinutes),
         action: onCalendar == null
             ? null
             : Builder(
-                builder: (context) => AppPillButton(
-                  label: 'Add to calendar',
-                  variant: AppButtonVariant.text,
-                  compact: true,
+                builder: (context) => AppIconButton(
+                  icon: DzIcons.calendar,
+                  tooltip: 'Add to calendar',
+                  color: context.appColors.accentText,
                   onPressed: () {
                     final box = context.findRenderObject()! as RenderBox;
                     onCalendar!(box.localToGlobal(Offset.zero) & box.size);
@@ -269,22 +258,16 @@ class _Facts extends StatelessWidget {
               ),
       ),
       _Fact(
-        icon: Icons.place_outlined,
+        icon: DzIcons.mapPin,
         title: noVenue ? venuePlaceholder! : b.venue,
         muted: noVenue,
-        line: area == null
-            ? kMeetingPointNote
-            : '$area, a named place, never coordinates',
+        line: area ?? kMeetingPointNote,
       ),
       if (b.cost != pb.BeaconCost.BEACON_COST_UNSPECIFIED)
-        _Fact(
-          icon: Icons.payments_outlined,
-          title: costLabel(b.cost),
-          line: 'Cost',
-        ),
+        _Fact(icon: DzIcons.card, title: costLabel(b.cost), line: 'Cost'),
       if (b.chatPreference != pb.ChatPreference.CHAT_PREFERENCE_UNSPECIFIED)
         _Fact(
-          icon: Icons.chat_bubble_outline,
+          icon: DzIcons.reply,
           title: chatPreferenceLabel(b.chatPreference),
           line: 'Conversation',
         ),
@@ -319,7 +302,7 @@ class _Fact extends StatelessWidget {
     this.action,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final String line;
 
@@ -333,48 +316,31 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final quiet = theme.colorScheme.onSurfaceVariant;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final under =
-            box.maxWidth < 380 * MediaQuery.textScalerOf(context).scale(1);
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 12, 11),
-            child: Row(
-              children: [
-                Icon(icon, size: 22, color: quiet),
-                const SizedBox(width: textStart - 18 - 22),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTextStyles.dzRowTitleS(theme)
-                            .copyWith(color: muted ? quiet : null),
-                      ),
-                      Text(line, style: AppTextStyles.dzMeta(theme)),
-                      if (action != null && under)
-                        // Its words line up with the lines above.
-                        Transform.translate(
-                          offset: Offset(
-                            Directionality.of(context) == TextDirection.rtl
-                                ? AppSpacing.sm
-                                : -AppSpacing.sm,
-                            0,
-                          ),
-                          child: action,
-                        ),
-                    ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 12, 11),
+        child: Row(
+          children: [
+            DzIcon(icon, size: 22, color: quiet),
+            const SizedBox(width: textStart - 18 - 22),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.dzRowTitle(theme)
+                        .copyWith(color: muted ? quiet : null),
                   ),
-                ),
-                if (action != null && !under) action!,
-              ],
+                  Text(line, style: AppTextStyles.dzMeta(theme)),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+            ?action,
+          ],
+        ),
+      ),
     );
   }
 }

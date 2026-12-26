@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../icons/dz_icons.dart';
+import '../../icons/dz_icon_data.dart';
+import '../../icons/dz_icon.dart';
 import '../../../features/engagement/domain/bookmarks_feature_flag.dart';
 import '../../../features/engagement/presentation/saved_copy.dart';
 import '../../../features/graph/data/graph_repository.dart';
@@ -52,7 +55,7 @@ class AppDrawer extends StatelessWidget {
       // Needs `posts` (the entry and route).
       if (isFeatureEnabled(context, kFeaturePosts))
         _DrawerTile(
-          icon: Icons.article_outlined,
+          icon: DzIcons.document,
           label: 'Articles',
           onTap: () => _go(context, () => context.go(AppRouter.articlesPath)),
         ),
@@ -60,7 +63,7 @@ class AppDrawer extends StatelessWidget {
       if (isFeatureEnabled(context, kFeatureLists))
         _DrawerTile(
           key: const ValueKey('drawer-lists'),
-          icon: Icons.list_alt_outlined,
+          icon: DzIcons.list,
           label: 'Lists',
           onTap: () => _go(context, () => context.go(AppRouter.listsPath)),
         ),
@@ -68,7 +71,7 @@ class AppDrawer extends StatelessWidget {
       if (isFeatureEnabled(context, kFeatureCommunities))
         _DrawerTile(
           key: const ValueKey('drawer-communities'),
-          icon: Icons.groups_outlined,
+          icon: DzIcons.people,
           label: 'Communities',
           onTap: () =>
               _go(context, () => context.go(AppRouter.communitiesPath)),
@@ -76,7 +79,7 @@ class AppDrawer extends StatelessWidget {
       if (isFeatureEnabled(context, kFeatureBookmarks) &&
           isFeatureEnabled(context, kFeaturePosts))
         _DrawerTile(
-          icon: Icons.bookmark_border,
+          icon: DzIcons.save,
           label: kSavedTitle,
           onTap: () => _go(context, () => context.go(AppRouter.bookmarksPath)),
         ),
@@ -84,7 +87,7 @@ class AppDrawer extends StatelessWidget {
     final accountRows = <Widget>[
       if (handle.isNotEmpty)
         _DrawerRow(
-          icon: Icons.person_outline,
+          icon: DzIcons.person,
           label: 'Profile',
           chevron: true,
           onTap: () =>
@@ -92,7 +95,7 @@ class AppDrawer extends StatelessWidget {
         ),
       _DrawerRow(
         key: const ValueKey('drawer-rankings'),
-        icon: Icons.emoji_events_outlined,
+        icon: DzIcons.trophy,
         label: 'Rankings',
         chevron: true,
         onTap: () => _go(context, () => context.go(AppRouter.rankingsPath)),
@@ -102,7 +105,7 @@ class AppDrawer extends StatelessWidget {
       if (showFollowRequests)
         _DrawerRow(
           key: const ValueKey('drawer-follow-requests'),
-          icon: Icons.person_add_alt_outlined,
+          icon: DzIcons.personAdd,
           label: 'Follow requests',
           chevron: true,
           badge: pendingRequests > 0
@@ -149,7 +152,7 @@ class AppDrawer extends StatelessWidget {
                 onTap: () => _go(context, () => openShellEntry(context, entry)),
               ),
             _DrawerRow(
-              icon: Icons.settings_outlined,
+              icon: DzIcons.gear,
               label: 'Settings and Privacy',
               chevron: true,
               onTap: () =>
@@ -399,7 +402,7 @@ class _DrawerTile {
   });
 
   final Key? key;
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final VoidCallback onTap;
 }
@@ -416,13 +419,8 @@ class _TileGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final blue = dark
-        ? AppPalette.drawerTileBlueDark
-        : AppPalette.drawerTileBlue;
-    final teal = dark
-        ? AppPalette.drawerTileTealDark
-        : AppPalette.drawerTileTeal;
+    final blue = context.appColors.infoTint;
+    final teal = context.appColors.tealTint;
     final rows = <Widget>[];
     for (var i = 0; i < tiles.length; i += 2) {
       final pair = tiles.skip(i).take(2).toList();
@@ -497,7 +495,7 @@ class _TileCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  DzIcon(
                     tile.icon,
                     size: AppSize.drawerTileIcon,
                     color: theme.colorScheme.primary,
@@ -536,7 +534,7 @@ class _DrawerRow extends StatelessWidget {
     this.badgeSpoken,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final bool chevron;
 
@@ -562,7 +560,7 @@ class _DrawerRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: Row(
               children: [
-                Icon(
+                DzIcon(
                   icon,
                   size: AppIconSize.lg,
                   color: theme.colorScheme.primary,
@@ -585,8 +583,8 @@ class _DrawerRow extends StatelessWidget {
                 ],
                 if (chevron) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  Icon(
-                    Icons.chevron_right,
+                  DzIcon(
+                    DzIcons.chevronRight,
                     size: AppIconSize.lg,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -607,8 +605,8 @@ String followRequestBadgeText(int count) =>
 
 /// What a screen reader says for [followRequestBadgeText].
 String followRequestBadgeSpoken(int count) => count >= kPendingRequestsCap
-    ? '$kPendingRequestsCap or more pending'
-    : '$count pending';
+    ? '$kPendingRequestsCap or more waiting'
+    : '$count waiting';
 
 /// `GetMe.pending_follow_request_count` stops counting at this.
 const kPendingRequestsCap = 1000;

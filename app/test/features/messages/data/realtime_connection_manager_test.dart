@@ -80,10 +80,6 @@ void main() {
       expect(typings, hasLength(1));
       expect(typings.single.typing, isTrue);
 
-      // Outgoing typing frame is sent over WS.
-      mgr.sendTyping(conversationId: 'c1', peerUid: 'bob', typing: true);
-      expect(sockets.first.sent, hasLength(1));
-
       // Drop socket -> disconnects and reconnects after backoff.
       sockets.first.drop();
       async.flushMicrotasks();

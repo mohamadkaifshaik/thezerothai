@@ -54,8 +54,11 @@ void main() {
             expect(_inColumn(find.text('Rules')), findsOneWidget);
             expect(_inColumn(find.text('Moderators')), findsOneWidget);
             // The page's boxes replace the global column's cards.
-            expect(_inColumn(find.text('You might like')), findsNothing);
-            expect(_inColumn(find.text('Settings')), findsOneWidget);
+            expect(_inColumn(find.text('Talked about today')), findsNothing);
+            expect(
+              _inColumn(find.text('Settings')),
+              size.width >= 1200 ? findsOneWidget : findsNothing,
+            );
           }
           expect(tester.takeException(), isNull);
         },
@@ -87,7 +90,7 @@ void main() {
     await _open(tester, AppRouter.homePath, _sizes['desktop']!);
     expect(find.byType(AppSideColumn), findsOneWidget);
     expect(find.byType(CommunitySideBoxes), findsNothing);
-    expect(_inColumn(find.text('You might like')), findsOneWidget);
+    expect(_inColumn(find.text('Talked about today')), findsOneWidget);
   });
 
   testWidgets('leaving the page gives the global column back', (tester) async {
@@ -100,6 +103,6 @@ void main() {
     rig.router.go(AppRouter.homePath);
     await tester.pumpAndSettle();
     expect(find.byType(CommunitySideBoxes), findsNothing);
-    expect(_inColumn(find.text('You might like')), findsOneWidget);
+    expect(_inColumn(find.text('Talked about today')), findsOneWidget);
   });
 }

@@ -24,6 +24,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -229,6 +230,7 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text('Go back'));
     await tester.tap(find.text('Go back'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close'), findsOneWidget);
@@ -238,8 +240,6 @@ void main() {
     await open(tester, theme: appDarkTheme);
     final size = tester.getSize(find.widgetWithText(AppPillButton, 'Post'));
     expect(size.height, greaterThanOrEqualTo(48));
-    final cancel = tester.getSize(find.byTooltip('Close'));
-    expect(cancel.height, greaterThanOrEqualTo(48));
-    expect(cancel.width, greaterThanOrEqualTo(48));
+    expectMinTarget(tester, find.byTooltip('Close'));
   });
 }

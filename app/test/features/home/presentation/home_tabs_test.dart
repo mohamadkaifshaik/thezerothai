@@ -296,7 +296,7 @@ void main() {
         final tabs = find.byType(AppTabBar);
         double gap() =>
             tester.getRect(button).top - tester.getRect(tabs).bottom;
-        expect(gap(), closeTo(AppSpacing.sm, 1.5));
+        expect(gap(), closeTo(NewPostsPill.top, 1.5));
 
         // Away and back: the header returns above the button.
         final feed = find.byType(NestedScrollView);
@@ -304,7 +304,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.drag(feed, const Offset(0, 300));
         await tester.pumpAndSettle();
-        expect(gap(), closeTo(AppSpacing.sm, 1.5));
+        expect(gap(), closeTo(NewPostsPill.top, 1.5));
       });
     }
 
@@ -373,7 +373,7 @@ void main() {
       expect(
         tester.state<ScrollableState>(visibleList()).position.pixels,
         friendsOffset,
-        reason: 'the List tab keeps its offset too',
+        reason: 'the list tab keeps its offset too',
       );
       await _select(tester, 'following');
       await tester.pumpAndSettle();
@@ -554,7 +554,7 @@ void main() {
       expect(find.text('post 3'), findsOneWidget);
     });
 
-    testWidgets('an unavailable List shows the state with Unpin', (
+    testWidgets('an unavailable list shows the state with Unpin', (
       tester,
     ) async {
       when(() => timeline.refresh(friends))
@@ -565,7 +565,7 @@ void main() {
 
       await tester.tap(find.text('Friends'));
       await tester.pumpAndSettle();
-      expect(find.text('This List is unavailable'), findsOneWidget);
+      expect(find.text('This list is unavailable'), findsOneWidget);
       expect(find.text('Unpin from Home'), findsOneWidget);
 
       await tester.tap(find.text('Unpin from Home'));
@@ -588,7 +588,7 @@ void main() {
           .called(1);
     });
 
-    testWidgets('a pinned community tab loads the community feed, not a List', (
+    testWidgets('a pinned community tab loads the community feed, not a list', (
       tester,
     ) async {
       withFeatures(const {'posts', 'lists', 'communities'});
@@ -643,7 +643,7 @@ void main() {
       expect(find.text('Maker Club'), findsOneWidget);
       expect(find.text('12 members'), findsOneWidget);
       expect(find.text('Joined'), findsOneWidget);
-      expect(find.text('This List is unavailable'), findsNothing);
+      expect(find.text('This list is unavailable'), findsNothing);
       verify(() => timeline.cached(community)).called(greaterThan(0));
       verifyNever(() => timeline.cached(FeedKey.list('C1')));
 
@@ -673,8 +673,8 @@ void main() {
     });
   });
 
-  group('flags off: Home is as before and makes no Lists call', () {
-    testWidgets('lists off: one feed with no tabs, nothing Lists is touched', (
+  group('flags off: Home is as before and makes no lists call', () {
+    testWidgets('lists off: one feed with no tabs, nothing lists is touched', (
       tester,
     ) async {
       withFeatures(const {'posts'});
@@ -697,7 +697,7 @@ void main() {
       );
     });
 
-    testWidgets('lists off without the Lists repositories provided', (
+    testWidgets('lists off without the lists repositories provided', (
       tester,
     ) async {
       withFeatures(const {'posts'});
@@ -741,13 +741,13 @@ void main() {
       await tester.pump();
 
       expect(find.text('post 11'), findsOneWidget, reason: 'cache first');
-      expect(find.text('This List is unavailable'), findsNothing);
+      expect(find.text('This list is unavailable'), findsNothing);
 
       answer.completeError(const NotFoundException('gone'));
       await tester.pumpAndSettle();
       expect(find.text('post 11'), findsNothing, reason: 'nothing stays');
       expect(find.text('post 10'), findsNothing);
-      expect(find.text('This List is unavailable'), findsOneWidget);
+      expect(find.text('This list is unavailable'), findsOneWidget);
       expect(find.text('Unpin from Home'), findsOneWidget);
       // The other pinned tab is untouched.
       await tester.ensureVisible(find.text('Mutuals'));
@@ -765,7 +765,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('post 11'), findsOneWidget);
-      expect(find.text('This List is unavailable'), findsNothing);
+      expect(find.text('This list is unavailable'), findsNothing);
     });
 
     testWidgets('a failed Unpin keeps the tab and the view, says why, and '
@@ -786,7 +786,7 @@ void main() {
       // The optimistic unpin moved the selection to Following and the
       // rollback did not move it back (Info, documented in the W5 report);
       // the tab is back in the bar and a visit shows the state again.
-      expect(find.text('This List is unavailable'), findsNothing);
+      expect(find.text('This list is unavailable'), findsNothing);
       expect(find.text('post 3'), findsOneWidget);
       expect([for (final t in tabs.tabs) t.id], ['L1', 'L2']);
 

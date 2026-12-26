@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -55,7 +56,7 @@ void main() {
     expect(tester.getRect(bioFinder).right, lessThanOrEqualTo(row.right));
   });
 
-  forEachThemeAndWidth('a short bio shows in secondary colour', (
+  forEachThemeAndWidth('a short bio shows in the second ink', (
     tester,
     env,
   ) async {
@@ -64,7 +65,7 @@ void main() {
     final color = tester.widget<Text>(bioFinder).style?.color;
     expect(
       color,
-      Theme.of(tester.element(bioFinder)).colorScheme.onSurfaceVariant,
+      tester.element(bioFinder).appColors.text2,
     );
     expectNoOverflow(tester);
   });

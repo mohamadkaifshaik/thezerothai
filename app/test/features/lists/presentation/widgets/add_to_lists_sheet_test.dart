@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/presentation/widgets/add_to_lists_sheet.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -71,7 +73,7 @@ void main() {
     stubLists(
       [
         _list(1, isPrivate: true, name: 'Mine'),
-        _list(2, name: 'A very long List name that could fill the row'),
+        _list(2, name: 'A very long list name that could fill the row'),
       ],
       containing: {'l1'},
     );
@@ -80,7 +82,7 @@ void main() {
 
     expectNoOverflow(tester);
     expect(find.text('Add or remove @kaif'), findsOneWidget);
-    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    expect(findDz(DzIcons.lock), findsOneWidget);
     final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
     expect(boxes.map((c) => c.value), [true, false]);
     expect(
@@ -150,14 +152,14 @@ void main() {
     await tester.tap(find.textContaining('List 1', findRichText: true));
     await tester.pumpAndSettle();
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
-    expect(find.textContaining('This List is full'), findsOneWidget);
+    expect(find.textContaining('This list is full'), findsOneWidget);
   });
 
-  testWidgets('no lists: the empty state offers Create a List', (tester) async {
+  testWidgets('no lists: the empty state offers Create a list', (tester) async {
     stubLists([]);
     await open(tester);
-    expect(find.text('No Lists yet'), findsOneWidget);
-    expect(find.text('Create a List'), findsOneWidget);
+    expect(find.text('No lists yet'), findsOneWidget);
+    expect(find.text('Create a list'), findsOneWidget);
   });
 
   testWidgets('load failure: friendly error with Retry', (tester) async {

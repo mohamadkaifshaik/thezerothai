@@ -225,7 +225,7 @@ void main() {
     await openMine(tester, look);
     await tester.tap(find.byTooltip('Options for Early Walkers'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit List'));
+    await tester.tap(find.text('Edit list'));
     await tester.pumpAndSettle();
     expect(find.text('Topic (optional)'), findsOneWidget);
   }, looks: kOverlayLooks);
@@ -274,7 +274,7 @@ void main() {
     await open(tester, look, push: [_list, '$_list/members']);
     await tester.tap(find.byTooltip('Options for @noah'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove from this List'));
+    await tester.tap(find.text('Remove from this list'));
     await tester.pumpAndSettle();
     expect(find.text('Undo'), findsOneWidget);
   }, looks: kOverlayLooks);

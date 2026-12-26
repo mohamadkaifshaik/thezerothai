@@ -109,10 +109,10 @@ func (m ProfileMediaRetire) valid() bool {
 	}
 }
 
-// Allows reports whether the switch lets the step retire an image of this media purpose ("AVATAR" or "COMMUNITY_AVATAR",
-// the stored purpose names). It is the one rule publish, handler and opsctl share, so the three can never disagree.
+// Allows reports whether the switch lets the step retire an image of this media purpose ("AVATAR", "COMMUNITY_AVATAR"
+// or "GROUP_AVATAR", the stored purpose names). It is the one rule publish, handler and opsctl share, so the three can never disagree.
 func (m ProfileMediaRetire) Allows(purpose string) bool {
-	return m == ProfileMediaRetireAll && (purpose == "AVATAR" || purpose == "COMMUNITY_AVATAR")
+	return m == ProfileMediaRetireAll && (purpose == "AVATAR" || purpose == "COMMUNITY_AVATAR" || purpose == "GROUP_AVATAR")
 }
 
 // MediaOrphanSweep is MEDIA_ORPHAN_SWEEP: the kill switch of the media orphan sweep (internal/media/orphan_sweep.go), the

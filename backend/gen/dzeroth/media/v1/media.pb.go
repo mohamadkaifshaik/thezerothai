@@ -44,6 +44,10 @@ const (
 	// community; a replaced or removed one is retired like a profile avatar when PROFILE_MEDIA_RETIRE=all. An
 	// upload never attached is deleted by the orphan sweep.
 	MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR MediaPurpose = 4
+	// A group chat's photo (exactly 1; same sizes and stricter Racy rule as AVATAR). UpdateGroupSettings attaches it to
+	// one group; replaced, removed and unattached ones are treated as a community's avatar. Like every image here it is
+	// public to whoever has its unguessable URL, and it is not end-to-end encrypted.
+	MediaPurpose_MEDIA_PURPOSE_GROUP_AVATAR MediaPurpose = 5
 )
 
 // Enum value maps for MediaPurpose.
@@ -53,12 +57,14 @@ var (
 		1: "MEDIA_PURPOSE_POST",
 		2: "MEDIA_PURPOSE_AVATAR",
 		4: "MEDIA_PURPOSE_COMMUNITY_AVATAR",
+		5: "MEDIA_PURPOSE_GROUP_AVATAR",
 	}
 	MediaPurpose_value = map[string]int32{
 		"MEDIA_PURPOSE_UNSPECIFIED":      0,
 		"MEDIA_PURPOSE_POST":             1,
 		"MEDIA_PURPOSE_AVATAR":           2,
 		"MEDIA_PURPOSE_COMMUNITY_AVATAR": 4,
+		"MEDIA_PURPOSE_GROUP_AVATAR":     5,
 	}
 )
 
@@ -596,7 +602,7 @@ type CreateUploadRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	Purpose        MediaPurpose           `protobuf:"varint,2,opt,name=purpose,proto3,enum=dzeroth.media.v1.MediaPurpose" json:"purpose,omitempty"`
-	// 1-4 items (exactly 1 for AVATAR and COMMUNITY_AVATAR).
+	// 1-4 items (exactly 1 for the avatar purposes).
 	Items         []*UploadItem `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -980,12 +986,13 @@ const file_dzeroth_media_v1_media_proto_rawDesc = "" +
 	"\x05media\x18\x03 \x01(\v2\x1b.dzeroth.common.v1.MediaRefR\x05media\x12)\n" +
 	"\x10rejection_reason\x18\x04 \x01(\tR\x0frejectionReason\"Q\n" +
 	"\x16FinalizeUploadResponse\x127\n" +
-	"\aresults\x18\x01 \x03(\v2\x1d.dzeroth.media.v1.MediaResultR\aresults*\x9f\x01\n" +
+	"\aresults\x18\x01 \x03(\v2\x1d.dzeroth.media.v1.MediaResultR\aresults*\xbf\x01\n" +
 	"\fMediaPurpose\x12\x1d\n" +
 	"\x19MEDIA_PURPOSE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12MEDIA_PURPOSE_POST\x10\x01\x12\x18\n" +
 	"\x14MEDIA_PURPOSE_AVATAR\x10\x02\x12\"\n" +
-	"\x1eMEDIA_PURPOSE_COMMUNITY_AVATAR\x10\x04\"\x04\b\x03\x10\x03*\x14MEDIA_PURPOSE_BANNER*\x9b\x01\n" +
+	"\x1eMEDIA_PURPOSE_COMMUNITY_AVATAR\x10\x04\x12\x1e\n" +
+	"\x1aMEDIA_PURPOSE_GROUP_AVATAR\x10\x05\"\x04\b\x03\x10\x03*\x14MEDIA_PURPOSE_BANNER*\x9b\x01\n" +
 	"\vMediaStatus\x12\x1c\n" +
 	"\x18MEDIA_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MEDIA_STATUS_PENDING\x10\x01\x12\x16\n" +

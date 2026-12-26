@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
@@ -58,13 +60,14 @@ class ArticleImageBlock extends StatelessWidget {
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final px = constraints.maxWidth.isFinite &&
+                    final px =
+                        constraints.maxWidth.isFinite &&
                             constraints.maxWidth > 0
                         ? (constraints.maxWidth *
                                   MediaQuery.devicePixelRatioOf(context))
                               .round()
                         : null;
-                    return AppNetworkImage(thumb, decodeWidth: px,);
+                    return AppNetworkImage(thumb, decodeWidth: px);
                   },
                 ),
               ),
@@ -119,10 +122,7 @@ class ArticleImagePlaceholder extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.image_not_supported_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  DzIcon(DzIcons.image, color: colors.onSurfaceVariant),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(
                     child: Text(
@@ -156,4 +156,3 @@ Future<void> showArticleImageViewer(
     AppImageViewer(url: url, semanticLabel: alt.isEmpty ? 'Image' : alt),
   );
 }
-

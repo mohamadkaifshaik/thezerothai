@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// The bordered "This post is unavailable" placeholder: a deleted, hidden or
@@ -32,11 +34,7 @@ class UnavailablePostBox extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
-              Icon(
-                Icons.speaker_notes_off_outlined,
-                size: AppIconSize.lg,
-                color: muted,
-              ),
+              DzIcon(DzIcons.reply, size: AppIconSize.lg, color: muted),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(

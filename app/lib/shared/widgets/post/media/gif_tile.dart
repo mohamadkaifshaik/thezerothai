@@ -130,8 +130,8 @@ class _GifTileState extends State<_GifTile> with AutoplayTileState<_GifTile> {
                     ),
                     child: SizedBox.square(
                       dimension: AppSpacing.minTapTarget,
-                      child: Icon(
-                        Icons.play_arrow_rounded,
+                      child: DzIcon(
+                        DzIcons.play,
                         size: AppIconSize.lg,
                         color: colors.onSurface,
                       ),

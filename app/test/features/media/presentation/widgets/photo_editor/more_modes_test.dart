@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/photo_look.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
@@ -112,7 +113,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Cancel'), findsOneWidget);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value, isFalse);
       final semantics = tester.ensureSemantics();
       // One control: the switch, named by the card's text.
       expect(
@@ -120,7 +121,7 @@ void main() {
         isSemantics(hasToggledState: true, isToggled: false),
       );
       semantics.dispose();
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(SettingsSwitch));
       await tester.pumpAndSettle();
       expect(previewed(tester)?.enhance, isTrue);
       final edit = await doneAndNext(tester, h);
@@ -130,7 +131,7 @@ void main() {
     testWidgets('system back drops the change', (tester) async {
       final h = await openEditor(tester);
       await openTool(tester, 'Enhance');
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(SettingsSwitch));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -281,7 +282,7 @@ void main() {
         },
       );
       await openTool(tester, 'Enhance');
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(SettingsSwitch));
       await tester.pumpAndSettle();
       await tapAndSettle(tester, 'Done');
 

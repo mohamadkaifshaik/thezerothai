@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
@@ -9,10 +10,10 @@ import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_previe
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_tips.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
@@ -109,11 +110,15 @@ Finder get _askOnThePlan => find.descendant(
   matching: find.text('Ask to join'),
 );
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');
-Finder get _pillNewPlan => find.widgetWithText(AppPillButton, 'New plan');
+
+/// In words, or on the tablet's rail its picture.
+Finder _newPlan(double width) => width >= 600 && width < 1200
+    ? find.byTooltip('New plan')
+    : find.widgetWithText(AppPillButton, 'New plan');
 
 /// My plans on a phone: the shared round header action.
 final _myPlansAction = find.byWidgetPredicate(
-  (w) => w is AppRoundAction && w.tooltip == 'My plans',
+  (w) => w is AppIconButton && w.tooltip == 'My plans',
 );
 
 void main() {
@@ -131,10 +136,10 @@ void main() {
           expect(find.text('Flat white before work'), findsWidgets);
           expect(find.text('1 spot left'), findsWidgets);
           // Both ways out are in the header, once: My plans in words from
-          // 600 dp, New plan in words at every width.
+          // 600 dp; New plan is in the header on phones, on the rail after.
           expect(_pillMyPlans, phone ? findsNothing : findsOneWidget);
           expect(_myPlansAction, phone ? findsOneWidget : findsNothing);
-          expect(_pillNewPlan, findsOneWidget);
+          expect(_newPlan(size.width), findsOneWidget);
           expect(
             find.text('Your next plans'),
             phone ? findsNothing : findsOneWidget,
@@ -151,7 +156,7 @@ void main() {
           expect(rig.uri.path, AppRouter.plansMinePath);
           rig.router.pop();
           await tester.pumpAndSettle();
-          await tester.tap(_pillNewPlan);
+          await tester.tap(_newPlan(size.width));
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.planNewPath);
         });
@@ -236,8 +241,12 @@ void main() {
         testWidgets('the look', (tester) async {
           await _open(tester, size, AppRouter.planNewPath);
           // One order at every width: what, when, where, seats, who and cost.
-          expect(_previewAction, findsOneWidget);
-          expect(find.text(kPlanTipsTitle), findsOneWidget);
+          expect(_previewAction, findsNothing);
+          expect(
+            find.text(kPlanTipsTitle),
+            size.width >= 1024 ? findsOneWidget : findsNothing,
+          );
+          await openPlanOptions(tester);
           var last = double.negativeInfinity;
           for (final f in [
             _field('Title'),
@@ -259,6 +268,7 @@ void main() {
           await tester.enterText(_field('Title'), _planTitle);
           await tester.enterText(_field('Meeting point'), 'Third Wave Coffee');
           await tester.pumpAndSettle();
+          await openPlanOptions(tester);
           await tester.ensureVisible(_previewAction);
           await tester.pumpAndSettle();
           await tester.tap(_previewAction);
@@ -286,7 +296,6 @@ void main() {
             AppRouter.planEditPath(kBeaconIdA),
             organiser: true,
           );
-          expect(_previewAction, findsOneWidget);
           expect(
             tester.widget<TextField>(_field('Title')).controller?.text,
             _planTitle,

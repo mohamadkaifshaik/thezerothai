@@ -138,7 +138,7 @@ void main() {
       expect(find.textContaining(kReportUnverifiedDetail), findsNothing);
       expect(r.rig.server.reports, isEmpty, reason: 'nothing sent yet');
 
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       final send = find.widgetWithText(AppPillButton, 'Send report');
       await tester.ensureVisible(send);
@@ -181,7 +181,7 @@ void main() {
         await choose(tester, _peerMsg);
         expect(r.port.calls.where((c) => c == 'reportPayload'), hasLength(1));
         expect(find.textContaining(kReportEncryptedDetail), findsOneWidget);
-        await tester.tap(find.text("It's spam"));
+        await tester.tap(find.text('Spam'));
         await tester.pump();
         final send = find.widgetWithText(AppPillButton, 'Send report');
         await tester.ensureVisible(send);

@@ -94,6 +94,7 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 
 		callerUpdates := []firestore.Update{
 			{Path: "blocked", Value: firestore.ArrayUnion(targetUID)},
+			{FieldPath: sincePath("blocked", targetUID), Value: now},
 			{Path: "updatedAt", Value: now},
 		}
 		if callerWasFollowing || callerListed {
@@ -216,6 +217,7 @@ func (r *FirestoreRepo) Unblock(ctx context.Context, callerUID, targetUID string
 		b := store.NewFirestoreTxBatch(tx)
 		b.Update(r.graphRef(callerUID), []firestore.Update{
 			{Path: "blocked", Value: firestore.ArrayRemove(targetUID)},
+			{FieldPath: sincePath("blocked", targetUID), Value: firestore.Delete},
 			{Path: "updatedAt", Value: now},
 		})
 		if targetExists {
@@ -269,6 +271,7 @@ func (r *FirestoreRepo) Mute(ctx context.Context, callerUID, targetUID string, n
 		b := store.NewFirestoreTxBatch(tx)
 		b.Update(r.graphRef(callerUID), []firestore.Update{
 			{Path: "muted", Value: firestore.ArrayUnion(targetUID)},
+			{FieldPath: sincePath("muted", targetUID), Value: now},
 			{Path: "updatedAt", Value: now},
 		})
 		if b.Err() != nil {
@@ -301,6 +304,7 @@ func (r *FirestoreRepo) Unmute(ctx context.Context, callerUID, targetUID string,
 		b := store.NewFirestoreTxBatch(tx)
 		b.Update(r.graphRef(callerUID), []firestore.Update{
 			{Path: "muted", Value: firestore.ArrayRemove(targetUID)},
+			{FieldPath: sincePath("muted", targetUID), Value: firestore.Delete},
 			{Path: "updatedAt", Value: now},
 		})
 		if b.Err() != nil {
@@ -374,4 +378,9 @@ func (r *FirestoreRepo) readRequestTx(tx *firestore.Transaction, ref *firestore.
 		return struct{}{}, false, err
 	}
 	return struct{}{}, true, nil
+}
+
+// sincePath is where graph/{uid} keeps the date of target's entry in the kind array ("blocked" or "muted").
+func sincePath(kind, target string) firestore.FieldPath {
+	return firestore.FieldPath{kind + "Since", target}
 }

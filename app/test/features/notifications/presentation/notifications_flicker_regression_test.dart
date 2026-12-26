@@ -14,7 +14,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
-import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
+    as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import 'package:dzeroth/shared/widgets/post/card/post_list_skeleton.dart';
@@ -102,9 +103,7 @@ void main() {
         RepositoryProvider<NotificationsRepository>.value(value: repo),
         RepositoryProvider<PostsRepository>.value(value: posts),
         RepositoryProvider<GraphRepository>.value(value: graph),
-        RepositoryProvider<UnexpectedErrorReporter>.value(
-          value: (_, _) {},
-        ),
+        RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -135,7 +134,9 @@ void main() {
         createdAt: now.subtract(const Duration(minutes: 2)),
       );
       final snap = NotificationsSnapshot(
-        entries: [NotificationEntry.notification('n1', notificationSortKey(n), n)],
+        entries: [
+          NotificationEntry.notification('n1', notificationSortKey(n), n),
+        ],
         seenAt: now,
       );
       when(() => repo.cached()).thenAnswer((_) async => snap);
@@ -209,7 +210,9 @@ void main() {
         createdAt: now.subtract(const Duration(minutes: 5)),
       );
       final snap = NotificationsSnapshot(
-        entries: [NotificationEntry.notification('n1', notificationSortKey(n), n)],
+        entries: [
+          NotificationEntry.notification('n1', notificationSortKey(n), n),
+        ],
         seenAt: now,
       );
       when(() => repo.lastSnapshot).thenReturn(snap);

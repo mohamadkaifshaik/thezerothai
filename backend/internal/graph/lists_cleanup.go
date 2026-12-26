@@ -11,7 +11,7 @@ import (
 )
 
 // RemoveOwnArrayEntries implements Repo (refinement): one ArrayRemove on the caller's OWN
-// graph/{callerUID} for the given kind ("blocked" or "muted"), plus updatedAt. It is blind on purpose: no
+// graph/{callerUID} for the given kind ("blocked" or "muted"), with the entries' dates, plus updatedAt. It is blind on purpose: no
 // read, no transaction. ArrayRemove is idempotent and commutes with concurrent Mute/Unmute/Block, so a
 // concurrent removal or a re-add of the same uid can't corrupt the array; the worst case for a uid that
 // reappears in users/ between hydration and this write is that the caller's mute/block of it is dropped.
@@ -31,10 +31,14 @@ func (r *FirestoreRepo) RemoveOwnArrayEntries(ctx context.Context, callerUID, ki
 	for i, u := range uids {
 		vals[i] = u
 	}
-	_, err := r.graphRef(callerUID).Update(ctx, []firestore.Update{
+	updates := []firestore.Update{
 		{Path: kind, Value: firestore.ArrayRemove(vals...)},
 		{Path: "updatedAt", Value: now},
-	})
+	}
+	for _, u := range uids {
+		updates = append(updates, firestore.Update{FieldPath: sincePath(kind, u), Value: firestore.Delete})
+	}
+	_, err := r.graphRef(callerUID).Update(ctx, updates)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
 			return nil

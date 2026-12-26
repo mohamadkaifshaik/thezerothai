@@ -15,6 +15,13 @@ Future<ReportOutcome> _reportAccount(
   );
 }
 
+const _repostsValue = 'reposts';
+
+const _repostsItem = PopupMenuItem(
+  value: _repostsValue,
+  child: AppMenuItemRow(icon: DzIcons.repost, label: 'Reposts'),
+);
+
 /// The Lists rows of the overflow menu: Add/remove and View.
 const _addToListsValue = 'lists_add';
 const _viewListsValue = 'lists_view';
@@ -34,14 +41,14 @@ List<PopupMenuEntry<String>> _listsMenuItems({
     PopupMenuItem(
       value: _addToListsValue,
       child: AppMenuItemRow(
-        icon: Icons.playlist_add,
-        label: 'Add or remove from Lists',
+        icon: DzIcons.list,
+        label: 'Add or remove from lists',
       ),
     ),
   if (canView)
     PopupMenuItem(
       value: _viewListsValue,
-      child: AppMenuItemRow(icon: Icons.list_alt, label: 'View Lists'),
+      child: AppMenuItemRow(icon: DzIcons.list, label: 'View lists'),
     ),
 ];
 
@@ -87,23 +94,28 @@ class _ReportOnlyMenu extends StatelessWidget {
     required this.profile,
     required this.canReport,
     required this.listsEnabled,
+    required this.onReposts,
   });
 
   final identity.Profile profile;
   final bool canReport;
   final bool listsEnabled;
+  final VoidCallback? onReposts;
 
   @override
   Widget build(BuildContext context) {
-    return AppRoundMenu(
+    return AppMoreButton(
+      onCover: true,
       tooltip: 'More options',
       onSelected: (value) {
+        if (value == _repostsValue) return onReposts?.call();
         if (listsEnabled && _handleListsValue(context, value, profile)) {
           return;
         }
         unawaited(_reportAccount(context, profile, offerBlock: false));
       },
       itemBuilder: (context) => [
+        if (onReposts != null) _repostsItem,
         if (listsEnabled)
           ..._listsMenuItems(
             canAdd: true,
@@ -113,7 +125,7 @@ class _ReportOnlyMenu extends StatelessWidget {
           PopupMenuItem(
             value: 'report',
             child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
+              icon: DzIcons.flag,
               label: 'Report @${profile.handle}',
             ),
           ),
@@ -127,11 +139,13 @@ class _OverflowMenu extends StatelessWidget {
     required this.profile,
     required this.canReport,
     required this.listsEnabled,
+    required this.onReposts,
   });
 
   final identity.Profile profile;
   final bool canReport;
   final bool listsEnabled;
+  final VoidCallback? onReposts;
 
   @override
   Widget build(BuildContext context) {
@@ -139,9 +153,11 @@ class _OverflowMenu extends StatelessWidget {
       builder: (context, state) {
         final cubit = context.read<RelationshipCubit>();
         final relationship = state.relationship;
-        return AppRoundMenu(
+        return AppMoreButton(
+          onCover: true,
           tooltip: 'More options',
           onSelected: (value) async {
+            if (value == _repostsValue) return onReposts?.call();
             if (listsEnabled && _handleListsValue(context, value, profile)) {
               return;
             }
@@ -169,21 +185,18 @@ class _OverflowMenu extends StatelessWidget {
             }
           },
           itemBuilder: (context) => [
+            if (onReposts != null) _repostsItem,
             PopupMenuItem(
               value: relationship.muting ? 'unmute' : 'mute',
               child: AppMenuItemRow(
-                icon: relationship.muting
-                    ? Icons.volume_up_outlined
-                    : Icons.volume_off_outlined,
+                icon: relationship.muting ? DzIcons.sound : DzIcons.mute,
                 label: relationship.muting ? 'Unmute' : 'Mute',
               ),
             ),
             PopupMenuItem(
               value: relationship.blocking ? 'unblock' : 'block',
               child: AppMenuItemRow(
-                icon: relationship.blocking
-                    ? Icons.lock_open_outlined
-                    : Icons.block,
+                icon: relationship.blocking ? DzIcons.unlock : DzIcons.ban,
                 label: relationship.blocking ? 'Unblock' : 'Block',
                 destructive: !relationship.blocking,
               ),
@@ -202,7 +215,7 @@ class _OverflowMenu extends StatelessWidget {
               PopupMenuItem(
                 value: 'report',
                 child: AppMenuItemRow(
-                  icon: Icons.flag_outlined,
+                  icon: DzIcons.flag,
                   label: 'Report @${profile.handle}',
                 ),
               ),

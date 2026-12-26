@@ -25,7 +25,7 @@ void main() {
       (true, 'https://dzeroth.com'),
       (true, 'dzeroth.com/__/auth'),
       (true, 'dzeroth.com:443'),
-      (true, 'Dzeroth.COM'),
+      (true, 'DZEROTH.COM'),
       (true, 'localhost'),
     ]) {
       expect(

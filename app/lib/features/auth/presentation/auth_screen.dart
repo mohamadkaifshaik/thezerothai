@@ -160,26 +160,28 @@ class _AuthScreenState extends State<AuthScreen> {
             header: true,
             child: Text(
               signUp ? 'Create an account' : 'Good to see you again',
-              style: theme.textTheme.displaySmall,
+              style: AppTextStyles.dzEntryTitle(context)
+                  .copyWith(fontSize: 30, height: 35 / 30, letterSpacing: -.9),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            signUp
-                ? 'Meet people nearby through real plans.'
-                : 'Sign in with the email you used to join.',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (phone) ...[
+            const SizedBox(height: 6),
+            Text(
+              signUp
+                  ? 'Meet people nearby through real plans.'
+                  : 'Sign in with the email you used to join.',
+              style: AppTextStyles.dzLead(theme),
             ),
-          ),
-          const SizedBox(height: 20),
+          ],
+          SizedBox(height: phone ? 22 : 20),
           AppSegmentedChoice<bool>(
+            large: true,
             label: 'Sign in or create an account',
             choices: const [(false, 'Sign in'), (true, 'Create account')],
             selected: signUp,
             onChanged: busy ? null : (value) => _switchMode(value),
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: phone ? 22 : 20),
           fields,
           // On a phone the button is pinned under the page, so the other ways
           // in come before it.

@@ -1,5 +1,6 @@
 import '../../../core/network/app_exception.dart';
 import '../../../shared/format/error_message_mapper.dart';
+import '../domain/message_privacy.dart';
 
 /// The page (`/settings/messages`), its Settings row and the Messages gear.
 const kMessageSettingsTitle = 'Message settings';
@@ -7,22 +8,29 @@ const kMessageSettingsTitle = 'Message settings';
 /// The choice's heading and spoken group label.
 const kWhoCanMessageTitle = 'Who can message you';
 
-/// The note under the choice: what "People you follow" does and does not do.
-const kWhoCanMessageNote =
-    "Conversations you've already accepted keep working either way.";
-
 /// The "Read receipts" switch (F3; the owner's third-round ruling: it is
 /// reciprocal).
 const kReadReceiptsTitle = 'Read receipts';
-const kReadReceiptsSubtitle =
-    "When off, you won't send or see read receipts. They only show when you "
-    'both have them on.';
+const kReadReceiptsSubtitle = 'You see theirs only if they see yours';
+
+/// The two switches about chats, and the title above them.
+const kInYourChatsTitle = 'In your chats';
+const kGroupAddsTitle = 'Let people add you to groups';
+
+/// Who the switch lets in: the people who can message the caller.
+String groupAddsSubtitle(WhoCanMessage? who) => switch (who) {
+  WhoCanMessage.following => 'Only people you follow',
+  _ => 'Anyone who can message you',
+};
 
 /// "Show message text" in notifications (Android).
-const kMessagePreviewsTitle = 'Show message text in notifications';
-const kMessagePreviewsSubtitle =
-    'This phone opens the message itself: the text is not sent through the '
-    'notification service. Disappearing messages and groups never show theirs.';
+const kLockScreenTitle = 'On your lock screen';
+const kMessagePreviewsTitle = 'Show message preview';
+
+/// Off: the words a notification has then (backend, notifications/fcm.go).
+String messagePreviewsSubtitle({required bool on}) => on
+    ? 'Never for groups or disappearing messages'
+    : 'Off: \u201cYou have a new message\u201d';
 const kMessagePreviewsFailed =
     "Couldn't change this setting. Please try again.";
 
@@ -42,7 +50,7 @@ String messagePrivacyErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so this is paused. '
+          'DZEROTH is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
       fallback: "Couldn't change this setting. Please try again.",
     ),

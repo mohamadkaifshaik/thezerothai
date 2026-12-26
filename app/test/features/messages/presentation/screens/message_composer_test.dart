@@ -24,6 +24,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
@@ -734,10 +735,7 @@ void main() {
         expect(find.byType(CharacterCounter), findsOneWidget);
         expect(find.text(kOutgoingNotSentText), findsOneWidget);
         // 48dp targets.
-        expect(
-          tester.getSize(sendButton()).shortestSide,
-          greaterThanOrEqualTo(48),
-        );
+        expectMinTarget(tester, sendButton());
         expect(
           tester.getSize(find.byType(OutgoingBubble)).height,
           greaterThanOrEqualTo(48),

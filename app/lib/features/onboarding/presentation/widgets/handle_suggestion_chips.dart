@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
 
 /// Up to five tappable free handles under a taken one (sign-up and Change
 /// handle). Tapping one fills the field and asks for it to be checked again
@@ -40,9 +41,10 @@ class HandleSuggestionChips extends StatelessWidget {
           runSpacing: AppSpacing.xs,
           children: [
             for (final h in handles)
-              ActionChip(
-                label: Text('@$h'),
-                tooltip: 'Use @$h',
+              AppFilterPill(
+                label: '@$h',
+                semanticsLabel: 'Use @$h',
+                selected: false,
                 onPressed: enabled ? () => onChosen(h) : null,
               ),
           ],

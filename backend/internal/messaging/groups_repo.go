@@ -48,6 +48,7 @@ type GroupRepo interface {
 	// CountArchivedGroups is the number of groups uid archived, at most maxArchivedCount.
 	CountArchivedGroups(ctx context.Context, uid string) (int64, error)
 	// UpdateGroup runs fn in a transaction: reads the group (1), writes it when changed and every returned system line.
+	// A new photo adds the read and the attach of its media document (groups_photo.go).
 	UpdateGroup(ctx context.Context, gid string, fn GroupChange) (GroupDoc, error)
 	// UpdateGroupMLS is UpdateGroup with a commit to an encrypted group: it also reads the commit record at w's pair (a
 	// record with the same hash is a replay: nothing runs or is written, replay true) and, when fn changed the group,
@@ -179,9 +180,16 @@ func (r *FirestoreRepo) UpdateGroupMLS(ctx context.Context, gid string, w *group
 				return fmt.Errorf("messaging: read group commit: %w", err)
 			}
 		}
+		photo := g.photo()
 		events, changed, err := fn(&g, found)
 		if err != nil {
 			return err
+		}
+		var movePhoto func(store.Batch) error
+		if changed {
+			if movePhoto, err = r.moveGroupPhoto(ctx, tx, gid, photo, &g); err != nil {
+				return err
+			}
 		}
 		out = g
 		if !changed {
@@ -189,6 +197,15 @@ func (r *FirestoreRepo) UpdateGroupMLS(ctx context.Context, gid string, w *group
 		}
 		if err := tx.Set(r.groupRef(gid), g); err != nil {
 			return fmt.Errorf("messaging: write group: %w", err)
+		}
+		if movePhoto != nil {
+			b := store.NewFirestoreTxBatch(tx)
+			if err := movePhoto(b); err != nil {
+				return err
+			}
+			if err := b.Err(); err != nil {
+				return fmt.Errorf("messaging: write group photo: %w", err)
+			}
 		}
 		for _, e := range events {
 			if err := tx.Set(r.groupMsgRef(gid, e.ID), e.GroupMsgDoc); err != nil {
@@ -310,7 +327,10 @@ func (r *FirestoreRepo) DeleteGroupTreePage(ctx context.Context, gid string) (in
 		b.Delete(d.Ref)
 	}
 	if len(docs) == 0 {
-		b.Delete(r.groupRef(gid))
+		if err := r.deleteGroupDoc(ctx, gid); err != nil {
+			return 0, redactErr(fmt.Errorf("messaging: delete group: %w", err), gid)
+		}
+		return 0, nil
 	}
 	if err := b.Commit(ctx); err != nil {
 		return 0, redactErr(fmt.Errorf("messaging: delete group messages: %w", err), gid)

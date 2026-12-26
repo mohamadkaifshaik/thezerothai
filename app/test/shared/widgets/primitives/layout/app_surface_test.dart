@@ -33,9 +33,7 @@ void main() {
       }
     });
 
-    testWidgets('uses theme surfaces, and a higher one when elevated', (
-      tester,
-    ) async {
+    testWidgets('is the card colour of the theme', (tester) async {
       Color? fill() =>
           (tester
                       .widget<Container>(
@@ -49,21 +47,13 @@ void main() {
               .color;
 
       await tester.pumpWidget(_host(const AppSurface(child: Text('a'))));
-      final colors = Theme.of(tester.element(find.text('a'))).colorScheme;
-      expect(fill(), AppPalette.navy2);
+      expect(fill(), const Color(0xFF121C33));
       await tester.pumpWidget(
         _host(const AppSurface(child: Text('a')), brightness: Brightness.light),
       );
       // MaterialApp animates between themes; let it finish.
       await tester.pumpAndSettle();
       expect(fill(), AppPalette.white);
-      await tester.pumpWidget(_host(const AppSurface(child: Text('a'))));
-      await tester.pumpAndSettle();
-
-      await tester.pumpWidget(
-        _host(const AppSurface(elevated: true, child: Text('a'))),
-      );
-      expect(fill(), colors.surfaceContainerHighest);
     });
 
     testWidgets('long content at text scale 2.0 and 320 dp does not overflow', (
@@ -92,7 +82,7 @@ void main() {
 
     testWidgets('can be built with const', (tester) async {
       // Compiles only while the constructor and its defaults stay const.
-      const surface = AppSurface(elevated: true, child: Text('const'));
+      const surface = AppSurface(child: Text('const'));
       await tester.pumpWidget(_host(surface));
       expect(find.text('const'), findsOneWidget);
     });

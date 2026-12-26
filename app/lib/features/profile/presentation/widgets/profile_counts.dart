@@ -70,7 +70,7 @@ class _FollowedBy extends StatelessWidget {
     if (line == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: 6),
       child: Row(
         children: [
           AppFacepile(
@@ -90,6 +90,7 @@ class _FollowedBy extends StatelessWidget {
             child: Text(
               line,
               style: theme.textTheme.bodyMedium?.copyWith(
+                height: 20 / 14,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -118,23 +119,17 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Semantics(
-      button: onTap != null,
-      label: '$count $label',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.tag),
+    return AppTapArea(
+      child: Semantics(
+        button: onTap != null,
+        label: '$count $label',
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpacing.minTapTarget,
-            minWidth: AppSpacing.minTapTarget,
-          ),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            widthFactor: 1,
-            heightFactor: 1,
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.tag),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Text.rich(
               TextSpan(
                 children: [
@@ -151,6 +146,7 @@ class _Count extends StatelessWidget {
               ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontSize: AppProfileLayout.countsSize,
+                height: 20 / 15,
                 color: colors.onSurfaceVariant,
               ),
             ),

@@ -130,9 +130,9 @@ void main() {
 
     await tester.tap(find.text('Indie Builders'));
     await tester.pump();
-    expect(find.text('Join 1 & continue'), findsOneWidget);
+    expect(find.text('Join 1 and go to Home'), findsOneWidget);
 
-    await tester.tap(find.text('Join 1 & continue'));
+    await tester.tap(find.text('Join 1 and go to Home'));
     await tester.pumpAndSettle();
 
     verify(

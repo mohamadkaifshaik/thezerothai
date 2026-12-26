@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -193,28 +195,29 @@ class _EditorShellState extends State<EditorShell> {
     final main = _mode == EditorMode.main;
     final usable =
         !_finishing && !_picking && _session.ready && (main || finish != null);
-    EditorTool tool(IconData icon, String label, EditorMode mode) => EditorTool(
-      icon: icon,
-      label: label,
-      selected: _mode == mode,
-      onPressed: usable && _mode != mode
-          ? () {
-              finish?.call();
-              _open(mode);
-            }
-          : null,
-    );
+    EditorTool tool(DzIconData icon, String label, EditorMode mode) =>
+        EditorTool(
+          icon: icon,
+          label: label,
+          selected: _mode == mode,
+          onPressed: usable && _mode != mode
+              ? () {
+                  finish?.call();
+                  _open(mode);
+                }
+              : null,
+        );
     return [
-      tool(Icons.crop, 'Crop', EditorMode.crop),
-      tool(Icons.text_fields, 'Text', EditorMode.text),
-      tool(Icons.draw_outlined, 'Draw', EditorMode.draw),
-      tool(Icons.blur_on, 'Blur', EditorMode.blur),
-      tool(Icons.visibility_off_outlined, 'Redact', EditorMode.redact),
-      tool(Icons.auto_awesome, 'Enhance', EditorMode.enhance),
-      tool(Icons.tune, 'Filters', EditorMode.filters),
-      tool(Icons.closed_caption_outlined, 'Alt text', EditorMode.altText),
+      tool(DzIcons.crop, 'Crop', EditorMode.crop),
+      tool(DzIcons.text, 'Text', EditorMode.text),
+      tool(DzIcons.draw, 'Draw', EditorMode.draw),
+      tool(DzIcons.drops, 'Blur', EditorMode.blur),
+      tool(DzIcons.eyeOff, 'Redact', EditorMode.redact),
+      tool(DzIcons.sparkle, 'Enhance', EditorMode.enhance),
+      tool(DzIcons.sliders, 'Filters', EditorMode.filters),
+      tool(DzIcons.alt, 'Alt text', EditorMode.altText),
       EditorTool(
-        icon: Icons.add_photo_alternate_outlined,
+        icon: DzIcons.addPhoto,
         label: 'Add photo',
         onPressed: usable
             ? () {
@@ -223,10 +226,10 @@ class _EditorShellState extends State<EditorShell> {
               }
             : null,
       ),
-      tool(Icons.grid_view, 'Collage', EditorMode.collage),
+      tool(DzIcons.collage, 'Collage', EditorMode.collage),
       if (save && widget.onSaveToGallery != null)
         EditorTool(
-          icon: Icons.download_outlined,
+          icon: DzIcons.download,
           label: 'Save',
           onPressed: usable ? _saveToGallery : null,
         ),
@@ -434,7 +437,7 @@ class _EditorShellState extends State<EditorShell> {
       bar: (wide) => EditorTopBar(
         leading: [
           EditorRoundButton(
-            icon: Icons.close,
+            icon: DzIcons.close,
             label: 'Cancel',
             onPressed: _finishing ? null : _close,
           ),

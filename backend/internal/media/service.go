@@ -449,7 +449,7 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 		return nil, err
 	}
 	if in.Purpose != PurposePost && !IsAvatarPurpose(in.Purpose) {
-		return nil, apierr.Validation("purpose", "purpose must be POST, AVATAR or COMMUNITY_AVATAR")
+		return nil, apierr.Validation("purpose", "purpose must be POST, AVATAR, COMMUNITY_AVATAR or GROUP_AVATAR")
 	}
 	logger.SetRequestField(ctx, fieldPurpose, string(in.Purpose))
 	n := len(in.Items)

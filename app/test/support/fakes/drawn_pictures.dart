@@ -24,8 +24,8 @@ void useDrawnPictures() {
 Uint8List get drawnPicture => _DrawnPictures._bytes;
 
 /// Decoding a picture takes real time, which a widget test does not have.
-Future<void> loadDrawnPictures(WidgetTester tester) async {
-  for (var i = 0; i < 4; i++) {
+Future<void> loadDrawnPictures(WidgetTester tester, {int rounds = 4}) async {
+  for (var i = 0; i < rounds; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 60)),
     );

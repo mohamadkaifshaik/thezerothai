@@ -8,7 +8,18 @@ part of 'articles_screen.dart';
 extension _ArticlesUpdate on _ArticlesScreenState {
   bool get _updating => widget.update && (_record?.published ?? false);
 
-  List<Widget> _updateActions() => [
+  /// The published version, over the editor: Back returns to the changes.
+  void _viewLive() =>
+      unawaited(context.push(AppRouter.articlePath(_record!.draft.id)));
+
+  List<Widget> _updateActions({required bool phone}) => [
+    if (!phone)
+      AppPillButton(
+        label: 'View live',
+        variant: AppButtonVariant.text,
+        compact: true,
+        onPressed: _viewLive,
+      ),
     AppPillButton(
       key: const ValueKey('article-update'),
       label: 'Update',
@@ -18,8 +29,27 @@ extension _ArticlesUpdate on _ArticlesScreenState {
       // Enabled once something changed; Update then says what is missing.
       onPressed: _publishing || !_dirty ? null : () => unawaited(_update()),
     ),
-    const SizedBox(width: AppSpacing.sm),
   ];
+
+  /// Says that the article is live, and what Update does.
+  Widget _liveNote({required bool phone}) {
+    final day = _record!.publishedAt;
+    return AppNote(
+      [
+        if (!phone && day != null)
+          'Published ${formatDayNear(day, DateTime.now())}.',
+        'Readers still see the old version until you update.',
+      ].join(' '),
+      action: phone
+          ? AppPillButton(
+              label: 'View live',
+              variant: AppButtonVariant.text,
+              compact: true,
+              onPressed: _viewLive,
+            )
+          : null,
+    );
+  }
 
   Future<void> _update() async {
     if (_publishing || !_updating) return;

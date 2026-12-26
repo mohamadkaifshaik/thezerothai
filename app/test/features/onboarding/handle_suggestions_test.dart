@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:drift/native.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
@@ -399,12 +400,12 @@ void main() {
         await tester.pumpAndSettle();
         expectNoOverflow(tester);
         if (!flagOn) {
-          expect(find.byType(ActionChip), findsNothing);
+          expect(find.byType(AppFilterPill), findsNothing);
           verifyNever(() => repo.suggestHandles(any()));
           return;
         }
-        expect(find.byType(ActionChip), findsNWidgets(2));
-        final chip = find.widgetWithText(ActionChip, '@neo_1');
+        expect(find.byType(AppFilterPill), findsNWidgets(2));
+        final chip = find.widgetWithText(AppFilterPill, '@neo_1');
         await tester.ensureVisible(chip);
         await tester.tap(chip);
         await tester.pump(_settle);

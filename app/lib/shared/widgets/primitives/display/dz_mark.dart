@@ -109,3 +109,20 @@ class DzMarkPainter extends CustomPainter {
   bool shouldRepaint(DzMarkPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.slashColor != slashColor;
 }
+
+/// The logo: [DzMark] on its navy tile, as the app icon. It looks the same in
+/// light and dark.
+class DzLogo extends StatelessWidget {
+  const DzLogo({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * 120 / 512),
+    child: ColoredBox(
+      color: AppPalette.navy,
+      child: DzMark(size: size),
+    ),
+  );
+}

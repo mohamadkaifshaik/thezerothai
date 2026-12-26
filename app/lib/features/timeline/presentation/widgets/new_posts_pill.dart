@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../bloc/timeline_state.dart';
 
@@ -22,6 +23,12 @@ class NewPostsPill extends StatelessWidget {
   final VoidCallback onTap;
   final List<NewPostAuthor> authors;
 
+  static const double height = 40;
+
+  /// The row it takes at the top of a feed: 10 above it and 4 under it.
+  static const double top = 10;
+  static const double rowHeight = top + height + 4;
+
   static const double _avatarRadius = 12;
   static const double _avatarStep = 18;
   static const double _ring = 2;
@@ -40,11 +47,7 @@ class NewPostsPill extends StatelessWidget {
       value: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: DecoratedBox(
-        decoration: const ShapeDecoration(
-          shape: shape,
-          shadows: AppShadows.softRaised,
-        ),
+      child: AppTapArea(
         child: Material(
           color: colors.tealTint,
           shape: shape,
@@ -52,9 +55,7 @@ class NewPostsPill extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
+              constraints: const BoxConstraints(minHeight: height),
               child: Padding(
                 padding: EdgeInsetsDirectional.only(
                   start: shown.isEmpty ? AppSpacing.md : 10,
@@ -69,6 +70,7 @@ class NewPostsPill extends StatelessWidget {
                       'Show $label',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: colors.accentText,
+                        fontSize: AppFontSize.label,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

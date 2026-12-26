@@ -38,7 +38,10 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.verified,
     required this.controlBorder,
     required this.tealTint,
-    required this.sunkenFill,
+    required this.dangerTint,
+    required this.warningTint,
+    required this.infoTint,
+    required this.infoText,
   });
 
   /// Like heart and liked state: Rose Red in both themes.
@@ -122,12 +125,19 @@ class AppColors extends ThemeExtension<AppColors> {
   /// The outline of a small control (a sort pill, a stepper).
   final Color controlBorder;
 
-  /// A quiet teal-tinted fill (a highlighted match, a selected step,
-  /// a scheduled time): mint on Pearl, a raised Navy on dark.
+  /// A quiet teal fill (a highlighted match, a selected step, the tile of an
+  /// icon); its ink is [accentText].
   final Color tealTint;
 
-  /// A recessed area under content (the replies band, a field well).
-  final Color sunkenFill;
+  /// Under something lost or refused; its ink is the theme's error colour.
+  final Color dangerTint;
+
+  /// Under something that needs a look; its ink is [warning].
+  final Color warningTint;
+
+  /// Under something new; its ink is [infoText].
+  final Color infoTint;
+  final Color infoText;
 
   /// Photo viewers retain a dark canvas in both light and dark themes.
   static const photoBackground = Color(0xFF000000);
@@ -159,13 +169,16 @@ class AppColors extends ThemeExtension<AppColors> {
     hairline: AppPalette.hairlineDark,
     text2: AppPalette.text2OnDark,
     selectedIndicator: AppPalette.tealElectric,
-    navBarSurface: AppPalette.navy,
+    navBarSurface: AppPalette.navy2,
     navBarSelected: AppPalette.tealElectric,
-    navBarUnselected: AppPalette.mutedOnDark,
+    navBarUnselected: AppPalette.navBarMuted,
     rule: AppPalette.hairlineDark,
-    controlBorder: AppPalette.uiBorderOnDark,
-    tealTint: AppPalette.darkContainerHigh,
-    sunkenFill: AppPalette.darkContainer,
+    controlBorder: AppPalette.controlBorderDark,
+    tealTint: AppPalette.tealSurfaceDark,
+    dangerTint: AppPalette.dangerSurfaceDark,
+    warningTint: AppPalette.warningSurfaceDark,
+    infoTint: AppPalette.infoSurfaceDark,
+    infoText: AppPalette.infoOnDark,
   );
 
   static const AppColors light = AppColors(
@@ -195,11 +208,14 @@ class AppColors extends ThemeExtension<AppColors> {
     selectedIndicator: AppPalette.tealText,
     navBarSurface: AppPalette.navy,
     navBarSelected: AppPalette.tealElectric,
-    navBarUnselected: AppPalette.mutedOnDark,
-    rule: AppPalette.lightContainerHighest,
-    controlBorder: AppPostDetail.controlBorderLight,
-    tealTint: AppThread.highlight,
-    sunkenFill: AppPalette.lightContainerHigh,
+    navBarUnselected: AppPalette.navBarMuted,
+    rule: AppPalette.notificationDividerLight,
+    controlBorder: AppPalette.controlBorderLight,
+    tealTint: AppPalette.tealSurfaceLight,
+    dangerTint: AppPalette.dangerSurfaceLight,
+    warningTint: AppPalette.warningSurfaceLight,
+    infoTint: AppPalette.infoSurfaceLight,
+    infoText: AppPalette.peopleBlue,
   );
 
   @override
@@ -234,7 +250,10 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? verified,
     Color? controlBorder,
     Color? tealTint,
-    Color? sunkenFill,
+    Color? dangerTint,
+    Color? warningTint,
+    Color? infoTint,
+    Color? infoText,
   }) {
     return AppColors(
       like: like ?? this.like,
@@ -267,7 +286,10 @@ class AppColors extends ThemeExtension<AppColors> {
       verified: verified ?? this.verified,
       controlBorder: controlBorder ?? this.controlBorder,
       tealTint: tealTint ?? this.tealTint,
-      sunkenFill: sunkenFill ?? this.sunkenFill,
+      dangerTint: dangerTint ?? this.dangerTint,
+      warningTint: warningTint ?? this.warningTint,
+      infoTint: infoTint ?? this.infoTint,
+      infoText: infoText ?? this.infoText,
     );
   }
 
@@ -306,7 +328,10 @@ class AppColors extends ThemeExtension<AppColors> {
       verified: mix(verified, other.verified),
       controlBorder: mix(controlBorder, other.controlBorder),
       tealTint: mix(tealTint, other.tealTint),
-      sunkenFill: mix(sunkenFill, other.sunkenFill),
+      dangerTint: mix(dangerTint, other.dangerTint),
+      warningTint: mix(warningTint, other.warningTint),
+      infoTint: mix(infoTint, other.infoTint),
+      infoText: mix(infoText, other.infoText),
     );
   }
 }

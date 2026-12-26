@@ -6,7 +6,7 @@
 const kFeatureCreatorInsights = 'creator_insights';
 
 /// The windows the selector offers (IST days, today included).
-const kInsightsWindows = [7, 28];
+const kInsightsWindows = [7, 14, 28];
 
 /// The default window.
-const kInsightsDefaultWindow = 28;
+const kInsightsDefaultWindow = 14;

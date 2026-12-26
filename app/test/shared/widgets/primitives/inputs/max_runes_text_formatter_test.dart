@@ -11,8 +11,10 @@ void main() {
   );
 
   test('keeps an edit within the limit', () {
-    expect(formatter.formatEditUpdate(value('abcd'), value('abcde')).text,
-        'abcde');
+    expect(
+      formatter.formatEditUpdate(value('abcd'), value('abcde')).text,
+      'abcde',
+    );
   });
 
   test('keeps what fits of a paste that runs over', () {
@@ -22,8 +24,10 @@ void main() {
   });
 
   test('a keystroke on a full field does nothing', () {
-    expect(formatter.formatEditUpdate(value('abcde'), value('abcdef')).text,
-        'abcde');
+    expect(
+      formatter.formatEditUpdate(value('abcde'), value('abcdef')).text,
+      'abcde',
+    );
   });
 
   test('counts code points, as the server does, not visible characters', () {
@@ -36,7 +40,9 @@ void main() {
   });
 
   test('lets text that is already over the limit get shorter', () {
-    expect(formatter.formatEditUpdate(value('abcdefg'), value('abcdef')).text,
-        'abcdef');
+    expect(
+      formatter.formatEditUpdate(value('abcdefg'), value('abcdef')).text,
+      'abcdef',
+    );
   });
 }

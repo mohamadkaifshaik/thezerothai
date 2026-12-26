@@ -11,8 +11,15 @@ abstract final class AppAuthPalette {
 /// Raw redesign colour tokens (ADR-0033). The [ColorScheme]s and [AppColors]
 /// read them; widgets read the theme, not these.
 abstract final class AppPalette {
+  // Quiet fills under a coloured icon or a few words, on Pearl and on Navy.
+  static const tealSurfaceLight = Color(0xFFDCF4EF);
+  static const tealSurfaceDark = Color(0xFF123A3C);
   static const dangerSurfaceLight = Color(0xFFFEE4E2);
-  static const warningSurfaceLight = Color(0xFFFFF4E5);
+  static const dangerSurfaceDark = Color(0xFF3D1B22);
+  static const warningSurfaceLight = Color(0xFFFFF1DC);
+  static const warningSurfaceDark = Color(0xFF33280F);
+  static const infoSurfaceLight = Color(0xFFE2EFFB);
+  static const infoSurfaceDark = Color(0xFF172C48);
   static const avatarGreen = Color(0xFF2B8A3E);
   static const avatarViolet = Color(0xFF6D3EB3);
   static const avatarMagenta = Color(0xFFAA356B);
@@ -62,6 +69,10 @@ abstract final class AppPalette {
   // Accessibility set.
   static const Color tealText = Color(0xFF087066);
   static const Color uiBorderOnLight = Color(0xFF7A8392);
+
+  /// The light outline of a pill that also has a fill.
+  static const Color controlBorderLight = Color(0xFFCBD5E1);
+  static const Color controlBorderDark = Color(0xFF33435F);
   static const Color uiBorderOnDark = Color(0xFF7B879B);
   static const Color mutedOnLight = Color(0xFF5B6475);
   static const Color mutedOnDark = Color(0xFF9AA3B2);
@@ -85,8 +96,8 @@ abstract final class AppPalette {
   static const Color disputedSurfaceLight = Color(0xFFF3EEFF);
 
   /// Decorative only; never for input, chip or button borders.
-  static const Color hairlineLight = Color(0x140D1528);
-  static const Color hairlineDark = Color(0x1AFAFAFA);
+  static const Color hairlineLight = Color(0x170D1528);
+  static const Color hairlineDark = Color(0x1CFAFAFA);
   static const Color scrim = Color(0x7A08101F);
 
   /// The dark theme's modal scrim: black at 64 %. The light scrim (navy-deep
@@ -101,7 +112,6 @@ abstract final class AppPalette {
   /// brand [navy], which stays the ink, the hero and the launch splash.
   static const Color darkSurface = Color(0xFF0A1020);
   static const Color darkContainerLow = Color(0xFF121C33);
-  static const Color darkContainer = Color(0xFF16223B);
   static const Color darkContainerHigh = navy2;
   static const Color darkContainerHighest = Color(0xFF22324F);
 
@@ -123,8 +133,8 @@ abstract final class AppPalette {
 
   /// People and who may see something, as a mark on Pearl.
   static const Color peopleBlue = Color(0xFF1D4ED8);
+  static const Color infoOnDark = Color(0xFF93C5FD);
   static const Color areaMapLand = Color(0xFFE8F0E3);
-  static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
   static const Color areaMapPark = Color(0xFFDCE6D6);
   static const Color areaMapLake = Color(0xFFA9CFD6);
@@ -132,9 +142,7 @@ abstract final class AppPalette {
   static const Color areaMapParkDark = Color(0xFF1B2C45);
   static const Color areaMapLakeDark = Color(0xFF1D4A5C);
   static const Color areaMapRoadDark = Color(0xFF2C3E5E);
-  static const Color lightContainerHighest = Color(0xFFE6EAEE);
-  static const Color segmentedTrackLight = lightContainerHigh;
-  static const Color communityIconTileLight = Color(0xFFCCFBF1);
+  static const Color lightContainerHighest = Color(0xFFE2E7EC);
   static const Color communityAvatarBlue = Color(0xFF0369A1);
   static const Color communityAvatarPurple = Color(0xFF7C3AED);
   static const Color mediaControlScrim = Color(0xBF0B0F14);
@@ -143,8 +151,7 @@ abstract final class AppPalette {
   static const Color mediaDotInactiveLight = Color(0xFFCBD5E1);
   static const Color mediaPosterFallback = Color(0xFF3F3F46);
 
-  /// text2 on dark: pearl at 80 % over navy (dz.css `.dark .field label`).
-  static const Color text2OnDark = Color(0xFFC7C7C7);
+  static const Color text2OnDark = Color(0xFFD5DAE3);
 
   /// Fallback avatar backgrounds (initials). The first three take
   /// [avatarInkOnTint] (navy), the last, [avatarTintNavy], takes
@@ -162,16 +169,8 @@ abstract final class AppPalette {
   static const Color avatarInkOnTint = navy;
   static const Color avatarInkOnNavy = pearl;
 
-  /// Text field fill on dark: dz.css `rgba(250,250,250,.06)` (pearl at 6 %).
-  static const Color fieldFillDark = Color(0x0FFAFAFA);
-
-  // The avatar drawer (Quick Access Navigation Drawer): alternating tinted
-  // tiles, the divider and the aqua corner glow. Decorative; labels and icons
-  // keep the theme's text and primary colours (AA on every tint).
-  static const Color drawerTileBlue = Color(0xFFE2EFFB);
-  static const Color drawerTileTeal = Color(0xFFDCF4EF);
-  static const Color drawerTileBlueDark = Color(0xFF172C48);
-  static const Color drawerTileTealDark = Color(0xFF123A3C);
+  // The avatar drawer (Quick Access Navigation Drawer): the divider and the
+  // aqua corner glow. Decorative.
   static const Color drawerDividerLight = Color(0xFFCADFEF);
   static const Color drawerDividerDark = Color(0xFF2A3D5A);
   static const Color drawerGlowAqua = Color(0xFFD3F0F8);
@@ -181,14 +180,12 @@ abstract final class AppPalette {
 
   // Reference colors for the redesigned phone screens.
   static const Color attachmentCountScrim = Color(0xCC0B0F14);
-  static const Color phoneSecondaryInk = Color(0xFF334155);
-  static const Color settingsSignOutBorder = Color(0xFFFECDD3);
-  static const Color settingsSectionInk = Color(0xFF475569);
-  static const Color settingsCardShadow = Color(0x0D0F172A);
-  static const Color phoneNavSelection = Color(0xFF123B44);
 
   /// The unread dot on the navy phone bar.
-  static const Color phoneNavDot = Color(0xFFF43F5E);
+  static const Color newsDot = Color(0xFFF43F5E);
+
+  /// The names on the phone's navy bar.
+  static const Color navBarMuted = Color(0xFFC3CAD6);
 }
 
 /// Redesign gradients. Declared only here. Buttons have none: the primary
@@ -267,7 +264,6 @@ abstract final class AppDrawerGlow {
 /// Redesign shadows (outer parts only; Flutter has no inset shadow).
 abstract final class AppShadows {
   static const navy12 = Color(0x1F0D1528);
-  static const navy5 = Color(0x0D0D1528);
 
   static const List<BoxShadow> card = [
     BoxShadow(color: Color(0x2E0D1528), offset: Offset(0, 11), blurRadius: 25),
@@ -275,27 +271,20 @@ abstract final class AppShadows {
   static const List<BoxShadow> brand = [
     BoxShadow(color: Color(0x380D1528), offset: Offset(0, 11), blurRadius: 25),
   ];
-  static const List<BoxShadow> primaryGlow = [
-    BoxShadow(color: primaryGlowColor, offset: Offset(0, 10), blurRadius: 26),
-  ];
 
-  /// The teal of [primaryGlow] (the profile hero's avatar and pill glows).
-  static const Color primaryGlowColor = Color(0x5919D3BE);
+  /// Under a dialog, over the backdrop.
+  static const List<BoxShadow> dialog = [
+    BoxShadow(color: Color(0x5208101F), offset: Offset(0, 24), blurRadius: 64),
+  ];
 
   /// The floating bar's shadow (Dz artboards: 0 10px 24px rgba(15,23,42,.28)).
   static const List<BoxShadow> navBar = [
     BoxShadow(color: Color(0x470F172A), offset: Offset(0, 10), blurRadius: 24),
   ];
 
-  /// The round header action and similar soft raised circles (Dz artboards:
-  /// 0 1px 4px rgba(15,23,42,.08)).
-  static const List<BoxShadow> softRaised = [
-    BoxShadow(color: Color(0x140F172A), offset: Offset(0, 1), blurRadius: 4),
-  ];
-
   /// The teal FAB's glow (Dz artboards: 0 8px 20px rgba(20,184,166,.35)).
   static const List<BoxShadow> fab = [
-    BoxShadow(color: Color(0x5914B8A6), offset: Offset(0, 8), blurRadius: 20),
+    BoxShadow(color: Color(0x380D1528), offset: Offset(0, 6), blurRadius: 16),
   ];
 }
 
@@ -307,18 +296,18 @@ enum AppNotificationMark {
     (Color(0xFF43182A), AppPalette.rose),
   ),
   plan(
-    (AppPalette.drawerTileTeal, AppPalette.tealText),
-    (AppPalette.drawerTileTealDark, AppPalette.tealElectric),
+    (AppPalette.tealSurfaceLight, AppPalette.tealText),
+    (AppPalette.tealSurfaceDark, AppPalette.tealElectric),
   ),
 
   /// Something you count on is not what it was.
   change(
-    (Color(0xFFFFF1DC), AppPalette.amberOnLight),
-    (Color(0xFF33280F), AppPalette.amberOnDark),
+    (AppPalette.warningSurfaceLight, AppPalette.amberOnLight),
+    (AppPalette.warningSurfaceDark, AppPalette.amberOnDark),
   ),
   people(
-    (AppPalette.drawerTileBlue, AppPalette.peopleBlue),
-    (Color(0xFF172C48), Color(0xFF93C5FD)),
+    (AppPalette.infoSurfaceLight, AppPalette.peopleBlue),
+    (AppPalette.infoSurfaceDark, AppPalette.infoOnDark),
   ),
   words(
     (Color(0xFFE2E7EC), AppPalette.navy),

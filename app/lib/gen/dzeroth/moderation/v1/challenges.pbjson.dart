@@ -83,6 +83,7 @@ const ModLogKind$json = {
     {'1': 'MOD_LOG_KIND_LOCKDOWN', '2': 4},
     {'1': 'MOD_LOG_KIND_TAKEDOWN', '2': 5},
     {'1': 'MOD_LOG_KIND_RESTORED', '2': 6},
+    {'1': 'MOD_LOG_KIND_AUTHOR_REPLIED', '2': 7},
   ],
 };
 
@@ -92,7 +93,24 @@ final $typed_data.Uint8List modLogKindDescriptor = $convert.base64Decode(
     'lORF9MQUJFTF9TRVQQARIhCh1NT0RfTE9HX0tJTkRfQ0hBTExFTkdFX09QRU5FRBACEiMKH01P'
     'RF9MT0dfS0lORF9DSEFMTEVOR0VfUkVTT0xWRUQQAxIZChVNT0RfTE9HX0tJTkRfTE9DS0RPV0'
     '4QBBIZChVNT0RfTE9HX0tJTkRfVEFLRURPV04QBRIZChVNT0RfTE9HX0tJTkRfUkVTVE9SRUQQ'
-    'Bg==');
+    'BhIfChtNT0RfTE9HX0tJTkRfQVVUSE9SX1JFUExJRUQQBw==');
+
+@$core.Deprecated('Use modLogDeciderDescriptor instead')
+const ModLogDecider$json = {
+  '1': 'ModLogDecider',
+  '2': [
+    {'1': 'MOD_LOG_DECIDER_UNSPECIFIED', '2': 0},
+    {'1': 'MOD_LOG_DECIDER_AUTHOR', '2': 1},
+    {'1': 'MOD_LOG_DECIDER_READERS', '2': 2},
+    {'1': 'MOD_LOG_DECIDER_MODERATOR', '2': 3},
+  ],
+};
+
+/// Descriptor for `ModLogDecider`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List modLogDeciderDescriptor = $convert.base64Decode(
+    'Cg1Nb2RMb2dEZWNpZGVyEh8KG01PRF9MT0dfREVDSURFUl9VTlNQRUNJRklFRBAAEhoKFk1PRF'
+    '9MT0dfREVDSURFUl9BVVRIT1IQARIbChdNT0RfTE9HX0RFQ0lERVJfUkVBREVSUxACEh0KGU1P'
+    'RF9MT0dfREVDSURFUl9NT0RFUkFUT1IQAw==');
 
 @$core.Deprecated('Use challengeDescriptor instead')
 const Challenge$json = {
@@ -191,6 +209,26 @@ const ModLogEntry$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createdAt'
     },
+    {
+      '1': 'label',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ContentLabel',
+      '10': 'label'
+    },
+    {'1': 'label_changed', '3': 6, '4': 1, '5': 8, '10': 'labelChanged'},
+    {
+      '1': 'decided_by',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.ModLogDecider',
+      '10': 'decidedBy'
+    },
+    {'1': 'uphold_votes', '3': 8, '4': 1, '5': 5, '10': 'upholdVotes'},
+    {'1': 'reject_votes', '3': 9, '4': 1, '5': 5, '10': 'rejectVotes'},
+    {'1': 'text', '3': 10, '4': 1, '5': 9, '10': 'text'},
   ],
 };
 
@@ -199,7 +237,11 @@ final $typed_data.Uint8List modLogEntryDescriptor = $convert.base64Decode(
     'CgtNb2RMb2dFbnRyeRIZCghlbnRyeV9pZBgBIAEoCVIHZW50cnlJZBI1CgRraW5kGAIgASgOMi'
     'EuZHplcm90aC5tb2RlcmF0aW9uLnYxLk1vZExvZ0tpbmRSBGtpbmQSGAoHc3VtbWFyeRgDIAEo'
     'CVIHc3VtbWFyeRI5CgpjcmVhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdG'
-    'FtcFIJY3JlYXRlZEF0');
+    'FtcFIJY3JlYXRlZEF0EjQKBWxhYmVsGAUgASgOMh4uZHplcm90aC5wb3N0cy52MS5Db250ZW50'
+    'TGFiZWxSBWxhYmVsEiMKDWxhYmVsX2NoYW5nZWQYBiABKAhSDGxhYmVsQ2hhbmdlZBJDCgpkZW'
+    'NpZGVkX2J5GAcgASgOMiQuZHplcm90aC5tb2RlcmF0aW9uLnYxLk1vZExvZ0RlY2lkZXJSCWRl'
+    'Y2lkZWRCeRIhCgx1cGhvbGRfdm90ZXMYCCABKAVSC3VwaG9sZFZvdGVzEiEKDHJlamVjdF92b3'
+    'RlcxgJIAEoBVILcmVqZWN0Vm90ZXMSEgoEdGV4dBgKIAEoCVIEdGV4dA==');
 
 @$core.Deprecated('Use createChallengeRequestDescriptor instead')
 const CreateChallengeRequest$json = {

@@ -29,7 +29,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as pb;
 
-import '../../../../support/helpers/profile_hero_finders.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 import '../../../../support/helpers/verified_ticks.dart';
 import '../../../../support/fakes/mock_graph.dart';
@@ -615,48 +614,10 @@ void main() {
     }
   });
 
-  group('Joined row', () {
-    testWidgets('own profile: "Joined Mar 2026" under the bio', (tester) async {
-      arrange();
-      await open(tester);
-
-      final joined = find.text('Joined Mar 2026');
-      expect(joined, findsOneWidget);
-      expect(
-        tester.getRect(joined).top,
-        greaterThan(tester.getRect(find.text('Builds things.')).bottom),
-      );
-      expect(
-        tester.getRect(joined).bottom,
-        lessThanOrEqualTo(tester.getRect(heroStat('followers')).top),
-      );
-    });
-
-    testWidgets("another user's profile shows it too", (tester) async {
-      arrange(own: false);
-      await open(tester);
-
-      expect(find.text('Joined Mar 2026'), findsOneWidget);
-    });
-
-    testWidgets('no created time: no row (never "January 1970")', (
-      tester,
-    ) async {
-      arrange(withCreated: false);
-      await open(tester);
-
-      expect(find.textContaining('Joined'), findsNothing);
-      expect(find.textContaining('1970'), findsNothing);
-    });
-
-    testWidgets('is spoken as one phrase, the icon is silent', (tester) async {
-      final handle = tester.ensureSemantics();
-      arrange();
-      await open(tester);
-
-      expect(spoken(tester, 'Joined Mar 2026'), 1);
-      handle.dispose();
-    });
+  testWidgets('when someone joined is not told', (tester) async {
+    arrange();
+    await open(tester);
+    expect(find.textContaining('Joined'), findsNothing);
   });
 
   for (final own in [true, false]) {
@@ -678,11 +639,6 @@ void main() {
             );
 
             expect(tester.takeException(), isNull);
-            // Phones show the short month, wider layouts the long one.
-            expect(
-              find.text(width < 600 ? 'Joined Mar 2026' : 'Joined Mar 2026'),
-              findsOneWidget,
-            );
             expect(find.text('Articles'), findsOneWidget);
             final bar = tester.getRect(find.byType(AppTabBar));
             expect(bar.width, lessThanOrEqualTo(600.5));
@@ -708,27 +664,9 @@ void main() {
     }
   }
 
-  testWidgets('320dp at text scale 2.0: the meta row wraps without overflow', (
-    tester,
-  ) async {
+  testWidgets('320dp at text scale 2.0: the header fits', (tester) async {
     arrange();
     await open(tester, size: const Size(320, 900), textScale: 2);
-
     expect(tester.takeException(), isNull);
-    expect(find.text('Joined Mar 2026'), findsOneWidget);
-    expect(
-      tester.getRect(find.text('Joined Mar 2026')).right,
-      lessThanOrEqualTo(320),
-    );
-  });
-
-  testWidgets('dark mode: tab bar and Joined text keep AA contrast tokens', (
-    tester,
-  ) async {
-    arrange();
-    await open(tester, theme: appDarkTheme);
-
-    final text = tester.widget<Text>(find.text('Joined Mar 2026'));
-    expect(text.style?.color, appDarkTheme.colorScheme.onSurfaceVariant);
   });
 }

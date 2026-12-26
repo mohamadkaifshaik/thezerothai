@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
+import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
@@ -9,22 +10,29 @@ import 'package:dzeroth/features/moderation/presentation/account_status_screen.d
     show kAccountStatusTitle;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 
-/// The three looks of Settings (phone rounded cards, tablet flat boxes,
-/// desktop master | detail) over the unchanged rows. Row parity per flag
-/// mode and width lives in `settings_tablet_test.dart`.
+/// How Settings is arranged: the home on phones and narrow tablets, the cards
+/// of a category, the list beside an open page. Row parity per flag mode and
+/// width lives in `settings_tablet_test.dart`.
 
 const _categoryList = [
   'Your account',
-  'Privacy & safety',
-  'Display',
-  'Scheduled posts',
-  'About',
-  'Sign out',
+  'Privacy and safety',
+  'Display and data',
+  'About and support',
 ];
 
-const _privacyRows = ['Protect your posts', 'Blocked & Muted Accounts'];
+const _privacyRows = ['Protect your posts', 'Blocked and muted accounts'];
+
+class _MemoryDataUsage implements DataUsageStore {
+  @override
+  Future<String?> read(String key) async => null;
+
+  @override
+  Future<void> write(String key, String value) async {}
+}
 
 class _MemoryTextSize implements TextSizeStore {
   String? value;
@@ -51,92 +59,159 @@ Future<void> _type(WidgetTester tester, Finder field, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// The vertical order of [texts] on screen (their top edges).
-List<double> _tops(WidgetTester tester, List<String> texts) => [
-  for (final text in texts) tester.getTopLeft(find.text(text)).dy,
+List<String?> _cards(WidgetTester tester, Finder scope) => [
+  for (final group in tester.widgetList<SettingsGroup>(
+    find.descendant(of: scope, matching: find.byType(SettingsGroup)),
+  ))
+    group.title,
 ];
 
 void main() {
-  group('phone (< 600dp): rounded cards', () {
-    const titles = [
-      'Your account',
-      'Privacy & safety',
-      'Posting & content',
-      'Preferences',
-      'Data',
-      'About & support',
-    ];
+  group('the home (phones and narrow tablets)', () {
+    for (final width in [360.0, 744.0]) {
+      testWidgets('${width.toInt()}: who is signed in, the categories, the '
+          'quick settings, Sign out', (tester) async {
+        final rig = SettingsTabletRig();
+        await rig.pump(tester, width: width, height: 1600);
+        final page = find.byType(SettingsScreen);
 
-    testWidgets('six cards, uppercase labels in order, header '
-        'semantics read the title', (tester) async {
+        expect(find.text('Search settings'), findsOneWidget);
+        expect(_cards(tester, page), [null, 'Quick settings']);
+        expect(settingsRowTitles(tester, page), [
+          ..._categoryList,
+          'Protect your posts',
+        ]);
+        final tops = [
+          for (final text in [
+            'Search settings',
+            '@alice',
+            'Your account',
+            'Quick settings',
+            'Sign out',
+          ])
+            tester.getTopLeft(find.text(text)).dy,
+        ];
+        expect([...tops]..sort(), tops);
+      });
+    }
+
+    testWidgets('a category says what is in it', (tester) async {
+      final rig = SettingsTabletRig();
+      await rig.pump(tester, width: 390, height: 1600);
+
+      String? summary(String title) => tester
+          .widget<SettingsRow>(find.widgetWithText(SettingsRow, title))
+          .subtitle;
+      expect(summary('Your account'), 'Profile, handle, sign-in, data');
+      expect(summary('Privacy and safety'), 'Blocks, who sees your posts');
+      expect(summary('Display and data'), 'Theme');
+      expect(summary('About and support'), 'Account status, help, rules');
+    });
+
+    testWidgets('Data saver is a quick setting', (tester) async {
+      final dataUsage = DataUsageCubit(
+        _MemoryDataUsage(),
+        FakeNetworkTypeService(),
+      );
+      addTearDown(dataUsage.close);
+      final rig = SettingsTabletRig();
+      await rig.pump(tester, width: 390, height: 1600, dataUsage: dataUsage);
+
+      await _tap(tester, find.text('Data saver'));
+
+      expect(dataUsage.state.dataSaver, isTrue);
+      expect(
+        tester
+            .widget<SettingsRow>(find.widgetWithText(SettingsRow, 'Data saver'))
+            .toggled,
+        isTrue,
+      );
+    });
+  });
+
+  group('the cards of a category', () {
+    for (final width in [390.0, 700.0, 1024.0, 1440.0]) {
+      testWidgets('${width.toInt()}: Your account, with Delete account on its '
+          'own at the end', (tester) async {
+        final rig = SettingsTabletRig();
+        await rig.pump(
+          tester,
+          width: width,
+          height: 1600,
+          location: '/settings?c=account',
+        );
+
+        final page = width < 1200
+            ? find.byType(SettingsScreen)
+            : find.byType(SettingsDesktopDetail);
+        expect(_cards(tester, page), [
+          'Profile',
+          'Sign-in',
+          'Plan and data',
+          null,
+        ]);
+        expect(settingsRowTitles(tester, page), [
+          'Edit profile',
+          'Change handle',
+          'Email',
+          'Download my data',
+          'Delete account',
+        ]);
+        final last = tester
+            .widgetList<SettingsGroup>(
+              find.descendant(of: page, matching: find.byType(SettingsGroup)),
+            )
+            .last;
+        expect(last.rows, hasLength(1));
+      });
+    }
+
+    testWidgets('a card whose rows are all off is not drawn', (tester) async {
+      final rig = SettingsTabletRig();
+      await rig.pump(tester, width: 700, location: '/settings?c=privacy');
+
+      final page = find.byType(SettingsScreen);
+      expect(_cards(tester, page), ['Who sees you']);
+      expect(settingsRowTitles(tester, page), _privacyRows);
+    });
+
+    testWidgets('a card title is a header', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600);
+      await rig.pump(tester, width: 390, location: '/settings?c=privacy');
 
-      final groups = tester
-          .widgetList<SettingsGroup>(find.byType(SettingsGroup))
-          .toList();
-      expect([for (final g in groups) g.title], titles);
-      expect({for (final g in groups) g.style}, {SettingsGroupStyle.phone});
-
-      final labels = [for (final t in titles) t.toUpperCase()];
-      final tops = _tops(tester, labels);
-      expect([...tops]..sort(), tops, reason: 'labels top to bottom');
-      for (final title in titles) {
-        // Shown in capitals; the original title is not drawn.
-        expect(find.text(title), findsNothing, reason: title);
-        expect(
-          tester.getSemantics(find.text(title.toUpperCase())),
-          matchesSemantics(label: title, isHeader: true),
-        );
-      }
+      expect(
+        tester.getSemantics(find.text('Who sees you')),
+        matchesSemantics(label: 'Who sees you', isHeader: true),
+      );
       handle.dispose();
     });
 
-    testWidgets('no hairlines between rows, rows at least 72dp', (
-      tester,
-    ) async {
+    testWidgets('a row shows what is set now', (tester) async {
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600);
+      await rig.pump(tester, width: 390, location: '/settings?c=account');
 
       expect(
         find.descendant(
-          of: find.byType(SettingsGroup),
-          matching: find.byType(Divider),
+          of: find.widgetWithText(SettingsRow, 'Change handle'),
+          matching: find.text('@alice'),
         ),
-        findsNothing,
+        findsOneWidget,
       );
-      for (final row in tester.widgetList<SettingsRow>(
-        find.byType(SettingsRow),
-      )) {
-        expect(
-          tester.getSize(find.byWidget(row)).height,
-          greaterThanOrEqualTo(72),
-          reason: row.title,
-        );
-      }
-    });
-
-    testWidgets('Change handle shows the @handle as its subtitle', (
-      tester,
-    ) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600);
-
-      final row = tester.widget<SettingsRow>(
-        find.widgetWithText(SettingsRow, 'Change handle'),
-      );
-      expect(row.subtitle, '@alice');
     });
 
     testWidgets('the pills of the choice rows are laid out in a Wrap', (
       tester,
     ) async {
-      // Appearance and Text size are the App card's choice rows.
       final textSize = TextSizeCubit(_MemoryTextSize());
       addTearDown(textSize.close);
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600, textSize: textSize);
+      await rig.pump(
+        tester,
+        width: 390,
+        location: '/settings?c=display',
+        textSize: textSize,
+      );
 
       expect(tester.takeException(), isNull);
       expect(
@@ -149,67 +224,7 @@ void main() {
     });
   });
 
-  group('tablet and desktop pages: flat groups', () {
-    for (final width in [700.0, 1024.0, 1440.0]) {
-      testWidgets('${width.toInt()}: Your account is flat PROFILE then DATA', (
-        tester,
-      ) async {
-        final rig = SettingsTabletRig();
-        await rig.pump(
-          tester,
-          width: width,
-          height: 1600,
-          location: '/settings?c=account',
-        );
-
-        final page = width < 1200
-            ? find.byType(SettingsScreen)
-            : find.byType(SettingsDesktopDetail);
-        final groups = tester.widgetList<SettingsGroup>(
-          find.descendant(of: page, matching: find.byType(SettingsGroup)),
-        );
-        expect([for (final g in groups) g.title], ['Profile', 'Data']);
-        expect({for (final g in groups) g.style}, {SettingsGroupStyle.phone});
-        expect(
-          tester.getTopLeft(find.text('PROFILE')).dy,
-          lessThan(tester.getTopLeft(find.text('DATA')).dy),
-        );
-        expect(settingsRowTitles(tester, page), [
-          'Edit profile',
-          'Change handle',
-          'Email',
-          'Download my data',
-          'Delete account',
-        ]);
-      });
-    }
-
-    testWidgets('another category is one flat group named after it', (
-      tester,
-    ) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 700, location: '/settings?c=privacy');
-
-      final groups = tester
-          .widgetList<SettingsGroup>(
-            find.descendant(
-              of: find.byType(SettingsScreen),
-              matching: find.byType(SettingsGroup),
-            ),
-          )
-          .toList();
-      expect(groups, hasLength(1));
-      expect(groups.single.title, 'Privacy & safety');
-      expect(groups.single.style, SettingsGroupStyle.phone);
-      expect(find.text('PRIVACY & SAFETY'), findsOneWidget);
-      expect(
-        settingsRowTitles(tester, find.byType(SettingsScreen)),
-        _privacyRows,
-      );
-    });
-  });
-
-  group('desktop (ui_shell, 1440dp): master | detail', () {
+  group('desktop (1440dp): master | detail', () {
     testWidgets('bare /settings: search, the categories, Your account '
         'selected, its page beside', (tester) async {
       final handle = tester.ensureSemantics();
@@ -229,11 +244,11 @@ void main() {
       );
       final detail = find.byType(SettingsDesktopDetail);
       expect(
-        find.descendant(of: detail, matching: find.text('PROFILE')),
+        find.descendant(of: detail, matching: find.text('Profile')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: detail, matching: find.text('DATA')),
+        find.descendant(of: detail, matching: find.text('Plan and data')),
         findsOneWidget,
       );
       expect(find.text('Select a setting'), findsNothing);
@@ -246,10 +261,10 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 1440, height: 1600);
 
-      await _tap(tester, inCategoriesPane(find.text('Privacy & safety')));
+      await _tap(tester, inCategoriesPane(find.text('Privacy and safety')));
 
       expect(rig.uri.toString(), '/settings?c=privacy');
-      expect(selectedInCategoriesPane(tester), 'Privacy & safety');
+      expect(selectedInCategoriesPane(tester), 'Privacy and safety');
       expect(
         settingsRowTitles(tester, find.byType(SettingsDesktopDetail)),
         _privacyRows,
@@ -260,13 +275,13 @@ void main() {
         'selection stay', (tester) async {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 1440, height: 1600);
-      await _tap(tester, inCategoriesPane(find.text('Privacy & safety')));
+      await _tap(tester, inCategoriesPane(find.text('Privacy and safety')));
 
       await _tap(
         tester,
         find.descendant(
           of: find.byType(SettingsDesktopDetail),
-          matching: find.text('Blocked & Muted Accounts'),
+          matching: find.text('Blocked and muted accounts'),
         ),
       );
 
@@ -274,7 +289,7 @@ void main() {
       expect(find.byType(SettingsDesktopDetail), findsNothing);
       expect(find.byType(BlockedAccountsScreen), findsOneWidget);
       expect(findCategoriesPane(), findsOneWidget);
-      expect(selectedInCategoriesPane(tester), 'Privacy & safety');
+      expect(selectedInCategoriesPane(tester), 'Privacy and safety');
       expect(settingsRowTitles(tester, findCategoriesPane()), _categoryList);
     });
 
@@ -289,11 +304,11 @@ void main() {
         location: '/settings?c=about',
       );
 
-      expect(selectedInCategoriesPane(tester), 'About');
+      expect(selectedInCategoriesPane(tester), 'About and support');
       expect(settingsRowTitles(tester, find.byType(SettingsDesktopDetail)), [
-        'Help & feedback',
-        'Community rules',
         kAccountStatusTitle,
+        'Help and feedback',
+        'Community rules',
         'Privacy Policy',
       ]);
     });
@@ -335,14 +350,14 @@ void main() {
           ? find.byType(SettingsScreen)
           : findCategoriesPane();
 
-      testWidgets('$name: "muted" lists Blocked & Muted Accounts under '
-          'Privacy & safety and opens that category', (tester) async {
+      testWidgets('$name: "muted" lists Blocked and muted accounts under '
+          'Privacy and safety and opens that category', (tester) async {
         final rig = SettingsTabletRig();
         await rig.pump(tester, width: width, height: 1600);
 
         await _type(tester, _searchField(list), 'muted');
 
-        expect(settingsRowTitles(tester, list), ['Blocked & Muted Accounts']);
+        expect(settingsRowTitles(tester, list), ['Blocked and muted accounts']);
         expect(
           tester
               .widget<SettingsRow>(
@@ -350,24 +365,18 @@ void main() {
                   of: list,
                   matching: find.widgetWithText(
                     SettingsRow,
-                    'Blocked & Muted Accounts',
+                    'Blocked and muted accounts',
                   ),
                 ),
               )
               .subtitle,
-          'Privacy & safety',
+          'Privacy and safety',
         );
-        expect(
-          find.descendant(of: list, matching: find.text('Sign out')),
-          findsNothing,
-          reason: 'Sign out is not a search result',
-        );
-
         await _tap(
           tester,
           find.descendant(
             of: list,
-            matching: find.text('Blocked & Muted Accounts'),
+            matching: find.text('Blocked and muted accounts'),
           ),
         );
 
@@ -398,7 +407,11 @@ void main() {
         await _type(tester, _searchField(list), '');
 
         expect(find.text('No settings match your search'), findsNothing);
-        expect(settingsRowTitles(tester, list), _categoryList);
+        expect(settingsRowTitles(tester, list), [
+          ..._categoryList,
+          // The home shows its quick settings too, the list pane does not.
+          if (width < 1200) 'Protect your posts',
+        ]);
       });
     }
 
@@ -408,7 +421,9 @@ void main() {
 
       await _type(tester, _searchField(find.byType(SettingsScreen)), 'about');
 
-      expect(settingsRowTitles(tester, find.byType(SettingsScreen)), ['About']);
+      expect(settingsRowTitles(tester, find.byType(SettingsScreen)), [
+        'About and support',
+      ]);
     });
   });
 }

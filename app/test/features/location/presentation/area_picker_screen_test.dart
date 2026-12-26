@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -7,13 +8,14 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/location/presentation/area_picker_screen.dart';
-import 'package:dzeroth/features/location/presentation/widgets/area_picture.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_location_repository.dart';
 import '../../../support/helpers/geometry.dart';
 
@@ -122,12 +124,9 @@ void main() {
       await tester.tap(find.text('Beta Layout'));
       await tester.pumpAndSettle();
       expect(answer.popped, isFalse);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(findDz(DzIcons.check), findsOneWidget);
       // The drawing confirms the choice where there is room for it.
-      expect(
-        find.byType(AreaPicture),
-        width < 600 ? findsNothing : findsOneWidget,
-      );
+      expect(find.byType(AreaMap), width < 600 ? findsNothing : findsOneWidget);
 
       await tester.tap(_button('Use Beta Layout'));
       await tester.pumpAndSettle();

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -27,7 +28,7 @@ import 'bloc/create_beacon_cubit.dart';
 import 'widgets/shared/area_label.dart';
 import 'widgets/form/discard_plan_dialog.dart';
 import 'widgets/form/plan_form_fields.dart';
-import 'widgets/form/plan_choice_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'widgets/form/plan_form.dart';
 import 'widgets/form/plan_form_page.dart';
 
@@ -468,7 +469,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
             busyLabel: 'Creating plan',
             draft: _draft,
             form: _form(context, state),
-            side: const [PlanTipsCard()],
+            tips: true,
           ),
         ),
       );
@@ -513,9 +514,9 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
       onSpots: (n) => _update(() => _openSpots = n),
       host: _draft.value?.organiser,
       choices: [
-        ({required row}) => PlanChoiceField<BeaconsAudience>(
+        ({required row}) => AppChoiceField<BeaconsAudience>(
           label: 'Who can see it',
-          icon: Icons.visibility_outlined,
+          icon: DzIcons.eye,
           values: _audiences,
           selected: _audience,
           text: (a) => a.isPublic ? 'Everyone' : a.name,
@@ -523,9 +524,9 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           onSelected: (a) => _update(() => _audience = a),
           row: row,
         ),
-        ({required row}) => PlanChoiceField<pb.BeaconCost>(
+        ({required row}) => AppChoiceField<pb.BeaconCost>(
           label: 'Cost',
-          icon: Icons.payments_outlined,
+          icon: DzIcons.card,
           values: kPlanCosts,
           selected: _cost,
           text: costLabel,
@@ -533,9 +534,11 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           onSelected: (c) => _update(() => _cost = c),
           row: row,
         ),
-        ({required row}) => PlanChoiceField<pb.ChatPreference>(
+      ],
+      more: [
+        ({required row}) => AppChoiceField<pb.ChatPreference>(
           label: 'Chat',
-          icon: Icons.chat_bubble_outline,
+          icon: DzIcons.reply,
           values: const [
             pb.ChatPreference.CHAT_PREFERENCE_QUIET,
             pb.ChatPreference.CHAT_PREFERENCE_TASK_FOCUSED,
@@ -548,6 +551,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           row: row,
         ),
       ],
+      preview: () => unawaited(showPlanPreview(context, _draft)),
       trail: [if (state.error case final error?) PlanFormError(error)],
     );
   }

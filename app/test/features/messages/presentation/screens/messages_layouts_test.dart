@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
@@ -105,7 +106,7 @@ void main() {
         );
         expect(
           title.left,
-          phone ? 68 : lessThan(tester.getRect(list).center.dx),
+          phone ? 16 : lessThan(tester.getRect(list).center.dx),
         );
         final row = conversationRow(inboxId(1));
         expect(
@@ -121,7 +122,7 @@ void main() {
         );
         expect(time.right, greaterThan(tester.getRect(row).right - 24));
         expect(find.byUiTooltip('New message'), findsOneWidget);
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(AppFab), findsNothing);
         // "Pick a conversation": the detail beside the list from 840 dp
         // (tablet and desktop); the phone has none.
         expect(
@@ -160,7 +161,7 @@ void main() {
       ) async {
         final rig = await _open(tester, size, _Screen.draft);
         expect(find.byType(DraftThreadScreen), findsOneWidget);
-        expect(find.text('Say hello to Sam Rivera'), findsOneWidget);
+        expect(find.text('Say hello to Sam'), findsOneWidget);
         // The person's picture stands over it, besides the header's.
         expect(
           find.descendant(

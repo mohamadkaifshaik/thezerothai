@@ -168,6 +168,8 @@ func (x *Relationship) GetMuting() bool {
 type UserListItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	User  *v1.AuthorSnapshot     `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// When the follow was made; on ListBlockedUsers / ListMutedUsers when the caller blocked or muted the person (unset for
+	// one from before the date was kept).
 	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
 	// The caller's relationship to `user`, computed from the caller's own graph, so clients can render
 	// follow buttons on list rows without calling GetRelationships.

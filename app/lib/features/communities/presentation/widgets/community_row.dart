@@ -82,7 +82,7 @@ class CommunityRow extends StatelessWidget {
                 size: AppCommunitiesLayout.rowTile,
                 maxDecodePx: 96,
               ),
-              const SizedBox(width: AppSpacing.smd),
+              const SizedBox(width: AppCommunitiesLayout.rowGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,7 +119,9 @@ class CommunityRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start:
-                  AppSpacing.md + AppCommunitiesLayout.rowTile + AppSpacing.smd,
+                  AppSpacing.md +
+                  AppCommunitiesLayout.rowTile +
+                  AppCommunitiesLayout.rowGap,
               bottom: AppSpacing.sm,
             ),
             child: trailing,

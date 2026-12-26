@@ -187,7 +187,7 @@ void main() {
   }
 
   const upcoming = 'Upcoming plans';
-  const discover = 'Discover new Lists';
+  const discover = 'Discover new lists';
 
   for (final brightness in Brightness.values) {
     group('1440 dp, ${brightness.name}', () {
@@ -224,7 +224,7 @@ void main() {
       }
 
       // Explore has the plans near the viewer on the page itself.
-      testWidgets('Home, Explore and Lists have no Upcoming plans', (
+      testWidgets('Home, Explore and lists have no Upcoming plans', (
         tester,
       ) async {
         for (final location in ['/home', '/explore', '/lists']) {
@@ -238,7 +238,7 @@ void main() {
         }
       });
 
-      testWidgets('/lists: Discover new Lists with lists + list_follows', (
+      testWidgets('/lists: Discover new lists with lists + list_follows', (
         tester,
       ) async {
         await pump(
@@ -264,7 +264,7 @@ void main() {
         {'search', 'lists'},
         {'search', 'list_follows'},
       ]) {
-        testWidgets('/lists: no Discover new Lists with only $flags', (
+        testWidgets('/lists: no Discover new lists with only $flags', (
           tester,
         ) async {
           await pump(
@@ -283,7 +283,7 @@ void main() {
         });
       }
 
-      testWidgets('Discover new Lists is on no other page', (tester) async {
+      testWidgets('Discover new lists is on no other page', (tester) async {
         await pump(
           tester,
           location: '/explore',

@@ -66,7 +66,7 @@ void main() {
     expect(cubit.state.headerFailed, isFalse);
   });
 
-  test('no call for a List with no members', () async {
+  test('no call for a list with no members', () async {
     final cubit = make(members: 0);
     addTearDown(cubit.close);
 

@@ -1,253 +1,117 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../feedback/app_spinner.dart';
-import 'app_section_header.dart';
-import '../feedback/app_skeleton.dart';
 import '../display/app_status_pill.dart';
-import 'app_surface.dart';
-import '../display/app_tile_icon.dart';
-import 'settings_phone_style.dart';
+import '../feedback/app_skeleton.dart';
+import '../feedback/app_spinner.dart';
 
-/// How a [SettingsGroup] is drawn.
-enum SettingsGroupStyle {
-  /// A title header over a bordered card (the shell pages).
-  plain,
-
-  /// The phone Settings mock: an uppercase label over a raised card (the
-  /// card gradient and shadow), no hairlines between rows. The caller gives
-  /// the page's side padding.
-  raised,
-
-  /// The Settings landing page on phones, with solid rounded cards.
-  phone,
-
-  /// The tablet / desktop Settings mocks: an uppercase label over a flat
-  /// bordered box, hairlines between rows.
-  flat,
-}
-
-/// One Settings section: a [title] header above a card whose [rows] are
-/// separated by hairlines. Shared by the Settings screen and the shell pages
-/// (Creator Studio, Calls...). With no [title] the card stands alone (a
-/// Settings category page, whose bar already names it).
-///
-/// [style] picks the Settings mocks' looks; the [SettingsRow]s inside follow
-/// it (through [SettingsGroupScope]), rows built by other widgets included.
+/// One Settings section: a [title] over a card whose [rows] are parted by
+/// hairlines. The same on every page and at every size; the page needs no side
+/// padding of its own. With no [title] the card stands alone. [icons] is false
+/// for rows that have none.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     super.key,
     this.title,
     required this.rows,
-    this.style = SettingsGroupStyle.plain,
+    this.icons = true,
   }) : assert(rows.length > 0, 'an empty group must not be built');
 
   final String? title;
   final List<Widget> rows;
-  final SettingsGroupStyle style;
+  final bool icons;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final title?) SettingsGroupTitle(title),
+        SettingsCard(rows: rows, icons: icons),
+      ],
+    ),
+  );
+}
+
+/// The title above a card, for a card that is not a list of rows.
+class SettingsGroupTitle extends StatelessWidget {
+  const SettingsGroupTitle(this.title, {super.key});
+
+  final String title;
 
   @override
   Widget build(BuildContext context) {
-    return switch (style) {
-      SettingsGroupStyle.plain => _plain(context),
-      SettingsGroupStyle.raised => _raised(context),
-      SettingsGroupStyle.phone => _raised(context, phone: true),
-      SettingsGroupStyle.flat => _flat(context),
-    };
-  }
-
-  /// The uppercase label: shown in capitals, spoken as written.
-  Widget _label(BuildContext context, String title) => Semantics(
-    header: true,
-    label: title,
-    excludeSemantics: true,
-    child: Text(
-      title.toUpperCase(),
-      style: style == SettingsGroupStyle.phone
-          ? TextStyle(
-              fontFamily: AppFonts.body,
-              fontSize: AppFontSize.caption,
-              height: 15 / 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.5,
-              color: SettingsPhoneStyle.isDark(context)
-                  ? SettingsPhoneStyle.muted(context)
-                  : AppPalette.settingsSectionInk,
-            )
-          : AppTextStyles.eyebrow(Theme.of(context)),
-    ),
-  );
-
-  Widget _raised(BuildContext context, {bool phone = false}) {
-    final title = this.title;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     return Padding(
-      padding: phone
-          ? const EdgeInsets.only(top: 22)
-          : const EdgeInsets.only(bottom: AppSettingsLayout.groupGap),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null) ...[
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: phone ? 8 : AppSettingsLayout.labelInset,
-              ),
-              child: _label(context, title),
-            ),
-            SizedBox(height: phone ? 10 : AppSettingsLayout.labelGap),
-          ],
-          DecoratedBox(
-            decoration: phone
-                ? BoxDecoration(
-                    color: SettingsPhoneStyle.card(context),
-                    borderRadius: SettingsPhoneStyle.radius,
-                    boxShadow: dark
-                        ? null
-                        : const [
-                            BoxShadow(
-                              color: AppPalette.settingsCardShadow,
-                              blurRadius: 10,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                  )
-                : BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    gradient: dark ? AppGradients.darkCard : AppGradients.card,
-                    boxShadow: dark ? null : AppShadows.card,
-                  ),
-            child: Padding(
-              padding: phone
-                  ? const EdgeInsets.symmetric(vertical: 4)
-                  : const EdgeInsets.all(AppSettingsLayout.raisedPadding),
-              // Clips the row ripples to the card's inner corners.
-              child: ClipRRect(
-                borderRadius: phone
-                    ? SettingsPhoneStyle.radius
-                    : BorderRadius.circular(AppRadius.card),
-                child: SettingsGroupScope(
-                  style: style,
-                  child: Column(children: rows),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _flat(BuildContext context) {
-    final title = this.title;
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSettingsLayout.flatLabelTop,
-              AppSpacing.md,
-              AppSettingsLayout.flatLabelBottom,
-            ),
-            child: _label(context, title),
-          )
-        else
-          const SizedBox(height: AppSpacing.md),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainer,
-            border: Border.all(color: colors.outlineVariant),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card - 1),
-            child: SettingsGroupScope(
-              style: style,
-              child: Column(
-                children: [
-                  for (var i = 0; i < rows.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    rows[i],
-                  ],
-                ],
-              ),
-            ),
+      padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _plain(BuildContext context) {
-    final title = this.title;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null) AppSectionHeader(title: title),
-          AppSurface(
-            padding: EdgeInsets.zero,
-            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            // Clips the row ripples to the card's rounded corners.
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              child: Column(
-                children: [
-                  for (var i = 0; i < rows.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    rows[i],
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
 }
 
-/// The [SettingsGroupStyle] of the enclosing [SettingsGroup], for the rows
-/// inside it (a [SettingsRow], or a custom row such as a choice row).
-class SettingsGroupScope extends InheritedWidget {
-  const SettingsGroupScope({
-    super.key,
-    required this.style,
-    required super.child,
-  });
+/// The card of a [SettingsGroup] alone, for a place that has margins.
+class SettingsCard extends StatelessWidget {
+  const SettingsCard({super.key, required this.rows, this.icons = true});
 
-  final SettingsGroupStyle style;
-
-  /// The style of the enclosing group; [SettingsGroupStyle.plain] outside a
-  /// raised or flat one.
-  static SettingsGroupStyle of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SettingsGroupScope>()?.style ??
-      SettingsGroupStyle.plain;
+  final List<Widget> rows;
+  final bool icons;
 
   @override
-  bool updateShouldNotify(SettingsGroupScope oldWidget) =>
-      style != oldWidget.style;
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surfaceContainer,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      side: BorderSide(color: context.appColors.hairline),
+    ),
+    child: Column(
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) _RowDivider(icons: icons),
+          row,
+        ],
+      ],
+    ),
+  );
 }
 
-/// One row of a [SettingsGroup]: a leading icon in a small rounded tile, a
-/// [title] (and optional [subtitle]) and a [trailing] widget (a chevron by
-/// default). With no [onTap] the row is static text (the Email row), not a
-/// button. A [destructive] row uses the error color.
+/// Starts under the title of the row, not under its icon.
+class _RowDivider extends StatelessWidget {
+  const _RowDivider({required this.icons});
+
+  final bool icons;
+
+  @override
+  Widget build(BuildContext context) => Divider(
+    height: 1,
+    indent: icons ? SettingsRow.textInset : SettingsRow.inset,
+    color: context.appColors.hairline,
+  );
+}
+
+/// One row of a [SettingsGroup]: a muted [icon], a [title] with an
+/// optional [subtitle] under it, what is set now ([value]) at the end, then
+/// the [trailing] widget (a chevron by default). With no [onTap] the row is
+/// static text (the Email row), not a button. A [destructive] row is red.
 ///
-/// A static row may show a [value] (a count, an [AppStatusPill]) at its end.
 /// From text scale [stackValueScale] up, or in a row narrower than
-/// [stackValueWidth], the value moves under the title/subtitle; a value too
-/// wide for the line scales down rather than clipping. Spoken, a static row
-/// with a value is one non-button node: `title, value text` (then the
-/// subtitle on its own line). The value text is [valueLabel], or derived from
-/// a [Text] / [AppStatusPill] value; any other widget must pass [valueLabel].
+/// [stackValueWidth], the value moves under the title, so neither is cut.
+/// Spoken, a row is one node: `title, value`, then the subtitle on its own
+/// line. The value's text is [valueLabel], or derived from a [Text] /
+/// [AppStatusPill]; any other widget must pass [valueLabel].
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
@@ -258,19 +122,15 @@ class SettingsRow extends StatelessWidget {
     this.trailing,
     this.showChevron = true,
     this.destructive = false,
-    this.selected = false,
     this.toggled,
+    this.chosen,
     this.value,
     this.valueLabel,
-    this.subtitleMaxLines = 2,
     this.busy = false,
     this.padding,
-  }) : assert(
-         value == null || onTap == null,
-         'a value is for static rows; a tappable row uses trailing',
-       );
+  });
 
-  final IconData? icon;
+  final DzIconData? icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
@@ -279,39 +139,51 @@ class SettingsRow extends StatelessWidget {
   final Widget? trailing;
 
   /// Whether the default chevron is shown when there is no [trailing]; false
-  /// for an action that does not open another page (Sign out).
+  /// for an action that does not open another page.
   final bool showChevron;
   final bool destructive;
 
-  /// The row whose page is open in the detail pane (master-detail layout).
-  final bool selected;
-
-  /// Makes the row a switch: non-null shows a [Switch] in place of
-  /// the chevron and announces on / off. [onTap] flips it (null = disabled,
-  /// e.g. while saving; announced as disabled).
+  /// Makes the row a switch: non-null shows a switch in place of the chevron
+  /// and announces on / off. [onTap] flips it (null = disabled, e.g. while
+  /// saving; announced as disabled).
   final bool? toggled;
 
-  /// Lines of [subtitle] before it ellipsizes; null shows it whole (a key
-  /// explanation at large text, R4). Two by default.
-  final int? subtitleMaxLines;
+  /// Makes the row one choice of several: a ring at the end, filled when it is
+  /// the one chosen. [onTap] chooses it (null = disabled).
+  final bool? chosen;
 
-  /// A switch row whose change is being saved: an 18 dp progress indicator
-  /// takes the switch's place, announced as "Saving" (and disabled).
+  /// A switch or a choice being saved: a progress indicator takes the
+  /// switch's place, announced as "Saving" (and disabled).
   final bool busy;
 
   /// The space around the content; the group's own when null. A row in a form
   /// that already has side margins passes its own.
   final EdgeInsetsGeometry? padding;
 
-  /// The progress indicator's size while [busy].
-  static const double busySize = 18;
-
-  /// Shown at the end of a static row (no [onTap]); ignored otherwise.
+  /// What is set now: a [Text] in the row's own style, or a pill.
   final Widget? value;
 
   /// The spoken text of [value]. Derived when [value] is a [Text] or an
   /// [AppStatusPill].
   final String? valueLabel;
+
+  static const double inset = 16;
+  static const double _iconBox = 26;
+  static const double _gap = 14;
+
+  /// Where the [title] starts after an [icon].
+  static const double textInset = inset + _iconBox + _gap;
+  static const double _verticalPadding = 11;
+  static const double _minHeight = 58;
+
+  /// Of a row that only says something.
+  static const double _minPlainHeight = 52;
+
+  /// The style of [title].
+  static TextStyle? titleStyle(BuildContext context) => Theme.of(context)
+      .textTheme
+      .bodyLarge
+      ?.copyWith(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600);
 
   /// Text scale from which [value] is stacked under the title.
   static const double stackValueScale = 1.3;
@@ -319,8 +191,13 @@ class SettingsRow extends StatelessWidget {
   /// Row content width (dp) under which [value] is stacked under the title.
   static const double stackValueWidth = 200;
 
+  /// The style of a value in plain words ("@ira", "2 linked").
+  static TextStyle? valueStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+
   String? get _valueText {
-    if (value == null || onTap != null) return null;
+    if (value == null) return null;
     if (valueLabel != null) return valueLabel;
     final v = value;
     if (v is Text) return v.data ?? v.textSpan?.toPlainText();
@@ -332,158 +209,85 @@ class SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final tint = destructive ? colors.error : colors.onSurface;
-    // The Settings mocks: bold 15 sp titles; the phone's taller, inset rows.
-    final style = SettingsGroupScope.of(context);
-    final mock = style != SettingsGroupStyle.plain;
-    final phone = style == SettingsGroupStyle.phone;
-    final staticValue = onTap == null ? value : null;
-    final stack =
-        staticValue != null &&
-        MediaQuery.textScalerOf(context).scale(1) >= stackValueScale;
-    Widget textColumn(Widget? below) => Column(
+    final value = switch (this.value) {
+      final Text text when text.style == null => DefaultTextStyle.merge(
+        style: valueStyle(context),
+        child: text,
+      ),
+      final value => value,
+    };
+    final large = MediaQuery.textScalerOf(context).scale(1) >= stackValueScale;
+    Widget words(Widget? below) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: phone
-              ? SettingsPhoneStyle.title(
-                  context,
-                  color: destructive ? tint : null,
-                )
-              : theme.textTheme.bodyLarge?.copyWith(
-                  color: tint,
-                  fontSize: mock ? AppSettingsLayout.titleSize : null,
-                  fontWeight: mock ? AppTypeTokens.weightUi : null,
-                ),
+          style: titleStyle(context)
+              ?.copyWith(color: destructive ? colors.error : colors.onSurface),
         ),
-        if (phone && subtitle != null) const SizedBox(height: 2),
-        if (subtitle != null)
+        if (subtitle case final subtitle?)
           Text(
-            subtitle!,
-            maxLines: phone ? null : subtitleMaxLines,
-            overflow: phone || subtitleMaxLines == null
-                ? null
-                : TextOverflow.ellipsis,
-            style: phone
-                ? SettingsPhoneStyle.subtitle(context)
-                : theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+            subtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w400,
+            ),
           ),
         if (below != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: below,
-          ),
+          Padding(padding: const EdgeInsets.only(top: 4), child: below),
       ],
     );
+    final end = switch (toggled) {
+      _ when busy => const AppSpinner(),
+      final on? => SettingsSwitch(value: on, enabled: onTap != null),
+      null when chosen != null => SettingsRing(chosen: chosen!),
+      null when onTap != null && (trailing != null || showChevron) =>
+        trailing ??
+            DzIcon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? DzIcons.back
+                  : DzIcons.chevronRight,
+              size: 18,
+              strokeWidth: 2,
+              color: colors.onSurfaceVariant,
+            ),
+      null => null,
+    };
     final content = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: switch (style) {
-          SettingsGroupStyle.phone => 72,
-          SettingsGroupStyle.raised => AppSettingsLayout.raisedRowMinHeight,
-          _ => AppSpacing.xxl + AppSpacing.sm,
-        },
+        minHeight:
+            onTap == null && value == null && toggled == null && chosen == null
+            ? _minPlainHeight
+            : _minHeight,
       ),
       child: Padding(
         padding:
             padding ??
-            switch (style) {
-              SettingsGroupStyle.raised => const EdgeInsets.symmetric(
-                horizontal: AppSettingsLayout.raisedRowPaddingH,
-                vertical: AppSettingsLayout.raisedRowPaddingV,
-              ),
-              SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
-              SettingsGroupStyle.flat => const EdgeInsets.symmetric(
-                horizontal: AppSettingsLayout.flatRowPaddingH,
-                vertical: AppSettingsLayout.flatRowPaddingV,
-              ),
-              SettingsGroupStyle.plain => const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-            },
+            const EdgeInsets.symmetric(
+              horizontal: inset,
+              vertical: _verticalPadding,
+            ),
         child: LayoutBuilder(
           builder: (context, box) {
-            final narrow = box.maxWidth < stackValueWidth;
-            final below = staticValue != null && (stack || narrow);
+            final below =
+                value != null && (large || box.maxWidth < stackValueWidth);
             return Row(
               children: [
-                if (icon case final leadingIcon?) ...[
-                  if (phone)
-                    SettingsPhoneIconTile(
-                      icon: leadingIcon,
-                      destructive: destructive,
-                    )
-                  else
-                    AppTileIcon(
-                      icon: leadingIcon,
-                      size: AppSpacing.xl + AppSpacing.sm,
-                      destructive: destructive,
-                    ),
-                  SizedBox(
-                    width: switch (style) {
-                      SettingsGroupStyle.raised =>
-                        AppSettingsLayout.raisedRowGap,
-                      SettingsGroupStyle.phone => 14,
-                      SettingsGroupStyle.flat => AppSettingsLayout.flatRowGap,
-                      SettingsGroupStyle.plain => AppSpacing.md,
-                    },
-                  ),
-                ],
-                Expanded(
-                  child: textColumn(
-                    below
-                        ? Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: staticValue,
-                          )
-                        : null,
-                  ),
-                ),
-                if (staticValue != null && !below) ...[
+                if (icon case final icon?)
+                  SettingsRowIcon(icon, destructive: destructive),
+                Expanded(child: words(below ? value : null)),
+                if (value != null && !below) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  Flexible(
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerEnd,
-                      child: staticValue,
+                      child: value,
                     ),
                   ),
-                ] else if (toggled != null && busy) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  const AppSpinner(),
-                ] else if (toggled != null) ...[
-                  SizedBox(width: phone ? 14 : AppSpacing.sm),
-                  if (phone)
-                    SettingsPhoneSwitch(value: toggled!, enabled: onTap != null)
-                  else
-                    Switch(
-                      value: toggled!,
-                      onChanged: onTap == null ? null : (_) => onTap!(),
-                    ),
-                ] else if (onTap != null &&
-                    (trailing != null || showChevron)) ...[
-                  SizedBox(width: phone ? 14 : AppSpacing.sm),
-                  trailing ??
-                      (phone
-                          ? DzIcon(
-                              Directionality.of(context) == TextDirection.rtl
-                                  ? DzIcons.back
-                                  : DzIcons.chevronRight,
-                              size: 18,
-                              strokeWidth: 2.2,
-                              color: SettingsPhoneStyle.isDark(context)
-                                  ? SettingsPhoneStyle.muted(context)
-                                  : AppPalette.phoneSecondaryInk,
-                            )
-                          : Icon(
-                              Icons.chevron_right,
-                              size: AppIconSize.lg,
-                              color: colors.onSurfaceVariant,
-                            )),
                 ],
+                if (end != null) ...[const SizedBox(width: _gap), end],
               ],
             );
           },
@@ -499,8 +303,10 @@ class SettingsRow extends StatelessWidget {
       return Semantics(
         container: true,
         toggled: toggled,
-        // A switch with no tap is disabled (saving), and says so.
-        enabled: toggled == null ? null : false,
+        checked: chosen,
+        inMutuallyExclusiveGroup: chosen == null ? null : true,
+        // A switch or a choice with no tap is disabled (saving), and says so.
+        enabled: toggled == null && chosen == null ? null : false,
         value: busy ? 'Saving' : null,
         label: label,
         excludeSemantics: true,
@@ -510,24 +316,110 @@ class SettingsRow extends StatelessWidget {
     // One node per row: the label once, as a button.
     return Semantics(
       container: true,
-      button: toggled == null,
+      button: toggled == null && chosen == null,
       toggled: toggled,
-      selected: selected ? true : null,
+      checked: chosen,
+      inMutuallyExclusiveGroup: chosen == null ? null : true,
       label: label,
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
-        color: selected ? context.appColors.selectedRow : Colors.transparent,
+        type: MaterialType.transparency,
         child: InkWell(onTap: onTap, child: content),
       ),
     );
   }
 }
 
-/// A [SettingsGroup] while its values load: the optional [title] header and
-/// [rows] rows of the same height, so nothing jumps when the rows arrive.
-/// Announced once as [semanticsLabel] (the Notification and Message settings
-/// pages, R4).
+/// The muted icon at the start of a [SettingsRow], with the space after it.
+/// Decorative: the title beside it names the row.
+class SettingsRowIcon extends StatelessWidget {
+  const SettingsRowIcon(this.icon, {super.key, this.destructive = false});
+
+  final DzIconData icon;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: SettingsRow._gap),
+      child: SizedBox(
+        width: SettingsRow._iconBox,
+        child: Center(
+          child: DzIcon(
+            icon,
+            size: 22,
+            color: destructive ? colors.error : colors.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The switch a [SettingsRow] draws. Only a picture: the row carries the tap,
+/// the focus and what a screen reader says.
+class SettingsSwitch extends StatelessWidget {
+  const SettingsSwitch({super.key, required this.value, required this.enabled});
+
+  final bool value;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Opacity(
+      opacity: enabled ? 1 : .5,
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        width: 50,
+        height: 30,
+        padding: const EdgeInsets.all(3),
+        alignment: value
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
+        decoration: ShapeDecoration(
+          color: value ? context.appColors.accentText : colors.outline,
+          shape: const StadiumBorder(),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.surfaceContainer,
+          ),
+          child: const SizedBox.square(dimension: 24),
+        ),
+      ),
+    );
+  }
+}
+
+/// The ring of a [SettingsRow] that is one choice of several. Only a picture,
+/// as [SettingsSwitch].
+class SettingsRing extends StatelessWidget {
+  const SettingsRing({super.key, required this.chosen});
+
+  final bool chosen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: chosen
+          ? Border.all(color: context.appColors.accentText, width: 7)
+          : Border.all(color: context.appColors.uiBorder, width: 2),
+    ),
+  );
+}
+
+/// A [SettingsGroup] while its values load: the [title] and [rows] rows of the
+/// same height, so nothing jumps when the rows arrive. Announced once as
+/// [semanticsLabel].
 class SettingsGroupPlaceholder extends StatelessWidget {
   const SettingsGroupPlaceholder({
     super.key,
@@ -540,56 +432,36 @@ class SettingsGroupPlaceholder extends StatelessWidget {
   final int rows;
   final String semanticsLabel;
 
-  @override
-  Widget build(BuildContext context) {
-    final title = this.title;
-    return AppSkeletonScope(
-      semanticsLabel: semanticsLabel,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (title != null) AppSectionHeader(title: title),
-            AppSurface(
-              padding: EdgeInsets.zero,
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Column(
-                children: [
-                  for (var i = 0; i < rows; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    const SizedBox(
-                      height: AppSpacing.xxl + AppSpacing.sm,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                        ),
-                        child: Row(
-                          children: [
-                            AppSkeletonBlock(
-                              width: AppSpacing.xl + AppSpacing.sm,
-                              height: AppSpacing.xl + AppSpacing.sm,
-                              radius: AppRadius.thumb,
-                            ),
-                            SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: FractionallySizedBox(
-                                alignment: AlignmentDirectional.centerStart,
-                                widthFactor: 0.6,
-                                child: AppSkeletonBlock(height: AppSpacing.md),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+  static const _row = SizedBox(
+    height: SettingsRow._minHeight,
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: SettingsRow.inset),
+      child: Row(
+        children: [
+          AppSkeletonBlock(
+            width: SettingsRow._iconBox,
+            height: SettingsRow._iconBox,
+            radius: AppRadius.thumb,
+          ),
+          SizedBox(width: SettingsRow._gap),
+          Expanded(
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 0.6,
+              child: AppSkeletonBlock(height: AppSpacing.md),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => AppSkeletonScope(
+    semanticsLabel: semanticsLabel,
+    child: SettingsGroup(
+      title: title,
+      rows: [for (var i = 0; i < rows; i++) _row],
+    ),
+  );
 }

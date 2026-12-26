@@ -44,7 +44,7 @@ String messagingErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now. You can read your messages, '
+          'DZEROTH is in a limited mode right now. You can read your messages, '
           "but sending and changes are paused. Try again shortly.",
       accountRestrictedMessage: "Your account can't send messages right now.",
       emailNotVerifiedMessage: 'Verify your email address to send messages.',
@@ -64,7 +64,7 @@ String conversationsNoticeMessage(AppException error) {
     RateLimitedException() =>
       "You're refreshing too fast. Showing saved messages for a moment.",
     DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Showing saved messages.',
+      'DZEROTH is in a limited mode right now. Showing saved messages.',
     NetworkException() => "You're offline. Showing saved messages.",
     FeatureDisabledException(updateRequired: true) => messagingUpdateMessage(
       messagingUpdateKindFor(),

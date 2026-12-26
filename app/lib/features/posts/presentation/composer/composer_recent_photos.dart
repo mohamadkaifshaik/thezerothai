@@ -14,6 +14,8 @@ class _RecentPhotosPanel extends StatefulWidget {
   const _RecentPhotosPanel({
     required this.source,
     required this.block,
+    required this.video,
+    required this.gif,
     required this.submitting,
     required this.camera,
   });
@@ -22,6 +24,10 @@ class _RecentPhotosPanel extends StatefulWidget {
 
   /// Why photos are off for a rule, or none.
   final ComposerBlock block;
+
+  /// The same for a video, and for a GIF (null: never one).
+  final ComposerBlock video;
+  final ComposerBlock? gif;
   final bool submitting;
 
   /// The camera tile at the start, when the device has one.
@@ -160,7 +166,7 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
                 padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                 child: Row(
                   children: [
-                    Icon(Icons.photo_library_outlined, color: muted),
+                    DzIcon(DzIcons.image, color: muted),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -238,7 +244,22 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
     );
   }
 
-  /// "Recent", how many are in, and the way to the whole library.
+  Widget _headerLink(
+    String label,
+    VoidCallback? onPressed, {
+    String? semanticsLabel,
+  }) => Flexible(
+    child: AppPillButton(
+      label: label,
+      semanticsLabel: semanticsLabel,
+      variant: AppButtonVariant.text,
+      compact: true,
+      onPressed: widget.submitting ? null : onPressed,
+    ),
+  );
+
+  /// "Recent", how many are in, and the ways to the rest: a video, a GIF, the
+  /// whole library.
   Widget _header(BuildContext context, {required int picked}) {
     final theme = Theme.of(context);
     final full = context.select((AttachmentsCubit c) => c.state.isFull);
@@ -266,10 +287,21 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
               ),
             ),
           ),
-          AppPillButton(
-            label: 'All photos',
-            variant: AppButtonVariant.text,
-            onPressed: full || widget.submitting || _blockedReason != null
+          if (widget.video == ComposerBlock.none)
+            _headerLink(
+              'Video',
+              () => unawaited(pickComposerVideo(context, fromFiles: false)),
+              semanticsLabel: 'Add a video',
+            ),
+          if (widget.gif == ComposerBlock.none)
+            _headerLink(
+              'GIF',
+              () => context.read<AttachmentsCubit>().pickGif(),
+              semanticsLabel: 'Add a GIF',
+            ),
+          _headerLink(
+            'All photos',
+            full || _blockedReason != null
                 ? null
                 : () => context.read<AttachmentsCubit>().pick(),
           ),
@@ -460,7 +492,7 @@ class _RecentManageTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.add_photo_alternate_outlined),
+                const DzIcon(DzIcons.addPhoto),
                 const SizedBox(height: 6),
                 Text('Manage', style: theme.textTheme.labelLarge),
               ],

@@ -259,14 +259,20 @@ class CaseAction extends $pb.ProtobufEnum {
   static const CaseAction CASE_ACTION_TAKEDOWN_CONTENT =
       CaseAction._(2, _omitEnumNames ? '' : 'CASE_ACTION_TAKEDOWN_CONTENT');
 
+  /// The account was acted on instead: every open report is resolved ENFORCED. Refused (MODERATION_CONFLICT, state) while
+  /// no enforcement was issued under this case, or every one was lifted.
+  static const CaseAction CASE_ACTION_ACCOUNT_ENFORCED =
+      CaseAction._(3, _omitEnumNames ? '' : 'CASE_ACTION_ACCOUNT_ENFORCED');
+
   static const $core.List<CaseAction> values = <CaseAction>[
     CASE_ACTION_UNSPECIFIED,
     CASE_ACTION_DISMISS,
     CASE_ACTION_TAKEDOWN_CONTENT,
+    CASE_ACTION_ACCOUNT_ENFORCED,
   ];
 
   static final $core.List<CaseAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static CaseAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -323,7 +329,8 @@ class EnforcementKind extends $pb.ProtobufEnum {
       EnforcementKind._(
           4, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY');
 
-  /// Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  /// Every RPC but GetMyEnforcements, SubmitAppeal, DeleteAccount and the export of the own data (RequestAccountExport,
+  /// GetAccountExport) is ACCOUNT_RESTRICTED until expires_at.
   static const EnforcementKind ENFORCEMENT_KIND_SUSPEND_TEMPORARY =
       EnforcementKind._(
           5, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_SUSPEND_TEMPORARY');

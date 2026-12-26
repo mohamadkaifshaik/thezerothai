@@ -6,8 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
 import '../../../../support/rigs/lists_tablet_rig.dart';
-import '../../../../support/rigs/tablet_modal_harness.dart'
-    show openDialogRect, tabletContentRect;
+import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 
 // Menus and dialogs on the tablet layout: the List's
 // overflow menu stays anchored, and the Remove confirm and the List editor
@@ -30,7 +29,7 @@ Future<void> _openList(
 void main() {
   group('section 4.2: menus and dialogs', () {
     for (final w in <double>[834, 1024]) {
-      testWidgets('at $w "More options" on a List stays an anchored menu', (
+      testWidgets('at $w "More options" on a list stays an anchored menu', (
         tester,
       ) async {
         final rig = ListsTabletRig();
@@ -38,7 +37,7 @@ void main() {
         final button = inListsPage(find.byTooltip('More options'));
         await tester.tap(button);
         await tester.pumpAndSettle();
-        final item = find.text('Report List');
+        final item = find.text('Report list');
         expect(item, findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
@@ -58,26 +57,24 @@ void main() {
     }
 
     for (final w in <double>[700, 1024]) {
-      final content = tabletContentRect(Size(w, 900));
-
-      testWidgets('at $w the List editor is a dialog on the content area, '
+      testWidgets('at $w the list editor is a dialog in the middle, '
           'and its Delete confirm a D 280-400; Escape cancels', (tester) async {
         final rig = ListsTabletRig();
         await rig.pump(tester, width: w);
         await tester.tap(find.byTooltip('Options for Books'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Edit List'));
+        await tester.tap(find.text('Edit list'));
         await tester.pumpAndSettle();
-        expect(find.text('Edit List'), findsOneWidget);
+        expect(find.text('Edit list'), findsOneWidget);
         final editor = openDialogRect(tester);
         expect(editor.width, lessThanOrEqualTo(480));
-        expect(editor.width, lessThanOrEqualTo(content.width - 48));
-        expect(editor.center.dx, closeTo(content.center.dx, 1));
+        expect(editor.width, lessThanOrEqualTo(w - 48));
+        expect(editor.center.dx, closeTo(w / 2, 0.5));
 
-        await tester.ensureVisible(find.text('Delete List'));
-        await tester.tap(find.text('Delete List'));
+        await tester.ensureVisible(find.text('Delete list'));
+        await tester.tap(find.text('Delete list'));
         await tester.pumpAndSettle();
-        expect(find.text('Delete this List?'), findsOneWidget);
+        expect(find.text('Delete this list?'), findsOneWidget);
         final confirm = tester.getRect(
           find
               .descendant(
@@ -87,11 +84,11 @@ void main() {
               .first,
         );
         expect(confirm.width, inInclusiveRange(280, 400));
-        expect(confirm.center.dx, closeTo(content.center.dx, 1));
+        expect(confirm.center.dx, closeTo(w / 2, 0.5));
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        expect(find.text('Delete this List?'), findsNothing);
-        expect(find.text('Edit List'), findsOneWidget);
+        expect(find.text('Delete this list?'), findsNothing);
+        expect(find.text('Edit list'), findsOneWidget);
       });
     }
   });

@@ -9,5 +9,5 @@ String notificationsNoticeMessage(AppException error) =>
       error,
       noun: 'notifications',
       featureDisabledMessage: "Notifications aren't available right now.",
-      brandName: 'Dzeroth',
+      brandName: 'DZEROTH',
     );

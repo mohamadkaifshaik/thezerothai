@@ -95,9 +95,7 @@ void main() {
   group('engagementErrorMessage', () {
     test('the like quota reads as likes', () {
       expect(
-        engagementErrorMessage(
-          const QuotaExceededException('x'),
-        ),
+        engagementErrorMessage(const QuotaExceededException('x')),
         contains('likes'),
       );
     });
@@ -109,7 +107,7 @@ void main() {
       );
       expect(
         engagementErrorMessage(const DegradedModeException('x')),
-        startsWith('Dzeroth is in a limited mode'),
+        startsWith('DZEROTH is in a limited mode'),
       );
       expect(
         engagementErrorMessage(const NetworkException('x')),

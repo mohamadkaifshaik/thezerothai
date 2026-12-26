@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -23,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
@@ -515,7 +517,7 @@ void main() {
       expect(players.keys, ['https://media.example/clip0.mp4']);
       expect(player(0).value.isPlaying, isTrue);
       final pause = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.pause),
+        findWithDz(IconButton, DzIcons.pause),
       );
       expect(pause.onPressed, isNotNull);
       await tester.tap(find.byTooltip('Pause video'));
@@ -525,14 +527,14 @@ void main() {
   });
 
   group('control row', () {
-    testWidgets('time left, and a tap switches to elapsed / total', (
+    testWidgets('elapsed / total, and a tap switches to the time left', (
       tester,
     ) async {
       await open(tester, clips(1));
-      expect(find.text('-0:12'), findsOneWidget);
-      await tester.tap(find.text('-0:12'));
-      await tester.pump();
       expect(find.text('0:00 / 0:12'), findsOneWidget);
+      await tester.tap(find.text('0:00 / 0:12'));
+      await tester.pump();
+      expect(find.text('-0:12'), findsOneWidget);
     });
 
     testWidgets('play and pause', (tester) async {
@@ -806,7 +808,7 @@ void main() {
       final seek = tester.getCenter(
         find.byWidgetPredicate((w) => '${w.runtimeType}' == 'VideoScrubber'),
       );
-      final time = tester.getCenter(find.text('-0:12'));
+      final time = tester.getCenter(find.text('0:00 / 0:12'));
       expect((play.dy - seek.dy).abs(), lessThan(1));
       expect((time.dy - seek.dy).abs(), lessThan(1));
       expect(play.dx, lessThan(seek.dx));

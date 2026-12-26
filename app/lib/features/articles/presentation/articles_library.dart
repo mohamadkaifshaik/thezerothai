@@ -7,7 +7,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
   Widget _failure() => _unavailable
       ? AppEmptyView(
           key: const ValueKey('article-unavailable'),
-          icon: Icons.article_outlined,
+          icon: DzIcons.document,
           title: 'Article unavailable',
           subtitle: 'This article was deleted or isn\u2019t available.',
           action: AppPillButton(
@@ -16,248 +16,312 @@ extension _ArticlesLibrary on _ArticlesScreenState {
           ),
         )
       : AppEmptyView(
-          icon: Icons.article_outlined,
+          icon: DzIcons.document,
           title: 'Article unavailable',
           subtitle: 'We couldn\u2019t load this article right now.',
           action: AppPillButton(label: 'Retry', onPressed: _load),
         );
-  Widget _writingWelcome() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+
+  /// The library beside the page: its own title, New article and the lists.
+  Widget _libraryPane() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          _framed(context) ? 20 : 8,
+          12,
+          12,
+          10,
+        ),
+        child: Row(
           children: [
-            Text(
-              'This is where you write',
-              style: Theme.of(context).textTheme.headlineLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Continue a draft or create a new Article',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            if (widget.articleId == null && !_framed(context))
+              AppIconButton(
+                icon: DzIcons.left,
+                tooltip: 'Back',
+                onPressed: () => unawaited(_back()),
+              ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Articles',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            AppPillButton(label: 'Write', onPressed: _creating ? null : _create),
+            IconButton.filled(
+              tooltip: 'New article',
+              style: IconButton.styleFrom(
+                backgroundColor: context.appColors.primaryFill,
+                foregroundColor: context.appColors.primaryFillLabel,
+                fixedSize: const Size.square(40),
+                minimumSize: Size.zero,
+              ),
+              onPressed: _creating ? null : _create,
+              icon: const DzIcon(DzIcons.plus),
+            ),
           ],
         ),
       ),
-    ),
+      Expanded(
+        child: _sideLoading && _page == null
+            ? const PostListSkeleton(
+                mediaEvery: 0,
+                semanticsLabel: 'Loading articles',
+              )
+            : _library(beside: true),
+      ),
+    ],
   );
-  Widget _library() {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final content = Column(
+
+  /// The author's drafts or published articles. On a page of its own the
+  /// drafts are followed by what is published, so one scroll shows all.
+  /// [beside]: next to an open article.
+  Widget _library({bool beside = false}) {
+    String tab(String name, int? count) =>
+        count == null ? name : '$name, $count';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.articleId != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text('Articles', style: theme.textTheme.titleLarge),
-                ),
-                AppIconButton(icon: Icons.edit_note, tooltip: 'Create article', onPressed: _creating ? null : _create,),
-              ],
-            ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            beside ? 2 : 12,
+            AppSpacing.md,
+            beside ? 10 : 12,
           ),
-        AppTabBar(
-          style: AppTabBarStyle.zNotifications,
-          controller: _libraryTabs,
-          semanticLabel: 'Articles library',
-          selectedIndex: _publishedTab ? 1 : 0,
-          onChanged: (index) {
-            _libraryTabs.animateTo(
-              index,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : null,
-            );
-            _showTab(index == 1);
-          },
-          tabs: const [
-            AppTab(label: 'Drafts'),
-            AppTab(label: 'Published'),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _libraryTabs,
-            children: [
-              _libraryTabPage(published: false, theme: theme, colors: colors),
-              _libraryTabPage(published: true, theme: theme, colors: colors),
+          child: AppSegmentedChoice(
+            label: 'Articles library',
+            choices: [
+              (false, tab('Drafts', _draftCount)),
+              (true, tab('Published', _publishedCount)),
             ],
+            selected: _publishedTab,
+            onChanged: _showTab,
           ),
         ),
+        Expanded(child: _libraryList(beside: beside)),
       ],
     );
-    return widget.articleId == null ? AppMainColumn(child: content) : content;
   }
 
-  Widget _libraryTabPage({
-    required bool published,
-    required ThemeData theme,
-    required ColorScheme colors,
-  }) {
-    final shown = _pages[published];
-    if (shown == null && (_publishedTab != published || _tabLoading)) {
-      return const PostListSkeleton(rows: 4);
+  Widget _libraryList({required bool beside}) {
+    final both = !beside && !_publishedTab;
+    final shown = _page;
+    if (shown == null) {
+      return _listFailed.contains(_publishedTab)
+          ? AppEmptyView(
+              key: Key('articles-library-error-$_publishedTab'),
+              icon: DzIcons.warning,
+              title: 'Couldn’t load your Articles',
+              subtitle: 'Check your connection and try again.',
+              action: AppPillButton(
+                label: 'Retry',
+                onPressed: () => unawaited(_refreshTab(_publishedTab)),
+              ),
+            )
+          : const PostListSkeleton(rows: 4, mediaEvery: 0);
     }
-    if (shown == null && _listFailed.contains(published)) {
+    final published = both ? _pages[true] : null;
+    final more = published != null && published.articles.isNotEmpty;
+    if (shown.articles.isEmpty && beside) {
+      // The page beside it invites to write.
       return AppEmptyView(
-        key: Key('articles-library-error-$published'),
-        icon: Icons.cloud_off_outlined,
-        title: 'Couldn\u2019t load your Articles',
-        subtitle: 'Check your connection and try again.',
-        action: AppPillButton(
-          label: 'Retry',
-          onPressed: () => unawaited(_refreshTab(published)),
-        ),
+        icon: DzIcons.document,
+        title: _publishedTab ? 'Nothing published yet' : 'No drafts yet',
       );
     }
-    if (shown == null || shown.articles.isEmpty) {
+    if (shown.articles.isEmpty && !more) {
       return AppEmptyView(
-        icon: Icons.article_outlined,
-        title: published
+        icon: DzIcons.document,
+        title: _publishedTab
             ? 'Your published Articles live here'
             : 'This is where you write',
-        subtitle: published ? null : 'Continue a draft or create a new Article',
-        action: published
+        subtitle: _publishedTab
             ? null
-            : AppPillButton(label: 'Write', onPressed: _creating ? null : _create),
+            : 'Continue a draft or create a new Article',
+        action: _publishedTab
+            ? null
+            : AppPillButton(
+                label: 'New article',
+                onPressed: _creating ? null : _create,
+              ),
       );
     }
+    final items = <Widget>[
+      for (final record in shown.articles) _libraryRow(record),
+      if (shown.nextPageToken.isNotEmpty) _loadMore(_publishedTab),
+      if (more) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Published',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ),
+        for (final record in published.articles) _libraryRow(record),
+        if (published.nextPageToken.isNotEmpty) _loadMore(true),
+      ],
+    ];
     return RefreshIndicator(
-      onRefresh: () => _refreshTab(published),
-      child: ListView.separated(
-        key: PageStorageKey('articles-library-$published'),
+      onRefresh: () async {
+        await _refreshTab(_publishedTab);
+        if (both) await _refreshTab(true);
+      },
+      child: ListView.builder(
+        key: PageStorageKey('articles-library-$_publishedTab'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(
           bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.xl,
         ),
-        itemCount:
-            shown.articles.length + (shown.nextPageToken.isEmpty ? 0 : 1),
-        separatorBuilder: (_, _) =>
-            Divider(height: 1, color: colors.outlineVariant),
-        itemBuilder: (context, index) {
-          if (index == shown.articles.length) {
-            return Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Center(
-                child: AppPillButton(
-                  label: 'Load more',
-                  variant: AppButtonVariant.outline,
-                  compact: true,
-                  busy: _loadingMore,
-                  busySemanticsLabel: 'Loading more Articles',
-                  onPressed: _loadingMore ? null : _more,
-                ),
-              ),
-            );
-          }
-          return _libraryRow(shown.articles[index], theme, colors);
-        },
+        itemCount: items.length,
+        itemBuilder: (_, index) => items[index],
       ),
     );
   }
 
-  Widget _libraryRow(
-    ArticleRecord record,
-    ThemeData theme,
-    ColorScheme colors,
-  ) {
+  Widget _loadMore(bool published) => Padding(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    child: Center(
+      child: AppPillButton(
+        label: 'Load more',
+        variant: AppButtonVariant.outline,
+        compact: true,
+        busy: _loadingMore,
+        busySemanticsLabel: 'Loading more Articles',
+        onPressed: _loadingMore ? null : () => _more(published),
+      ),
+    ),
+  );
+
+  /// "Draft, edited 5 minutes ago"; "Dec 14, 1.2K views, 21 replies".
+  String _aboutOf(ArticleRecord record) {
+    final now = DateTime.now();
+    if (!record.published) {
+      return 'Draft, edited ${formatRelativeTimeSpoken(record.updatedAt, now)}';
+    }
+    final open = _updating && record.draft.id == widget.articleId;
+    return [
+      formatDayNear(record.publishedAt ?? record.updatedAt, now),
+      if (record.viewCount case final views?)
+        '${formatCompactCount(views)} ${views == 1 ? 'view' : 'views'}',
+      if (record.replyCount case final n when n > 0)
+        '${formatCompactCount(n)} ${n == 1 ? 'reply' : 'replies'}',
+      if (open && _changes.value > 0) _changesText(_changes.value),
+    ].join(', ');
+  }
+
+  String _changesText(int count) =>
+      '$count ${count == 1 ? 'change' : 'changes'}';
+
+  Widget _libraryRow(ArticleRecord record) {
+    final theme = Theme.of(context);
     final id = record.draft.id;
     final deleting = _deleting.contains(id);
+    final open = widget.articleId == id;
     final location = record.published
         ? AppRouter.articlePath(id)
         : AppRouter.articleEditPath(id);
-    final formattedDate = formatFullDay(record.updatedAt);
     final shareUrl = record.published
         ? ShareLinksScope.maybeOf(context)?.articleUrl(id)
         : null;
-    return InkWell(
-      onTap: deleting ? null : () => _navigate(location),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: AppSpacing.md,
-          top: AppSpacing.md,
-          bottom: AppSpacing.md,
-          end: AppSpacing.xs,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    record.draft.title.isEmpty
-                        ? '(Needs title)'
-                        : record.draft.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    // A published article is never edited again, so its last
-                    // change is when it was published.
-                    '${record.published ? 'Published' : 'Draft'} · '
-                    '$formattedDate',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (record.summary.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      record.summary,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
+    final title = record.draft.title.trim();
+    return Material(
+      color: open ? context.appColors.tealTint : Colors.transparent,
+      child: InkWell(
+        key: ValueKey('article-row-$id'),
+        onTap: deleting ? null : () => _navigate(location),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 12),
+          child: Row(
+            children: [
+              _RowCover(record.coverUrl),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  selected: open,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        title.isEmpty ? 'Untitled' : title,
+                        style: theme.textTheme.titleSmall,
+                        // At large text it takes the lines it needs.
+                        maxLines:
+                            MediaQuery.textScalerOf(context).scale(1) < 1.5
+                            ? 2
+                            : null,
+                        overflow: TextOverflow.fade,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      ValueListenableBuilder(
+                        valueListenable: _changes,
+                        builder: (_, _, _) => Text(
+                          _aboutOf(record),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (deleting)
+                const SizedBox.square(
+                  dimension: AppSpacing.minTapTarget,
+                  child: Center(child: AppSpinner(semanticsLabel: 'Deleting')),
+                )
+              else
+                PopupMenuButton<_LibraryAction>(
+                  tooltip: 'More options',
+                  icon: DzIcon(
+                    DzIcons.more,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  onSelected: (action) => switch (action) {
+                    _LibraryAction.edit => unawaited(
+                      _navigate(AppRouter.articleUpdatePath(id)),
+                    ),
+                    _LibraryAction.copyLink => unawaited(
+                      _copyArticleLink(shareUrl!),
+                    ),
+                    _LibraryAction.delete => unawaited(_delete(record)),
+                  },
+                  itemBuilder: (_) => [
+                    if (record.published)
+                      const PopupMenuItem(
+                        value: _LibraryAction.edit,
+                        child: AppMenuItemRow(
+                          icon: DzIcons.compose,
+                          label: 'Edit article',
+                        ),
+                      ),
+                    if (shareUrl != null)
+                      const PopupMenuItem(
+                        value: _LibraryAction.copyLink,
+                        child: AppMenuItemRow(
+                          icon: DzIcons.link,
+                          label: 'Copy link',
+                        ),
+                      ),
+                    const PopupMenuItem(
+                      value: _LibraryAction.delete,
+                      child: AppMenuItemRow(
+                        icon: DzIcons.trash,
+                        label: 'Delete',
+                        destructive: true,
+                      ),
                     ),
                   ],
-                ],
-              ),
-            ),
-            if (deleting)
-              const SizedBox.square(
-                dimension: 48,
-                child: Center(
-                  child: AppSpinner(semanticsLabel: 'Deleting'),
                 ),
-              )
-            else
-              PopupMenuButton<_LibraryAction>(
-                tooltip: 'More options',
-                onSelected: (action) => switch (action) {
-                  _LibraryAction.open => unawaited(_navigate(location)),
-                  _LibraryAction.copyLink => unawaited(
-                    _copyArticleLink(shareUrl!),
-                  ),
-                  _LibraryAction.delete => unawaited(_delete(record)),
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: _LibraryAction.open, child: AppMenuItemRow(icon: record.published ? Icons.article_outlined : Icons.edit_outlined, label: record.published ? 'Read' : 'Edit',),),
-                  if (shareUrl != null)
-                    PopupMenuItem(value: _LibraryAction.copyLink, child: AppMenuItemRow(icon: Icons.link, label: 'Copy link',),),
-                  PopupMenuItem(value: _LibraryAction.delete, child: AppMenuItemRow(icon: Icons.delete_outline, label: 'Delete', destructive: true,),),
-                ],
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -269,11 +333,10 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     showAppSnack(context, 'Link copied');
   }
 
-  Future<void> _more() async {
-    if (_loadingMore || _page == null) return;
+  Future<void> _more(bool published) async {
+    final previousPage = _pages[published];
+    if (_loadingMore || previousPage == null) return;
     final loadGeneration = _loadGeneration;
-    final published = _publishedTab;
-    final previousPage = _page!;
     setState(() => _loadingMore = true);
     try {
       final page = await _repository.list(
@@ -282,10 +345,9 @@ extension _ArticlesLibrary on _ArticlesScreenState {
       );
       if (mounted &&
           loadGeneration == _loadGeneration &&
-          published == _publishedTab &&
-          _page == previousPage) {
+          _pages[published] == previousPage) {
         setState(
-          () => _page = ArticlePage([
+          () => _pages[published] = ArticlePage([
             ...previousPage.articles,
             ...page.articles,
           ], nextPageToken: page.nextPageToken),
@@ -305,4 +367,140 @@ extension _ArticlesLibrary on _ArticlesScreenState {
   }
 }
 
-enum _LibraryAction { open, copyLink, delete }
+enum _LibraryAction { edit, copyLink, delete }
+
+/// An article's cover in its library row, or a sheet of paper.
+class _RowCover extends StatelessWidget {
+  const _RowCover(this.url);
+
+  final String url;
+
+  static const _size = Size(72, 54);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final paper = ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: Center(
+        child: DzIcon(
+          DzIcons.document,
+          size: 22,
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.field),
+      child: SizedBox.fromSize(
+        size: _size,
+        child: url.isEmpty
+            ? paper
+            : AppNetworkImage(
+                url,
+                expand: true,
+                decodeWidth:
+                    (_size.width * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                errorBuilder: (_) => paper,
+              ),
+      ),
+    );
+  }
+}
+
+/// Beside the library with no article open: the draft edited last, to go on
+/// with, or an invitation to write the first one.
+class _ArticlesStart extends StatelessWidget {
+  const _ArticlesStart({
+    required this.draft,
+    required this.words,
+    required this.onContinue,
+    required this.onNew,
+  });
+
+  /// The draft edited last; null without one.
+  final ArticleRecord? draft;
+
+  /// Its words; null until it is read.
+  final int? words;
+  final VoidCallback? onContinue;
+  final VoidCallback? onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final draft = this.draft;
+    final String text;
+    if (draft == null) {
+      text =
+          'Write something longer than a post. It stays a draft until you '
+          'publish it.';
+    } else {
+      final title = draft.draft.title.trim();
+      final has = [
+        if (words case final words?) '$words ${words == 1 ? 'word' : 'words'}',
+        if (draft.coverUrl.isNotEmpty) 'a cover',
+      ].join(' and ');
+      text = [
+        if (has.isNotEmpty) '“${title.isEmpty ? 'Untitled' : title}” has $has.',
+        'You edited ${has.isEmpty ? '“${title.isEmpty ? 'Untitled' : title}”' : 'it'} '
+            '${formatRelativeTimeSpoken(draft.updatedAt, DateTime.now())}.',
+      ].join(' ');
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 14,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: const SizedBox(
+                  height: 180,
+                  child: AppScene(AppSceneKind.books),
+                ),
+              ),
+              Semantics(
+                header: true,
+                child: Text(
+                  draft == null
+                      ? 'This is where you write'
+                      : 'Pick up where you left off',
+                  style: theme.textTheme.headlineMedium,
+                ),
+              ),
+              Text(
+                text,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  if (draft != null)
+                    AppPillButton(
+                      label: 'Continue writing',
+                      onPressed: onContinue,
+                    ),
+                  AppPillButton(
+                    label: 'New article',
+                    variant: draft == null
+                        ? AppButtonVariant.primary
+                        : AppButtonVariant.outline,
+                    onPressed: onNew,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

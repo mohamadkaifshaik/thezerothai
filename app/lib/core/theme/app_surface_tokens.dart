@@ -242,7 +242,8 @@ abstract final class AppListsLayout {
   // Rows.
   static const double tileSize = 56;
   static const double tileRadius = 16;
-  static const double rowPaddingV = 10;
+  static const double rowPaddingV = 12;
+  static const double rowGap = 14;
 
   // A tab in "Tabs on your Home".
   static const double tabTileSize = 36;
@@ -261,23 +262,24 @@ abstract final class AppMessagesLayout {
   static const double rowPaddingV = 10;
 
   // The thread header's avatar.
-  static const double headerAvatar = 42;
+  static double headerAvatar(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ? 38 : 42;
 
   // Bubbles and the composer pill.
   static const double bubbleRadius = 22;
   static const double bubbleTail = 6;
-  static const double bubblePaddingH = 16;
-  static const double bubblePaddingV = 12;
+  static const double bubblePaddingH = 14;
+  static const double bubblePaddingV = 9;
 
-  /// The caller's bubble glows (0 8 18 teal 28 %); the peer's lifts (0 8 18
-  /// navy 12 %).
-  static const List<BoxShadow> mineShadow = [
-    BoxShadow(color: Color(0x4719D3BE), offset: Offset(0, 8), blurRadius: 18),
-  ];
-  static const double composerWide = 50;
+  /// The widest a bubble grows: its share of the thread, up to a line that
+  /// is still easy to read.
+  static const double bubbleShare = .76;
+  static const double bubbleMax = 480;
+
+  static const double composerField = 46;
 
   /// The words of the first-message page.
-  static const double heroWidth = 320;
+  static const double heroWidth = 300;
   static const double heroAvatar = 84;
 
   // Encrypted thread rows: the lock before a system line, the widest the
@@ -291,103 +293,64 @@ abstract final class AppMessagesLayout {
 abstract final class AppCommunitiesLayout {
   // A community as a row.
   static const double rowTile = 52;
+  static const double rowGap = 14;
   static const double rowPaddingV = 10;
 
   // One of the viewer's own as a card.
-  static const double cardWidth = 156;
+  static const double cardWidth = 148;
   static const double cardPicture = 76;
 }
 
-/// Creator Studio, Advertise and Calls geometry per screen size (dp), from
-/// the dzeroth-mobile, tablet and desktop mocks (dz.css `.empty`, `.card`,
-/// `.display`). Colours come from the theme, gradients from [AppGradients].
+/// Creator Studio geometry (dp).
 abstract final class AppStudioLayout {
-  // Creator Studio stat cards (phone 16 dp, tablet / desktop 18 x 20 dp).
-  static const double pagePaddingPhone = 20;
-  static const double pagePaddingWide = 16;
+  static const double pagePaddingPhone = 16;
+  static const double pagePaddingWide = 24;
+
+  /// Between the cards, and between the four numbers.
+  static const double gap = 14;
   static const double statGap = 12;
-  static const double statPaddingPhone = 16;
-  static const double statPaddingVWide = 18;
-  static const double statPaddingHWide = 20;
-  static const double statValuePhone = 28;
-  static const double statValueWide = 32;
-
-  // The coming-soon page: the phone centres it over teal rings, the tablet
-  // and desktop start it at the leading edge.
-  static const double headlinePhone = 36;
-  static const double headlineWide = 40;
-  static const double actionGap = 12;
-  static const double phoneGap = 18;
-}
-
-/// The optional "Add a profile photo" step after sign-up (CreateProfile
-/// mock's 84 dp dashed circle). Colours come from the theme.
-abstract final class AppPhotoStepLayout {
-  static const double circle = 84;
-  static const double border = 1.5;
-  static const double dash = 6;
-  static const double dashGap = 4;
-  static const double fillAlpha = 0.08;
-  static const double cameraIcon = 26;
 }
 
 /// Article editor geometry (dzeroth-mobile, tablet and desktop Article
 /// mocks): the dashed cover drop, the display title and the toolbar pill.
 /// Colours come from the theme, shadows from [AppShadows].
 abstract final class AppArticlesLayout {
-  static const double gutter = 20;
-  static const double phoneCoverHeight = 170;
-  static const double wideCoverHeight = 220;
+  /// The author's library beside the page.
+  static const double libraryTablet = 320;
+  static const double libraryDesktop = 330;
+
+  /// The width of a tool: eight and the text styles fit a 390 dp phone.
+  static const double tool = 42;
   static const double coverBorder = 1.5;
   static const double coverDash = 7;
   static const double coverDashGap = 5;
   static const double coverFillAlpha = 0.06;
-  static const double phoneTitle = 34;
-  static const double wideTitle = 44;
-  static const double toolbarPadding = 4;
-  static const double toolbarGap = 2;
+
+  static double coverHeight(Size window) => window.width < AppBreakpoints.mobile
+      ? 120
+      : window.width < AppBreakpoints.desktop
+      ? 150
+      : 200;
 }
 
-/// Geometry and light-palette details of the Article reader.
+/// Geometry of the Article reader (dp).
 abstract final class AppArticleReader {
-  static const ink = Color(0xFF0D1528);
-  static const prose = Color(0xFF2A3446);
-  static const rule = Color(0xFFE6EAEE);
+  /// The column of the page, and the wider one of focus mode.
+  static const double column = 640;
+  static const double focusColumn = 680;
+  static const double phoneGutter = 20;
 
-  /// A code block's surface on the light (Pearl) page.
-  static const codeSurface = Color(0xFFF1F3F6);
-  static const double toolbarHeight = 72;
-  static const double toolbarInset = 8;
-  static const double toolbarGap = 6;
-  static const double actionSize = 48;
+  /// Between the parts and the paragraphs of an article.
+  static const double gapPhone = 18;
+  static const double gapWide = 22;
   static const double progressHeight = 3;
-  static const double coverHeight = 210;
-  static const double avatarSize = 36;
-  static const double followHeight = 34;
-  static const double followPadding = 15;
-  static const double followTextSize = 13;
+  static const double avatarSize = 44;
 
-  /// The floating action pill: its widest, its gap to the screen's sides
-  /// and bottom, and the space left under the last reply so the pill never
-  /// covers it.
-  static const double pillMaxWidth = 480;
-  static const double pillMargin = 16;
-  static const double pillReserve = 88;
-}
-
-/// Account pages (Change handle, Download my data, Delete account) and the
-/// Premium and Reset password dialogs: the mocks' padded page with a display
-/// headline and its actions, pinned to the bottom on the phone and inline
-/// from 600 dp. Sizes are dp; headline sizes are [AppTypeTokens.displaySizes].
-abstract final class AppAccountLayout {
-  static const double pagePaddingH = 24;
-  static const double pagePaddingTop = 20;
-  static const double pagePaddingBottom = 32;
-  static const double phoneHeadline = 36;
-  static const double wideHeadline = 48;
-  static const double sectionGap = 16;
-  static const double actionsGap = 10;
-  static const double actionsTop = 22;
+  static double coverHeight(Size window) => window.width < AppBreakpoints.mobile
+      ? 150
+      : window.width < AppBreakpoints.desktop
+      ? 230
+      : 260;
 }
 
 /// Geometry of Explore, Bookmarks, Follow requests, Followers / Following,
@@ -407,106 +370,14 @@ abstract final class AppExplorePeopleLayout {
   static const int mediaTabletColumns = 4;
   static const double mediaTileAspect = 0.75;
   static const double mediaGap = 6;
-
-  /// Edit profile: the flat band behind the avatar from 600 dp, how far the avatar hangs over its
-  /// bottom edge, the surface-coloured ring round it, and the form's side
-  /// padding on a phone and from 600 dp.
-  static const double editBandWide = 150;
-  static const double editAvatarOverlap = 48;
-  static const double editAvatarRing = 4;
-  static const double editAvatarGap = 14;
-  static const double editPaddingWide = 16;
 }
 
-/// Settings geometry per screen size (dp): the phone mock's raised cards
-/// (dzeroth-mobile Settings) and the tablet / desktop mocks' flat boxes and
-/// category list (dz.css `.box`, `.row`, `.sect`, `.search`). Colours come
-/// from the theme, gradients from [AppGradients], shadows from [AppShadows].
-abstract final class AppSettingsLayout {
-  // Phone page.
-  static const double pagePaddingH = 20;
-  static const double groupGap = 18;
-  static const double labelGap = 8;
-  static const double labelInset = 4;
-  static const double raisedPadding = 4;
-  static const double raisedRowMinHeight = 64;
-  static const double raisedRowPaddingH = 14;
-  static const double raisedRowPaddingV = 6;
-  static const double raisedRowGap = 14;
-
-  // Tablet / desktop.
-  static const double flatRowPaddingH = 16;
-  static const double flatRowPaddingV = 12;
-  static const double flatRowGap = 12;
-  static const double flatLabelTop = 20;
-  static const double flatLabelBottom = 8;
-  static const double searchHeight = 46;
-  static const double searchBottom = 10;
-  static const double selectedBarWidth = 3;
-
-  /// Row titles in both looks: 15 sp, the UI weight.
-  static const double titleSize = 15;
-}
-
-/// Splash, sign-in and sign-up geometry per screen size (dp), from the
-/// dzeroth-mobile, tablet and desktop Splash / SignIn / SignUp mocks. Colours
-/// come from the theme, gradients from [AppGradients].
+/// Splash, sign-in and sign-up geometry (dp).
 abstract final class AppAuthLayout {
-  // Teal rings: (diameter, alpha) from the inside out.
-  static const List<(double, double)> phoneRings = [
-    (112, .4),
-    (208, .24),
-    (320, .12),
-  ];
-  static const List<(double, double)> wideRings = [
-    (180, .4),
-    (300, .24),
-    (420, .12),
-    (600, .08),
-    (820, .05),
-  ];
-
-  /// Phone ring centre, from the top-right corner.
-  static const Offset phoneRingsFromTopEnd = Offset(60, 120);
-
-  /// Tablet ring centre, from the top-right corner.
-  static const Offset tabletRingsFromTopEnd = Offset(210, 260);
-
-  // Phone page.
-  static const double phonePaddingH = 24;
-  static const double phonePaddingTop = 12;
-  static const double phonePaddingBottom = 24;
-  static const double phoneDisplaySize = 40;
-  static const double phoneFieldGap = 12;
-  static const double phoneHeaderTop = 12;
-  static const double phoneFieldsTop = 16;
-
-  // Tablet page (one centred column).
-  static const double tabletPaddingH = 64;
-  static const double tabletPaddingV = 48;
-  static const double tabletFormWidth = 540;
-
-  // Desktop: the panel beside the form.
-  static const double desktopHeroPaddingV = 56;
-  static const double desktopFormPaddingH = 64;
-
-  /// The form panel's side padding on the even split (landscape tablets,
-  /// small laptops).
-  static const double splitFormPaddingH = 40;
-
-  static const double desktopFormWidth = 470;
-
-  /// Form headline on tablet and desktop.
-  static const double wideDisplaySize = 52;
-
-  // Shared form rhythm.
-  static const double eyebrowGap = 14;
-  static const double fieldsTop = 32;
-  static const double fieldLabelGap = 6;
+  static const double fieldLabelGap = 7;
 
   /// The reserved request-error line above an auth submit button.
   static const double formErrorSlot = 32;
-  static const double actionsGap = 14;
   static const double socialGap = 10;
   static const double socialHeight = 52;
   static const double socialMarkSize = 18;
@@ -515,7 +386,6 @@ abstract final class AppAuthLayout {
   // Android, iOS and web launch screens draw it, so the hand-off from the
   // native splash to the first Flutter frame does not move or blink.
   static const double splashMark = 112;
-
   static const double splashWordmarkPhone = 18;
   static const double splashWordmarkWide = 22;
 
@@ -562,84 +432,4 @@ abstract final class AppProfileLayout {
   /// Media tab grid: three columns, 2 dp apart and around, on a phone.
   static const int mediaColumns = 3;
   static const double mediaGap = 2;
-}
-
-/// The phone Plus page (design screen 27): a full navy page with teal rings
-/// at the top-right, a 56 dp header with the close X, and a Plus card.
-abstract final class AppPremiumPhone {
-  static const double headerHeight = 56;
-  static const double headerPadH = AppSpacing.sm;
-  static const double closeTarget = 44;
-  static const double closeIcon = 22;
-  static const double closeStroke = 2;
-
-  /// Body padding `0 20 20`.
-  static const double bodyPadH = 20;
-  static const double bodyPadBottom = 20;
-
-  /// Rings: radius and stroke alpha, centred this far in and down from the
-  /// page's top-right corner.
-  static const List<(double, double)> rings = [
-    (90, .25),
-    (150, .14),
-    (205, .08),
-  ];
-  static const Offset ringsFromTopEnd = Offset(60, 60);
-
-  static const double eyebrowSize = 13;
-  static const double eyebrowSpacing = 2;
-  static const double titleSize = 32;
-  static const double titleHeight = 37 / 32;
-  static const double titleSpacing = -0.8;
-  static const double subtitleSize = 15;
-  static const double subtitleGap = AppSpacing.sm;
-  static const double cardTop = 18;
-
-  /// The price card: radius 24, a 1.5 teal border and 18 dp padding.
-  static const double cardRadius = 24;
-  static const double cardBorder = 1.5;
-  static const double cardPad = 18;
-  static const double priceSize = 30;
-  static const double periodSize = 14;
-  static const double noteSize = 12;
-  static const double perksTop = 14;
-  static const double perkGap = 10;
-  static const double perkSize = 15;
-  static const double perkHeight = 21 / 15;
-  static const double perkIcon = 20;
-  static const double perkIconStroke = 2.6;
-
-  /// The Get Plus pill.
-  static const double buttonTop = 16;
-  static const double buttonHeight = 54;
-  static const double buttonSize = 16;
-
-  /// The footer: 12 / 18 text, 10 dp under the button.
-  static const double footerTop = 10;
-  static const double footerSize = 12;
-  static const double footerHeight = 18 / 12;
-
-  static const Color page = AppPalette.navy;
-  static const Color card = AppPalette.navy2;
-  static const Color accent = AppPalette.tealElectric;
-  static const Color muted = AppPalette.mutedOnDark;
-  // Brand light tone on navy (premium audit P3): pearl, not pure white.
-  static const Color ink = AppPalette.pearl;
-  static const Color onAccent = AppPalette.navy;
-}
-
-/// The drawing of an area ([AreaPicture]): ground, green, water and streets.
-abstract final class AppAreaPicture {
-  static const light = (
-    ground: Color(0xFFE9EFE8),
-    green: Color(0xFFD9E5D6),
-    water: Color(0xFFCFE3EA),
-    street: Color(0xFFFFFFFF),
-  );
-  static const dark = (
-    ground: Color(0xFF16233A),
-    green: Color(0xFF1B3038),
-    water: Color(0xFF1C3850),
-    street: Color(0xFF26385A),
-  );
 }

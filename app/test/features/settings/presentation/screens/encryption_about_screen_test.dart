@@ -4,9 +4,10 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
-import 'package:dzeroth/features/messages/presentation/e2ee/widgets/claim_headline.dart';
+import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -18,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
@@ -29,9 +31,13 @@ void main() {
   const live = {kFeatureClaimLive, kFeatureE2eeRequired};
 
   late FakeEncryptionDevice device;
+  late FakeEncryptedMessaging port;
 
   setUpAll(() => registerFallbackValue(OnboardingState()));
-  setUp(() => device = FakeEncryptionDevice());
+  setUp(() {
+    device = FakeEncryptionDevice();
+    port = FakeEncryptedMessaging();
+  });
 
   Future<GoRouter> pump(
     WidgetTester tester, {
@@ -74,11 +80,23 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
+    final status = EncryptionStatusCubit(
+      device: device,
+      messaging: port,
+      flagOn: () => true,
+    );
+    addTearDown(status.close);
     await tester.pumpWidget(
-      BlocProvider<OnboardingBloc>.value(
-        value: onboarding,
-        child: RepositoryProvider<EncryptionDevice>.value(
-          value: device,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<OnboardingBloc>.value(value: onboarding),
+          BlocProvider<EncryptionStatusCubit>.value(value: status),
+        ],
+        child: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<EncryptionDevice>.value(value: device),
+            RepositoryProvider<EncryptedMessaging?>.value(value: port),
+          ],
           child: MaterialApp.router(
             theme: buildAppTheme(brightness: brightness),
             routerConfig: router,
@@ -97,47 +115,53 @@ void main() {
 
   Finder rich(String text) => find.textContaining(text, findRichText: true);
 
-  group('Settings > Encrypted messages > About', () {
-    testWidgets('claim live: the headline leads About, with its covers link', (
-      tester,
-    ) async {
-      final router = await pump(
+  group('the card of Settings > Encrypted messages', () {
+    Future<GoRouter> open(
+      WidgetTester tester, {
+      Set<String> features = live,
+    }) async {
+      port.setOwnDevices(
+        const OwnDeviceList(
+          devices: [
+            OwnDevice(ref: 'a', thisDevice: true),
+            OwnDevice(ref: 'b', thisDevice: false),
+          ],
+        ),
+      );
+      return pump(
         tester,
+        features: features,
         initial: AppRouter.encryptionSettingsPath,
       );
-      expect(find.text(kClaimHeadline), findsOneWidget);
-      expect(find.byKey(ClaimHeadlineBody.coversKey), findsOneWidget);
-      expect(find.text(kEncryptionHelp1), findsOneWidget);
-      expect(
-        tester.getRect(find.text(kClaimHeadline)).top,
-        lessThan(tester.getRect(find.text(kEncryptionHelp1)).top),
-      );
-      await tester.tap(find.byKey(ClaimHeadlineBody.coversKey));
+    }
+
+    testWidgets('claim live: who can read the messages, and About is there', (
+      tester,
+    ) async {
+      final router = await open(tester);
+      expect(find.text(kEncryptionLockedTitle), findsOneWidget);
+      expect(find.text(encryptionLockedBody(2)), findsOneWidget);
+      await tester.tap(find.text(kClaimAboutTitle));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, AppRouter.encryptionAboutPath);
       expect(find.text(kClaimAboutLead), findsOneWidget);
     });
 
-    testWidgets('the headline is hidden without claim_live: today\'s lines', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        features: {kFeatureE2eeRequired},
-        initial: AppRouter.encryptionSettingsPath,
-      );
-      expect(find.text(kClaimHeadline), findsNothing);
-      expect(find.byKey(ClaimHeadlineBody.coversKey), findsNothing);
-      for (final line in encryptionHelpLines(web: false)) {
-        expect(find.text(line), findsOneWidget);
-      }
+    testWidgets('without claim_live it claims nothing', (tester) async {
+      await open(tester, features: {kFeatureE2eeRequired});
+      expect(find.text(kEncryptionLockedTitle), findsNothing);
+      expect(find.textContaining('Not even'), findsNothing);
+      expect(find.text(kEncryptionManageTitle), findsOneWidget);
     });
 
-    testWidgets('hidden while the vault is unavailable', (tester) async {
+    testWidgets('a vault that does not open: no card of that kind', (
+      tester,
+    ) async {
       device.vaultStatus.value = VaultStatus.unavailable;
-      await pump(tester, initial: AppRouter.encryptionSettingsPath);
-      expect(find.text(kClaimHeadline), findsNothing);
-      expect(find.text(kEncryptionHelp1), findsOneWidget);
+      await open(tester);
+      expect(find.text(kEncryptionLockedTitle), findsNothing);
+      expect(find.text(kEncryptionManageTitle), findsNothing);
+      expect(find.text(kStatusUnavailableTitle), findsOneWidget);
     });
   });
 

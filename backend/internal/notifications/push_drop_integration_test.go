@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// DropPushRegistrations on the emulator (lane D PR 5): every device of the account and the token entries that still name
+// DropPushRegistrationsBefore on the emulator (lane D PR 5): every device of the account from before the cut and the token entries that still name
 // it are deleted, a token another account took over is kept, the push preferences and other accounts are untouched, a
 // second call is 0, and more devices than one page are all dropped.
-func TestIntegration_DropPushRegistrations(t *testing.T) {
+func TestIntegration_DropPushRegistrationsBefore(t *testing.T) {
 	client := newTestClient(t)
 	repo := NewFirestoreRepo(client)
 	ctx := context.Background()
@@ -30,7 +30,7 @@ func TestIntegration_DropPushRegistrations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	n, err := repo.DropPushRegistrations(ctx, "alice")
+	n, err := repo.DropPushRegistrationsBefore(ctx, "alice", t0)
 	if err != nil || n != 3 {
 		t.Fatalf("drop = %d, %v; want 3, nil", n, err)
 	}
@@ -53,7 +53,7 @@ func TestIntegration_DropPushRegistrations(t *testing.T) {
 	}
 
 	// Idempotent: nothing left is 0, nil.
-	if n, err := repo.DropPushRegistrations(ctx, "alice"); err != nil || n != 0 {
+	if n, err := repo.DropPushRegistrationsBefore(ctx, "alice", t0); err != nil || n != 0 {
 		t.Fatalf("second drop = %d, %v; want 0, nil", n, err)
 	}
 
@@ -66,10 +66,50 @@ func TestIntegration_DropPushRegistrations(t *testing.T) {
 		}
 	}
 	b.End()
-	if n, err := repo.DropPushRegistrations(ctx, "carol"); err != nil || n != many {
+	if n, err := repo.DropPushRegistrationsBefore(ctx, "carol", t0); err != nil || n != many {
 		t.Fatalf("paged drop = %d, %v; want %d", n, err, many)
 	}
 	if got := countDocs(t, client, "users/carol/devices"); got != 0 {
 		t.Errorf("carol has %d devices left, want 0", got)
 	}
+}
+
+// Each drop takes the registrations of the sign-ins it is for and leaves the rest, their token entries included; a device
+// that signs in again is written again inside refreshInterval, so its registration names the new sign-in.
+func TestIntegration_DropPushRegistrations_BySignIn(t *testing.T) {
+	client := newTestClient(t)
+	repo := NewFirestoreRepo(client)
+	ctx := context.Background()
+	add := func(id, tok string, signedInAt, now time.Time) {
+		t.Helper()
+		mustNoErr(t, repo.RegisterDevice(ctx, "alice", Device{ID: id, Token: tok, Platform: PlatformAndroid, SignedInAt: signedInAt}, now))
+	}
+	const lost, mine, tablet = "device-alice-0lost1", "device-alice-0mine1", "device-alice-tablet"
+	add(lost, "tok-lost", t0, t0.Add(3*time.Hour))
+	add(tablet, "tok-tablet", t0.Add(time.Hour), t0.Add(3*time.Hour))
+	add(mine, "tok-mine", t0.Add(time.Hour), t0.Add(3*time.Hour))
+	add(mine, "tok-mine", t0.Add(2*time.Hour), t0.Add(3*time.Hour+time.Minute))
+
+	left := func(want ...string) {
+		t.Helper()
+		if got := countDocs(t, client, "users/alice/devices"); got != len(want) {
+			t.Errorf("alice has %d devices, want %v", got, want)
+		}
+		for _, id := range want {
+			if !docExists(t, client, "users/alice/devices/"+id) {
+				t.Errorf("%s was dropped", id)
+			}
+		}
+	}
+	if n, err := repo.DropPushRegistrationsOf(ctx, "alice", t0); err != nil || n != 1 {
+		t.Fatalf("drop of one = %d, %v; want 1, nil", n, err)
+	}
+	left(mine, tablet)
+	if docExists(t, client, "deviceTokens/"+TokenKey("tok-lost")) || !docExists(t, client, "deviceTokens/"+TokenKey("tok-mine")) {
+		t.Error("the token entries do not follow their devices")
+	}
+	if n, err := repo.DropPushRegistrationsBefore(ctx, "alice", t0.Add(2*time.Hour)); err != nil || n != 1 {
+		t.Fatalf("drop before the cut = %d, %v; want 1, nil", n, err)
+	}
+	left(mine)
 }

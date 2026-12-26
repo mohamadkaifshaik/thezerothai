@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
@@ -42,7 +43,7 @@ class NewestButton extends StatelessWidget {
           elevation: 2,
           child: AppIconButton(
             key: buttonKey,
-            icon: Icons.keyboard_arrow_down,
+            icon: DzIcons.chevronDown,
             tooltip: switch (count) {
               0 => 'Jump to newest',
               1 => '1 new message',

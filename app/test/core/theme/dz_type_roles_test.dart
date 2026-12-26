@@ -21,14 +21,6 @@ void main() {
         )
       >{
         // Z* artboards are Inter throughout.
-        'headlineL (ZArea)': (
-          AppTextStyles.dzHeadlineL,
-          'Inter',
-          30,
-          FontWeight.w800,
-          -0.8,
-          36,
-        ),
         'heroTitle (ZPlanDetail)': (
           AppTextStyles.dzHeroTitle,
           'Inter',
@@ -50,7 +42,7 @@ void main() {
           'Inter',
           22,
           FontWeight.w800,
-          -0.4,
+          -0.44,
           28,
         ),
         'heading (ZCommunities)': (
@@ -66,8 +58,8 @@ void main() {
           'Inter',
           17,
           FontWeight.w700,
-          0,
-          22,
+          -0.17,
+          24,
         ),
         'cardTitle (ZLists)': (
           AppTextStyles.dzCardTitle,
@@ -77,47 +69,13 @@ void main() {
           0,
           22,
         ),
-        'eyebrow (ZWelcome)': (
-          AppTextStyles.dzEyebrow,
-          'Inter',
-          13,
-          FontWeight.w700,
-          2,
-          18,
-        ),
-        // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
-        // brand system sets them in Inter Display and the font is not bundled.
-        'screenTitle (DzPlans)': (
-          AppTextStyles.dzScreenTitle,
-          'PlusJakartaSans',
-          24,
-          FontWeight.w800,
-          0,
-          30,
-        ),
-        'composeTitle (DzCompose)': (
-          AppTextStyles.dzComposeTitle,
-          'PlusJakartaSans',
-          18,
-          FontWeight.w800,
-          0,
-          24,
-        ),
         'wordmark (DzHome)': (
           AppTextStyles.dzWordmark,
-          'PlusJakartaSans',
-          17,
-          FontWeight.w800,
-          5,
-          22,
-        ),
-        'sectionCaps': (
-          AppTextStyles.dzSectionCaps,
           'Inter',
-          12,
-          FontWeight.w700,
-          2.5,
           16,
+          FontWeight.w800,
+          1.28,
+          22,
         ),
         'rowTitle': (
           AppTextStyles.dzRowTitle,
@@ -136,9 +94,9 @@ void main() {
           0,
           27,
         ),
-        'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 19),
+        'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 18),
         'count': (AppTextStyles.dzCount, 'Inter', 13, FontWeight.w600, 0, 18),
-        'chip': (AppTextStyles.dzChip, 'Inter', 15, FontWeight.w600, 0, 20),
+        'chip': (AppTextStyles.dzChip, 'Inter', 14, FontWeight.w600, 0, 20),
       };
 
   for (final theme in [appLightTheme, appDarkTheme]) {
@@ -159,10 +117,7 @@ void main() {
         });
       }
 
-      test('headings set in Inter Display, body in Inter', () {
-        final title = AppTextStyles.dzScreenTitle(theme);
-        expect(title.fontFamily, 'Inter');
-        expect(title.fontVariations?.single.value, 32);
+      test('body text is Inter at its text size', () {
         expect(AppTextStyles.dzBody(theme).fontFamily, 'Inter');
         expect(AppTextStyles.dzBody(theme).fontVariations?.single.value, 14);
       });

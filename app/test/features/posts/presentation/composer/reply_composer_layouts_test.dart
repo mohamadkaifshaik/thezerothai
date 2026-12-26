@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_route.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/post/card/conversation_row.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -83,7 +82,7 @@ final _cases =
         height: 768,
         flags: kComposerTabletFlags,
         cold: false,
-        expected: ComposerPresentation.tabletDialog,
+        expected: ComposerPresentation.dialog,
       ),
       (
         name: 'desktop',
@@ -91,7 +90,7 @@ final _cases =
         height: 900,
         flags: kComposerTabletFlags,
         cold: false,
-        expected: ComposerPresentation.legacyDialog,
+        expected: ComposerPresentation.dialog,
       ),
       (
         name: 'tablet cold start',
@@ -272,8 +271,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Still here');
     await tester.pump();
     for (final (width, presentation) in [
-      (1024.0, ComposerPresentation.tabletDialog),
-      (1440.0, ComposerPresentation.legacyDialog),
+      (1024.0, ComposerPresentation.dialog),
+      (1440.0, ComposerPresentation.dialog),
       (390.0, ComposerPresentation.fullScreen),
     ]) {
       await rig.resize(tester, width);
@@ -333,13 +332,10 @@ void main() {
       padding: const EdgeInsets.only(top: 24, bottom: 34),
     );
     await rig.push(tester, AppRouter.composeReplyPath(rig.parent.post.postId));
-    expect(_presentation(tester), ComposerPresentation.legacyDialog);
+    expect(_presentation(tester), ComposerPresentation.dialog);
     final dialog = tester.getRect(findReplyComposer());
-    // The tools: 6 + 48 + 6 above the dialog's bottom edge, no more.
-    expect(
-      dialog.bottom - tester.getCenter(_ring).dy,
-      closeTo(6 + AppSpacing.minTapTarget / 2, 1),
-    );
+    // The tools: 6 + 44 + 6 above the dialog's bottom edge, no more.
+    expect(dialog.bottom - tester.getCenter(_ring).dy, closeTo(6 + 44 / 2, 1));
   });
 
   group('screenshots', () {

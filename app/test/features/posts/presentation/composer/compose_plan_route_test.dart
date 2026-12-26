@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/router/routes/compose_routes.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -22,7 +23,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-
 
 class _MockPosts extends Mock implements PostsRepository {}
 
@@ -95,7 +95,7 @@ void main() {
           path: '/',
           builder: (_, _) => const Scaffold(body: Text('home page')),
         ),
-        AppRouter.composeRoute(),
+        buildComposeRoute(),
       ],
     );
     addTearDown(router.dispose);

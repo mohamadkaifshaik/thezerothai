@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -73,7 +75,7 @@ class CaptionsPanel extends StatelessWidget {
             child: _languageAndGenerate(
               EditorPill(
                 label: 'Generate',
-                icon: Icons.closed_caption_outlined,
+                icon: DzIcons.alt,
                 light: true,
                 onPressed: busy ? null : onGenerate,
               ),
@@ -94,7 +96,7 @@ class CaptionsPanel extends StatelessWidget {
             wide: wide,
             child: EditorPill(
               label: 'Import file',
-              icon: Icons.upload_file_outlined,
+              icon: DzIcons.upload,
               stretch: true,
               onPressed: busy ? null : onImport,
             ),
@@ -165,13 +167,13 @@ class CaptionsPanel extends StatelessWidget {
         children: [
           AppPillButton(
             label: 'Replace',
-            icon: Icons.upload_file_outlined,
+            icon: DzIcons.upload,
             variant: AppButtonVariant.text,
             onPressed: busy ? null : onImport,
           ),
           AppPillButton(
             label: 'Remove',
-            icon: Icons.delete_outline,
+            icon: DzIcons.trash,
             variant: AppButtonVariant.text,
             semanticsLabel: 'Remove all captions',
             onPressed: busy ? null : onRemoveAll,
@@ -193,7 +195,7 @@ class CaptionsPanel extends StatelessWidget {
           PopupMenuItem(
             value: code,
             child: AppMenuItemRow(
-              icon: Icons.language,
+              icon: DzIcons.globe,
               label: name,
               selected: code == languageCode,
             ),
@@ -209,8 +211,8 @@ class CaptionsPanel extends StatelessWidget {
         child: Row(
           spacing: AppSpacing.sm,
           children: [
-            const Icon(
-              Icons.language,
+            const DzIcon(
+              DzIcons.globe,
               size: AppIconSize.sm,
               color: EditorColors.onButton,
             ),
@@ -226,8 +228,8 @@ class CaptionsPanel extends StatelessWidget {
                 ),
               ),
             ),
-            const Icon(
-              Icons.expand_more,
+            const DzIcon(
+              DzIcons.chevronDown,
               size: AppIconSize.sm,
               color: EditorColors.onButton,
             ),
@@ -293,8 +295,8 @@ class _ClosedCaption extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.edit_outlined,
+              const DzIcon(
+                DzIcons.compose,
                 size: AppIconSize.sm,
                 color: EditorColors.hint,
               ),
@@ -353,7 +355,7 @@ class _OpenCaptionState extends State<_OpenCaption> {
             children: [
               Expanded(child: Text(_times(widget.cue), style: _timesStyle)),
               AppIconButton(
-                icon: Icons.delete_outline,
+                icon: DzIcons.trash,
                 tooltip: 'Remove this caption',
                 color: EditorColors.hint,
                 onPressed: widget.onRemove,

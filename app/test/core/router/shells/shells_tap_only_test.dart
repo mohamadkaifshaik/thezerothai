@@ -134,10 +134,10 @@ void main() {
       );
       expect(RegExp(r'premiumPath').allMatches(rows).length, 1);
       expect(
-        rows.replaceAll(RegExp(r'\s+'), ' '),
+        rows.replaceAll(RegExp(r'\s+'), ''),
         contains(
-          'onTap: () => context.push( AppRouter.premiumPath, '
-          'extra: kUpsellPushExtra, )',
+          'onTap:()=>context.push(AppRouter.premiumPath,'
+          'extra:kUpsellPushExtra',
         ),
       );
     });

@@ -1,15 +1,20 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../domain/reply_audience.dart';
 
 /// The leading icon of an audience: globe, person with a check, "@".
-IconData replyAudienceIcon(ReplyAudience audience) => switch (audience) {
-  ReplyAudience.everyone => Icons.public,
-  ReplyAudience.following => Icons.how_to_reg_outlined,
-  ReplyAudience.mentionedOnly => Icons.alternate_email,
+DzIconData replyAudienceIcon(ReplyAudience audience) => switch (audience) {
+  ReplyAudience.everyone => DzIcons.globe,
+  ReplyAudience.following => DzIcons.personAdd,
+  ReplyAudience.mentionedOnly => DzIcons.at,
 };
 
 /// The "Who can reply?" sheet of the composer: the three launch
@@ -22,20 +27,43 @@ Future<ReplyAudience?> showReplyAudienceSheet(
   BuildContext context, {
   required ReplyAudience selected,
   BuildContext? anchor,
+  VoidCallback? onLabel,
 }) {
   return showAppSheet<ReplyAudience>(
     context: context,
     material: const MaterialSheetOptions(showDragHandle: true),
     onTablet: AppSheetOnTablet.menu,
     anchor: anchor,
-    builder: (_) => ReplyAudienceSheet(selected: selected),
+    builder: (_) => ReplyAudienceSheet(selected: selected, onLabel: onLabel),
+  );
+}
+
+/// The way from a sheet of the composer to the post's label.
+class PostLabelRow extends StatelessWidget {
+  const PostLabelRow({super.key, required this.onTap, this.role});
+
+  final VoidCallback onTap;
+  final SemanticsRole? role;
+
+  @override
+  Widget build(BuildContext context) => SheetOptionRow(
+    icon: DzIcons.tag,
+    label: 'Label this post',
+    role: role,
+    onTap: () {
+      Navigator.of(context).pop();
+      onTap();
+    },
   );
 }
 
 class ReplyAudienceSheet extends StatelessWidget {
-  const ReplyAudienceSheet({super.key, required this.selected});
+  const ReplyAudienceSheet({super.key, required this.selected, this.onLabel});
 
   final ReplyAudience selected;
+
+  /// Opens the post's label instead; null: this post takes none.
+  final VoidCallback? onLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -67,16 +95,12 @@ class ReplyAudienceSheet extends StatelessWidget {
                 label: audience.optionLabel,
                 selected: audience == selected,
                 onTap: () => Navigator.of(context).pop(audience),
-                trailing: Icon(
-                  audience == selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: AppIconSize.lg,
-                  color: audience == selected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
+                trailing: SettingsRing(chosen: audience == selected),
               ),
+            if (onLabel case final onLabel?) ...[
+              const Divider(),
+              PostLabelRow(onTap: onLabel),
+            ],
             const SizedBox(height: AppSpacing.sm),
           ],
         ),

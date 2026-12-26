@@ -18,7 +18,7 @@ const kEditProfilePreviewTitle = 'How others see you';
 const kEditProfilePreviewUnsaved = "Includes changes you haven't saved yet.";
 
 /// The profile others would see if the form were saved now: [saved] with the
-/// form's name, bio, location and website (as the save would send them,
+/// form's name, bio, location and links (as the save would send them,
 /// trimmed and normalized). Counts, the join
 /// date, the handle and the badges stay the saved ones.
 ///
@@ -36,7 +36,9 @@ identity.Profile editProfilePreviewProfile(
   if (state.extrasEnabled) {
     profile
       ..location = normalizeProfileLocation(state.location)
-      ..website = normalizeEditedProfileWebsite(state.website);
+      ..website = normalizeEditedProfileWebsite(state.website)
+      ..socialLinks.clear()
+      ..socialLinks.addAll(state.socialLinks);
   } else {
     if (state.locationRemoved) profile.location = '';
     if (state.websiteRemoved) profile.website = '';

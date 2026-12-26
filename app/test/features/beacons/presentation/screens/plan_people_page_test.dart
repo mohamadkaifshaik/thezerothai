@@ -5,10 +5,9 @@ import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_seats_
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
@@ -173,12 +172,7 @@ void main() {
     seed();
     await open(tester, 390);
     final track = tester.getRect(
-      find
-          .descendant(
-            of: find.byType(AppTabBar),
-            matching: find.byType(Material),
-          )
-          .first,
+      find.byWidgetPredicate((w) => w is AppSegmentedChoice),
     );
     final card = tester.getRect(seats);
     expect((track.left, track.right), (card.left, card.right));

@@ -61,11 +61,11 @@ var ErrRevokeRefused = errors.New("keys: session revoke refused")
 
 // PushRegistrations is the seam to notifications' push registrations (users/{uid}/devices and their deviceTokens
 // entries); the composition root fills it, keys never imports notifications (removal-server design Q9, lane D PR 5).
-// DropPushRegistrations deletes every push registration of uid and answers how many it deleted. It is idempotent (an
-// account without registrations is 0, nil) and keeps the user's push preferences. Honest devices register again on their
-// next app start, after their sign-in.
+// DropPushRegistrationsBefore deletes the push registrations of uid's sign-ins before cut and answers how many it deleted.
+// It is idempotent (an account without registrations is 0, nil) and keeps the user's push preferences. Honest devices
+// register again after their next sign-in; the caller's own registration is from the cut, so it stays.
 type PushRegistrations interface {
-	DropPushRegistrations(ctx context.Context, uid string) (int, error)
+	DropPushRegistrationsBefore(ctx context.Context, uid string, cut time.Time) (int, error)
 }
 
 // GroupDevices is messaging's encrypted-group membership of key devices (messaging.FirestoreRepo.RemoveGroupDevice,
@@ -76,7 +76,7 @@ type GroupDevices interface {
 	RemoveGroupDevice(ctx context.Context, uid, deviceID string) (int, error)
 }
 
-// PushDropReasoner is implemented by a DropPushRegistrations error that names the stage that failed (notifications'
+// PushDropReasoner is implemented by a DropPushRegistrationsBefore error that names the stage that failed (notifications'
 // DropError: "query", "token_index", "commit" or "raced"). keys logs that fixed word, never the error text; an error
 // without it logs "unknown", and a drop that ran out of its deadline logs "deadline".
 type PushDropReasoner interface {

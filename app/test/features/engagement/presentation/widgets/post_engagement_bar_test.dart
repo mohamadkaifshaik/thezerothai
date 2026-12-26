@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -227,8 +228,8 @@ void main() {
     expect(find.text('1.2K'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
-    expect(byActionIcon(Icons.favorite), findsOneWidget);
-    expect(byActionIcon(Icons.ios_share), findsNothing);
+    expect(findDz(DzIcons.like, filled: true), findsOneWidget);
+    expect(findDz(DzIcons.share), findsNothing);
   });
 
   testWidgets('semantics: labelled buttons with the state and count', (
@@ -251,10 +252,10 @@ void main() {
     stubLike(() => completer.future);
     await pump(tester, _view());
 
-    await tester.tap(byActionIcon(Icons.favorite_border));
+    await tester.tap(findDz(DzIcons.like, filled: false));
     await tester.pump();
 
-    expect(byActionIcon(Icons.favorite), findsOneWidget);
+    expect(findDz(DzIcons.like, filled: true), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     verify(
       () => repo.like(
@@ -274,10 +275,10 @@ void main() {
     stubLike(() async => throw const QuotaExceededException('x'));
     await pump(tester, _view());
 
-    await tester.tap(byActionIcon(Icons.favorite_border));
+    await tester.tap(findDz(DzIcons.like, filled: false));
     await tester.pumpAndSettle();
 
-    expect(byActionIcon(Icons.favorite_border), findsOneWidget);
+    expect(findDz(DzIcons.like, filled: false), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
     expect(
       find.text("You've reached today's limit for likes. It resets tomorrow."),
@@ -292,7 +293,7 @@ void main() {
 
     // Counts are unknown on a REPOST row: nothing is shown until an answer.
     expect(find.text('0'), findsNothing);
-    await tester.tap(byActionIcon(Icons.favorite_border));
+    await tester.tap(findDz(DzIcons.like, filled: false));
     await tester.pumpAndSettle();
 
     verify(
@@ -307,7 +308,7 @@ void main() {
   testWidgets('a refreshed row beats an older cubit entry', (tester) async {
     stubLike(() async => _answer(liked: true, likes: 5));
     await pump(tester, _view());
-    await tester.tap(byActionIcon(Icons.favorite_border));
+    await tester.tap(findDz(DzIcons.like, filled: false));
     await tester.pumpAndSettle();
     expect(find.text('5'), findsOneWidget);
 
@@ -327,7 +328,7 @@ void main() {
       ).thenAnswer((_) async => _answer(reposted: true, reposts: 3));
       await pump(tester, _view());
 
-      await tester.tap(byActionIcon(Icons.repeat));
+      await tester.tap(findDz(DzIcons.repost));
       await tester.pumpAndSettle();
       expect(find.text('Repost'), findsOneWidget);
       expect(find.text('Quote'), findsOneWidget);
@@ -352,7 +353,7 @@ void main() {
       ).thenAnswer((_) async => _answer(reposts: 1));
       await pump(tester, _view(reposted: true));
 
-      await tester.tap(byActionIcon(Icons.repeat));
+      await tester.tap(findDz(DzIcons.repost));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Undo repost'));
       await tester.pumpAndSettle();
@@ -370,7 +371,7 @@ void main() {
     ) async {
       await pump(tester, _view());
 
-      await tester.tap(byActionIcon(Icons.repeat));
+      await tester.tap(findDz(DzIcons.repost));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Quote'));
       await tester.pumpAndSettle();
@@ -387,7 +388,7 @@ void main() {
     });
 
     Future<void> expectQuoteAbsent(WidgetTester tester) async {
-      await tester.tap(byActionIcon(Icons.repeat));
+      await tester.tap(findDz(DzIcons.repost));
       await tester.pumpAndSettle();
 
       expect(find.text('Repost'), findsOneWidget);
@@ -418,7 +419,7 @@ void main() {
     testWidgets('dismissing the sheet sends nothing', (tester) async {
       await pump(tester, _view());
 
-      await tester.tap(byActionIcon(Icons.repeat));
+      await tester.tap(findDz(DzIcons.repost));
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -433,7 +434,7 @@ void main() {
     ) async {
       await pump(tester, _view());
 
-      await tester.tap(byActionIcon(Icons.chat_bubble_outline));
+      await tester.tap(findDz(DzIcons.reply));
       await tester.pumpAndSettle();
 
       expect(pushedLocation, '/compose/reply/${postId(1)}');
@@ -443,10 +444,10 @@ void main() {
       tester,
     ) async {
       await pump(tester, _view(), features: const {'engagement'});
-      expect(byActionIcon(Icons.chat_bubble_outline), findsNothing);
+      expect(findDz(DzIcons.reply), findsNothing);
 
       await pump(tester, _view(), showReply: false);
-      expect(byActionIcon(Icons.chat_bubble_outline), findsNothing);
+      expect(findDz(DzIcons.reply), findsNothing);
     });
   });
 
@@ -466,7 +467,7 @@ void main() {
         withPermission(ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED),
       );
 
-      expect(byActionIcon(Icons.chat_bubble_outline), findsOneWidget);
+      expect(findDz(DzIcons.reply), findsOneWidget);
       final node = tester.getSemantics(find.bySemanticsLabel('Reply, 1'));
       expect(node.flagsCollection.isButton, isTrue);
       expect(node.flagsCollection.isEnabled, Tristate.isFalse);
@@ -475,10 +476,10 @@ void main() {
       expect(node.rect.size.shortestSide, greaterThanOrEqualTo(48));
 
       // Tapping does nothing; long press shows the tooltip.
-      await tester.tap(byActionIcon(Icons.chat_bubble_outline));
+      await tester.tap(findDz(DzIcons.reply));
       await tester.pumpAndSettle();
       expect(pushedLocation, isNull);
-      await tester.longPress(byActionIcon(Icons.chat_bubble_outline));
+      await tester.longPress(findDz(DzIcons.reply));
       await tester.pumpAndSettle();
       expect(find.text("You can't reply to this post"), findsOneWidget);
       handle.dispose();
@@ -492,14 +493,14 @@ void main() {
           withPermission(ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED),
           features: const {'engagement'},
         );
-        expect(byActionIcon(Icons.chat_bubble_outline), findsNothing);
+        expect(findDz(DzIcons.reply), findsNothing);
 
         await pump(
           tester,
           withPermission(ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED),
           showReply: false,
         );
-        expect(byActionIcon(Icons.chat_bubble_outline), findsNothing);
+        expect(findDz(DzIcons.reply), findsNothing);
       },
     );
 
@@ -515,7 +516,7 @@ void main() {
         final node = tester.getSemantics(find.bySemanticsLabel('Reply, 1'));
         expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
         expect(node.hint, isNot("You can't reply to this post"));
-        await tester.tap(byActionIcon(Icons.chat_bubble_outline));
+        await tester.tap(findDz(DzIcons.reply));
         await tester.pumpAndSettle();
         expect(pushedLocation, '/compose/reply/${postId(1)}');
         handle.dispose();
@@ -545,7 +546,7 @@ void main() {
     );
     await pump(tester, view);
 
-    expect(byActionIcon(Icons.favorite_border), findsNothing);
+    expect(findDz(DzIcons.like, filled: false), findsNothing);
   });
 
   testWidgets('large text on a narrow phone does not overflow', (tester) async {
@@ -584,7 +585,7 @@ void main() {
                 theme: dark ? appDarkTheme : appLightTheme,
               );
 
-              await tester.tap(byActionIcon(Icons.repeat));
+              await tester.tap(findDz(DzIcons.repost));
               await tester.pumpAndSettle();
 
               expect(tester.takeException(), isNull);
@@ -609,7 +610,7 @@ void main() {
       'original as the preview', (tester) async {
     await pump(tester, _repostView());
 
-    await tester.tap(byActionIcon(Icons.repeat));
+    await tester.tap(findDz(DzIcons.repost));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Quote'));
     await tester.pumpAndSettle();
@@ -625,11 +626,11 @@ void main() {
       final view = postView(1, text: 'what suroj');
       view.post.article = pb.ArticlePreview(
         articleId: 'a1',
-        title: 'Dzeroth want to become Google',
+        title: 'DZEROTH want to become Google',
       );
       final preview = quotePreviewOf(view);
       expect(preview.hasArticle(), isTrue);
-      expect(preview.article.title, 'Dzeroth want to become Google');
+      expect(preview.article.title, 'DZEROTH want to become Google');
     });
 
     test('a plain post has no article', () {
@@ -664,33 +665,33 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(tester, _view(), shareLinks: links);
 
-      final share = byActionIcon(Icons.ios_share);
+      final share = findDz(DzIcons.share);
       expect(share, findsOneWidget);
       expect(find.bySemanticsLabel('Share'), findsOneWidget);
       final bar = tester.getRect(find.byType(PostActionBar));
       final order = [
-        Icons.chat_bubble_outline,
-        Icons.repeat,
-        Icons.favorite_border,
-        Icons.ios_share,
+        DzIcons.reply,
+        DzIcons.repost,
+        DzIcons.like,
+        DzIcons.share,
       ];
       // The compact row hangs 10 dp into the gutter (DzHome `margin: 0
       // -10px`), so the reply glyph sits on the content edge.
       expect(
-        tester.getTopLeft(byActionIcon(order.first)).dx,
+        tester.getTopLeft(findDz(order.first)).dx,
         closeTo(bar.left, 0.01),
       );
       for (var i = 1; i < order.length; i++) {
         final previous = tester.getRect(
           find
               .ancestor(
-                of: byActionIcon(order[i - 1]),
+                of: findDz(order[i - 1]),
                 matching: find.byType(InkResponse),
               )
               .first,
         );
         expect(
-          tester.getTopLeft(byActionIcon(order[i])).dx,
+          tester.getTopLeft(findDz(order[i])).dx,
           greaterThan(previous.right),
           reason: 'item $i',
         );
@@ -700,7 +701,7 @@ void main() {
 
     testWidgets('a plain row copies its own link', (tester) async {
       await pump(tester, _view(), shareLinks: links);
-      await tester.tap(byActionIcon(Icons.ios_share));
+      await tester.tap(findDz(DzIcons.share));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy link'));
       await tester.pumpAndSettle();
@@ -718,7 +719,7 @@ void main() {
         shareLinks: links,
         shareUrl: 'https://dzeroth.com/articles/a1',
       );
-      await tester.tap(byActionIcon(Icons.ios_share));
+      await tester.tap(findDz(DzIcons.share));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy link'));
       await tester.pumpAndSettle();
@@ -733,8 +734,8 @@ void main() {
       tester.view.physicalSize = const Size(1200, 800);
       addTearDown(tester.view.reset);
       await pump(tester, _repostView(), width: 500, shareLinks: links);
-      final shareCenter = tester.getCenter(byActionIcon(Icons.ios_share));
-      await tester.tap(byActionIcon(Icons.ios_share));
+      final shareCenter = tester.getCenter(findDz(DzIcons.share));
+      await tester.tap(findDz(DzIcons.share));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       await tester.tap(find.text('Share via...'));
@@ -750,7 +751,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, _view(), shareLinks: links);
-      await tester.tap(byActionIcon(Icons.ios_share));
+      await tester.tap(findDz(DzIcons.share));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy link'));
       await tester.pumpAndSettle();

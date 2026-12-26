@@ -130,15 +130,6 @@ void main() {
     expect(repo.followedIds, ['u1']);
   });
 
-  testWidgets('desktop width: not inline, the side column carries it', (
-    tester,
-  ) async {
-    await open(tester, size: const Size(1200, 900));
-    expect(find.text('People to follow'), findsNothing);
-    expect(find.byType(UserListRow), findsNothing);
-    expect(repo.calls, 0);
-  });
-
   for (final size in const [Size(360, 800), Size(600, 900), Size(1199, 900)]) {
     for (final b in Brightness.values) {
       testWidgets('${size.width.toInt()}dp ${b.name} x2.0: no overflow', (

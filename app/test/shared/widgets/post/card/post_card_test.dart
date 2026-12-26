@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -1053,7 +1054,7 @@ void main() {
 
       await tester.pumpWidget(wrap(PostCard(view: view, now: _now)));
 
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(findDz(DzIcons.lock), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('protected account')), findsWidgets);
       semantics.dispose();
     });
@@ -1064,7 +1065,7 @@ void main() {
 
       await tester.pumpWidget(wrap(PostCard(view: view, now: _now)));
 
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(findDz(DzIcons.lock), findsNothing);
     });
   });
 }

@@ -208,6 +208,10 @@ func (r *FirestoreRepo) LeaveGroupErased(ctx context.Context, uid, gid string) (
 		gone := g.Devices[uid]
 		delete(g.Devices, uid)
 		delete(g.Rejoin, uid)
+		// Their uploads go with the account, a photo of the group among them.
+		if g.AvatarBy == uid {
+			g.setPhoto("", "")
+		}
 		promoted := g.removeMember(uid)
 		if g.Enc == groupEncMLS {
 			// As a leave: the erased user's devices stay in the MLS tree until a member's commit removes them, and no

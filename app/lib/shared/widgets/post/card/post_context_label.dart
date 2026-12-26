@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -37,7 +38,7 @@ class PostContextLabel extends StatelessWidget {
     bool homeReferenceStyle = false,
   }) => PostContextLabel(
     key: key,
-    icon: Icons.repeat,
+    icon: DzIcons.repost,
     homeReferenceStyle: homeReferenceStyle,
     text: repostedByLabel(reposter, isOwn),
     trailing: trailing,
@@ -51,7 +52,7 @@ class PostContextLabel extends StatelessWidget {
     Widget? trailing,
   }) => PostContextLabel(
     key: key,
-    icon: Icons.people_outline,
+    icon: DzIcons.people,
     text: name,
     // The article label starts with the community name (communities.md §4).
     semanticsLabel: name,
@@ -73,14 +74,14 @@ class PostContextLabel extends StatelessWidget {
         : 'Waiting for approval in $name';
     return PostContextLabel(
       key: key,
-      icon: declined ? Icons.block_outlined : Icons.schedule_outlined,
+      icon: declined ? DzIcons.ban : DzIcons.clock,
       text: text,
       semanticsLabel: text,
       trailing: trailing,
     );
   }
 
-  final IconData icon;
+  final DzIconData icon;
   final String text;
   final String? semanticsLabel;
   final VoidCallback? onTap;
@@ -138,7 +139,7 @@ class PostContextLabel extends StatelessWidget {
                     color: muted,
                     strokeWidth: 2.2,
                   )
-                : Icon(icon, size: AppIconSize.sm, color: muted),
+                : DzIcon(icon, size: AppIconSize.sm, color: muted),
           ),
         ),
         // The text starts where the post body does (the 12 dp avatar gap).

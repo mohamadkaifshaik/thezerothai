@@ -134,6 +134,9 @@ type deviceDoc struct {
 	Platform  string    `firestore:"platform"`
 	CreatedAt time.Time `firestore:"createdAt"`
 	UpdatedAt time.Time `firestore:"updatedAt"`
+	// SignedInAt names the sign-in (ID token auth_time) that registered the device, so ending a sign-in drops its own
+	// registrations (push_drop.go). Absent on a document written before it was kept.
+	SignedInAt time.Time `firestore:"signedInAt,omitempty"`
 }
 
 type tokenIndexDoc struct {
@@ -437,7 +440,7 @@ func (r *FirestoreRepo) RegisterDevice(ctx context.Context, uid string, d Device
 			if err := devSnap.DataTo(&cur); err != nil {
 				return fmt.Errorf("notifications: decode device: %w", err)
 			}
-			if cur.Token == d.Token && idxExists && idx.UID == uid && idx.DeviceID == d.ID && now.Sub(cur.UpdatedAt) < refreshInterval {
+			if cur.Token == d.Token && idxExists && idx.UID == uid && idx.DeviceID == d.ID && cur.SignedInAt.Equal(d.SignedInAt) && now.Sub(cur.UpdatedAt) < refreshInterval {
 				return nil // fresh: nothing to write
 			}
 		}
@@ -507,7 +510,7 @@ func (r *FirestoreRepo) RegisterDevice(ctx context.Context, uid string, d Device
 		if exists && !cur.CreatedAt.IsZero() {
 			createdAt = cur.CreatedAt
 		}
-		if err := tx.Set(devRef, deviceDoc{Token: d.Token, Platform: string(d.Platform), CreatedAt: createdAt, UpdatedAt: now}); err != nil {
+		if err := tx.Set(devRef, deviceDoc{Token: d.Token, Platform: string(d.Platform), CreatedAt: createdAt, UpdatedAt: now, SignedInAt: d.SignedInAt}); err != nil {
 			return err
 		}
 		if err := tx.Set(idxRef, tokenIndexDoc{UID: uid, DeviceID: d.ID, UpdatedAt: now}); err != nil {

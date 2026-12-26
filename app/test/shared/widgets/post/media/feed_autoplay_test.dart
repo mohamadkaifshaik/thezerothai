@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dzeroth/features/settings/domain/data_usage.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 
@@ -428,6 +429,7 @@ void main() {
         final usage = await settings(
           tester,
           saved: {DataUsageCubit.dataSaverKey: 'true'},
+          metered: true,
         );
         await pumpFeed(
           tester,
@@ -660,7 +662,7 @@ void main() {
       expect(players.playing('a'), isTrue);
     });
 
-    testWidgets('a pinned Community clip autoplays in its own player', (
+    testWidgets('a pinned community clip autoplays in its own player', (
       tester,
     ) async {
       tester.view
@@ -698,11 +700,11 @@ void main() {
   group('nothing starts', () {
     final cases =
         <String, Future<DataUsageCubit?> Function(WidgetTester tester)>{
-          'with Data saver on': (tester) =>
-              settings(tester, saved: {'data_saver': 'true'}),
+          'with Data saver on mobile data': (tester) =>
+              settings(tester, saved: {'data_saver': 'true'}, metered: true),
           'with Autoplay set to Never': (tester) =>
               settings(tester, saved: {'autoplay_media': 'never'}),
-          'with Wi-Fi only on mobile data': (tester) => settings(
+          'with On Wi-Fi on mobile data': (tester) => settings(
             tester,
             saved: {'autoplay_media': 'wifi_only'},
             metered: true,
@@ -740,7 +742,7 @@ void main() {
       expect(_urls(tester), isNot(contains(_full)));
     });
 
-    testWidgets('a Wi-Fi only choice still plays on Wi-Fi', (tester) async {
+    testWidgets('an On Wi-Fi choice still plays on Wi-Fi', (tester) async {
       await pumpFeed(tester, [
         _video('a'),
       ], cubit: await settings(tester, saved: {'autoplay_media': 'wifi_only'}));
@@ -755,7 +757,7 @@ void main() {
       addTearDown(() => tester.takeException());
       await pumpFeed(tester, [_gif]);
       expect(_urls(tester), contains(_full));
-      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      expect(findDz(DzIcons.play), findsNothing);
       scroll.jumpTo(500);
       await tester.pumpAndSettle();
       expect(_urls(tester), isNot(contains(_full)));
@@ -1244,13 +1246,5 @@ void main() {
       await tester.pumpAndSettle();
       expect(players.all.where((player) => !player.disposed), isEmpty);
     });
-  });
-
-  test('the choices read as on X', () {
-    expect(AutoplayMedia.values.map((v) => v.label), [
-      'Mobile data & Wi-Fi',
-      'Wi-Fi only',
-      'Never',
-    ]);
   });
 }

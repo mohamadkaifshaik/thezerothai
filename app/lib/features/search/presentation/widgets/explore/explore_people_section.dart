@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/telemetry/analytics_event.dart';
 import '../../../../../core/theme/app_theme.dart';
@@ -87,7 +88,7 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
             ? const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: AppEmptyView(
-                  icon: Icons.people_outline,
+                  icon: DzIcons.people,
                   title: 'No suggestions right now',
                   subtitle: 'Check back later for people to follow.',
                 ),
@@ -108,7 +109,7 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
               ? null
               : () => context.push(AppRouter.profileByIdPath(item.user.userId)),
           showDivider: false,
-          exploreSuggestion: true,
+          bioOnHandle: true,
           onFollowed: () => unawaited(cubit.followed(item.user.userId)),
           onGone: () => cubit.drop(item.user.userId),
         );

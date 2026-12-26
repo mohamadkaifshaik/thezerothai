@@ -3,6 +3,8 @@ import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/features/account/domain/account_feature_flag.dart';
+import 'package:dzeroth/core/feature_flags/sign_in_methods_feature_flag.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -13,13 +15,17 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/free_upsell_repository.dart';
+
+import 'package:dzeroth/core/icons/dz_icons.dart';
 
 class _MemoryThemeStore implements ThemeModeStore {
   @override
@@ -35,16 +41,8 @@ class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 const _shellDestinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// [screen] inside the shell's phone chrome: the floating bar (`ui_shell` on)
@@ -90,6 +88,8 @@ void _setView(WidgetTester tester, double height) {
   addTearDown(tester.view.reset);
 }
 
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(const AuthSignOutRequested());
@@ -109,8 +109,13 @@ void main() {
     );
   });
 
-  Widget wrap({bool? floatingBar, SubscriptionCubit? subscription}) {
-    return MultiBlocProvider(
+  Widget wrap({
+    String? category,
+    bool? floatingBar,
+    SubscriptionCubit? subscription,
+    AuthRepository? auth,
+  }) {
+    final page = MultiBlocProvider(
       providers: [
         if (subscription != null)
           BlocProvider<SubscriptionCubit>.value(value: subscription),
@@ -122,10 +127,13 @@ void main() {
       ],
       child: MaterialApp(
         home: floatingBar == null
-            ? const SettingsScreen()
+            ? SettingsScreen(categoryId: category)
             : _inShell(const SettingsScreen(), floating: floatingBar),
       ),
     );
+    return auth == null
+        ? page
+        : RepositoryProvider<AuthRepository>.value(value: auth, child: page);
   }
 
   testWidgets('shows the signed-in email, masked', (tester) async {
@@ -144,7 +152,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
 
     expect(find.text('a•••••@example.com'), findsOneWidget);
   });
@@ -181,9 +189,69 @@ void main() {
     );
     addTearDown(subscription.close);
 
-    await tester.pumpWidget(wrap(subscription: subscription));
+    await tester.pumpWidget(
+      wrap(category: 'account', subscription: subscription),
+    );
 
     expect(find.text(kSubscriptionRowTitle), findsOneWidget);
+  });
+
+  testWidgets('the Subscription row names the plan once it is certain', (
+    tester,
+  ) async {
+    whenListen(
+      authBloc,
+      const Stream<AuthState>.empty(),
+      initialState: const AuthState(),
+    );
+    final subscription = SubscriptionCubit(
+      repository: FreeUpsellRepository(),
+      sessionEpoch: SessionEpoch(),
+    );
+    addTearDown(subscription.close);
+
+    await tester.pumpWidget(
+      wrap(category: 'account', subscription: subscription),
+    );
+    expect(find.text('Free'), findsNothing);
+
+    await subscription.setAccount('uid-1');
+    await tester.pumpAndSettle();
+    expect(find.text('Free'), findsOneWidget);
+
+    // The home says it beside the handle.
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: OnboardingState(
+        profile: identity.Profile(handle: 'ira', displayName: 'Ira Menon'),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(wrap(subscription: subscription));
+    expect(find.text('@ira, Free plan'), findsOneWidget);
+  });
+
+  testWidgets('Sign-in methods says how many are linked', (tester) async {
+    whenListen(
+      authBloc,
+      const Stream<AuthState>.empty(),
+      initialState: const AuthState(),
+    );
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: const OnboardingState(
+        enabledFeatures: {kFeatureSignInMethods},
+      ),
+    );
+    final auth = _MockAuthRepository();
+    when(() => auth.linkedSignInProviders)
+        .thenReturn(['google.com', 'password']);
+
+    await tester.pumpWidget(wrap(category: 'account', auth: auth));
+
+    expect(find.text('2 linked'), findsOneWidget);
   });
 
   testWidgets('builds without billing have no Subscription row', (
@@ -195,7 +263,7 @@ void main() {
       initialState: const AuthState(),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
 
     expect(find.text(kSubscriptionRowTitle), findsNothing);
   });
@@ -207,7 +275,7 @@ void main() {
       initialState: const AuthState(),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'about'));
 
     expect(find.text('Privacy Policy'), findsOneWidget);
   });
@@ -220,9 +288,9 @@ void main() {
       initialState: const AuthState(),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'privacy'));
 
-    expect(find.text('Blocked & Muted Accounts'), findsNothing);
+    expect(find.text('Blocked and muted accounts'), findsNothing);
     expect(find.textContaining('Private account'), findsNothing);
   });
 
@@ -235,7 +303,7 @@ void main() {
         initialState: const AuthState(),
       );
 
-      await tester.pumpWidget(wrap());
+      await tester.pumpWidget(wrap(category: 'account'));
       expect(find.text('Edit profile'), findsNothing);
       expect(find.text('Change handle'), findsNothing);
 
@@ -247,7 +315,7 @@ void main() {
           enabledFeatures: {kFeatureProfileSnapshot},
         ),
       );
-      await tester.pumpWidget(wrap());
+      await tester.pumpWidget(wrap(category: 'account'));
       expect(find.text('Edit profile'), findsOneWidget);
       expect(find.text('Change handle'), findsOneWidget);
     },
@@ -262,7 +330,7 @@ void main() {
       initialState: const AuthState(),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
     expect(find.text('Download my data'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
@@ -273,7 +341,7 @@ void main() {
         enabledFeatures: {kFeatureAccountLifecycle},
       ),
     );
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
     expect(find.text('Download my data'), findsOneWidget);
   });
 
@@ -290,9 +358,9 @@ void main() {
       initialState: const OnboardingState(enabledFeatures: {'graph'}),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'privacy'));
 
-    expect(find.text('Blocked & Muted Accounts'), findsOneWidget);
+    expect(find.text('Blocked and muted accounts'), findsOneWidget);
     expect(find.text('Blocked accounts'), findsNothing);
     expect(find.text('Muted accounts'), findsNothing);
   });
@@ -306,7 +374,7 @@ void main() {
       initialState: const AuthState(),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
     expect(find.text('Delete account'), findsNothing);
   });
 
@@ -325,7 +393,7 @@ void main() {
         enabledFeatures: {'account_lifecycle'},
       ),
     );
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
     expect(find.text('Delete account'), findsOneWidget);
   });
 
@@ -343,7 +411,7 @@ void main() {
         enabledFeatures: {kFeatureAccountDelete},
       ),
     );
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(category: 'account'));
     expect(find.text('Delete account'), findsOneWidget);
     expect(find.text('Download my data'), findsNothing);
   });
@@ -379,7 +447,7 @@ void main() {
 
       expect(_barOpacity(tester), 1);
       final pill = _pillRect(tester);
-      expect(pill.top, height - 78);
+      expect(pill.top, height - 76);
       expect(tester.getRect(signOut()).bottom, lessThanOrEqualTo(pill.top));
       await tester.tap(signOut());
       await tester.pump();

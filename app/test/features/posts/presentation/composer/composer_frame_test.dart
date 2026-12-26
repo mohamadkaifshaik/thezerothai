@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/features/posts/presentation/composer/composer_tool_button.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_frame.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/character_counter.dart';
@@ -29,11 +31,11 @@ Future<void> _pump(
     body: const [Text('What’s your plan?')],
     tools: [
       for (var i = 0; i < tools; i++)
-        IconButton(
+        ComposerToolButton(
           key: ValueKey('tool-$i'),
           tooltip: 'Tool $i',
           onPressed: () {},
-          icon: const Icon(Icons.image_outlined),
+          icon: DzIcons.image,
         ),
     ],
     remaining: 184,
@@ -64,7 +66,7 @@ void main() {
       }
       final tool = tester.getRect(find.byKey(const ValueKey('tool-0')));
       final ring = tester.getRect(find.byType(CharacterCounter));
-      expect(tool.size, const Size.square(48));
+      expect(tool.size, const Size.square(44));
       expect(tool.bottom, greaterThan(size.height - 60));
       expect(ring.center.dy, closeTo(tool.center.dy, 1));
       expect(ring.right, greaterThan(size.width - 24));
@@ -88,15 +90,15 @@ void main() {
   testWidgets('tools that do not fit show half of the next one', (
     tester,
   ) async {
-    // Six of 48 fit beside the ring almost exactly: the seventh would be out
+    // Seven of 44 fit beside the ring almost exactly: the next would be out
     // of sight with nothing to say it is there.
     for (final width in [360.0, 390.0, 412.0]) {
-      await _pump(tester, size: Size(width, 700));
+      await _pump(tester, size: Size(width, 700), tools: 8);
       final edge = tester
           .getRect(find.byKey(const ValueKey('composer-tool-row')))
           .right;
       final cut = [
-        for (var i = 0; i < 7; i++)
+        for (var i = 0; i < 8; i++)
           tester.getRect(find.byKey(ValueKey('tool-$i'))),
       ].where((r) => r.left < edge && r.right > edge).toList();
       expect(cut, hasLength(1), reason: '$width');

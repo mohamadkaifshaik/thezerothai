@@ -170,13 +170,13 @@ func (s *Server) SuggestHandles(ctx context.Context, req *connect.Request[identi
 	return connect.NewResponse(&identityv1.SuggestHandlesResponse{Handles: handles}), nil
 }
 
-func (s *Server) GetMe(ctx context.Context, _ *connect.Request[identityv1.GetMeRequest]) (*connect.Response[identityv1.GetMeResponse], error) {
+func (s *Server) GetMe(ctx context.Context, req *connect.Request[identityv1.GetMeRequest]) (*connect.Response[identityv1.GetMeResponse], error) {
 	uid, err := callerUID(ctx)
 	if err != nil {
 		return nil, err
 	}
 	claims, _ := authn.ClaimsFromContext(ctx)
-	result, err := s.svc.GetMe(ctx, uid)
+	result, err := s.svc.GetMe(WithSessionWas(ctx, req.Header().Get(SessionWasHeader)), uid)
 	if err != nil {
 		return nil, err
 	}
@@ -224,6 +224,7 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 		PinnedPostID:      req.Msg.PinnedPostId,
 		IsPrivate:         req.Msg.IsPrivate,
 		ReadReceipts:      req.Msg.ReadReceipts,
+		GroupAddsOff:      req.Msg.GroupAddsOff,
 	}
 	if params.UpdateSocialLinks {
 		links, err := socialLinksFromProto(req.Msg.GetSocialLinks())
@@ -486,6 +487,7 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		ProfileStatus:        p.ProfileStatus,
 		PinnedPostId:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
+		GroupAddsOff:         p.GroupAddsOff,
 		DmPolicy:             dmPolicyToProto(p.DMPolicy),
 		LimitsReplies:        p.DefaultReplyPolicy.Restricted(),
 		DefaultReplyPolicy:   defaultReplyPolicyToProto(p.DefaultReplyPolicy),

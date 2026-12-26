@@ -154,7 +154,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Pin to Home'), findsOneWidget);
-      expect(find.text('Edit List'), findsNothing);
+      expect(find.text('Edit list'), findsNothing);
       expect(find.text('No posts yet'), findsOneWidget);
       semantics.dispose();
     },
@@ -162,14 +162,14 @@ void main() {
   );
 
   forEachThemeAndWidth(
-    'owner sees Edit List; a private List says so',
+    'owner sees Edit list; a private list says so',
     (tester, env) async {
       when(() => lists.header('77'))
           .thenReturn(_header(ownerId: 'viewer', isPrivate: true));
       await open(tester, env: env);
 
       expectNoOverflow(tester);
-      expect(find.text('Edit List'), findsOneWidget);
+      expect(find.text('Edit list'), findsOneWidget);
       expect(
         find.textContaining('followers, private', findRichText: true),
         findsOneWidget,
@@ -279,7 +279,7 @@ void main() {
   });
 
   forEachThemeAndWidth(
-    'NOT_FOUND: "This List is unavailable", Unpin when pinned',
+    'NOT_FOUND: "This list is unavailable", Unpin when pinned',
     (tester, env) async {
       pinned = true;
       when(() => timeline.refresh(feed))
@@ -288,10 +288,10 @@ void main() {
       await open(tester, env: env);
 
       expectNoOverflow(tester);
-      expect(find.text('This List is unavailable'), findsOneWidget);
+      expect(find.text('This list is unavailable'), findsOneWidget);
       expect(find.text('Unpin from Home'), findsOneWidget);
       expect(find.text('Pin to Home'), findsNothing);
-      expect(find.text('Edit List'), findsNothing);
+      expect(find.text('Edit list'), findsNothing);
       semantics.dispose();
     },
     textScales: kMatrixTextScalesLarge,
@@ -302,7 +302,7 @@ void main() {
         .thenThrow(const NotFoundException('gone'));
     await open(tester);
 
-    expect(find.text('This List is unavailable'), findsOneWidget);
+    expect(find.text('This list is unavailable'), findsOneWidget);
     expect(find.text('Unpin from Home'), findsNothing);
   });
 
@@ -318,27 +318,27 @@ void main() {
 
     expect(find.textContaining('3 people', findRichText: true), findsOneWidget);
     expect(find.text("This timeline isn't available yet"), findsOneWidget);
-    expect(find.text('This List is unavailable'), findsNothing);
+    expect(find.text('This list is unavailable'), findsNothing);
   });
 
-  testWidgets('nobody on the List: its owner is offered Add people, anyone '
+  testWidgets('nobody on the list: its owner is offered Add people, anyone '
       'else is told', (tester) async {
     pb.ListInfo empty(String owner) =>
         _header(ownerId: owner).deepCopy()..memberCount = 0;
     when(() => lists.header('77')).thenReturn(empty('viewer'));
     await open(tester);
-    expect(find.text('No one is on this List yet'), findsOneWidget);
+    expect(find.text('No one is on this list yet'), findsOneWidget);
     expect(find.text('Add people'), findsOneWidget);
 
     when(() => lists.header('77')).thenReturn(empty('o1'));
     await tester.pumpWidget(const SizedBox());
     await open(tester);
-    expect(find.text('No one is on this List yet'), findsOneWidget);
+    expect(find.text('No one is on this list yet'), findsOneWidget);
     expect(find.text('Add people'), findsNothing);
   });
 
   testWidgets(
-    'Share copies the link of a public List; a private one has none',
+    'Share copies the link of a public list; a private one has none',
     (tester) async {
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -351,7 +351,7 @@ void main() {
         },
       );
       await open(tester);
-      await tester.tap(find.byUiTooltip('Share List'));
+      await tester.tap(find.byUiTooltip('Share list'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy link'));
       await tester.pumpAndSettle();
@@ -360,7 +360,7 @@ void main() {
       when(() => lists.header('77')).thenReturn(_header(isPrivate: true));
       await tester.pumpWidget(const SizedBox());
       await open(tester);
-      expect(find.byUiTooltip('Share List'), findsNothing);
+      expect(find.byUiTooltip('Share list'), findsNothing);
     },
   );
 }

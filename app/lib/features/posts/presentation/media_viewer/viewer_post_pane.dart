@@ -40,7 +40,7 @@ class ViewerPostPane extends StatelessWidget {
     colorScheme: appViewerTheme.colorScheme.copyWith(
       surfaceContainerHigh: AppPhotoPanel.replyBar,
     ),
-    extensions: [AppColors.dark.copyWith(sunkenFill: AppPhotoPanel.menu)],
+    extensions: const [AppColors.dark],
   );
 
   @override

@@ -1,93 +1,114 @@
+// ignore_for_file: invalid_use_of_protected_member
+
 part of 'articles_screen.dart';
 
 extension _ArticleReaderActions on _ArticlesScreenState {
-  /// The band behind the status bar over the reader: its colour and status
-  /// bar style are the bar's, and it stays when the bar scrolls away.
-  AppBar _readerBand() => AppBar(
-    toolbarHeight: 0,
-    automaticallyImplyLeading: false,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    backgroundColor: _lightReader(context) ? AppPalette.pearl : null,
-    foregroundColor: _readerInk(context),
-  );
-
-  AppBar _readerBar({required bool read}) {
+  /// Of the page under `/articles/:id`: Focus mode and "More options".
+  List<Widget> _readerActions() {
     final record = _loading ? null : _record;
-    final ink = _readerInk(context);
-    return AppBar(
-      // Under [_readerBand], in the body: it scrolls away.
-      primary: false,
-      toolbarHeight: AppArticleReader.toolbarHeight,
-      leadingWidth: AppArticleReader.toolbarInset + AppArticleReader.actionSize,
-      titleSpacing: AppArticleReader.toolbarGap,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      backgroundColor: _lightReader(context) ? AppPalette.pearl : null,
-      foregroundColor: ink,
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: ColoredBox(
-          color: _readerRule(context),
-          child: const SizedBox(height: 1, width: double.infinity),
+    if (record == null || !record.published) return const [];
+    return [
+      if (GoRouter.maybeOf(context) != null)
+        AppIconButton(
+          icon: DzIcons.expand,
+          tooltip: 'Focus mode',
+          onPressed: () => context.replace(
+            '${AppRouter.articlePath(record.draft.id)}/focus',
+          ),
         ),
-      ),
-      leading: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: AppArticleReader.toolbarInset,
-        ),
-        child: Center(
-          child: _ArticleAction(
-            label: MaterialLocalizations.of(context).backButtonTooltip,
-            symbol: _ArticleSymbol.back,
-            color: ink,
+      ?_readerMenu(record),
+    ];
+  }
+
+  /// Focus mode's controls: leave, the time left, the text size and the
+  /// theme. On a phone they go away reading on and come back scrolling up or
+  /// at a tap.
+  Widget _focusBar(ArticleRecord record) {
+    final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final minutes = articleReadMinutes(record.draft.wordCount);
+    final dark = theme.brightness == Brightness.dark;
+    final sizes = context.read<TextSizeCubit?>();
+    final modes = context.read<ThemeModeCubit?>();
+    final bar = Padding(
+      padding: phone
+          ? const EdgeInsets.all(AppSpacing.sm)
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        spacing: 4,
+        children: [
+          AppIconButton(
+            icon: DzIcons.close,
+            tooltip: 'Leave focus mode',
             onPressed: () => unawaited(_back()),
           ),
-        ),
-      ),
-      title: const Text('Article'),
-      titleTextStyle: TextStyle(
-        fontFamily: AppFonts.body,
-        fontSize: AppFontSize.body,
-        fontWeight: FontWeight.w700,
-        color: ink,
-      ),
-      // Bookmark and Share are in the floating action pill.
-      actions: [
-        if (record != null &&
-            record.published &&
-            GoRouter.maybeOf(context) != null) ...[
-          SizedBox.square(
-            dimension: AppArticleReader.actionSize,
-            child: AppIconButton(
-              icon: widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
-              tooltip: widget.focus ? 'Exit focus mode' : 'Focus mode',
-              color: ink,
-              onPressed: () => context.replace(
-                '${AppRouter.articlePath(record.draft.id)}'
-                '${widget.focus ? '' : '/focus'}',
-              ),
+          Expanded(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _progress,
+              builder: (context, read, _) {
+                final left = (minutes * (1 - read)).ceil();
+                return Text(
+                  left == 0 ? 'The end' : '$left min left',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                );
+              },
             ),
           ),
-          const SizedBox(width: AppArticleReader.toolbarInset),
+          if (sizes != null)
+            PopupMenuButton<AppTextSize>(
+              tooltip: 'Text size',
+              icon: const DzIcon(DzIcons.text),
+              onSelected: (size) => unawaited(sizes.select(size)),
+              itemBuilder: (_) => [
+                for (final size in AppTextSize.values)
+                  PopupMenuItem(
+                    value: size,
+                    child: AppMenuItemRow(
+                      icon: DzIcons.text,
+                      label: size.label,
+                      selected: size == sizes.state,
+                    ),
+                  ),
+              ],
+            ),
+          if (modes != null)
+            AppIconButton(
+              icon: DzIcons.sun,
+              tooltip: dark ? 'Light theme' : 'Dark theme',
+              onPressed: () => unawaited(
+                modes.select(dark ? ThemeMode.light : ThemeMode.dark),
+              ),
+            ),
         ],
-        if (record != null && record.published) ?_readerMenu(record, ink),
-        if (record != null && record.published)
-          const SizedBox(width: AppArticleReader.toolbarInset),
-        if (record != null && !record.published)
-          ..._draftActions(phone: true, read: read),
-      ],
+      ),
     );
+    if (!phone) return bar;
+    final shown = _focusControls;
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      alignment: Alignment.bottomCenter,
+      child: shown ? bar : const SizedBox(width: double.infinity),
+    );
+  }
+
+  void _showFocusControls(bool shown) {
+    if (_focusControls != shown) setState(() => _focusControls = shown);
   }
 
   /// The reader's "More options": Copy link for everyone; Delete for the
   /// author; Report for anyone else (where reports are on). Null with no
   /// item to offer. While the article is being deleted, its progress.
-  Widget? _readerMenu(ArticleRecord record, Color ink) {
+  Widget? _readerMenu(ArticleRecord record) {
     final id = record.draft.id;
     if (_deleting.contains(id)) {
       return const SizedBox.square(
-        dimension: AppArticleReader.actionSize,
+        dimension: AppSpacing.minTapTarget,
         child: Center(child: AppSpinner(semanticsLabel: 'Deleting')),
       );
     }
@@ -100,11 +121,9 @@ extension _ArticleReaderActions on _ArticlesScreenState {
         _readerFeature(context, kFeatureReports) &&
         context.read<ModerationRepository?>() != null;
     if (shareUrl == null && !mine && !canReport) return null;
-    return PopupMenuButton<_ReaderAction>(
+    return AppMoreButton<_ReaderAction>(
       key: const ValueKey('article-reader-menu'),
       tooltip: 'More options',
-      iconColor: ink,
-      iconSize: 22,
       onSelected: (action) => switch (action) {
         _ReaderAction.copyLink => unawaited(_copyArticleLink(shareUrl!)),
         _ReaderAction.edit => unawaited(_editPublished(record)),
@@ -115,29 +134,23 @@ extension _ArticleReaderActions on _ArticlesScreenState {
         if (shareUrl != null)
           PopupMenuItem(
             value: _ReaderAction.copyLink,
-            child: AppMenuItemRow(icon: Icons.link, label: 'Copy link'),
+            child: AppMenuItemRow(icon: DzIcons.link, label: 'Copy link'),
           ),
         if (canReport)
           PopupMenuItem(
             value: _ReaderAction.report,
-            child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
-              label: 'Report article',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.flag, label: 'Report article'),
           ),
         if (mine)
           PopupMenuItem(
             value: _ReaderAction.edit,
-            child: AppMenuItemRow(
-              icon: Icons.edit_outlined,
-              label: 'Edit article',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.compose, label: 'Edit article'),
           ),
         if (mine)
           PopupMenuItem(
             value: _ReaderAction.delete,
             child: AppMenuItemRow(
-              icon: Icons.delete_outline,
+              icon: DzIcons.trash,
               label: 'Delete',
               destructive: true,
             ),
@@ -203,83 +216,120 @@ class _ArticleFollowState extends State<_ArticleFollow> {
             userId: widget.authorId,
             initial: relationship,
           ),
-          child: const FollowButton(articleReader: true),
+          child: const FollowButton(),
         );
       },
     );
   }
 }
 
-enum _ArticleSymbol { back }
-
-class _ArticleAction extends StatelessWidget {
-  const _ArticleAction({
-    required this.label,
-    required this.symbol,
-    required this.color,
-    required this.onPressed,
+/// What the reader can do with the article's post: Reply, Repost, Like (with
+/// their counts), Save and Share, the same [PostEngagementBar] as every post,
+/// in a bar under the page. Share offers the article's link.
+class _ArticleActionBar extends StatelessWidget {
+  const _ArticleActionBar({
+    required this.view,
+    required this.onReply,
+    this.shareUrl,
   });
 
-  final String label;
-  final _ArticleSymbol symbol;
-  final Color color;
-  final VoidCallback? onPressed;
+  final PostView view;
+  final VoidCallback onReply;
+  final String? shareUrl;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const ValueKey('article-action-bar'),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.appColors.hairline)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppArticleReader.column,
+            ),
+            child: PostEngagementBar(
+              view: view,
+              onReply: onReply,
+              shareUrl: shareUrl,
+              // The views stat stays on the post page: five actions fit.
+              focal: true,
+              layout: PostActionBarLayout.article,
+              iconSize: AppIconButton.iconSize,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The next plan of the article's author, after its end. Read once, when the
+/// reader is past the middle; only the line where they host none.
+class _AuthorNextPlan extends StatefulWidget {
+  const _AuthorNextPlan({
+    super.key,
+    required this.authorId,
+    required this.repository,
+    required this.progress,
+  });
+
+  final String authorId;
+  final BeaconsRepository repository;
+  final ValueListenable<double> progress;
+
+  @override
+  State<_AuthorNextPlan> createState() => _AuthorNextPlanState();
+}
+
+class _AuthorNextPlanState extends State<_AuthorNextPlan> {
+  static const _readFrom = 0.5;
+
+  BeaconView? _plan;
+  bool _asked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.progress.addListener(_onProgress);
+    _onProgress();
+  }
+
+  @override
+  void dispose() {
+    widget.progress.removeListener(_onProgress);
+    super.dispose();
+  }
+
+  void _onProgress() {
+    if (_asked || widget.progress.value < _readFrom) return;
+    _asked = true;
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final hosted = await widget.repository.listHosted(widget.authorId);
+      if (mounted) setState(() => _plan = hosted.views.firstOrNull);
+    } on AppException {
+      // The article is whole without it.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = symbol == _ArticleSymbol.back ? 22.0 : 20.0;
-    final icon = CustomPaint(
-      size: Size.square(iconSize),
-      painter: _ArticleActionPainter(symbol, color),
-    );
-    return Semantics(
-      child: SizedBox.square(
-        dimension: AppArticleReader.actionSize,
-        child: IconButton(
-          tooltip: label,
-          onPressed: onPressed,
-          iconSize: iconSize,
-          icon:
-              symbol == _ArticleSymbol.back &&
-                  Directionality.of(context) == TextDirection.rtl
-              ? Transform.flip(flipX: true, child: icon)
-              : icon,
-        ),
-      ),
+    final plan = _plan;
+    // The line under the article, with the plan over it.
+    if (plan == null) return const Divider(height: 1);
+    return HostingNext(
+      view: plan,
+      onOpen: () => context.push(AppRouter.planPath(plan.beacon.beaconId)),
+      onJoined: () => unawaited(_load()),
     );
   }
-}
-
-class _ArticleActionPainter extends CustomPainter {
-  const _ArticleActionPainter(this.symbol, this.color);
-
-  final _ArticleSymbol symbol;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24);
-    final path = Path();
-    switch (symbol) {
-      case _ArticleSymbol.back:
-        path.moveTo(15, 6);
-        path.lineTo(9, 12);
-        path.lineTo(15, 18);
-    }
-    final paint = Paint()..color = color;
-    canvas.drawPath(
-      path,
-      paint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_ArticleActionPainter oldDelegate) =>
-      symbol != oldDelegate.symbol || color != oldDelegate.color;
 }

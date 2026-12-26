@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
@@ -136,7 +139,7 @@ class FullStorySheet extends StatelessWidget {
                         child: AppPillButton(
                           key: const ValueKey('full-story-add'),
                           label: 'Add Missing Context',
-                          icon: Icons.add,
+                          icon: DzIcons.plus,
                           stretch: true,
                           onPressed: postId.isEmpty
                               ? null
@@ -303,7 +306,7 @@ class _Timeline extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.smd),
             child: Row(
               children: [
-                Icon(Icons.place_outlined, size: 18, color: here.fg),
+                DzIcon(DzIcons.mapPin, size: 18, color: here.fg),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
@@ -486,7 +489,7 @@ class _NodeCard extends StatelessWidget {
                 if (canReport)
                   AppIconButton(
                     key: ValueKey('story-report-${node.nodeId}'),
-                    icon: Icons.outlined_flag,
+                    icon: DzIcons.flag,
                     tooltip: 'Report this note',
                     onPressed: () async {
                       if (await confirmReportNote(context)) {
@@ -509,14 +512,14 @@ class _NodeCard extends StatelessWidget {
             ActionChip(
               key: ValueKey('story-source-${node.nodeId}'),
               avatar: _lookalike
-                  ? Icon(
-                      Icons.warning_amber_rounded,
+                  ? DzIcon(
+                      DzIcons.warning,
                       key: ValueKey('story-source-lookalike-${node.nodeId}'),
                       size: 16,
                       color: theme.colorScheme.error,
                       semanticLabel: 'Address can imitate another site',
                     )
-                  : const Icon(Icons.link, size: 16),
+                  : const DzIcon(DzIcons.link, size: 16),
               label: ConstrainedBox(
                 // A long host ends in an ellipsis instead of running off a
                 // 320 dp screen; the full address is the tooltip.
@@ -565,7 +568,7 @@ class _VoteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<FullStoryCubit>();
-    Widget button(StoryVote v, String label, int count, IconData icon) {
+    Widget button(StoryVote v, String label, int count, DzIconData icon) {
       final selected = node.viewerVote == v;
       final key = ValueKey('vote-${v.name}-${node.nodeId}');
       void tap() => cubit.vote(node.nodeId, v);
@@ -601,19 +604,19 @@ class _VoteRow extends StatelessWidget {
           StoryVote.STORY_VOTE_HELPFUL,
           'Helpful',
           node.helpfulCount,
-          Icons.thumb_up_alt_outlined,
+          DzIcons.thumbUp,
         ),
         button(
           StoryVote.STORY_VOTE_UNHELPFUL,
           'Not Helpful',
           node.unhelpfulCount,
-          Icons.thumb_down_alt_outlined,
+          DzIcons.thumbDown,
         ),
         button(
           StoryVote.STORY_VOTE_NO_CONTEXT_NEEDED,
           'No Context Needed',
           node.noContextNeededCount,
-          Icons.do_not_disturb_alt_outlined,
+          DzIcons.ban,
         ),
       ],
     );

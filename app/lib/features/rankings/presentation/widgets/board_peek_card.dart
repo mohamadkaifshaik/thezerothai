@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../domain/ranking_models.dart';
 import '../bloc/rankings_cubit.dart';
@@ -29,12 +28,13 @@ class BoardPeekCard extends StatelessWidget {
         final from = (at - 1).clamp(0, (entries.length - _rows).clamp(0, 99));
         return ContextPaneCard(
           title: 'On the board',
+          rows: 0,
           actionLabel: 'Full board',
           onAction: () => context.canPop()
               ? context.pop()
               : context.go(AppRouter.rankingsPath),
           child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 for (final e in entries.skip(from).take(_rows))

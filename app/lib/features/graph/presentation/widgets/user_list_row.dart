@@ -5,7 +5,6 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/person_row.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
@@ -29,29 +28,33 @@ class UserListRow extends StatelessWidget {
     this.onProfileTap,
     this.onFollowed,
     this.onGone,
-    this.onDismiss,
     this.showDivider = true,
     this.extraAction,
     this.followSource = FollowSource.list,
     this.followsViewer = false,
     this.subtitle,
+    this.handleNote,
     this.line,
-    this.homeSuggestion = false,
-    this.exploreSuggestion = false,
+    this.beside = false,
+    this.bioOnHandle = false,
   });
 
   /// A short line under the @handle (why the person is shown: the message
   /// picker's suggestions); null or empty draws nothing.
   final String? subtitle;
 
+  /// Said after the @handle, on its line ("blocked Dec 12"); alone for a row
+  /// that has no handle to show.
+  final String? handleNote;
+
   /// What the viewer shares with them, in place of the bio.
   final String? line;
 
-  /// The compact suggestion shown at the top of the phone's Home feed.
-  final bool homeSuggestion;
+  /// In a box: a smaller picture, and the name and the @handle alone.
+  final bool beside;
 
-  /// The compact For you suggestion in phone Explore.
-  final bool exploreSuggestion;
+  /// The bio on the @handle's line (Explore's For you).
+  final bool bioOnHandle;
 
   /// The person follows the viewer, so the not-following button reads
   /// "Follow back" (the viewer's own Followers list). Ignored with a
@@ -89,10 +92,6 @@ class UserListRow extends StatelessWidget {
   /// Ignored with a [trailing].
   final VoidCallback? onGone;
 
-  /// Shows a 48dp "x" after the control and calls this when it is tapped
-  /// (the "Who to follow" card's local dismiss).
-  final VoidCallback? onDismiss;
-
   /// The hairline under the row; a card turns it off for its last row.
   final bool showDivider;
 
@@ -105,7 +104,6 @@ class UserListRow extends StatelessWidget {
     final theme = Theme.of(context);
     final onFollowed = this.onFollowed;
     final onGone = this.onGone;
-    final onDismiss = this.onDismiss;
     // An account that is gone (the tombstone id): not openable and nothing to
     // do to it, so no follow, no managing action and no profile tap.
     final gone = isUnavailableUserId(user.userId);
@@ -127,7 +125,9 @@ class UserListRow extends StatelessWidget {
     );
     final bio = line ?? item.bio.trim();
     final handle = '@${user.handle}';
-    final handleLine = exploreSuggestion && bio.isNotEmpty
+    final handleLine = handleNote != null
+        ? '$handle, $handleNote'
+        : bioOnHandle && bio.isNotEmpty
         ? '$handle · $bio'
         : handle;
     final Widget? control = gone
@@ -151,8 +151,6 @@ class UserListRow extends StatelessWidget {
                         onGone: onGone,
                         source: followSource,
                         followedBy: followsViewer,
-                        homeSuggestion: homeSuggestion,
-                        exploreSuggestion: exploreSuggestion,
                       )
                     : BlocListener<RelationshipCubit, RelationshipState>(
                         listenWhen: (before, after) =>
@@ -163,8 +161,6 @@ class UserListRow extends StatelessWidget {
                           onGone: onGone,
                           source: followSource,
                           followedBy: followsViewer,
-                          homeSuggestion: homeSuggestion,
-                          exploreSuggestion: exploreSuggestion,
                         ),
                       ),
               );
@@ -178,18 +174,14 @@ class UserListRow extends StatelessWidget {
       avatarUrl: user.avatarUrl,
       // No name to take initials from: the person glyph.
       avatarName: hidden || gone ? '' : null,
-      detail: hidden || (gone && user.handle.isEmpty) ? null : handleLine,
+      detail: hidden || (gone && user.handle.isEmpty)
+          ? handleNote?.replaceRange(0, 1, handleNote![0].toUpperCase())
+          : handleLine,
       verified: verified,
       isPrivate: user.isPrivate,
       divider: showDivider,
-      padding: onDismiss == null
-          ? PersonRow.defaultPadding
-          : const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.xs,
-              AppSpacing.sm,
-            ),
+      padding: beside ? PersonRow.sidePadding : PersonRow.defaultPadding,
+      avatarSize: beside ? PersonRow.sideAvatar : AppSize.avatarRow,
       onTap: onProfileTap,
       below: [
         if (reason.isNotEmpty)
@@ -202,44 +194,28 @@ class UserListRow extends StatelessWidget {
           ),
         // What they share with the viewer, else the profile bio (the
         // server's UserListItem.bio): one or two lines, hidden when empty.
-        if (!homeSuggestion && !exploreSuggestion && bio.isNotEmpty)
+        if (!beside && !bioOnHandle && bio.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs / 2),
+            padding: const EdgeInsets.only(top: 3),
             child: Text(
               bio,
               key: const ValueKey('user-row-bio'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                height: 20 / 14,
+                color: context.appColors.text2,
               ),
             ),
           ),
       ],
-      trailing: control == null && onDismiss == null
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (control != null)
-                  if (extraAction == null)
-                    control
-                  else
-                    Flexible(
-                      child: Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [control, extraAction!],
-                      ),
-                    ),
-                if (onDismiss != null)
-                  AppIconButton(
-                    icon: Icons.close,
-                    tooltip: 'Dismiss @${user.handle}',
-                    onPressed: onDismiss,
-                  ),
-              ],
+      trailing: control == null || extraAction == null
+          ? control
+          : Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [control, extraAction!],
             ),
     );
     return onProfileTap == null ? row : Semantics(link: true, child: row);

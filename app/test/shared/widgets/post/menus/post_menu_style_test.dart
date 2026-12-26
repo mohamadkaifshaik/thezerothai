@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -110,13 +112,13 @@ void main() {
 
         final colors = buildAppTheme(brightness: brightness).colorScheme;
         expect(row(tester, 'Delete').destructive, isTrue);
-        expect(row(tester, 'Delete').icon, Icons.delete_outline);
+        expect(row(tester, 'Delete').icon, DzIcons.trash);
         final text = tester.widget<Text>(find.text('Delete'));
         expect(text.style?.color, colors.error);
-        final icon = tester.widget<Icon>(
+        final icon = tester.widget<DzIcon>(
           find.descendant(
             of: find.byType(AppMenuItemRow),
-            matching: find.byIcon(Icons.delete_outline),
+            matching: findDz(DzIcons.trash),
           ),
         );
         expect(icon.color, colors.error);
@@ -184,8 +186,8 @@ void main() {
     ) async {
       await open(tester, own: false, brightness: Brightness.dark);
 
-      expect(row(tester, 'Block @alice').icon, Icons.block);
-      expect(row(tester, 'Mute @alice').icon, Icons.volume_off_outlined);
+      expect(row(tester, 'Block @alice').icon, DzIcons.ban);
+      expect(row(tester, 'Mute @alice').icon, DzIcons.mute);
       expect(row(tester, 'Block @alice').destructive, isFalse);
       expect(row(tester, 'Mute @alice').destructive, isFalse);
       expect(find.text('Delete'), findsNothing);
@@ -203,15 +205,15 @@ void main() {
       );
       await open(tester, own: false);
 
-      expect(row(tester, 'Unblock @alice').icon, Icons.lock_open_outlined);
-      expect(row(tester, 'Unmute @alice').icon, Icons.volume_up_outlined);
+      expect(row(tester, 'Unblock @alice').icon, DzIcons.unlock);
+      expect(row(tester, 'Unmute @alice').icon, DzIcons.sound);
     });
 
     testWidgets('with the reports flag on, Report post has its icon', (
       tester,
     ) async {
       await open(tester, own: false, reports: true);
-      expect(row(tester, 'Report post').icon, Icons.flag_outlined);
+      expect(row(tester, 'Report post').icon, DzIcons.flag);
     });
   });
 

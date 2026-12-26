@@ -6,6 +6,9 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
@@ -15,7 +18,6 @@ import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
-import '../../../../shared/format/joined_date.dart';
 import '../../../../shared/format/profile_website.dart';
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
@@ -23,8 +25,6 @@ import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/display/app_facepile.dart';
@@ -45,6 +45,8 @@ import '../../../lists/data/lists_repository.dart';
 import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
 import '../../../posts/domain/post_text_parser.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import 'block_confirmation_dialog.dart';
 import 'profile_social_links_row.dart';
 
@@ -74,6 +76,7 @@ class ProfileHeader extends StatelessWidget {
     this.followedBy = false,
     this.plansHosted,
     this.onPlansHosted,
+    this.onReposts,
     this.commonGround,
     this.onOpenWebsite,
     this.onMessage,
@@ -126,6 +129,9 @@ class ProfileHeader extends StatelessWidget {
 
   /// Opens those plans, from their count.
   final VoidCallback? onPlansHosted;
+
+  /// Shows their reposts (a row of someone else's menu); null for no row.
+  final VoidCallback? onReposts;
 
   /// What the viewer shares with them; the people it names stand under the
   /// counts.
@@ -196,7 +202,9 @@ class _ProfileHeaderBody extends StatelessWidget {
         context.select((RelationshipCubit c) => c.state.relationship.blocking);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final phone = constraints.maxWidth < AppBreakpoints.mobile;
+        // Its own width, for the preview in a dialog. A page between two
+        // column lines is 2 dp narrower than the column.
+        final phone = constraints.maxWidth < AppSize.contentMax - 2;
         final gutter = phone ? AppSpacing.md : AppProfileLayout.gutterWide;
         final photo = phone
             ? AppProfileLayout.avatarPhone
@@ -221,7 +229,7 @@ class _ProfileHeaderBody extends StatelessWidget {
                 // the actions, whose labels wrap at a large text size, so
                 // they never cover the name.
                 ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: below + AppSpacing.sm),
+                  constraints: BoxConstraints(minHeight: below + 10),
                   child: Padding(
                     padding: EdgeInsetsDirectional.only(
                       start:
@@ -250,9 +258,15 @@ class _ProfileHeaderBody extends StatelessWidget {
                   container: true,
                   explicitChildNodes: true,
                   sortKey: const OrdinalSortKey(1),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: gutter),
-                    child: _identity(context, phone: phone, blocking: blocking),
+                  child: AppTapAreaHost(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 14),
+                      child: _identity(
+                        context,
+                        phone: phone,
+                        blocking: blocking,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -303,22 +317,25 @@ class _ProfileHeaderBody extends StatelessWidget {
       spacing: AppSpacing.sm,
       children: [
         if (header.onBack case final back?)
-          AppRoundAction.material(
-            icon: Icons.arrow_back,
+          AppIconButton(
+            onCover: true,
+            icon: DzIcons.back,
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: back,
           ),
         const Spacer(),
         if (interactive && ShareLinksScope.maybeOf(context) != null)
           Builder(
-            builder: (context) => AppRoundAction(
+            builder: (context) => AppIconButton(
+              onCover: true,
               icon: DzIcons.share,
               tooltip: 'Share profile',
               onPressed: () => _shareProfile(context, profile.handle),
             ),
           ),
         if (interactive && header.isOwnProfile)
-          AppRoundAction(
+          AppIconButton(
+            onCover: true,
             icon: DzIcons.gear,
             tooltip: 'Settings',
             onPressed: () => context.go(AppRouter.settingsPath),
@@ -328,12 +345,16 @@ class _ProfileHeaderBody extends StatelessWidget {
             profile: profile,
             canReport: reports,
             listsEnabled: lists,
+            onReposts: header.onReposts,
           )
-        else if (interactive && (reports || lists))
+        else if (interactive &&
+            !header.isOwnProfile &&
+            (reports || lists || header.onReposts != null))
           _ReportOnlyMenu(
             profile: profile,
             canReport: reports,
             listsEnabled: lists,
+            onReposts: header.onReposts,
           ),
       ],
     );
@@ -355,7 +376,7 @@ class _ProfileHeaderBody extends StatelessWidget {
     if (blocking) return null;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpacing.xs,
+      spacing: AppSpacing.sm,
       children: [
         if (header.onMessage case final message?)
           MessageButton(handle: header.profile.handle, onPressed: message),
@@ -364,7 +385,6 @@ class _ProfileHeaderBody extends StatelessWidget {
             child: FollowButton(
               followedBy: header.followedBy,
               source: FollowSource.profile,
-              large: true,
               primary: true,
             ),
           ),
@@ -382,7 +402,7 @@ class _ProfileHeaderBody extends StatelessWidget {
     final colors = theme.colorScheme;
     final nameStyle = theme.textTheme.titleLarge?.copyWith(
       fontSize: phone ? AppProfileLayout.namePhone : AppProfileLayout.nameWide,
-      height: AppTypeTokens.displayLineHeight,
+      height: phone ? 30 / 24 : 32 / 26,
       fontWeight: FontWeight.w800,
     );
     final tick = verifiedKindOf(
@@ -394,9 +414,6 @@ class _ProfileHeaderBody extends StatelessWidget {
     final website = profile.website.isEmpty
         ? null
         : parseProfileWebsite(profile.website);
-    final joined = profile.hasCreatedAt()
-        ? joinedText(profile.createdAt)
-        : null;
     final bioLinks = [
       for (final uri in postLinks(profile.bio))
         if (uri != website?.uri) uri,
@@ -405,122 +422,141 @@ class _ProfileHeaderBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          // The marks sit in the name's own text flow, so at a large text
-          // size they wrap with its last word.
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: profile.displayName),
-                if (tick != null) ...[
-                  const TextSpan(text: '  '),
-                  WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: VerifiedBadge(
-                      kind: tick,
-                      nameStyle: nameStyle,
-                      inTextSpan: true,
+        _part(0, [
+          Semantics(
+            header: true,
+            // The marks sit in the name's own text flow, so at a large text
+            // size they wrap with its last word.
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: profile.displayName),
+                  if (tick != null) ...[
+                    const TextSpan(text: '  '),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: VerifiedBadge(
+                        kind: tick,
+                        nameStyle: nameStyle,
+                        inTextSpan: true,
+                      ),
                     ),
-                  ),
+                  ],
+                  if (profile.isPrivate) ...[
+                    const TextSpan(text: ' '),
+                    const WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: ProtectedBadge(),
+                    ),
+                  ],
                 ],
-                if (profile.isPrivate) ...[
-                  const TextSpan(text: ' '),
-                  const WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: ProtectedBadge(),
-                  ),
-                ],
-              ],
+              ),
+              key: header.nameKey,
+              style: nameStyle,
             ),
-            key: header.nameKey,
-            style: nameStyle,
           ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        // The chip drops under a handle that leaves it no room.
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            Text(
-              '@${profile.handle}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: AppProfileLayout.handleSize,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            if (showActions && header.followedBy && !blocking)
-              const AppTintBadge(
-                label: 'Follows you',
-                tone: AppTintTone.neutral,
-              ),
-          ],
-        ),
-        if (status.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
-          AppTintBadge(label: status, maxLines: 4),
-        ],
-        if (profile.bio.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(profile.bio, style: theme.textTheme.bodyLarge),
-        ],
-        if (profile.limitsReplies) ...[
-          const SizedBox(height: AppSpacing.sm),
-          const ReplyLimitsNotice(),
-        ],
-        if (location.isNotEmpty || website != null || joined != null) ...[
-          // The link's 48 dp row brings its own space.
-          if (website == null) const SizedBox(height: AppSpacing.sm),
+          // The chip drops under a handle that leaves it no room.
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.md,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
-              if (location.isNotEmpty)
-                _MetaItem(
-                  icon: Icons.location_on_outlined,
-                  text: location,
-                  semanticLabel: 'Location: $location',
+              Text(
+                '@${profile.handle}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: AppProfileLayout.handleSize,
+                  height: 21 / 15,
+                  color: colors.onSurfaceVariant,
                 ),
-              if (website != null)
-                _WebsiteLink(
-                  website: website,
-                  onTap: header.interactive ? () => open(website.uri) : null,
+              ),
+              if (showActions && header.followedBy && !blocking)
+                const AppTintBadge(
+                  label: 'Follows you',
+                  tone: AppTintTone.neutral,
                 ),
-              if (joined != null)
-                _MetaItem(icon: Icons.calendar_month_outlined, text: joined),
             ],
           ),
-        ],
-        if (profile.socialLinks.isNotEmpty || bioLinks.isNotEmpty)
-          ProfileSocialLinksRow(
-            socialLinks: profile.socialLinks,
-            uris: bioLinks,
-            interactive: header.interactive,
-            onOpen: open,
-          ),
-        if (blocking)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
-            child: _BlockedBanner(handle: profile.handle),
-          )
-        else ...[
-          _ProfileCounts(
-            profile: profile,
-            plansHosted: header.plansHosted ?? 0,
-            onPlansHosted: header.onPlansHosted,
-            interactive: header.interactive,
-          ),
-          if (header.commonGround case final ground?) _FollowedBy(ground),
-        ],
+          if (status.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppTintBadge(label: status, maxLines: 4),
+          ],
+          if (profile.bio.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              profile.bio,
+              style: AppTextStyles.dzBody(theme).copyWith(
+                fontSize: 16,
+                height: 23 / 16,
+                color: context.appColors.text2,
+              ),
+            ),
+          ],
+          if (profile.limitsReplies) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const ReplyLimitsNotice(),
+          ],
+        ]),
+        _part(1, [
+          if (location.isNotEmpty || website != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (location.isNotEmpty) _Location(location),
+                if (website != null)
+                  _WebsiteLink(
+                    website: website,
+                    onTap: header.interactive ? () => open(website.uri) : null,
+                  ),
+              ],
+            ),
+          ],
+          if (profile.socialLinks.isNotEmpty || bioLinks.isNotEmpty)
+            ProfileSocialLinksRow(
+              socialLinks: profile.socialLinks,
+              uris: bioLinks,
+              interactive: header.interactive,
+              onOpen: open,
+            ),
+        ]),
+        _part(2, [
+          if (blocking)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
+              child: _BlockedBanner(handle: profile.handle),
+            )
+          else ...[
+            const SizedBox(height: 6),
+            _ProfileCounts(
+              profile: profile,
+              plansHosted: header.plansHosted ?? 0,
+              onPlansHosted: header.onPlansHosted,
+              interactive: header.interactive,
+            ),
+            if (header.commonGround case final ground?) _FollowedBy(ground),
+          ],
+        ]),
       ],
     );
   }
+
+  /// A part of the header, read in its turn: the links under the text have a
+  /// tap area that reaches over the line above.
+  static Widget _part(double order, List<Widget> children) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    sortKey: OrdinalSortKey(order),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
 }
 
-/// The round "Message" (envelope) button of another user's profile: a
-/// 36dp outlined circle in a 48dp target, left of Follow. Labelled for
+/// The round "Message" (envelope) button of another user's profile, left of
+/// Follow. Labelled for
 /// screen readers ("Message @handle").
 class MessageButton extends StatelessWidget {
   const MessageButton({
@@ -534,30 +570,13 @@ class MessageButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return IconButton(
+    return AppIconButton(
+      icon: DzIcons.mail,
       tooltip: 'Message @$handle',
+      outlined: true,
+      glyphSize: 19,
+      dimension: AppSize.pillCompact,
       onPressed: onPressed,
-      constraints: const BoxConstraints.tightFor(
-        width: AppSpacing.minTapTarget,
-        height: AppSpacing.minTapTarget,
-      ),
-      padding: EdgeInsets.zero,
-      icon: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: colors.outline),
-        ),
-        child: SizedBox(
-          width: AppSize.pillCompact,
-          height: AppSize.pillCompact,
-          child: Icon(
-            Icons.mail_outline,
-            size: AppIconSize.md,
-            color: colors.onSurface,
-          ),
-        ),
-      ),
     );
   }
 }

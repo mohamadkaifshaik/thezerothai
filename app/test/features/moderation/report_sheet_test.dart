@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
+import 'package:dzeroth/features/moderation/domain/report_rules.dart';
 import 'package:dzeroth/features/moderation/presentation/report_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 
 class MockModerationRepository extends Mock implements ModerationRepository {}
 
@@ -84,70 +86,121 @@ void main() {
 
   Finder sendButton() => find.widgetWithText(AppPillButton, 'Send report');
 
-  testWidgets('shows the subject and every reason; Send is disabled until a '
-      'reason is chosen', (tester) async {
+  Finder ring(ReportReason reason) => find.descendant(
+    of: find.byKey(ValueKey('report-reason-${reason.value}')),
+    matching: find.byWidgetPredicate((w) => w is SettingsRing && w.chosen),
+  );
+
+  testWidgets('one question and six reasons; Send waits for one', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
     await openSheet(tester);
 
-    expect(find.text("Report @alice's post"), findsOneWidget);
-    expect(find.text("It's spam"), findsOneWidget);
-    expect(find.text('Something else'), findsOneWidget);
+    expect(find.text('Why are you reporting this?'), findsOneWidget);
+    // Whose post it is, for someone who cannot see the page behind.
+    expect(find.bySemanticsLabel("Report @alice's post"), findsOneWidget);
+    for (final reason in kReportReasons) {
+      expect(find.text(reportReasonLabel(reason)), findsOneWidget);
+    }
+    expect(find.text('A scam or phishing'), findsNothing);
     expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNull);
 
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
 
     expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNotNull);
+    expect(ring(ReportReason.REPORT_REASON_SPAM), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('"Something else" can be sent, or made exact', (tester) async {
+    stubReport(
+      () async => const ReportReceipt(reportId: 'r', alreadyReported: false),
+    );
+    await openSheet(tester);
+    await tester.tap(find.text('Something else'));
+    await tester.pump();
+
+    expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNotNull);
+    expect(find.byKey(const ValueKey('report-other-note')), findsOneWidget);
+    for (final reason in kOtherReportReasons) {
+      expect(find.text(reportReasonLabel(reason)), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Harm to a child'));
+    await tester.pump();
+    // Still open, both marked; the hint about polls belongs to neither.
+    expect(ring(ReportReason.REPORT_REASON_OTHER), findsOneWidget);
+    expect(ring(ReportReason.REPORT_REASON_CHILD_SAFETY), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-other-note')), findsNothing);
+
+    await tester.tap(sendButton());
+    await tester.pumpAndSettle();
+    final sent = verify(
+      () => repo.report(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        targetType: any(named: 'targetType'),
+        targetId: any(named: 'targetId'),
+        reason: captureAny(named: 'reason'),
+        note: any(named: 'note'),
+      ),
+    ).captured;
+    expect(sent.single, ReportReason.REPORT_REASON_CHILD_SAFETY);
+  });
+
+  test('every reason the server knows can be chosen, once', () {
     expect(
-      find.byIcon(Icons.radio_button_checked),
-      findsOneWidget,
-      reason: 'the selection is a radio mark, not colour alone',
+      [...kReportReasons, ...kOtherReportReasons]
+        ..sort((a, b) => a.value.compareTo(b.value)),
+      ReportReason.values.where(
+        (r) => r != ReportReason.REPORT_REASON_UNSPECIFIED,
+      ),
     );
   });
 
-  testWidgets('an optional detail sentence follows the intro (W7-18)', (
+  testWidgets('an optional detail sentence follows the note (W7-18)', (
     tester,
   ) async {
     await openSheet(tester, detail: 'Only this message is shared.');
 
     expect(
-      find.textContaining(
-        "won't see who reported. Only this message is shared.",
+      find.text(
+        'Reports are private. We review them within 48 hours. Only this '
+        'message is shared.',
       ),
       findsOneWidget,
     );
   });
 
-  testWidgets('without a detail the intro is unchanged', (tester) async {
+  testWidgets('without a detail the note stands alone', (tester) async {
     await openSheet(tester);
 
-    expect(find.textContaining('Only this message'), findsNothing);
     expect(
-      find.text(
-        'Why are you reporting this? Reports are private; the account '
-        "won't see who reported.",
-      ),
+      find.text('Reports are private. We review them within 48 hours.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('the note counter counts down and goes negative past 500', (
+  testWidgets('the details are counted near the limit, and not sent past it', (
     tester,
   ) async {
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
+    final field = find.byKey(const ValueKey('field-Add details'));
 
-    expect(find.text('500'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('report-note')), 'abc');
+    await tester.enterText(field, 'abc');
     await tester.pump();
-    expect(find.text('497'), findsOneWidget);
+    expect(find.textContaining('/ 500'), findsNothing);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('report-note')),
-      'a' * 501,
-    );
+    await tester.enterText(field, 'a' * 450);
     await tester.pump();
-    expect(find.text('-1'), findsOneWidget);
+    expect(find.text('450 / 500'), findsOneWidget);
+
+    await tester.enterText(field, 'a' * 501);
+    await tester.pump();
+    expect(find.text('501 / 500'), findsOneWidget);
     expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNull);
   });
 
@@ -156,7 +209,7 @@ void main() {
   ) async {
     stubReport(() async => throw const NetworkException('raw socket text'));
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
 
     await tester.tap(sendButton());
@@ -174,7 +227,7 @@ void main() {
       () async => throw const ValidationException('bad', field: 'note'),
     );
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
 
     await tester.tap(sendButton());
@@ -190,7 +243,7 @@ void main() {
       () async => const ReportReceipt(reportId: 'r', alreadyReported: false),
     );
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
 
     await tester.tap(sendButton());
@@ -209,7 +262,7 @@ void main() {
       () async => const ReportReceipt(reportId: 'r', alreadyReported: true),
     );
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
 
     await tester.tap(sendButton());
@@ -229,7 +282,7 @@ void main() {
       () async => const ReportReceipt(reportId: 'r', alreadyReported: true),
     );
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.tap(sendButton());
     await tester.pumpAndSettle();
@@ -246,7 +299,7 @@ void main() {
       () async => const ReportReceipt(reportId: 'r', alreadyReported: true),
     );
     await openSheet(tester, blockLabel: 'Block @alice');
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.tap(sendButton());
     await tester.pumpAndSettle();
@@ -262,7 +315,7 @@ void main() {
       () async => const ReportReceipt(reportId: 'r', alreadyReported: false),
     );
     await openSheet(tester, blockLabel: 'Block @alice');
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.tap(sendButton());
     await tester.pumpAndSettle();
@@ -280,7 +333,7 @@ void main() {
       () async => const ReportReceipt(reportId: 'r', alreadyReported: false),
     );
     await openSheet(tester);
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.tap(sendButton());
     await tester.pumpAndSettle();
@@ -332,7 +385,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.tap(sendButton());
     await tester.pumpAndSettle();

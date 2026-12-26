@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
@@ -9,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 
@@ -29,20 +31,7 @@ class _Store implements DataUsageStore {
   Future<void> write(String key, String value) async => values[key] = value;
 }
 
-/// Every play-shaped glyph a tile could draw over a clip.
-final _glyphs = <IconData>{
-  Icons.play_arrow,
-  Icons.play_arrow_rounded,
-  Icons.play_arrow_outlined,
-  Icons.play_circle,
-  Icons.play_circle_fill,
-  Icons.play_circle_outline,
-  Icons.smart_display,
-};
-
-final _playGlyph = find.byWidgetPredicate(
-  (widget) => widget is Icon && _glyphs.contains(widget.icon),
-);
+final _playGlyph = findDz(DzIcons.play);
 
 common.MediaRef _video(String name, {int labels = 0}) => common.MediaRef(
   url: 'https://cdn.example/$name.mp4',
@@ -185,7 +174,10 @@ void main() {
 
     for (final (name, saved) in [
       ('Autoplay set to Never', {'autoplay_media': 'never'}),
-      ('Data saver on', {'data_saver': 'true'}),
+      (
+        'Data saver and Autoplay set to Never',
+        {'data_saver': 'true', 'autoplay_media': 'never'},
+      ),
     ]) {
       tileTest('when $name keeps the clip from starting', (tester) async {
         await pumpFeed(tester, [_video('a')], saved: saved);
@@ -225,7 +217,7 @@ void main() {
     });
   });
 
-  group('a Community video tile shows no play glyph', () {
+  group('a community video tile shows no play glyph', () {
     tileTest('while it plays, paused by the viewer, and played again', (
       tester,
     ) async {
@@ -269,7 +261,7 @@ void main() {
       expect(node.label, contains('Play video'));
     });
 
-    tileTest('a Community one starts when its picture is tapped', (
+    tileTest('a community one starts when its picture is tapped', (
       tester,
     ) async {
       await pumpFeed(
@@ -315,7 +307,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
-        expect(find.byIcon(Icons.refresh), findsOneWidget);
+        expect(findDz(DzIcons.undo), findsOneWidget);
         expect(find.byTooltip('Retry video'), findsOneWidget);
         expect(_playGlyph, findsNothing);
       });

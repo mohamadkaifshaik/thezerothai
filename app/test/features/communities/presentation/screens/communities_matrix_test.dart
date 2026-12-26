@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -31,6 +32,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart'
     show createFormField, showDirectory;
@@ -146,7 +148,7 @@ void main() {
             : find.text('Create'),
         findsOneWidget,
       );
-      final emptyExplore = find.text('No Communities to explore yet.');
+      final emptyExplore = find.text('No communities to explore yet.');
       await showDirectory(tester);
       expectNoOverflow(tester);
       expect(emptyExplore, findsOneWidget);
@@ -315,11 +317,11 @@ void main() {
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_BANNED);
       await open(tester, env);
       expectNoOverflow(tester);
-      expect(find.text("You can't join this Community"), findsOneWidget);
+      expect(find.text("You can't join this community"), findsOneWidget);
       expect(find.text('Join'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
 
-    forEachThemeAndWidth('moderator header: Joined, Post, Manage, Unpin', (
+    forEachThemeAndWidth('moderator header: Manage, Joined, Pinned', (
       tester,
       env,
     ) async {
@@ -327,7 +329,7 @@ void main() {
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_MODERATOR);
       await open(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('Unpin from Home'), findsOneWidget);
+      expect(find.textContaining('Pinned'), findsOneWidget);
       expect(find.text('Manage'), findsOneWidget);
       expect(find.text('Joined'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
@@ -367,9 +369,9 @@ void main() {
       await tester.tap(find.byTooltip('Community options'));
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      expect(find.text('Report Community'), findsOneWidget);
+      expect(find.text('Report community'), findsOneWidget);
       expect(
-        MediaQuery.textScalerOf(tester.element(find.text('Report Community')))
+        MediaQuery.textScalerOf(tester.element(find.text('Report community')))
             .scale(10),
         env.textScale * 10,
         reason: 'the overlay must run at the matrix text scale',
@@ -377,7 +379,7 @@ void main() {
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth(
-      'Report Community sheet open (COMMUNITY target)',
+      'Report community sheet open (COMMUNITY target)',
       (tester, env) async {
         stubCommunity(
           role: pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
@@ -386,10 +388,10 @@ void main() {
         await open(tester, env);
         await tester.tap(find.byTooltip('Community options'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Report Community'));
+        await tester.tap(find.text('Report community'));
         await tester.pumpAndSettle();
         expectNoOverflow(tester);
-        expect(find.text("It's spam"), findsOneWidget);
+        expect(find.text('Spam'), findsOneWidget);
         expect(find.text('Send report'), findsOneWidget);
       },
       textScales: kMatrixTextScalesLarge,
@@ -555,7 +557,7 @@ void main() {
           await tester.tap(find.byTooltip('Actions for @member3'));
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
-          await tester.tap(find.text('Ban from Community'));
+          await tester.tap(find.text('Ban from community'));
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
           expect(find.widgetWithText(AppPillButton, 'Ban'), findsOneWidget);
@@ -755,7 +757,7 @@ void main() {
       ) async {
         await open(tester, env, view(name.value));
         expectNoOverflow(tester);
-        expect(find.byIcon(Icons.people_outline), findsOneWidget);
+        expect(findDz(DzIcons.people), findsOneWidget);
         expect(
           find.textContaining('Unbroken', findRichText: true),
           name.key == 'zero-width' ? findsOneWidget : findsNothing,
@@ -768,7 +770,7 @@ void main() {
       await open(tester, env, view(_names['long']!, repost: true));
       expectNoOverflow(tester);
       expect(find.textContaining('reposted'), findsOneWidget);
-      expect(find.byIcon(Icons.people_outline), findsNothing);
+      expect(findDz(DzIcons.people), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
   });
 }

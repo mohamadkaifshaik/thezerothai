@@ -15,12 +15,19 @@ import '../domain/group_crypto_ports.dart'
 const kNewGroupTitle = 'New group';
 const kGroupNameLabel = 'Group name';
 const kGroupChoosePlan = 'Add the plan it is for';
+const kGroupChangePlan = 'Choose another plan';
+const kGroupPlanOff = 'Take the plan off';
+const kGroupAddPhoto = 'Add a group photo';
+const kGroupChangePhoto = 'Change the photo';
+const kGroupRemovePhoto = 'Remove the photo';
+const kGroupPhotoUnusable =
+    "That file can't be used as a photo. Choose a different image.";
+const kGroupPhotoNotAdded =
+    "The group is ready, but its photo couldn't be added. Try again in "
+    'Group info.';
 
 /// A plan of the group this member does not get to see, or that is gone.
 const kGroupPlanUnseen = "This group's plan isn't available";
-const kGroupCreateEncrypted =
-    'End-to-end encrypted. Everyone you add needs the app with encryption '
-    'turned on.';
 const kGroupInfoTitle = 'Group info';
 const kGroupSearchTooltip = 'Search this group';
 const kGroupEncryptedNote =
@@ -91,8 +98,9 @@ const kGroupReplyOriginalGone = 'That message is no longer in this chat.';
 /// Group info v2 (Phase 3.3).
 const kGroupDescriptionLabel = 'Description';
 const kGroupAddDescription = 'Add a group description';
+const kGroupEditDescription = 'Edit the description';
 const kGroupMaxDescriptionLength = 512;
-const kGroupMuteTitle = 'Mute notifications';
+const kGroupMuteTitle = 'Mute';
 const kGroupMuteSubtitle =
     'New messages arrive without a notification. The unread count still shows.';
 const kGroupInfoAdminsOnlyTitle = 'Only admins can edit group info';
@@ -102,7 +110,7 @@ const kGroupSecurityTitle = 'Encryption';
 const kGroupSearchMembers = 'Search members';
 const kGroupNoMemberMatch = 'No members match.';
 const kGroupDescriptionServerNote =
-    'The name and description are visible to DZEROTH\'s servers, like the member list. Messages are not.';
+    'The name, photo and description are visible to DZEROTH\'s servers, like the member list. Messages are not.';
 
 /// "4 people".
 String groupPeople(int count) => '$count ${count == 1 ? 'person' : 'people'}';
@@ -204,6 +212,8 @@ String groupSystemLine(
       '$actor reset this group\'s encryption. New messages use new keys.',
     GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED =>
       '$actor changed the group\'s plan',
+    GroupEventKind.GROUP_EVENT_KIND_PHOTO_CHANGED =>
+      '$actor changed the group photo',
     _ => '',
   };
 }
@@ -260,6 +270,10 @@ String groupInboxSnippet(
           : '$actor reset the group\'s encryption';
     case GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED:
       return actor == null ? 'Plan changed' : '$actor changed the plan';
+    case GroupEventKind.GROUP_EVENT_KIND_PHOTO_CHANGED:
+      return actor == null
+          ? 'Group photo changed'
+          : '$actor changed the group photo';
     case GroupEventKind.GROUP_EVENT_KIND_TEXT:
       break;
     default:

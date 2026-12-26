@@ -4,6 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../media/media_cache_key.dart';
 
@@ -262,7 +264,7 @@ class _AppAvatarState extends State<AppAvatar> {
                 ),
               ),
             )
-          : Icon(Icons.person_outline, size: radius),
+          : DzIcon(DzIcons.person, size: radius),
     );
     if (widget.ring > 0) {
       avatar = DecoratedBox(

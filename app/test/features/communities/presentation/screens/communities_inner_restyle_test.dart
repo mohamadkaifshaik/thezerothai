@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
@@ -15,9 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
-import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
+import '../../../../support/helpers/geometry.dart';
 
 /// R10b: the four inner screens match the mobile designs
 /// (Community, CommunityMembers, CreateCommunity, ModLog). These pin the
@@ -60,29 +64,6 @@ void main() {
           expect(rect.top, greaterThanOrEqualTo(top));
           top = rect.bottom;
         }
-      });
-    }
-
-    for (final w in <double>[360, 1024]) {
-      testWidgets('$w: a photo sits before the name; none without one', (
-        tester,
-      ) async {
-        useFailingImageCache();
-        final photo = find.byKey(const ValueKey('community-header-photo'));
-        final rig = CommunitiesTabletRig();
-        await rig.pump(tester, location: _community, width: w);
-        expect(photo, findsNothing);
-
-        final withPhoto = CommunitiesTabletRig()
-          ..server.avatarUrl = 'https://cdn.test/m/77.webp';
-        await withPhoto.pump(tester, location: _community, width: w);
-        final box = tester.getRect(photo);
-        expect(box.size, const Size.square(52));
-        expect(
-          box.right,
-          lessThan(tester.getRect(_inPage(find.text('Chess club'))).left),
-        );
-        expect(tester.takeException(), isNull);
       });
     }
 
@@ -188,7 +169,7 @@ void main() {
       });
     }
 
-    testWidgets('another route is unaffected: the Communities list still '
+    testWidgets('another route is unaffected: the communities list still '
         'starts below the status bar', (tester) async {
       addTearDown(tester.view.reset);
       tester.view.padding = const FakeViewPadding(top: 44);
@@ -208,8 +189,6 @@ void main() {
         await rig.pump(tester, location: _community, width: 360);
         if (about) await tapCommunityTab(tester, 'About');
         final bar = find.byType(AppTabBar);
-        expect(tester.widget<AppTabBar>(bar).style, AppTabBarStyle.zExplore);
-        expect(tester.widget<AppTabBar>(bar).autoWidth, isTrue);
         // Short enough that the page scrolls past the header.
         tester.view.physicalSize = const Size(360, 350);
         await tester.pumpAndSettle();
@@ -251,14 +230,26 @@ void main() {
         'community, and the header has no second Post', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _community, width: 360);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(AppFab), findsOneWidget);
       expect(find.byTooltip('Post in Chess club'), findsOneWidget);
       expect(_inPage(find.text('Post')), findsNothing);
       // The directory offers Create in the page.
       final list = CommunitiesTabletRig();
       await list.pump(tester, width: 360);
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppFab), findsNothing);
       expect(find.text('Create'), findsOneWidget);
+    });
+
+    testWidgets("on a desktop the menu's New post posts into the community", (
+      tester,
+    ) async {
+      final rig = CommunitiesTabletRig();
+      await rig.pump(tester, location: _community, width: 1440);
+      expect(_inPage(find.text('Post')), findsNothing);
+      await tester.tap(find.widgetWithText(AppPillButton, 'New post'));
+      await tester.pumpAndSettle();
+      expect(rig.uri.path, '/compose');
+      expect(rig.uri.queryParameters['community'], isNotNull);
     });
 
     testWidgets('the unavailable community is the design\'s: a 40 dp muted '
@@ -275,9 +266,8 @@ void main() {
         _inPage(find.text("You can't view this community right now.")),
         findsOneWidget,
       );
-      final icon = _inPage(find.byIcon(Icons.groups_outlined));
+      final icon = _inPage(findDz(DzIcons.people));
       expect(tester.getSize(icon), const Size.square(40));
-      expect(find.text('This Community is unavailable'), findsNothing);
     });
 
     testWidgets('Community options is one button, named, with the report '
@@ -298,7 +288,7 @@ void main() {
       expect(node.label, contains('Community options'));
       await tester.tap(options);
       await tester.pumpAndSettle();
-      expect(find.text('Report Community'), findsOneWidget);
+      expect(find.text('Report community'), findsOneWidget);
       handle.dispose();
     });
 
@@ -403,10 +393,7 @@ void main() {
         find.descendant(of: card, matching: find.text('Rule 1')),
         findsOneWidget,
       );
-      expect(
-        tester.getSize(find.byTooltip('Remove rule 1')).shortestSide,
-        greaterThanOrEqualTo(48),
-      );
+      expectMinTarget(tester, find.byTooltip('Remove rule 1'));
       expect(
         find.descendant(of: card, matching: find.byType(AppTextField)),
         findsNWidgets(2),

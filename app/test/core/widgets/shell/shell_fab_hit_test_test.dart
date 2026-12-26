@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
@@ -9,16 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 // moves between them; the page behind it gets none of them.
 
 const _destinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.search,
-    selectedIcon: Icons.manage_search,
-    label: 'Explore',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.search, label: 'Explore'),
 ];
 
 void main() {
@@ -40,7 +33,7 @@ void main() {
           destinations: _destinations,
           fab: ShellFabAction(
             tooltip: 'New thing',
-            icon: Icons.add,
+            icon: DzIcons.plus,
             onPressed: () => fabTaps++,
           ),
           // Full-width rows, so one is under the button at any position.

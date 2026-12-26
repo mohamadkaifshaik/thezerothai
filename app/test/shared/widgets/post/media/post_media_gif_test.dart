@@ -1,4 +1,7 @@
+import '../../../../support/helpers/dz_finders.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/alt_text_chip.dart';
@@ -69,7 +72,7 @@ void main() {
 
     expect(find.byType(GifBadge), findsOneWidget);
     expect(find.text('GIF'), findsOneWidget);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(findDz(DzIcons.play), findsOneWidget);
     expect(_urls(tester), {_still});
   });
 
@@ -82,13 +85,13 @@ void main() {
     await tester.pump();
 
     expect(_urls(tester), contains(_full), reason: 'after the tap');
-    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    expect(findDz(DzIcons.play), findsNothing);
 
     // A second tap is the user's pause: back to the still.
     await tester.tap(find.byType(PostMedia));
     await tester.pump();
     expect(_urls(tester), {_still});
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(findDz(DzIcons.play), findsOneWidget);
   });
 
   testWidgets('recycling a playing GIF resets playback and preserves size', (
@@ -134,7 +137,7 @@ void main() {
   ) async {
     swallowImageErrors(tester);
     await tester.pumpWidget(_host(PostMedia(media: [_gif(url: '')])));
-    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    expect(findDz(DzIcons.play), findsNothing);
     await tester.tap(find.byType(PostMedia));
     await tester.pump();
     expect(_urls(tester), {_still});
@@ -160,7 +163,7 @@ void main() {
       ),
     );
     expect(find.byType(GifBadge), findsNothing);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    expect(findDz(DzIcons.play), findsNothing);
   });
 
   testWidgets('semantics: a labelled button that says what a tap does', (
@@ -219,7 +222,7 @@ void main() {
             final play = tester.getSize(
               find
                   .ancestor(
-                    of: find.byIcon(Icons.play_arrow_rounded),
+                    of: findDz(DzIcons.play),
                     matching: find.byType(SizedBox),
                   )
                   .first,
@@ -254,7 +257,7 @@ void main() {
             final play = tester.getSize(
               find
                   .ancestor(
-                    of: find.byIcon(Icons.play_arrow_rounded),
+                    of: findDz(DzIcons.play),
                     matching: find.byType(SizedBox),
                   )
                   .first,

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -126,8 +128,8 @@ class ManagePost extends StatelessWidget {
                                       padding: const EdgeInsetsDirectional.only(
                                         end: AppSpacing.xs,
                                       ),
-                                      child: Icon(
-                                        Icons.flag_outlined,
+                                      child: DzIcon(
+                                        DzIcons.flag,
                                         size: 15,
                                         color: warning,
                                       ),

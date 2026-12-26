@@ -266,6 +266,8 @@ message Relationship {
 // A user row in a list, with when the edge was created (unset for blocked/muted: stored as plain uid arrays).
 message UserListItem {
   dzeroth.common.v1.AuthorSnapshot user = 1;
+  // When the follow was made; on ListBlockedUsers / ListMutedUsers when the caller blocked or muted the person (unset for
+  // one from before the date was kept).
   google.protobuf.Timestamp since = 2;
   // The caller's relationship to `user`, computed from the caller's own graph, so clients can render
   // follow buttons on list rows without calling GetRelationships.

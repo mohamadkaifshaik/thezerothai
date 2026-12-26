@@ -190,6 +190,7 @@ type AccountStatusOption func(*accountStatusConfig)
 
 type accountStatusConfig struct {
 	allowRestricted map[string]struct{}
+	allowSuspended  map[string]struct{}
 	recheckMissing  map[string]struct{}
 }
 
@@ -218,11 +219,21 @@ func AllowRestricted(procedures ...string) AccountStatusOption {
 	}
 }
 
+// AllowSuspended lets a SUSPENDED caller, and never a DELETING one, through to exactly these procedures: the export of
+// the account's own data. An account being deleted must not start one while its data is erased.
+func AllowSuspended(procedures ...string) AccountStatusOption {
+	return func(c *accountStatusConfig) {
+		for _, p := range procedures {
+			c.allowSuspended[p] = struct{}{}
+		}
+	}
+}
+
 // AccountStatusInterceptor rejects SUSPENDED/DELETING accounts and enforces PROFILE_REQUIRED for every
-// procedure not in exempt, except the procedures named by AllowRestricted. Must run after
+// procedure not in exempt, except the procedures named by AllowRestricted and AllowSuspended. Must run after
 // IDTokenInterceptor.
 func AccountStatusInterceptor(provider AccountStatusProvider, exempt map[string]struct{}, opts ...AccountStatusOption) connect.UnaryInterceptorFunc {
-	cfg := accountStatusConfig{allowRestricted: map[string]struct{}{}, recheckMissing: map[string]struct{}{}}
+	cfg := accountStatusConfig{allowRestricted: map[string]struct{}{}, allowSuspended: map[string]struct{}{}, recheckMissing: map[string]struct{}{}}
 	fresh, _ := provider.(FreshAccountStatusProvider)
 	for _, o := range opts {
 		o(&cfg)
@@ -261,6 +272,9 @@ func AccountStatusInterceptor(provider AccountStatusProvider, exempt map[string]
 				return next(ctx, req)
 			case AccountStatusSuspended, AccountStatusDeleting:
 				if _, ok := cfg.allowRestricted[req.Spec().Procedure]; ok {
+					return next(ctx, req)
+				}
+				if _, ok := cfg.allowSuspended[req.Spec().Procedure]; ok && status == AccountStatusSuspended {
 					return next(ctx, req)
 				}
 				return nil, apierr.ToConnect(apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED, "account is restricted"))
