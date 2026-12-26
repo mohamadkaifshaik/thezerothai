@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +32,9 @@ var webAssets embed.FS
 // sessionTokenHeader carries the per-run bearer token printed once in the launch URL fragment.
 const sessionTokenHeader = "X-SeedStudio-Token" //nolint:gosec // G101: HTTP header name, not a credential
 
+// prodPlanTTL bounds how long a confirmed dry-run sync plan token stays valid before requiring a fresh plan.
+const prodPlanTTL = 10 * time.Minute
+
 func generateSessionToken() string {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
@@ -41,6 +47,16 @@ func generateSessionToken() string {
 type keyedLock struct {
 	mu   sync.Mutex
 	refs int
+}
+
+// pendingSyncPlan binds a single-use prod sync confirmation token to one workbook, environment, and option set.
+type pendingSyncPlan struct {
+	token     string
+	env       EnvName
+	projectID string
+	wb        *Workbook
+	optsHash  string
+	expiresAt time.Time
 }
 
 // Server hosts the local-only Admin Dashboard API and embedded web UI.
@@ -57,7 +73,8 @@ type Server struct {
 	lastExcelRaw  []byte
 	lastWorkbook  *Workbook
 	lastIssues    []ValidationIssue
-	job           *syncJob // the latest Excel sync, running or finished
+	pendingPlan   *pendingSyncPlan // single-use plan token required before a real prod sync
+	job           *syncJob         // the latest Excel sync, running or finished
 
 	composeMu    sync.Mutex
 	composeLocks map[string]*keyedLock
@@ -122,10 +139,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/state", s.handleState)
 	mux.HandleFunc("POST /api/env", s.handleSetEnv)
 	mux.HandleFunc("POST /api/prod/confirm", s.handleConfirmProd)
+	mux.HandleFunc("POST /api/prod/lock", s.handleLockProd)
 	mux.HandleFunc("GET /api/dev/allowlist", s.handleDevAllowlist)
 
 	mux.HandleFunc("GET /api/template", s.handleDownloadTemplate)
 	mux.HandleFunc("POST /api/excel/upload", s.handleExcelUpload)
+	mux.HandleFunc("POST /api/excel/sync/plan", s.handleExcelSyncPlan)
 	mux.HandleFunc("POST /api/excel/sync", s.handleExcelSync)
 	mux.HandleFunc("GET /api/excel/sync/status", s.handleSyncStatus)
 	mux.HandleFunc("POST /api/excel/sync/cancel", s.handleSyncCancel)
@@ -369,12 +388,13 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Reset prod unlock whenever switching environments.
+	// Reset prod unlock whenever switching environments, and drop any pending sync plan.
+	s.mu.Lock()
 	if body.ActiveEnv != "" && body.ActiveEnv != EnvProd {
-		s.mu.Lock()
 		s.prodConfirmed = ""
-		s.mu.Unlock()
 	}
+	s.pendingPlan = nil
+	s.mu.Unlock()
 	s.handleState(w, r)
 }
 
@@ -397,8 +417,17 @@ func (s *Server) handleConfirmProd(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	s.prodConfirmed = expected
+	s.pendingPlan = nil
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"prodUnlocked": true})
+}
+
+func (s *Server) handleLockProd(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	s.prodConfirmed = ""
+	s.pendingPlan = nil
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"prodUnlocked": false})
 }
 
 func (s *Server) handleDevAllowlist(w http.ResponseWriter, r *http.Request) {
@@ -455,6 +484,7 @@ func (s *Server) handleExcelUpload(w http.ResponseWriter, r *http.Request) {
 	s.lastExcelRaw = raw
 	s.lastWorkbook = wb
 	s.lastIssues = issues
+	s.pendingPlan = nil
 	s.mu.Unlock()
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -470,6 +500,110 @@ func (s *Server) handleExcelUpload(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// resolveSyncMaxRows enforces the default per-run row cap (50) and requires typing the new cap number
+// in MaxRowsConfirm whenever raising the cap above DefaultMaxRows.
+func resolveSyncMaxRows(opts SyncOptions) (int, error) {
+	if opts.MaxRows < 0 {
+		return 0, fmt.Errorf("maxRows must be positive")
+	}
+	if opts.MaxRows == 0 {
+		return DefaultMaxRows, nil
+	}
+	if opts.MaxRows > DefaultMaxRows {
+		want := strconv.Itoa(opts.MaxRows)
+		if strings.TrimSpace(opts.MaxRowsConfirm) != want {
+			return 0, fmt.Errorf("raising the per-run row cap above %d requires typing %q to confirm", DefaultMaxRows, want)
+		}
+	}
+	return opts.MaxRows, nil
+}
+
+func canonicalSyncOptsHash(opts SyncOptions, maxRows int) string {
+	raw := fmt.Sprintf("%t|%t|%t|%t|%t|%t|%t|%s|%d",
+		opts.Accounts,
+		opts.Communities,
+		opts.Lists,
+		opts.Posts,
+		opts.Articles,
+		opts.Interactions,
+		opts.OverwriteProfiles,
+		strings.TrimSpace(opts.MediaRootDir),
+		maxRows,
+	)
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *Server) handleExcelSyncPlan(w http.ResponseWriter, r *http.Request) {
+	var opts SyncOptions
+	if err := json.NewDecoder(r.Body).Decode(&opts); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	prof := s.vault.ActiveProfile()
+	if !s.requireWriteUnlockedFor(w, prof) {
+		return
+	}
+	maxRows, err := resolveSyncMaxRows(opts)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	opts.MaxRows = maxRows
+
+	s.mu.RLock()
+	wb := s.lastWorkbook
+	issues := s.lastIssues
+	s.mu.RUnlock()
+	if wb == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Upload an Excel (.xlsx) workbook first."})
+		return
+	}
+	if n := countErrors(issues); n > 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":  fmt.Sprintf("The workbook has %d validation error(s). Fix them in Excel and upload it again before syncing.", n),
+			"issues": issues,
+		})
+		return
+	}
+
+	plan := s.runner.PlanSync(prof, wb, opts)
+	tok := generateSessionToken()
+	plan.Token = tok
+
+	s.mu.Lock()
+	s.pendingPlan = &pendingSyncPlan{
+		token:     tok,
+		env:       prof.Name,
+		projectID: prof.ProjectID,
+		wb:        wb,
+		optsHash:  canonicalSyncOptsHash(opts, maxRows),
+		expiresAt: time.Now().Add(prodPlanTTL),
+	}
+	s.mu.Unlock()
+
+	writeJSON(w, http.StatusOK, plan)
+}
+
+func (s *Server) verifyAndConsumeProdPlan(prof EnvProfile, wb *Workbook, optsHash, token string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.pendingPlan
+	if p == nil || token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(p.token)) != 1 {
+		return fmt.Errorf("production sync requires confirming a dry-run plan first")
+	}
+	if time.Now().After(p.expiresAt) {
+		s.pendingPlan = nil
+		return fmt.Errorf("production sync plan expired; review a fresh dry-run summary first")
+	}
+	if p.env != prof.Name || p.projectID != prof.ProjectID || p.wb != wb || p.optsHash != optsHash {
+		return fmt.Errorf("sync options or workbook changed since the plan was reviewed; confirm a fresh dry-run summary")
+	}
+	// Single-use token: consume once verified.
+	s.pendingPlan = nil
+	return nil
+}
+
 func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 	var opts SyncOptions
 	if err := json.NewDecoder(r.Body).Decode(&opts); err != nil {
@@ -480,10 +614,18 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 	if !opts.DryRun && !s.requireWriteUnlockedFor(w, prof) {
 		return
 	}
+	maxRows, err := resolveSyncMaxRows(opts)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	opts.MaxRows = maxRows
+
 	s.mu.RLock()
 	wb := s.lastWorkbook
 	raw := s.lastExcelRaw
 	issues := s.lastIssues
+	busy := s.job != nil && s.job.running()
 	s.mu.RUnlock()
 	if wb == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Upload an Excel (.xlsx) workbook first."})
@@ -497,6 +639,17 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 			"issues": issues,
 		})
 		return
+	}
+	if busy {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "a sync or reset is already running; wait for it or cancel it first"})
+		return
+	}
+	if !opts.DryRun && prof.Name == EnvProd {
+		optsHash := canonicalSyncOptsHash(opts, maxRows)
+		if err := s.verifyAndConsumeProdPlan(prof, wb, optsHash, opts.PlanToken); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
 	}
 
 	// The sync runs in the background (a big workbook with media can take many minutes); the dashboard polls

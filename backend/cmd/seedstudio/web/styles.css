@@ -49,6 +49,39 @@ body {
   font-size: 13px;
 }
 
+.prod-unlocked-banner {
+  background: #b91c1c;
+  color: #ffffff;
+  border-bottom: 2px solid #fca5a5;
+  padding: 11px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.prod-unlocked-banner code {
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.btn-lock-prod {
+  background: #ffffff;
+  color: #7f1d1d;
+  border-color: #ffffff;
+  font-weight: 700;
+}
+.btn-lock-prod:hover {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
 .tabs {
   display: flex;
   gap: 4px;
@@ -190,3 +223,40 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
 .signin-dialog { background: var(--surface); color: inherit; border: 1px solid var(--surface-2); border-radius: 12px; padding: 20px; max-width: 520px; }
 .signin-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+
+.cap-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  align-items: flex-end;
+}
+.cap-field { min-width: 240px; }
+.cap-field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.cap-field input { max-width: 200px; }
+
+.prod-sync-dialog { border: 2px solid var(--danger); width: 520px; max-width: 94vw; }
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.plan-cell {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+.plan-cell strong { font-size: 15px; color: var(--accent); }
+.plan-note {
+  background: rgba(245, 158, 11, 0.16);
+  border-left: 3px solid var(--warn);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
