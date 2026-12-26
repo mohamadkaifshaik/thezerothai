@@ -24,6 +24,7 @@ import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
     show ReplyLimitsNotice;
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';

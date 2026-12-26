@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 
 /// One choice of a [ViewerMenu]; [state] stands after the label ("On").
 typedef ViewerMenuEntry = ({
@@ -65,22 +66,25 @@ class ViewerMenu extends StatelessWidget {
           for (final entry in entries)
             PopupMenuItem<VoidCallback>(
               value: entry.onTap,
-              child: Row(
-                children: [
-                  entry.icon,
-                  const SizedBox(width: AppSpacing.smd),
-                  Flexible(child: Text(entry.label)),
-                  if (entry.state case final state?) ...[
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      state,
-                      style: dark.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppPhotoPanel.accent,
+              child: AppFocusEdge(
+                outset: AppFocusEdge.menuEntry,
+                child: Row(
+                  children: [
+                    entry.icon,
+                    const SizedBox(width: AppSpacing.smd),
+                    Flexible(child: Text(entry.label)),
+                    if (entry.state case final state?) ...[
+                      const SizedBox(width: AppSpacing.md),
+                      Text(
+                        state,
+                        style: dark.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppPhotoPanel.accent,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
         ],

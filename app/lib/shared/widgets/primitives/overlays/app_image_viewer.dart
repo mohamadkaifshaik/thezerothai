@@ -90,6 +90,7 @@ class _AppImageViewerState extends State<AppImageViewer> {
     },
     child: Focus(
       autofocus: true,
+      skipTraversal: true,
       child: Scaffold(
         backgroundColor: AppColors.photoBackground,
         body: SafeArea(

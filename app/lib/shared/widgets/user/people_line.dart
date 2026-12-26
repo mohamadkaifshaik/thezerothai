@@ -4,6 +4,7 @@ import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../format/view_count.dart';
+import '../primitives/buttons/app_ink_well.dart';
 import 'user_facepile.dart';
 
 /// The newest faces and "18 people, 240 followers, public" under the name of
@@ -48,7 +49,8 @@ class PeopleLine extends StatelessWidget {
         hint: hint,
         excludeSemantics: true,
         onTap: onTap,
-        child: InkWell(
+        child: AppInkWell(
+          focusOutset: AppFocusEdge.aroundText,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),

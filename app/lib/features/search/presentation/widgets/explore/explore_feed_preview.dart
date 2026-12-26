@@ -24,6 +24,7 @@ import '../../../../../shared/widgets/post/media/feed_autoplay.dart';
 import '../../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../../shared/widgets/post/media/post_video.dart'
     show initializeVideoOnce;
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 import '../../../../../shared/widgets/primitives/display/app_network_image.dart';
@@ -653,7 +654,7 @@ class _PreviewButton extends StatelessWidget {
       onTap: onTap,
       child: Material(
         type: MaterialType.transparency,
-        child: InkResponse(
+        child: AppInkResponse(
           onTap: onTap,
           child: SizedBox.square(
             dimension: math.max(48, size),
@@ -754,7 +755,7 @@ class _MenuItem extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: pick,
-      child: InkWell(
+      child: AppInkWell(
         onTap: pick,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

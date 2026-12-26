@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/calendar_day.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/display/app_note.dart';
@@ -115,9 +116,27 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                     tooltip: 'Case options',
                     onSelected: (choice) => _option(context, detail, choice),
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'reports', child: Text('Reports')),
-                      PopupMenuItem(value: 'audit', child: Text('Audit trail')),
-                      PopupMenuItem(value: 'copy', child: Text('Copy case ID')),
+                      PopupMenuItem(
+                        value: 'reports',
+                        child: AppFocusEdge(
+                          outset: AppFocusEdge.aroundText,
+                          child: Text('Reports'),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'audit',
+                        child: AppFocusEdge(
+                          outset: AppFocusEdge.aroundText,
+                          child: Text('Audit trail'),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'copy',
+                        child: AppFocusEdge(
+                          outset: AppFocusEdge.aroundText,
+                          child: Text('Copy case ID'),
+                        ),
+                      ),
                     ],
                   ),
               ],

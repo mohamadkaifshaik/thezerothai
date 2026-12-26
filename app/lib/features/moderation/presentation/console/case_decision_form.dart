@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
@@ -318,8 +319,9 @@ class _ChoiceCard extends StatelessWidget {
                 ? BorderSide(color: colors.accentText, width: 2)
                 : BorderSide(color: colors.hairline),
           ),
-          child: InkWell(
+          child: AppInkWell(
             onTap: onTap,
+            focusOutset: AppFocusEdge.insideBorder,
             borderRadius: radius,
             child: ConstrainedBox(
               constraints: const BoxConstraints(

@@ -20,6 +20,7 @@ import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/post/card/post_views_stat.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../messages/domain/share_post_target.dart';
 import '../../../messages/presentation/share_post_picker.dart';
@@ -540,7 +541,11 @@ class _Count extends StatelessWidget {
     return AppTapArea(
       child: Semantics(
         button: true,
-        child: InkWell(onTap: onTap, child: text),
+        child: AppInkWell(
+          focusOutset: AppFocusEdge.aroundText,
+          onTap: onTap,
+          child: text,
+        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_actions.dart';
@@ -362,17 +363,21 @@ class DeleteMessagesSheet extends StatelessWidget {
               ),
             ])
               if (offered)
-                ListTile(
-                  key: ValueKey('delete-messages-${action.name}'),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
+                AppFocusRing(
+                  onPicture: true,
+                  radius: 0,
+                  child: ListTile(
+                    key: ValueKey('delete-messages-${action.name}'),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    title: Text(
+                      label,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                    subtitle: Text(note),
+                    onTap: () => Navigator.of(context).pop(action),
                   ),
-                  title: Text(
-                    label,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                  subtitle: Text(note),
-                  onTap: () => Navigator.of(context).pop(action),
                 ),
             const SizedBox(height: AppSpacing.sm),
           ],

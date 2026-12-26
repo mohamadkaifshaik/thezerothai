@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../theme/app_theme.dart';
 import 'app_nav_destination.dart';
@@ -103,7 +104,7 @@ class _FloatingCell extends StatelessWidget {
       child: Tooltip(
         message: destination.label,
         excludeFromSemantics: true,
-        child: InkResponse(
+        child: AppInkResponse(
           onTap: onTap,
           containedInkWell: true,
           highlightShape: BoxShape.rectangle,

@@ -6,6 +6,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/schedule_rules.dart';
 import 'schedule_dialog_cubit.dart';
@@ -388,7 +389,7 @@ class _PickerRow extends StatelessWidget {
       hint: hint,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

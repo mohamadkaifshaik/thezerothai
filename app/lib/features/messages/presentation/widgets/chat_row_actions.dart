@@ -11,6 +11,8 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/browser_context_menu_guard.dart';
@@ -99,13 +101,17 @@ Future<ChatMute?> showChatMuteSheet(BuildContext context) =>
                   ),
                 ),
                 for (final (choice, label) in kChatMuteChoices)
-                  ListTile(
-                    key: ValueKey('chat-mute-${choice.name}'),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
+                  AppFocusRing(
+                    onPicture: true,
+                    radius: 0,
+                    child: ListTile(
+                      key: ValueKey('chat-mute-${choice.name}'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      title: Text(label),
+                      onTap: () => Navigator.of(context).pop(choice),
                     ),
-                    title: Text(label),
-                    onTap: () => Navigator.of(context).pop(choice),
                   ),
                 const SizedBox(height: AppSpacing.sm),
               ],
@@ -225,7 +231,7 @@ class _OrganizedChatRowState extends State<OrganizedChatRow> {
                 MergeSemantics(
                   child: Semantics(
                     button: true,
-                    child: InkWell(
+                    child: AppInkWell(
                       key: action.key,
                       onTap: () => Navigator.pop(context, action),
                       child: Padding(
@@ -309,7 +315,7 @@ class _OrganizedChatRowState extends State<OrganizedChatRow> {
               child: Builder(
                 builder: (context) => Tooltip(
                   message: kChatOptionsLabel,
-                  child: InkResponse(
+                  child: AppInkResponse(
                     key: OrganizedChatRow.moreKey,
                     radius: AppIconSize.md,
                     onTap: () => unawaited(

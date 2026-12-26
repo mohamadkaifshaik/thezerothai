@@ -337,7 +337,7 @@ class _RecentCameraTile extends StatelessWidget {
         child: Material(
           color: enabled ? fill : fill.withValues(alpha: 0.4),
           borderRadius: BorderRadius.circular(AppRadius.thumb),
-          child: InkWell(
+          child: AppInkWell(
             borderRadius: BorderRadius.circular(AppRadius.thumb),
             onTap: onTap,
             child: SizedBox.square(
@@ -487,7 +487,7 @@ class _RecentManageTile extends StatelessWidget {
       child: Material(
         color: theme.colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(AppRadius.thumb),
-        child: InkWell(
+        child: AppInkWell(
           borderRadius: BorderRadius.circular(AppRadius.thumb),
           onTap: onTap,
           child: SizedBox.square(

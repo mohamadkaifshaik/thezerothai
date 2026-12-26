@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
 
@@ -781,7 +782,8 @@ class _Bar extends StatelessWidget {
       color: selected ? EditorColors.onButton : EditorColors.button,
       borderRadius: BorderRadius.circular(AppRadius.tag),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: AppInkWell(
+        borderRadius: BorderRadius.circular(AppRadius.tag),
         onTap: onTap,
         child: Align(
           alignment: Alignment.centerLeft,

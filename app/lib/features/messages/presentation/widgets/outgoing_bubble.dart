@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../bloc/message_composer_cubit.dart';
 import 'message_bubble.dart'
     show
@@ -139,7 +140,7 @@ class OutgoingBubble extends StatelessWidget {
                   : 'You said ${message.text}, sending',
               onTap: failed ? () => onRetry(message.localId) : null,
               child: failed
-                  ? InkWell(
+                  ? AppInkWell(
                       borderRadius: BorderRadius.circular(
                         AppMessagesLayout.bubbleRadius,
                       ),

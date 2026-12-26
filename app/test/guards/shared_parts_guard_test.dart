@@ -32,6 +32,9 @@ const Map<String, (int, String)> _ceilings = {
   'FilledButton': (4, 'AppPillButton'),
   // Buttons over photos and videos, and the composer's toolbar.
   'IconButton': (49, 'AppIconButton, or AppBackButton in a header'),
+  // Their focus is a faint tint, which a keyboard user cannot find.
+  'InkResponse': (0, 'AppInkResponse'),
+  'InkWell': (0, 'AppInkWell'),
   // The sign-in providers, the profile cover's pill, the tiles of the
   // composer's tray and of the plan form.
   'OutlinedButton': (4, 'AppPillButton with AppButtonVariant.outline'),

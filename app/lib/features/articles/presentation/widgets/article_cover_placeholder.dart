@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 
 /// The empty cover: a dashed teal drop with "Add cover image" (Article
 /// mocks). It is the button that opens the picker; [onTap] null while busy.
@@ -40,7 +41,7 @@ class ArticleCoverPlaceholder extends StatelessWidget {
               alpha: AppArticlesLayout.coverFillAlpha,
             ),
             borderRadius: radius,
-            child: InkWell(
+            child: AppInkWell(
               borderRadius: radius,
               onTap: onTap,
               child: Center(

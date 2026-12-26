@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../bloc/timeline_state.dart';
 
@@ -52,7 +53,8 @@ class NewPostsPill extends StatelessWidget {
           color: colors.tealTint,
           shape: shape,
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: AppInkWell(
+            customBorder: shape,
             onTap: onTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: height),

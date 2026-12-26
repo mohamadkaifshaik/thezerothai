@@ -158,24 +158,27 @@ extension _ArticlesToolbar on _ArticlesScreenState {
       ],
       child: phone
           ? null
-          : ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: kMinInteractiveDimension,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Text(
-                      _kindLabel(kind),
-                      key: const ValueKey('article-style-label'),
-                      style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const DzIcon(DzIcons.chevronDown, size: 16),
-                  ],
+          : AppFocusEdge(
+              shape: const StadiumBorder(),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Text(
+                        _kindLabel(kind),
+                        key: const ValueKey('article-style-label'),
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const DzIcon(DzIcons.chevronDown, size: 16),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -203,7 +203,7 @@ class _ReplyPrompt extends StatelessWidget {
                   borderRadius: radius,
                   side: BorderSide(color: AppPostDetail.controlBorder(context)),
                 ),
-                child: InkWell(
+                child: AppInkWell(
                   key: const ValueKey('reply-prompt'),
                   borderRadius: radius,
                   onTap: blocked ? null : onTap,

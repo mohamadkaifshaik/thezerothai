@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../core/icons/dz_icon_data.dart';
 import '../../../core/icons/dz_icon.dart';
@@ -277,6 +278,9 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
   /// How much of the article is read, 0 to 1.
   final _progress = ValueNotifier<double>(0);
 
+  /// Of the text a pointer selects in the reader: not a Tab stop.
+  final _selection = FocusNode(debugLabel: 'article text', skipTraversal: true);
+
   /// Focus mode on a phone: its controls show.
   bool _focusControls = true;
 
@@ -392,6 +396,7 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
     _words.dispose();
     _changes.dispose();
     _progress.dispose();
+    _selection.dispose();
     _title.dispose();
     for (final b in _blocks) {
       b.dispose();

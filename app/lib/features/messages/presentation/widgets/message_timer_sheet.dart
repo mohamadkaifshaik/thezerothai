@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../domain/message_controls.dart';
 
 /// The disappearing-messages chooser: the timers, the current one checked.
@@ -58,12 +59,16 @@ class MessageTimerSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             for (final ttl in messageTimerChoices(current: current, more: more))
-              ListTile(
-                key: ValueKey('message-timer-$ttl'),
-                title: Text(messageTimerLabel(ttl)),
-                trailing: ttl == current ? const DzIcon(DzIcons.check) : null,
-                selected: ttl == current,
-                onTap: () => Navigator.of(context).pop(ttl),
+              AppFocusRing(
+                onPicture: true,
+                radius: 0,
+                child: ListTile(
+                  key: ValueKey('message-timer-$ttl'),
+                  title: Text(messageTimerLabel(ttl)),
+                  trailing: ttl == current ? const DzIcon(DzIcons.check) : null,
+                  selected: ttl == current,
+                  onTap: () => Navigator.of(context).pop(ttl),
+                ),
               ),
             const SizedBox(height: AppSpacing.sm),
           ],

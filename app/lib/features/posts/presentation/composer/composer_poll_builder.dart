@@ -8,6 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart'
     show launchCommunityRules;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
@@ -242,7 +243,8 @@ class _SensitiveInfoHint extends StatelessWidget {
       label: "$kPollSensitiveHint. See the community rules.",
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
         key: const ValueKey("poll-sensitive-hint"),
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.tag),
@@ -375,7 +377,7 @@ class _LengthRow extends StatelessWidget {
       hint: 'Change the poll length',
       excludeSemantics: true,
       onTap: enabled ? onTap : null,
-      child: InkWell(
+      child: AppInkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(AppRadius.tag),
         child: ConstrainedBox(

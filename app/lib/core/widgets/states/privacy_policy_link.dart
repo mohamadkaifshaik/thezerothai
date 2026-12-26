@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_config.dart' show kProdShareOrigin;
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../theme/app_theme.dart';
 
@@ -104,7 +105,8 @@ class SiteLinksRow extends StatelessWidget {
     Widget link(String label, Future<void> Function(BuildContext) open) =>
         Semantics(
           link: true,
-          child: InkWell(
+          child: AppInkWell(
+            focusOutset: AppFocusEdge.aroundText,
             onTap: () => open(context),
             borderRadius: BorderRadius.circular(AppRadius.tag),
             child: Padding(
@@ -190,7 +192,8 @@ class PrivacyPolicyLink extends StatelessWidget {
           Text(leading, style: baseStyle, textAlign: TextAlign.center),
         Semantics(
           link: true,
-          child: InkWell(
+          child: AppInkWell(
+            focusOutset: AppFocusEdge.aroundText,
             onTap: () => launchPrivacyPolicy(context),
             borderRadius: BorderRadius.circular(AppRadius.tag),
             child: Padding(

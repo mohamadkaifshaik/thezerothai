@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
+import '../buttons/app_ink_well.dart';
 import 'app_main_column.dart';
 
 /// One tab of an [AppTabBar]: a text label.
@@ -299,7 +300,7 @@ class _TabRowState extends State<_TabRow> with SingleTickerProviderStateMixin {
       label: tab.label,
       onTap: choose,
       excludeSemantics: true,
-      child: InkWell(
+      child: AppInkWell(
         key: _cellKeys[i],
         onTap: choose,
         child: ConstrainedBox(

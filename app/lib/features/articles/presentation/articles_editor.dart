@@ -316,26 +316,29 @@ class _CoverMenu extends StatelessWidget {
       child: Center(
         widthFactor: 1,
         heightFactor: 1,
-        child: DecoratedBox(
-          decoration: const ShapeDecoration(
-            color: AppPalette.white,
-            shape: StadiumBorder(),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 7,
-              children: [
-                const DzIcon(DzIcons.image, size: 18, color: AppPalette.navy),
-                Text(
-                  'Replace',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppPalette.navy,
+        child: AppFocusEdge(
+          shape: const StadiumBorder(),
+          child: DecoratedBox(
+            decoration: const ShapeDecoration(
+              color: AppPalette.white,
+              shape: StadiumBorder(),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 7,
+                children: [
+                  const DzIcon(DzIcons.image, size: 18, color: AppPalette.navy),
+                  Text(
+                    'Replace',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppPalette.navy,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

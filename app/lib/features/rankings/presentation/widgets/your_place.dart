@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../shared/format/ordinal.dart';
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -149,7 +150,8 @@ class YourPlaceBar extends StatelessWidget {
                   : AppPalette.navy,
               borderRadius: BorderRadius.circular(AppRadius.box),
               clipBehavior: Clip.antiAlias,
-              child: InkWell(
+              child: AppInkWell(
+                borderRadius: BorderRadius.circular(AppRadius.box),
                 onTap: open,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -202,7 +204,7 @@ class YourPlaceCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              InkWell(
+              AppInkWell(
                 onTap: _openOwn(context, viewer, self.handle, state.window),
                 borderRadius: BorderRadius.circular(AppRadius.field),
                 child: Row(

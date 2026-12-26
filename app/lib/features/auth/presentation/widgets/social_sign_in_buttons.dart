@@ -113,6 +113,8 @@ class _SocialPill extends StatelessWidget {
       excludeSemantics: true,
       child: OutlinedButton(
         onPressed: onPressed,
+        // The ring of the theme makes it clip its own border otherwise.
+        clipBehavior: Clip.none,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(AppAuthLayout.socialHeight),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

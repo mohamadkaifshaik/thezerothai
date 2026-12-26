@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
     show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
@@ -262,7 +263,8 @@ class _ReasonRow extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),

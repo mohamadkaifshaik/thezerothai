@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 // The parts of the Unsent posts page: one row for a draft, a post that could
@@ -166,7 +167,7 @@ class UnsentRow extends StatelessWidget {
                   label: label,
                   onTap: onTap,
                   excludeSemantics: true,
-                  child: InkWell(
+                  child: AppInkWell(
                     onTap: onTap,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(

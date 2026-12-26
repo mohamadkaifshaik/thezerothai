@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../buttons/app_ink_well.dart';
 import '../display/app_status_pill.dart';
 import '../feedback/app_skeleton.dart';
 import '../feedback/app_spinner.dart';
@@ -329,7 +330,7 @@ class SettingsRow extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(onTap: onTap, child: content),
+        child: AppInkWell(onTap: onTap, child: content),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -211,7 +212,7 @@ class AppAvatarButton extends StatelessWidget {
       label: 'Open account menu',
       excludeSemantics: true,
       onTap: scope.openDrawer,
-      child: InkResponse(
+      child: AppInkResponse(
         onTap: scope.openDrawer,
         radius: AppSpacing.minTapTarget / 2,
         child: SizedBox(

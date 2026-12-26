@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../features/engagement/domain/poll_display.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../format/poll_time.dart';
+import '../../primitives/buttons/app_ink_well.dart';
 import '../../primitives/buttons/app_pill_button.dart';
 
 /// Founder, 2026-10-31, finding L-3: shown under the results. Never
@@ -343,7 +344,7 @@ class _ChoiceRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: onVote,
       child: voting
-          ? InkWell(onTap: onVote, borderRadius: radius, child: bordered)
+          ? AppInkWell(onTap: onVote, borderRadius: radius, child: bordered)
           : bordered,
     );
   }
@@ -446,7 +447,7 @@ class PollEmbedSummary extends StatelessWidget {
       onTap: onOpen,
       child: onOpen == null
           ? box
-          : InkWell(onTap: onOpen, borderRadius: radius, child: box),
+          : AppInkWell(onTap: onOpen, borderRadius: radius, child: box),
     );
   }
 }

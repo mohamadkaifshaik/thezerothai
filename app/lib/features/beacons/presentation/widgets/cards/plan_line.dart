@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../domain/beacon_labels.dart';
 
 /// What a [PlanLine] says after the time: the viewer's part in the plan, or
@@ -64,7 +65,7 @@ class PlanLine extends StatelessWidget {
       label: '${b.title}, ${formatScheduledTime(start)}, $note',
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(

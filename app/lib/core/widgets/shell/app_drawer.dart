@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../icons/dz_icons.dart';
 import '../../icons/dz_icon_data.dart';
 import '../../icons/dz_icon.dart';
@@ -364,7 +365,8 @@ class _CountLink extends StatelessWidget {
       label: '$count $label',
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
@@ -484,7 +486,8 @@ class _TileCard extends StatelessWidget {
         color: tint,
         borderRadius: BorderRadius.circular(AppRadius.card),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: AppInkWell(
+          borderRadius: BorderRadius.circular(AppRadius.card),
           onTap: tile.onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSize.drawerTile),
@@ -554,7 +557,7 @@ class _DrawerRow extends StatelessWidget {
       label: badgeSpoken == null ? label : '$label, $badgeSpoken',
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSize.drawerRow),

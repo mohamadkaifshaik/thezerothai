@@ -1196,6 +1196,8 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     );
     return Focus(
       autofocus: true,
+      // For the shortcuts alone: Tab goes to the buttons.
+      skipTraversal: true,
       onKeyEvent: (_, event) => _onKey(context, event),
       child: Row(
         children: [

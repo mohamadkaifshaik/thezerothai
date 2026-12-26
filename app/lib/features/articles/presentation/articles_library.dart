@@ -232,7 +232,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     final title = record.draft.title.trim();
     return Material(
       color: open ? context.appColors.tealTint : Colors.transparent,
-      child: InkWell(
+      child: AppInkWell(
         key: ValueKey('article-row-$id'),
         onTap: deleting ? null : () => _navigate(location),
         child: Padding(

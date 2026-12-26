@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_menu_pill.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import 'console_copy.dart';
@@ -56,7 +57,10 @@ class CaseQueuePane extends StatelessWidget {
                         for (final s in kCaseStates)
                           PopupMenuItem(
                             value: s,
-                            child: Text(caseStateLabel(s)),
+                            child: AppFocusEdge(
+                              outset: AppFocusEdge.aroundText,
+                              child: Text(caseStateLabel(s)),
+                            ),
                           ),
                       ],
                       onSelected: (s) => cubit.load(f.copyWith(state: s)),
@@ -106,9 +110,21 @@ class CaseQueuePane extends StatelessWidget {
     spoken: '$label: ${value == null ? 'any' : labelOf(value)}',
     selected: value != null,
     items: (_) => [
-      const PopupMenuItem(value: (null,), child: Text('Any')),
+      const PopupMenuItem(
+        value: (null,),
+        child: AppFocusEdge(
+          outset: AppFocusEdge.aroundText,
+          child: Text('Any'),
+        ),
+      ),
       for (final option in values)
-        PopupMenuItem(value: (option,), child: Text(labelOf(option))),
+        PopupMenuItem(
+          value: (option,),
+          child: AppFocusEdge(
+            outset: AppFocusEdge.aroundText,
+            child: Text(labelOf(option)),
+          ),
+        ),
     ],
     onSelected: (picked) => onChanged(picked.$1),
   );
@@ -198,7 +214,7 @@ class CaseTile extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: selected ? colors.tealTint : Colors.transparent,
-        child: InkWell(
+        child: AppInkWell(
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(

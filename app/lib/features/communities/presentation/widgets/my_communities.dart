@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../domain/community_look.dart';
 import 'community_avatar.dart';
@@ -67,7 +68,7 @@ class _Card extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.box - 1),
             child: Material(
               type: MaterialType.transparency,
-              child: InkWell(
+              child: AppInkWell(
                 onTap: onTap,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

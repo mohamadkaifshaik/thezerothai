@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../features/auth/presentation/request_sign_out.dart';
 import '../../../features/graph/data/graph_repository.dart';
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
@@ -89,66 +90,71 @@ class AppAccountChip extends StatelessWidget {
           child: AppMenuItemRow(icon: DzIcons.out, label: 'Sign out'),
         ),
       ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: Padding(
-          padding: extended
-              ? const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.smd,
-                  vertical: AppSpacing.sm,
-                )
-              : const EdgeInsets.all(AppSpacing.xs),
-          child: extended
-              ? Row(
-                  children: [
-                    avatar,
-                    const SizedBox(width: AppSpacing.smd),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Your own tick after the name. A tap on it opens
-                          // its sheet, not the menu.
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.dzRowTitleS(theme),
+      child: AppFocusEdge(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          child: Padding(
+            padding: extended
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.smd,
+                    vertical: AppSpacing.sm,
+                  )
+                : const EdgeInsets.all(AppSpacing.xs),
+            child: extended
+                ? Row(
+                    children: [
+                      avatar,
+                      const SizedBox(width: AppSpacing.smd),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Your own tick after the name. A tap on it opens
+                            // its sheet, not the menu.
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.dzRowTitleS(theme),
+                                  ),
                                 ),
-                              ),
-                              if (tick != null) ...[
-                                const SizedBox(width: AppSpacing.xs),
-                                VerifiedBadge(
-                                  kind: tick,
-                                  nameStyle: AppTextStyles.dzRowTitleS(theme),
-                                ),
+                                if (tick != null) ...[
+                                  const SizedBox(width: AppSpacing.xs),
+                                  VerifiedBadge(
+                                    kind: tick,
+                                    nameStyle: AppTextStyles.dzRowTitleS(theme),
+                                  ),
+                                ],
                               ],
-                            ],
-                          ),
-                          Text(
-                            '@${profile.handle}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                          ),
-                        ],
+                            Text(
+                              '@${profile.handle}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    DzIcon(
-                      DzIcons.more,
-                      size: AppIconSize.md,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                )
-              : avatar,
+                      const SizedBox(width: AppSpacing.sm),
+                      DzIcon(
+                        DzIcons.more,
+                        size: AppIconSize.md,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  )
+                : avatar,
+          ),
         ),
       ),
     );
@@ -186,21 +192,24 @@ class _FollowRequestsItem extends StatelessWidget {
           ? 'Follow requests, ${followRequestBadgeSpoken(count)}'
           : 'Follow requests',
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Flexible(
-            child: Text(
-              'Follow requests',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      child: AppFocusEdge(
+        outset: AppFocusEdge.aroundText,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Flexible(
+              child: Text(
+                'Follow requests',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          if (count > 0) ...[
-            const SizedBox(width: AppSpacing.sm),
-            FollowRequestCountBadge(text: followRequestBadgeText(count)),
+            if (count > 0) ...[
+              const SizedBox(width: AppSpacing.sm),
+              FollowRequestCountBadge(text: followRequestBadgeText(count)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

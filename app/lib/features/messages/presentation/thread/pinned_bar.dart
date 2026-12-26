@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../domain/message_pins.dart';
 
 const kPinLabel = 'Pin';
@@ -55,7 +56,7 @@ class _PinnedBarState extends State<PinnedBar> {
       child: MergeSemantics(
         child: Semantics(
           button: true,
-          child: InkWell(
+          child: AppInkWell(
             onTap: () {
               widget.onOpen(shown.messageId);
               if (pinned.length > 1) {

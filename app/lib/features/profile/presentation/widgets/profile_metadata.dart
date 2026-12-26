@@ -40,11 +40,8 @@ class _MetaRow extends StatelessWidget {
       DzIcon(icon, size: 16, color: color),
       Flexible(
         child: DefaultTextStyle.merge(
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            height: 20 / 14,
-            color: color,
-            fontWeight: weight,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(height: 20 / 14, color: color, fontWeight: weight),
           child: child,
         ),
       ),
@@ -71,7 +68,8 @@ class _WebsiteLink extends StatelessWidget {
         excludeSemantics: true,
         child: Tooltip(
           message: '${website.uri}',
-          child: InkWell(
+          child: AppInkWell(
+            focusOutset: AppFocusEdge.aroundText,
             borderRadius: BorderRadius.circular(AppRadius.tag),
             onTap: onTap,
             child: _MetaRow(

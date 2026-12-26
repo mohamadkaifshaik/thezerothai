@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 
 /// An area to pick: its name and about how many plans it has, ticked when it
 /// is the [chosen] one.
@@ -56,7 +57,7 @@ class AreaRow extends StatelessWidget {
               ? Border.all(color: colors.accentText, width: 2)
               : Border.all(color: colors.hairline),
         ),
-        child: InkWell(
+        child: AppInkWell(
           borderRadius: radius,
           onTap: onTap,
           child: ConstrainedBox(

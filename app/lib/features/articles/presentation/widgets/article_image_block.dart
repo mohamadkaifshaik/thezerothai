@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../shared/widgets/primitives/overlays/app_image_viewer.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
@@ -52,7 +53,7 @@ class ArticleImageBlock extends StatelessWidget {
             aspectRatio: ratio,
             child: Material(
               color: colors.surfaceContainerHigh,
-              child: InkWell(
+              child: AppInkWell(
                 onTap: () => showArticleImageViewer(
                   context,
                   media: ref,

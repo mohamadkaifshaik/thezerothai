@@ -102,7 +102,8 @@ class _ReviewTabState extends State<ReviewTab> {
         const SingleActivator(LogicalKeyboardKey.keyD): () =>
             _answerFirst(ok: false),
       },
-      child: Focus(autofocus: true, child: list),
+      // For the shortcuts alone: Tab goes to the posts.
+      child: Focus(autofocus: true, skipTraversal: true, child: list),
     );
   }
 

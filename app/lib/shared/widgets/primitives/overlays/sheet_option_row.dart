@@ -6,6 +6,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../buttons/app_ink_well.dart';
 
 /// One row of a bottom sheet, the app's one sheet row (the video viewer's
 /// design, used by every action sheet): at least 56 dp, a leading icon and
@@ -77,7 +78,7 @@ class SheetOptionRow extends StatelessWidget {
       label: subtitle == null ? label : '$label, $subtitle',
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../primitives/buttons/app_ink_well.dart';
 import '../card/post_content_label_badge.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
@@ -710,7 +711,7 @@ class _PostVideoState extends State<PostVideo>
         child: Semantics(
           button: true,
           label: label,
-          child: InkWell(
+          child: AppInkWell(
             onTap: widget.onOpen ?? _start,
             child: Stack(
               fit: StackFit.expand,
@@ -831,7 +832,7 @@ class _PostVideoState extends State<PostVideo>
           child: Semantics(
             button: true,
             label: 'Play video',
-            child: InkWell(
+            child: AppInkWell(
               onTap: widget.onOpen,
               child: ValueListenableBuilder<VideoPlayerValue>(
                 valueListenable: player,

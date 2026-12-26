@@ -289,7 +289,8 @@ class _PostRichTextState extends State<PostRichText> {
               label: 'Show more',
               excludeSemantics: true,
               onTap: () => setState(() => _expanded = true),
-              child: InkWell(
+              child: AppInkWell(
+                focusOutset: AppFocusEdge.aroundText,
                 onTap: () => setState(() => _expanded = true),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -351,7 +352,8 @@ class _PostRichTextState extends State<PostRichText> {
     return AppTapArea(
       child: Semantics(
         button: true,
-        child: InkWell(
+        child: AppInkWell(
+          focusOutset: AppFocusEdge.aroundText,
           onTap: () => setState(() => _expanded = !expanded),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 32),

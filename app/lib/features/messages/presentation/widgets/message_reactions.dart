@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show ReactionSummary;
 
@@ -42,7 +43,7 @@ class ReactionQuickBar extends StatelessWidget {
             selected: emoji == selected,
             label: '$kReactWithLabel $emoji',
             excludeSemantics: true,
-            child: InkResponse(
+            child: AppInkResponse(
               onTap: () => onPick(emoji),
               radius: AppSpacing.minTapTarget / 2,
               child: Container(
@@ -135,7 +136,7 @@ class ReactionChips extends StatelessWidget {
                       color: r.mine ? accent : context.appColors.hairline,
                     ),
                   ),
-                  child: InkWell(
+                  child: AppInkWell(
                     customBorder: const StadiumBorder(),
                     onTap: onToggle == null ? null : () => onToggle!(r.emoji),
                     child: Padding(

@@ -5,6 +5,7 @@ import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../domain/video_edit.dart';
@@ -201,39 +202,42 @@ class CaptionsPanel extends StatelessWidget {
             ),
           ),
       ],
-      child: Container(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          border: Border.all(color: EditorColors.fieldEdge),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        child: Row(
-          spacing: AppSpacing.sm,
-          children: [
-            const DzIcon(
-              DzIcons.globe,
-              size: AppIconSize.sm,
-              color: EditorColors.onButton,
-            ),
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: EditorColors.onButton,
-                  fontSize: AppFontSize.label,
-                  fontWeight: FontWeight.w600,
+      child: AppFocusEdge(
+        shape: const StadiumBorder(),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            border: Border.all(color: EditorColors.fieldEdge),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              const DzIcon(
+                DzIcons.globe,
+                size: AppIconSize.sm,
+                color: EditorColors.onButton,
+              ),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: EditorColors.onButton,
+                    fontSize: AppFontSize.label,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            const DzIcon(
-              DzIcons.chevronDown,
-              size: AppIconSize.sm,
-              color: EditorColors.onButton,
-            ),
-          ],
+              const DzIcon(
+                DzIcons.chevronDown,
+                size: AppIconSize.sm,
+                color: EditorColors.onButton,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -266,7 +270,7 @@ class _ClosedCaption extends StatelessWidget {
     onTap: onTap,
     child: Material(
       type: MaterialType.transparency,
-      child: InkWell(
+      child: AppInkWell(
         borderRadius: BorderRadius.circular(AppRadius.field),
         onTap: onTap,
         child: Padding(

@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../domain/ranking_models.dart';
@@ -65,7 +66,7 @@ class RankRow extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: marked ? context.appColors.tealTint : Colors.transparent,
-        child: InkWell(
+        child: AppInkWell(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(

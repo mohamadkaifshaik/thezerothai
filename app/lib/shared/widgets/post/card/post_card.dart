@@ -12,6 +12,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../format/view_count.dart';
+import '../../primitives/buttons/app_ink_well.dart';
 import '../../primitives/feedback/app_snack.dart';
 import '../link_preview/open_link.dart';
 import 'article_preview_card.dart';
@@ -610,7 +611,7 @@ class PostCard extends StatelessWidget {
           ? 'Deleted account'
           : 'Open profile of @${author.handle}',
       excludeSemantics: true,
-      child: InkResponse(
+      child: AppInkResponse(
         onTap: authorGone ? null : () => _openProfile(context, author.userId),
         radius: avatarSize / 2,
         child: SizedBox.square(
@@ -632,7 +633,8 @@ class PostCard extends StatelessWidget {
       button: !authorGone,
       label: authorLabel,
       excludeSemantics: true,
-      child: InkWell(
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
         onTap: authorGone ? null : () => _openProfile(context, author.userId),
         child: ConstrainedBox(
           constraints: BoxConstraints(

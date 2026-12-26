@@ -15,6 +15,7 @@ import '../../../../../shared/widgets/post/media/gif_badge.dart';
 import '../../../../../shared/widgets/post/media/post_video.dart'
     show initializeVideoOnce;
 import '../../../../../shared/widgets/post/card/post_views_stat.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../../media/domain/video_edit.dart';
@@ -368,7 +369,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
                 type: MaterialType.transparency,
                 // A long press has its own single tick (the preview's); the
                 // ink's would add a second, stronger one on Android.
-                child: InkWell(
+                child: AppInkWell(
                   enableFeedback: false,
                   mouseCursor: SystemMouseCursors.click,
                   hoverColor: Theme.of(context).hoverColor,

@@ -7,6 +7,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
@@ -121,7 +122,7 @@ class TopPostsCard extends StatelessWidget {
         many(replies, 'reply', 'replies'),
       ].join(', '),
       excludeSemantics: true,
-      child: InkWell(
+      child: AppInkWell(
         key: ValueKey('insight-top-${post.postId}'),
         onTap: () => context.push(AppRouter.postPath(post.postId)),
         child: Container(

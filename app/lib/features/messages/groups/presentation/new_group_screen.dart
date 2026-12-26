@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import 'group_photo_upload.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -376,7 +377,7 @@ class _PhotoButton extends StatelessWidget {
         label: kGroupAddPhoto,
         excludeSemantics: true,
         onTap: onPick,
-        child: InkResponse(
+        child: AppInkResponse(
           onTap: onPick,
           radius: _size / 2,
           child: CustomPaint(

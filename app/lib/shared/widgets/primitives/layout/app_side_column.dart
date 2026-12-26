@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import '../buttons/app_ink_well.dart';
 
 /// One quick link in the [AppSideColumn]; only for destinations that exist.
 class AppSideLink {
@@ -68,7 +69,8 @@ class AppSideLinks extends StatelessWidget {
                 minSize: const Size(0, AppSpacing.minTapTarget),
                 child: Semantics(
                   link: true,
-                  child: InkWell(
+                  child: AppInkWell(
+                    focusOutset: AppFocusEdge.aroundText,
                     onTap: link.onTap,
                     borderRadius: BorderRadius.circular(AppRadius.tag),
                     child: Text(link.label, style: style),

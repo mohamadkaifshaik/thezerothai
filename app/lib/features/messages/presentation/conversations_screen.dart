@@ -29,6 +29,7 @@ import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../shared/format/view_count.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -1291,7 +1292,8 @@ class _QuietRow extends StatelessWidget {
             color: colors.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(AppRadius.field),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
+            child: AppInkWell(
+              borderRadius: BorderRadius.circular(AppRadius.field),
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(

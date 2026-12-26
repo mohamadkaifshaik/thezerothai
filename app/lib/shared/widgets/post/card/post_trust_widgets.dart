@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' as pb;
+import '../../primitives/buttons/app_ink_well.dart';
 import '../../primitives/buttons/app_pill_button.dart';
 import '../../primitives/overlays/app_sheet.dart';
 
@@ -53,7 +54,7 @@ class FeedReasonChip extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Why am I seeing this? $label',
-      child: InkWell(
+      child: AppInkWell(
         borderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: () => showAppSheet<void>(
           context: context,
@@ -167,7 +168,7 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
       return Semantics(
         button: true,
         label: 'Hidden by author. Tap to view reply.',
-        child: InkWell(
+        child: AppInkWell(
           onTap: () => setState(() => _revealed = true),
           child: Container(
             width: double.infinity,

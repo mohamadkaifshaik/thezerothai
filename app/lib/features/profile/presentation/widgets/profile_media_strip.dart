@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../media/domain/video_edit.dart';
 
@@ -251,7 +252,7 @@ class ProfileMediaThumb extends StatelessWidget {
               Positioned.fill(
                 child: Material(
                   type: MaterialType.transparency,
-                  child: InkWell(
+                  child: AppInkWell(
                     mouseCursor: SystemMouseCursors.click,
                     hoverColor: Theme.of(context).hoverColor,
                     onTap: onOpen,

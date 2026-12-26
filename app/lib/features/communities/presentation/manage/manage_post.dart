@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 
 /// A post on a tab of Manage, read as a post: who wrote it and when, all of
@@ -66,7 +67,7 @@ class ManagePost extends StatelessWidget {
             ].join(', '),
             excludeSemantics: true,
             onTap: onTap,
-            child: InkWell(
+            child: AppInkWell(
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(

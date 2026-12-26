@@ -7,6 +7,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 
 /// "Will send on Sun, Oct 25, 2026 at 9:37 PM" above the text of the composer
 /// once a schedule is set (X shows it above the audience pill; this app has
@@ -45,7 +46,7 @@ class ScheduleLine extends StatelessWidget {
         hint: 'Change or remove the schedule',
         excludeSemantics: true,
         onTap: enabled ? onTap : null,
-        child: InkWell(
+        child: AppInkWell(
           onTap: enabled ? onTap : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(

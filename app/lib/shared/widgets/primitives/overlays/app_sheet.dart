@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/dialog_layout.dart';
+import '../buttons/app_ink_well.dart';
 import 'app_dialog.dart';
 
 /// What a bottom sheet becomes on the tablet layout (
@@ -449,7 +450,7 @@ class AppSheetHandle extends StatelessWidget {
       label: MaterialLocalizations.of(context).closeButtonLabel,
       onTap: navigator.maybePop,
       excludeSemantics: true,
-      child: InkResponse(
+      child: AppInkResponse(
         // Keyboard users close with Escape; focus belongs to the options.
         canRequestFocus: false,
         onTap: navigator.maybePop,

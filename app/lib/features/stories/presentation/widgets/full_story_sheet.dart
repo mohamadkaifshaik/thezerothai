@@ -10,6 +10,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -108,11 +110,21 @@ class FullStorySheet extends StatelessWidget {
                 ),
                 TabBar(
                   tabs: [
-                    const Tab(text: 'Timeline'),
+                    const Tab(
+                      child: AppFocusEdge(
+                        outset: AppFocusEdge.aroundText,
+                        child: Text('Timeline'),
+                      ),
+                    ),
                     Tab(
-                      text: state.pending.isEmpty
-                          ? 'Pending Review'
-                          : 'Pending Review (${state.pending.length})',
+                      child: AppFocusEdge(
+                        outset: AppFocusEdge.aroundText,
+                        child: Text(
+                          state.pending.isEmpty
+                              ? 'Pending Review'
+                              : 'Pending Review (${state.pending.length})',
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -520,29 +532,31 @@ class _NodeCard extends StatelessWidget {
               child: Text(node.summary, style: theme.textTheme.bodyMedium),
             ),
             const SizedBox(height: AppSpacing.sm),
-            ActionChip(
-              key: ValueKey('story-source-${node.nodeId}'),
-              avatar: _lookalike
-                  ? DzIcon(
-                      DzIcons.warning,
-                      key: ValueKey('story-source-lookalike-${node.nodeId}'),
-                      size: 16,
-                      color: theme.colorScheme.error,
-                      semanticLabel: 'Address can imitate another site',
-                    )
-                  : const DzIcon(DzIcons.link, size: 16),
-              label: ConstrainedBox(
-                // A long host ends in an ellipsis instead of running off a
-                // 320 dp screen; the full address is the tooltip.
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: Text(
-                  sourceChipLabel(node),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            AppFocusRing(
+              child: ActionChip(
+                key: ValueKey('story-source-${node.nodeId}'),
+                avatar: _lookalike
+                    ? DzIcon(
+                        DzIcons.warning,
+                        key: ValueKey('story-source-lookalike-${node.nodeId}'),
+                        size: 16,
+                        color: theme.colorScheme.error,
+                        semanticLabel: 'Address can imitate another site',
+                      )
+                    : const DzIcon(DzIcons.link, size: 16),
+                label: ConstrainedBox(
+                  // A long host ends in an ellipsis instead of running off a
+                  // 320 dp screen; the full address is the tooltip.
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Text(
+                    sourceChipLabel(node),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+                tooltip: node.sourceUrl,
+                onPressed: () => _openSource(context),
               ),
-              tooltip: node.sourceUrl,
-              onPressed: () => _openSource(context),
             ),
             if (pending) ...[
               const SizedBox(height: AppSpacing.sm),

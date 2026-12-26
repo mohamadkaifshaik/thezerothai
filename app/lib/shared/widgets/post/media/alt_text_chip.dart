@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../primitives/buttons/app_ink_well.dart';
 import '../../primitives/overlays/app_sheet.dart';
 
 /// The "ALT" chip on a posted image that has a description: a small pill in
@@ -25,7 +26,7 @@ class AltTextChip extends StatelessWidget {
       hint: 'Shows the description of the image',
       excludeSemantics: true,
       onTap: open,
-      child: InkResponse(
+      child: AppInkResponse(
         onTap: open,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
