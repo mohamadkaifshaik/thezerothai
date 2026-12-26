@@ -249,7 +249,7 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 		return nil, false, unconfirmedSignInMethodErr()
 	}
 	if isCurrentMethodRef(claims, methodRef) {
-		return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove the sign-in method used by this session")
+		return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove the sign-in method used by this session").WithMeta("reason", "current_method")
 	}
 
 	dailyLimit := s.signInMethodRemovalsPerDay
@@ -319,12 +319,12 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 		target, cerr := s.signup.unlinkMethodTarget(ctx, uid, claims, profile, rec, methodRef, reauthMaxAge, now)
 		if cerr != nil {
 			if isCurrentProviderInfo(claims, presentInfo) {
-				return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove the sign-in method used by this session")
+				return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove the sign-in method used by this session").WithMeta("reason", "current_method")
 			}
 			if len(allowed) <= 1 {
-				return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove your only sign-in method")
+				return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove your only sign-in method").WithMeta("reason", "only_method")
 			}
-			return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method cannot be removed")
+			return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method cannot be removed").WithMeta("reason", "not_removable")
 		}
 		updatedRec, uerr := s.signup.unlinkMethod(ctx, target)
 		if uerr != nil {

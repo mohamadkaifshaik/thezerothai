@@ -51,16 +51,7 @@ class VerifyEmailView extends StatefulWidget {
 /// How long "Resend email" stays disabled after a resend went through.
 const kVerificationResendCooldown = Duration(seconds: 60);
 
-/// Shown once a resend went through.
-const kVerificationResentMessage = 'Email sent. It can take a few minutes.';
-
 class _VerifyEmailViewState extends State<VerifyEmailView> {
-  /// True from the tap on "Resend email" until the bloc finishes that request.
-  bool _resendPending = false;
-
-  /// True once a resend went through, until the next one starts.
-  bool _resent = false;
-
   /// Seconds left before "Resend email" can be pressed again.
   int _cooldownLeft = 0;
   Timer? _cooldown;
@@ -71,23 +62,8 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     super.dispose();
   }
 
-  void _resend() {
-    setState(() {
-      _resendPending = true;
-      _resent = false;
-    });
-    context.read<AuthBloc>().add(const AuthEmailVerificationResendRequested());
-  }
-
-  void _onRequestFinished(BuildContext context, AuthState state) {
-    if (!_resendPending) return;
-    setState(() {
-      _resendPending = false;
-      if (state.failure == null) {
-        _resent = true;
-        _startCooldown();
-      }
-    });
+  void _onDelivery(BuildContext context, VerificationDelivery delivery) {
+    if (delivery == VerificationDelivery.accepted) setState(_startCooldown);
   }
 
   void _startCooldown() {
@@ -110,8 +86,9 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<VerificationDeliveryCubit, VerificationDelivery>(
+    return BlocConsumer<VerificationDeliveryCubit, VerificationDelivery>(
       bloc: context.watch<AuthBloc>().verificationDelivery,
+      listener: _onDelivery,
       builder: _build,
     );
   }
@@ -128,6 +105,9 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
         delivery == VerificationDelivery.sending;
     final feedback = switch (delivery) {
       VerificationDelivery.idle => '',
+      VerificationDelivery.unverified =>
+        "Your email isn't verified yet. Open the link we sent, then try "
+            'again.',
       VerificationDelivery.sending => 'Requesting a verification email…',
       VerificationDelivery.accepted =>
         'Verification email requested. Check your inbox and spam folder.',
@@ -140,90 +120,77 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     final resendLabel = coolingDown
         ? 'Resend email in ${_cooldownLeft}s'
         : 'Resend email';
-    return BlocListener<AuthBloc, AuthState>(
-      listenWhen: (previous, current) =>
-          previous.isSubmitting && !current.isSubmitting,
-      listener: _onRequestFinished,
-      child: EntryGate(
-        icon: DzIcon(
-          DzIcons.mail,
-          size: 32,
-          color: context.appColors.accentText,
+    return EntryGate(
+      icon: DzIcon(DzIcons.mail, size: 32, color: context.appColors.accentText),
+      title: 'Check your email',
+      message: 'Open the verification link we sent to',
+      actions: [
+        AppPillButton(
+          label: "I've verified",
+          size: AppButtonSize.large,
+          busy: busy,
+          onPressed: busy
+              ? null
+              : () => context.read<AuthBloc>().add(
+                  const AuthEmailVerificationCheckRequested(),
+                ),
         ),
-        title: 'Check your email',
-        message: 'Open the verification link we sent to',
-        actions: [
+        AppPillButton(
+          label: resendLabel,
+          variant: AppButtonVariant.outline,
+          size: AppButtonSize.large,
+          onPressed: busy || coolingDown
+              ? null
+              : () => context.read<AuthBloc>().add(
+                  const AuthEmailVerificationResendRequested(),
+                ),
+        ),
+        if (onBack != null)
           AppPillButton(
-            label: "I've verified",
-            size: AppButtonSize.large,
-            busy: busy,
-            onPressed: busy
-                ? null
-                : () => context.read<AuthBloc>().add(
-                    const AuthEmailVerificationCheckRequested(),
-                  ),
+            label: 'Go back',
+            variant: AppButtonVariant.text,
+            icon: DzIcons.back,
+            onPressed: onBack,
           ),
-          AppPillButton(
-            label: resendLabel,
-            variant: AppButtonVariant.outline,
-            size: AppButtonSize.large,
-            onPressed: busy || coolingDown ? null : _resend,
-          ),
-          if (onBack != null)
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
             AppPillButton(
-              label: 'Go back',
+              label: 'Use a different email',
               variant: AppButtonVariant.text,
-              icon: DzIcons.back,
-              onPressed: onBack,
+              onPressed: () => unawaited(requestSignOut(context)),
             ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              AppPillButton(
-                label: 'Use a different email',
-                variant: AppButtonVariant.text,
-                onPressed: () => unawaited(requestSignOut(context)),
-              ),
-              const DeleteAccountLink(),
-            ],
-          ),
-        ],
-        children: [
-          // On its own line, so that a typo is easy to see.
-          Text(
-            state.user?.email ?? 'your email',
-            style: AppTextStyles.dzHeading(theme)
-                .copyWith(height: 26 / 18, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            'It can take a few minutes, so check your spam folder too.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
-          if (banner != null && banner.isNotEmpty)
-            Text(banner, style: theme.textTheme.titleSmall),
-          if (failure.isNotEmpty || feedback.isNotEmpty)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                failure.isNotEmpty ? failure : feedback,
-                style:
-                    failure.isNotEmpty ||
-                        delivery == VerificationDelivery.failed ||
-                        delivery == VerificationDelivery.throttled
-                    ? TextStyle(color: theme.colorScheme.error)
-                    : null,
-              ),
-            )
-          else if (_resent)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                kVerificationResentMessage,
-                style: theme.textTheme.bodyMedium,
-              ),
+            const DeleteAccountLink(),
+          ],
+        ),
+      ],
+      children: [
+        // On its own line, so that a typo is easy to see.
+        Text(
+          state.user?.email ?? 'your email',
+          style: AppTextStyles.dzHeading(theme)
+              .copyWith(height: 26 / 18, fontWeight: FontWeight.w700),
+        ),
+        Text(
+          'It can take a few minutes, so check your spam folder too.',
+          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+        ),
+        if (banner != null && banner.isNotEmpty)
+          Text(banner, style: theme.textTheme.titleSmall),
+        if (failure.isNotEmpty || feedback.isNotEmpty)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              failure.isNotEmpty ? failure : feedback,
+              style:
+                  failure.isNotEmpty ||
+                      delivery == VerificationDelivery.failed ||
+                      delivery == VerificationDelivery.throttled
+                  ? TextStyle(color: theme.colorScheme.error)
+                  : null,
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

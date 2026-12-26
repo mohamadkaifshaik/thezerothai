@@ -158,7 +158,7 @@ class SearchCommunitiesCubit extends Cubit<SearchCommunitiesState> {
       );
     } catch (error, stack) {
       if (isClosed || round != _round) return;
-      _map(error, stack);
+      if (_map(error, stack).refusedPageToken) return load();
       emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
     }
   }

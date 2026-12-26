@@ -564,3 +564,11 @@ final class StateConflictException extends AppException {
   /// The server's `metadata["reason"]` (never shown as is).
   final String reason;
 }
+
+extension PageTokenRefusal on AppException {
+  /// The server no longer takes the page token (it expired after a day, or is
+  /// not the caller's): asking with it again never works, page 1 does.
+  bool get refusedPageToken =>
+      this is ValidationException &&
+      (this as ValidationException).field == 'page_token';
+}

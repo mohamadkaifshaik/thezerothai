@@ -31,10 +31,12 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
   }
 
   @override
-  Future<SubscriptionAccess> getAccess() async {
+  Future<SubscriptionAccess> getAccess({bool recheck = false}) async {
     final uid = _owner();
     final response = await guardApiCall(
-      () => _api.billing.getMySubscription(wire.GetMySubscriptionRequest()),
+      () => _api.billing.getMySubscription(
+        wire.GetMySubscriptionRequest(recheck: recheck),
+      ),
     );
     _checkOwner(uid);
     final window = deviceAnchoredWindow(

@@ -168,7 +168,10 @@ class GroupListCubit extends Cubit<GroupListState> {
     final generation = _generation;
     emit(state.copyWith(loadingMore: true));
     try {
-      final resp = await _chats.listGroups(pageToken: state.nextPageToken);
+      final resp = await _chats.listGroups(
+        pageToken: state.nextPageToken,
+        archivedOnly: archivedOnly,
+      );
       if (isClosed || generation != _generation) return;
       final seen = {for (final g in state.groups) g.id};
       final added = [
@@ -200,7 +203,7 @@ class GroupListCubit extends Cubit<GroupListState> {
     if (_pages <= 1 || state.loading) return load();
     final generation = ++_generation;
     try {
-      final resp = await _chats.listGroups();
+      final resp = await _chats.listGroups(archivedOnly: archivedOnly);
       if (isClosed || generation != _generation) return;
       final groups = [...resp.groups, ...resp.pinned];
       final previews = await _previews(groups);

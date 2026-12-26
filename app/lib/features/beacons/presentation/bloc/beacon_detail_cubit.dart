@@ -24,7 +24,9 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
     required BeaconsRepository repository,
     required String beaconId,
     pb.BeaconView? initialView,
+    void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _repository = repository,
+       _onUnexpectedError = onUnexpectedError,
        _beaconId = beaconId,
        super(
          initialView == null
@@ -38,6 +40,7 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
   static const _uuid = Uuid();
 
   final BeaconsRepository _repository;
+  final void Function(Object error, StackTrace stack)? _onUnexpectedError;
   final String _beaconId;
   final Map<String, String> _keys = {};
   int _generation = 0;
@@ -60,6 +63,15 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
       await _loadFaces(view, generation);
     } on AppException catch (error) {
       if (isClosed || generation != _generation) return;
+      if (error is NetworkException && state.view != null) {
+        // Out of reach is not gone: the plan stays, with a word about it.
+        emit(
+          state.copyWith(
+            actionError: state.actionError ?? beaconsErrorMessage(error),
+          ),
+        );
+        return;
+      }
       emit(state.copyWith(status: BeaconDetailStatus.error, error: error));
     }
   }
@@ -208,6 +220,21 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
       } else {
         emit(state.copyWith(actionError: beaconsErrorMessage(error)));
       }
+      // Nothing to read again without a connection.
+      if (!ok && error is NetworkException) {
+        emit(state.copyWith(clearBusy: true));
+        return false;
+      }
+    } catch (error, stack) {
+      _onUnexpectedError?.call(error, stack);
+      if (isClosed) return false;
+      emit(
+        state.copyWith(
+          clearBusy: true,
+          actionError: beaconsErrorMessage(const UnknownApiException('')),
+        ),
+      );
+      return false;
     }
     if (isClosed) return ok;
     if (ok) {

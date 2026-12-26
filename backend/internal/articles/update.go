@@ -21,7 +21,8 @@ import (
 )
 
 func notPublished() error {
-	return connect.NewError(connect.CodeFailedPrecondition, errors.New("article is not published; save and publish it"))
+	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
+		"article is not published; save and publish it").WithMeta("reason", "not_published")
 }
 
 // UpdateArticle replaces the title and body of the caller's published article and refreshes its post's preview, in one

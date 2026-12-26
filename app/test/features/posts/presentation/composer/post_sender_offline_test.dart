@@ -10,11 +10,12 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/data/unsent_posts_store.dart';
 import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
+import 'package:dzeroth/features/posts/domain/content_label.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
-    show ReplyPolicy;
+    show ContentLabel, ReplyPolicy;
 import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,10 +31,12 @@ PostSendJob _job({
   String text = 'hello',
   AttachmentsCubit? attachments,
   String uid = 'u1',
+  ContentLabel label = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
 }) => PostSendJob(
   text: text,
   author: common.AuthorSnapshot(userId: uid, handle: 'me'),
   policy: ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
+  contentLabel: label,
   attachments: attachments,
   uid: uid,
 );
@@ -570,6 +573,28 @@ void main() {
       expect(pending2.state.single.text, '');
       expect(pending2.state.single.thumbnails, hasLength(1));
       expect(pending2.state.single.status, PendingPostStatus.failed);
+    });
+
+    test('the label comes back with the post: Retry after a restart and Edit '
+        'keep it', () async {
+      net.setOnline(false);
+      await sender.start(
+        _job(text: 'hm', label: ContentLabel.CONTENT_LABEL_RUMOR),
+      );
+      await sender.idle;
+      await sender.dispose();
+      final pending2 = PendingPostsCubit();
+      addTearDown(pending2.close);
+      final net2 = FakeNetworkTypeService();
+      addTearDown(net2.dispose);
+      final sender2 = make(pending2, net2);
+      addTearDown(sender2.dispose);
+      await sender2.restore('u1');
+      final seed = await sender2.edit(pending2.state.single.localId);
+      expect(
+        seed!.toDraft('u1', DateTime.now()).contentLabel,
+        PostContentLabel.rumor,
+      );
     });
 
     test('the key that may exist on the server travels with the post: Retry '

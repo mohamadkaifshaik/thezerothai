@@ -49,6 +49,22 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
   final CommunitiesRepository _communities;
   final Map<String, String> _keys = {};
 
+  /// The calls in flight, by action and target.
+  final Map<String, Future<Object?>> _running = {};
+
+  /// A second tap of the same action shares the first one's answer.
+  Future<T> _once<T>(String action, String id, Future<T> Function() call) {
+    final slot = '$action:$id';
+    final running = _running[slot];
+    if (running != null) return running as Future<T>;
+    final started = call();
+    _running[slot] = started;
+    // A block body: returning the removed future would make it wait on itself.
+    return started.whenComplete(() {
+      _running.remove(slot);
+    });
+  }
+
   String _key(String action, String target) =>
       _keys.putIfAbsent('$action:$target', _uuid.v4);
 
@@ -86,8 +102,16 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
   Future<({List<String>? pins, AppException? error})> setPin(
     String postId, {
     required bool pinned,
-  }) async {
+  }) {
     final action = pinned ? 'pin' : 'unpin';
+    return _once(action, postId, () => _setPin(action, postId, pinned));
+  }
+
+  Future<({List<String>? pins, AppException? error})> _setPin(
+    String action,
+    String postId,
+    bool pinned,
+  ) async {
     _setBusy(postId, true);
     try {
       final c = await _communities.setPin(
@@ -110,8 +134,17 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
     String userId,
     pb.MemberRoleAction action, {
     String reason = '',
-  }) async {
+  }) {
     final name = '${action.name} $reason';
+    return _once(name, userId, () => _setRole(name, userId, action, reason));
+  }
+
+  Future<({RoleChange? change, AppException? error})> _setRole(
+    String name,
+    String userId,
+    pb.MemberRoleAction action,
+    String reason,
+  ) async {
     _setBusy(userId, true);
     try {
       final r = await _communities.setMemberRole(
@@ -137,6 +170,12 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
   }
 
   Future<AppException?> _run(
+    String action,
+    String id,
+    Future<void> Function() call,
+  ) => _once(action, id, () => _runOnce(action, id, call));
+
+  Future<AppException?> _runOnce(
     String action,
     String id,
     Future<void> Function() call,

@@ -21,15 +21,18 @@ class _Source implements SubscriptionStatusSource {
   Completer<String>? delayedIdentity;
 
   Completer<SubscriptionAccess>? delayedRead;
+  final rechecks = <bool>[];
   @override
-  Future<SubscriptionAccess> getAccess() async =>
-      delayedRead?.future ??
-      SubscriptionAccess(
-        uid: uid,
-        tier: SubscriptionTier.free,
-        verification: SubscriptionVerification.noSubscription,
-        purchasesAvailable: sales,
-      );
+  Future<SubscriptionAccess> getAccess({bool recheck = false}) async {
+    rechecks.add(recheck);
+    return delayedRead?.future ??
+        SubscriptionAccess(
+          uid: uid,
+          tier: SubscriptionTier.free,
+          verification: SubscriptionVerification.noSubscription,
+          purchasesAvailable: sales,
+        );
+  }
 
   @override
   Future<String> ensureBillingIdentity() async =>
@@ -139,6 +142,33 @@ void main() {
     expect(repository.unresolvedPurchase, UnresolvedPurchase.verifying);
     expect(await repository.getOfferings('a'), isEmpty);
   });
+  test('status is asked past its last check while a purchase waits', () async {
+    await repository.getOfferings('a');
+    await repository.purchase('a', _offer);
+    expect(source.rechecks, everyElement(isFalse));
+    await repository.getAccess('a');
+    expect(source.rechecks.last, isTrue);
+  });
+
+  test(
+    'a restore, with or without a store, asks past the last check',
+    () async {
+      await repository.restore('a');
+      await repository.getAccess('a');
+      expect(source.rechecks, [true]);
+
+      source.rechecks.clear();
+      final statusOnly = ServerSubscriptionRepository(
+        source: source,
+        gateway: null,
+        sessionEpoch: epoch,
+        currentUid: () => currentUid,
+      );
+      await statusOnly.restore('a');
+      expect(source.rechecks, [true]);
+    },
+  );
+
   test('sales disabled blocks offers but permits identified restore', () async {
     source.sales = false;
     expect(await repository.getOfferings('a'), isEmpty);

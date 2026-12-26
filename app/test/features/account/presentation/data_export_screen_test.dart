@@ -675,7 +675,8 @@ void main() {
     }
   });
 
-  testWidgets('a phone pins one action through the ZIP flow', (tester) async {
+  testWidgets('a phone pins one action through the ZIP flow, and a new export '
+      'under a ready one', (tester) async {
     when(
       () => accounts.requestExport(
         idempotencyKey: any(named: 'idempotencyKey'),
@@ -718,7 +719,11 @@ void main() {
 
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
-    expectFooter('Download ZIP', AppPalette.tealElectric);
+    final download = tester.getRect(action('Download ZIP'));
+    expect((download.width, download.height), (358, 52));
+    final again = tester.getRect(action('Request a new export'));
+    expect(again.top, greaterThanOrEqualTo(download.bottom));
+    expect(again.bottom, lessThanOrEqualTo(844));
     await tester.tap(action('Download ZIP'));
     await tester.pump();
     expect(launcher.launched, [_downloadUrl]);

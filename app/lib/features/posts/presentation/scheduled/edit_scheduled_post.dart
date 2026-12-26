@@ -11,6 +11,7 @@ import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/post_text_rules.dart';
 import 'scheduled_posts_cubit.dart';
 import '../post_error_messages.dart';
+import '../post_subscription_policy.dart';
 import '../drafts/draft_problem_hint.dart';
 import 'schedule_dialog.dart';
 
@@ -105,13 +106,23 @@ class _EditScheduledPostViewState extends State<EditScheduledPostView> {
     super.dispose();
   }
 
-  PostDraft get _draft => analyzePostDraft(_text.text);
+  int _limit = kMaxPostCodePoints;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _limit = subscriptionPostLimit(context);
+  }
+
+  PostDraft get _draft => analyzePostDraft(_text.text, maxCodePoints: _limit);
 
   bool get _textChanged => _draft.text != widget.item.text.trim();
   bool get _timeChanged => _time != _initialTime;
 
-  /// A photo post may have no text; anything else needs a postable draft.
+  /// A photo post may have no text; anything else needs a postable draft. The
+  /// text as it was scheduled was taken then: only its time is changing.
   bool get _textOk {
+    if (!_textChanged) return true;
     final problem = _draft.problem;
     if (problem == null) return true;
     return problem == PostDraftProblem.empty && widget.item.media.isNotEmpty;

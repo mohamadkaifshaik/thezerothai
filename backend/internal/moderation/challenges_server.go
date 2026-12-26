@@ -112,17 +112,18 @@ func (s *ChallengeServer) CreateChallenge(ctx context.Context, req *connect.Requ
 	}
 	now := s.now().UTC()
 	created, err := s.store.CreateChallenge(ctx, Challenge{
-		ID:            s.ids.Generate(),
-		PostID:        p.ID,
-		PostAuthorID:  p.AuthorID,
-		ChallengerID:  uid,
-		CurrentLabel:  p.ContentLabel,
-		ProposedLabel: proposed,
-		EvidenceLinks: links,
-		Status:        ChallengeStatusOpen,
-		Stage:         ChallengeStageAuthorResponse,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		ID:             s.ids.Generate(),
+		PostID:         p.ID,
+		PostAuthorID:   p.AuthorID,
+		ChallengerID:   uid,
+		IdempotencyKey: m.GetIdempotencyKey(),
+		CurrentLabel:   p.ContentLabel,
+		ProposedLabel:  proposed,
+		EvidenceLinks:  links,
+		Status:         ChallengeStatusOpen,
+		Stage:          ChallengeStageAuthorResponse,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	})
 	if err != nil {
 		return nil, err

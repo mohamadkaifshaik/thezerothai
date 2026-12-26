@@ -331,6 +331,39 @@ void main() {
     );
 
     blocTest<AuthBloc, AuthState>(
+      'a check that finds the email unverified says so',
+      setUp: () {
+        when(() => authRepository.reloadUser()).thenAnswer((_) async {});
+        when(() => authRepository.getIdToken(forceRefresh: true))
+            .thenAnswer((_) async => 'token');
+        when(() => authRepository.currentUser).thenReturn(unverifiedUser);
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      act: (bloc) => bloc.add(const AuthEmailVerificationCheckRequested()),
+      verify: (bloc) => expect(
+        bloc.verificationDelivery.state,
+        VerificationDelivery.unverified,
+      ),
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a check that could not reach Firebase says only that',
+      setUp: () {
+        when(() => authRepository.reloadUser())
+            .thenThrow(const AuthFailure.network());
+        when(() => authRepository.getIdToken(forceRefresh: true))
+            .thenAnswer((_) async => 'token');
+        when(() => authRepository.currentUser).thenReturn(unverifiedUser);
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      act: (bloc) => bloc.add(const AuthEmailVerificationCheckRequested()),
+      verify: (bloc) {
+        expect(bloc.state.failure, isNotNull);
+        expect(bloc.verificationDelivery.state, VerificationDelivery.idle);
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
       'verification check still refreshes the UI even if the token '
       'force-refresh itself fails',
       setUp: () {
@@ -1530,7 +1563,6 @@ void main() {
         await bloc.close();
       });
     });
-
   });
   // Auth audit P2-2 / Phase 3: the pending-link state machine.
   group('pending account link', () {
@@ -1583,9 +1615,8 @@ void main() {
     blocTest<AuthBloc, AuthState>(
       'signing in clears it',
       setUp: () {
-        when(
-          () => authRepository.authStateChanges(),
-        ).thenAnswer((_) => Stream.value(verifiedUser));
+        when(() => authRepository.authStateChanges())
+            .thenAnswer((_) => Stream.value(verifiedUser));
       },
       build: () => AuthBloc(authRepository: authRepository),
       seed: () => const AuthState(

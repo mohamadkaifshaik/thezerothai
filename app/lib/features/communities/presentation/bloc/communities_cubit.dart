@@ -128,6 +128,10 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     ),
   );
 
+  /// A refresh that fails keeps the rows it has, unless the feature is off.
+  static bool _keeps(List<pb.Community> rows, AppException error) =>
+      rows.isNotEmpty && error is! FeatureDisabledException;
+
   bool _stale(int generation) => isClosed || generation != _generation;
 
   Future<void> _loadMine(int generation) async {
@@ -147,6 +151,7 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
       );
     } on AppException catch (error) {
       if (_stale(generation)) return;
+      if (_keeps(state.mine, error)) return;
       emit(
         state.copyWith(
           mineStatus: CommunitiesLoad.error,
@@ -183,6 +188,7 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
       );
     } on AppException catch (error) {
       if (_directoryStale(round, generation)) return;
+      if (_keeps(state.directory, error)) return;
       _directoryToken = '';
       emit(
         state.copyWith(
@@ -268,6 +274,10 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     } on AppException catch (error) {
       if (isClosed || round != _directoryGeneration) return null;
       emit(state.copyWith(directoryLoadingMore: false));
+      if (error.refusedPageToken) {
+        await _loadDirectory(null);
+        return null;
+      }
       return error;
     }
   }
@@ -276,7 +286,11 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
   /// screen's snackbar, or null.
   Future<AppException?> join(pb.Community community) async {
     final id = community.communityId;
-    if (state.joining.contains(id) || community.role.isMember) return null;
+    if (state.joining.contains(id) ||
+        community.role.isMember ||
+        community.role == CommunityRole.requested) {
+      return null;
+    }
     final key = _joinKeys.putIfAbsent(id, _uuid.v4);
     emit(
       state.copyWith(
@@ -303,7 +317,8 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
                   for (final c in state.mine)
                     c.communityId == id ? _withNews(joined, c) : c,
                 ]
-              : [...state.mine, joined],
+              // Asked for, not joined yet: not one of theirs.
+              : [...state.mine, if (joined.role.isMember) joined],
         ),
       );
       return null;

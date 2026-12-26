@@ -49,6 +49,26 @@ void main() {
     expect(c.state.recents, isEmpty);
   });
 
+  test('communities: an expired token starts the results again', () async {
+    final asked = <String?>[];
+    final repo = FakeSearchRepository()
+      ..communitiesHandler = (query, token) {
+        asked.add(token);
+        if (token == 'old') {
+          throw const ValidationException('expired', field: 'page_token');
+        }
+        return SearchCommunitiesPage(
+          nextPageToken: asked.length == 1 ? 'old' : null,
+        );
+      };
+    final c = SearchCommunitiesCubit(repository: repo, query: 'go');
+    addTearDown(c.close);
+    await c.load();
+    await c.loadMore();
+    expect(asked, [null, 'old', null]);
+    expect(c.state.loadMoreFailed, isFalse);
+  });
+
   group('SearchResultsCubit from_following', () {
     late FakeSearchRepository repo;
 

@@ -345,6 +345,10 @@ class _Actions extends StatelessWidget {
       onPressed: onPressed,
     );
     final links = [
+      if (closed &&
+          view.hasStoreUi &&
+          billing.state.access?.purchasesAvailable == true)
+        link('Try again', cubit.retryOfferings),
       if (signedIn)
         link(
           view.hasStoreUi ? 'Restore purchases' : 'Recover subscription status',

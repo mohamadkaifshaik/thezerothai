@@ -271,6 +271,25 @@ class MessageOutbox {
     _changed(scope);
   }
 
+  /// The answer of the send [localId] of [scope], whose screen has closed:
+  /// its row goes, and [giveBack] (a text that was refused) returns to the
+  /// field unless something was typed there since. A screen opened meanwhile
+  /// holds its own copy of both: [settled] tells it.
+  void settle(String scope, String localId, {String giveBack = ''}) {
+    removeRow(scope, localId);
+    if (giveBack.isNotEmpty && draftOf(scope).isEmpty) {
+      _box(scope).draft = giveBack;
+      _changed(scope);
+    }
+    settled.value = (scope: scope, localId: localId, giveBack: giveBack);
+    settled.value = null;
+  }
+
+  /// Holds a [settle] while its listeners hear of it, else null: the text is
+  /// not kept here.
+  final ValueNotifier<({String scope, String localId, String giveBack})?>
+  settled = ValueNotifier(null);
+
   void markFailed(String scope, String localId, AppException error) {
     final box = _boxes[scope];
     if (box == null) return;
@@ -367,6 +386,14 @@ class OutboxLease {
   void removeRow(String scope, String localId) {
     if (_live) _outbox.removeRow(scope, localId);
   }
+
+  void settle(String scope, String localId, {String giveBack = ''}) {
+    if (_live) _outbox.settle(scope, localId, giveBack: giveBack);
+  }
+
+  /// [MessageOutbox.settled].
+  ValueListenable<({String scope, String localId, String giveBack})?>
+  get settled => _outbox.settled;
 
   void markFailed(String scope, String localId, AppException error) {
     if (_live) _outbox.markFailed(scope, localId, error);

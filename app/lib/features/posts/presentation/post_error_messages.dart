@@ -272,6 +272,8 @@ String editScheduledErrorMessage(AppException error) {
     LimitReachedException(quota: 'scheduled_window', :final max) =>
       _scheduledWindowMessage(max),
     FeatureDisabledException() => '$kScheduledUnavailableTitle.',
+    StateConflictException(reason: 'locked') =>
+      'This post goes out in under a minute and can no longer be edited.',
     ValidationException() =>
       "This post can't be saved. Check the text and try again.",
     _ => commonActionErrorMessage(

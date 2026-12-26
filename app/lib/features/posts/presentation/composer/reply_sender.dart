@@ -297,6 +297,8 @@ class ReplySender {
       if (sent != null) _changes.add(sent);
     } on AppException catch (error) {
       if (_dead(j)) return;
+      // Uploads that were never posted expire: Retry sends the bytes again.
+      if (error is MediaNotReadyException) attachments.markNotUploaded();
       _fail(j, replyErrorMessage(error));
     } catch (error, stack) {
       _onUnexpectedError?.call(error, stack);

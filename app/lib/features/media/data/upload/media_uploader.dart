@@ -263,6 +263,10 @@ class MediaUploader {
     }
   }
 
+  /// How the upload of [jobId] ended, null while it did not. A batch that
+  /// failed as a whole says nothing about the ones that went through.
+  UploadOutcome? outcomeOf(String jobId) => _final[jobId];
+
   /// Uploads [jobs] and returns one outcome per job, in order.
   ///
   /// Throws an [AppException] for a failure of the whole call (flag off,

@@ -331,6 +331,14 @@ func TestGuardRejectsWithoutReads(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+func TestFrozenAndUnpublishedNameTheirReason(t *testing.T) {
+	for want, err := range map[string]error{"publication_locked": locked(), "not_published": notPublished()} {
+		var ae *apierr.Error
+		if !errors.As(err, &ae) || ae.Code != connect.CodeFailedPrecondition || ae.Metadata["reason"] != want {
+			t.Errorf("%+v, want reason %s", err, want)
+		}
+	}
+}
 func TestStructuredContentValidation(t *testing.T) {
 	if excerpt, err := validateContent("Title", testBody, true); err != nil || excerpt != "Hello world" {
 		t.Fatalf("valid body: %q %v", excerpt, err)
@@ -348,7 +356,7 @@ func TestDeleteRechecksConcurrentPublicationFreeze(t *testing.T) {
 	save(t, s, ctx)
 	r.beforeChange = func(a *record) { a.PendingKey = "concurrent-publish" }
 	_, err := s.DeleteArticle(ctx, connect.NewRequest(&av.DeleteArticleRequest{ArticleId: testID, ExpectedRevision: 1}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if apierr.ToConnect(err).Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("delete crossed publication freeze: %v", err)
 	}
 	a, err := r.get(ctx, testID)
@@ -677,15 +685,15 @@ func TestPublishArticle_StaleLockRecovery(t *testing.T) {
 	if _, err := s.SaveArticle(ctx, connect.NewRequest(&av.SaveArticleRequest{
 		ExpectedRevision: 1,
 		Article:          &av.Article{ArticleId: testID, Title: "Edited", BodyJson: testBody},
-	})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	})); apierr.ToConnect(err).Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("Save before TTL: err=%v, want FailedPrecondition", err)
 	}
-	if _, err := s.DeleteArticle(ctx, connect.NewRequest(&av.DeleteArticleRequest{ArticleId: testID, ExpectedRevision: 1})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := s.DeleteArticle(ctx, connect.NewRequest(&av.DeleteArticleRequest{ArticleId: testID, ExpectedRevision: 1})); apierr.ToConnect(err).Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("Delete before TTL: err=%v, want FailedPrecondition", err)
 	}
 	newPub := publication()
 	newPub.Msg.IdempotencyKey = "new-publish-key-00000001"
-	if _, err := s.PublishArticle(ctx, newPub); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := s.PublishArticle(ctx, newPub); apierr.ToConnect(err).Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("Publish new key before TTL: err=%v, want FailedPrecondition", err)
 	}
 

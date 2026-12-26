@@ -879,13 +879,25 @@ class E2eePipeline {
     for (final run in owed) {
       run();
     }
+    if (_reconnectedWhilePaused) {
+      _reconnectedWhilePaused = false;
+      onReconnect();
+    }
   }
+
+  /// The connection came back while the app was in the background.
+  bool _reconnectedWhilePaused = false;
 
   /// Connectivity returned after an offline period: automatically resume any
   /// provisional starts and drain every conversation with unsent outbox rows
   /// (both stage-`plain` and stage-`encrypted`), so users never have to tap
-  /// "Not sent. Tap to retry" after a transient drop.
+  /// "Not sent. Tap to retry" after a transient drop. In the background
+  /// nothing is sent: it waits for [onAppResumed].
   void onReconnect() {
+    if (_paused) {
+      _reconnectedWhilePaused = true;
+      return;
+    }
     final parts = _parts;
     if (_disposed || _paused || parts == null || !started || !parts.live) {
       return;

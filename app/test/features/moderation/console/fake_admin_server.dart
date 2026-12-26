@@ -52,6 +52,21 @@ connect.ConnectException conflictError(String kind) => connect.ConnectException(
   ],
 );
 
+/// The answer to a decision once the sign-in is too old.
+connect.ConnectException reauthError() => connect.ConnectException(
+  connect.Code.failedPrecondition,
+  'sign in again',
+  details: [
+    connect.ErrorDetail(
+      'type.googleapis.com/dzeroth.common.v1.ErrorDetail',
+      common.ErrorDetail(
+        reason: common.ErrorReason.ERROR_REASON_REAUTH_REQUIRED,
+        message: 'sign in again',
+      ).writeToBuffer(),
+    ),
+  ],
+);
+
 /// An in-memory `ModerationAdminService`: answers by procedure name from its
 /// fields and records every request.
 class FakeAdminServer {

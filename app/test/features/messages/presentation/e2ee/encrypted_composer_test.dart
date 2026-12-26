@@ -126,6 +126,62 @@ void main() {
       expect(cubit.state.outgoing, isEmpty);
     });
 
+    for (final (name, outcome, draft) in [
+      ('queued', _queued, 'typed since'),
+      ('refused', _refused(SendProblem.blocked), 'typed since'),
+    ]) {
+      test('a send answered ($name) after its screen closed leaves what was '
+          'typed since', () async {
+        final hold = Completer<void>();
+        port
+          ..holdSend = hold
+          ..nextSendOutcome = outcome;
+        final left = make()..textChanged('hello');
+        final sending = left.send();
+        await Future<void>.delayed(Duration.zero);
+        await left.close();
+
+        final back = make()..textChanged('typed since');
+        hold.complete();
+        await sending;
+        expect(repo.outbox.draftOf(kThreadId), draft);
+        expect(back.state.draft.text, 'typed since');
+      });
+    }
+
+    test('a thread opened again while its send is on the way drops "Not '
+        'sent" once it is sent', () async {
+      final hold = Completer<void>();
+      port.holdSend = hold;
+      final left = make()..textChanged('hello');
+      final sending = left.send();
+      await Future<void>.delayed(Duration.zero);
+      await left.close();
+
+      final back = make();
+      expect(back.state.outgoing.single.status, OutgoingStatus.failed);
+      hold.complete();
+      await sending;
+      expect(back.state.outgoing, isEmpty);
+      expect(repo.outbox.rowsOf(kThreadId), isEmpty);
+    });
+
+    test('a send refused after its screen closed gives the text back to an '
+        'empty field', () async {
+      final hold = Completer<void>();
+      port
+        ..holdSend = hold
+        ..nextSendOutcome = _refused(SendProblem.blocked);
+      final left = make()..textChanged('hello');
+      final sending = left.send();
+      await Future<void>.delayed(Duration.zero);
+      await left.close();
+      hold.complete();
+      await sending;
+      expect(repo.outbox.draftOf(kThreadId), 'hello');
+      expect(repo.outbox.rowsOf(kThreadId), isEmpty);
+    });
+
     test('notEncrypted calls sendMessage with the same id as idempotency '
         'key', () async {
       port.nextSendOutcome = _plain;

@@ -57,7 +57,7 @@ type ScheduledEditor interface {
 var _ ScheduledEditor = (*service)(nil)
 
 func notPending(what string) error {
-	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, what).WithMeta("state", "not_pending")
+	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, what).WithMeta("reason", "not_pending")
 }
 
 func scheduledNotFound() error {
@@ -245,7 +245,7 @@ func (s *service) UpdateScheduled(ctx context.Context, uid string, in UpdateSche
 		return nil, notPending("only a pending scheduled post can be edited")
 	case errors.Is(err, ErrScheduledLocked):
 		return nil, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
-			"this post is about to be published and can no longer be edited").WithMeta("state", "locked")
+			"this post is about to be published and can no longer be edited").WithMeta("reason", "locked")
 	case errors.Is(err, ErrScheduledWindowFull):
 		return nil, limitReached(ctx, limitScheduledWindow, s.schedule.WindowCap, "too many posts are scheduled around that time; pick another time")
 	default:

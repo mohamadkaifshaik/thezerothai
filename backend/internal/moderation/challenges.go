@@ -77,10 +77,12 @@ const (
 
 // Challenge is the domain model of challenges/{challengeId}.
 type Challenge struct {
-	ID                string             `firestore:"-"`
-	PostID            string             `firestore:"postId"`
-	PostAuthorID      string             `firestore:"postAuthorId"`
-	ChallengerID      string             `firestore:"challengerId"`
+	ID           string `firestore:"-"`
+	PostID       string `firestore:"postId"`
+	PostAuthorID string `firestore:"postAuthorId"`
+	ChallengerID string `firestore:"challengerId"`
+	// IdempotencyKey is the key the challenge was sent with: the same one again answers this challenge.
+	IdempotencyKey    string             `firestore:"idempotencyKey,omitempty"`
 	CurrentLabel      posts.ContentLabel `firestore:"currentLabel"`
 	ProposedLabel     posts.ContentLabel `firestore:"proposedLabel"`
 	EvidenceLinks     []string           `firestore:"evidenceLinks"`

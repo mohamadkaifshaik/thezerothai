@@ -17,6 +17,19 @@ bool _outcomeUnknown(AppException e) => switch (e) {
   _ => false,
 };
 
+/// How long a control row (an edit, a delete, a reaction) waits after [e],
+/// null when it is refused for good. A short rate limit or a paused server
+/// says "later", and nobody is shown a control that was dropped. A daily
+/// limit is a refusal: the messages behind the row cannot wait for tomorrow.
+Duration? _controlHold(AppException e) => switch (e) {
+  final RateLimitedException limit when !limit.isDaily =>
+    limit.retryAfter ?? _kControlHold,
+  final DegradedModeException paused => paused.retryAfter ?? _kControlHold,
+  _ => null,
+};
+
+const Duration _kControlHold = Duration(seconds: 30);
+
 /// [_outcomeUnknown] and [_errorName] for Task 8's init sends (the same
 /// classification and the same stored names; never a second copy).
 bool sendOutcomeUnknown(AppException e) => _outcomeUnknown(e);

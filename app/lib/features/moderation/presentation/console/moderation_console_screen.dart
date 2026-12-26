@@ -10,7 +10,9 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../auth/data/auth_repository.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../settings/presentation/widgets/confirm_its_you.dart';
 import '../../data/moderation_admin_repository.dart';
 import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'appeal_queue_pane.dart';
@@ -25,6 +27,17 @@ const double kConsoleQueueWidth = 340;
 
 /// From this width of its own the page shows both.
 const double kConsoleSplitFrom = 700;
+
+/// Asks a moderator to sign in again, over whatever is open.
+ConfirmStaff _staffConfirmer(BuildContext context) =>
+    ({bool again = false}) async =>
+        context.mounted &&
+        await confirmItsYou(
+          context,
+          context.read<AuthRepository>(),
+          again: again,
+          body: 'Your last sign-in was a while ago. Sign in again to decide.',
+        );
 
 /// The moderator console (`/moderation`): the case queue and the appeals.
 /// Shown only to staff (GetStaffRole); every action is checked again by the
@@ -51,6 +64,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
   late final CaseQueueCubit _queue = CaseQueueCubit(repository: _repository);
   late final AppealQueueCubit _appeals = AppealQueueCubit(
     repository: _repository,
+    confirmStaff: _staffConfirmer(context),
   );
   CaseDetailCubit? _detail;
   int _tab = 0;
@@ -86,6 +100,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
         repository: _repository,
         caseId: c.caseId,
         onCaseChanged: _queue.caseChanged,
+        confirmStaff: _staffConfirmer(context),
       );
       setState(() => _detail = next);
       await old?.close();
@@ -259,6 +274,7 @@ class ModerationCaseScreen extends StatelessWidget {
       create: (context) => CaseDetailCubit(
         repository: context.read<ModerationAdminRepository>(),
         caseId: caseId,
+        confirmStaff: _staffConfirmer(context),
       )..load(),
       child: Scaffold(
         body: SafeArea(

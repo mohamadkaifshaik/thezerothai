@@ -202,4 +202,36 @@ void main() {
     expect(c.state.lists.map((l) => l.listId), ['b']);
     await c.close();
   });
+
+  test(
+    'a refresh that fails keeps the rows; an expired token starts again',
+    () async {
+      Object? fail;
+      final asked = <String>[];
+      final c = ListFeedCubit(
+        repository: repo,
+        fetch: (token) async {
+          asked.add(token);
+          if (fail case final error?) throw error;
+          if (token == 'old') {
+            throw const ValidationException('expired', field: 'page_token');
+          }
+          return ListsPage(lists: [_l('a')], nextPageToken: 'old');
+        },
+      );
+      addTearDown(c.close);
+      await c.load();
+      fail = const NetworkException('off');
+      await c.load();
+      expect(c.state.status, ListFeedStatus.ready);
+      expect(c.state.lists.single.listId, 'a');
+      expect(c.state.nextPageToken, 'old');
+
+      fail = null;
+      asked.clear();
+      await c.loadMore();
+      expect(asked, ['old', '']);
+      expect(c.state.loadMoreFailed, isFalse);
+    },
+  );
 }

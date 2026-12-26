@@ -212,7 +212,7 @@ void main() {
       '/compose/reply/${postId(1)}',
     );
     expect(
-      AppRouter.deepLinkTarget(Uri.parse('/post/${postId(1)}/photo/9')),
+      AppRouter.deepLinkTarget(Uri.parse('/post/${postId(1)}/photo/21')),
       isNull,
     );
   });

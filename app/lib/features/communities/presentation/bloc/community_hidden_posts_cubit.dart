@@ -139,8 +139,14 @@ class CommunityHiddenPostsCubit extends Cubit<HiddenPostsState> {
           nextPageToken: page.nextPageToken,
         ),
       );
-    } on AppException {
+    } on AppException catch (error) {
       if (isClosed) return;
+      if (error.refusedPageToken) {
+        emit(state.copyWith(status: HiddenPostsStatus.ready));
+        _loading = false;
+        await load();
+        return;
+      }
       emit(
         state.copyWith(status: HiddenPostsStatus.ready, loadMoreFailed: true),
       );

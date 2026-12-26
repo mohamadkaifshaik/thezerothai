@@ -84,7 +84,6 @@ class HomeTabsRepository {
   String? _key;
   String? _keyFor;
   bool _writeUnavailable = false;
-  bool _communityTabsRefused = false;
   bool _selectFirstPinnedNext = false;
   int _generation = 0;
 
@@ -138,7 +137,6 @@ class HomeTabsRepository {
     _sync();
     if (!_epoch.allows(epoch)) return;
     _writeUnavailable = false;
-    _communityTabsRefused = false;
     if (_inFlight != null) return;
     _confirmed = _fromWire(wire);
     _setCurrent(_confirmed);
@@ -196,7 +194,7 @@ class HomeTabsRepository {
       _communityTitles[id] = title;
     }
     return setTabs([
-      ..._current,
+      ..._visible(_current),
       HomeTabEntry(kind: kind, id: id, title: title),
     ]);
   }
@@ -204,15 +202,16 @@ class HomeTabsRepository {
   Future<void> unpin(HomeTabKind kind, String id) {
     _sync();
     return setTabs(
-      _current.where((t) => !(t.kind == kind && t.id == id)).toList(),
+      _visible(_current).where((t) => !(t.kind == kind && t.id == id)).toList(),
     );
   }
 
   /// Moves the tab at [oldIndex] to [newIndex] (`ReorderableListView`
   /// semantics: [newIndex] is the index before the move removes the item).
+  /// Both count the [tabs] on show.
   Future<void> reorder(int oldIndex, int newIndex) {
     _sync();
-    final next = [..._current];
+    final next = [..._visible(_current)];
     if (oldIndex < 0 || oldIndex >= next.length) return Future<void>.value();
     final item = next.removeAt(oldIndex);
     final target = newIndex > oldIndex ? newIndex - 1 : newIndex;
@@ -220,7 +219,8 @@ class HomeTabsRepository {
     return setTabs(next);
   }
 
-  /// Replaces the pinned tabs with [next], in that order. See the class
+  /// Replaces the [tabs] on show with [next], in that order. Tabs of a kind
+  /// that is off now are not sent: the server keeps them after the others. See the class
   /// comment for the optimistic/rollback contract.
   Future<void> setTabs(List<HomeTabEntry> next) {
     _sync();
@@ -250,11 +250,11 @@ class HomeTabsRepository {
       );
     }
     if (next.any((t) => t.kind == HomeTabKind.community) &&
-        (_communityTabsRefused || !(_communitiesGate?.enabled ?? false))) {
+        !(_communitiesGate?.enabled ?? false)) {
       return Future.error(_communitiesNotYet());
     }
     _wanted = List.of(next);
-    _setCurrent(next);
+    _setCurrent([...next, ..._hidden(_current)]);
     return _inFlight ??= _drain();
   }
 
@@ -266,7 +266,7 @@ class HomeTabsRepository {
       while (true) {
         final want = _wanted;
         _wanted = null;
-        if (want == null || _sameOrder(want, _confirmed)) {
+        if (want == null || _sameOrder(want, _visible(_confirmed))) {
           if (alive()) _setCurrent(_confirmed);
           return;
         }
@@ -300,7 +300,12 @@ class HomeTabsRepository {
           }
           throw _communitiesNotYet();
         }
-        _confirmed = sent.tabs;
+        final kept = _hidden(_confirmed);
+        _confirmed = [
+          ...sent.tabs,
+          for (final t in kept)
+            if (!sent.tabs.any((s) => s.key == t.key)) t,
+        ];
         if (_wanted == null) _setCurrent(_confirmed);
       }
     } finally {
@@ -344,27 +349,7 @@ class HomeTabsRepository {
       final inner = run;
       run = () => _gate.run<_Sent>(inner);
     }
-    return _guarded(run, want);
-  }
-
-  Future<_Sent> _guarded(
-    Future<_Sent> Function() run,
-    List<HomeTabEntry> want,
-  ) async {
-    try {
-      return await guardApiCall<_Sent>(run);
-    } on ValidationException catch (error) {
-      // Until the server serves COMMUNITY tabs it refuses them
-      // with VALIDATION `tabs`. With a community tab in the write, that
-      // reads as "not available yet", not as a malformed list: roll back and
-      // stop offering the write until the next GetMe.
-      if (error.field == 'tabs' &&
-          want.any((t) => t.kind == HomeTabKind.community)) {
-        _communityTabsRefused = true;
-        throw _communitiesNotYet();
-      }
-      rethrow;
-    }
+    return guardApiCall<_Sent>(run);
   }
 
   FeatureDisabledException _communitiesNotYet() =>
@@ -383,6 +368,14 @@ class HomeTabsRepository {
       if (seen.add(entry.key)) out.add(entry);
     }
     return out;
+  }
+
+  List<HomeTabEntry> _hidden(List<HomeTabEntry> all) {
+    final shown = {for (final t in _visible(all)) t.key};
+    return [
+      for (final t in all)
+        if (!shown.contains(t.key)) t,
+    ];
   }
 
   List<HomeTabEntry> _visible(List<HomeTabEntry> all) => all
@@ -443,7 +436,6 @@ class HomeTabsRepository {
     _titleOverrides.clear();
     _communityTitles.clear();
     _writeUnavailable = false;
-    _communityTabsRefused = false;
     if (had) _emit();
   }
 }

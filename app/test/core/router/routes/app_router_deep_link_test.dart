@@ -749,4 +749,29 @@ void main() {
       expect(find.text('shared hello'), findsOneWidget);
     });
   });
+
+  test('every place the web previews and Share link to is a target', () {
+    for (final path in [
+      '/communities/${postId(7)}',
+      '/lists/${postId(7)}',
+      '/post/${postId(7)}/photo/20',
+      AppRouter.rankingsBoardPath(
+        scope: 'global',
+        geoCode: 'global',
+        window: 'week',
+        category: 'all',
+      ),
+    ]) {
+      expect(AppRouter.deepLinkTarget(Uri.parse(path)), path);
+    }
+    for (final path in [
+      '/communities/7',
+      '/communities/${postId(7)}/edit',
+      '/lists/discover',
+      '/post/${postId(7)}/photo/0',
+      '/post/${postId(7)}/photo/21',
+    ]) {
+      expect(AppRouter.deepLinkTarget(Uri.parse(path)), isNull, reason: path);
+    }
+  });
 }

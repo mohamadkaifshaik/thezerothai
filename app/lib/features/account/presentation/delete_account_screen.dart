@@ -40,6 +40,7 @@ import '../../settings/presentation/widgets/confirm_its_you.dart'
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../data/account_repository.dart';
+import 'account_feature_flags.dart';
 import 'bloc/account_cubit.dart';
 
 const kDeleteRetainedNote =
@@ -327,9 +328,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       handle.isEmpty ? kDeleteConfirmWord : handle,
     );
     final delete = _deleteAction(state, confirmed: confirmed);
-    // The export's route is closed to a suspended account; the page under this
-    // one offers its own.
-    final export = widget.suspended
+    // The export's route is closed while its feature is off, and to a
+    // suspended account; the page under this one offers its own.
+    final export = widget.suspended || !isAccountLifecycleEnabled(context)
         ? null
         : AppFormAction(
             label: 'Download my data first',

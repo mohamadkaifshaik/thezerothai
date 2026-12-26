@@ -18,14 +18,15 @@ class _Work implements SyncWork {
       _parts.starter.resumeProvisional(priority: priority);
 
   @override
-  Future<List<String>> encryptedOutboxConversations() async {
+  Future<List<String>> outboxConversations() async {
     final read = await _vault.outbox();
     final ids = <String>{};
     for (final item in read.items) {
       final id = item.conversationId;
       // An init row is the starter's (`resumeProvisional` resends it).
       if (id == null || item.init != null) continue;
-      if (item.stage == OutboxStage.encrypted) ids.add(id);
+      // A refused row waits for the user, and holds what is behind it.
+      if (item.lastError == null) ids.add(id);
     }
     // A row that does not open is counted once per launch, by its drain
     // ([OutboxQuarantine]), and what waited behind it goes out.

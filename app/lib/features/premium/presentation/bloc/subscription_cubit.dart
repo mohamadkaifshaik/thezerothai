@@ -203,13 +203,14 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     _storeSyncStarted = true;
     unawaited(
       (repository as StoreSyncingSubscriptionRepository)
-          .syncStore(uid).then<void>(
-        (_) {},
-        onError: (Object _, StackTrace _) {
-          // The next status load tries again; the Plus page also identifies.
-          if (!isClosed && state.uid == uid) _storeSyncStarted = false;
-        },
-      ),
+          .syncStore(uid)
+          .then<void>(
+            (_) {},
+            onError: (Object _, StackTrace _) {
+              // The next status load tries again; the Plus page also identifies.
+              if (!isClosed && state.uid == uid) _storeSyncStarted = false;
+            },
+          ),
     );
   }
 
@@ -245,7 +246,10 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
           ),
         );
       } on Object {
-        // Offerings stay empty; the Plus UI shows the unavailable fallback.
+        // Not an answer: the next opening, or Try again, asks once more.
+        if (!_current(uid, generation, epoch)) return;
+        _offeringsRequested = false;
+        _emitAgain();
       }
     }();
     late final Future<void> operation;
@@ -254,6 +258,24 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     });
     return _offeringsInFlight = operation;
   }
+
+  /// [ensureOfferingsLoaded] from a button, with its progress shown.
+  Future<void> retryOfferings() {
+    final loading = ensureOfferingsLoaded();
+    if (isLoadingOfferings) _emitAgain();
+    return loading;
+  }
+
+  /// The same state, for what a page reads beside it ([isLoadingOfferings]).
+  void _emitAgain() => emit(
+    SubscriptionState(
+      phase: state.phase,
+      uid: state.uid,
+      access: state.access,
+      offerings: state.offerings,
+      lastChecked: state.lastChecked,
+    ),
+  );
 
   /// Whether to offer the Plus upsell: the signed-in account's status is
   /// loaded and verified Free, the server says Plus can be bought, and this

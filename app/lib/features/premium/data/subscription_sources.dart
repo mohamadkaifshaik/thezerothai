@@ -3,7 +3,9 @@ import '../domain/subscription_models.dart';
 /// Protected owner RPCs. Implementations use the current authenticated caller;
 /// there is deliberately no UID or provider-ID parameter on these methods.
 abstract interface class SubscriptionStatusSource {
-  Future<SubscriptionAccess> getAccess();
+  /// [recheck] asks the provider again even when the server's last check is
+  /// recent: that one may be from just before a purchase.
+  Future<SubscriptionAccess> getAccess({bool recheck = false});
   Future<String> ensureBillingIdentity();
 }
 

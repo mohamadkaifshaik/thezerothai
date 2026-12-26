@@ -206,6 +206,23 @@ class CaseQueueCubit extends Cubit<CaseQueueState> {
   );
 }
 
+/// Asks who is there; false when they did not say.
+typedef ConfirmStaff = Future<bool> Function({bool again});
+
+/// Runs a decision. The server takes one only from a recent sign-in: on
+/// REAUTH_REQUIRED [confirm] asks, and the same [call] runs once more.
+Future<void> _confirmed(
+  Future<void> Function() call,
+  ConfirmStaff? confirm,
+) async {
+  try {
+    await call();
+  } on ReauthRequiredException {
+    if (confirm == null || !await confirm()) rethrow;
+    await call();
+  }
+}
+
 /// What a moderator just did, for the detail view's snackbar.
 enum CaseNotice {
   claimed,
@@ -249,6 +266,7 @@ class CaseDetailCubit extends Cubit<CaseDetailState> {
     required ModerationAdminRepository repository,
     required this.caseId,
     this.onCaseChanged,
+    this.confirmStaff,
     Uuid? uuid,
   }) : _repository = repository,
        _uuid = uuid ?? const Uuid(),
@@ -257,6 +275,7 @@ class CaseDetailCubit extends Cubit<CaseDetailState> {
   final ModerationAdminRepository _repository;
   final String caseId;
   final void Function(pb.ModerationCase c)? onCaseChanged;
+  final ConfirmStaff? confirmStaff;
   final Uuid _uuid;
   final Map<String, String> _keys = {};
 
@@ -337,7 +356,7 @@ class CaseDetailCubit extends Cubit<CaseDetailState> {
   }) {
     var enforced = false;
     return _write(
-      (c) async {
+      (c) => _confirmed(() async {
         final rule = decision.breaksNoRule ? kNoRuleBroken : ruleCode;
         final what =
             '${decision.action.value}|${decision.kind?.value}|${decision.days}'
@@ -361,7 +380,7 @@ class CaseDetailCubit extends Cubit<CaseDetailState> {
           note: note,
           idempotencyKey: _key('resolve|$what'),
         );
-      },
+      }, confirmStaff),
       CaseNotice.decided,
       onError: () => enforced ? CaseNotice.halfDecided : null,
     );
@@ -385,11 +404,14 @@ class AppealQueueState extends PagedState<pb.StaffEnforcement> {
 
 /// Pending appeals, oldest first. A decided appeal leaves the list.
 class AppealQueueCubit extends Cubit<AppealQueueState> {
-  AppealQueueCubit({required ModerationAdminRepository repository})
-    : _repository = repository,
-      super(const AppealQueueState());
+  AppealQueueCubit({
+    required ModerationAdminRepository repository,
+    this.confirmStaff,
+  }) : _repository = repository,
+       super(const AppealQueueState());
 
   final ModerationAdminRepository _repository;
+  final ConfirmStaff? confirmStaff;
 
   Future<void> load() async {
     emit(const AppealQueueState());
@@ -444,10 +466,13 @@ class AppealQueueCubit extends Cubit<AppealQueueState> {
     if (state.busyId != null) return false;
     emit(_copy(state, busyId: enforcementId));
     try {
-      await _repository.resolveAppeal(
-        enforcementId,
-        decision: decision,
-        note: note,
+      await _confirmed(
+        () => _repository.resolveAppeal(
+          enforcementId,
+          decision: decision,
+          note: note,
+        ),
+        confirmStaff,
       );
       if (isClosed) return true;
       emit(

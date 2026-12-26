@@ -58,9 +58,10 @@ abstract interface class SyncWork {
   /// `GroupStarter.resumeProvisional`.
   Future<void> resumeProvisional({required BudgetPriority priority});
 
-  /// The conversations with a stage-`encrypted` outbox row that carries no
-  /// init (the sender's rows; an init row is the starter's).
-  Future<List<String>> encryptedOutboxConversations();
+  /// The conversations with an outbox row to send that carries no init (the
+  /// sender's rows; an init row is the starter's), one written offline and
+  /// not encrypted yet included.
+  Future<List<String>> outboxConversations();
 
   /// `EncryptedSender.drain`.
   Future<void> drain(String id, {required BudgetPriority priority});
@@ -301,7 +302,7 @@ class SyncCoordinator {
     if (!live()) return;
     final outbox = await _value(
       'outbox',
-      _work.encryptedOutboxConversations,
+      _work.outboxConversations,
       const <String>[],
     );
     for (final id in outbox) {

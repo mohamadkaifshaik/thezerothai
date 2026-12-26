@@ -887,11 +887,13 @@ const kDeviceRemovedSignInAgainTitle = 'All your devices were signed out';
 /// (`barrierDismissible: false`; fix round 1, m1).
 const kDeviceRemovedSignInAgainAction = 'Sign in again';
 
-/// The sign-in screens' notice after THIS device removed another one and so
+/// The sign-in screens' notice after THIS device removed another one, or a
+/// sign-in method, and so
 /// signed itself out (`AuthState.signedOutAfterOwnRemoval`). Different from
 /// the notice the removed device gets (`SessionEndedException.userMessage`).
 const kSignedOutAfterOwnRemovalNotice =
-    'You removed a device, so every device was signed out. Sign in again.';
+    'You removed a device or a sign-in method, so every device was signed out. '
+    'Sign in again.';
 
 /// The removed result: keyed on `other_sessions_ended` when it is known;
 /// null (the port does not pass it on yet, Task 13-ii) keeps the plain text.

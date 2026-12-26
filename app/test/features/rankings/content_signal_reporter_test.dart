@@ -1,7 +1,17 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/rankings/data/content_signal_reporter.dart';
 import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class _Repo implements RankingsRepository {
   final calls = <String>[];
@@ -70,5 +80,42 @@ void main() {
     r.videoWatched('3');
     await Future<void>.delayed(Duration.zero);
     expect(repo.calls, ['video:1', 'video:2']);
+  });
+
+  testWidgets('another account starts with nothing reported and nothing off', (
+    tester,
+  ) async {
+    final repo = _Repo()..failWith = const FeatureDisabledException('off');
+    final auth = _Auth();
+    late BuildContext context;
+    await tester.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<RankingsRepository>.value(value: repo),
+          BlocProvider<AuthBloc>.value(value: auth),
+        ],
+        child: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    void signIn(String uid) => when(() => auth.state).thenReturn(
+      AuthState(
+        status: AuthStatus.authenticated,
+        user: AppUser(uid: uid, emailVerified: true, isPasswordProvider: false),
+      ),
+    );
+    signIn('a');
+    final first = ContentSignalReporter.maybeOf(context)!..videoWatched('1');
+    expect(ContentSignalReporter.maybeOf(context), same(first));
+    await tester.pump();
+
+    signIn('b');
+    repo.failWith = null;
+    ContentSignalReporter.maybeOf(context)!.videoWatched('1');
+    expect(repo.calls, ['video:1', 'video:1']);
   });
 }

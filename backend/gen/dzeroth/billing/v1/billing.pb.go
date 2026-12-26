@@ -133,7 +133,11 @@ func (VerificationState) EnumDescriptor() ([]byte, []int) {
 }
 
 type GetMySubscriptionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Asks the provider again even when the last verification is recent. Set while a purchase or a restore waits to show:
+	// a status read just before it says Free, and would answer for up to 5 minutes if the provider's notice is late. Not
+	// done in read-only mode.
+	Recheck       bool `protobuf:"varint,1,opt,name=recheck,proto3" json:"recheck,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -166,6 +170,13 @@ func (x *GetMySubscriptionRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetMySubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*GetMySubscriptionRequest) Descriptor() ([]byte, []int) {
 	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *GetMySubscriptionRequest) GetRecheck() bool {
+	if x != nil {
+		return x.Recheck
+	}
+	return false
 }
 
 type GetMySubscriptionResponse struct {
@@ -495,8 +506,9 @@ var File_dzeroth_billing_v1_billing_proto protoreflect.FileDescriptor
 
 const file_dzeroth_billing_v1_billing_proto_rawDesc = "" +
 	"\n" +
-	" dzeroth/billing/v1/billing.proto\x12\x12dzeroth.billing.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x1a\n" +
-	"\x18GetMySubscriptionRequest\"\xff\x02\n" +
+	" dzeroth/billing/v1/billing.proto\x12\x12dzeroth.billing.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"4\n" +
+	"\x18GetMySubscriptionRequest\x12\x18\n" +
+	"\arecheck\x18\x01 \x01(\bR\arecheck\"\xff\x02\n" +
 	"\x19GetMySubscriptionResponse\x128\n" +
 	"\x04tier\x18\x01 \x01(\x0e2$.dzeroth.billing.v1.SubscriptionTierR\x04tier\x12T\n" +
 	"\x12verification_state\x18\x02 \x01(\x0e2%.dzeroth.billing.v1.VerificationStateR\x11verificationState\x12;\n" +

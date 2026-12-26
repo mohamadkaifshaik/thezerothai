@@ -194,4 +194,15 @@ void main() {
     expect(other.state.draft.text, isEmpty);
     await other.close();
   });
+
+  test('a text given back is told once and not kept', () {
+    final outbox = MessageOutbox();
+    final told = <String>[];
+    outbox.settled.addListener(() {
+      if (outbox.settled.value case final done?) told.add(done.giveBack);
+    });
+    outbox.settle('c1', 'k1', giveBack: 'private words');
+    expect(told, ['private words']);
+    expect(outbox.settled.value, isNull);
+  });
 }

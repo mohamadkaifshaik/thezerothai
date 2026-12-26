@@ -4,7 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-globalThis.self = { addEventListener() {} };
+const handlers = {};
+const shown = [];
+const told = [];
+globalThis.self = {
+  addEventListener: (type, handler) => { handlers[type] = handler; },
+  registration: {
+    showNotification: async (title, options) => { shown.push(options); },
+    getNotifications: async () => [],
+  },
+  clients: { matchAll: async () => [{ postMessage: (m) => told.push(m) }] },
+};
 const require = createRequire(import.meta.url);
 const { notificationPath } = require('../../web/firebase-messaging-sw.js');
 
@@ -33,4 +43,32 @@ test('every type opens the same place as the app', () => {
   for (const [data, want] of cases) {
     assert.equal(notificationPath(data), want, JSON.stringify(data));
   }
+});
+
+async function push(data, notification) {
+  let work;
+  handlers.push({
+    data: { json: () => ({ data, notification }) },
+    waitUntil: (p) => { work = p; },
+  });
+  await work;
+}
+
+test('each chat has its own notification, group chats too', async () => {
+  const other = 'f'.repeat(32);
+  await push({ type: 'message', conversationId: conv }, { title: 'a' });
+  await push({ type: 'group_message', conversationId: conv }, { title: 'a' });
+  await push({ type: 'group_message', conversationId: other }, { title: 'a' });
+  const tags = shown.map((o) => o.tag);
+  assert.equal(tags[0], `conv:${conv}`);
+  assert.equal(new Set(tags.slice(1)).size, 2);
+});
+
+test('a silent nudge tells the open tabs and shows nothing', async () => {
+  shown.length = 0;
+  await push({ type: 'message_sync', conversationId: conv });
+  assert.deepEqual(told, [
+    { source: 'dzeroth-push', type: 'message_sync', conversationId: conv },
+  ]);
+  assert.equal(shown.length, 0);
 });

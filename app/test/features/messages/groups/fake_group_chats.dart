@@ -151,11 +151,9 @@ class FakeGroupChats implements GroupChats {
     String pageToken = '',
     bool archivedOnly = false,
   }) => _do(pageToken.isEmpty ? 'list' : 'list $pageToken', () {
-    if (archivedOnly) {
-      return pb.ListGroupsResponse(
-        groups: groups.where((g) => g.settings.archived),
-      );
-    }
+    final groups = archivedOnly
+        ? [...this.groups.where((g) => g.settings.archived)]
+        : this.groups;
     if (pageSize <= 0) return pb.ListGroupsResponse(groups: groups);
     final from = pageToken.isEmpty ? 0 : int.parse(pageToken);
     final to = (from + pageSize).clamp(0, groups.length);

@@ -55,11 +55,15 @@ final $typed_data.Uint8List verificationStateDescriptor = $convert.base64Decode(
 @$core.Deprecated('Use getMySubscriptionRequestDescriptor instead')
 const GetMySubscriptionRequest$json = {
   '1': 'GetMySubscriptionRequest',
+  '2': [
+    {'1': 'recheck', '3': 1, '4': 1, '5': 8, '10': 'recheck'},
+  ],
 };
 
 /// Descriptor for `GetMySubscriptionRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getMySubscriptionRequestDescriptor =
-    $convert.base64Decode('ChhHZXRNeVN1YnNjcmlwdGlvblJlcXVlc3Q=');
+    $convert.base64Decode(
+        'ChhHZXRNeVN1YnNjcmlwdGlvblJlcXVlc3QSGAoHcmVjaGVjaxgBIAEoCFIHcmVjaGVjaw==');
 
 @$core.Deprecated('Use getMySubscriptionResponseDescriptor instead')
 const GetMySubscriptionResponse$json = {

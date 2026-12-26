@@ -24,7 +24,13 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 export 'billing.pbenum.dart';
 
 class GetMySubscriptionRequest extends $pb.GeneratedMessage {
-  factory GetMySubscriptionRequest() => GetMySubscriptionRequest._();
+  factory GetMySubscriptionRequest({
+    $core.bool? recheck,
+  }) {
+    final result = GetMySubscriptionRequest._();
+    if (recheck != null) result.recheck = recheck;
+    return result;
+  }
 
   GetMySubscriptionRequest._();
 
@@ -40,6 +46,7 @@ class GetMySubscriptionRequest extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.billing.v1'),
       createEmptyInstance: GetMySubscriptionRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'recheck')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -66,6 +73,18 @@ class GetMySubscriptionRequest extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<GetMySubscriptionRequest>(
           GetMySubscriptionRequest.$_createMessage);
   static GetMySubscriptionRequest? _defaultInstance;
+
+  /// Asks the provider again even when the last verification is recent. Set while a purchase or a restore waits to show:
+  /// a status read just before it says Free, and would answer for up to 5 minutes if the provider's notice is late. Not
+  /// done in read-only mode.
+  @$pb.TagNumber(1)
+  $core.bool get recheck => $_getBF(0);
+  @$pb.TagNumber(1)
+  set recheck($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRecheck() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRecheck() => $_clearField(1);
 }
 
 class GetMySubscriptionResponse extends $pb.GeneratedMessage {

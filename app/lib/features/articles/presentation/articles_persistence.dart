@@ -543,6 +543,12 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         }
       }
     } catch (error) {
+      // The list shows what it is now, so the next try names it right.
+      if (error is ArticleRevisionConflict &&
+          mounted &&
+          widget.articleId == null) {
+        await _load();
+      }
       if (mounted) setState(() => _error = _message(error));
     } finally {
       if (mounted) setState(() => _deleting.remove(article.draft.id));

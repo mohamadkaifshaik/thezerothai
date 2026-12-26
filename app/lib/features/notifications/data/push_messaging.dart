@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/platform/system_settings.dart';
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../domain/notification_location.dart';
+import 'service_worker_push.dart';
 
 /// The OS-level push permission, reduced to what the UI needs.
 enum PushPermission {
@@ -230,8 +231,19 @@ class FirebasePushMessaging implements PushMessaging {
   }
 
   @override
-  Stream<PushMessage> get onForegroundMessage =>
-      FirebaseMessaging.onMessage.map((m) => PushMessage.fromData(m.data));
+  Stream<PushMessage> get onForegroundMessage {
+    final delivered = FirebaseMessaging.onMessage.map(
+      (m) => PushMessage.fromData(m.data),
+    );
+    if (!kIsWeb) return delivered;
+    return Stream.multi((out) {
+      final subs = [
+        for (final source in [delivered, serviceWorkerPushes()])
+          source.listen(out.add, onError: out.addError),
+      ];
+      out.onCancel = () => Future.wait([for (final s in subs) s.cancel()]);
+    }, isBroadcast: true);
+  }
 
   @override
   Stream<PushMessage> get onOpenedApp => FirebaseMessaging.onMessageOpenedApp

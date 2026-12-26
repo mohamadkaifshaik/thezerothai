@@ -4,7 +4,9 @@ package moderation
 
 import (
 	"context"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,5 +75,44 @@ func TestPostModLog_StepsInPlainFacts(t *testing.T) {
 	}
 	if log, _, _ = repo.GetPostModLog(ctx, post, 1); len(log) != 1 || log[0].DecidedBy != ModLogByAuthor || !log[0].LabelChanged {
 		t.Errorf("accepted = %+v", log)
+	}
+}
+
+// One post has one open challenge, also when several arrive at once; the one that sent it again gets it back.
+func TestCreateChallenge_OneOpenPerPostAndRetrySafe(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	at := time.Date(2026, 12, 21, 9, 10, 0, 0, time.UTC)
+	const post = "1000000000000000932"
+	make := func(i int) Challenge {
+		return Challenge{ID: fmt.Sprintf("race-%d", i), PostID: post, PostAuthorID: "author", ChallengerID: fmt.Sprintf("reader-%d", i),
+			IdempotencyKey: fmt.Sprintf("challenge-key-%05d", i), CurrentLabel: posts.ContentLabelRumor, ProposedLabel: posts.ContentLabelFact,
+			Status: ChallengeStatusOpen, Stage: ChallengeStageAuthorResponse, CreatedAt: at, UpdatedAt: at}
+	}
+	const n = 6
+	errs := [n]error{}
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { _, errs[i] = repo.CreateChallenge(ctx, make(i)) })
+	}
+	wg.Wait()
+	won := -1
+	for i, err := range errs {
+		switch {
+		case err == nil && won >= 0:
+			t.Fatalf("challenges %d and %d are both open", won, i)
+		case err == nil:
+			won = i
+		}
+	}
+	if won < 0 {
+		t.Fatalf("none was opened: %v", errs)
+	}
+	again := make(won)
+	again.ID = "race-again"
+	got, err := repo.CreateChallenge(ctx, again)
+	if err != nil || got.ID != make(won).ID {
+		t.Fatalf("sent again: %q, %v; want %q back", got.ID, err, make(won).ID)
 	}
 }

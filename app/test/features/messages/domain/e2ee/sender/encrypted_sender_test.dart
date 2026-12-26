@@ -2762,6 +2762,71 @@ void main() {
       );
     });
 
+    for (final (name, error) in [
+      (
+        'rate limit',
+        const RateLimitedException('x', retryAfter: Duration(seconds: 20)),
+      ),
+      (
+        'read-only server',
+        const DegradedModeException('x', retryAfter: Duration(seconds: 20)),
+      ),
+    ]) {
+      test('a control a $name put off goes out later, in its place', () async {
+        await setUpJoined();
+        final original = await sentText('l1', 'first');
+        rig.server.sendScript.add((error: error, stored: false));
+        await rig.sender.enqueue(
+          localId: 'ctl-1',
+          conversationId: _c1,
+          text: '',
+          control: MlsEnvelopeBuilder.edit(
+            targetMessageId: original.messageId,
+            newText: 'second',
+            reportKey: const [],
+          ),
+        );
+        await rig.sender.settled(_c1);
+        expect(await outbox(), hasLength(1));
+
+        rig.clock.advance(const Duration(seconds: 21));
+        await rig.sender.drain(_c1, priority: BudgetPriority.live);
+        expect(await outbox(), isEmpty);
+        expect(
+          textOf(
+            (await rig.device.vault.message(_c1, original.messageId))!.content!,
+          ),
+          'second',
+        );
+      });
+    }
+
+    test('a control past the daily limit is dropped: the messages behind it '
+        'cannot wait for tomorrow', () async {
+      await setUpJoined();
+      final original = await sentText('l1', 'first');
+      rig.server.sendScript.add((
+        error: const RateLimitedException(
+          'x',
+          retryAfter: Duration(hours: 5),
+          limitName: 'messages_control_daily',
+        ),
+        stored: false,
+      ));
+      await rig.sender.enqueue(
+        localId: 'ctl-1',
+        conversationId: _c1,
+        text: '',
+        control: MlsEnvelopeBuilder.edit(
+          targetMessageId: original.messageId,
+          newText: 'second',
+          reportKey: const [],
+        ),
+      );
+      await rig.sender.settled(_c1);
+      expect(await outbox(), isEmpty);
+    });
+
     test('enqueue refuses a payload that is not a control', () async {
       await setUpJoined();
       expect(

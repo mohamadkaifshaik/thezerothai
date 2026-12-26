@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/mls_derivations.dart';
+import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
@@ -99,5 +100,55 @@ void main() {
       ),
     );
     expect(h.rig.server.sends, isEmpty);
+  });
+
+  /// A text written with no connection: a row nothing has encrypted yet.
+  Future<void> writtenOffline(PipelineHarness h, String id) =>
+      h.rig.device.vault.transaction(
+        (tx) => tx.putOutbox(
+          OutboxItem(
+            idempotencyKey: id * 32,
+            localId: 'offline-$id',
+            expectedMessageId: 'd' * 32,
+            conversationId: _c,
+            generation: 0,
+            epoch: 0,
+            ciphertext: Uint8List(0),
+            reportCommitment: Uint8List(0),
+            content: encodeMessageContent(
+              text: 'written offline',
+              reportKey: Uint8List(kReportKeyBytes),
+            ),
+            createdAtMicros: h.rig.clock.now().microsecondsSinceEpoch,
+            stage: OutboxStage.plain,
+          ),
+        ),
+      );
+
+  test('a text written offline goes out at the next start', () async {
+    final again = await PipelineHarness.create();
+    addTearDown(again.dispose);
+    final bob = await RigPeer.create('bob');
+    again.rig.keys.peers['ref-bob'] = [rigKeyDevice(bob.idString, bob.key)];
+    await again.offer(_c, bob);
+    await again.ready();
+    // The group is there; the app is opened again, with nothing on screen.
+    again.pipeline.dispose();
+    await writtenOffline(again, 'e');
+    again.pipeline = again.build();
+    await again.ready();
+    expect(again.rig.server.sends, hasLength(1));
+  });
+
+  test('a connection that came back in the background sends on the return '
+      'to the app', () async {
+    h.pipeline.onAppPaused();
+    await writtenOffline(h, 'f');
+    h.pipeline.onReconnect();
+    await h.settle();
+    expect(h.rig.server.sends, isEmpty);
+    h.pipeline.onAppResumed();
+    await h.settle();
+    expect(h.rig.server.sends, hasLength(1));
   });
 }

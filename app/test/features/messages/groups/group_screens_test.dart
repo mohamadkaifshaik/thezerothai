@@ -213,6 +213,21 @@ void main() {
       expect(cubit.state.hasMore, isFalse);
     });
 
+    test('the archive pages and refreshes the archive only', () async {
+      pb.Group archived(String id) =>
+          aGroup(id: id * 32)..ensureSettings().archived = true;
+      chats
+        ..pageSize = 1
+        ..groups.addAll([archived('a'), aGroup(id: 'b' * 32), archived('c')]);
+      final cubit = GroupListCubit(chats, archivedOnly: true);
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.loadMore();
+      expect(cubit.state.groups.map((g) => g.id), ['a' * 32, 'c' * 32]);
+      await cubit.refresh();
+      expect(cubit.state.groups.map((g) => g.id), ['a' * 32, 'c' * 32]);
+    });
+
     test('a failed load keeps its error', () async {
       chats.failNext = const NetworkException('offline');
       final cubit = GroupListCubit(chats);

@@ -563,6 +563,19 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
       // Never the server's text; the upsell dialog covers buyable Plus.
       : error is SubscriptionRequiredException
       ? kPlusUnavailableArticleMessage
+      : error is ArticleRevisionConflict
+      ? 'This article changed on another device. Look at it again first.'
+      : error is StateConflictException
+      ? switch (error.reason) {
+          'scam_link' =>
+            'This article links to a page flagged as a scam. Remove the link '
+                'to save.',
+          'publication_locked' =>
+            'This article is being published. Try again in a few minutes.',
+          'not_published' =>
+            'This article is not published any more. Save and publish it.',
+          _ => error.message,
+        }
       : error is AppException
       ? error.message
       : 'Could not load or save this article. Please try again.';

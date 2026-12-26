@@ -6,7 +6,9 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../../../core/storage/app_database.dart';
+import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ContentLabel;
 import '../domain/composer_draft.dart';
+import '../domain/content_label.dart';
 import '../domain/reply_audience.dart';
 
 /// What [DraftsRepository.upsert] did.
@@ -429,6 +431,7 @@ class DraftsRepository {
               replyPolicy: Value(draft.replyAudience.name),
               paidPartnership: Value(draft.paidPartnership),
               madeWithAi: Value(draft.madeWithAi),
+              contentLabel: Value(draft.contentLabel.wire.value),
               communityId: Value(draft.communityId),
               createdAt: existing?.createdAt ?? draft.createdAt,
               updatedAt: _now(),
@@ -484,6 +487,10 @@ class DraftsRepository {
       ),
       paidPartnership: row.paidPartnership,
       madeWithAi: row.madeWithAi,
+      contentLabel: PostContentLabel.fromWire(
+        ContentLabel.valueOf(row.contentLabel) ??
+            ContentLabel.CONTENT_LABEL_UNSPECIFIED,
+      ),
       communityId: row.communityId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

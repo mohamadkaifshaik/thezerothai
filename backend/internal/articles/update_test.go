@@ -51,7 +51,7 @@ func TestUpdatePublishedArticle(t *testing.T) {
 	s.editor = ed
 	save(t, s, ctx)
 	// A draft is not updated: it is saved.
-	if _, err := s.UpdateArticle(ctx, update(1, "New")); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := s.UpdateArticle(ctx, update(1, "New")); apierr.ToConnect(err).Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("update of a draft: %v", err)
 	}
 	pub, err := s.PublishArticle(ctx, publication())

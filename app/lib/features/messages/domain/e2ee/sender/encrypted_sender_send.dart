@@ -61,11 +61,12 @@ extension _Send on EncryptedSender {
         run.catchUp = await _crypto.catchUpLocked(id, priority: run.priority);
         return _Next.pull;
       } on AppException catch (e) {
-        if (!_outcomeUnknown(e)) {
+        final later = hints.control ? _controlHold(e) : null;
+        if (!_outcomeUnknown(e) && later == null) {
           return _refused(op, id, key, row.localId, e);
         }
         tries--;
-        final wait = _retryAfterOf(e);
+        final wait = later ?? _retryAfterOf(e);
         if (wait == null) {
           if (tries > 0) continue;
         } else {

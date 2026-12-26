@@ -117,10 +117,10 @@ void main() {
     },
   );
 
-  test('a fresh database is at schema version 18', () async {
+  test('a fresh database is at schema version 19', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 18);
+    expect(db.schemaVersion, 19);
   });
 
   test('clearAll wipes messaging rows but keeps device settings', () async {

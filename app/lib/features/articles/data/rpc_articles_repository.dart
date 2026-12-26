@@ -50,6 +50,31 @@ class RpcArticlesRepository implements ArticlesRepository {
     return value;
   }
 
+  /// [_run] for a call that names the revision it expects. When that check
+  /// failed (ABORTED) the caller must reconcile, not retry: it throws an
+  /// [ArticleRevisionConflict].
+  Future<T> _checked<T>(Future<T> Function() call) async {
+    var conflict = false;
+    try {
+      return await _run(() async {
+        try {
+          return await call();
+        } on connect.ConnectException catch (error) {
+          // Throw a non-Connect sentinel so the gate does not report an
+          // expected conflict as an unexpected API error.
+          if (error.code != connect.Code.aborted) rethrow;
+          conflict = true;
+          throw const ArticleRevisionConflict();
+        }
+      });
+    } catch (_) {
+      // _gate.run (guardApiCall) maps every non-AppException, the sentinel
+      // included, to a NetworkException, so the flag carries the conflict out.
+      if (conflict) throw const ArticleRevisionConflict();
+      rethrow;
+    }
+  }
+
   @override
   Future<ArticleRecord> create() async {
     final uid = _uid();
@@ -134,48 +159,30 @@ class RpcArticlesRepository implements ArticlesRepository {
     ArticleDraft draft, {
     required int expectedRevision,
   }) async {
-    var conflict = false;
-    final pb.SaveArticleResponse response;
-    try {
-      response = await _run(() async {
-        try {
-          return await _api.articles.saveArticle(
-            pb.SaveArticleRequest(
-              // No author_id: the server saves as the caller. A draft's
-              // authorId can be the Firebase uid (create()) or an id of the
-              // other kind across a public_ids flip, and with public_ids on
-              // any value that is not a public id is a VALIDATION error.
-              article: pb.Article(
-                articleId: draft.id,
-                revision: Int64(draft.revision),
-                title: draft.title,
-                bodyJson: draft.bodyJson,
-                coverMediaId: draft.coverMediaId ?? '',
-              ),
-              expectedRevision: Int64(expectedRevision),
-            ),
-          );
-        } on connect.ConnectException catch (error) {
-          // The revision CAS failed: the caller must reconcile, not retry.
-          // Throw a non-Connect sentinel so the gate does not report an
-          // expected conflict as an unexpected API error.
-          if (error.code != connect.Code.aborted) rethrow;
-          conflict = true;
-          throw const ArticleRevisionConflict();
-        }
-      });
-    } catch (_) {
-      // _gate.run (guardApiCall) maps every non-AppException, the sentinel
-      // included, to a NetworkException, so the flag carries the conflict out.
-      if (conflict) throw const ArticleRevisionConflict();
-      rethrow;
-    }
+    final response = await _checked(
+      () => _api.articles.saveArticle(
+        pb.SaveArticleRequest(
+          // No author_id: the server saves as the caller. A draft's
+          // authorId can be the Firebase uid (create()) or an id of the
+          // other kind across a public_ids flip, and with public_ids on
+          // any value that is not a public id is a VALIDATION error.
+          article: pb.Article(
+            articleId: draft.id,
+            revision: Int64(draft.revision),
+            title: draft.title,
+            bodyJson: draft.bodyJson,
+            coverMediaId: draft.coverMediaId ?? '',
+          ),
+          expectedRevision: Int64(expectedRevision),
+        ),
+      ),
+    );
     return _from(response.article);
   }
 
   @override
   Future<void> delete(ArticleRecord article) async {
-    await _run(
+    await _checked(
       () => _api.articles.deleteArticle(
         pb.DeleteArticleRequest(
           articleId: article.draft.id,
@@ -236,30 +243,16 @@ class RpcArticlesRepository implements ArticlesRepository {
     required int expectedRevision,
   }) async {
     final epoch = _store.session;
-    var conflict = false;
-    final pb.UpdateArticleResponse response;
-    try {
-      response = await _run(() async {
-        try {
-          return await _api.articles.updateArticle(
-            pb.UpdateArticleRequest(
-              articleId: draft.id,
-              expectedRevision: Int64(expectedRevision),
-              title: draft.title,
-              bodyJson: draft.bodyJson,
-            ),
-          );
-        } on connect.ConnectException catch (error) {
-          // As in save(): a failed revision check is the caller's to resolve.
-          if (error.code != connect.Code.aborted) rethrow;
-          conflict = true;
-          throw const ArticleRevisionConflict();
-        }
-      });
-    } catch (_) {
-      if (conflict) throw const ArticleRevisionConflict();
-      rethrow;
-    }
+    final response = await _checked(
+      () => _api.articles.updateArticle(
+        pb.UpdateArticleRequest(
+          articleId: draft.id,
+          expectedRevision: Int64(expectedRevision),
+          title: draft.title,
+          bodyJson: draft.bodyJson,
+        ),
+      ),
+    );
     if (response.hasPost() && response.post.post.hasArticle()) {
       await _store.patchArticle(
         postId: response.post.post.postId,

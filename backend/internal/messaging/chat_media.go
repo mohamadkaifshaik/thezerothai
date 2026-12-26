@@ -68,12 +68,13 @@ type ChatMediaStore interface {
 
 var errChatMediaNotConfigured = errors.New("messaging: chat media is not configured")
 
-// chatMediaGuard: "messaging" then "chat_media", per caller, before any read.
-func (s *service) chatMediaGuard(ctx context.Context, uid, kind string) error {
-	if err := s.guard(ctx, uid, perCaller); err != nil {
+// chatMediaGuard: "messaging" then "chat_media", before any read: per caller for an upload, and only not off for everyone
+// for a download, which is a read of what somebody else could send.
+func (s *service) chatMediaGuard(ctx context.Context, uid, kind string, class flagClass) error {
+	if err := s.guard(ctx, uid, class); err != nil {
 		return err
 	}
-	if err := s.guardClassFlag(ctx, uid, perCaller, ChatMediaFlagName); err != nil {
+	if err := s.guardClassFlag(ctx, uid, class, ChatMediaFlagName); err != nil {
 		return err
 	}
 	logger.SetRequestField(ctx, fieldKind, kind)
@@ -86,7 +87,7 @@ func (s *service) chatMediaGuard(ctx context.Context, uid, kind string) error {
 // chatScope checks that exactly one of convID and gid is set and that the caller is in that encrypted chat. It answers
 // the object-id prefix of the chat ("c/<id>/" or "g/<id>/"). One read (a conversation through the 60 s copy, or the
 // group).
-func (s *service) chatScope(ctx context.Context, uid, convID, gid string) (string, error) {
+func (s *service) chatScope(ctx context.Context, uid, convID, gid string, class flagClass) (string, error) {
 	switch {
 	case (convID == "") == (gid == ""):
 		return "", apierr.Validation("conversation_id", "exactly one of conversation_id and group_id is required")
@@ -109,7 +110,7 @@ func (s *service) chatScope(ctx context.Context, uid, convID, gid string) (strin
 		if s.d.Groups == nil {
 			return "", errors.New("messaging: group chats are not configured")
 		}
-		if err := s.groupGuard(ctx, uid, perCaller); err != nil {
+		if err := s.groupGuard(ctx, uid, class); err != nil {
 			return "", err
 		}
 		logger.SetRequestField(ctx, fieldGroupHash, logger.HashConversation(gid))
@@ -126,7 +127,7 @@ func (s *service) chatScope(ctx context.Context, uid, convID, gid string) (strin
 
 // CreateChatMediaUpload implements the RPC.
 func (s *service) CreateChatMediaUpload(ctx context.Context, uid string, req *messagingv1.CreateChatMediaUploadRequest) (*messagingv1.CreateChatMediaUploadResponse, error) {
-	if err := s.chatMediaGuard(ctx, uid, kindChatMediaUpload); err != nil {
+	if err := s.chatMediaGuard(ctx, uid, kindChatMediaUpload, perCaller); err != nil {
 		return nil, err
 	}
 	if err := authn.RequireVerifiedEmail(ctx, s.d.AllowAnonymous, "sending images"); err != nil {
@@ -155,7 +156,7 @@ func (s *service) CreateChatMediaUpload(ctx context.Context, uid string, req *me
 	if err != nil || len(md5) != 16 {
 		return nil, apierr.Validation("content_md5", "content_md5 must be the base64 MD5 of the ciphertext")
 	}
-	prefix, err := s.chatScope(ctx, uid, req.GetConversationId(), req.GetGroupId())
+	prefix, err := s.chatScope(ctx, uid, req.GetConversationId(), req.GetGroupId(), perCaller)
 	if err != nil {
 		return nil, err
 	}
@@ -177,10 +178,10 @@ func (s *service) CreateChatMediaUpload(ctx context.Context, uid string, req *me
 
 // GetChatMediaDownload implements the RPC: the object id must be one of the named chat's.
 func (s *service) GetChatMediaDownload(ctx context.Context, uid string, req *messagingv1.GetChatMediaDownloadRequest) (*messagingv1.GetChatMediaDownloadResponse, error) {
-	if err := s.chatMediaGuard(ctx, uid, kindChatMediaGet); err != nil {
+	if err := s.chatMediaGuard(ctx, uid, kindChatMediaGet, notGloballyOff); err != nil {
 		return nil, err
 	}
-	prefix, err := s.chatScope(ctx, uid, req.GetConversationId(), req.GetGroupId())
+	prefix, err := s.chatScope(ctx, uid, req.GetConversationId(), req.GetGroupId(), notGloballyOff)
 	if err != nil {
 		return nil, err
 	}

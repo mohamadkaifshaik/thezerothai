@@ -358,6 +358,21 @@ void main() {
         expect((sent! as pb.SaveArticleRequest).article.hasAuthorId(), isFalse);
       },
     );
+    test('deleting a changed article is an ArticleRevisionConflict', () async {
+      reply.completeError(
+        connect.ConnectException(connect.Code.aborted, 'changed'),
+      );
+      await expectLater(
+        repo.delete(
+          ArticleRecord(
+            draft: ArticleDraft(id: 'a' * 32, authorId: 'alice', revision: 1),
+            updatedAt: DateTime.now(),
+          ),
+        ),
+        throwsA(isA<ArticleRevisionConflict>()),
+      );
+    });
+
     test('a stale revision (ABORTED) is an ArticleRevisionConflict', () async {
       reply.completeError(
         connect.ConnectException(connect.Code.aborted, 'article changed'),

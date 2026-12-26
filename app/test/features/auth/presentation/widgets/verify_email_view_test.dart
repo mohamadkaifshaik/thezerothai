@@ -66,7 +66,9 @@ void main() {
       await tester.pump();
       expect(
         tester
-            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Resend email'))
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'Resend email'),
+            )
             .onPressed,
         isNull,
       );
@@ -90,7 +92,9 @@ void main() {
       expect(find.textContaining('provider details'), findsNothing);
       expect(
         tester
-            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Resend email'))
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'Resend email'),
+            )
             .onPressed,
         isNotNull,
       );
@@ -161,7 +165,8 @@ void main() {
     await tester.tap(other);
     await tester.pump();
 
-    verify(() => authBloc.add(any(that: isA<AuthSignOutRequested>()))).called(1);
+    verify(() => authBloc.add(any(that: isA<AuthSignOutRequested>())))
+        .called(1);
   });
 
   testWidgets('tapping Resend email dispatches the resend event', (
@@ -198,27 +203,22 @@ void main() {
 
     AppPillButton resendButton(WidgetTester tester, String label) {
       return tester.widget<AppPillButton>(
-        find.ancestor(of: find.text(label), matching: find.byType(AppPillButton)),
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(AppPillButton),
+        ),
       );
     }
 
     testWidgets('a resend that went through is confirmed, then waits 60s', (
       tester,
     ) async {
-      final states = StreamController<AuthState>();
-      addTearDown(states.close);
-      whenListen(authBloc, states.stream, initialState: idle);
-
+      whenListen(authBloc, const Stream<AuthState>.empty(), initialState: idle);
       await tester.pumpWidget(wrap());
-      expect(find.text(kVerificationResentMessage), findsNothing);
-
-      await tester.tap(find.text('Resend email'));
-      states.add(resending);
-      await tester.pump();
-      states.add(idle);
+      await authBloc.verificationDelivery.resend(() async {});
       await tester.pump();
 
-      expect(find.text(kVerificationResentMessage), findsOneWidget);
+      expect(find.textContaining('email requested'), findsOneWidget);
       expect(find.text('Resend email in 60s'), findsOneWidget);
       expect(resendButton(tester, 'Resend email in 60s').onPressed, isNull);
 
@@ -227,48 +227,40 @@ void main() {
 
       await tester.pump(const Duration(seconds: 1));
       expect(resendButton(tester, 'Resend email').onPressed, isNotNull);
-      verify(
-        () => authBloc.add(const AuthEmailVerificationResendRequested()),
-      ).called(1);
     });
 
-    testWidgets('a resend that failed shows the error and does not wait', (
-      tester,
-    ) async {
-      final states = StreamController<AuthState>();
-      addTearDown(states.close);
-      whenListen(authBloc, states.stream, initialState: idle);
-
+    testWidgets('a resend that failed does not wait', (tester) async {
+      whenListen(authBloc, const Stream<AuthState>.empty(), initialState: idle);
       await tester.pumpWidget(wrap());
-      await tester.tap(find.text('Resend email'));
-      states.add(resending);
-      await tester.pump();
-      states.add(idle.copyWith(failure: const AuthFailure.tooManyRequests()));
+      await authBloc.verificationDelivery.resend(
+        () async => throw const AuthFailure.tooManyRequests(),
+      );
       await tester.pump();
 
       expect(
         find.text('Too many attempts. Please wait and try again.'),
         findsOneWidget,
       );
-      expect(find.text(kVerificationResentMessage), findsNothing);
       expect(resendButton(tester, 'Resend email').onPressed, isNotNull);
     });
 
-    testWidgets('finishing an "I\'ve verified" check shows no confirmation', (
-      tester,
-    ) async {
+    testWidgets('an "I\'ve verified" check that finds nothing says so, and '
+        'sends no one to wait', (tester) async {
       final states = StreamController<AuthState>();
       addTearDown(states.close);
       whenListen(authBloc, states.stream, initialState: idle);
 
       await tester.pumpWidget(wrap());
+      // A tap on Resend that the bloc dropped must not count for the check.
+      await tester.tap(find.text('Resend email'));
       await tester.tap(find.text("I've verified"));
       states.add(resending);
       await tester.pump();
       states.add(idle);
+      authBloc.verificationDelivery.notVerified();
       await tester.pump();
 
-      expect(find.text(kVerificationResentMessage), findsNothing);
+      expect(find.textContaining("isn't verified yet"), findsOneWidget);
       expect(find.text('Resend email'), findsOneWidget);
     });
   });
