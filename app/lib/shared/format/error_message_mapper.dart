@@ -45,6 +45,7 @@ String commonActionErrorMessage(
     QuotaExceededException() when quotaNoun != null =>
       "You've reached today's limit for $quotaNoun. It resets tomorrow.",
     DegradedModeException() => degradedMessage,
+    NetworkException(retryAfter: _?) => kServerBusyMessage,
     NetworkException() => networkMessage,
     EmailNotVerifiedException() when emailNotVerifiedMessage != null =>
       emailNotVerifiedMessage,

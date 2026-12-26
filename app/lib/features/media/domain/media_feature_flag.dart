@@ -11,3 +11,7 @@ const kMaxPostImages = 20;
 
 /// Longest alt text the server accepts per image (characters).
 const kMaxAltTextLength = 1000;
+
+/// "Made with AI" on photos and videos (`content_disclosure`). An upload that
+/// says so is refused while it is off.
+const kFeatureContentDisclosure = 'content_disclosure';

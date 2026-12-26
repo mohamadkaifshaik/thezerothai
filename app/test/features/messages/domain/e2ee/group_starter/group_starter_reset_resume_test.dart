@@ -179,10 +179,7 @@ void main() {
       await setUpJoined(spyBudget: true);
       await makeStuck();
       rig.server.commitScript.add((
-        error: const ScreeningUnavailableException(
-          'busy',
-          retryAfter: Duration(hours: 1),
-        ),
+        error: const NetworkException('busy', retryAfter: Duration(hours: 1)),
         stored: false,
       ));
       await reset();

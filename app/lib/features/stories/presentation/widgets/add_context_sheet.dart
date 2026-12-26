@@ -145,7 +145,7 @@ class _AddContextFormState extends State<AddContextForm> {
         }
       });
     } on AppException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = storyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

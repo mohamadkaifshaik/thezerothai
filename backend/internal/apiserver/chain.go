@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"log/slog"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -36,6 +37,7 @@ type chainDeps struct {
 	rateLimit            ratelimit.Config
 	degradedMode         config.DegradedMode
 	media                degraded.ProcedureSet
+	readonlyReads        []string
 	accountStatus        authn.AccountStatusProvider
 	restricted           []string
 	suspended            []string
@@ -58,6 +60,10 @@ func sessionCutEnforced(fl interface{ GloballyOff(name string) bool }) func() bo
 	return func() bool { return !fl.GloballyOff(keys.DeviceSignOutFlag) }
 }
 
+// rpcDeadline bounds every RPC: as long as the longest handler deadline, and inside Cloud Run's 30 s request timeout and
+// the app's own 30 s for reads.
+const rpcDeadline = 25 * time.Second
+
 // chainInterceptors is the Connect interceptor chain in order (outermost first). It is a function of its inputs alone so
 // the chain-order test (chain_test.go) runs exactly what Build wires.
 //
@@ -70,6 +76,7 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 	return []connect.Interceptor{
 		mw.Logging(d.log, d.projectID),
 		mw.Recover(d.log),
+		mw.Deadline(rpcDeadline),
 		// The app version floor's stamp (plan 6 section 3.1): parses x-dz-client into the context for GetMe and the
 		// messaging and keys guards. One header read, no I/O, never refuses; not a security control. A call the floor
 		// refuses (in the handler) has already been charged by the rate limiter, like a flag-off refusal; no idempotency
@@ -88,7 +95,7 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 		// One PII-safe auth_event=session_started line per new sign-in per instance (auth audit P2-5), after every check
 		// that can refuse the session.
 		authn.SessionAuditInterceptor(d.log),
-		degraded.Interceptor(d.degradedMode, d.media),
+		degraded.Interceptor(d.degradedMode, d.media, d.readonlyReads...),
 		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...),
 			authn.AllowSuspended(d.suspended...),
 			authn.RecheckWhenMissing(d.recheckMissing...)),

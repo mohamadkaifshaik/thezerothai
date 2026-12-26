@@ -1,3 +1,4 @@
+import 'package:dzeroth/features/rankings/domain/rankings_feature_flag.dart';
 import 'package:dzeroth/features/beacons/domain/plan_quick_start.dart';
 
 import 'dart:async';
@@ -182,7 +183,7 @@ class PlansTabletRig {
     }
     OnboardingState ready(Set<String> set) => OnboardingState(
       status: OnboardingStatus.ready,
-      enabledFeatures: set,
+      enabledFeatures: {...set, kFeatureRankings},
       profile: profile
           ? viewer ??
                 identity.Profile(

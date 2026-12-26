@@ -13,6 +13,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/httpcors"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
@@ -70,18 +71,23 @@ type routeTable struct {
 	mux             *http.ServeMux
 	connectOpts     []connect.HandlerOption
 	protectInternal func(http.Handler) http.Handler
+	log             *slog.Logger
+	projectID       string
 	records         []routeRecord
 }
 
 // newRouteTable builds the table. interceptors is the one interceptor chain every Connect service gets;
-// protectInternal wraps /internal/* handlers (the OIDC verifier, or the identity function only in ENV=local).
-func newRouteTable(interceptors connect.HandlerOption, protectInternal func(http.Handler) http.Handler) *routeTable {
+// protectInternal wraps /internal/* handlers (the OIDC verifier, or the identity function only in ENV=local). log and
+// projectID are for the panics of the routes outside the chain.
+func newRouteTable(interceptors connect.HandlerOption, protectInternal func(http.Handler) http.Handler, log *slog.Logger, projectID string) *routeTable {
 	return &routeTable{
 		mux: http.NewServeMux(),
 		// connect.WithReadMaxBytes caps the *decompressed* body at the codec layer (a gzip-bomb guard);
 		// http.MaxBytesHandler in build caps the raw bytes before it.
 		connectOpts:     []connect.HandlerOption{interceptors, connect.WithReadMaxBytes(limits.MaxRequestBytes)},
 		protectInternal: protectInternal,
+		log:             log,
+		projectID:       projectID,
 	}
 }
 
@@ -136,7 +142,11 @@ func (t *routeTable) realtimeWS(hub *realtime.Hub, verify realtime.TicketVerifie
 	t.add("/ws/messaging", hub.WSHandler(verify), routeRealtimeWS)
 }
 
+// add mounts h. A Connect service recovers from panics in its interceptor chain; every other route does here.
 func (t *routeTable) add(pattern string, h http.Handler, class routeClass) {
+	if class != routeConnect {
+		h = mw.RecoverHTTP(t.log, t.projectID, "http"+pattern, h)
+	}
 	t.mux.Handle(pattern, h)
 	t.records = append(t.records, routeRecord{pattern: pattern, class: class})
 }

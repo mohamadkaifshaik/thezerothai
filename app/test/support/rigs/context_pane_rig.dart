@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/rankings/domain/rankings_feature_flag.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -166,7 +167,7 @@ class ContextPaneRig {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
-        enabledFeatures: flags,
+        enabledFeatures: {...flags, kFeatureRankings},
         pendingFollowRequestCount: pendingFollowRequests,
         profile: profile
             ? identity.Profile(

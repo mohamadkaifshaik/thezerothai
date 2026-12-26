@@ -134,14 +134,15 @@ func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billi
 		out.PurchasesAvailable = len(s.purchasableTiers) > 0
 		return connect.NewResponse(out), nil
 	}
-	if err != nil || s.reconciler == nil {
+	if err != nil {
 		return connect.NewResponse(out), nil
 	}
 	if s.identities != nil && b.Environment != s.identities.env {
 		return connect.NewResponse(out), nil
 	}
 	snapshot := cached
-	if !Reusable(b, snapshot, s.now()) {
+	// With no reconciler (read-only mode) the last verification answers for as long as it holds (EffectiveTier).
+	if s.reconciler != nil && !Reusable(b, snapshot, s.now()) {
 		ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 		defer cancel()
 		if snapshot, err = s.reconciler.Refresh(ctx, uid); err != nil {

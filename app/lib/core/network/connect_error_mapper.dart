@@ -35,14 +35,17 @@ AppException mapConnectError(Object error) {
             microseconds: detail.retryAfter.nanos ~/ 1000,
           )
         : null;
-    // FinalizeUpload's "image checks are temporarily unavailable":
-    // UNAVAILABLE with no reason but a retry_after. A plain UNAVAILABLE (cold
-    // start, network blip) carries no ErrorDetail and stays a
+    // UNAVAILABLE with no reason but a retry_after: FinalizeUpload's "image
+    // checks are temporarily unavailable" when the metadata says so, else a
+    // write that lost a race in the database, worth sending again. A plain
+    // UNAVAILABLE (cold start, network blip) carries no ErrorDetail and is a
     // NetworkException below.
     if (error.code == connect.Code.unavailable &&
         detail.reason == common.ErrorReason.ERROR_REASON_UNSPECIFIED &&
         retryAfter != null) {
-      return ScreeningUnavailableException(message, retryAfter: retryAfter);
+      return detail.metadata['unavailable'] == 'image_checks'
+          ? ScreeningUnavailableException(message, retryAfter: retryAfter)
+          : NetworkException(kServerBusyMessage, retryAfter: retryAfter);
     }
     switch (detail.reason) {
       case common.ErrorReason.ERROR_REASON_VALIDATION:

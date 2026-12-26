@@ -1,7 +1,8 @@
 part of 'post_card.dart';
 
 /// Full Story on a post card (behind the `full_story` flag): the pill under
-/// the text, "Add Missing Context" in the menu, the scam-link warning and
+/// the text, "Add Missing Context" and, while all of it is still in review,
+/// "Rate Full Story context" in the menu, the scam-link warning and
 /// the nudge before sharing a post whose story is still developing. A REPOST
 /// row shows its original's story (from the embed), read through the
 /// original; it offers no "Add Missing Context" (context goes on the
@@ -131,7 +132,24 @@ extension _PostCardStory on PostCard {
     );
   }
 
-  void _openStory(BuildContext context, st.StorySummary story) {
+  /// The menu's "Rate Full Story context", or null when it is not on offer: a
+  /// story with nothing published has no pill, and its notes are published by
+  /// the people who rate them.
+  VoidCallback? _rateContextAction(BuildContext context) {
+    final story = _rowStory;
+    if (story == null || story.storyId.isEmpty || _visibleStory != null) {
+      return null;
+    }
+    if (!_fullStoryOn(context)) return null;
+    if (_storiesRepository(context) == null) return null;
+    return () => _openStory(context, story, pending: true);
+  }
+
+  void _openStory(
+    BuildContext context,
+    st.StorySummary story, {
+    bool pending = false,
+  }) {
     final repo = _storiesRepository(context);
     if (repo == null) return;
     unawaited(
@@ -140,13 +158,16 @@ extension _PostCardStory on PostCard {
         repository: repo,
         postId: _storyPostId,
         summary: story,
+        pending: pending,
       ),
     );
   }
 
-  /// The menu's "Add Missing Context", or null when it is not on offer.
+  /// The menu's "Add Missing Context", or null when it is not on offer (a
+  /// scam warning takes none).
   VoidCallback? _addContextAction(BuildContext context) {
     if (!_isOwnRow || _post.postId.isEmpty) return null;
+    if (_post.hasStory() && storyIsScam(_post.story)) return null;
     if (!_fullStoryOn(context)) return null;
     if (_storiesRepository(context) == null) return null;
     return () => unawaited(_addContext(context));

@@ -1,11 +1,14 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../domain/media_feature_flag.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
 
@@ -108,12 +111,25 @@ class VideoContentSettings extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _heading('Content flags'),
-      for (final (label, name, icon) in _flags) _row(name, icon, label.bit),
+      for (final (label, name, icon) in _flags)
+        // One that is set can always be taken off.
+        if (label != VideoLabel.ai ||
+            bits & label.bit != 0 ||
+            _disclosureOn(context))
+          _row(name, icon, label.bit),
       const Divider(color: EditorColors.line, height: AppSpacing.xl),
       _heading('Permissions'),
       _row('Allow downloads', DzIcons.download, kAllowVideoDownload),
     ],
   );
+
+  static bool _disclosureOn(BuildContext context) {
+    try {
+      return isFeatureEnabled(context, kFeatureContentDisclosure);
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
 
   Widget _heading(String text) => Semantics(
     header: true,

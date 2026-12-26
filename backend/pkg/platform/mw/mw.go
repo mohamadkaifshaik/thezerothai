@@ -5,7 +5,7 @@
 // unauthenticated Firestore reads; degraded mode moved with it since it is also a free, in-memory check;
 // N5: logging moved outermost, ahead of recover, so a panicking request still gets its one log line):
 //
-//	logging -> recover -> App Check -> ID token -> verified identity -> rate limit -> degraded mode -> account status
+//	logging -> recover -> deadline -> App Check -> ID token -> verified identity -> rate limit -> degraded mode -> account status
 //	  -> errorMapping -> publicIDs -> handler
 //
 // errorMapping is the innermost ERROR layer. publicIDs (pkg/platform/publicid, FEATURE_PUBLIC_IDS) sits inside it as a
@@ -68,6 +68,29 @@ func reportError(ctx context.Context, log *slog.Logger, rpc string, err error) {
 		"rpc", rpc,
 		"stack_trace", string(debug.Stack()),
 	)
+}
+
+// shape is apierr.ToConnect for an error of a call with ctx, and whether the error belongs in Error Reporting. An unknown
+// error of a call whose own context ended is that ending, not a bug: CANCELED when the caller hung up, DEADLINE_EXCEEDED
+// when the call ran out of time (Deadline), which is still ours to look at. A storage timeout inside a call that is alive
+// stays INTERNAL on purpose: the app tries a DEADLINE_EXCEEDED read again, which would multiply the reads of a Firestore
+// that is already slow (messaging's failure).
+func shape(ctx context.Context, err error) (cerr *connect.Error, report bool) {
+	cerr = apierr.ToConnect(err)
+	if cerr.Code() != connect.CodeInternal {
+		return cerr, false
+	}
+	var chosen *connect.Error
+	if errors.As(err, &chosen) {
+		return cerr, true
+	}
+	switch ended := ctx.Err(); {
+	case errors.Is(ended, context.Canceled):
+		return connect.NewError(connect.CodeCanceled, errors.New("the request was canceled")), false
+	case errors.Is(ended, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the request took too long, please try again")), true
+	}
+	return cerr, true
 }
 
 // ReportError is reportError for code that runs outside the Connect chain (the /internal/* job handlers, which
@@ -138,8 +161,8 @@ func Logging(log *slog.Logger, projectID string) connect.UnaryInterceptorFunc {
 				if errors.As(err, &alreadyShaped) {
 					cerr = alreadyShaped
 				} else {
-					cerr = apierr.ToConnect(err)
-					if cerr.Code() == connect.CodeInternal {
+					var report bool
+					if cerr, report = shape(ctx, err); report {
 						reportError(ctx, log, req.Spec().Procedure, err)
 					}
 				}
@@ -211,8 +234,8 @@ func ErrorMapping(log *slog.Logger) connect.UnaryInterceptorFunc {
 			if err == nil {
 				return resp, nil
 			}
-			cerr := apierr.ToConnect(err)
-			if cerr.Code() == connect.CodeInternal {
+			cerr, report := shape(ctx, err)
+			if report {
 				reportError(ctx, log, req.Spec().Procedure, err)
 			}
 			return nil, cerr

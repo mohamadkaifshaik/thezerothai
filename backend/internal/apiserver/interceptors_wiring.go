@@ -103,7 +103,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		signInQuarantineOn:   func(uid string) bool { return featureFlags.Enabled(uid, identity.SignInQuarantineFlag) },
 		signInQuarantineMode: identity.SignInQuarantineMode(cfg.SignInQuarantineMode),
 		rateLimit:            rlCfg,
-		degradedMode:         cfg.Degraded, media: mediaProcedures(),
+		degradedMode:         cfg.Degraded, media: mediaProcedures(), readonlyReads: readonlyReads(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
 		suspended:      SuspendedAllowedProcedures(),
 		recheckMissing: recheckMissingProcedures(),

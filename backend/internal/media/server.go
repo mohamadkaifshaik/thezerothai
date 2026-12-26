@@ -147,9 +147,10 @@ func RefToProto(r Ref) *commonv1.MediaRef {
 	}
 }
 
+// guardContentDisclosure is the FEATURE_CONTENT_DISCLOSURE check on "made with AI", as the field or as a video's label.
 func (s *Server) guardContentDisclosure(ctx context.Context, uid string, items []*mediav1.UploadItem) error {
 	for _, it := range items {
-		if !it.GetIsAiGenerated() {
+		if !it.GetIsAiGenerated() && it.GetVideoLabels()&VideoLabelAIGenerated == 0 {
 			continue
 		}
 		var enabled func(uid, name string) bool

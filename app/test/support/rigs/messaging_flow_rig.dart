@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:dzeroth/features/rankings/domain/rankings_feature_flag.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -421,7 +422,7 @@ class MessagingFlowRig {
   static OnboardingState _readyWith(Set<String> flags) => OnboardingState(
     status: OnboardingStatus.ready,
     profile: identity.Profile(userId: 'uid-1', handle: 'me'),
-    enabledFeatures: flags,
+    enabledFeatures: {...flags, kFeatureRankings},
   );
 
   /// A fresh GetMe answered with [next] as the flag set (a new set instance,

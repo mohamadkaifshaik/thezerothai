@@ -1017,9 +1017,7 @@ class DeviceKeysService {
   });
 
   static bool _unknownOutcome(AppException e) =>
-      e is NetworkException ||
-      e is UnknownApiException ||
-      e is ScreeningUnavailableException;
+      e is NetworkException || e is UnknownApiException;
 
   /// True when [atMicros] is unset (0), in the future (the clock moved
   /// back) or at least [age] before [nowMicros].

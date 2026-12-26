@@ -26,12 +26,13 @@ import 'story_guards.dart';
 /// Opens [postId]'s Full Story: the Timeline (BEFORE / this post / AFTER)
 /// and Pending Review, where people rate new notes, with "+ Add Missing
 /// Context" at the bottom. [summary] is what the feed already knows; the
-/// sheet loads the rest.
+/// sheet loads the rest. [pending] opens it on Pending Review.
 Future<void> showFullStorySheet(
   BuildContext context, {
   required StoriesRepository repository,
   required String postId,
   required pb.StorySummary summary,
+  bool pending = false,
 }) => showAppSheet<void>(
   context: context,
   semanticLabel: 'Full story',
@@ -42,7 +43,11 @@ Future<void> showFullStorySheet(
       storyId: summary.storyId,
       initial: summary,
     )..load(),
-    child: FullStorySheet(repository: repository, postId: postId),
+    child: FullStorySheet(
+      repository: repository,
+      postId: postId,
+      pending: pending,
+    ),
   ),
 );
 
@@ -51,10 +56,14 @@ class FullStorySheet extends StatelessWidget {
     super.key,
     required this.repository,
     required this.postId,
+    this.pending = false,
   });
 
   final StoriesRepository repository;
   final String postId;
+
+  /// Whether Pending Review shows first.
+  final bool pending;
 
   Future<void> _add(BuildContext context) async {
     final cubit = context.read<FullStoryCubit>();
@@ -85,6 +94,7 @@ class FullStorySheet extends StatelessWidget {
         final labels = StoryActLabels.of(summary.storyType);
         return DefaultTabController(
           length: 2,
+          initialIndex: pending ? 1 : 0,
           child: Builder(
             builder: (context) => Column(
               mainAxisSize: MainAxisSize.min,
@@ -124,7 +134,8 @@ class FullStorySheet extends StatelessWidget {
                     },
                   ),
                 ),
-                if (!state.featureOff)
+                // A scam warning takes no context.
+                if (!state.featureOff && !storyIsScam(summary))
                   Material(
                     color: theme.colorScheme.surface,
                     child: SafeArea(

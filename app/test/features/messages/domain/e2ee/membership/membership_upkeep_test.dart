@@ -1407,10 +1407,7 @@ void main() {
         'round P, review test gap 2)', () async {
       final sibling = await lostPhone();
       rig.server.commitScript.add((
-        error: const ScreeningUnavailableException(
-          'busy',
-          retryAfter: Duration(seconds: 5),
-        ),
+        error: const NetworkException('busy', retryAfter: Duration(seconds: 5)),
         stored: false,
       ));
 

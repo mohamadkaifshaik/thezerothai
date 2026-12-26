@@ -16,6 +16,7 @@ import '../../../features/communities/domain/communities_feature_flag.dart';
 import '../../../features/lists/domain/lists_feature_flag.dart';
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../features/posts/domain/posts_feature_flag.dart';
+import '../../../features/rankings/domain/rankings_feature_flag.dart';
 import '../../router/shell_entries.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -93,13 +94,14 @@ class AppDrawer extends StatelessWidget {
           onTap: () =>
               _go(context, () => context.go(AppRouter.profilePath(handle))),
         ),
-      _DrawerRow(
-        key: const ValueKey('drawer-rankings'),
-        icon: DzIcons.trophy,
-        label: 'Rankings',
-        chevron: true,
-        onTap: () => _go(context, () => context.go(AppRouter.rankingsPath)),
-      ),
+      if (isFeatureEnabled(context, kFeatureRankings))
+        _DrawerRow(
+          key: const ValueKey('drawer-rankings'),
+          icon: DzIcons.trophy,
+          label: 'Rankings',
+          chevron: true,
+          onTap: () => _go(context, () => context.go(AppRouter.rankingsPath)),
+        ),
       // A protected account's requests (or any pending count). Needs
       // `graph`; never `private_accounts` for a protected caller (undo rule).
       if (showFollowRequests)

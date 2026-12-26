@@ -2,11 +2,14 @@ package posts
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"cloud.google.com/go/firestore/apiv1/firestorepb"
 	"connectrpc.com/connect"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -45,32 +48,42 @@ func ClampLockdownDuration(durationHours int32) time.Duration {
 }
 
 // SetPostLockdown places or lifts content lockdown on posts/{postID}.
-// When locking, enforces the platform cap of MaxLockedPosts simultaneously locked posts.
+// When locking, enforces the platform cap of MaxLockedPosts simultaneously locked posts; a count that cannot be read
+// refuses. A lockdown that ran out no longer counts, and locking a locked post again only changes it. ErrNotFound when
+// there is no such post.
 func (r *FirestoreRepo) SetPostLockdown(ctx context.Context, postID string, locked bool, reason string, expiresAt time.Time) error {
 	if locked {
-		q := r.client.Collection(postsCollection).Where("lockdown", "==", true)
-		agg, err := q.NewAggregationQuery().WithCount("n").Get(ctx)
-		if err == nil {
-			if v, ok := agg["n"]; ok {
-				if iv, ok := v.(*firestorepb.Value); ok && iv.GetIntegerValue() >= MaxLockedPosts {
-					return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED,
-						"maximum simultaneously locked posts reached").WithMeta("limit", "locked_posts")
-				}
-			}
+		// Every lockdown has an end, and lifting one deletes it, so the end alone says which hold (and needs no
+		// composite index).
+		active, err := r.client.Collection(postsCollection).Where("lockdownExpiresAt", ">", time.Now().UTC()).
+			Select().Limit(MaxLockedPosts + 1).Documents(ctx).GetAll()
+		if err != nil {
+			return fmt.Errorf("posts: count lockdowns: %w", err)
+		}
+		others := slices.DeleteFunc(active, func(d *firestore.DocumentSnapshot) bool { return d.Ref.ID == postID })
+		if len(others) >= MaxLockedPosts {
+			return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED,
+				"maximum simultaneously locked posts reached").WithMeta("limit", "locked_posts")
 		}
 		updates := []firestore.Update{
 			{Path: "lockdown", Value: true},
 			{Path: "lockdownReason", Value: reason},
 			{Path: "lockdownExpiresAt", Value: expiresAt.UTC()},
 		}
-		_, err = r.ref(postID).Update(ctx, updates)
-		return err
+		return r.updateLockdown(ctx, postID, updates)
 	}
 	updates := []firestore.Update{
 		{Path: "lockdown", Value: firestore.Delete},
 		{Path: "lockdownReason", Value: firestore.Delete},
 		{Path: "lockdownExpiresAt", Value: firestore.Delete},
 	}
+	return r.updateLockdown(ctx, postID, updates)
+}
+
+func (r *FirestoreRepo) updateLockdown(ctx context.Context, postID string, updates []firestore.Update) error {
 	_, err := r.ref(postID).Update(ctx, updates)
+	if status.Code(err) == codes.NotFound {
+		return ErrNotFound
+	}
 	return err
 }

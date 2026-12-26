@@ -15,6 +15,7 @@ import (
 	"cloud.google.com/go/firestore"
 
 	mediav1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1/mediav1connect"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/articles"
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -41,12 +42,16 @@ type mediaModule struct {
 	orphans *media.OrphanSweeper
 }
 
-// mediaProcedures is the DEGRADED_MODE=nomedia block list: every procedure that creates or publishes media.
+// mediaProcedures is the DEGRADED_MODE=nomedia block list: every procedure that creates or publishes media, the encrypted
+// files of messages, archives and backups included.
 func mediaProcedures() degraded.ProcedureSet {
 	return degraded.NewProcedureSet(
 		mediav1connect.MediaServiceCreateUploadProcedure,
 		mediav1connect.MediaServiceFinalizeUploadProcedure,
 		mediav1connect.MediaServiceTranscribeVideoAudioProcedure,
+		messagingv1connect.MessagingServiceCreateChatMediaUploadProcedure,
+		messagingv1connect.MessagingServiceCreateArchiveUploadProcedure,
+		messagingv1connect.MessagingServicePutBackupProcedure,
 	)
 }
 
