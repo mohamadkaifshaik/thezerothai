@@ -141,27 +141,27 @@ void main() {
     },
   );
 
-  test(
-    'PendingNotificationAction.fromMap parses mark_read and inline_reply',
-    () {
-      final read = PendingNotificationAction.fromMap({
-        'action': 'mark_read',
-        'conversationId': convId,
-        'atMs': 123,
-      });
-      expect(read?.kind, NotificationActionKind.markRead);
-      expect(read?.conversationId, convId);
+  test('PendingNotificationAction.fromMap parses mark_read', () {
+    final read = PendingNotificationAction.fromMap({
+      'action': 'mark_read',
+      'conversationId': convId,
+      'atMs': 123,
+    });
+    expect(read?.kind, NotificationActionKind.markRead);
+    expect(read?.conversationId, convId);
+  });
 
-      final reply = PendingNotificationAction.fromMap({
+  test('a reply an older build queued is dropped, never sent late', () {
+    expect(
+      PendingNotificationAction.fromMap({
         'action': 'inline_reply',
         'conversationId': convId,
         'text': 'On my way!',
         'atMs': 456,
-      });
-      expect(reply?.kind, NotificationActionKind.inlineReply);
-      expect(reply?.text, 'On my way!');
-    },
-  );
+      }),
+      isNull,
+    );
+  });
 
   test(
     'a badge_sync clears activity notifications and shows nothing',

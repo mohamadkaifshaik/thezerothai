@@ -92,7 +92,6 @@ extension _RootBindings on _AppWidgetState {
     );
     widget.pushCubit.onBadgeSync = widget.unreadBadgeCubit.clear;
     widget.pushCubit.onNotificationActions = notificationActionRunner(
-      encrypted: widget.encryptedMessaging,
       messaging: widget.messagingRepository,
     ).run;
     _listeners.own(() {
