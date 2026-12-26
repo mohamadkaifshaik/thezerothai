@@ -418,7 +418,11 @@ func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Reque
 	if m.GetLocked() {
 		expiresAt = now.Add(posts.ClampLockdownDuration(m.GetDurationHours()))
 	}
-	if err := locker.SetPostLockdown(ctx, m.GetPostId(), m.GetLocked(), m.GetReason(), expiresAt); err != nil {
+	err = locker.SetPostLockdown(ctx, m.GetPostId(), m.GetLocked(), m.GetReason(), expiresAt)
+	if errors.Is(err, posts.ErrNotFound) {
+		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post not found")
+	}
+	if err != nil {
 		return nil, err
 	}
 	if s.d.Audit != nil {
