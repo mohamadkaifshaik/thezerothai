@@ -199,4 +199,32 @@ void main() {
     expect(sent.single[#mediaIds], isEmpty);
     expect(sender.replies.value, isEmpty);
   });
+
+  test('a reply whose photos the server no longer has uploads them again on '
+      'Retry', () async {
+    var gone = true;
+    when(
+      () => posts.createPost(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        text: any(named: 'text'),
+        replyToPostId: any(named: 'replyToPostId'),
+        mediaIds: any(named: 'mediaIds'),
+        mediaAltTexts: any(named: 'mediaAltTexts'),
+      ),
+    ).thenAnswer((invocation) async {
+      sent.add(invocation.namedArguments);
+      if (gone) throw const MediaNotReadyException('expired');
+      return postView(1);
+    });
+    await attach(['a']);
+    cubit.textChanged('late');
+    await cubit.submit();
+    await sender.idle;
+    expect(sender.replies.value.single.status, PendingReplyStatus.failed);
+
+    gone = false;
+    sender.retry(sender.replies.value.single.localId);
+    await sender.idle;
+    expect(sent.map((c) => (c[#mediaIds]! as List).single), ['m1', 'm2']);
+  });
 }
