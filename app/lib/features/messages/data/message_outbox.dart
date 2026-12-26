@@ -282,9 +282,11 @@ class MessageOutbox {
       _changed(scope);
     }
     settled.value = (scope: scope, localId: localId, giveBack: giveBack);
+    settled.value = null;
   }
 
-  /// The last [settle].
+  /// Holds a [settle] while its listeners hear of it, else null: the text is
+  /// not kept here.
   final ValueNotifier<({String scope, String localId, String giveBack})?>
   settled = ValueNotifier(null);
 
