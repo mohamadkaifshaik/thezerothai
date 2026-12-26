@@ -2770,3 +2770,199 @@ variable "media_screen_mode" {
     error_message = "media_screen_mode must be one of: local, remote (backend/pkg/platform/config/modes.go)."
   }
 }
+
+variable "feature_report_integrity" {
+  description = "FEATURE_REPORT_INTEGRITY rollout mode for anti-brigading report integrity (reliability weights, velocity limits, clusters, lockdown): off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_report_integrity)
+    error_message = "feature_report_integrity must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_report_integrity_allowlist" {
+  description = "FEATURE_REPORT_INTEGRITY_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_report_integrity_percent" {
+  description = "FEATURE_REPORT_INTEGRITY_PERCENT: 0-100, only meaningful when feature_report_integrity = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_report_integrity_percent >= 0 && var.feature_report_integrity_percent <= 100 && floor(var.feature_report_integrity_percent) == var.feature_report_integrity_percent
+    error_message = "feature_report_integrity_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_account_risk" {
+  description = "FEATURE_ACCOUNT_RISK rollout mode for verification tiers, risk scoring, cluster rate limiting, and high-risk flagging: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_account_risk)
+    error_message = "feature_account_risk must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_account_risk_allowlist" {
+  description = "FEATURE_ACCOUNT_RISK_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_account_risk_percent" {
+  description = "FEATURE_ACCOUNT_RISK_PERCENT: 0-100, only meaningful when feature_account_risk = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_account_risk_percent >= 0 && var.feature_account_risk_percent <= 100 && floor(var.feature_account_risk_percent) == var.feature_account_risk_percent
+    error_message = "feature_account_risk_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_content_challenges" {
+  description = "FEATURE_CONTENT_CHALLENGES rollout mode for classification challenges and per-post open moderation log: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_content_challenges)
+    error_message = "feature_content_challenges must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_content_challenges_allowlist" {
+  description = "FEATURE_CONTENT_CHALLENGES_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_content_challenges_percent" {
+  description = "FEATURE_CONTENT_CHALLENGES_PERCENT: 0-100, only meaningful when feature_content_challenges = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_content_challenges_percent >= 0 && var.feature_content_challenges_percent <= 100 && floor(var.feature_content_challenges_percent) == var.feature_content_challenges_percent
+    error_message = "feature_content_challenges_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_ethical_engagement" {
+  description = "FEATURE_ETHICAL_ENGAGEMENT rollout mode for opt-in calm digests, useful-action streaks, and recurring community beacons: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_ethical_engagement)
+    error_message = "feature_ethical_engagement must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_ethical_engagement_allowlist" {
+  description = "FEATURE_ETHICAL_ENGAGEMENT_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_ethical_engagement_percent" {
+  description = "FEATURE_ETHICAL_ENGAGEMENT_PERCENT: 0-100, only meaningful when feature_ethical_engagement = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_ethical_engagement_percent >= 0 && var.feature_ethical_engagement_percent <= 100 && floor(var.feature_ethical_engagement_percent) == var.feature_ethical_engagement_percent
+    error_message = "feature_ethical_engagement_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_content_labels" {
+  description = "FEATURE_CONTENT_LABELS rollout mode for setting ContentLabel on CreatePost and SchedulePost: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_content_labels)
+    error_message = "feature_content_labels must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_content_labels_allowlist" {
+  description = "FEATURE_CONTENT_LABELS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_content_labels_percent" {
+  description = "FEATURE_CONTENT_LABELS_PERCENT: 0-100, only meaningful when feature_content_labels = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_content_labels_percent >= 0 && var.feature_content_labels_percent <= 100 && floor(var.feature_content_labels_percent) == var.feature_content_labels_percent
+    error_message = "feature_content_labels_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_feed_explainer" {
+  description = "FEATURE_FEED_EXPLAINER rollout mode for PostView.feed_reason on timeline and explore feeds: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_feed_explainer)
+    error_message = "feature_feed_explainer must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_feed_explainer_allowlist" {
+  description = "FEATURE_FEED_EXPLAINER_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_feed_explainer_percent" {
+  description = "FEATURE_FEED_EXPLAINER_PERCENT: 0-100, only meaningful when feature_feed_explainer = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_feed_explainer_percent >= 0 && var.feature_feed_explainer_percent <= 100 && floor(var.feature_feed_explainer_percent) == var.feature_feed_explainer_percent
+    error_message = "feature_feed_explainer_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_transparent_replies" {
+  description = "FEATURE_TRANSPARENT_REPLIES rollout mode for SetReplyHidden, PostView.hidden_by_author, and Profile.limits_replies / default_reply_policy: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_transparent_replies)
+    error_message = "feature_transparent_replies must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_transparent_replies_allowlist" {
+  description = "FEATURE_TRANSPARENT_REPLIES_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_transparent_replies_percent" {
+  description = "FEATURE_TRANSPARENT_REPLIES_PERCENT: 0-100, only meaningful when feature_transparent_replies = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_transparent_replies_percent >= 0 && var.feature_transparent_replies_percent <= 100 && floor(var.feature_transparent_replies_percent) == var.feature_transparent_replies_percent
+    error_message = "feature_transparent_replies_percent must be an integer 0-100."
+  }
+}
