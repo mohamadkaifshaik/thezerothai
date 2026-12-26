@@ -85,14 +85,16 @@ func OpenVaultWithSecrets(dir string, secrets SecretStore) (*Vault, error) {
 		path:    filepath.Join(dir, "vault.json"),
 		secrets: secrets,
 		data: VaultFile{
-			ActiveEnv:      EnvEmulator,
-			Profiles:       DefaultProfiles(),
-			Accounts:       map[EnvName]map[string]VaultAccount{},
-			Communities:    map[EnvName]map[string]string{},
-			Lists:          map[EnvName]map[string]string{},
-			Posts:          map[EnvName]map[string]string{},
-			ScheduledPosts: map[EnvName]map[string]string{},
-			Articles:       map[EnvName]map[string]string{},
+			ActiveEnv:           EnvEmulator,
+			Profiles:            DefaultProfiles(),
+			Accounts:            map[EnvName]map[string]VaultAccount{},
+			Communities:         map[EnvName]map[string]string{},
+			CommunitySyncHashes: map[EnvName]map[string]string{},
+			Lists:               map[EnvName]map[string]string{},
+			ListSyncHashes:      map[EnvName]map[string]string{},
+			Posts:               map[EnvName]map[string]string{},
+			ScheduledPosts:      map[EnvName]map[string]string{},
+			Articles:            map[EnvName]map[string]string{},
 		},
 	}
 	raw, err := os.ReadFile(v.path)
@@ -196,8 +198,14 @@ func (v *Vault) ensureMapsLocked() {
 	if v.data.Communities == nil {
 		v.data.Communities = map[EnvName]map[string]string{}
 	}
+	if v.data.CommunitySyncHashes == nil {
+		v.data.CommunitySyncHashes = map[EnvName]map[string]string{}
+	}
 	if v.data.Lists == nil {
 		v.data.Lists = map[EnvName]map[string]string{}
+	}
+	if v.data.ListSyncHashes == nil {
+		v.data.ListSyncHashes = map[EnvName]map[string]string{}
 	}
 	if v.data.Posts == nil {
 		v.data.Posts = map[EnvName]map[string]string{}
@@ -425,7 +433,9 @@ func (v *Vault) ResetEnv(env EnvName) error {
 	}
 	delete(v.data.Accounts, env)
 	delete(v.data.Communities, env)
+	delete(v.data.CommunitySyncHashes, env)
 	delete(v.data.Lists, env)
+	delete(v.data.ListSyncHashes, env)
 	delete(v.data.Posts, env)
 	delete(v.data.ScheduledPosts, env)
 	delete(v.data.Articles, env)
@@ -475,6 +485,36 @@ func (v *Vault) GetCommunityID(env EnvName, key string) string {
 	return v.data.Communities[env][key]
 }
 
+func (v *Vault) setSyncHash(target *map[EnvName]map[string]string, env EnvName, key, hash string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if hash == "" {
+		if _, exists := (*target)[env][key]; !exists {
+			return nil
+		}
+		delete((*target)[env], key)
+		return v.saveLocked()
+	}
+	if *target == nil {
+		*target = map[EnvName]map[string]string{}
+	}
+	if (*target)[env] == nil {
+		(*target)[env] = map[string]string{}
+	}
+	(*target)[env][key] = hash
+	return v.saveLocked()
+}
+
+func (v *Vault) SetCommunitySyncHash(env EnvName, key, hash string) error {
+	return v.setSyncHash(&v.data.CommunitySyncHashes, env, key, hash)
+}
+
+func (v *Vault) GetCommunitySyncHash(env EnvName, key string) string {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.data.CommunitySyncHashes[env][key]
+}
+
 func (v *Vault) CommunitiesMap(env EnvName) map[string]string {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -499,6 +539,16 @@ func (v *Vault) GetListID(env EnvName, key string) string {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	return v.data.Lists[env][key]
+}
+
+func (v *Vault) SetListSyncHash(env EnvName, key, hash string) error {
+	return v.setSyncHash(&v.data.ListSyncHashes, env, key, hash)
+}
+
+func (v *Vault) GetListSyncHash(env EnvName, key string) string {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.data.ListSyncHashes[env][key]
 }
 
 func (v *Vault) SetPostID(env EnvName, rowID, postID string) error {
