@@ -419,12 +419,15 @@ class AppRouter {
     RegExp(r'^/articles/[A-Za-z0-9_-]{16,64}(?:/focus)?$'),
     RegExp(r'^/plans/\d{19}$'),
     RegExp(r'^/post/\d{19}$'),
-    RegExp(r'^/post/\d{19}/photo/[1-4]$'),
+    // A post holds up to 20 photos.
+    RegExp(r'^/post/\d{19}/photo/(?:[1-9]|1\d|20)$'),
+    RegExp(r'^/communities/\d{19}$'),
+    RegExp(r'^/lists/\d{19}$'),
     RegExp(r'^/compose/reply/\d{19}$'),
     // `district` is the City tier's old name: links shared before the rename
     // still open.
     RegExp(
-      r'^/rankings/(?:city|district|state|country)/[A-Za-z0-9._-]+/(?:week|month)/(?:all|plans|videos|articles|posts)$',
+      r'^/rankings/(?:city|district|state|country|global)/[A-Za-z0-9._-]+/(?:week|month)/(?:all|plans|videos|articles|posts)$',
     ),
     RegExp(r'^/rankings/creator/[A-Za-z0-9_]{3,15}(?:/(?:week|month))?$'),
     // A uid is Firebase's alphanumeric id. No `%`: `%2F` and `%0D%0A` never
