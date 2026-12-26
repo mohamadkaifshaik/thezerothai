@@ -273,12 +273,19 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
           status: SearchResultsStatus.ready,
           posts: [...state.posts, ...added],
           nextPageToken: nextToken,
-          pagingPaused:
-              nextToken != null && _emptyPages >= maxEmptyPagesInARow,
+          pagingPaused: nextToken != null && _emptyPages >= maxEmptyPagesInARow,
         ),
       );
     } catch (error, stack) {
       if (isClosed || round != _round) return;
+      if (searchErrorToApp(error).refusedPageToken) {
+        _busy = false;
+        emit(
+          state.copyWith(status: SearchResultsStatus.ready, clearNotice: true),
+        );
+        await refresh();
+        return;
+      }
       _failed(error, stack, paging: true);
     } finally {
       if (round == _round) _busy = false;

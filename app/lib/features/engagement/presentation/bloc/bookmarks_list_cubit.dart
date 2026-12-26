@@ -189,6 +189,14 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
         ),
       );
     } on AppException catch (e) {
+      if (e.refusedPageToken && !isClosed && round == _round) {
+        // The token expired (24 h) or is not ours: drop it, start again.
+        emit(
+          state.copyWith(status: BookmarksListStatus.ready, clearNotice: true),
+        );
+        await refresh();
+        return;
+      }
       _pagingFailed(round, e);
     } catch (error, stack) {
       _onUnexpectedError?.call(error, stack);

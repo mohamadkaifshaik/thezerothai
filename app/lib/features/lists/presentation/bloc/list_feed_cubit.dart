@@ -51,7 +51,8 @@ class ListFeedCubit extends Cubit<ListFeedState> {
     final generation = ++_generation;
     emit(
       state.copyWith(
-        status: ListFeedStatus.loading,
+        // A refresh keeps what is shown.
+        status: state.lists.isEmpty ? ListFeedStatus.loading : null,
         clearError: true,
         loadMoreFailed: false,
         loadingMore: false,
@@ -69,6 +70,10 @@ class ListFeedCubit extends Cubit<ListFeedState> {
       );
     } on AppException catch (error) {
       if (isClosed || generation != _generation) return;
+      if (state.lists.isNotEmpty && error is! FeatureDisabledException) {
+        emit(state.copyWith(status: ListFeedStatus.ready));
+        return;
+      }
       emit(ListFeedState(status: ListFeedStatus.error, error: error));
     }
   }
@@ -96,8 +101,9 @@ class ListFeedCubit extends Cubit<ListFeedState> {
           loadingMore: false,
         ),
       );
-    } on AppException {
+    } on AppException catch (error) {
       if (isClosed || generation != _generation) return;
+      if (error.refusedPageToken) return load();
       emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
     }
   }

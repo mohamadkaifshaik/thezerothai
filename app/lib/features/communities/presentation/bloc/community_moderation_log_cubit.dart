@@ -166,8 +166,14 @@ class CommunityModerationLogCubit extends Cubit<ModerationLogState> {
           nextPageToken: page.nextPageToken,
         ),
       );
-    } on AppException {
+    } on AppException catch (error) {
       if (isClosed) return;
+      if (error.refusedPageToken) {
+        emit(state.copyWith(status: ModerationLogStatus.ready));
+        _loading = false;
+        await load();
+        return;
+      }
       emit(
         state.copyWith(status: ModerationLogStatus.ready, loadMoreFailed: true),
       );

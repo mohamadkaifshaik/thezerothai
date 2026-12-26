@@ -55,6 +55,17 @@ void main() {
     for (final v in s.visibleItems) v.post.postId,
   ];
 
+  test('an expired token (VALIDATION page_token) loads page 1 again', () async {
+    server.pages[''] = () => bookmarksPage([3, 2], 'old');
+    await cubit.load();
+    server.pages['old'] = () => throw rejectedToken('page_token');
+    server.pages[''] = () => bookmarksPage([9, 8], 'fresh');
+    await cubit.loadMore();
+    expect(server.listTokens, ['', 'old', '']);
+    expect(ids(cubit.state), [postId(9), postId(8)]);
+    expect(cubit.state.notice, isNull);
+  });
+
   group('load', () {
     test('page 1 replaces the rows, lands in the local set first', () async {
       server.pages[''] = () => bookmarksPage([3, 2, 1], 'p2');

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_filters.dart';
 import 'package:dzeroth/features/search/domain/search_query.dart';
@@ -190,7 +191,10 @@ void main() {
           ..['p1'] = aged([6, 7], token: 'p2');
         final today = filtered(SearchWhen.today);
         await today.load();
-        expect([for (final v in today.state.posts) int.parse(v.post.postId)], [1]);
+        expect(
+          [for (final v in today.state.posts) int.parse(v.post.postId)],
+          [1],
+        );
         // The page ended before today: no later one has a post of today.
         expect(today.state.hasMore, isFalse);
 
@@ -207,5 +211,20 @@ void main() {
         await week.close();
       },
     );
+  });
+
+  test('an expired token starts the results again', () async {
+    pages[null] = page([1], token: 'old');
+    repo.postsHandler = (query, tab, token) => token == 'old'
+        ? throw const ValidationException('expired', field: 'page_token')
+        : pages[token]!;
+    final c = cubit();
+    await c.load();
+    pages[null] = page([2]);
+    await c.loadMore();
+    expect(repo.postsPageTokens, [null, 'old', null]);
+    expect(c.state.notice, isNull);
+    expect(c.state.hasMore, isFalse);
+    await c.close();
   });
 }
