@@ -1,4 +1,6 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/presentation/my_beacons_screen.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -85,5 +87,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Plan 24'), findsOneWidget);
     expect(find.text('Load more'), findsNothing);
+  });
+
+  testWidgets('a refresh that fails says so over the plans it keeps', (
+    tester,
+  ) async {
+    server.mine.add(beaconView(startAt: now.add(const Duration(hours: 1))));
+    await open(tester);
+    expect(find.text('Coffee'), findsOneWidget);
+
+    server.mineRefusals.add(const NetworkException('offline'));
+    await tester.fling(find.text('Coffee'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Coffee'), findsOneWidget);
+    expect(find.byType(AppNoticeBanner), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coffee'), findsOneWidget);
+    expect(find.byType(AppNoticeBanner), findsNothing);
   });
 }

@@ -12,6 +12,7 @@ import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
 import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../features/posts/domain/content_label.dart';
+import '../../primitives/buttons/app_picture_button.dart';
 import '../../primitives/buttons/app_pill_button.dart';
 import '../../primitives/display/app_network_image.dart';
 import '../card/post_content_label_badge.dart';

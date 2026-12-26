@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -5,6 +6,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_seats_
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -233,4 +235,19 @@ void main() {
       expect(seats, findsOneWidget);
     });
   }
+
+  testWidgets('a refresh that fails says so over the requests it keeps', (
+    tester,
+  ) async {
+    seed();
+    await open(tester, 390);
+    rig.server.refusals.addAll([
+      for (var i = 0; i < 3; i++) const NetworkException('offline'),
+    ]);
+    await tester.fling(find.text('Arjun'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Arjun'), findsOneWidget);
+    expect(find.text('Sana'), findsOneWidget);
+    expect(find.byType(AppNoticeBanner), findsOneWidget);
+  });
 }

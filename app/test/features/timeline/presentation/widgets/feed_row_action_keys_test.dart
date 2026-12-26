@@ -113,9 +113,7 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  testWidgets('a key whose button the post lacks does nothing', (
-    tester,
-  ) async {
+  testWidgets('a key whose button the post lacks does nothing', (tester) async {
     await pump(tester, viewports['1440x900']!, bookmarks: false);
     await select(tester, 1);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
@@ -139,4 +137,21 @@ void main() {
     }
     expect(calls, isEmpty);
   });
+
+  for (final key in [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+  ]) {
+    testWidgets('${key.keyLabel} on a button of the row presses the button, '
+        'not the row', (tester) async {
+      await pump(tester, viewports['1440x900']!);
+      for (final pressed in ['reply 0', 'like 0', 'bookmark 0']) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        calls.clear();
+        await tester.sendKeyEvent(key);
+        expect(calls, [pressed]);
+      }
+    });
+  }
 }

@@ -131,6 +131,18 @@ void main() {
     expect(cubit.state.items, hasLength(1));
   });
 
+  test('a refresh that fails keeps the plans, their area and count', () async {
+    server.nearby.addAll([for (var i = 0; i < 3; i++) row(i)]);
+    await cubit.load();
+    final before = cubit.state;
+    server.nearbyRefusals.add(const NetworkException('offline'));
+
+    await cubit.load();
+
+    expect(cubit.state, before.copyWith(error: cubit.state.error));
+    expect(cubit.state.error, isA<NetworkException>());
+  });
+
   test('FEATURE_DISABLED is its own state', () async {
     server.nearbyRefusals.add(
       const FeatureDisabledException('off', feature: 'location'),

@@ -70,7 +70,10 @@ class AiGeneratedBadge extends StatelessWidget {
     final bg = onDarkOverlay
         ? cs.scrim.withValues(alpha: 0.72)
         : cs.surfaceContainerHighest;
-    final fg = onDarkOverlay ? cs.onInverseSurface : cs.onSurfaceVariant;
+    // The patch is dark in both themes, so its ink is light in both.
+    final fg = onDarkOverlay
+        ? AppColors.onPhotoBackground
+        : cs.onSurfaceVariant;
     return Semantics(
       label: 'AI-generated content',
       child: Container(

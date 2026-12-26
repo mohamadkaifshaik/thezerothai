@@ -171,6 +171,8 @@ class _KeyboardFeedRowState extends State<KeyboardFeedRow> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      // Enter on one of the card's own buttons presses that button.
+      if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
       widget.onOpen();
       return KeyEventResult.handled;
     }

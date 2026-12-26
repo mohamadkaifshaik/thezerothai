@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../feedback/app_spinner.dart';
+import 'app_focus_ring.dart';
 
 /// The one icon button: 44 dp with a 22 dp glyph and nothing behind it, inside
 /// a 48 dp tap area. A [tooltip] is required: it is the spoken name and the
@@ -64,24 +65,26 @@ class AppIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final box = Size.square(dimension);
     return AppTapArea(
-      child: IconButton(
-        icon: busy
-            ? const AppSpinner()
-            : DzIcon(icon, size: glyphSize, fill: fill),
-        tooltip: tooltip,
-        onPressed: busy ? null : onPressed,
-        style: IconButton.styleFrom(
-          minimumSize: box,
-          fixedSize: box,
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: const CircleBorder(),
-          side: outlined ? BorderSide(color: _outline(context)) : null,
-          backgroundColor: onCover
-              ? Theme.of(context).colorScheme.surface
-              : null,
-          foregroundColor: color ?? Theme.of(context).colorScheme.onSurface,
-          disabledForegroundColor: context.appColors.disabledPillLabel,
+      child: AppFocusRing(
+        child: IconButton(
+          icon: busy
+              ? const AppSpinner()
+              : DzIcon(icon, size: glyphSize, fill: fill),
+          tooltip: tooltip,
+          onPressed: busy ? null : onPressed,
+          style: IconButton.styleFrom(
+            minimumSize: box,
+            fixedSize: box,
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: const CircleBorder(),
+            side: outlined ? BorderSide(color: _outline(context)) : null,
+            backgroundColor: onCover
+                ? Theme.of(context).colorScheme.surface
+                : null,
+            foregroundColor: color ?? Theme.of(context).colorScheme.onSurface,
+            disabledForegroundColor: context.appColors.disabledPillLabel,
+          ),
         ),
       ),
     );

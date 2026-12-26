@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
@@ -10,6 +9,8 @@ import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.da
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
 import 'package:dzeroth/features/posts/domain/post_text_rules.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_image_viewer.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -163,6 +164,57 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
   }
+
+  testWidgets('Tab reaches a photo and Enter opens it', (tester) async {
+    await tester.runAsync(() => pumpThemed(tester, view(media)));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppImageViewer), findsOneWidget);
+  });
+
+  testWidgets('in a bubble with a menu, Enter on the photo opens the photo '
+      'and Enter on the bubble the menu', (tester) async {
+    var menus = 0;
+    Widget bubble() => scoped(
+      MessageBubble.group(
+        id: 'm1',
+        own: false,
+        text: '',
+        at: null,
+        peerName: 'Sam',
+        now: DateTime.now(),
+        firstOfGroup: true,
+        lastOfGroup: true,
+        onOpenLink: (_) {},
+        onActions: (_) => menus++,
+        attachment: BubbleAttachment(
+          said: 'a photo',
+          framed: true,
+          child: ChatImageView(
+            scope: const ChatScope.conversation('conv1'),
+            media: media,
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => pumpThemed(tester, bubble()));
+    await settle(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect((menus, find.byType(AppImageViewer).evaluate().length), (1, 0));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect((menus, find.byType(AppImageViewer).evaluate().length), (1, 1));
+  });
 
   testWidgets('a photo that failed to load loads on a tap', (tester) async {
     api.failures = 2;

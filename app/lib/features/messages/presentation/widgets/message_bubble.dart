@@ -1466,6 +1466,12 @@ class _ReportIntent extends Intent {
   const _ReportIntent();
 }
 
+/// Enter: the menu while the bubble itself has the focus. On a button inside
+/// it (a photo, a voice message's Play) it is left to that button.
+class _EnterIntent extends Intent {
+  const _EnterIntent();
+}
+
 class _ReplyIntent extends Intent {
   const _ReplyIntent();
 }
@@ -1503,15 +1509,25 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
   static const _shortcuts = <ShortcutActivator, Intent>{
     SingleActivator(LogicalKeyboardKey.f10, shift: true): _ReportIntent(),
     SingleActivator(LogicalKeyboardKey.contextMenu): _ReportIntent(),
-    SingleActivator(LogicalKeyboardKey.enter): _ReportIntent(),
-    SingleActivator(LogicalKeyboardKey.numpadEnter): _ReportIntent(),
+    SingleActivator(LogicalKeyboardKey.enter): _EnterIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): _EnterIntent(),
   };
   static const _withReply = <ShortcutActivator, Intent>{
     ..._shortcuts,
     SingleActivator(LogicalKeyboardKey.keyR): _ReplyIntent(),
   };
 
+  final _node = FocusNode(debugLabel: 'message bubble');
   bool _focused = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _openMenu() =>
+      widget.onReport(MessageMenuAnchor(_globalRect(context), touch: false));
 
   /// Whether the press that is on is a finger's.
   bool _touch = true;
@@ -1522,6 +1538,7 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
     final reply = widget.onReply;
     return BrowserContextMenuGuard(
       child: FocusableActionDetector(
+        focusNode: _node,
         shortcuts: reply == null ? _shortcuts : _withReply,
         actions: {
           _ReplyIntent: CallbackAction<_ReplyIntent>(
@@ -1532,10 +1549,11 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
           ),
           _ReportIntent: CallbackAction<_ReportIntent>(
             onInvoke: (_) {
-              report(MessageMenuAnchor(_globalRect(context), touch: false));
+              _openMenu();
               return null;
             },
           ),
+          _EnterIntent: _EnterAction(_node, _openMenu),
         },
         onShowFocusHighlight: (value) => setState(() => _focused = value),
         child: GestureDetector(
@@ -1563,4 +1581,17 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
       ),
     );
   }
+}
+
+class _EnterAction extends Action<_EnterIntent> {
+  _EnterAction(this.node, this.open);
+
+  final FocusNode node;
+  final VoidCallback open;
+
+  @override
+  bool isEnabled(_EnterIntent intent) => node.hasPrimaryFocus;
+
+  @override
+  void invoke(_EnterIntent intent) => open();
 }

@@ -91,7 +91,7 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
   bool _stale(int generation) => isClosed || generation != _generation;
 
   /// First page of the current scope. Keeps the rows on screen while a
-  /// refresh runs.
+  /// refresh runs, and when it fails ([keepsRows]).
   Future<void> load() async {
     final generation = ++_generation;
     if (state.items.isEmpty || state.load != NearbyLoad.ready) {
@@ -206,6 +206,14 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
         emit(
           state.copyWith(
             load: NearbyLoad.disabled,
+            loadingMore: false,
+            error: error,
+          ),
+        );
+      } else if (state.items.isNotEmpty && keepsRows(error)) {
+        emit(
+          state.copyWith(
+            load: NearbyLoad.ready,
             loadingMore: false,
             error: error,
           ),

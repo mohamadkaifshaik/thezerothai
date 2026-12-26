@@ -730,6 +730,13 @@ class _PeopleList extends StatelessWidget {
       ),
     ],
     PeopleLoad.ready => [
+      if (state.error case final error?)
+        SliverToBoxAdapter(
+          child: AppNoticeBanner(
+            message: beaconsErrorMessage(error),
+            onRetry: noticeCanRetry(error) ? cubit.load : null,
+          ),
+        ),
       if (before case final before?) SliverToBoxAdapter(child: before),
       if (state.rows.isEmpty && !state.hasMore)
         if (empty case final empty?) SliverToBoxAdapter(child: empty),

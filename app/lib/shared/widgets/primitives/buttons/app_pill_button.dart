@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../feedback/app_spinner.dart';
+import 'app_focus_ring.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 
@@ -195,59 +196,70 @@ class AppPillButton extends StatelessWidget {
           minWidth: minWidth,
         ),
         child: wrap(
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: radius,
-            child: Ink(
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                color: enabled ? fill ?? look.fill : disabledFill ?? look.fill,
-                border: look.border == null
-                    ? null
-                    : Border.all(color: look.border!, width: _borderWidth),
-              ),
-              child: InkWell(
-                borderRadius: radius,
-                autofocus: autofocus,
-                onTap: enabled ? onPressed : null,
-                onLongPress: enabled ? onLongPress : null,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    // The Ink pads its child by the border, so a bordered
-                    // pill is as tall as a filled one.
-                    minHeight: size.height - borderInset,
-                    minWidth: minWidth - borderInset,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: bare ? 6 : size.side,
-                      vertical: AppSpacing.xs,
+          child: AppFocusRing(
+            color: theme.colorScheme.primary,
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: radius,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  color: enabled
+                      ? fill ?? look.fill
+                      : disabledFill ?? look.fill,
+                  border: look.border == null
+                      ? null
+                      : Border.all(color: look.border!, width: _borderWidth),
+                ),
+                child: InkWell(
+                  borderRadius: radius,
+                  autofocus: autofocus,
+                  onTap: enabled ? onPressed : null,
+                  onLongPress: enabled ? onLongPress : null,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      // The Ink pads its child by the border, so a bordered
+                      // pill is as tall as a filled one.
+                      minHeight: size.height - borderInset,
+                      minWidth: minWidth - borderInset,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (busy) ...[
-                          AppSpinner(color: labelColor),
-                          const SizedBox(width: AppSpacing.sm),
-                        ] else if (icon case final icon?) ...[
-                          DzIcon(icon, size: size.icon, color: labelColor),
-                          const SizedBox(width: AppSpacing.sm),
-                        ],
-                        Flexible(
-                          child: Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            maxLines: singleLine ? 1 : null,
-                            overflow: singleLine ? TextOverflow.ellipsis : null,
-                            style: textStyle,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: bare ? 6 : size.side,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (busy) ...[
+                            AppSpinner(color: labelColor),
+                            const SizedBox(width: AppSpacing.sm),
+                          ] else if (icon case final icon?) ...[
+                            DzIcon(icon, size: size.icon, color: labelColor),
+                            const SizedBox(width: AppSpacing.sm),
+                          ],
+                          Flexible(
+                            child: Text(
+                              label,
+                              textAlign: TextAlign.center,
+                              maxLines: singleLine ? 1 : null,
+                              overflow: singleLine
+                                  ? TextOverflow.ellipsis
+                                  : null,
+                              style: textStyle,
+                            ),
                           ),
-                        ),
-                        if (trailingIcon case final icon?) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          DzIcon(icon, size: AppIconSize.sm, color: labelColor),
+                          if (trailingIcon case final icon?) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            DzIcon(
+                              icon,
+                              size: AppIconSize.sm,
+                              color: labelColor,
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

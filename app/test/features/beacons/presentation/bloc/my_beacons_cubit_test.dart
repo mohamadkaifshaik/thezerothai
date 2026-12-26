@@ -133,6 +133,49 @@ void main() {
     expect(c.state.error, isA<NetworkException>());
   });
 
+  group('a refresh that fails', () {
+    void fail(AppException error) => when(
+      () => beacons.listMyBeacons(
+        role: any(named: 'role'),
+        window: any(named: 'window'),
+        limit: any(named: 'limit'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenThrow(error);
+
+    test('keeps the plans, the cursor and says why', () async {
+      final c = MyBeaconsCubit(repository: beacons);
+      addTearDown(c.close);
+      await c.load();
+      fail(const NetworkException('offline'));
+      await c.refresh();
+      expect(c.state.status, BeaconsLoad.ready);
+      expect(c.state.views.single.beacon.beaconId, kBeaconIdA);
+      expect(c.state.hasMore, isTrue);
+      expect(c.state.error, isA<NetworkException>());
+    });
+
+    test('drops them when plans are switched off', () async {
+      final c = MyBeaconsCubit(repository: beacons);
+      addTearDown(c.close);
+      await c.load();
+      fail(const FeatureDisabledException('off', feature: 'beacons'));
+      await c.refresh();
+      expect(c.state.status, BeaconsLoad.error);
+      expect(c.state.views, isEmpty);
+    });
+
+    test('of another tab never shows the plans of the last one', () async {
+      final c = MyBeaconsCubit(repository: beacons);
+      addTearDown(c.close);
+      await c.load();
+      fail(const NetworkException('offline'));
+      await c.select(window: pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST);
+      expect(c.state.status, BeaconsLoad.error);
+      expect(c.state.views, isEmpty);
+    });
+  });
+
   // Tablet T5: the "Your plans" section of `/plans` is this cubit with a
   // page of 2 (one extra list call, limit 2).
   group('Your plans (pageSize 2)', () {

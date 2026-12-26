@@ -9,6 +9,7 @@ import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -129,6 +130,13 @@ class ExploreNearbySection extends StatelessWidget {
         SliverToBoxAdapter(
           child: _Header(cubit: cubit, state: state),
         ),
+        if (state.error case final error?)
+          SliverToBoxAdapter(
+            child: AppNoticeBanner(
+              message: beaconsErrorMessage(error),
+              onRetry: noticeCanRetry(error) ? cubit.load : null,
+            ),
+          ),
         if (empty)
           SliverToBoxAdapter(
             child: Padding(
