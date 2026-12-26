@@ -31,7 +31,7 @@ type trendsStep interface {
 // lifecycle backstop handler unchanged through a status-capturing writer, then runs the trends step, then writes the
 // BACKSTOP'S captured status only (204, or 500 so Scheduler retries the backstop). A trends failure, panic or skip is
 // logged and reported to Error Reporting, never turned into a status; a retry after a good run is cheap because the step
-// skips itself as `fresh`. The step gets min(10 s, 28 s - elapsed) and is skipped as `deadline` below 3 s. A non-POST
+// skips itself as `fresh`. The step gets 28 s - elapsed (a stepChain shares it out, 10 s at most each) and is skipped as `deadline` below 3 s. A non-POST
 // request goes to the backstop handler alone (it answers 405) and never starts the step. now is the clock (tests).
 func dailyMaintenanceHandler(backstop http.Handler, step trendsStep, log *slog.Logger, projectID string, now func() time.Time) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +59,7 @@ func runTrendsStep(ctx context.Context, step trendsStep, log *slog.Logger, start
 	}
 	// The step runs under its own deadline; the request
 	// context stays the parent so a client abort still stops it.
-	sctx, cancel := context.WithTimeout(ctx, min(trendsStepMax, left))
+	sctx, cancel := context.WithTimeout(ctx, left)
 	defer cancel()
 	defer func() {
 		if v := recover(); v != nil {

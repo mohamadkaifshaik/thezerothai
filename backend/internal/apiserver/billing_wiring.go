@@ -178,3 +178,12 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 	})
 	return m, nil
 }
+
+// readonlyReads are the billing reads that DEGRADED_MODE=readonly lets through: they are not NO_SIDE_EFFECTS, because a
+// normal status read may store a new verification, but the server wired in that mode never does.
+func readonlyReads() []string {
+	return []string{
+		billingv1connect.BillingServiceGetMySubscriptionProcedure,
+		billingv1connect.BillingServiceGetAvailablePlansProcedure,
+	}
+}

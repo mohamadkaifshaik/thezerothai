@@ -156,3 +156,29 @@ func TestStatusReusesAFreshCommittedSnapshot(t *testing.T) {
 		t.Fatalf("status = %v", m)
 	}
 }
+
+// DEGRADED_MODE=readonly wires no identities and no reconciler: the last verification answers for as long as it holds,
+// and nothing is asked of the provider or written.
+func TestReadOnlyStatusAnswersFromTheStoredVerification(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	for _, tc := range []struct {
+		name  string
+		age   time.Duration
+		state billingv1.VerificationState
+		tier  billingv1.SubscriptionTier
+	}{
+		{"older than a normal read would reuse", FreshFor + time.Minute, billingv1.VerificationState_VERIFICATION_STATE_VERIFIED, billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS},
+		{"no longer holds", MaxVerificationAge, billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE, billingv1.SubscriptionTier_SUBSCRIPTION_TIER_UNSPECIFIED},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stored := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-tc.age), Grants: []Grant{{PlusEntitlement, now.Add(24 * time.Hour)}}}
+			s := NewServer(nil, verificationReaderFunc(func(context.Context, string) (Binding, Snapshot, error) { return b, stored, nil }), nil)
+			s.now = func() time.Time { return now }
+			r, err := s.GetMySubscription(authn.WithClaims(context.Background(), authn.Claims{UID: b.UID}), connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
+			if err != nil || r.Msg.VerificationState != tc.state || r.Msg.Tier != tc.tier || r.Msg.PurchasesAvailable {
+				t.Fatalf("response = %v, err = %v", r, err)
+			}
+		})
+	}
+}

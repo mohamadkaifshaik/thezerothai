@@ -107,3 +107,17 @@ func assertReason(t *testing.T, err error, want commonv1.ErrorReason, wantCode c
 	}
 	t.Fatalf("expected ErrorReason %v in details, got none matching", want)
 }
+
+// A read whose normal answer may write cannot be NO_SIDE_EFFECTS; the composition root names it when read-only mode has
+// a server for it that does not write.
+func TestInterceptor_Readonly_AllowsNamedReads(t *testing.T) {
+	h := connect.NewUnaryHandler(readProcedure, okHandler,
+		connect.WithInterceptors(degraded.Interceptor(config.DegradedReadonly, nil, readProcedure)))
+	mux := http.NewServeMux()
+	mux.Handle(readProcedure, h)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	if err := call(t, srv, readProcedure); err != nil {
+		t.Fatalf("expected the named read to pass in readonly mode: %v", err)
+	}
+}
