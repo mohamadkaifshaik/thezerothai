@@ -1,10 +1,15 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/deferred_fonts.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
+import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/media/domain/video_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_frame.dart';
 import 'package:dzeroth/features/media/presentation/widgets/video_editor.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +17,7 @@ import '../support/fakes/drawn_pictures.dart';
 import '../support/fakes/drawn_video.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
+import '../support/rigs/search_field_rig.dart';
 
 // The video editor and each of its tools.
 
@@ -73,26 +79,37 @@ Future<void> _open(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   late DrawnVideoController player;
+  final onboarding = MockSearchOnboardingBloc();
+  whenListen(
+    onboarding,
+    const Stream<OnboardingState>.empty(),
+    initialState: const OnboardingState(
+      enabledFeatures: {kFeatureContentDisclosure},
+    ),
+  );
   await tester.pumpWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(brightness: look.brightness),
-      home: MediaQuery(
-        data: MediaQueryData(
-          size: look.size,
-          textScaler: TextScaler.linear(look.textScale),
-        ),
-        child: VideoEditorView(
-          path: 'clip.mp4',
-          initial: project,
-          transcribe: (_, _) async => const [],
-          player: (_) => player = DrawnVideoController(
-            Uri.parse('https://example.invalid/clip.mp4'),
-            length: const Duration(seconds: 42),
+    BlocProvider<OnboardingBloc>.value(
+      value: onboarding,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(brightness: look.brightness),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: look.size,
+            textScaler: TextScaler.linear(look.textScale),
           ),
-          filmstrip: (_, _, count) async => List.filled(count, drawnPicture),
-          frameAt: (_, _) async => drawnPicture,
-          editCover: (_, _, _) async => null,
+          child: VideoEditorView(
+            path: 'clip.mp4',
+            initial: project,
+            transcribe: (_, _) async => const [],
+            player: (_) => player = DrawnVideoController(
+              Uri.parse('https://example.invalid/clip.mp4'),
+              length: const Duration(seconds: 42),
+            ),
+            filmstrip: (_, _, count) async => List.filled(count, drawnPicture),
+            frameAt: (_, _) async => drawnPicture,
+            editCover: (_, _, _) async => null,
+          ),
         ),
       ),
     ),
