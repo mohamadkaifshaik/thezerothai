@@ -58,7 +58,8 @@ func conflict() error {
 	return connect.NewError(connect.CodeAborted, errors.New("article changed; reload before saving"))
 }
 func locked() error {
-	return connect.NewError(connect.CodeFailedPrecondition, errors.New("article publication is in progress or complete"))
+	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
+		"article publication is in progress or complete").WithMeta("reason", "publication_locked")
 }
 
 // draftLimit refuses a new draft at maxDraftsPerAuthor: FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] =
