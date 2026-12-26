@@ -216,6 +216,11 @@ locals {
     { name = "FEATURE_EXPLORE_FEED", value = var.feature_explore_feed },
     { name = "FEATURE_EXPLORE_FEED_ALLOWLIST", value = var.feature_explore_feed_allowlist },
     { name = "FEATURE_EXPLORE_FEED_PERCENT", value = tostring(var.feature_explore_feed_percent) },
+    // Hosting rewrites /post, /profile, /communities, /articles, /plans and /rankings links to the API (firebase.json): while
+    // this is off every one of them answers a 404 page instead of the app.
+    { name = "FEATURE_WEB_PREVIEW", value = var.feature_web_preview },
+    { name = "FEATURE_WEB_PREVIEW_ALLOWLIST", value = var.feature_web_preview_allowlist },
+    { name = "FEATURE_WEB_PREVIEW_PERCENT", value = tostring(var.feature_web_preview_percent) },
     { name = "FEATURE_PUBLIC_IDS", value = var.feature_public_ids },
     { name = "FEATURE_PUBLIC_IDS_ALLOWLIST", value = var.feature_public_ids_allowlist },
     { name = "FEATURE_PUBLIC_IDS_PERCENT", value = tostring(var.feature_public_ids_percent) },

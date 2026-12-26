@@ -2736,3 +2736,31 @@ variable "feature_keys_signed_writes_percent" {
     error_message = "feature_keys_signed_writes_percent must be an integer 0-100."
   }
 }
+
+variable "feature_web_preview" {
+  description = "FEATURE_WEB_PREVIEW rollout mode for server-rendered public web previews and Open Graph cards: off | allowlist | percent | on. Default off. The pages are public, so any mode other than off serves them to everyone."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_web_preview)
+    error_message = "feature_web_preview must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_web_preview_allowlist" {
+  description = "FEATURE_WEB_PREVIEW_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_web_preview_percent" {
+  description = "FEATURE_WEB_PREVIEW_PERCENT: 0-100, only meaningful when feature_web_preview = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_web_preview_percent >= 0 && var.feature_web_preview_percent <= 100 && floor(var.feature_web_preview_percent) == var.feature_web_preview_percent
+    error_message = "feature_web_preview_percent must be an integer 0-100."
+  }
+}
