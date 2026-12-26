@@ -87,7 +87,7 @@ body {
 
 .form-row { margin-bottom: 12px; }
 .form-row label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-input[type="text"], input[type="number"], input[type="datetime-local"], select, textarea {
+input[type="text"], input[type="password"], input[type="number"], input[type="datetime-local"], select, textarea {
   width: 100%;
   background: var(--surface-2);
   color: var(--text);
@@ -134,6 +134,7 @@ input[type="text"], input[type="number"], input[type="datetime-local"], select, 
 
 .checkbox-row { display: flex; gap: 16px; flex-wrap: wrap; }
 .checkbox-row label { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.form-row label.inline-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); }
 
 .counts-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; }
 .counts-bar span { background: var(--surface-2); padding: 4px 10px; border-radius: 6px; }

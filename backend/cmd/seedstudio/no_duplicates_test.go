@@ -177,7 +177,7 @@ func newContentTestEnv(t *testing.T) (*Server, *Runner, *Vault, *DripQueue, *fak
 	auth := NewAuthManager(v)
 	runner := NewRunner(v, auth, q)
 	srv := NewServer(v, auth, q, runner)
-	return srv, runner, v, q, api, srv.Handler()
+	return srv, runner, v, q, api, authedHandler{Handler: srv.Handler(), token: srv.SessionToken()}
 }
 
 func TestVaultTracksArticlesAndScheduledPosts(t *testing.T) {

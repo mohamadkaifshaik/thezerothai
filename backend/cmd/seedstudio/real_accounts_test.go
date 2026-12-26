@@ -45,20 +45,21 @@ func TestEnsureFirebaseUserKeepsAnExistingPassword(t *testing.T) {
 	}
 }
 
-// An account the vault holds without a password gets one, pushed to Firebase.
+// An unprovisioned vault entry (no UID yet) without a password gets one generated and creates the Firebase user,
+// whereas an already-provisioned account (non-empty UID) whose password is missing from the OS keychain is refused
+// instead of having its Firebase password silently overwritten.
 func TestEnsureFirebaseUserPushesAMissingPassword(t *testing.T) {
 	f := newFakeFirebase(t)
 	v := newEmulatorVault(t, f)
-	f.addUser("u1", "a@example.com", "unknown")
-	seedVaultAccount(t, v, "u1", "")
+	seedVaultAccount(t, v, "", "")
 
 	if _, err := NewAuthManager(v).EnsureFirebaseUser(context.Background(), v.ActiveProfile(),
 		AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D"}); err != nil {
 		t.Fatal(err)
 	}
 	acc, _ := v.GetAccount(EnvEmulator, "acc01")
-	if acc.Password == "" || len(f.updates) != 1 || f.updates[0]["password"] != acc.Password {
-		t.Fatalf("vault password %q, updates %v: want a new password pushed to Firebase", acc.Password, f.updates)
+	if acc.Password == "" || acc.UID == "" {
+		t.Fatalf("unprovisioned account got uid=%q password=%q, want generated password + UID", acc.UID, acc.Password)
 	}
 }
 
@@ -84,7 +85,7 @@ func newServerWithVault(t *testing.T, v *Vault) (*Server, http.Handler) {
 	}
 	auth := NewAuthManager(v)
 	srv := NewServer(v, auth, q, NewRunner(v, auth, q))
-	return srv, srv.Handler()
+	return srv, authedHandler{Handler: srv.Handler(), token: srv.SessionToken()}
 }
 
 func TestSignInDetailsReturnsTheVaultCredentials(t *testing.T) {

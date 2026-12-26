@@ -1,3 +1,20 @@
+const SESSION_TOKEN_KEY = "seedstudio_session_token";
+const SESSION_TOKEN_HEADER = "X-SeedStudio-Token";
+
+function initSessionToken() {
+  const hash = window.location.hash || "";
+  const m = hash.match(/(?:^#|&)token=([^&]+)/);
+  if (m && m[1]) {
+    const tok = decodeURIComponent(m[1]);
+    sessionStorage.setItem(SESSION_TOKEN_KEY, tok);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    return tok;
+  }
+  return sessionStorage.getItem(SESSION_TOKEN_KEY) || "";
+}
+
+const sessionToken = initSessionToken();
+
 function newClientId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") {
     return window.crypto.randomUUID();
@@ -71,8 +88,16 @@ function showToast(msg, isErr = false) {
   showToast._timer = setTimeout(() => t.classList.add("hidden"), 4500);
 }
 
+function authHeaders(extra = {}) {
+  const h = new Headers(extra);
+  if (sessionToken) {
+    h.set(SESSION_TOKEN_HEADER, sessionToken);
+  }
+  return h;
+}
+
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
+  const res = await fetch(path, { ...opts, headers: authHeaders(opts.headers) });
   const text = await res.text();
   let json = {};
   try { json = JSON.parse(text); } catch { json = { error: text }; }
@@ -84,6 +109,32 @@ async function api(path, opts = {}) {
     throw err;
   }
   return json;
+}
+
+async function downloadFile(path, fallbackFilename) {
+  const res = await fetch(path, { headers: authHeaders() });
+  if (!res.ok) {
+    const text = await res.text();
+    let msg = `HTTP ${res.status}`;
+    try { msg = JSON.parse(text).error || msg; } catch { if (text) msg = text; }
+    throw new Error(msg);
+  }
+  let filename = fallbackFilename;
+  const cd = res.headers.get("Content-Disposition") || "";
+  const m = cd.match(/filename="([^"]+)"/);
+  if (m && m[1]) filename = m[1];
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 // Tabs
@@ -290,13 +341,18 @@ $("btnRefreshAccounts").addEventListener("click", loadAccountsAndAllowlist);
 
 // Environment switching & settings modal
 $("envSelect").addEventListener("change", async () => {
-  await api("/api/env", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ activeEnv: $("envSelect").value }),
-  });
-  await refreshState();
-  showToast("Switched environment to " + $("envSelect").value.toUpperCase());
+  try {
+    await api("/api/env", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activeEnv: $("envSelect").value }),
+    });
+    await refreshState();
+    showToast("Switched environment to " + $("envSelect").value.toUpperCase());
+  } catch (e) {
+    await refreshState();
+    showToast(e.message, true);
+  }
 });
 
 $("btnConfirmProd").addEventListener("click", async () => {
@@ -314,15 +370,28 @@ $("btnConfirmProd").addEventListener("click", async () => {
   }
 });
 
+$("chkClearAppCheckDebug").addEventListener("change", () => {
+  const clearing = $("chkClearAppCheckDebug").checked;
+  $("cfgAppCheckDebug").disabled = clearing;
+  if (clearing) $("cfgAppCheckDebug").value = "";
+});
+
 $("btnEnvSettings").addEventListener("click", () => {
   const env = state.data.activeEnv;
   const p = state.data.profiles[env];
   $("modalEnvName").textContent = env.toUpperCase();
   $("cfgApiUrl").value = p.apiUrl || "";
   $("cfgProjectId").value = p.projectId || "";
-  $("cfgWebApiKey").value = p.webApiKey || "";
+  $("cfgWebApiKey").value = "";
+  $("cfgWebApiKey").placeholder = p.hasWebApiKey ? "Stored (leave blank to keep)" : "AIza...";
   $("cfgAppCheckId").value = p.appCheckAppId || "";
-  $("cfgAppCheckDebug").value = p.appCheckDebugToken || "";
+  $("cfgAppCheckDebug").value = "";
+  $("cfgAppCheckDebug").disabled = false;
+  $("cfgAppCheckDebug").placeholder = p.hasAppCheckDebugToken
+    ? "Stored in OS keychain (leave blank to keep)"
+    : "UUID debug token (stored in OS keychain)";
+  $("chkClearAppCheckDebug").checked = false;
+  $("clearAppCheckRow").classList.toggle("hidden", !p.hasAppCheckDebugToken);
   $("cfgAuthEmu").value = p.authEmulatorUrl || "";
   $("cfgClientHeader").value = p.clientHeader || "web/1";
   $("cfgPaceMs").value = p.paceMillis ?? 300;
@@ -333,6 +402,7 @@ $("btnCloseModal").addEventListener("click", () => $("envModal").classList.add("
 
 $("btnSaveEnvCfg").addEventListener("click", async () => {
   const env = state.data.activeEnv;
+  const clearDebug = $("chkClearAppCheckDebug").checked;
   try {
     await api("/api/env", {
       method: "POST",
@@ -345,16 +415,39 @@ $("btnSaveEnvCfg").addEventListener("click", async () => {
           projectId: $("cfgProjectId").value.trim(),
           webApiKey: $("cfgWebApiKey").value.trim(),
           appCheckAppId: $("cfgAppCheckId").value.trim(),
-          appCheckDebugToken: $("cfgAppCheckDebug").value.trim(),
+          appCheckDebugToken: clearDebug ? "" : $("cfgAppCheckDebug").value.trim(),
+          clearAppCheckDebugToken: clearDebug,
           authEmulatorUrl: $("cfgAuthEmu").value.trim(),
           clientHeader: $("cfgClientHeader").value.trim() || "web/1",
           paceMillis: parseInt($("cfgPaceMs").value, 10) || 200,
         },
       }),
     });
+    $("cfgWebApiKey").value = "";
+    $("cfgAppCheckDebug").value = "";
+    $("cfgAppCheckDebug").disabled = false;
+    $("chkClearAppCheckDebug").checked = false;
     $("envModal").classList.add("hidden");
     await refreshState();
     showToast("Saved settings for " + env.toUpperCase());
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+// Authenticated workbook downloads (template & synced export)
+$("btnDownloadTemplate").addEventListener("click", async () => {
+  try {
+    await downloadFile("/api/template", "dzeroth-seed-template.xlsx");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+$("btnExportExcel").addEventListener("click", async () => {
+  try {
+    const env = state.data?.activeEnv || "seed";
+    await downloadFile("/api/excel/export", `dzeroth-seed-${env}-synced.xlsx`);
   } catch (e) {
     showToast(e.message, true);
   }

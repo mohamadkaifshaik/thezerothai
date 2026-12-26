@@ -30,24 +30,26 @@ const (
 )
 
 // EnvProfile configures how Seed Studio talks to a Dzeroth environment.
+// AppCheckDebugToken is stored strictly in the OS keychain (never serialized to vault.json).
 type EnvProfile struct {
 	Name               EnvName `json:"name"`
 	APIURL             string  `json:"apiUrl"`
 	ProjectID          string  `json:"projectId"`
 	WebAPIKey          string  `json:"webApiKey"`
 	AppCheckAppID      string  `json:"appCheckAppId,omitempty"`
-	AppCheckDebugToken string  `json:"appCheckDebugToken,omitempty"`
+	AppCheckDebugToken string  `json:"-"`
 	AuthEmulatorURL    string  `json:"authEmulatorUrl,omitempty"`
 	ClientHeader       string  `json:"clientHeader"`
 	PaceMillis         int     `json:"paceMillis"`
 }
 
-// VaultAccount holds local-only credentials and runtime state for one managed account.
-// Passwords and tokens are stored strictly in .seedstudio/vault.json (git-ignored), never in Excel.
+// VaultAccount holds local-only metadata and in-memory runtime state for one managed account.
+// Passwords live strictly in the OS keychain (SecretStore) and ID tokens strictly in memory;
+// neither field can be serialized into .seedstudio/vault.json.
 type VaultAccount struct {
 	AccountKey  string `json:"accountKey"`
 	Email       string `json:"email"`
-	Password    string `json:"password"`
+	Password    string `json:"-"`
 	UID         string `json:"uid,omitempty"`
 	PublicID    string `json:"publicId,omitempty"`
 	Handle      string `json:"handle,omitempty"`
@@ -57,9 +59,13 @@ type VaultAccount struct {
 	// ProfilePending: Seed Studio created this account in Firebase and has not yet written its profile from the
 	// sheet. A sync fills the profile of such an account; any other account's profile is the founder's, edited in the
 	// app. Older vaults have no such field: their accounts read as filled.
-	ProfilePending bool      `json:"profilePending,omitempty"`
-	IDToken        string    `json:"idToken,omitempty"`
-	TokenExpiry    time.Time `json:"tokenExpiry,omitempty"`
+	ProfilePending bool `json:"profilePending,omitempty"`
+	// PasswordStored records that this account already has a password stored in the OS keychain (or migrated from
+	// a legacy vault). If the keychain cannot be read or is missing the entry on another machine, sync refuses to
+	// generate and push a replacement password onto the real Firebase account.
+	PasswordStored bool      `json:"passwordStored,omitempty"`
+	IDToken        string    `json:"-"`
+	TokenExpiry    time.Time `json:"-"`
 	LastSyncAt     time.Time `json:"lastSyncAt,omitempty"`
 }
 

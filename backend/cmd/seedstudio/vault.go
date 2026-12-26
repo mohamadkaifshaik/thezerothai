@@ -14,12 +14,25 @@ import (
 	"time"
 )
 
-// Vault manages local-only credentials, environment profiles, and synced ID mappings
-// under .seedstudio/vault.json.
+// Vault manages local-only environment profiles and synced ID mappings under .seedstudio/vault.json,
+// while storing sensitive secrets (account passwords and App Check debug tokens) strictly in SecretStore.
 type Vault struct {
-	mu   sync.RWMutex
-	path string
-	data VaultFile
+	mu      sync.RWMutex
+	path    string
+	secrets SecretStore
+	data    VaultFile
+}
+
+// legacyVaultFile is used ONLY during startup migration to detect plaintext secrets left by older versions
+// of Seed Studio before moving them into the OS keychain and rewriting vault.json without them.
+type legacyVaultFile struct {
+	Profiles map[EnvName]struct {
+		AppCheckDebugToken string `json:"appCheckDebugToken,omitempty"`
+	} `json:"profiles"`
+	Accounts map[EnvName]map[string]struct {
+		Password string `json:"password,omitempty"`
+		IDToken  string `json:"idToken,omitempty"`
+	} `json:"accounts"`
 }
 
 // DefaultProfiles returns sensible starting profiles for emulator, dev, and prod.
@@ -53,13 +66,24 @@ func DefaultProfiles() map[EnvName]EnvProfile {
 	}
 }
 
-// OpenVault loads or initializes .seedstudio/vault.json.
+// OpenVault loads or initializes .seedstudio/vault.json backed by the default SecretStore.
 func OpenVault(dir string) (*Vault, error) {
+	return OpenVaultWithSecrets(dir, newDefaultSecretStore())
+}
+
+// OpenVaultWithSecrets loads or initializes .seedstudio/vault.json using secrets for account passwords
+// and App Check debug tokens. Any legacy plaintext secrets found in vault.json are migrated into secrets
+// first and wiped from vault.json only after every keychain write succeeds.
+func OpenVaultWithSecrets(dir string, secrets SecretStore) (*Vault, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create seedstudio dir: %w", err)
 	}
+	if secrets == nil {
+		secrets = newDefaultSecretStore()
+	}
 	v := &Vault{
-		path: filepath.Join(dir, "vault.json"),
+		path:    filepath.Join(dir, "vault.json"),
+		secrets: secrets,
 		data: VaultFile{
 			ActiveEnv:      EnvEmulator,
 			Profiles:       DefaultProfiles(),
@@ -85,7 +109,72 @@ func OpenVault(dir string) (*Vault, error) {
 		return nil, fmt.Errorf("parse vault: %w", err)
 	}
 	v.ensureMapsLocked()
+	// Any account already provisioned in Firebase (non-empty UID) must never have its password
+	// silently regenerated if its OS keychain entry is missing — even in vaults migrated before
+	// PasswordStored existed.
+	for env, accs := range v.data.Accounts {
+		for key, acc := range accs {
+			if acc.UID != "" && !acc.PasswordStored {
+				acc.PasswordStored = true
+				accs[key] = acc
+			}
+		}
+		v.data.Accounts[env] = accs
+	}
+
+	var legacy legacyVaultFile
+	if err := json.Unmarshal(raw, &legacy); err != nil {
+		return nil, fmt.Errorf("parse legacy vault secrets: %w", err)
+	}
+	if err := v.migrateLegacySecretsLocked(legacy); err != nil {
+		return nil, err
+	}
 	return v, nil
+}
+
+// migrateLegacySecretsLocked moves any plaintext secrets present in an older vault.json into SecretStore,
+// then rewrites vault.json so plaintext is wiped only once every keychain write has succeeded.
+func (v *Vault) migrateLegacySecretsLocked(legacy legacyVaultFile) error {
+	needsRewrite := false
+	for env, p := range legacy.Profiles {
+		tok := strings.TrimSpace(p.AppCheckDebugToken)
+		if tok == "" {
+			continue
+		}
+		if err := v.secrets.Set(keyringService, appCheckTokenKey(env), tok); err != nil {
+			return fmt.Errorf("migrate App Check debug token for %s to keychain: %w", env, err)
+		}
+		if prof, ok := v.data.Profiles[env]; ok {
+			prof.AppCheckDebugToken = tok
+			v.data.Profiles[env] = prof
+		}
+		needsRewrite = true
+	}
+	for env, accs := range legacy.Accounts {
+		for key, a := range accs {
+			if a.IDToken != "" {
+				needsRewrite = true
+			}
+			if a.Password == "" {
+				continue
+			}
+			if err := v.secrets.Set(keyringService, accountPasswordKey(env, key), a.Password); err != nil {
+				return fmt.Errorf("migrate password for %s/%s to keychain: %w", env, key, err)
+			}
+			if cur, ok := v.data.Accounts[env][key]; ok {
+				cur.Password = a.Password
+				cur.PasswordStored = true
+				v.data.Accounts[env][key] = cur
+			}
+			needsRewrite = true
+		}
+	}
+	if needsRewrite {
+		if err := v.saveLocked(); err != nil {
+			return fmt.Errorf("wipe migrated plaintext secrets from vault.json: %w", err)
+		}
+	}
+	return nil
 }
 
 func (v *Vault) ensureMapsLocked() {
@@ -121,6 +210,9 @@ func (v *Vault) ensureMapsLocked() {
 	}
 }
 
+// saveLocked persists non-secret vault metadata to vault.json. Sensitive fields (VaultAccount.Password,
+// VaultAccount.IDToken, VaultAccount.TokenExpiry, EnvProfile.AppCheckDebugToken) carry `json:"-"` tags
+// so saveLocked structurally cannot serialize them to disk.
 func (v *Vault) saveLocked() error {
 	raw, err := json.MarshalIndent(v.data, "", "  ")
 	if err != nil {
@@ -139,10 +231,36 @@ func (v *Vault) ActiveEnv() EnvName {
 	return v.data.ActiveEnv
 }
 
+func (v *Vault) loadAppCheckTokenLocked(env EnvName) string {
+	if tok, err := v.secrets.Get(keyringService, appCheckTokenKey(env)); err == nil {
+		return tok
+	}
+	return ""
+}
+
+func (v *Vault) GetAppCheckDebugToken(env EnvName) (string, error) {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	tok, err := v.secrets.Get(keyringService, appCheckTokenKey(env))
+	if errors.Is(err, ErrSecretNotFound) {
+		return "", nil
+	}
+	return tok, err
+}
+
+func (v *Vault) HasAppCheckDebugToken(env EnvName) bool {
+	tok, err := v.GetAppCheckDebugToken(env)
+	return err == nil && strings.TrimSpace(tok) != ""
+}
+
 func (v *Vault) ActiveProfile() EnvProfile {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
-	return v.data.Profiles[v.data.ActiveEnv]
+	p := v.data.Profiles[v.data.ActiveEnv]
+	if p.AppCheckDebugToken == "" {
+		p.AppCheckDebugToken = v.loadAppCheckTokenLocked(p.Name)
+	}
+	return p
 }
 
 func (v *Vault) Profiles() (EnvName, map[EnvName]EnvProfile, string) {
@@ -150,6 +268,9 @@ func (v *Vault) Profiles() (EnvName, map[EnvName]EnvProfile, string) {
 	defer v.mu.RUnlock()
 	cp := make(map[EnvName]EnvProfile, len(v.data.Profiles))
 	for k, p := range v.data.Profiles {
+		if p.AppCheckDebugToken == "" {
+			p.AppCheckDebugToken = v.loadAppCheckTokenLocked(k)
+		}
 		cp[k] = p
 	}
 	return v.data.ActiveEnv, cp, v.data.MediaRootDir
@@ -168,10 +289,24 @@ func (v *Vault) SetEnv(active EnvName, profile *EnvProfile, mediaRootDir string)
 		if !knownEnv(profile.Name) {
 			return fmt.Errorf("unknown env %q", profile.Name)
 		}
-		if profile.ClientHeader == "" {
-			profile.ClientHeader = "web/1"
+		prev := v.data.Profiles[profile.Name]
+		next := *profile
+		if next.ClientHeader == "" {
+			next.ClientHeader = "web/1"
 		}
-		v.data.Profiles[profile.Name] = *profile
+		// Preserve stored WebAPIKey and keychain AppCheckDebugToken when left blank in Settings.
+		if strings.TrimSpace(next.WebAPIKey) == "" {
+			next.WebAPIKey = prev.WebAPIKey
+		}
+		if tok := strings.TrimSpace(next.AppCheckDebugToken); tok != "" {
+			if err := v.secrets.Set(keyringService, appCheckTokenKey(next.Name), tok); err != nil {
+				return fmt.Errorf("save App Check debug token for %s in keychain: %w", next.Name, err)
+			}
+			next.AppCheckDebugToken = tok
+		} else {
+			next.AppCheckDebugToken = v.loadAppCheckTokenLocked(next.Name)
+		}
+		v.data.Profiles[next.Name] = next
 	}
 	if mediaRootDir != "" {
 		v.data.MediaRootDir = mediaRootDir
@@ -179,13 +314,51 @@ func (v *Vault) SetEnv(active EnvName, profile *EnvProfile, mediaRootDir string)
 	return v.saveLocked()
 }
 
+// ClearAppCheckDebugToken removes the stored App Check debug token for env from the OS keychain and memory.
+func (v *Vault) ClearAppCheckDebugToken(env EnvName) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !knownEnv(env) {
+		return fmt.Errorf("unknown env %q", env)
+	}
+	if err := v.secrets.Delete(keyringService, appCheckTokenKey(env)); err != nil && !errors.Is(err, ErrSecretNotFound) {
+		return fmt.Errorf("delete App Check debug token for %s from keychain: %w", env, err)
+	}
+	if p, ok := v.data.Profiles[env]; ok {
+		p.AppCheckDebugToken = ""
+		v.data.Profiles[env] = p
+	}
+	return v.saveLocked()
+}
+
 // knownEnv reports one of the three environments Seed Studio knows (emulator, dev, prod).
 func knownEnv(e EnvName) bool { return e == EnvEmulator || e == EnvDev || e == EnvProd }
 
-func (v *Vault) GetAccount(env EnvName, key string) (VaultAccount, bool) {
+// GetAccountWithSecret loads account metadata plus its password from the OS keychain, returning any
+// backend keychain error instead of silently returning an empty password.
+func (v *Vault) GetAccountWithSecret(env EnvName, key string) (VaultAccount, bool, error) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	acc, ok := v.data.Accounts[env][key]
+	if !ok {
+		return VaultAccount{}, false, nil
+	}
+	if acc.Password == "" {
+		pw, err := v.secrets.Get(keyringService, accountPasswordKey(env, key))
+		switch {
+		case err == nil:
+			acc.Password = pw
+		case errors.Is(err, ErrSecretNotFound):
+			// No keychain entry; caller checks acc.PasswordStored to distinguish a brand-new account from a missing secret.
+		default:
+			return acc, true, fmt.Errorf("read password for %s/%s from OS keychain: %w", env, key, err)
+		}
+	}
+	return acc, true, nil
+}
+
+func (v *Vault) GetAccount(env EnvName, key string) (VaultAccount, bool) {
+	acc, ok, _ := v.GetAccountWithSecret(env, key)
 	return acc, ok
 }
 
@@ -195,7 +368,7 @@ func (v *Vault) ListAccounts(env EnvName) []VaultAccount {
 	m := v.data.Accounts[env]
 	out := make([]VaultAccount, 0, len(m))
 	for _, a := range m {
-		// Never leak passwords or tokens in list responses; callers needing them use GetAccount.
+		// Never leak passwords or tokens in list responses; callers needing them use GetAccountWithSecret.
 		a.Password = ""
 		a.IDToken = ""
 		out = append(out, a)
@@ -207,6 +380,22 @@ func (v *Vault) ListAccounts(env EnvName) []VaultAccount {
 func (v *Vault) UpsertAccount(env EnvName, acc VaultAccount) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if existing, ok := v.data.Accounts[env][acc.AccountKey]; ok && (existing.PasswordStored || existing.UID != "") {
+		acc.PasswordStored = true
+	}
+	if acc.UID != "" {
+		acc.PasswordStored = true
+	}
+	if acc.Password != "" {
+		if err := v.secrets.Set(keyringService, accountPasswordKey(env, acc.AccountKey), acc.Password); err != nil {
+			return fmt.Errorf("save password for %s/%s in keychain: %w", env, acc.AccountKey, err)
+		}
+		acc.PasswordStored = true
+	} else if !acc.PasswordStored {
+		if err := v.secrets.Delete(keyringService, accountPasswordKey(env, acc.AccountKey)); err != nil && !errors.Is(err, ErrSecretNotFound) {
+			return fmt.Errorf("delete password for %s/%s from keychain: %w", env, acc.AccountKey, err)
+		}
+	}
 	if v.data.Accounts[env] == nil {
 		v.data.Accounts[env] = map[string]VaultAccount{}
 	}
@@ -214,18 +403,26 @@ func (v *Vault) UpsertAccount(env EnvName, acc VaultAccount) error {
 	return v.saveLocked()
 }
 
-// RemoveAccount drops one account from the environment's vault.
+// RemoveAccount drops one account from the environment's vault and removes its password from the keychain.
 func (v *Vault) RemoveAccount(env EnvName, key string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if err := v.secrets.Delete(keyringService, accountPasswordKey(env, key)); err != nil && !errors.Is(err, ErrSecretNotFound) {
+		return fmt.Errorf("delete password for %s/%s from keychain: %w", env, key, err)
+	}
 	delete(v.data.Accounts[env], key)
 	return v.saveLocked()
 }
 
-// ResetEnv forgets everything the vault recorded for one environment.
+// ResetEnv forgets everything the vault recorded for one environment and removes its account passwords from the keychain.
 func (v *Vault) ResetEnv(env EnvName) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	for key := range v.data.Accounts[env] {
+		if err := v.secrets.Delete(keyringService, accountPasswordKey(env, key)); err != nil && !errors.Is(err, ErrSecretNotFound) {
+			return fmt.Errorf("delete password for %s/%s from keychain: %w", env, key, err)
+		}
+	}
 	delete(v.data.Accounts, env)
 	delete(v.data.Communities, env)
 	delete(v.data.Lists, env)
