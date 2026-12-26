@@ -41,11 +41,17 @@ import 'bloc/sign_in_methods_cubit.dart';
 import 'settings_up.dart';
 import 'widgets/confirm_its_you.dart';
 import 'widgets/new_password_dialog.dart';
+import 'widgets/signed_out_all_dialog.dart';
 
 /// Title of Settings > Sign-in methods.
 const kSignInMethodsTitle = 'Sign-in methods';
 
 /// Confirmation copy for removing a sign-in method (pre-removal design §3(c), §8).
+/// The removal ended this device's sign-in too.
+const kSignInMethodRemovedThisDeviceToo =
+    'Sign-in method removed. This device was signed out too. Sign in again to '
+    'keep going.';
+
 const kSignInMethodRemoveMessage =
     'Removing a sign-in method signs you out everywhere else. '
     "You'll need to sign in again on your other devices.";
@@ -164,9 +170,16 @@ mixin _SignInMethodsActions on StatelessWidget {
       SignInMethodActionOutcome.unconfirmedSession =>
         SignInMethodUnconfirmedException.userMessage,
       SignInMethodActionOutcome.failed =>
-        result.error?.message.isNotEmpty == true
-            ? result.error!.message
-            : "Couldn't update your sign-in methods. Please try again.",
+        switch (result.error) {
+              StateConflictException(reason: 'current_method') =>
+                "You can't remove the method you signed in with here.",
+              StateConflictException(reason: 'only_method') =>
+                "You can't remove your only sign-in method.",
+              _ => null,
+            } ??
+            (result.error?.message.isNotEmpty == true
+                ? result.error!.message
+                : "Couldn't update your sign-in methods. Please try again."),
       SignInMethodActionOutcome.cancelled ||
       SignInMethodActionOutcome.notAttempted => '',
     };
@@ -255,6 +268,8 @@ class _SignInMethodsBody extends StatelessWidget with _SignInMethodsActions {
     identity.SignInMethod method,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthRepository>();
+    final uid = auth.currentUser?.uid;
     final label = signInProviderLabel(method.providerId);
     final ok = await showAppAlertConfirm(
       context,
@@ -273,6 +288,25 @@ class _SignInMethodsBody extends StatelessWidget with _SignInMethodsActions {
         body: 'Sign in again to remove this sign-in method.',
       ),
     );
+    // Firebase ends every sign-in of the account at once, usually this one
+    // too: said now, not when its token runs out within the hour.
+    if (result.otherSessionsEnded && uid != null) {
+      final probed = await auth.checkOwnRemoval(uid);
+      if (probed != SignInProbe.alive) {
+        if (context.mounted && auth.currentUser?.uid == uid) {
+          await showSignedOutAllDialog(
+            context,
+            auth,
+            uid: uid,
+            probed: probed,
+            body: kSignInMethodRemovedThisDeviceToo,
+          );
+        } else {
+          auth.reportRemovalSignedOutAll(uid, probed: probed);
+        }
+        return;
+      }
+    }
     if (!messenger.mounted) return;
     _showResult(
       messenger,

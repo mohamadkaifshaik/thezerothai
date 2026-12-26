@@ -22,7 +22,6 @@ import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_status_card.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
@@ -44,6 +43,7 @@ import 'widgets/confirm_its_you.dart';
 import 'widgets/own_device_row.dart';
 import 'widgets/parked_removals_banner.dart';
 import 'widgets/post_removal_sign_in_methods_sheet.dart';
+import 'widgets/signed_out_all_dialog.dart';
 
 /// Settings > Encrypted messages (`/settings/encryption`): where it stands, the person's devices with Remove and
 /// the removal progress (R4, R17, K5), what helps when this one is lost, then About and Reset.
@@ -440,18 +440,13 @@ class _DevicesView extends StatelessWidget {
           context.mounted &&
           auth.currentUser?.uid == uid) {
         messenger.hideCurrentSnackBar();
-        // Fix round 1, m2 / round 2, F4: reported once, when the dialog
-        // closes OR when its content leaves the tree without closing (a
-        // navigator disposed under it never completes its future).
-        var reported = false;
-        void report() {
-          if (reported) return;
-          reported = true;
-          auth.reportRemovalSignedOutAll(uid, probed: probed);
-        }
-
-        await _showSignedOutAll(context, onGone: report);
-        report();
+        await showSignedOutAllDialog(
+          context,
+          auth,
+          uid: uid,
+          probed: probed,
+          body: kDeviceRemovedThisDeviceToo,
+        );
         return;
       }
       // No dialog: the screen is gone or the session already ended (the
@@ -480,33 +475,6 @@ class _DevicesView extends StatelessWidget {
       await showPostRemovalSignInMethodsSheet(context);
     }
   }
-
-  /// The removed result when this sign-in ended too: one action, not
-  /// dismissible by the barrier or Escape; resolves when it closes. [onGone]
-  /// runs when its content leaves the tree, also when the navigator is
-  /// disposed under it (its future then never completes).
-  Future<void> _showSignedOutAll(
-    BuildContext context, {
-    required VoidCallback onGone,
-  }) => showAppDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    maxWidth: AppSize.alertDialogMax,
-    builder: (dialogContext) => _OnGone(
-      onGone: onGone,
-      child: AppDialog(
-        title: kDeviceRemovedSignInAgainTitle,
-        body: const Text(kDeviceRemovedThisDeviceToo),
-        actions: [
-          AppPillButton(
-            label: kDeviceRemovedSignInAgainAction,
-            autofocus: true,
-            onPressed: () => Navigator.of(dialogContext).pop(),
-          ),
-        ],
-      ),
-    ),
-  );
 
   /// The banner's "Confirm it's you": the removals REAUTH_REQUIRED parked are
   /// sent only after a fresh re-sign-in (review gate G2: the cubit runs
@@ -890,30 +858,4 @@ class _IfLostState extends State<_IfLost> {
       ],
     );
   }
-}
-
-/// Runs [onGone] when it leaves the tree (fix round 1, m2). Fix round 2, F4:
-/// a pageless route removed with its page is normally completed, so the
-/// dialog's future resolves; only a navigator that is disposed under it
-/// leaves that future incomplete, and this covers that case. A rebuild (a
-/// resize, a rotation) keeps the same state, so it never runs then.
-class _OnGone extends StatefulWidget {
-  const _OnGone({required this.onGone, required this.child});
-
-  final VoidCallback onGone;
-  final Widget child;
-
-  @override
-  State<_OnGone> createState() => _OnGoneState();
-}
-
-class _OnGoneState extends State<_OnGone> {
-  @override
-  void dispose() {
-    widget.onGone();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

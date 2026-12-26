@@ -4,6 +4,7 @@ import 'package:dzeroth/core/feature_flags/sign_in_methods_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/account/data/account_repository.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -49,6 +50,7 @@ void main() {
   late _MockAuthRepository authRepo;
   late _MockAccountRepository accounts;
   late _MockOnboardingBloc onboardingBloc;
+  AppException? refusal;
 
   setUpAll(() {
     registerFallbackValue(
@@ -61,6 +63,15 @@ void main() {
     authRepo = _MockAuthRepository();
     accounts = _MockAccountRepository();
     onboardingBloc = _MockOnboardingBloc();
+    refusal = null;
+    when(() => authRepo.currentUser).thenReturn(
+      const AppUser(
+        uid: 'uid-1',
+        email: 'owner@example.com',
+        emailVerified: true,
+        isPasswordProvider: true,
+      ),
+    );
     when(accounts.listSessions).thenAnswer((_) async => const []);
     when(() => onboardingBloc.add(any())).thenReturn(null);
     when(() => authRepo.reauthUsesPassword).thenReturn(false);
@@ -261,69 +272,107 @@ void main() {
     },
   );
 
-  testWidgets(
-    'removing a non-current method shows sign-out-everywhere-else copy and '
-    'updates the list',
-    (tester) async {
-      final initial = [
-        _method(
-          providerId: 'password',
-          email: 'owner@example.com',
-          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
-          current: true,
-          methodRef: 'password',
-        ),
-        _method(
-          providerId: 'apple.com',
-          email: 'thief@privaterelay.appleid.com',
-          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
-          current: false,
-          methodRef: 'apple.com:deadbeef12345678',
-        ),
-      ];
+  /// Removes Apple from an account that signed in here with a password; the
+  /// server ended every other session.
+  Future<void> removeApple(WidgetTester tester) async {
+    final initial = [
+      _method(
+        providerId: 'password',
+        email: 'owner@example.com',
+        state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+        current: true,
+        methodRef: 'password',
+      ),
+      _method(
+        providerId: 'apple.com',
+        email: 'thief@privaterelay.appleid.com',
+        state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+        current: false,
+        methodRef: 'apple.com:deadbeef12345678',
+      ),
+    ];
 
-      when(() => identityRepo.listSignInMethods())
-          .thenAnswer((_) async => initial);
-      when(
-        () => identityRepo.removeSignInMethod(
-          idempotencyKey: any(named: 'idempotencyKey'),
-          methodRef: 'apple.com:deadbeef12345678',
-        ),
-      ).thenAnswer(
-        (_) async => identity.RemoveSignInMethodResponse(
-          methods: [initial[0]],
-          otherSessionsEnded: true,
-        ),
+    when(() => identityRepo.listSignInMethods())
+        .thenAnswer((_) async => initial);
+    when(
+      () => identityRepo.removeSignInMethod(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        methodRef: 'apple.com:deadbeef12345678',
+      ),
+    ).thenAnswer((_) async {
+      if (refusal case final error?) throw error;
+      return identity.RemoveSignInMethodResponse(
+        methods: [initial[0]],
+        otherSessionsEnded: true,
       );
+    });
 
-      await pumpScreen(tester);
+    await pumpScreen(tester);
 
-      await tester.tap(find.byTooltip('Apple options'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Apple options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Remove Apple?'), findsOneWidget);
-      expect(find.text(kSignInMethodRemoveMessage), findsOneWidget);
+    expect(find.text('Remove Apple?'), findsOneWidget);
+    expect(find.text(kSignInMethodRemoveMessage), findsOneWidget);
 
-      // Confirm removal in alert dialog.
-      final dialogRemove = find.descendant(
-        of: find.byType(Dialog),
-        matching: find.text('Remove'),
-      );
-      await tester.tap(dialogRemove);
-      await tester.pumpAndSettle();
+    // Confirm removal in alert dialog.
+    final dialogRemove = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.text('Remove'),
+    );
+    await tester.tap(dialogRemove);
+    await tester.pumpAndSettle();
+  }
 
-      expect(find.text('Apple'), findsNothing);
-      expect(find.text('thief@privaterelay.appleid.com'), findsNothing);
-      expect(
-        find.text(
-          'Sign-in method removed. Your other devices were signed out.',
-        ),
-        findsOneWidget,
-      );
-    },
-  );
+  testWidgets('a removal that leaves this device signed in says the others '
+      'were signed out', (tester) async {
+    when(() => authRepo.checkOwnRemoval('uid-1'))
+        .thenAnswer((_) async => SignInProbe.alive);
+    await removeApple(tester);
+
+    expect(find.text('Apple'), findsNothing);
+    expect(find.text('thief@privaterelay.appleid.com'), findsNothing);
+    expect(
+      find.text('Sign-in method removed. Your other devices were signed out.'),
+      findsOneWidget,
+    );
+    verifyNever(
+      () => authRepo.reportRemovalSignedOutAll(
+        any(),
+        probed: any(named: 'probed'),
+      ),
+    );
+  });
+
+  testWidgets('a removal that ended this sign-in too says so, then signs out '
+      'once', (tester) async {
+    when(() => authRepo.checkOwnRemoval('uid-1'))
+        .thenAnswer((_) async => SignInProbe.dead);
+    await removeApple(tester);
+
+    expect(find.text('All your devices were signed out'), findsOneWidget);
+    expect(
+      find.textContaining('This device was signed out too'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sign in again'));
+    await tester.pumpAndSettle();
+    verify(
+      () =>
+          authRepo.reportRemovalSignedOutAll('uid-1', probed: SignInProbe.dead),
+    ).called(1);
+  });
+
+  testWidgets('a removal the server refuses says why', (tester) async {
+    refusal = const StateConflictException('current_method');
+    await removeApple(tester);
+    expect(
+      find.text("You can't remove the method you signed in with here."),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'change password asks for the current password, then the new one twice',

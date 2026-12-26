@@ -801,6 +801,27 @@ func TestRemoveSignInMethod_PreChecksBeforeAuthAndRedactsErrors(t *testing.T) {
 	})
 }
 
+// Without metadata "reason" the app reads FAILED_PRECONDITION as "create your profile first".
+func TestRemoveSignInMethod_RefusalNamesItsReason(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	const uid = "uid-refusal-1"
+	srv, _, repo, _, _, _ := newSignInMethodsTestHarness(t, true, now)
+	repo.profiles[uid] = Profile{UserID: uid, Status: AccountStatusActive, AuthBaselineEnc: encodeAuthBaseline(&AuthBaseline{
+		Subjects: map[string][]string{authn.SignInProviderGoogle: {sha256Hex("g-sub-1")}}, V: AuthBaselineVersionV2,
+	})}
+	ctx := authn.WithClaims(context.Background(), authn.Claims{
+		UID: uid, SignInProvider: authn.SignInProviderGoogle,
+		Identities: map[string][]string{authn.SignInProviderGoogle: {"g-sub-1"}}, AuthTime: now.Add(-time.Minute),
+	})
+	_, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+		IdempotencyKey: "remove-refusal-000001", MethodRef: MethodRef(authn.SignInProviderGoogle, "g-sub-1"),
+	}))
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodeFailedPrecondition || ae.Metadata["reason"] != "current_method" {
+		t.Fatalf("err = %+v, want FAILED_PRECONDITION reason=current_method", err)
+	}
+}
+
 func TestConfirmSignInMethods_BoundsMethodRefs(t *testing.T) {
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	srv, _, _, auth, _, _ := newSignInMethodsTestHarness(t, true, now)

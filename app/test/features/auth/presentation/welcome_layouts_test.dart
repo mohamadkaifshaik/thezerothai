@@ -398,7 +398,8 @@ void main() {
       signedOutAfterOwnRemoval: true,
     );
     const copy =
-        'You removed a device, so every device was signed out. Sign in again.';
+        'You removed a device or a sign-in method, so every device was signed '
+        'out. Sign in again.';
     const removedCopy =
         'You were signed out because a device was removed from your '
         'account. Sign in again to continue.';
