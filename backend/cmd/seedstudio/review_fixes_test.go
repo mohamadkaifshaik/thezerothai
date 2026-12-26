@@ -11,6 +11,11 @@ import (
 	"time"
 )
 
+type authedHandler struct {
+	http.Handler
+	token string
+}
+
 func newTestServer(t *testing.T) (*Server, *Vault, *DripQueue, http.Handler) {
 	t.Helper()
 	dir := t.TempDir()
@@ -24,7 +29,7 @@ func newTestServer(t *testing.T) (*Server, *Vault, *DripQueue, http.Handler) {
 	}
 	auth := NewAuthManager(v)
 	srv := NewServer(v, auth, q, NewRunner(v, auth, q))
-	return srv, v, q, srv.Handler()
+	return srv, v, q, authedHandler{Handler: srv.Handler(), token: srv.SessionToken()}
 }
 
 func postJSON(t *testing.T, h http.Handler, path, body string) *httptest.ResponseRecorder {
@@ -33,6 +38,9 @@ func postJSON(t *testing.T, h http.Handler, path, body string) *httptest.Respons
 	req.Host = "127.0.0.1:4100"
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	if ah, ok := h.(authedHandler); ok {
+		req.Header.Set(sessionTokenHeader, ah.token)
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec

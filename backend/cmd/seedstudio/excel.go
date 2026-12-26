@@ -612,6 +612,11 @@ func resolveMediaPath(root, p string) (string, error) {
 	}
 	full := p
 	if !filepath.IsAbs(full) {
+		// On Windows filepath.IsAbs("/etc/passwd") and filepath.IsAbs(`\foo`) are false because they lack a drive
+		// letter; reject root-relative paths explicitly so traversal checks behave the same on every OS.
+		if strings.HasPrefix(full, "/") || strings.HasPrefix(full, `\`) {
+			return "", fmt.Errorf("%q is outside the media folder %s", p, root)
+		}
 		full = filepath.Join(absRoot, full)
 	}
 	full = filepath.Clean(full)

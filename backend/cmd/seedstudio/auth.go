@@ -109,10 +109,17 @@ func (a *AuthManager) authClient(ctx context.Context, prof EnvProfile) (*fbauth.
 // EnsureFirebaseUser creates or updates the email/password Firebase Auth account (with EmailVerified=true)
 // and stores its generated password + UID in the local vault.
 func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, row AccountRow) (VaultAccount, error) {
-	acc, exists := a.vault.GetAccount(prof.Name, row.AccountKey)
-	// The accounts are the founder's real accounts, used daily in the app: an existing account's password is never
-	// pushed again (one changed in the app stays; Set password changes both). Only a password generated here is.
-	pushPassword := !exists || acc.Password == ""
+	acc, exists, secErr := a.vault.GetAccountWithSecret(prof.Name, row.AccountKey)
+	if secErr != nil {
+		return VaultAccount{}, fmt.Errorf("cannot sync %s: %w (unlock your OS keychain before syncing; refusing to generate a replacement password)", row.AccountKey, secErr)
+	}
+	if exists && acc.Password == "" && (acc.PasswordStored || acc.UID != "") {
+		return VaultAccount{}, fmt.Errorf("cannot sync %s (%s): password is missing from this machine's OS keychain for an already-provisioned account; restore keychain access or use Set password in the Accounts tab (refusing to reset the account password automatically)", row.AccountKey, acc.Email)
+	}
+	// The accounts are the founder's real accounts, used daily in the app: an existing provisioned account's
+	// password is never pushed again (one changed in the app stays; Set password changes both). Only a password
+	// generated here for an account that has never been provisioned (no UID and no stored password) is pushed.
+	pushPassword := !exists || (acc.Password == "" && acc.UID == "" && !acc.PasswordStored)
 	if !exists {
 		pw, err := generateRandomPassword()
 		if err != nil {
@@ -214,12 +221,18 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 // GetIDToken returns a valid Firebase ID token (sign_in_provider = "password", email_verified = true)
 // for the given account, refreshing via Firebase Auth REST API as needed.
 func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKey string) (string, VaultAccount, error) {
-	acc, ok := a.vault.GetAccount(prof.Name, accountKey)
+	acc, ok, secErr := a.vault.GetAccountWithSecret(prof.Name, accountKey)
+	if secErr != nil {
+		return "", VaultAccount{}, fmt.Errorf("sign in %s: %w", accountKey, secErr)
+	}
 	if !ok {
 		return "", VaultAccount{}, fmt.Errorf("account %q is not provisioned in %s yet", accountKey, prof.Name)
 	}
 	if acc.IDToken != "" && time.Now().Add(2*time.Minute).Before(acc.TokenExpiry) {
 		return acc.IDToken, acc, nil
+	}
+	if acc.Password == "" && (acc.PasswordStored || acc.UID != "") {
+		return "", VaultAccount{}, fmt.Errorf("password for %q (%s) is missing from this machine's OS keychain; unlock/restore keychain access or use Set password in the Accounts tab", accountKey, acc.Email)
 	}
 	if acc.Email == "" || acc.Password == "" {
 		return "", VaultAccount{}, fmt.Errorf("account %q missing email/password in vault", accountKey)

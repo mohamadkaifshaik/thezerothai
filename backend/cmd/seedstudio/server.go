@@ -2,8 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,18 +18,39 @@ import (
 	"sync"
 	"time"
 
+	"connectrpc.com/connect"
+
 	mediav1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1"
 )
 
 //go:embed web/*
 var webAssets embed.FS
 
+// sessionTokenHeader carries the per-run bearer token printed once in the launch URL fragment.
+const sessionTokenHeader = "X-SeedStudio-Token" //nolint:gosec // G101: HTTP header name, not a credential
+
+func generateSessionToken() string {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		panic(fmt.Sprintf("seedstudio: generate session token: %v", err))
+	}
+	return base64.RawURLEncoding.EncodeToString(buf)
+}
+
+// keyedLock serializes concurrent requests sharing one (env, kind, clientId) key.
+type keyedLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
 // Server hosts the local-only Admin Dashboard API and embedded web UI.
 type Server struct {
-	vault  *Vault
-	auth   *AuthManager
-	queue  *DripQueue
-	runner *Runner
+	vault            *Vault
+	auth             *AuthManager
+	queue            *DripQueue
+	runner           *Runner
+	sessionToken     string
+	ephemeralSecrets bool
 
 	mu            sync.RWMutex
 	prodConfirmed string // project ID typed by founder to unlock prod writes
@@ -32,14 +58,61 @@ type Server struct {
 	lastWorkbook  *Workbook
 	lastIssues    []ValidationIssue
 	job           *syncJob // the latest Excel sync, running or finished
+
+	composeMu    sync.Mutex
+	composeLocks map[string]*keyedLock
 }
 
 func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner) *Server {
 	return &Server{
-		vault:  vault,
-		auth:   auth,
-		queue:  queue,
-		runner: runner,
+		vault:        vault,
+		auth:         auth,
+		queue:        queue,
+		runner:       runner,
+		sessionToken: generateSessionToken(),
+		composeLocks: map[string]*keyedLock{},
+	}
+}
+
+// SetEphemeralSecretStore marks this server as running with an ephemeral in-memory secret store
+// (-secret-store=memory), which disables switching to, unlocking, or writing to production.
+func (s *Server) SetEphemeralSecretStore(ephemeral bool) {
+	s.ephemeralSecrets = ephemeral
+}
+
+// SessionToken returns the random per-run token required in X-SeedStudio-Token on every /api/* call.
+func (s *Server) SessionToken() string {
+	return s.sessionToken
+}
+
+// lockCompose serializes concurrent in-flight Quick Composer requests sharing the same (env, kind, clientId)
+// so a double-click cannot race past the vault check before the first call records its published/scheduled ID.
+func (s *Server) lockCompose(env EnvName, kind, clientID string) func() {
+	if clientID == "" {
+		return func() {}
+	}
+	key := string(env) + "|" + kind + "|" + clientID
+	s.composeMu.Lock()
+	if s.composeLocks == nil {
+		s.composeLocks = map[string]*keyedLock{}
+	}
+	kl := s.composeLocks[key]
+	if kl == nil {
+		kl = &keyedLock{}
+		s.composeLocks[key] = kl
+	}
+	kl.refs++
+	s.composeMu.Unlock()
+
+	kl.mu.Lock()
+	return func() {
+		kl.mu.Unlock()
+		s.composeMu.Lock()
+		kl.refs--
+		if kl.refs == 0 {
+			delete(s.composeLocks, key)
+		}
+		s.composeMu.Unlock()
 	}
 }
 
@@ -82,7 +155,24 @@ func (s *Server) Handler() http.Handler {
 
 	sub, _ := fs.Sub(webAssets, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
-	return localOnly(mux)
+	return localOnly(s.requireSessionToken(mux))
+}
+
+// requireSessionToken enforces the per-run session token on every /api/* endpoint using constant-time comparison.
+// Static UI assets (/, /app.js, /styles.css) stay open so the browser can load the page and read #token=... from the launch URL.
+func (s *Server) requireSessionToken(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			got := r.Header.Get(sessionTokenHeader)
+			if len(s.sessionToken) == 0 || subtle.ConstantTimeCompare([]byte(got), []byte(s.sessionToken)) != 1 {
+				writeJSON(w, http.StatusUnauthorized, map[string]any{
+					"error": "Missing or invalid session token. Open Seed Studio via the launch URL printed in your terminal.",
+				})
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // localOnly guards the dashboard against other websites open in the founder's browser. Binding to 127.0.0.1
@@ -122,11 +212,25 @@ func (s *Server) requireWriteUnlocked(w http.ResponseWriter) (EnvProfile, bool) 
 	return prof, s.requireWriteUnlockedFor(w, prof)
 }
 
+// rejectEphemeralProd refuses production operations when running with -secret-store=memory.
+func (s *Server) rejectEphemeralProd(w http.ResponseWriter) bool {
+	if !s.ephemeralSecrets {
+		return false
+	}
+	writeJSON(w, http.StatusForbidden, map[string]any{
+		"error": "Production is disabled when running with -secret-store=memory. Restart Seed Studio with the default OS keychain (-secret-store=os) to use prod.",
+	})
+	return true
+}
+
 // requireWriteUnlockedFor is the prod lock of a write to prof, whichever environment is active: a prod profile is
 // writable only once the founder typed its project ID in this session. Otherwise it writes the 403 and returns false.
 func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile) bool {
 	if prof.Name != EnvProd {
 		return true
+	}
+	if s.rejectEphemeralProd(w) {
+		return false
 	}
 	if !s.prodUnlocked(prof) {
 		writeJSON(w, http.StatusForbidden, map[string]any{
@@ -139,9 +243,25 @@ func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile)
 
 // prodUnlocked reports whether prod writes to prof are unlocked: the confirmed project ID is prof's (and not empty).
 func (s *Server) prodUnlocked(prof EnvProfile) bool {
+	if s.ephemeralSecrets {
+		return false
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return prof.ProjectID != "" && s.prodConfirmed == prof.ProjectID
+}
+
+// publicEnvProfile is the redacted shape returned by GET /api/state (never includes WebAPIKey or AppCheckDebugToken).
+type publicEnvProfile struct {
+	Name                  EnvName `json:"name"`
+	APIURL                string  `json:"apiUrl"`
+	ProjectID             string  `json:"projectId"`
+	HasWebAPIKey          bool    `json:"hasWebApiKey"`
+	AppCheckAppID         string  `json:"appCheckAppId,omitempty"`
+	HasAppCheckDebugToken bool    `json:"hasAppCheckDebugToken"`
+	AuthEmulatorURL       string  `json:"authEmulatorUrl,omitempty"`
+	ClientHeader          string  `json:"clientHeader"`
+	PaceMillis            int     `json:"paceMillis"`
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
@@ -152,6 +272,21 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	hasWB := s.lastWorkbook != nil
 	s.mu.RUnlock()
 
+	publicProfiles := make(map[EnvName]publicEnvProfile, len(profiles))
+	for name, p := range profiles {
+		publicProfiles[name] = publicEnvProfile{
+			Name:                  p.Name,
+			APIURL:                p.APIURL,
+			ProjectID:             p.ProjectID,
+			HasWebAPIKey:          strings.TrimSpace(p.WebAPIKey) != "",
+			AppCheckAppID:         p.AppCheckAppID,
+			HasAppCheckDebugToken: strings.TrimSpace(p.AppCheckDebugToken) != "",
+			AuthEmulatorURL:       p.AuthEmulatorURL,
+			ClientHeader:          p.ClientHeader,
+			PaceMillis:            p.PaceMillis,
+		}
+	}
+
 	pendingCount := 0
 	for _, it := range items {
 		if it.Status == "pending" {
@@ -160,7 +295,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"activeEnv":     active,
-		"profiles":      profiles,
+		"profiles":      publicProfiles,
 		"mediaRootDir":  mediaRoot,
 		"prodUnlocked":  prodOK,
 		"stats":         s.vault.Stats(active),
@@ -171,19 +306,68 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// setEnvProfileInput accepts optional secret values from POST /api/env (unlike EnvProfile, whose secret fields are json:"-").
+type setEnvProfileInput struct {
+	Name                    EnvName `json:"name"`
+	APIURL                  string  `json:"apiUrl"`
+	ProjectID               string  `json:"projectId"`
+	WebAPIKey               string  `json:"webApiKey"`
+	AppCheckAppID           string  `json:"appCheckAppId"`
+	AppCheckDebugToken      string  `json:"appCheckDebugToken"`
+	ClearAppCheckDebugToken bool    `json:"clearAppCheckDebugToken,omitempty"`
+	AuthEmulatorURL         string  `json:"authEmulatorUrl"`
+	ClientHeader            string  `json:"clientHeader"`
+	PaceMillis              int     `json:"paceMillis"`
+}
+
 func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ActiveEnv    EnvName     `json:"activeEnv"`
-		Profile      *EnvProfile `json:"profile"`
-		MediaRootDir string      `json:"mediaRootDir"`
+		ActiveEnv    EnvName             `json:"activeEnv"`
+		Profile      *setEnvProfileInput `json:"profile"`
+		MediaRootDir string              `json:"mediaRootDir"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	if err := s.vault.SetEnv(body.ActiveEnv, body.Profile, body.MediaRootDir); err != nil {
+	if body.ActiveEnv == EnvProd || (body.Profile != nil && body.Profile.Name == EnvProd) {
+		if s.rejectEphemeralProd(w) {
+			return
+		}
+	}
+	var prof *EnvProfile
+	clearDebugEnv := EnvName("")
+	if body.Profile != nil {
+		if body.Profile.ClearAppCheckDebugToken && strings.TrimSpace(body.Profile.AppCheckDebugToken) != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "cannot set and clear appCheckDebugToken in the same request"})
+			return
+		}
+		p := EnvProfile{
+			Name:               body.Profile.Name,
+			APIURL:             body.Profile.APIURL,
+			ProjectID:          body.Profile.ProjectID,
+			WebAPIKey:          body.Profile.WebAPIKey,
+			AppCheckAppID:      body.Profile.AppCheckAppID,
+			AppCheckDebugToken: body.Profile.AppCheckDebugToken,
+			AuthEmulatorURL:    body.Profile.AuthEmulatorURL,
+			ClientHeader:       body.Profile.ClientHeader,
+			PaceMillis:         body.Profile.PaceMillis,
+		}
+		if body.Profile.ClearAppCheckDebugToken {
+			p.AppCheckDebugToken = ""
+			clearDebugEnv = body.Profile.Name
+		}
+		prof = &p
+	}
+	if err := s.vault.SetEnv(body.ActiveEnv, prof, body.MediaRootDir); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
+	}
+	if clearDebugEnv != "" {
+		if err := s.vault.ClearAppCheckDebugToken(clearDebugEnv); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
 	}
 	// Reset prod unlock whenever switching environments.
 	if body.ActiveEnv != "" && body.ActiveEnv != EnvProd {
@@ -195,6 +379,9 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleConfirmProd(w http.ResponseWriter, r *http.Request) {
+	if s.rejectEphemeralProd(w) {
+		return
+	}
 	var body struct {
 		ProjectID string `json:"projectId"`
 	}
@@ -412,12 +599,66 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// composeErrorStatus maps an error from Quick Composer to an HTTP status code and reports:
+//   - validationError: whether the client may safely rotate its idempotency clientId (only true for
+//     deterministic input-validation rejections that could not have committed or started publishing);
+//   - mayHaveCommitted: whether the upstream server may have already accepted or published the item
+//     (lost reply, 5xx, timeout, or article publication already in progress/complete) so the UI warns
+//     the operator before editing and resubmitting under a new ID.
+func composeErrorStatus(err error) (status int, validationError, mayHaveCommitted bool) {
+	var localErr localValidationError
+	if errors.Is(err, errPreUploadedTooFar) || errors.As(err, &localErr) {
+		return http.StatusBadRequest, true, false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return http.StatusGatewayTimeout, false, true
+	}
+	var cerr *connect.Error
+	if errors.As(err, &cerr) {
+		switch cerr.Code() {
+		case connect.CodeInvalidArgument,
+			connect.CodeOutOfRange:
+			return http.StatusBadRequest, true, false
+		case connect.CodeFailedPrecondition:
+			// ArticleService returns FailedPrecondition when publication is already in progress or
+			// complete (articles.locked()). Never treat FailedPrecondition as a validationError so
+			// manual retries keep the same clientId and cannot create a second article.
+			if isArticlePublishLockedError(err) {
+				return http.StatusConflict, false, true
+			}
+			return http.StatusBadRequest, false, false
+		case connect.CodePermissionDenied,
+			connect.CodeNotFound,
+			connect.CodeUnauthenticated:
+			return http.StatusBadRequest, false, false
+		case connect.CodeDeadlineExceeded:
+			return http.StatusGatewayTimeout, false, true
+		default:
+			return http.StatusBadGateway, false, true
+		}
+	}
+	return http.StatusBadGateway, false, true
+}
+
+func writeComposeError(w http.ResponseWriter, err error) {
+	status, validationErr, mayHaveCommitted := composeErrorStatus(err)
+	body := map[string]any{"error": err.Error()}
+	if validationErr {
+		body["validationError"] = true
+	}
+	if mayHaveCommitted {
+		body["mayHaveCommitted"] = true
+	}
+	writeJSON(w, status, body)
+}
+
 func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 	prof, ok := s.requireWriteUnlocked(w)
 	if !ok {
 		return
 	}
 	var body struct {
+		ClientID         string   `json:"clientId"`
 		AccountKey       string   `json:"accountKey"`
 		CommunityKey     string   `json:"communityKey"`
 		PostType         string   `json:"postType"`
@@ -431,11 +672,19 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		Mode             string   `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "validationError": true})
 		return
 	}
+	clientID := strings.TrimSpace(body.ClientID)
+	unlock := s.lockCompose(prof.Name, "post", clientID)
+	defer unlock()
+
+	rowID := fmt.Sprintf("quick_%d", time.Now().UnixNano())
+	if clientID != "" {
+		rowID = "quick_" + clientID
+	}
 	row := PostRow{
-		RowID:            fmt.Sprintf("quick_%d", time.Now().UnixNano()),
+		RowID:            rowID,
 		AccountKey:       body.AccountKey,
 		CommunityKey:     body.CommunityKey,
 		PostType:         body.PostType,
@@ -457,16 +706,33 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 	if body.ScheduledAt != "" && body.Mode != "now" {
 		status, msg, err := s.runner.syncPost(r.Context(), prof, &row, "")
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			writeComposeError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg, "postId": row.PostID, "scheduledId": row.ScheduledID})
 		return
 	}
 
+	if existingID := s.vault.GetPostID(prof.Name, row.RowID); existingID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":  "already published",
+			"message": fmt.Sprintf("already published (post %s)", existingID),
+			"postId":  existingID,
+		})
+		return
+	}
+	if existingSchedID := s.vault.GetScheduledPostID(prof.Name, row.RowID); existingSchedID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":      "already scheduled",
+			"message":     fmt.Sprintf("already scheduled (scheduled %s)", existingSchedID),
+			"scheduledId": existingSchedID,
+		})
+		return
+	}
+
 	postID, err := s.runner.publishPostNow(r.Context(), prof, &row, "", nil)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeComposeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "published", "postId": postID})
@@ -478,6 +744,7 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		ClientID     string `json:"clientId"`
 		AccountKey   string `json:"accountKey"`
 		Title        string `json:"title"`
 		CoverMediaID string `json:"coverMediaId"`
@@ -486,11 +753,19 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		ScheduledAt  string `json:"scheduledAt"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "validationError": true})
 		return
 	}
+	clientID := strings.TrimSpace(body.ClientID)
+	unlock := s.lockCompose(prof.Name, "article", clientID)
+	defer unlock()
+
+	rowID := fmt.Sprintf("quick_art_%d", time.Now().UnixNano())
+	if clientID != "" {
+		rowID = "quick_art_" + clientID
+	}
 	row := ArticleRow{
-		RowID:        fmt.Sprintf("quick_art_%d", time.Now().UnixNano()),
+		RowID:        rowID,
 		AccountKey:   body.AccountKey,
 		Title:        body.Title,
 		BodyMarkdown: body.BodyMarkdown,
@@ -501,15 +776,26 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 	if body.ScheduledAt != "" {
 		status, msg, err := s.runner.syncArticle(r.Context(), prof, &row, "")
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			writeComposeError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg})
+		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg, "articleId": row.ArticleID, "postId": row.PostID})
 		return
 	}
+
+	if existingArtID := s.vault.GetArticleID(prof.Name, row.RowID); existingArtID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":    "already published",
+			"message":   fmt.Sprintf("already published (article %s)", existingArtID),
+			"articleId": existingArtID,
+			"postId":    s.vault.GetPostID(prof.Name, row.RowID),
+		})
+		return
+	}
+
 	artID, postID, err := s.runner.publishArticleNow(r.Context(), prof, &row, "", "")
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeComposeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "published", "articleId": artID, "postId": postID})

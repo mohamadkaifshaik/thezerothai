@@ -30,24 +30,26 @@ const (
 )
 
 // EnvProfile configures how Seed Studio talks to a Dzeroth environment.
+// AppCheckDebugToken is stored strictly in the OS keychain (never serialized to vault.json).
 type EnvProfile struct {
 	Name               EnvName `json:"name"`
 	APIURL             string  `json:"apiUrl"`
 	ProjectID          string  `json:"projectId"`
 	WebAPIKey          string  `json:"webApiKey"`
 	AppCheckAppID      string  `json:"appCheckAppId,omitempty"`
-	AppCheckDebugToken string  `json:"appCheckDebugToken,omitempty"`
+	AppCheckDebugToken string  `json:"-"`
 	AuthEmulatorURL    string  `json:"authEmulatorUrl,omitempty"`
 	ClientHeader       string  `json:"clientHeader"`
 	PaceMillis         int     `json:"paceMillis"`
 }
 
-// VaultAccount holds local-only credentials and runtime state for one managed account.
-// Passwords and tokens are stored strictly in .seedstudio/vault.json (git-ignored), never in Excel.
+// VaultAccount holds local-only metadata and in-memory runtime state for one managed account.
+// Passwords live strictly in the OS keychain (SecretStore) and ID tokens strictly in memory;
+// neither field can be serialized into .seedstudio/vault.json.
 type VaultAccount struct {
 	AccountKey  string `json:"accountKey"`
 	Email       string `json:"email"`
-	Password    string `json:"password"`
+	Password    string `json:"-"`
 	UID         string `json:"uid,omitempty"`
 	PublicID    string `json:"publicId,omitempty"`
 	Handle      string `json:"handle,omitempty"`
@@ -57,22 +59,27 @@ type VaultAccount struct {
 	// ProfilePending: Seed Studio created this account in Firebase and has not yet written its profile from the
 	// sheet. A sync fills the profile of such an account; any other account's profile is the founder's, edited in the
 	// app. Older vaults have no such field: their accounts read as filled.
-	ProfilePending bool      `json:"profilePending,omitempty"`
-	IDToken        string    `json:"idToken,omitempty"`
-	TokenExpiry    time.Time `json:"tokenExpiry,omitempty"`
+	ProfilePending bool `json:"profilePending,omitempty"`
+	// PasswordStored records that this account already has a password stored in the OS keychain (or migrated from
+	// a legacy vault). If the keychain cannot be read or is missing the entry on another machine, sync refuses to
+	// generate and push a replacement password onto the real Firebase account.
+	PasswordStored bool      `json:"passwordStored,omitempty"`
+	IDToken        string    `json:"-"`
+	TokenExpiry    time.Time `json:"-"`
 	LastSyncAt     time.Time `json:"lastSyncAt,omitempty"`
 }
 
 // VaultFile is the root structure of .seedstudio/vault.json.
 type VaultFile struct {
-	ActiveEnv    EnvName                             `json:"activeEnv"`
-	Profiles     map[EnvName]EnvProfile              `json:"profiles"`
-	Accounts     map[EnvName]map[string]VaultAccount `json:"accounts"`
-	Communities  map[EnvName]map[string]string       `json:"communities"` // community_key -> community_id
-	Lists        map[EnvName]map[string]string       `json:"lists"`       // list_key -> list_id
-	Posts        map[EnvName]map[string]string       `json:"posts"`       // row_id -> post_id
-	Articles     map[EnvName]map[string]string       `json:"articles"`    // row_id -> article_id
-	MediaRootDir string                              `json:"mediaRootDir,omitempty"`
+	ActiveEnv      EnvName                             `json:"activeEnv"`
+	Profiles       map[EnvName]EnvProfile              `json:"profiles"`
+	Accounts       map[EnvName]map[string]VaultAccount `json:"accounts"`
+	Communities    map[EnvName]map[string]string       `json:"communities"`              // community_key -> community_id
+	Lists          map[EnvName]map[string]string       `json:"lists"`                    // list_key -> list_id
+	Posts          map[EnvName]map[string]string       `json:"posts"`                    // row_id -> post_id
+	ScheduledPosts map[EnvName]map[string]string       `json:"scheduledPosts,omitempty"` // row_id -> scheduled_id
+	Articles       map[EnvName]map[string]string       `json:"articles"`                 // row_id -> article_id
+	MediaRootDir   string                              `json:"mediaRootDir,omitempty"`
 }
 
 // AccountRow represents one row in the Excel "Accounts" sheet.
@@ -246,4 +253,11 @@ type SyncEvent struct {
 func deterministicIdempotencyKey(env EnvName, scope, id string) string {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("seedstudio|%s|%s|%s", env, scope, strings.TrimSpace(id))))
 	return "ss_" + hex.EncodeToString(sum[:16])
+}
+
+// deterministicArticleID produces a valid client-generated Article.ArticleId (36 chars of [A-Za-z0-9_-],
+// matching backend/internal/articles's ^[A-Za-z0-9_-]{16,64}$ rule).
+func deterministicArticleID(env EnvName, rowID string) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("seedstudio|article_id|%s|%s", env, strings.TrimSpace(rowID))))
+	return "art_" + hex.EncodeToString(sum[:16])
 }

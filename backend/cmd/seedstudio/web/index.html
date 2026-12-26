@@ -74,8 +74,8 @@
             <p class="muted">Edit personas, communities, lists, posts, articles, and interactions in Microsoft Excel.</p>
           </div>
           <div class="btn-group">
-            <a href="/api/template" class="btn btn-secondary">Download 20-Account Template (.xlsx)</a>
-            <a id="btnExportExcel" href="/api/excel/export" class="btn btn-ghost">Export Synced Excel</a>
+            <button id="btnDownloadTemplate" type="button" class="btn btn-secondary">Download 20-Account Template (.xlsx)</button>
+            <button id="btnExportExcel" type="button" class="btn btn-ghost">Export Synced Excel</button>
           </div>
         </div>
 
@@ -178,6 +178,7 @@
             <input id="postScheduleAt" type="datetime-local" />
           </div>
 
+          <div id="postAmbiguousWarning" class="compose-warning hidden" role="alert"></div>
           <button id="btnPublishPost" class="btn btn-primary" type="button">Publish Post</button>
         </div>
 
@@ -218,6 +219,7 @@
             <label>Schedule (optional, leave empty to publish now):</label>
             <input id="artScheduleAt" type="datetime-local" />
           </div>
+          <div id="artAmbiguousWarning" class="compose-warning hidden" role="alert"></div>
           <button id="btnPublishArticle" class="btn btn-primary" type="button">Publish Article</button>
         </div>
       </div>
@@ -297,9 +299,15 @@
       </div>
       <div class="form-row"><label>API Base URL:</label><input id="cfgApiUrl" type="text" /></div>
       <div class="form-row"><label>Firebase Project ID:</label><input id="cfgProjectId" type="text" /></div>
-      <div class="form-row"><label>Firebase Web API Key (required for dev/prod):</label><input id="cfgWebApiKey" type="text" /></div>
+      <div class="form-row"><label>Firebase Web API Key (required for dev/prod):</label><input id="cfgWebApiKey" type="password" autocomplete="off" placeholder="AIza..." /></div>
       <div class="form-row"><label>Firebase App Check App ID (for dev/prod):</label><input id="cfgAppCheckId" type="text" placeholder="1:123456:web:abcdef" /></div>
-      <div class="form-row"><label>Firebase App Check Debug Token (registered in Firebase Console):</label><input id="cfgAppCheckDebug" type="text" placeholder="UUID debug token (stored locally only)" /></div>
+      <div class="form-row"><label>Firebase App Check Debug Token (stored in OS keychain):</label><input id="cfgAppCheckDebug" type="password" autocomplete="off" placeholder="UUID debug token (stored in OS keychain)" /></div>
+      <div id="clearAppCheckRow" class="form-row hidden">
+        <label class="inline-check">
+          <input id="chkClearAppCheckDebug" type="checkbox" />
+          Clear stored App Check debug token from OS keychain
+        </label>
+      </div>
       <div class="form-row"><label>Auth Emulator URL (emulator only):</label><input id="cfgAuthEmu" type="text" /></div>
       <div class="form-row"><label>Client Header:</label><input id="cfgClientHeader" type="text" /></div>
       <div class="form-row"><label>Request Pacing (ms between calls):</label><input id="cfgPaceMs" type="number" /></div>
