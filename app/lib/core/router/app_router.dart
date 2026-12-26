@@ -608,9 +608,9 @@ class AppRouter {
         if (_onboardingBloc.state.photoStepPending) {
           return loc == onboardingPhotoPath ? null : onboardingPhotoPath;
         }
-        // A sign-up the app was closed in before the area step was finished
-        // or skipped: this start opens it again, unless a shared link is on
-        // its way or the visitor already settled on a page. The consent page
+        // Then the area step, also at the next start when the app was closed
+        // before it was finished or skipped, unless a shared link is on its
+        // way or the visitor already settled on a page. The consent page
         // the step pushes stays reachable.
         if (_onboardingBloc.state.areaStepPending &&
             !_landed &&

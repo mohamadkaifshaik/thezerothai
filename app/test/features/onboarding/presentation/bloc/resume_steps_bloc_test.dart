@@ -94,8 +94,8 @@ void main() {
     verify: (b) {
       expect(b.state.status, OnboardingStatus.ready);
       expect(b.state.photoStepPending, isTrue);
-      // Right after the create the router reaches the area step by itself.
-      expect(b.state.areaStepPending, isFalse);
+      // Else the router leaves it for the communities step.
+      expect(b.state.areaStepPending, isTrue);
       expect(store.steps['uid-1'], {
         OnboardingStep.photo,
         OnboardingStep.area,

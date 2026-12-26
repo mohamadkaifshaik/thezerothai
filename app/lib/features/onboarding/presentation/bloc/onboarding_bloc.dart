@@ -388,7 +388,8 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         status: OnboardingStatus.ready,
         photoStepPending:
             state.photoStepPending || (afterCreate && media) || resumePhoto,
-        areaStepPending: state.areaStepPending || resumeArea,
+        areaStepPending:
+            state.areaStepPending || (afterCreate && location) || resumeArea,
         communitiesStepPending:
             state.communitiesStepPending ||
             (afterCreate && communities) ||
