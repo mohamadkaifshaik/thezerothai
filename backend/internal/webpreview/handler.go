@@ -87,6 +87,25 @@ func (h *Handler) enabled() bool {
 	return h.flags != nil && !h.flags.GloballyOff(FlagName)
 }
 
+// appSessionCookie is what the web app sets while somebody is signed in to it (app/lib/core/platform/
+// app_session_marker.dart). It names nobody and grants nothing. Firebase Hosting passes on only a cookie of this name,
+// and keeps the pages it caches apart by its value.
+const (
+	appSessionCookie = "__session"
+	appSessionValue  = "app"
+)
+
+// appSession sends a request from a browser that is signed in to the web app back into it, at the same place: reloading
+// a page of the app asks this server for it. The app checks the path again (AppRouter.deepLinkTarget).
+func appSession(w http.ResponseWriter, r *http.Request) bool {
+	if c, err := r.Cookie(appSessionCookie); err != nil || c.Value != appSessionValue {
+		return false
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	http.Redirect(w, r, "/welcome?next="+url.QueryEscape(r.URL.Path), http.StatusFound)
+	return true
+}
+
 // ServePlan handles GET /plans/<19-digit-beacon-id>.
 func (h *Handler) ServePlan(w http.ResponseWriter, r *http.Request) {
 	h.serveByID(w, r, "/plans/", "webpreview_plan_error", h.plans != nil, func(ctx context.Context, id string) (pageData, error) {
@@ -211,6 +230,9 @@ func (h *Handler) serveByKey(
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if appSession(w, r) {
+		return
+	}
 	if !h.enabled() || !ready {
 		h.renderNotFound(w, r)
 		return
@@ -238,6 +260,9 @@ func (h *Handler) serveByKey(
 func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if appSession(w, r) {
 		return
 	}
 	if !h.enabled() || h.rankings == nil {

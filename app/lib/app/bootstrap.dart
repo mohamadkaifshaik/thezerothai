@@ -18,6 +18,7 @@ import 'package:logging/logging.dart';
 
 import 'package:uuid/uuid.dart';
 
+import '../core/platform/app_session_marker.dart';
 import '../core/crypto/crypto_engine.dart';
 import '../core/crypto/crypto_engine_factory.dart';
 import '../core/crypto/guarded_crypto_engine.dart';
@@ -459,6 +460,11 @@ Future<Widget> bootstrap(
 
   previewsAccount(authBloc.state);
   authBloc.stream.listen(previewsAccount);
+  authBloc.stream
+      .where((state) => state.status != AuthStatus.unknown)
+      .map((state) => state.user != null)
+      .distinct()
+      .listen((signedIn) => markAppSession(signedIn: signedIn));
   final onboardingBloc = OnboardingBloc(
     identityRepository: identityRepository,
     stepStore: DatabaseOnboardingStepStore(database),
