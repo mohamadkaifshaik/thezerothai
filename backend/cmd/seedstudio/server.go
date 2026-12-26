@@ -145,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/env", s.handleSetEnv)
 	mux.HandleFunc("POST /api/prod/confirm", s.handleConfirmProd)
 	mux.HandleFunc("POST /api/prod/lock", s.handleLockProd)
+	mux.HandleFunc("POST /api/appcheck/test", s.handleTestAppCheck)
 	mux.HandleFunc("GET /api/dev/allowlist", s.handleDevAllowlist)
 
 	mux.HandleFunc("GET /api/template", s.handleDownloadTemplate)
@@ -398,13 +399,17 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Reset prod unlock whenever switching environments, and drop any pending sync plan.
+	// Reset prod unlock whenever switching environments, drop any pending sync plan,
+	// and clear cached App Check JWT so rotated or cleared debug tokens take effect immediately.
 	s.mu.Lock()
 	if body.ActiveEnv != "" && body.ActiveEnv != EnvProd {
 		s.prodConfirmed = ""
 	}
 	s.pendingPlan = nil
 	s.mu.Unlock()
+	if s.auth != nil {
+		s.auth.ClearAppCheckCache()
+	}
 	s.handleState(w, r)
 }
 
@@ -438,6 +443,38 @@ func (s *Server) handleLockProd(w http.ResponseWriter, r *http.Request) {
 	s.pendingPlan = nil
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"prodUnlocked": false})
+}
+
+func (s *Server) handleTestAppCheck(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Env EnvName `json:"env"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+	}
+	active, profiles, _ := s.vault.Profiles()
+	target := body.Env
+	if target == "" {
+		target = active
+	}
+	prof, ok := profiles[target]
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": fmt.Sprintf("unknown environment %q", target)})
+		return
+	}
+	res, err := s.auth.TestAppCheck(r.Context(), prof)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":            true,
+		"env":           res.Env,
+		"projectId":     res.ProjectID,
+		"appCheckAppId": res.AppCheckAppID,
+		"expiresAt":     res.ExpiresAt.UTC().Format(time.RFC3339),
+		"ttl":           res.TTL,
+	})
 }
 
 func (s *Server) handleDevAllowlist(w http.ResponseWriter, r *http.Request) {
