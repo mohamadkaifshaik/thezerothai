@@ -119,6 +119,7 @@ import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/push_messaging.dart' show PushMessage;
 import '../features/notifications/data/push_opt_in_store.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
+import '../features/notifications/domain/social_push_copy.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import 'notification_actions_wiring.dart';
 import '../features/notifications/presentation/bloc/push_opt_in_cubit.dart';
@@ -971,50 +972,12 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final actorName = actor != null && actor.displayName.trim().isNotEmpty
         ? actor.displayName.trim()
         : (actor != null && actor.handle.isNotEmpty ? '@${actor.handle}' : '');
-    final (
-      String fallbackTitle,
-      String action,
-      DzIconData icon,
-    ) = switch (message.type) {
-      'reply' => ('New reply', 'Replied to your post', DzIcons.reply),
-      'mention' => ('New mention', 'Mentioned you in a post', DzIcons.at),
-      'quote' => ('New quote', 'Quoted your post', DzIcons.quote),
-      'like' => ('New like', 'Liked your post', DzIcons.like),
-      'repost' => ('New repost', 'Reposted your post', DzIcons.repost),
-      'follow' => ('New follower', 'Started following you', DzIcons.personAdd),
-      'follow_request' => (
-        'New follow request',
-        'Requested to follow you',
-        DzIcons.personAdd,
-      ),
-      'follow_accepted' => (
-        'Follow request accepted',
-        'Accepted your follow request',
-        DzIcons.check,
-      ),
-      'beacon_request' => (
-        'New join request',
-        'Asked to join your plan',
-        DzIcons.plans,
-      ),
-      'beacon_accepted' => (
-        'Request accepted',
-        'Accepted your plan request',
-        DzIcons.calendarCheck,
-      ),
-      'beacon_cancelled' => (
-        'Plan cancelled',
-        'A plan you joined was cancelled',
-        DzIcons.plans,
-      ),
-      'beacon_updated' => (
-        'Plan updated',
-        'A plan you joined was updated',
-        DzIcons.plans,
-      ),
-      _ => ('New notification', 'Tap to view', DzIcons.bell),
-    };
-    return (actorName.isNotEmpty ? actorName : fallbackTitle, action, icon);
+    final copy = socialPushCopy(message.type);
+    return (
+      actorName.isNotEmpty ? actorName : copy.title,
+      copy.action,
+      copy.icon,
+    );
   }
 
   final ValueNotifier<ForegroundMessageAlert?> _foregroundMessageBanner =

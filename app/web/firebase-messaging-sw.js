@@ -118,8 +118,9 @@ self.addEventListener('push', (event) => {
   const title = payload.notification.title || 'Notification';
   const body = payload.notification.body || '';
   const tag =
-    type === 'message' && CONVERSATION_ID.test(str(data.conversationId))
-      ? `conv:${data.conversationId}`
+    (type === 'message' || type === 'group_message') &&
+    CONVERSATION_ID.test(str(data.conversationId))
+      ? `${type === 'message' ? 'conv' : 'group'}:${data.conversationId}`
       : type || 'dzeroth';
   event.waitUntil(
     self.registration.showNotification(title, {

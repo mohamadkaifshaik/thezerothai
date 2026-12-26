@@ -7,7 +7,7 @@ const kNotificationSettingsTitle = 'Notification settings';
 /// The three groups.
 const kScheduleHeader = 'Quiet time';
 const kPushNotificationsHeader = 'Tell me about';
-const kLockScreenHeader = 'On your lock screen';
+const kInAppAlertsHeader = 'While the app is open';
 
 /// The device blocks notifications.
 const kPushBlocked = 'Notifications are off in your device settings.';
@@ -23,7 +23,8 @@ const kQuietHoursSubtitle = 'Alerts still collect in the app';
 /// Names on banners.
 const kActivityPreviewsTitle = 'Show activity previews';
 const kActivityPreviewsSubtitle =
-    'Names and actions. Encrypted messages always stay private.';
+    'Names and actions in the banner at the top. Encrypted messages always '
+    'stay private.';
 
 const kQuietHoursStarts = 'Starts';
 const kQuietHoursEnds = 'Ends';

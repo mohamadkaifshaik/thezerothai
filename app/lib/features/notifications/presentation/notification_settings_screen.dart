@@ -219,7 +219,7 @@ class _SocialPreviewsSection extends StatelessWidget {
     return BlocBuilder<SocialPreviewsCubit, bool>(
       builder: (context, enabled) {
         return SettingsGroup(
-          title: kLockScreenHeader,
+          title: kInAppAlertsHeader,
           rows: [
             SettingsRow(
               icon: DzIcons.eye,
