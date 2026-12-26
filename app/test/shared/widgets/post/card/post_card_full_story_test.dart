@@ -143,6 +143,55 @@ void main() {
     );
   });
 
+  testWidgets('context all in review opens from the menu, to be rated', (
+    tester,
+  ) async {
+    repo.detail = StoryDetail(
+      summary: storySummary(published: 0, title: ''),
+      published: const [],
+      pending: [storyNode('n1', summary: 'Filmed in 2019.')],
+    );
+    await pumpCard(tester, view(story: storySummary(published: 0, title: '')));
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rate Full Story context'));
+    await tester.pumpAndSettle();
+    // Straight to what waits, not to an empty timeline.
+    expect(find.text('Filmed in 2019.'), findsOneWidget);
+  });
+
+  testWidgets('nothing to rate from the menu without a story, or once the '
+      'pill shows', (tester) async {
+    for (final story in [null, storySummary()]) {
+      await pumpCard(tester, view(story: story));
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Missing Context'), findsOneWidget);
+      expect(find.text('Rate Full Story context'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a scam warning takes no context', (tester) async {
+    final scam = storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING);
+    repo.detail = StoryDetail(
+      summary: scam,
+      published: const [],
+      pending: const [],
+    );
+    await pumpCard(tester, view(story: scam));
+    if (find.byTooltip('More options').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Missing Context'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const ValueKey('full-story-pill')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('full-story-add')), findsNothing);
+  });
+
   testWidgets('a repost row shows its original\'s story, read through it', (
     tester,
   ) async {

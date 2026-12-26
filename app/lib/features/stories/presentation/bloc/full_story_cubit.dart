@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../data/stories_repository.dart';
+import '../../domain/story_labels.dart';
 
 enum FullStoryStatus { loading, ready, failed }
 
@@ -197,8 +198,9 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     }
   }
 
-  static String _failureMessage(Object e) =>
-      e is AppException ? e.message : "Couldn't save that. Please try again.";
+  static String _failureMessage(Object e) => e is AppException
+      ? storyErrorMessage(e)
+      : "Couldn't save that. Please try again.";
 
   /// The node the viewer just added (it waits in Pending Review).
   void added(pb.AddStoryNodeResponse r) {
