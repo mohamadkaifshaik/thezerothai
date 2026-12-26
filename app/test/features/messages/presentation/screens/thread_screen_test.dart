@@ -2078,7 +2078,7 @@ void main() {
 
         // Seen on the fill of an own message too, not only on a peer's.
         final stops = await walkFocus(tester);
-        expect(stops.where((stop) => !stop.isSeen && !stop.covered), isEmpty);
+        expect(stops.where((stop) => !stop.isSeen || stop.covered), isEmpty);
       });
 
       for (final (name, send)

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/widgets/layout/app_focus_reveal.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,15 +20,16 @@ class FocusStop {
   /// The pixels its keyboard focus changes by 3:1 or more (WCAG 1.4.11).
   final int seen;
 
-  /// Under something else (the floating bar of a phone, the edge of a list):
-  /// its ring cannot show, whatever it is.
+  /// Its middle is under something else (the floating bar of a phone) or past
+  /// the edge of its list or the window.
   final bool covered;
 
   /// Seen all along at least the shorter side of a small button.
   bool get isSeen => seen >= 40;
 
   @override
-  String toString() => '$name at $rect: $seen pixels';
+  String toString() =>
+      '$name at $rect: $seen pixels${covered ? ', covered' : ''}';
 }
 
 /// Presses Tab through the page, up to [limit] stops or until it comes round
@@ -36,7 +38,7 @@ class FocusStop {
 /// What is measured is the difference between the two highlight modes, so
 /// neither the scrolling to a stop nor its content counts. Text fields are
 /// left out: their border shows the focus in both modes.
-Future<List<FocusStop>> walkFocus(WidgetTester tester, {int limit = 40}) async {
+Future<List<FocusStop>> walkFocus(WidgetTester tester, {int limit = 90}) async {
   final manager = FocusManager.instance;
   final strategy = manager.highlightStrategy;
   final stops = <FocusStop>[];
@@ -45,8 +47,15 @@ Future<List<FocusStop>> walkFocus(WidgetTester tester, {int limit = 40}) async {
     for (var i = 0; i < limit; i++) {
       manager.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await _still(tester);
+      await tester.pump();
       final node = manager.primaryFocus;
+      // `AppWidget` has it above every page; the rigs build their own app.
+      AppFocusReveal.reveal(node);
+      // A list around a list, then the bar, take a frame each.
+      for (var frame = 0; frame < 4; frame++) {
+        await tester.pump();
+      }
+      await _still(tester);
       final context = node?.context;
       // A page without a control has the focus itself.
       if (node == null || node is FocusScopeNode) break;
@@ -57,7 +66,12 @@ Future<List<FocusStop>> walkFocus(WidgetTester tester, {int limit = 40}) async {
       }
       final view = tester.view.physicalSize / tester.view.devicePixelRatio;
       final area = node.rect.inflate(6).intersect(Offset.zero & view);
-      if (area.isEmpty || area.width < 1 || area.height < 1) continue;
+      final rect = node.rect;
+      final covered = !_isOnTop(tester, node);
+      if (area.isEmpty || area.width < 1 || area.height < 1) {
+        stops.add(FocusStop(_name(context), rect, 0, covered: true));
+        continue;
+      }
       final shown = await _shoot(tester, area);
       manager.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
       await _still(tester);
@@ -72,14 +86,7 @@ Future<List<FocusStop>> walkFocus(WidgetTester tester, {int limit = 40}) async {
         node.requestFocus();
         await _still(tester);
       }
-      stops.add(
-        FocusStop(
-          _name(context),
-          node.rect,
-          seen,
-          covered: !_isOnTop(tester, node),
-        ),
-      );
+      stops.add(FocusStop(_name(context), rect, seen, covered: covered));
     }
   } finally {
     manager.highlightStrategy = strategy;

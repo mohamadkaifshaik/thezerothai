@@ -41,6 +41,7 @@ import '../core/telemetry/telemetry_device_forget.dart';
 import '../core/telemetry/usage_reporter.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart' show VaultStatus;
+import '../core/widgets/layout/app_focus_reveal.dart';
 import '../core/widgets/shell/explore_retap_signal.dart';
 import '../core/widgets/shell/home_retap_signal.dart';
 import '../core/widgets/states/service_paused_view.dart';
@@ -1457,7 +1458,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                                     TabletRouteSnackBars(
                                       // Feed videos and GIFs that play on screen.
                                       child: FeedAutoplayScope(
-                                        child: child ?? const SizedBox.shrink(),
+                                        child: AppFocusReveal(
+                                          child:
+                                              child ?? const SizedBox.shrink(),
+                                        ),
                                       ),
                                     ),
                                     ForegroundMessageBanner(

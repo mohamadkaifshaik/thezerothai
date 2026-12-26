@@ -20,6 +20,7 @@ import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/session/public_id_transition.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/widgets/layout/app_focus_reveal.dart';
 import 'package:dzeroth/core/widgets/states/service_paused_view.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -282,6 +283,18 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
     }
+  });
+  testWidgets('what Tab moves to is scrolled into view on every page', (
+    tester,
+  ) async {
+    await pump(tester, onboarding: ready());
+    expect(
+      find.ancestor(
+        of: find.byType(Navigator).first,
+        matching: find.byType(AppFocusReveal),
+      ),
+      findsOneWidget,
+    );
   });
   testWidgets('first usable route excludes the splash and fires once', (
     tester,

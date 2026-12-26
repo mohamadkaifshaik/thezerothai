@@ -80,7 +80,9 @@ extension _ArticlesPreview on _ArticlesScreenState {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSize.contentMax),
-          child: IgnorePointer(child: PostCard(view: view)),
+          child: ExcludeFocus(
+            child: IgnorePointer(child: PostCard(view: view)),
+          ),
         ),
       ),
     );
