@@ -44,3 +44,15 @@ func TestRefToProto_SyncsVideoLabelBit8AndIsAIGenerated(t *testing.T) {
 		t.Fatal("expected IsAiGenerated=false when neither is set")
 	}
 }
+
+func TestGuardContentDisclosure_AIVideoLabelToo(t *testing.T) {
+	label := []*mediav1.UploadItem{{VideoLabels: VideoLabelAIGenerated}}
+	off := &Server{}
+	if err := off.guardContentDisclosure(context.Background(), "uid-a", label); err == nil {
+		t.Fatal("the AI video label passed with content_disclosure off")
+	}
+	other := []*mediav1.UploadItem{{VideoLabels: 1}}
+	if err := off.guardContentDisclosure(context.Background(), "uid-a", other); err != nil {
+		t.Fatalf("another label was refused: %v", err)
+	}
+}
