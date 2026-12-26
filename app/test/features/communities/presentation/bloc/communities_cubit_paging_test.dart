@@ -238,4 +238,88 @@ void main() {
     );
     expect(kCommunityCategoryChoices, hasLength(8));
   });
+
+  void stubJoin(pb.CommunityRole role) => when(
+    () => repo.joinCommunity(
+      idempotencyKey: any(named: 'idempotencyKey'),
+      communityId: any(named: 'communityId'),
+    ),
+  ).thenAnswer((_) async => _c(1)..viewerRole = role);
+
+  test('asking to join a private community does not make it one of mine, and '
+      'asks once', () async {
+    stubPage(rows: [_c(1)]);
+    stubJoin(pb.CommunityRole.COMMUNITY_ROLE_REQUESTED);
+    final cubit = CommunitiesCubit(repository: repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+    await cubit.join(cubit.state.directory.single);
+    expect(cubit.state.mine, isEmpty);
+    expect(
+      cubit.state.directory.single.viewerRole,
+      pb.CommunityRole.COMMUNITY_ROLE_REQUESTED,
+    );
+
+    await cubit.join(cubit.state.directory.single);
+    verify(
+      () => repo.joinCommunity(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        communityId: 'c1',
+      ),
+    ).called(1);
+  });
+
+  test('a refresh that fails keeps both lists', () async {
+    when(
+      () => repo.listMyCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenAnswer(
+      (_) async => MyCommunities(communities: [_c(9)], canCreate: true),
+    );
+    stubPage(rows: [_c(1)], next: 't1');
+    final cubit = CommunitiesCubit(repository: repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    when(
+      () => repo.listMyCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenThrow(const NetworkException('offline'));
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: '',
+        sort: null,
+      ),
+    ).thenThrow(const NetworkException('offline'));
+    await cubit.load();
+    expect(cubit.state.mine.single.communityId, 'c9');
+    expect(cubit.state.mineStatus, CommunitiesLoad.ready);
+    expect(cubit.state.canCreate, isTrue);
+    expect(cubit.state.directory.single.communityId, 'c1');
+    expect(cubit.state.directoryStatus, CommunitiesLoad.ready);
+    expect(cubit.state.directoryHasMore, isTrue);
+  });
+
+  test('Show more with an expired token starts the list again', () async {
+    stubPage(rows: [_c(1)], next: 'old');
+    final cubit = CommunitiesCubit(repository: repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: 'old',
+        sort: null,
+      ),
+    ).thenThrow(const ValidationException('expired', field: 'page_token'));
+    stubPage(rows: [_c(2)]);
+    expect(await cubit.loadMoreDirectory(), isNull);
+    expect(cubit.state.directory.single.communityId, 'c2');
+    expect(cubit.state.directoryLoadingMore, isFalse);
+  });
 }

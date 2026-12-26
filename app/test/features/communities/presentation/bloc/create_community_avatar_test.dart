@@ -318,4 +318,20 @@ void main() {
     expect(c.state.error, isNotNull);
     await c.close();
   });
+
+  test('a photo taken back after a failed Save is another request', () async {
+    stubHappyUpload(mediaRepo);
+    final c = build();
+    addTearDown(c.close);
+    picker.nextAvatar = imageBytes('a');
+    await c.pickAvatar();
+    failWith = const NetworkException('offline');
+    Future<void> rename() =>
+        c.create(name: 'Chess', description: 'Weekly games', rules: _rules);
+    await rename();
+    c.removeAvatar();
+    await rename();
+    expect(sentAvatars, ['m1', null]);
+    expect(sentKeys.toSet(), hasLength(2));
+  });
 }

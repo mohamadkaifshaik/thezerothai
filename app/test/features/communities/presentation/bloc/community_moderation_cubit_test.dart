@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/domain/community_role.dart';
@@ -110,5 +112,44 @@ void main() {
     );
     expect(r.change, isNull);
     expect(r.error, isA<CommunityForbiddenException>());
+  });
+
+  test('a second tap while the first runs shares its answer', () async {
+    final gate = Completer<void>();
+    var calls = 0;
+    when(
+      () => communities.setMemberRole(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        communityId: '77',
+        userId: 'u1',
+        action: any(named: 'action'),
+      ),
+    ).thenAnswer((_) async {
+      calls++;
+      await gate.future;
+      return pb.SetMemberRoleResponse(
+        role: pb.CommunityRole.COMMUNITY_ROLE_BANNED,
+        community: pb.Community(communityId: '77'),
+      );
+    });
+    when(
+      () => communities.hidePost(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        communityId: '77',
+        postId: 'p1',
+      ),
+    ).thenAnswer((_) async {
+      calls++;
+      await gate.future;
+    });
+    const ban = pb.MemberRoleAction.MEMBER_ROLE_ACTION_BAN;
+    final roles = [cubit.setRole('u1', ban), cubit.setRole('u1', ban)];
+    final hides = [cubit.hidePost('p1'), cubit.hidePost('p1')];
+    gate.complete();
+    for (final r in await Future.wait(roles)) {
+      expect(r.change!.role, CommunityRole.banned);
+    }
+    expect(await Future.wait(hides), [null, null]);
+    expect(calls, 2);
   });
 }

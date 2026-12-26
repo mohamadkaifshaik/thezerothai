@@ -246,7 +246,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
         final intent = '$payload\u0000${avatarId ?? '-'}';
         if (_avatarIntent != intent) {
           _avatarIntent = intent;
-          if (avatarChanged) _key = _uuid.v4();
+          _key = _uuid.v4();
         }
         final r = await _repository.updateCommunity(
           idempotencyKey: _key!,
