@@ -901,10 +901,7 @@ void main() {
       await setUpJoined();
       await synced();
       rig.server.commitScript.add((
-        error: const ScreeningUnavailableException(
-          'busy',
-          retryAfter: Duration(seconds: 5),
-        ),
+        error: const NetworkException('busy', retryAfter: Duration(seconds: 5)),
         stored: false,
       ));
 
@@ -1110,7 +1107,7 @@ void main() {
         await synced();
         expect(kCommitRetryWaitMax, const Duration(minutes: 5));
         rig.server.commitScript.add((
-          error: const ScreeningUnavailableException(
+          error: const NetworkException(
             'busy',
             retryAfter: Duration(hours: 23),
           ),
@@ -1565,7 +1562,7 @@ void main() {
       await setUpJoined();
       await synced();
       rig.server.commitScript.add((
-        error: const ScreeningUnavailableException(
+        error: const NetworkException(
           'busy',
           retryAfter: Duration(seconds: 90),
         ),

@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -46,7 +48,7 @@ func denyInternal(http.Handler) http.Handler {
 // caller, supplies it.
 func TestRouteTable_ConnectAlwaysRunsTheInterceptorChain(t *testing.T) {
 	var reached atomic.Bool
-	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	rt := newRouteTable(rejectingInterceptor(), denyInternal, slog.Default(), "")
 	rt.connect(func(opts ...connect.HandlerOption) (string, http.Handler) {
 		const proc = "/test.v1.Probe/Do"
 		return proc, connect.NewUnaryHandler(proc, func(context.Context, *connect.Request[emptypb.Empty]) (*connect.Response[emptypb.Empty], error) {
@@ -74,7 +76,7 @@ func TestRouteTable_ConnectAlwaysRunsTheInterceptorChain(t *testing.T) {
 // An /internal/* handler registered through the table cannot run without the OIDC wrapper.
 func TestRouteTable_InternalIsAlwaysWrapped(t *testing.T) {
 	var reached atomic.Bool
-	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	rt := newRouteTable(rejectingInterceptor(), denyInternal, slog.Default(), "")
 	rt.internal("/internal/jobs", http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Store(true) }))
 
 	rec := httptest.NewRecorder()
@@ -96,7 +98,7 @@ func TestRouteTable_PublicIsAllowlisted(t *testing.T) {
 		}
 	}
 
-	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	rt := newRouteTable(rejectingInterceptor(), denyInternal, slog.Default(), "")
 	rt.public("/health", http.NotFoundHandler()) // allowed
 
 	defer func() {
@@ -177,7 +179,7 @@ type routeInbox struct{ calls int }
 
 func (i *routeInbox) AcceptEvent(context.Context, billing.InboxEvent) error { i.calls++; return nil }
 func TestRevenueCatRouteRequiresSignature(t *testing.T) {
-	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	rt := newRouteTable(rejectingInterceptor(), denyInternal, slog.Default(), "")
 	inbox := &routeInbox{}
 	if err := rt.revenuecat(inbox, strings.Repeat("a", 32), strings.Repeat("b", 32), []string{"app-production"}); err != nil {
 		t.Fatal(err)
@@ -195,7 +197,7 @@ func TestRevenueCatRouteRequiresSignature(t *testing.T) {
 }
 
 func TestDevPlayWebhookEnforcesSelectedReceiptEnvironment(t *testing.T) {
-	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	rt := newRouteTable(rejectingInterceptor(), denyInternal, slog.Default(), "")
 	inbox := &routeInbox{}
 	auth, secret := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	if err := rt.revenuecat(inbox, auth, secret, []string{"app-play-fixture"}, billing.Sandbox); err != nil {
@@ -227,7 +229,7 @@ func TestDevPlayWebhookEnforcesSelectedReceiptEnvironment(t *testing.T) {
 }
 
 func TestRealtimeWSRouteRequiresTicket(t *testing.T) {
-	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	rt := newRouteTable(rejectingInterceptor(), denyInternal, slog.Default(), "")
 	hub := realtime.NewHub(nil, nil, nil)
 	rt.realtimeWS(hub, func(string, time.Time) (string, error) {
 		return "", errors.New("bad ticket")
@@ -240,5 +242,26 @@ func TestRealtimeWSRouteRequiresTicket(t *testing.T) {
 	}
 	if rt.records[0].class != routeRealtimeWS || rt.records[0].pattern != "/ws/messaging" {
 		t.Fatalf("records = %+v, want realtime_ws /ws/messaging", rt.records)
+	}
+}
+
+// A panic outside the Connect chain answers 500 and is reported, without its value: net/http alone would drop the
+// connection and print it.
+func TestRoutes_PlainRoutesRecoverFromAPanic(t *testing.T) {
+	var logs bytes.Buffer
+	rt := newRouteTable(rejectingInterceptor(), func(h http.Handler) http.Handler { return h }, slog.New(slog.NewTextHandler(&logs, nil)), "")
+	boom := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("secret-uid") })
+	rt.public("/waitlist", boom)
+	rt.internal("/internal/x", boom)
+	for _, path := range []string{"/waitlist", "/internal/x"} {
+		logs.Reset()
+		w := httptest.NewRecorder()
+		rt.mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, nil))
+		if w.Code != http.StatusInternalServerError {
+			t.Errorf("%s: status = %d, want 500", path, w.Code)
+		}
+		if !strings.Contains(logs.String(), "ReportedErrorEvent") || strings.Contains(logs.String(), "secret-uid") {
+			t.Errorf("%s: log = %s", path, logs.String())
+		}
 	}
 }

@@ -1,7 +1,7 @@
 package apiserver
 
 // The daily-maintenance wrapper. The status is the backstop's alone; the trends step is
-// skipped below 3 s left, bounded to min(10 s, 28 s - elapsed), and a trends error or panic never changes the status.
+// skipped below 3 s left, bounded to 28 s - elapsed, and a trends error or panic never changes the status.
 
 import (
 	"bytes"
@@ -102,8 +102,8 @@ func TestDailyMaintenance_StepDeadline(t *testing.T) {
 		took time.Duration
 		want time.Duration
 	}{
-		{time.Second, 10 * time.Second},
-		{17 * time.Second, 10 * time.Second},
+		{time.Second, 27 * time.Second},
+		{17 * time.Second, 11 * time.Second},
 		{20 * time.Second, 8 * time.Second},
 		{24 * time.Second, 4 * time.Second},
 	} {

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/stories/domain/story_labels.dart';
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
@@ -6,6 +7,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fake_stories_repository.dart';
 
 void main() {
+  test('every refusal says why, and an unknown one what to do', () {
+    // decide.go and source.go, metadata["reason"].
+    const reasons = [
+      'account_too_new',
+      'story_mismatch',
+      'post_kind',
+      'already_added',
+      'story_full',
+      'own_node',
+      'node_closed',
+      'circular_source',
+      'source_too_new',
+      'url_shortener',
+      'source_redirects',
+      'link_not_allowed',
+      'story_locked',
+      'source_unreachable',
+      'scam_source',
+    ];
+    final said = {
+      for (final r in reasons) storyErrorMessage(StateConflictException(r)),
+    };
+    expect(said, hasLength(reasons.length));
+    final unknown = storyErrorMessage(const StateConflictException('new'));
+    expect(said, isNot(contains(unknown)));
+    expect(unknown, "That can't be done right now. Please try again later.");
+    expect(storyErrorMessage(const NetworkException('off')), 'off');
+  });
+
   test('act labels follow the story type', () {
     final e = StoryActLabels.of(StoryType.STORY_TYPE_EVENT);
     expect(

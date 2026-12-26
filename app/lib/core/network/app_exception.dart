@@ -6,6 +6,9 @@ import '../crypto/mls_pair.dart';
 const kNetworkFailureMessage =
     'No connection. Check your network and try again.';
 
+/// What a server that answered it is busy says.
+const kServerBusyMessage = "We're busy right now. Try again in a moment.";
+
 /// Typed domain errors the UI branches on. Callers must never pattern-match
 /// on a raw error message string (see `dzeroth.common.v1.ErrorReason`).
 ///
@@ -323,9 +326,13 @@ final class UnauthenticatedException extends AppException {
   const UnauthenticatedException(super.message);
 }
 
-/// No network connectivity, or the API/Cloud Run instance is unreachable.
+/// No network connectivity, or the API/Cloud Run instance is unreachable or
+/// busy. The request may have landed: it is sent again under the same key.
 final class NetworkException extends AppException {
-  const NetworkException(super.message);
+  const NetworkException(super.message, {this.retryAfter});
+
+  /// Set when the server answered that it is busy: not before this.
+  final Duration? retryAfter;
 }
 
 /// A photo upload to storage did not complete (the signed URL expired or was

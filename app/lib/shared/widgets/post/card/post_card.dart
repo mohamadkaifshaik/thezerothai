@@ -392,6 +392,7 @@ class PostCard extends StatelessWidget {
                 pinControl: pinControl,
                 moderationControl: moderationControl,
                 onAddContext: _addContextAction(context),
+                onRateContext: _rateContextAction(context),
                 longPressOnly: true,
               ),
             ),
@@ -452,6 +453,7 @@ class PostCard extends StatelessWidget {
                 moderationControl: moderationControl,
                 onRelationshipChanged: onRelationshipChanged,
                 onAddContext: _addContextAction(context),
+                onRateContext: _rateContextAction(context),
               ),
       );
     }
@@ -683,6 +685,7 @@ class PostCard extends StatelessWidget {
       moderationControl: moderationControl,
       onRelationshipChanged: onRelationshipChanged,
       onAddContext: _addContextAction(context),
+      onRateContext: _rateContextAction(context),
     );
     final spokenPosition = threadPosition?.replaceFirst('/', ' of ');
     final header = Row(

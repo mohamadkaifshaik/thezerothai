@@ -35,12 +35,16 @@ func NewProcedureSet(procedures ...string) ProcedureSet {
 // mechanically from each RPC's declared `idempotency_level` (proto: NO_SIDE_EFFECTS = read-only,
 // everything else = mutating) via req.Spec().IdempotencyLevel — no hand-maintained list to go stale. In
 // "nomedia" mode, media lists the media-upload procedures to block (no mechanical signal for that).
-func Interceptor(mode config.DegradedMode, media ProcedureSet) connect.UnaryInterceptorFunc {
+//
+// reads are procedures that pass in "readonly" mode without that declaration: reads whose normal answer may write, which
+// the composition root serves without writing in this mode.
+func Interceptor(mode config.DegradedMode, media ProcedureSet, reads ...string) connect.UnaryInterceptorFunc {
+	allowed := NewProcedureSet(reads...)
 	interceptor := func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			switch mode {
 			case config.DegradedReadonly:
-				if req.Spec().IdempotencyLevel != connect.IdempotencyNoSideEffects {
+				if _, ok := allowed[req.Spec().Procedure]; !ok && req.Spec().IdempotencyLevel != connect.IdempotencyNoSideEffects {
 					return nil, blockedErr("the service is temporarily read-only, please try again shortly")
 				}
 			case config.DegradedNoMedia:

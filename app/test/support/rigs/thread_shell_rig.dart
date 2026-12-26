@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/rankings/domain/rankings_feature_flag.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -277,7 +278,7 @@ class ThreadShellRig {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
-        enabledFeatures: flags,
+        enabledFeatures: {...flags, kFeatureRankings},
         profile: identity.Profile(userId: viewerUserId, handle: 'me'),
       ),
     );

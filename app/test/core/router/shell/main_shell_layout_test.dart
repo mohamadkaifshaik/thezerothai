@@ -138,6 +138,7 @@ void main() {
     GraphRepository? graph,
     EdgeInsets padding = EdgeInsets.zero,
     HomeRetapSignal? retap,
+    bool rankings = true,
   }) async {
     whenListen(
       onboarding,
@@ -146,7 +147,7 @@ void main() {
         status: OnboardingStatus.ready,
         refreshFailed: refreshFailed,
         pendingFollowRequestCount: pendingFollowRequests,
-        enabledFeatures: {...flags},
+        enabledFeatures: {...flags, if (rankings) 'rankings'},
         profile: profile
             ? identity.Profile(
                 userId: 'u-alice',
@@ -466,6 +467,34 @@ void main() {
       expect(find.text('rankings body'), findsOneWidget);
       expect(find.byType(AppDrawer), findsNothing);
     });
+
+    testWidgets('no Rankings in the drawer while the feature is off', (
+      tester,
+    ) async {
+      await pump(tester, rankings: false);
+      await tester.tap(find.bySemanticsLabel('Open account menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('Rankings'), findsNothing);
+    });
+
+    for (final width in [800.0, 1400.0]) {
+      testWidgets('no Rankings on the rail at $width while the feature is '
+          'off, on its own page too', (tester) async {
+        await pump(tester, width: width, rankings: false);
+        expect(find.byType(AppNavRail), findsOneWidget);
+        expect(findDz(DzIcons.trophy), findsNothing);
+
+        await pump(
+          tester,
+          width: width,
+          rankings: false,
+          location: '/rankings',
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('rankings body'), findsOneWidget);
+      });
+    }
 
     testWidgets('Profile is reached through the drawer, not the bar', (
       tester,

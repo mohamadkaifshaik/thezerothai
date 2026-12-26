@@ -127,9 +127,11 @@ func (s *service) isNewAccountAt(created, now time.Time) bool {
 }
 
 // screeningUnavailable is the retryable "image checks are temporarily unavailable" answer, with retry_after (A5.6).
+// metadata["unavailable"] tells the app it is the checks: every other busy answer is UNAVAILABLE with a retry_after too.
 func screeningUnavailable(cause error) error {
 	return apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
-		"image checks are temporarily unavailable, please try again").WithCause(cause).WithRetryAfter(screeningRetryAfter)
+		"image checks are temporarily unavailable, please try again").WithCause(cause).
+		WithMeta("unavailable", "image_checks").WithRetryAfter(screeningRetryAfter)
 }
 
 // unbilled reports whether a failed Vision call is known not to have been billed, so its unit goes back to BOTH counters (the per-uid cap and

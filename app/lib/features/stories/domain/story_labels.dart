@@ -1,3 +1,4 @@
+import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 
@@ -65,6 +66,37 @@ bool storyStillDeveloping(pb.StorySummary s) =>
 
 bool storyIsScam(pb.StorySummary s) =>
     s.status == StoryStatus.STORY_STATUS_SCAM_WARNING;
+
+/// What a refused note, rating or report says ([StateConflictException] is
+/// the server's `metadata["reason"]`: decide.go and source.go).
+String storyErrorMessage(AppException error) => switch (error) {
+  StateConflictException(:final reason) => switch (reason) {
+    'account_too_new' => 'New accounts can take part after 7 days.',
+    'story_mismatch' => 'This post already belongs to another story.',
+    'post_kind' => 'Add context to the original post, not the repost.',
+    'already_added' => 'You already added context to this part of the story.',
+    'story_full' => "This story can't take any more notes.",
+    'own_node' => "You can't rate or report your own note.",
+    'node_closed' => 'This note is closed.',
+    'circular_source' => "The source can't be the same site the post links to.",
+    'source_too_new' =>
+      "This source's website is too new to be used as evidence.",
+    'url_shortener' =>
+      'Short links hide where they go. Paste the full link instead.',
+    'source_redirects' =>
+      "This link doesn't lead straight to a public page. Paste the page's "
+          'own link.',
+    'source_unreachable' =>
+      "We couldn't open this link. Check it, or use another source.",
+    'scam_source' =>
+      "This link was flagged as a scam and can't be used as a source.",
+    'link_not_allowed' =>
+      "Only the post's author can add it to an existing story.",
+    'story_locked' => "Context can't be added to a scam warning.",
+    _ => "That can't be done right now. Please try again later.",
+  },
+  _ => error.message,
+};
 
 /// Maximum summary length, in characters (the server counts code points).
 const kStorySummaryMax = 280;

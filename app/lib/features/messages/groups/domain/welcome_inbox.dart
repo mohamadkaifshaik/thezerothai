@@ -46,7 +46,6 @@ class _WelcomeInbox {
         } on AppException catch (error) {
           if (session != _session) return;
           if (error is! NetworkException &&
-              error is! ScreeningUnavailableException &&
               !(error is RateLimitedException && !error.isDaily)) {
             if (error is ValidationException || error is NotFoundException) {
               _refused.addAll(ids);
@@ -57,7 +56,7 @@ class _WelcomeInbox {
           final delay = Duration(seconds: 1 << attempt);
           final minimum = switch (error) {
             RateLimitedException() => error.retryAfter,
-            ScreeningUnavailableException() => error.retryAfter,
+            NetworkException() => error.retryAfter,
             _ => null,
           };
           await _ackDelay(minimum != null && minimum > delay ? minimum : delay);

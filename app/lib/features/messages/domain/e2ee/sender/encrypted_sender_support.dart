@@ -10,7 +10,6 @@ part of 'encrypted_sender.dart';
 /// sent again; nothing is encrypted again.
 bool _outcomeUnknown(AppException e) => switch (e) {
   NetworkException() ||
-  ScreeningUnavailableException() ||
   UnknownApiException() ||
   UnauthenticatedException() ||
   AppCheckRequiredException() ||

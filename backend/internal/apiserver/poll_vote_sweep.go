@@ -65,13 +65,26 @@ func (s pollVoteSweepStep) Refresh(ctx context.Context) error {
 // maintenance wrapper drops that error, so a step reports its own failures or is wrapped in reportedStep.
 type stepChain []trendsStep
 
-// Refresh implements trendsStep.
+// stepReserve is what a step leaves for each one after it, so a slow one never starves the last.
+const stepReserve = 2 * time.Second
+
+// Refresh implements trendsStep. Each step gets at most trendsStepMax of what is left.
 func (c stepChain) Refresh(ctx context.Context) error {
 	var err error
-	for _, s := range c {
-		err = errors.Join(err, s.Refresh(ctx))
+	for i, s := range c {
+		err = errors.Join(err, c.run(ctx, i, s))
 	}
 	return err
+}
+
+func (c stepChain) run(ctx context.Context, i int, s trendsStep) error {
+	budget := trendsStepMax
+	if deadline, ok := ctx.Deadline(); ok {
+		budget = min(budget, time.Until(deadline)-time.Duration(len(c)-1-i)*stepReserve)
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	return s.Refresh(ctx)
 }
 
 // reportedStep logs and reports the error of a step that does neither itself. Without it such a step could fail on
