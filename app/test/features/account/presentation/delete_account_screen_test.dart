@@ -969,6 +969,67 @@ void main() {
     },
   );
 
+  group('for a suspended account', () {
+    // AccountRestrictedView opens it over itself, not by its route.
+    Future<void> openOver(WidgetTester tester) async {
+      await pump(
+        tester,
+        wrapScreen: (_) => Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DeleteAccountScreen(suspended: true),
+              ),
+            ),
+            child: const Text('restricted stub'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('restricted stub'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('its profile not loaded, DELETE confirms and the account goes', (
+      tester,
+    ) async {
+      // GetMe is refused, so a device without the cached profile has no handle.
+      whenListen(
+        onboardingBloc,
+        const Stream<OnboardingState>.empty(),
+        initialState: const OnboardingState(
+          status: OnboardingStatus.loading,
+          accountRestricted: true,
+        ),
+      );
+      await openOver(tester);
+      expect(find.textContaining("haven't made a profile"), findsNothing);
+      expect(find.text('Keep setting up'), findsNothing);
+      expect(find.text('Your profile and handle'), findsOneWidget);
+      expect(enabled(tester), isFalse);
+
+      await typeHandle(tester, 'delete');
+      expect(enabled(tester), isTrue);
+      await tapDelete(tester);
+      await tester.pumpAndSettle();
+      verify(
+        () => accounts.deleteAccount(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
+    });
+
+    testWidgets('its handle known, it is asked for as usual', (tester) async {
+      await openOver(tester);
+      await typeHandle(tester, 'delete');
+      expect(enabled(tester), isFalse);
+      await typeHandle(tester, 'kaif');
+      expect(enabled(tester), isTrue);
+      // The export route is behind the restricted view, which offers its own.
+      expect(find.text('Download my data first'), findsNothing);
+    });
+  });
+
   group('during setup (no profile yet)', () {
     setUp(() {
       whenListen(

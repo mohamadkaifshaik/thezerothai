@@ -22,6 +22,7 @@ import '../sync/daily_ledger.dart';
 import 'deferred_record.dart';
 import '../pipeline/e2ee_types.dart';
 import '../sender/message_content_codec.dart';
+import '../sender/mls_envelope.dart';
 import 'mls_control_processor.dart';
 import '../pipeline/pipeline_support.dart' show deviceGenerationOf;
 import 'receive_record.dart';
@@ -185,8 +186,9 @@ class MessageReceiver implements EpochMessageSink {
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
 
   /// Called once a peer's message is stored visible on this device (the
-  /// delivered receipt's source, audit PR 3.1). Set by the pipeline's parts;
-  /// never given text. Null: nothing is told.
+  /// delivered receipt's source, audit PR 3.1), never for a control: a
+  /// receipt answered with a receipt would go back and forth for good. Set by
+  /// the pipeline's parts; never given text. Null: nothing is told.
   void Function(String conversationId, String messageId, int createdAtMicros)?
   onPeerMessageStored;
 
@@ -877,7 +879,8 @@ class MessageReceiver implements EpochMessageSink {
             row != null &&
             !row.mine &&
             row.kind == StoredMessageKind.message &&
-            row.state == StoredMessageState.visible) {
+            row.state == StoredMessageState.visible &&
+            !isControlContent(row.content ?? const [])) {
           onPeerMessageStored?.call(id, mid, at);
         }
         return wrote;

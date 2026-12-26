@@ -5,10 +5,13 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/account/data/account_repository.dart';
 import 'package:dzeroth/features/account/presentation/data_export_screen.dart';
+import 'package:dzeroth/features/account/presentation/delete_account_screen.dart';
 import 'package:dzeroth/features/account/presentation/widgets/account_restricted_view.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/notifications/data/push_opt_in_store.dart';
+import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -23,6 +26,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/fakes/fake_drafts_repository.dart';
+import '../../../../support/fakes/fake_push_opt_in_store.dart';
 
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -211,6 +217,12 @@ void main() {
             RepositoryProvider<AccountRepository>.value(value: _MockAccounts()),
             RepositoryProvider<AppDatabase>.value(value: database),
             RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+            RepositoryProvider<PushOptInStore>.value(
+              value: FakePushOptInStore(),
+            ),
+            RepositoryProvider<DraftsRepository>.value(
+              value: FakeDraftsRepository(),
+            ),
           ],
           child: wrap(),
         ),
@@ -280,11 +292,38 @@ void main() {
       expect(find.text('Account suspended'), findsOneWidget);
     });
 
+    testWidgets('a suspended person can delete their account', (tester) async {
+      when(() => repository.reauthUsesPassword).thenReturn(true);
+      when(moderation.myEnforcements).thenAnswer(
+        (_) async => [
+          pb.Enforcement(
+            enforcementId: '1',
+            kind: pb.EnforcementKind.ENFORCEMENT_KIND_BAN,
+            active: true,
+          ),
+        ],
+      );
+      await open(tester, restricted);
+      await tester.ensureVisible(find.text('Delete my account'));
+      await tester.tap(find.text('Delete my account'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DeleteAccountScreen>(find.byType(DeleteAccountScreen))
+            .suspended,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountRestrictedView), findsOneWidget);
+    });
+
     testWidgets('without such a decision it may be a deletion', (tester) async {
       when(moderation.myEnforcements).thenAnswer((_) async => []);
       await open(tester, restricted);
       expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
       expect(find.text('Download my data'), findsNothing);
+      expect(find.text('Delete my account'), findsNothing);
     });
 
     testWidgets('decisions that could not load leave the way to them', (

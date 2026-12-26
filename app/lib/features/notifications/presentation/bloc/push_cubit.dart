@@ -111,7 +111,7 @@ class PushState {
 ///   the router exists, before GetMe answers (audit P1-4); [start] then never
 ///   opens it a second time.
 /// - [resume] (app back in the foreground) opens a tapped message
-///   notification, hands queued Mark-as-read and Inline-reply actions to
+///   notification, hands queued Mark-as-read actions to
 ///   [onNotificationActions] (audit P0-2), and re-reads the OS permission: a
 ///   revoked permission unregisters this device server-side, a granted one
 ///   registers it (audit P1-11).
@@ -199,7 +199,7 @@ class PushCubit extends Cubit<PushState> {
   /// `AppWidget`.
   VoidCallback? onBadgeSync;
 
-  /// Runs queued notification actions (Mark as read, Inline reply) taken while
+  /// Runs queued notification actions (Mark as read) taken while
   /// the app was not running them. Set by `AppWidget`, which owns messaging.
   Future<void> Function(List<PendingNotificationAction> actions)?
   onNotificationActions;

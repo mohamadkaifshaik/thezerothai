@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
-import androidx.core.app.RemoteInput
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -97,7 +96,6 @@ class MessageNotificationChannel(
         const val CHANNEL_NAME = "dzeroth/local_notifications"
         const val MESSAGES_CHANNEL_ID = "messages"
         const val MESSAGES_GROUP_KEY = "com.dzeroth.dzeroth.MESSAGES"
-        const val KEY_REPLY_TEXT = "key_reply_text"
         const val EXTRA_CONVERSATION_ID = "conversationId"
         private const val PREFS_NAME = "dzeroth_notif_actions"
         private const val PREVIEW_PREFS_NAME = "dzeroth_notif_previews"
@@ -221,34 +219,6 @@ class MessageNotificationChannel(
                 .setShowsUserInterface(false)
                 .build()
 
-            // Inline Reply action (RemoteInput).
-            val remoteInput = RemoteInput.Builder(KEY_REPLY_TEXT)
-                .setLabel("Reply")
-                .build()
-            val replyIntent = Intent(context, MessageNotificationActionReceiver::class.java).apply {
-                action = MessageNotificationActionReceiver.ACTION_INLINE_REPLY
-                putExtra(EXTRA_CONVERSATION_ID, conversationId)
-            }
-            val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            val replyPending = PendingIntent.getBroadcast(
-                context,
-                notifId xor 0x2002,
-                replyIntent,
-                replyFlags,
-            )
-            val replyAction = NotificationCompat.Action.Builder(
-                0,
-                "Reply",
-                replyPending,
-            ).addRemoteInput(remoteInput)
-                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-                .setShowsUserInterface(false)
-                .build()
-
             val builder = NotificationCompat.Builder(context, MESSAGES_CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setStyle(style)
@@ -267,7 +237,6 @@ class MessageNotificationChannel(
                 .setGroup(MESSAGES_GROUP_KEY)
                 .setContentIntent(openPending)
                 .addAction(markReadAction)
-                .addAction(replyAction)
 
             try {
                 NotificationManagerCompat.from(context).notify(notifId, builder.build())
@@ -280,7 +249,7 @@ class MessageNotificationChannel(
             NotificationManagerCompat.from(context).cancel(notificationIdFor(conversationId))
         }
 
-        internal fun existingMessagingStyle(
+        private fun existingMessagingStyle(
             context: Context,
             notifId: Int,
             fallbackUser: Person,

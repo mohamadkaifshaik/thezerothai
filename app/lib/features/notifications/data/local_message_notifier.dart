@@ -2,22 +2,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Kind of user action taken directly from an OS message notification.
-enum NotificationActionKind { markRead, inlineReply }
+enum NotificationActionKind { markRead }
 
 /// One queued action captured natively by `MessageNotificationActionReceiver`
-/// (Mark as Read or Inline Reply) waiting to be executed by Flutter.
+/// (Mark as read) waiting to be executed by Flutter.
 @immutable
 class PendingNotificationAction {
   const PendingNotificationAction({
     required this.kind,
     required this.conversationId,
-    this.text = '',
     this.atMs = 0,
   });
 
   final NotificationActionKind kind;
   final String conversationId;
-  final String text;
   final int atMs;
 
   static PendingNotificationAction? fromMap(Map<Object?, Object?> raw) {
@@ -26,16 +24,13 @@ class PendingNotificationAction {
     if (action is! String || convId is! String || convId.isEmpty) return null;
     final kind = switch (action) {
       'mark_read' => NotificationActionKind.markRead,
-      'inline_reply' => NotificationActionKind.inlineReply,
       _ => null,
     };
     if (kind == null) return null;
-    final text = raw['text'] is String ? raw['text'] as String : '';
     final atMs = raw['atMs'] is int ? raw['atMs'] as int : 0;
     return PendingNotificationAction(
       kind: kind,
       conversationId: convId,
-      text: text,
       atMs: atMs,
     );
   }

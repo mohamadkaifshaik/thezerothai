@@ -624,6 +624,15 @@ void _scenario() {
           if (!x.thisDevice && x.inDirectory) x,
       ];
       expect(others, hasLength(1), reason: 'A1 lists A2');
+      // A2 owes nothing when it is removed: its receipt for the last message
+      // follows that message by 2 s, and could fall in the removal, before A2
+      // knows of it.
+      await w.eventually('A2 has sent what it owed', () async {
+        final sent = a2.wire.sends.length;
+        await Future<void>.delayed(const Duration(seconds: 3));
+        return a2.wire.sends.length == sent &&
+            (await a2.vault.outbox(conversationId: conv)).items.isEmpty;
+      });
       final a2SendsBefore = a2.wire.sends.length;
       await a1.port.removeDevice(others.single.ref);
       // Taken after the removal answered: a background upload A2 made while

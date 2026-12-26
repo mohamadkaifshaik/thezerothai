@@ -18,6 +18,7 @@ import '../../../moderation/domain/enforcement_copy.dart';
 import '../../../moderation/presentation/account_status_screen.dart';
 import '../../../moderation/presentation/bloc/account_status_cubit.dart';
 import '../data_export_screen.dart';
+import '../delete_account_screen.dart';
 
 /// Shown under the restriction: someone who just deleted their account and
 /// signed in again sees this view until the erasure finishes.
@@ -78,6 +79,14 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
     ),
   );
 
+  void _openDelete() => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const DeleteAccountScreen(suspended: true),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
@@ -105,13 +114,20 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
           onPressed: () => unawaited(_openDecision()),
         ),
         // Not while the account may be being deleted: its data is going.
-        if (decision != null)
+        if (decision != null) ...[
           AppPillButton(
             label: 'Download my data',
             variant: AppButtonVariant.outline,
             size: AppButtonSize.large,
             onPressed: _openExport,
           ),
+          AppPillButton(
+            label: 'Delete my account',
+            variant: AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            onPressed: _openDelete,
+          ),
+        ],
         AppPillButton(
           label: 'Sign out',
           variant: AppButtonVariant.text,
