@@ -114,6 +114,7 @@ input[type="text"], input[type="number"], input[type="datetime-local"], select, 
 .btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
 .btn-ghost:hover { color: var(--text); }
 .btn-danger { background: var(--danger); color: white; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .upload-zone {
   border: 2px dashed var(--border);
@@ -164,6 +165,17 @@ input[type="text"], input[type="number"], input[type="datetime-local"], select, 
   position: fixed; bottom: 20px; right: 20px; z-index: 100;
   background: var(--surface-2); border: 1px solid var(--accent);
   padding: 12px 18px; border-radius: 8px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+
+.compose-warning {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .modal {

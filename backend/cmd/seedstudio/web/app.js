@@ -1,9 +1,58 @@
+function newClientId() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
+    return window.crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 const state = {
   data: null,
   accounts: [],
   attachedMedia: [], // [{mediaId, filename}]
   coverMedia: null,  // {mediaId, filename}
+  postClientId: newClientId(),
+  articleClientId: newClientId(),
+  postClientIdAttempted: false,
+  articleClientIdAttempted: false,
+  postMayHaveCommitted: false,
+  articleMayHaveCommitted: false,
+  postInFlight: false,
+  articleInFlight: false,
 };
+
+function setComposeWarning(elId, msg) {
+  const el = $(elId);
+  if (!el) return;
+  if (!msg) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
+
+function rotatePostClientIdIfAttempted() {
+  if (state.postClientIdAttempted) {
+    state.postClientId = newClientId();
+    state.postClientIdAttempted = false;
+    if (state.postMayHaveCommitted) {
+      setComposeWarning("postAmbiguousWarning",
+        "The earlier unconfirmed post may have already gone through. Because you edited the form, publishing now will use a new ID — check the account's feed first so you don't post twice.");
+    }
+  }
+}
+
+function rotateArticleClientIdIfAttempted() {
+  if (state.articleClientIdAttempted) {
+    state.articleClientId = newClientId();
+    state.articleClientIdAttempted = false;
+    if (state.articleMayHaveCommitted) {
+      setComposeWarning("artAmbiguousWarning",
+        "The earlier unconfirmed article may have already gone through. Because you edited the form, publishing now will use a new ID — check the account's feed first so you don't publish twice.");
+    }
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,7 +76,13 @@ async function api(path, opts = {}) {
   const text = await res.text();
   let json = {};
   try { json = JSON.parse(text); } catch { json = { error: text }; }
-  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(json.error || `HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    err.validationError = Boolean(json.validationError);
+    err.mayHaveCommitted = Boolean(json.mayHaveCommitted) || res.status >= 500;
+    throw err;
+  }
   return json;
 }
 
@@ -493,6 +548,7 @@ function renderAttachedMedia() {
     chip.innerHTML = `${esc(m.filename)} (<code>${esc(m.mediaId.slice(0, 8))}…</code>) <button type="button">&times;</button>`;
     chip.querySelector("button").addEventListener("click", () => {
       state.attachedMedia.splice(idx, 1);
+      rotatePostClientIdIfAttempted();
       renderAttachedMedia();
     });
     el.appendChild(chip);
@@ -513,6 +569,7 @@ $("btnUploadPostMedia").addEventListener("click", async () => {
       showToast(`Uploading ${file.name}...`);
       const res = await api("/api/media/upload", { method: "POST", body: fd });
       state.attachedMedia.push(res);
+      rotatePostClientIdIfAttempted();
       renderAttachedMedia();
       showToast(`Uploaded ${file.name} (READY)`);
     } catch (e) {
@@ -522,16 +579,29 @@ $("btnUploadPostMedia").addEventListener("click", async () => {
   $("postMediaInput").value = "";
 });
 
+for (const id of ["postAccountSelect", "postCommunitySelect", "postTypeSelect", "postText", "pollChoices", "pollDuration", "parentPostId", "postScheduleAt"]) {
+  $(id).addEventListener("input", rotatePostClientIdIfAttempted);
+  $(id).addEventListener("change", rotatePostClientIdIfAttempted);
+}
+
 $("btnPublishPost").addEventListener("click", async () => {
+  if (state.postInFlight) return;
   const accountKey = $("postAccountSelect").value;
   if (!accountKey) return showToast("Select a persona first", true);
   const postType = $("postTypeSelect").value;
   const sched = $("postScheduleAt").value;
+  const btn = $("btnPublishPost");
+  const origLabel = btn.textContent;
+  state.postInFlight = true;
+  state.postClientIdAttempted = true;
+  btn.disabled = true;
+  btn.textContent = "Publishing…";
   try {
     const res = await api("/api/compose/post", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        clientId: state.postClientId,
         accountKey,
         communityKey: $("postCommunitySelect").value,
         postType,
@@ -544,6 +614,11 @@ $("btnPublishPost").addEventListener("click", async () => {
         mode: sched ? "auto_schedule" : "now",
       }),
     });
+    // Rotate clientId after success; unchanged retries after a network/5xx/in-progress failure reuse the same ID.
+    state.postClientId = newClientId();
+    state.postClientIdAttempted = false;
+    state.postMayHaveCommitted = false;
+    setComposeWarning("postAmbiguousWarning", "");
     $("postText").value = "";
     $("postCharCount").textContent = "(0 / 280)";
     state.attachedMedia = [];
@@ -551,7 +626,29 @@ $("btnPublishPost").addEventListener("click", async () => {
     await refreshState();
     showToast(`Post ${res.status}: ${res.postId || res.scheduledId || res.message}`);
   } catch (e) {
-    showToast(e.message, true);
+    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply/precondition errors
+    // keep the same clientId so an unchanged retry reuses the same idempotency key.
+    const mayHaveCommitted = !e || e.mayHaveCommitted === true || !e.httpStatus || e.httpStatus >= 500;
+    if (e && e.validationError === true) {
+      state.postClientId = newClientId();
+      state.postClientIdAttempted = false;
+      state.postMayHaveCommitted = false;
+      setComposeWarning("postAmbiguousWarning", "");
+      showToast(e.message, true);
+    } else if (mayHaveCommitted) {
+      state.postMayHaveCommitted = true;
+      setComposeWarning("postAmbiguousWarning",
+        "This post may have already gone through (reply was lost or upstream returned an error). Click Publish Post again without editing to retry safely with the same ID, or check the account's feed before editing.");
+      showToast(`${e.message} — This post may have already gone through; check the feed before editing, or retry without editing.`, true);
+    } else {
+      state.postMayHaveCommitted = false;
+      setComposeWarning("postAmbiguousWarning", "");
+      showToast(e.message, true);
+    }
+  } finally {
+    state.postInFlight = false;
+    btn.disabled = false;
+    btn.textContent = origLabel;
   }
 });
 
@@ -568,6 +665,7 @@ $("btnUploadCover").addEventListener("click", async () => {
     showToast("Uploading cover image...");
     const res = await api("/api/media/upload", { method: "POST", body: fd });
     state.coverMedia = res;
+    rotateArticleClientIdIfAttempted();
     $("artCoverChip").innerHTML = `<span class="chip">${esc(res.filename)} (<code>${esc(res.mediaId.slice(0, 8))}…</code>)</span>`;
     showToast("Cover uploaded (READY)");
   } catch (e) {
@@ -588,6 +686,7 @@ $("artInlineImgInput").addEventListener("change", async (ev) => {
     const res = await api("/api/media/upload", { method: "POST", body: fd });
     const ta = $("artBody");
     ta.value += `\n\n![${file.name}](${res.mediaId})\n`;
+    rotateArticleClientIdIfAttempted();
     showToast("Inline image uploaded & inserted into Markdown");
   } catch (e) {
     showToast(e.message, true);
@@ -595,15 +694,28 @@ $("artInlineImgInput").addEventListener("change", async (ev) => {
   ev.target.value = "";
 });
 
+for (const id of ["artAccountSelect", "artTitle", "artBody", "artCaption", "artScheduleAt"]) {
+  $(id).addEventListener("input", rotateArticleClientIdIfAttempted);
+  $(id).addEventListener("change", rotateArticleClientIdIfAttempted);
+}
+
 $("btnPublishArticle").addEventListener("click", async () => {
+  if (state.articleInFlight) return;
   const accountKey = $("artAccountSelect").value;
   if (!accountKey) return showToast("Select author persona first", true);
   const sched = $("artScheduleAt").value;
+  const btn = $("btnPublishArticle");
+  const origLabel = btn.textContent;
+  state.articleInFlight = true;
+  state.articleClientIdAttempted = true;
+  btn.disabled = true;
+  btn.textContent = "Publishing…";
   try {
     const res = await api("/api/compose/article", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        clientId: state.articleClientId,
         accountKey,
         title: $("artTitle").value.trim(),
         coverMediaId: state.coverMedia?.mediaId || "",
@@ -612,6 +724,11 @@ $("btnPublishArticle").addEventListener("click", async () => {
         scheduledAt: sched ? new Date(sched).toISOString() : "",
       }),
     });
+    // Rotate clientId after success; unchanged retries after a network/5xx/in-progress failure reuse the same ID.
+    state.articleClientId = newClientId();
+    state.articleClientIdAttempted = false;
+    state.articleMayHaveCommitted = false;
+    setComposeWarning("artAmbiguousWarning", "");
     $("artTitle").value = "";
     $("artBody").value = "";
     $("artCaption").value = "";
@@ -620,7 +737,29 @@ $("btnPublishArticle").addEventListener("click", async () => {
     await refreshState();
     showToast(`Article ${res.status}: ${res.articleId || res.message}`);
   } catch (e) {
-    showToast(e.message, true);
+    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply/precondition errors
+    // keep the same clientId so an unchanged retry reuses the same idempotency key.
+    const mayHaveCommitted = !e || e.mayHaveCommitted === true || !e.httpStatus || e.httpStatus >= 500;
+    if (e && e.validationError === true) {
+      state.articleClientId = newClientId();
+      state.articleClientIdAttempted = false;
+      state.articleMayHaveCommitted = false;
+      setComposeWarning("artAmbiguousWarning", "");
+      showToast(e.message, true);
+    } else if (mayHaveCommitted) {
+      state.articleMayHaveCommitted = true;
+      setComposeWarning("artAmbiguousWarning",
+        "This article may have already gone through (or publication is still in progress). Click Publish Article again without editing to retry safely with the same ID, or check the account's feed before editing.");
+      showToast(`${e.message} — This article may have already gone through; check the feed before editing, or retry without editing.`, true);
+    } else {
+      state.articleMayHaveCommitted = false;
+      setComposeWarning("artAmbiguousWarning", "");
+      showToast(e.message, true);
+    }
+  } finally {
+    state.articleInFlight = false;
+    btn.disabled = false;
+    btn.textContent = origLabel;
   }
 });
 
