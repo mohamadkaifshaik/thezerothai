@@ -38,7 +38,12 @@ enum VerificationState {
   VERIFICATION_STATE_UNAVAILABLE = 3;
 }
 
-message GetMySubscriptionRequest {}
+message GetMySubscriptionRequest {
+  // Asks the provider again even when the last verification is recent. Set while a purchase or a restore waits to show:
+  // a status read just before it says Free, and would answer for up to 5 minutes if the provider's notice is late. Not
+  // done in read-only mode.
+  bool recheck = 1;
+}
 
 message GetMySubscriptionResponse {
   SubscriptionTier tier = 1;

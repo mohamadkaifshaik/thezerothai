@@ -182,3 +182,41 @@ func TestReadOnlyStatusAnswersFromTheStoredVerification(t *testing.T) {
 		})
 	}
 }
+
+// The status read just before checkout says Free and is still fresh when the store is done: the app asks past it.
+func TestStatusRecheckAsksTheProviderPastAFreshSnapshot(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	ids, _ := NewIdentityService(bindingStoreFunc(func(_ context.Context, b Binding) (Binding, error) { return b, nil }), b.Environment, nil)
+	free := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-time.Second)}
+	paid := free
+	paid.VerifiedAt, paid.Grants = now, []Grant{{PlusEntitlement, now.Add(24 * time.Hour)}}
+	reconciler, err := NewReconciler(recheckStore{b}, recheckProvider{paid}, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewServer(ids, verificationReaderFunc(func(context.Context, string) (Binding, Snapshot, error) { return b, free, nil }), reconciler)
+	s.now = func() time.Time { return now }
+	ctx := authn.WithClaims(context.Background(), authn.Claims{UID: b.UID})
+	for recheck, want := range map[bool]billingv1.SubscriptionTier{
+		false: billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE,
+		true:  billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS,
+	} {
+		r, err := s.GetMySubscription(ctx, connect.NewRequest(&billingv1.GetMySubscriptionRequest{Recheck: recheck}))
+		if err != nil || r.Msg.Tier != want {
+			t.Errorf("recheck=%v: %v, %v; want %v", recheck, r, err, want)
+		}
+	}
+}
+
+type recheckStore struct{ b Binding }
+
+func (s recheckStore) BeginVerification(context.Context, string) (Binding, int64, error) {
+	return s.b, 1, nil
+}
+
+func (recheckStore) CommitVerification(context.Context, Binding, int64, Snapshot) error { return nil }
+
+type recheckProvider struct{ s Snapshot }
+
+func (p recheckProvider) GetCustomer(context.Context, Binding) (Snapshot, error) { return p.s, nil }

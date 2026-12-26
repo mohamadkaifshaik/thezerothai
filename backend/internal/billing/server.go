@@ -108,7 +108,7 @@ func (s *Server) GetAvailablePlans(ctx context.Context, _ *connect.Request[billi
 	}}), nil
 }
 
-func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billingv1.GetMySubscriptionRequest]) (*connect.Response[billingv1.GetMySubscriptionResponse], error) {
+func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[billingv1.GetMySubscriptionRequest]) (*connect.Response[billingv1.GetMySubscriptionResponse], error) {
 	uid, err := caller(ctx)
 	if err != nil {
 		return nil, err
@@ -142,7 +142,7 @@ func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billi
 	}
 	snapshot := cached
 	// With no reconciler (read-only mode) the last verification answers for as long as it holds (EffectiveTier).
-	if s.reconciler != nil && !Reusable(b, snapshot, s.now()) {
+	if s.reconciler != nil && (req.Msg.GetRecheck() || !Reusable(b, snapshot, s.now())) {
 		ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 		defer cancel()
 		if snapshot, err = s.reconciler.Refresh(ctx, uid); err != nil {

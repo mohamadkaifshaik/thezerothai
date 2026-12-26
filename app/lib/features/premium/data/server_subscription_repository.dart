@@ -85,8 +85,14 @@ class ServerSubscriptionRepository
     return result;
   }
 
-  Future<SubscriptionAccess> _access(String uid, void Function() check) async {
-    final access = await _source.getAccess();
+  Future<SubscriptionAccess> _access(
+    String uid,
+    void Function() check, {
+    bool recheck = false,
+  }) async {
+    final access = await _source.getAccess(
+      recheck: recheck || _attempt != null,
+    );
     check();
     if (access.uid != uid) throw StateError('Subscription owner mismatch');
     _lastAccess = access;
@@ -174,7 +180,7 @@ class ServerSubscriptionRepository
     check,
   ) async {
     if (_gateway == null) {
-      await _access(uid, check);
+      await _access(uid, check, recheck: true);
       return const SubscriptionPurchaseResult(PurchaseDisposition.refreshed);
     }
     await _identify(check);
@@ -208,28 +214,28 @@ class ServerSubscriptionRepository
 
   /// Hosted UI shares the SDK queue and purchase uncertainty guard.
   @override
-  Future<SubscriptionPurchaseResult> presentPaywall(String uid) =>
-      _run(uid, (check) async {
-        final gateway = _gateway;
-        if (gateway is! SubscriptionHostedUiGateway ||
-            !_canBuy(await _access(uid, check))) {
-          throw StateError('Subscription purchase unavailable');
-        }
-        await _identify(check);
-        _attempt = UnresolvedPurchase.verifying;
-        _offerings = const [];
-        final SubscriptionPurchaseResult result;
-        try {
-          result = await (gateway as SubscriptionHostedUiGateway)
-              .presentPaywall();
-        } on PurchaseNotStartedException {
-          _attempt = null;
-          rethrow;
-        }
-        check();
-        _checkoutResult(result);
-        return result;
-      });
+  Future<SubscriptionPurchaseResult> presentPaywall(String uid) => _run(uid, (
+    check,
+  ) async {
+    final gateway = _gateway;
+    if (gateway is! SubscriptionHostedUiGateway ||
+        !_canBuy(await _access(uid, check))) {
+      throw StateError('Subscription purchase unavailable');
+    }
+    await _identify(check);
+    _attempt = UnresolvedPurchase.verifying;
+    _offerings = const [];
+    final SubscriptionPurchaseResult result;
+    try {
+      result = await (gateway as SubscriptionHostedUiGateway).presentPaywall();
+    } on PurchaseNotStartedException {
+      _attempt = null;
+      rethrow;
+    }
+    check();
+    _checkoutResult(result);
+    return result;
+  });
 
   @override
   Future<void> presentCustomerCenter(String uid) => _run(uid, (check) async {

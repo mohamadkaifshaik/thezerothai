@@ -4,6 +4,7 @@ import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
@@ -67,10 +68,12 @@ class _Repository
   @override
   Future<List<SubscriptionOffering>> getOfferings(String uid) async {
     offeringLoads++;
+    if (offeringsError case final error?) throw error;
     return offerings;
   }
 
   List<SubscriptionOffering> offerings = [_offering];
+  Object? offeringsError;
 
   @override
   Future<SubscriptionPurchaseResult> purchase(
@@ -253,6 +256,30 @@ void main() {
       expect(cubit.state.offerings, [_offering]);
     },
   );
+
+  testWidgets('a store that does not answer can be asked again', (
+    tester,
+  ) async {
+    repo
+      ..access = ((uid) async => _free(uid, sales: true))
+      ..offeringsError = StateError('store');
+    await cubit.setAccount('a');
+    await pumpThemed(
+      tester,
+      BlocProvider.value(value: cubit, child: const PremiumDialog()),
+      size: const Size(900, 900),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Asking the store'), findsNothing);
+    expect(cubit.canUpsell(), isTrue);
+
+    repo.offeringsError = null;
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(repo.offeringLoads, 2);
+    expect(find.text('Get Plus'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   test('closing management without a purchase permits checkout', () async {
     repo.access = (uid) async => _free(uid, sales: true);
@@ -618,20 +645,26 @@ void main() {
       await syncing.changes.close();
     });
 
-    test('an account with a billing identity attaches the store once', () async {
-      syncing.access = (uid) async => _verified(uid, SubscriptionTier.free);
-      await synced.setAccount('a');
-      await synced.refresh();
-      await pumpEventQueue();
-      expect(syncing.syncs, ['a']);
-      expect(syncing.offeringLoads, 0);
-    });
+    test(
+      'an account with a billing identity attaches the store once',
+      () async {
+        syncing.access = (uid) async => _verified(uid, SubscriptionTier.free);
+        await synced.setAccount('a');
+        await synced.refresh();
+        await pumpEventQueue();
+        expect(syncing.syncs, ['a']);
+        expect(syncing.offeringLoads, 0);
+      },
+    );
 
-    test('an account with no subscription record keeps the lazy setup', () async {
-      await synced.setAccount('a');
-      await pumpEventQueue();
-      expect(syncing.syncs, isEmpty);
-    });
+    test(
+      'an account with no subscription record keeps the lazy setup',
+      () async {
+        await synced.setAccount('a');
+        await pumpEventQueue();
+        expect(syncing.syncs, isEmpty);
+      },
+    );
 
     test('an unavailable status still attaches the store', () async {
       syncing.access = (uid) async => SubscriptionAccess(
