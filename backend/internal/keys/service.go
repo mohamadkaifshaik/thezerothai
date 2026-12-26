@@ -273,7 +273,7 @@ const fieldSessionsEnded = "other_sessions_ended"
 // mark; both before the sweep, so a failure leaves the device for the retry, which needs no sign-in and writes the same
 // cut; (4a) with the cut done and the mark's revokeDone not set, the account's Firebase refresh tokens are revoked
 // (revokeSessions, H1), then noted done on the mark; a failure is the same retryable UNAVAILABLE before the sweep, and the
-// retry revokes again; (4b) with the cut done, the account's push registrations are dropped (dropPush); a failed drop is a retryable
+// retry revokes again; (4b) with the cut done, the push registrations from before it are dropped (dropPush); a failed drop is a retryable
 // UNAVAILABLE before the sweep, so the key device stays for the retry; (5) the sweep and delete.
 func (s *service) RemoveDevice(ctx context.Context, uid, deviceID string, reason RemoveReason) (RemoveResult, error) {
 	begin(ctx, "remove")
@@ -333,7 +333,7 @@ func (s *service) RemoveDevice(ctx context.Context, uid, deviceID string, reason
 			}
 		}
 		if st.CutDone {
-			if err := s.dropPush(ctx, uid); err != nil {
+			if err := s.dropPush(ctx, uid, st.CutAt); err != nil {
 				return RemoveResult{}, err
 			}
 		}
@@ -567,8 +567,8 @@ const (
 	pushDropReasonUnknown  = "unknown"
 )
 
-// dropPush deletes the account's push registrations after a session cut (removal-server design Q9, lane D PR 5), so the
-// lost phone stops receiving notifications; honest devices register again on their next app start. It runs on every
+// dropPush deletes the push registrations of the account's sign-ins before cut (removal-server design Q9, lane D PR 5), so
+// the lost phone stops receiving notifications; honest devices register again after their next sign-in. It runs on every
 // REMOTE call whose mark carries a done cut, so the first removal drops them and a retry of the same removal tries again
 // (the drop is idempotent). It is gated like the cut write: a cut is only recorded with device_sign_out on for the
 // remover.
@@ -581,13 +581,13 @@ const (
 // definite refusal and settles from the own list (which no longer shows the stamped device), so it would never resend; a
 // plain UNAVAILABLE maps to NetworkException, which keeps the intent for the next pass. The WARN carries a fixed reason
 // and the gRPC code, never the error text, a uid, a time or a token.
-func (s *service) dropPush(ctx context.Context, uid string) error {
+func (s *service) dropPush(ctx context.Context, uid string, cut time.Time) error {
 	if s.push == nil {
 		return nil
 	}
 	dctx, cancel := context.WithTimeout(ctx, pushDropTimeout)
 	defer cancel()
-	n, err := s.push.DropPushRegistrations(dctx, uid)
+	n, err := s.push.DropPushRegistrationsBefore(dctx, uid, cut)
 	if err == nil {
 		logger.SetRequestField(ctx, fieldPushDropped, n)
 		return nil

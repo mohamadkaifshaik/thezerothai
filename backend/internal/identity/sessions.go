@@ -122,6 +122,50 @@ func seenSession(all []AccountSession, authTime time.Time, platform string, cut,
 	return keptSessions(next, cut, now), true
 }
 
+// SessionWasHeader is the request header of the GetMe the app sends right after it confirmed the person again (a new
+// sign-in at Firebase, so a new auth_time) on a device that stays signed in: the auth_time, in Unix seconds, of the
+// session that device had until then.
+const SessionWasHeader = "X-Dz-Session-Was"
+
+type sessionWasKey struct{}
+
+// WithSessionWas stamps SessionWasHeader's value into ctx; anything but a positive whole number is ignored.
+func WithSessionWas(ctx context.Context, header string) context.Context {
+	sec, err := strconv.ParseInt(header, 10, 64)
+	if err != nil || sec <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, sessionWasKey{}, time.Unix(sec, 0).UTC())
+}
+
+func sessionWas(ctx context.Context) time.Time {
+	was, _ := ctx.Value(sessionWasKey{}).(time.Time)
+	return was
+}
+
+// continuedSession is all without the open session of was, which the session of authTime continues on the same device,
+// and whether that changes anything. Only an earlier session on the same platform is taken over, and never an ended one:
+// it must stay refused. The caller's word is enough, as nothing is lost by a wrong one: a session still in use is noted
+// again by its next GetMe.
+func continuedSession(all []AccountSession, was, authTime time.Time, platform string) ([]AccountSession, bool) {
+	if was.IsZero() || was.Unix() >= authTime.Unix() {
+		return all, false
+	}
+	at := slices.IndexFunc(all, func(s AccountSession) bool { return s.is(was) && !s.Ended && s.Platform == platform })
+	if at < 0 {
+		return all, false
+	}
+	return slices.Delete(slices.Clone(all), at, at+1), true
+}
+
+// notedSession is all after a use of the session of authTime on platform (seenSession), which continues that of was
+// (continuedSession), and whether that changes what is stored.
+func notedSession(all []AccountSession, was, authTime time.Time, platform string, cut, now time.Time) ([]AccountSession, bool) {
+	next, continued := continuedSession(all, was, authTime, platform)
+	next, seen := seenSession(next, authTime, platform, cut, now)
+	return next, continued || seen
+}
+
 // endedSession is all with the session id ended, and whether that changes anything.
 func endedSession(all []AccountSession, id string, cut, now time.Time) ([]AccountSession, bool, error) {
 	next := keptSessions(all, cut, now)
@@ -179,14 +223,14 @@ func (s *service) noteSession(ctx context.Context, p Profile) {
 		return
 	}
 	now := s.now()
-	platform := string(clientinfo.FromContext(ctx).Platform)
-	if _, changed := seenSession(p.Sessions(), claims.AuthTime, platform, p.SessionsValidAfter, now); !changed {
+	platform, was := string(clientinfo.FromContext(ctx).Platform), sessionWas(ctx)
+	if _, changed := notedSession(p.Sessions(), was, claims.AuthTime, platform, p.SessionsValidAfter, now); !changed {
 		return
 	}
 	wctx, cancel := context.WithTimeout(ctx, sessionWriteTimeout)
 	defer cancel()
 	wrote, err := s.repo.UpdateSessions(wctx, p.UserID, func(cur Profile) ([]AccountSession, bool, error) {
-		next, changed := seenSession(cur.Sessions(), claims.AuthTime, platform, cur.SessionsValidAfter, now)
+		next, changed := notedSession(cur.Sessions(), was, claims.AuthTime, platform, cur.SessionsValidAfter, now)
 		return next, changed, nil
 	})
 	if wrote || err != nil {
@@ -246,8 +290,8 @@ func btoi(b bool) int {
 	return 0
 }
 
-// EndSession implements AccountSessions: one UpdateSessions transaction, then the push registrations are dropped (so a
-// lost phone stops getting notifications) and one NOTICE audit line. The drop runs on a repeat too: a failed one answers
+// EndSession implements AccountSessions: one UpdateSessions transaction, then the session's push registrations are dropped
+// (so a lost phone stops getting notifications, and no other device does) and one NOTICE audit line. The drop runs on a repeat too: a failed one answers
 // an error the app sends again.
 func (s *service) EndSession(ctx context.Context, uid, id string) error {
 	now := s.now()
@@ -264,10 +308,9 @@ func (s *service) EndSession(ctx context.Context, uid, id string) error {
 	case err != nil:
 		return logger.RedactErr(fmt.Errorf("identity: end session: %w", err), uid)
 	}
-	if s.dropPush != nil {
-		if _, err := s.dropPush(ctx, uid); err != nil {
-			return apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "please try again").
-				WithCause(logger.RedactErr(fmt.Errorf("identity: end session: drop push: %w", err), uid))
+	if sec, err := strconv.ParseInt(id, 10, 64); err == nil && s.push != nil {
+		if _, err := s.push.DropPushRegistrationsOf(ctx, uid, time.Unix(sec, 0).UTC()); err != nil {
+			return pushDropErr(uid, err)
 		}
 	}
 	s.auditLog().Log(ctx, logger.LevelNotice, "auth_event", append([]any{
@@ -276,9 +319,35 @@ func (s *service) EndSession(ctx context.Context, uid, id string) error {
 	return nil
 }
 
-// WithPushDrop wires the drop of an account's push registrations (notifications' repository; identity never imports it).
-func WithPushDrop(drop func(ctx context.Context, uid string) (int, error)) Option {
-	return func(s *service) { s.dropPush = drop }
+// PushDropper drops push registrations by the sign-in that made them (notifications' repository; identity never imports
+// it). Each answers how many it dropped, and is idempotent.
+type PushDropper interface {
+	// DropPushRegistrationsBefore drops those of uid's sign-ins before cut.
+	DropPushRegistrationsBefore(ctx context.Context, uid string, cut time.Time) (int, error)
+	// DropPushRegistrationsOf drops those that may belong to the one sign-in of signedInAt.
+	DropPushRegistrationsOf(ctx context.Context, uid string, signedInAt time.Time) (int, error)
+}
+
+// WithPushDrop wires the drop of ended sessions' push registrations.
+func WithPushDrop(d PushDropper) Option {
+	return func(s *service) { s.push = d }
+}
+
+// dropPushBefore drops the push registrations of the sessions a cut ended, so a lost phone stops getting notifications.
+// A failure is UNAVAILABLE: the app sends the call again, and every step before it is safe to repeat.
+func (s *service) dropPushBefore(ctx context.Context, uid string, cut time.Time) error {
+	if s.push == nil {
+		return nil
+	}
+	if _, err := s.push.DropPushRegistrationsBefore(ctx, uid, cut); err != nil {
+		return pushDropErr(uid, err)
+	}
+	return nil
+}
+
+func pushDropErr(uid string, err error) error {
+	return apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "please try again").
+		WithCause(logger.RedactErr(fmt.Errorf("identity: end sessions: drop push: %w", err), uid))
 }
 
 // sessionsOn guards both RPCs with the flag EndOtherSessions rides: only under it is an ended session refused.
