@@ -51,6 +51,10 @@ const Duration kDeviceKeysRemoveTimeout = Duration(seconds: 2);
 /// without its proof; kept well inside [kDeviceKeysRemoveTimeout].
 const Duration kDeviceWriteSignTimeout = Duration(milliseconds: 500);
 
+/// The same for an upload, which nobody waits for: a slow phone, or a web
+/// worker that is still starting, gets to sign.
+const Duration kDeviceUploadSignTimeout = Duration(seconds: 5);
+
 /// How long a failed sign-out waits for a removal still in flight before it
 /// registers the device again.
 const Duration kDeviceKeysRemovalWait = Duration(seconds: 30);
@@ -1030,7 +1034,8 @@ class DeviceKeysService {
 
   /// Keys audit K-2: [vault]'s device signs one write for [deviceId] of
   /// [vault]'s user. Best effort: no vault, no device, an engine error or a
-  /// signature slower than [kDeviceWriteSignTimeout] is null, and the write
+  /// signature slower than [kDeviceWriteSignTimeout] (an upload's:
+  /// [kDeviceUploadSignTimeout]) is null, and the write
   /// goes without a proof (accepted while `keys_signed_writes` is off).
   /// Reads the device state without [VaultSession.runWrite], as the device
   /// approval does: signing changes no state, and the sign-out hook must not
@@ -1057,7 +1062,12 @@ class DeviceKeysService {
         now: _now(),
         keyPackages: keyPackages,
         lastResort: lastResort,
-      ).timeout(kDeviceWriteSignTimeout, onTimeout: () => null);
+      ).timeout(
+        op == DeviceWriteOp.upload
+            ? kDeviceUploadSignTimeout
+            : kDeviceWriteSignTimeout,
+        onTimeout: () => null,
+      );
     } catch (_) {
       return null;
     }
