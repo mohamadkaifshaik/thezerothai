@@ -13,6 +13,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.da
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_ink_well.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -375,7 +376,7 @@ void main() {
       expect(inBubble(6, kReplyOriginalGone), findsOneWidget);
       expect(
         tester
-            .widget<InkWell>(
+            .widget<AppInkWell>(
               find.descendant(
                 of: bubble(6),
                 matching: find.byKey(MessageBubble.quoteKey),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../primitives/buttons/app_ink_well.dart';
 
 /// The box around something a post carries: an article, a link preview, a
 /// quoted post. One corner, one border, clipped, on the page's surface.
@@ -25,6 +26,11 @@ class PostAttachmentFrame extends StatelessWidget {
     // Callers name the action themselves.
     child: onTap == null
         ? child
-        : InkWell(onTap: onTap, excludeFromSemantics: true, child: child),
+        : AppInkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            excludeFromSemantics: true,
+            child: child,
+          ),
   );
 }

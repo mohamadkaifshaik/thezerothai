@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import 'app_page_transitions.dart';
 
 part 'app_colors.dart';
@@ -176,7 +177,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
         disabledBackgroundColor: appColors.disabledPillFill,
         disabledForegroundColor: appColors.disabledPillLabel,
         elevation: 0,
-      ),
+      ).copyWith(backgroundBuilder: AppFocusEdge.button),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -186,7 +187,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
         textStyle: textTheme.labelLarge,
         foregroundColor: colorScheme.onSurface,
         elevation: 0,
-      ),
+      ).copyWith(backgroundBuilder: AppFocusEdge.button),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
@@ -195,14 +196,18 @@ ThemeData buildAppTheme({required Brightness brightness}) {
         textStyle: textTheme.labelLarge,
         foregroundColor: appColors.accentText,
         elevation: 0,
-      ),
+      ).copyWith(backgroundBuilder: AppFocusEdge.button),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        minimumSize: tapTarget,
-        shape: pillShape,
-        textStyle: textTheme.labelLarge,
-      ).copyWith(elevation: const WidgetStatePropertyAll(0)),
+      style:
+          ElevatedButton.styleFrom(
+            minimumSize: tapTarget,
+            shape: pillShape,
+            textStyle: textTheme.labelLarge,
+          ).copyWith(
+            elevation: const WidgetStatePropertyAll(0),
+            backgroundBuilder: AppFocusEdge.button,
+          ),
     ),
     // The design draws navy at 6 %; onSurface is navy on light and keeps the
     // hover visible on the navy page (pearl at 6 %).
@@ -210,7 +215,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       style: IconButton.styleFrom(
         minimumSize: tapTarget,
         hoverColor: colorScheme.onSurface.withValues(alpha: 0.06),
-      ),
+      ).copyWith(backgroundBuilder: AppFocusEdge.button),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: colorScheme.primary,
@@ -348,7 +353,8 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       ),
     ),
     menuButtonTheme: MenuButtonThemeData(
-      style: MenuItemButton.styleFrom(minimumSize: tapTarget),
+      style: MenuItemButton.styleFrom(minimumSize: tapTarget)
+          .copyWith(backgroundBuilder: AppFocusEdge.button),
     ),
     // The drag handle is a 48 dp target.
     bottomSheetTheme: BottomSheetThemeData(

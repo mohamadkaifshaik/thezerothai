@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/media_feature_flag.dart';
 import 'editor_chrome.dart';
@@ -178,7 +179,9 @@ class EditorChoice extends StatelessWidget {
           color: selected ? EditorColors.chosen : Colors.transparent,
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: AppInkWell(
+            borderRadius: radius,
+            focusOutset: AppFocusEdge.insideBorder,
             onTap: onTap,
             child: Container(
               constraints: BoxConstraints(minHeight: height),

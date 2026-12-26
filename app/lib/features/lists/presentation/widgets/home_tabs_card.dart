@@ -8,6 +8,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -320,10 +321,14 @@ class _MoveHandle extends StatelessWidget {
               ),
             ),
         ],
-        child: DzIcon(
-          DzIcons.grip,
-          size: AppIconSize.md,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: AppFocusEdge(
+          shape: const CircleBorder(),
+          outset: const EdgeInsets.all(AppSpacing.sm),
+          child: DzIcon(
+            DzIcons.grip,
+            size: AppIconSize.md,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     ),

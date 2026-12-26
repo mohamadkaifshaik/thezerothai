@@ -10,6 +10,7 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
 import '../../../../shared/format/error_message_mapper.dart';
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import '../../../../shared/widgets/primitives/display/app_menu_pill.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
@@ -206,7 +207,13 @@ class InsightsWindowPicker extends StatelessWidget {
           spoken: 'Time range: ${_label(selected)}',
           items: (_) => [
             for (final days in kInsightsWindows)
-              PopupMenuItem(value: days, child: Text(_label(days))),
+              PopupMenuItem(
+                value: days,
+                child: AppFocusEdge(
+                  outset: AppFocusEdge.aroundText,
+                  child: Text(_label(days)),
+                ),
+              ),
           ],
           onSelected: cubit.selectWindow,
         ),

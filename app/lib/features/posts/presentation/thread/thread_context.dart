@@ -27,7 +27,7 @@ class _ContextPost extends StatelessWidget {
           authorId: view.post.author.userId,
           handle: view.post.author.handle,
           graphEnabled: graphEnabled,
-          child: InkWell(
+          child: AppInkWell(
             onTap: () =>
                 context.pushReplacement(AppRouter.postPath(view.post.postId)),
             child: ConversationRow(

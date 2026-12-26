@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../domain/community_look.dart';
 import '../../domain/community_role.dart';
@@ -66,7 +67,7 @@ class CommunityRow extends StatelessWidget {
       label: [community.name, facts, ?badge].join(', '),
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(

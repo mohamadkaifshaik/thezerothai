@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../primitives/buttons/app_ink_well.dart';
 import '../primitives/display/app_avatar.dart';
 import 'protected_badge.dart';
 import 'verified_badge.dart';
@@ -153,7 +154,7 @@ class PersonRow extends StatelessWidget {
       ),
       actions: trailing ?? const SizedBox.shrink(),
     );
-    final row = InkWell(
+    final row = AppInkWell(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

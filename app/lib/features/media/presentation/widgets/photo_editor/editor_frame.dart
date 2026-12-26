@@ -6,6 +6,7 @@ import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import 'editor_chrome.dart';
 
 /// Shows [builder] over the whole window on the tablet and desktop layouts:
@@ -507,7 +508,8 @@ class EditorRailButton extends StatelessWidget {
         color: tool.selected ? EditorColors.onButton : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.field),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: AppInkWell(
+          borderRadius: BorderRadius.circular(AppRadius.field),
           onTap: tool.onPressed,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: minHeight),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 
@@ -122,7 +123,7 @@ class ThreadTitle extends StatelessWidget {
       label: semanticLabel,
       excludeSemantics: true,
       onTap: onTap,
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      child: onTap == null ? content : AppInkWell(onTap: onTap, child: content),
     );
   }
 }

@@ -2,6 +2,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 
 import 'dart:async';
@@ -150,7 +151,8 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                   color: colors.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(AppRadius.field),
                   clipBehavior: Clip.antiAlias,
-                  child: InkWell(
+                  child: AppInkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.field),
                     key: const ValueKey('foreground-message-banner'),
                     onTap: () {
                       final route = current.route;

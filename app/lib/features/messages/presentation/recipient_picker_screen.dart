@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import 'e2ee/encryption_access_builder.dart';
 import 'widgets/not_encrypted_note.dart';
 import '../../../core/widgets/layout/dialog_layout.dart';
@@ -645,7 +647,7 @@ class _DiscRow extends StatelessWidget {
       label: title,
       excludeSemantics: true,
       onTap: busy ? null : onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -826,7 +828,7 @@ class _PickerRow extends StatelessWidget {
           : 'Message $who, $subtitle',
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: UserListRow(
           item: item,
@@ -907,16 +909,18 @@ class _ShareChips extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 for (final r in state.recipients)
-                  InputChip(
-                    key: ValueKey('share-chip-${r.peer.userId}'),
-                    label: Text(
-                      r.peer.displayName.isEmpty
-                          ? '@${r.peer.handle}'
-                          : r.peer.displayName,
+                  AppFocusRing(
+                    child: InputChip(
+                      key: ValueKey('share-chip-${r.peer.userId}'),
+                      label: Text(
+                        r.peer.displayName.isEmpty
+                            ? '@${r.peer.handle}'
+                            : r.peer.displayName,
+                      ),
+                      deleteButtonTooltipMessage: 'Remove @${r.peer.handle}',
+                      onDeleted: () =>
+                          context.read<SharePostCubit>().toggle(r.peer),
                     ),
-                    deleteButtonTooltipMessage: 'Remove @${r.peer.handle}',
-                    onDeleted: () =>
-                        context.read<SharePostCubit>().toggle(r.peer),
                   ),
               ],
             ),

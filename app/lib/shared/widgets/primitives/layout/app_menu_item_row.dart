@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
+import '../buttons/app_focus_edge.dart';
 
 /// The content of one popup-menu entry: a leading outline [icon] and a
 /// [label]. With [destructive] both use the theme's error colour, so an
@@ -80,6 +81,9 @@ class AppMenuItemRow extends StatelessWidget {
         ],
       ),
     );
-    return selected == null ? row : Semantics(selected: isSelected, child: row);
+    final content = AppFocusEdge(outset: AppFocusEdge.menuEntry, child: row);
+    return selected == null
+        ? content
+        : Semantics(selected: isSelected, child: content);
   }
 }

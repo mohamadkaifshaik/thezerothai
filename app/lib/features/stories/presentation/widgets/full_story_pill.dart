@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../domain/story_labels.dart';
 
 /// The text and fill colours of a [StoryPillTone] in the current brightness:
@@ -75,7 +76,8 @@ class FullStoryPill extends StatelessWidget {
               color: c.bg,
               shape: const StadiumBorder(),
               clipBehavior: Clip.antiAlias,
-              child: InkWell(
+              child: AppInkWell(
+                customBorder: const StadiumBorder(),
                 key: const ValueKey('full-story-pill'),
                 onTap: onTap,
                 child: ConstrainedBox(

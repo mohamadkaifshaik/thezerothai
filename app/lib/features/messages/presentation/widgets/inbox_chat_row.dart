@@ -6,6 +6,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import 'chat_row_actions.dart';
@@ -151,7 +152,7 @@ class InboxChatRow extends StatelessWidget {
       child: DzIcon(icon, size: 14, color: secondary),
     );
 
-    final row = InkWell(
+    final row = AppInkWell(
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.symmetric(

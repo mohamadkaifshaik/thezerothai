@@ -33,6 +33,7 @@ class AppMoreButton<T> extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return AppTapArea(
       child: AppFocusRing(
+        onPicture: onCover,
         child: DecoratedBox(
           decoration: ShapeDecoration(
             shape: const CircleBorder(),

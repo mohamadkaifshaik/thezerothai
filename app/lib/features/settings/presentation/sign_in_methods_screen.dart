@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import 'widgets/own_device_row.dart';
 import '../../../shared/widgets/primitives/layout/app_form_column.dart';
 import '../../../shared/format/calendar_day.dart';
@@ -558,9 +559,12 @@ class _SignInMethodRow extends StatelessWidget {
               itemBuilder: (_) => [
                 PopupMenuItem<void>(
                   onTap: onRemove,
-                  child: Text(
-                    'Remove',
-                    style: TextStyle(color: theme.colorScheme.error),
+                  child: AppFocusEdge(
+                    outset: AppFocusEdge.aroundText,
+                    child: Text(
+                      'Remove',
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
                   ),
                 ),
               ],

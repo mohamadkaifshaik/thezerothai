@@ -5,6 +5,7 @@ import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_fact.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
@@ -122,7 +123,8 @@ class _AdultTick extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.field),
           side: BorderSide(color: colors.uiBorder),
         ),
-        child: InkWell(
+        child: AppInkWell(
+          borderRadius: BorderRadius.circular(AppRadius.field),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(

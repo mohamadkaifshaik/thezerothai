@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../buttons/app_ink_well.dart';
 import '../layout/settings_group.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
@@ -71,7 +72,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: row
-          ? InkWell(
+          ? AppInkWell(
               onTap: onTap,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 56),
@@ -223,7 +224,8 @@ class AppFieldButton extends StatelessWidget {
             side: BorderSide(color: context.appColors.uiBorder),
           ),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: AppInkWell(
+            borderRadius: BorderRadius.circular(AppRadius.field),
             onTap: onTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: _height),

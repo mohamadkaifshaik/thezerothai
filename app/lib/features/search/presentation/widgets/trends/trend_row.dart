@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/format/ordinal.dart';
 import '../../../../../shared/format/view_count.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../data/search_repository.dart' show Trend;
 
@@ -70,7 +71,7 @@ class TrendRow extends StatelessWidget {
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

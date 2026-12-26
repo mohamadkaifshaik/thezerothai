@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../shared/widgets/primitives/display/dz_mark.dart';
@@ -503,7 +504,7 @@ class _Item extends StatelessWidget {
         ? Material(
             color: fill,
             shape: const StadiumBorder(),
-            child: InkWell(
+            child: AppInkWell(
               onTap: onTap,
               customBorder: const StadiumBorder(),
               child: ConstrainedBox(
@@ -542,7 +543,7 @@ class _Item extends StatelessWidget {
         : SizedBox(
             width: _width,
             height: labelled ? labelledHeight : iconHeight,
-            child: InkWell(
+            child: AppInkWell(
               onTap: onTap,
               borderRadius: BorderRadius.circular(AppRadius.thumb),
               child: Column(

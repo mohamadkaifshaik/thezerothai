@@ -18,6 +18,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/post/card/embedded_post_card.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/overlays/browser_context_menu_guard.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
@@ -632,7 +633,7 @@ class MessageBubble extends StatelessWidget {
         ],
       );
       core = retry != null
-          ? InkWell(
+          ? AppInkWell(
               borderRadius: BorderRadius.circular(
                 AppMessagesLayout.bubbleRadius,
               ),
@@ -1014,7 +1015,7 @@ class _HoverActionsState extends State<_HoverActions> {
   ) => Builder(
     builder: (context) => Tooltip(
       message: label,
-      child: InkResponse(
+      child: AppInkResponse(
         key: key,
         radius: _HoverActions._height / 2,
         onTap: () => onTap(_globalRect(context)),
@@ -1110,7 +1111,8 @@ class BubbleQuoteBlock extends StatelessWidget {
       color: foreground.withValues(alpha: 0.08),
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: AppInkWell(
+        borderRadius: radius,
         key: MessageBubble.quoteKey,
         onTap: onTap,
         child: DecoratedBox(
@@ -1518,7 +1520,6 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
   };
 
   final _node = FocusNode(debugLabel: 'message bubble');
-  bool _focused = false;
 
   @override
   void dispose() {
@@ -1555,7 +1556,6 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
           ),
           _EnterIntent: _EnterAction(_node, _openMenu),
         },
-        onShowFocusHighlight: (value) => setState(() => _focused = value),
         child: GestureDetector(
           onLongPressDown: (d) => _touch = d.kind != PointerDeviceKind.mouse,
           onLongPressStart: (d) => report(
@@ -1564,17 +1564,8 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
           onSecondaryTapUp: (d) => report(
             MessageMenuAnchor(d.globalPosition & Size.zero, touch: false),
           ),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: widget.shape,
-              border: _focused
-                  ? Border.all(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 2,
-                    )
-                  : null,
-            ),
+          child: AppFocusEdge(
+            shape: RoundedRectangleBorder(borderRadius: widget.shape),
             child: widget.child,
           ),
         ),

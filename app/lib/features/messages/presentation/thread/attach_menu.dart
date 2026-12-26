@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -86,7 +87,7 @@ Future<ChatAttachChoice?> chooseAttachment(
             MergeSemantics(
               child: Semantics(
                 button: true,
-                child: InkWell(
+                child: AppInkWell(
                   key: c.key,
                   onTap: () => Navigator.pop(context, c),
                   child: Padding(

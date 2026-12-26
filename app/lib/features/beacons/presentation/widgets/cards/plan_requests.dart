@@ -6,6 +6,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
@@ -52,7 +53,7 @@ class _PlanRequestsBadgeState extends State<PlanRequestsBadge> {
             );
           }
           return AppTapArea(
-            child: InkWell(
+            child: AppInkWell(
               onTap: widget.onTap,
               borderRadius: BorderRadius.circular(AppRadius.thumb),
               child: AppTintBadge(

@@ -273,7 +273,7 @@ class _Me extends StatelessWidget {
         label: '$name, $line. Your profile',
         excludeSemantics: true,
         onTap: () => _open(context, profile.handle),
-        child: InkWell(
+        child: AppInkWell(
           onTap: () => _open(context, profile.handle),
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -446,7 +446,7 @@ class SettingsPaneRow extends StatelessWidget {
         child: Material(
           color: selected ? colors.tealTint : Colors.transparent,
           borderRadius: radius,
-          child: InkWell(
+          child: AppInkWell(
             borderRadius: radius,
             onTap: onTap,
             child: Padding(

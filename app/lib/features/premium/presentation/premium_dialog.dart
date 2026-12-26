@@ -124,6 +124,7 @@ class _Page extends StatelessWidget {
     );
     final heading = Focus(
       autofocus: true,
+      skipTraversal: true,
       child: Semantics(
         header: true,
         child: Text(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_focus_edge.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -42,6 +43,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/focus_walk.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
@@ -2049,12 +2051,7 @@ void main() {
     });
 
     group('keyboard', () {
-      Finder ring() => find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.position == DecorationPosition.foreground &&
-            (w.decoration as BoxDecoration).border != null,
-      );
+      Finder ring() => find.byWidgetPredicate(AppFocusEdge.isRing);
 
       Finder peerRing() =>
           find.ancestor(of: bubble(peerMessageId), matching: ring());
@@ -2077,15 +2074,11 @@ void main() {
         expect(ring(), findsNothing);
 
         await tabToPeerBubble(tester);
-        final border =
-            (tester.widget<DecoratedBox>(ring()).decoration as BoxDecoration)
-                .border!
-                .top;
-        expect(
-          border.color,
-          Theme.of(tester.element(bubble(peerMessageId))).colorScheme.primary,
-        );
-        expect(border.width, 2);
+        expect(ring(), findsOneWidget);
+
+        // Seen on the fill of an own message too, not only on a peer's.
+        final stops = await walkFocus(tester);
+        expect(stops.where((stop) => !stop.isSeen && !stop.covered), isEmpty);
       });
 
       for (final (name, send)

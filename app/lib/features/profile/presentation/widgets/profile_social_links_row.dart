@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 
 /// Supported profile link icon categories.
 enum ProfileSocialPlatform {
@@ -186,7 +187,7 @@ class _SocialIconButton extends StatelessWidget {
         message: tooltip,
         child: Material(
           color: Colors.transparent,
-          child: InkWell(
+          child: AppInkWell(
             onTap: onTap,
             customBorder: const CircleBorder(),
             child: ConstrainedBox(

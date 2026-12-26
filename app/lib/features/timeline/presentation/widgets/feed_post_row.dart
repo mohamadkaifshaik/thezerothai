@@ -11,6 +11,7 @@ import '../../../../shared/widgets/post/card/post_trust_widgets.dart';
 import '../../../../shared/widgets/post/menus/post_moderation_control.dart';
 import '../../../../shared/widgets/post/menus/post_pin_control.dart';
 import '../../../../shared/widgets/post/gates/protected_post_box.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../engagement/domain/engagement_entry.dart';
 import '../../../engagement/presentation/bloc/engagement_cubit.dart';
@@ -129,7 +130,7 @@ class FeedPostRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ?reasonBanner,
-        InkWell(
+        AppInkWell(
           onTap: () => context.push(AppRouter.postPath(view.post.postId)),
           child: _card(),
         ),

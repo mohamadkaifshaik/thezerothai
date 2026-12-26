@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../engagement/presentation/widgets/post_engagement_bar.dart';
@@ -259,7 +260,8 @@ class _Author extends StatelessWidget {
       value: caption,
       excludeSemantics: true,
       onTap: open,
-      child: InkWell(
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
         onTap: open,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

@@ -8,6 +8,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -246,25 +247,29 @@ class _ForwardPickerState extends State<ForwardPicker> {
                   shrinkWrap: true,
                   children: [
                     for (final t in shown)
-                      CheckboxListTile(
-                        key: ValueKey('forward-${t.id}'),
-                        value: _chosen.contains(t.id),
-                        onChanged: full && !_chosen.contains(t.id)
-                            ? null
-                            : (on) => setState(
-                                () => on!
-                                    ? _chosen.add(t.id)
-                                    : _chosen.remove(t.id),
-                              ),
-                        secondary: AppAvatar(url: t.avatarUrl, name: t.name),
-                        title: Text(
-                          t.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      AppFocusRing(
+                        onPicture: true,
+                        radius: 0,
+                        child: CheckboxListTile(
+                          key: ValueKey('forward-${t.id}'),
+                          value: _chosen.contains(t.id),
+                          onChanged: full && !_chosen.contains(t.id)
+                              ? null
+                              : (on) => setState(
+                                  () => on!
+                                      ? _chosen.add(t.id)
+                                      : _chosen.remove(t.id),
+                                ),
+                          secondary: AppAvatar(url: t.avatarUrl, name: t.name),
+                          title: Text(
+                            t.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: t.scope.groupId == null
+                              ? null
+                              : const Text('Group'),
                         ),
-                        subtitle: t.scope.groupId == null
-                            ? null
-                            : const Text('Group'),
                       ),
                   ],
                 ),

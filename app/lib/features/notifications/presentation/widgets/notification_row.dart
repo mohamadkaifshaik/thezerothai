@@ -9,6 +9,7 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
@@ -226,7 +227,7 @@ class NotificationRow extends StatelessWidget {
                       alpha: AppOpacity.rowTint,
                     ))
             : Colors.transparent,
-        child: InkWell(
+        child: AppInkWell(
           onTap: onTap,
           child: AppTapAreaHost(
             child: Padding(

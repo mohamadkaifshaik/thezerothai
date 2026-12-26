@@ -17,6 +17,7 @@ import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
@@ -230,7 +231,8 @@ class _AuthorRow extends StatelessWidget {
         color: AppPhotoPanel.muted,
       ),
     );
-    final who = InkWell(
+    final who = AppInkWell(
+      focusOutset: AppFocusEdge.aroundText,
       onTap: viewerProfileOpener(context, author.userId),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
@@ -462,7 +464,8 @@ class _ClampedTextState extends State<_ClampedText> {
                   )
                 : text(maxLines: _lines),
             if (overflows && !_expanded)
-              InkWell(
+              AppInkWell(
+                focusOutset: AppFocusEdge.aroundText,
                 onTap: () => setState(() => _expanded = true),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -890,7 +893,8 @@ class AltChip extends StatelessWidget {
         onTap: onPressed,
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
+          child: AppInkWell(
+            focusOutset: const EdgeInsets.all(4),
             key: const ValueKey('photo-alt-chip'),
             onTap: onPressed,
             borderRadius: radius,

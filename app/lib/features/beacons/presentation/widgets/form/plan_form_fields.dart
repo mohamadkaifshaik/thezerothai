@@ -8,6 +8,7 @@ import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../location/domain/location_models.dart';
 import '../../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
@@ -207,7 +208,7 @@ class PlanAreaField extends StatelessWidget {
                 button: true,
                 label: has ? 'Area: $label' : kPlanAreaChoose,
                 excludeSemantics: true,
-                child: InkWell(
+                child: AppInkWell(
                   key: const ValueKey('plan-area-field'),
                   onTap: enabled ? onPick : null,
                   borderRadius: BorderRadius.circular(AppRadius.card),

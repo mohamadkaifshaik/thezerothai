@@ -345,7 +345,7 @@ class _ThreadReplyTile extends StatelessWidget {
             ? null
             : Border(top: BorderSide(color: AppPostDetail.rule(context))),
       ),
-      child: InkWell(
+      child: AppInkWell(
         onTap: () {
           final isRoot =
               context
@@ -385,7 +385,7 @@ class _ShowMoreReplies extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final accent = light ? AppPalette.tealText : theme.colorScheme.primary;
-    return InkWell(
+    return AppInkWell(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppThread.moreHeight),

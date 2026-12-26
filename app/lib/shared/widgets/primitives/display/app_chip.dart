@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../buttons/app_ink_well.dart';
 
 /// The one filter pill of the app, sized by [AppPillTokens]: 36 dp (it grows
 /// with the text scale) inside a 48 dp hit area, a 14/600 label in both states
@@ -104,7 +105,7 @@ class AppFilterPill extends StatelessWidget {
       child: ExcludeSemantics(
         child: Opacity(
           opacity: enabled ? 1 : 0.5,
-          child: InkWell(
+          child: AppInkWell(
             onTap: onPressed,
             customBorder: const StadiumBorder(),
             child: ConstrainedBox(

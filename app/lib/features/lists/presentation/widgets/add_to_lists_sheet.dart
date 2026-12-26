@@ -193,8 +193,11 @@ class _RowBox extends StatelessWidget {
         child: busy
             ? const AppSpinner()
             : ExcludeSemantics(
-                child: IgnorePointer(
-                  child: Checkbox(value: checked, onChanged: (_) {}),
+                // The row is the control: no Tab stop of its own.
+                child: ExcludeFocus(
+                  child: IgnorePointer(
+                    child: Checkbox(value: checked, onChanged: (_) {}),
+                  ),
                 ),
               ),
       ),

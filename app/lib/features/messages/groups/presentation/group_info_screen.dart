@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import 'group_photo_upload.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
@@ -218,15 +219,23 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: DzIcon(m.admin ? DzIcons.shield : DzIcons.shield),
-              title: Text(m.admin ? 'Remove as admin' : 'Make admin'),
-              onTap: () => Navigator.pop(context, 'admin'),
+            AppFocusRing(
+              onPicture: true,
+              radius: 0,
+              child: ListTile(
+                leading: DzIcon(m.admin ? DzIcons.shield : DzIcons.shield),
+                title: Text(m.admin ? 'Remove as admin' : 'Make admin'),
+                onTap: () => Navigator.pop(context, 'admin'),
+              ),
             ),
-            ListTile(
-              leading: const DzIcon(DzIcons.personRemove),
-              title: Text('Remove ${groupMemberName(m)}'),
-              onTap: () => Navigator.pop(context, 'remove'),
+            AppFocusRing(
+              onPicture: true,
+              radius: 0,
+              child: ListTile(
+                leading: const DzIcon(DzIcons.personRemove),
+                title: Text('Remove ${groupMemberName(m)}'),
+                onTap: () => Navigator.pop(context, 'remove'),
+              ),
             ),
           ],
         ),

@@ -150,6 +150,7 @@ extension _ArticlesReader on _ArticlesScreenState {
         bottom: AppSpacing.xl,
       ),
       child: SelectionArea(
+        focusNode: _selection,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap,
@@ -314,7 +315,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                     child: Semantics(
                       link: true,
                       hint: 'Opens their profile',
-                      child: InkWell(
+                      child: AppInkWell(
                         key: const ValueKey('article-byline'),
                         borderRadius: BorderRadius.circular(AppRadius.field),
                         onTap: () => context.go(AppRouter.profilePath(handle)),

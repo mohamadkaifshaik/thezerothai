@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -92,7 +93,7 @@ class _MessageSheet extends StatelessWidget {
           MergeSemantics(
             child: Semantics(
               button: true,
-              child: InkWell(
+              child: AppInkWell(
                 key: messageActionKey(action),
                 onTap: () => Navigator.pop<Object>(context, action),
                 child: Padding(

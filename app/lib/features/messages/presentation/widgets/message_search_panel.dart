@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -422,7 +423,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
         : widget.onOpenConversation;
     return Semantics(
       header: true,
-      child: InkWell(
+      child: AppInkWell(
         onTap: open == null ? null : () => open(chat.id),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
@@ -481,7 +482,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
       label: '$who, $when: ${entry.text}',
       excludeSemantics: true,
       onTap: () => _open(entry),
-      child: InkWell(
+      child: AppInkWell(
         onTap: () => _open(entry),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

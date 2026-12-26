@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
+import '../../primitives/buttons/app_ink_well.dart';
 
 /// The one context line above a post: a muted icon in the avatar column and
 /// muted text (`communities.md` §3). There is exactly one row per post,
@@ -110,7 +111,8 @@ class PostContextLabel extends StatelessWidget {
       // A tappable label (the community) is a compact 24 dp target (the
       // WCAG 2.5.8 minimum), so the line stays as slim as the repost one.
       child: tappable
-          ? InkWell(
+          ? AppInkWell(
+              focusOutset: AppFocusEdge.aroundText,
               onTap: onTap,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(

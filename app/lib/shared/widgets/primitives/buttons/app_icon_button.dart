@@ -66,6 +66,7 @@ class AppIconButton extends StatelessWidget {
     final box = Size.square(dimension);
     return AppTapArea(
       child: AppFocusRing(
+        onPicture: onCover,
         child: IconButton(
           icon: busy
               ? const AppSpinner()

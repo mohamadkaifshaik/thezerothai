@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../buttons/app_ink_well.dart';
 
 /// The generic list row of the Dz artboards: a [leading] widget (a 40-52 dp
 /// avatar or an `AppTileIcon.dz`), a [title] (16/700) with an optional
@@ -98,7 +99,7 @@ class AppListRow extends StatelessWidget {
       child: row,
     );
     if (onTap != null) {
-      content = InkWell(onTap: onTap, child: content);
+      content = AppInkWell(onTap: onTap, child: content);
     }
     if (divider) {
       content = DecoratedBox(

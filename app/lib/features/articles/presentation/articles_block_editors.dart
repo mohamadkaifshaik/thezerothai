@@ -215,6 +215,9 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
         );
       },
       child: Focus(
+        // The field inside is the one Tab stop.
+        canRequestFocus: false,
+        skipTraversal: true,
         onFocusChange: (focused) {
           if (focused) _activate(index);
         },

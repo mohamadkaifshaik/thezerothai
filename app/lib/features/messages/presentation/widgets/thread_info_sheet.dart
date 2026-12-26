@@ -1,5 +1,6 @@
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/message_controls.dart' show kMessageTimerTitle;
 
@@ -256,7 +257,7 @@ class ThreadInfoActionRow extends StatelessWidget {
       container: true,
       button: true,
       enabled: onTap != null,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         child: onTap == null ? Opacity(opacity: 0.38, child: row) : row,
       ),

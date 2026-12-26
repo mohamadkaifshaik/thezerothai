@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
@@ -324,8 +325,10 @@ class _CommunityCard extends StatelessWidget {
             width: selected ? 2 : 1,
           ),
         ),
-        child: InkWell(
+        child: AppInkWell(
+          borderRadius: BorderRadius.circular(AppRadius.card),
           onTap: onTap,
+          focusOutset: AppFocusEdge.insideBorder,
           child: Stack(
             children: [
               Column(

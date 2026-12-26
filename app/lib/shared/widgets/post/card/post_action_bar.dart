@@ -9,6 +9,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../format/view_count.dart';
+import '../../primitives/buttons/app_ink_well.dart';
 import '../menus/post_share_menu.dart';
 import 'post_keyboard_actions.dart';
 import 'post_views_stat.dart';
@@ -516,7 +517,7 @@ class _ActionButtonState extends State<_ActionButton>
       label: shown > 0 ? '${widget.label}, $shown' : widget.label,
       excludeSemantics: true,
       onTap: widget.onPressed,
-      child: InkResponse(
+      child: AppInkResponse(
         onTap: widget.onPressed == null ? null : _handleTap,
         onHighlightChanged: (down) {
           if (down != _pressed) setState(() => _pressed = down);

@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 
 /// What a post is set to, above its words: who sees it, who can reply, its
 /// label. A 36 dp pill that opens the choice; one button to a screen reader.
@@ -50,7 +51,8 @@ class ComposerPill extends StatelessWidget {
               : theme.colorScheme.surfaceContainerLowest,
           shape: StadiumBorder(side: BorderSide(color: border)),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: AppInkWell(
+            customBorder: const StadiumBorder(),
             onTap: onPressed,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 36),

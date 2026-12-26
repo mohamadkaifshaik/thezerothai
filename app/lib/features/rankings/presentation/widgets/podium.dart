@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../domain/ranking_models.dart';
 import 'rank_row.dart' show rankSpoken;
@@ -85,7 +86,7 @@ class _Step extends StatelessWidget {
       excludeSemantics: true,
       label: rankSpoken(entry, tied: tied),
       onTap: onTap,
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadius.field),

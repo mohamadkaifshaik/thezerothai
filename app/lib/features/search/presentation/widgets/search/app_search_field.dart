@@ -13,6 +13,7 @@ import '../../../../../core/telemetry/usage_reporter.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/format/view_count.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/primitives/inputs/app_search_box.dart';
@@ -299,6 +300,9 @@ class _AppSearchFieldState extends State<AppSearchField> {
               controller: _portal,
               overlayChildBuilder: (_) => _panel(cubit),
               child: Focus(
+                // The field inside is the one Tab stop.
+                canRequestFocus: false,
+                skipTraversal: true,
                 onKeyEvent: _onKey,
                 // The shell's `/` shortcut focuses the field on screen.
                 child: ShellSearchTarget(
@@ -598,7 +602,7 @@ class _Panel extends StatelessWidget {
       onTap: () => onActivate(e),
       child: Container(
         color: highlighted ? colors.selectedRow : null,
-        child: InkWell(
+        child: AppInkWell(
           onTap: () => onActivate(e),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSpacing.xxl),

@@ -4,6 +4,7 @@ import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// The editor's own colours ([AppPhotoEditor]): X's dark chrome over the
@@ -191,8 +192,9 @@ class EditorRoundButton extends StatelessWidget {
               // Drawn 44 wide in its 48.
               side: BorderSide(color: EditorColors.background, width: 2),
             ),
-            child: InkWell(
+            child: AppInkWell(
               customBorder: const CircleBorder(),
+              focusOutset: AppFocusEdge.insideBorder,
               onTap: onPressed,
               child: DzIcon(
                 icon,
@@ -234,7 +236,7 @@ class EditorToolButton extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
+        child: AppInkWell(
           borderRadius: BorderRadius.circular(AppRadius.field),
           onTap: onPressed,
           child: Column(

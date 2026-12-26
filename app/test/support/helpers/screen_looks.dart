@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'focus_walk.dart';
 import 'screen_golden.dart';
 
 /// A window a screen is pictured in.
@@ -60,6 +61,9 @@ const kOverlayLooks = [kPhoneLight, kPhoneDark];
 ///
 /// Off CI the pictures are not compared; the screen is still opened, so it
 /// must build and fit.
+///
+/// The phone's light look and the desktop's dark one are also walked with Tab:
+/// every control must show that it has the keyboard focus.
 void pictureScreen(
   String name,
   Future<void> Function(WidgetTester tester, ScreenLook look) open, {
@@ -73,6 +77,16 @@ void pictureScreen(
       await open(tester, look);
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${name}_${look.name}');
+    });
+    if (look != kPhoneLight && look != kDesktopDark) continue;
+    testWidgets('$name, ${look.name}: Tab shows where it is', (tester) async {
+      await open(tester, look);
+      final unseen = [
+        for (final stop in await walkFocus(tester))
+          if (!stop.isSeen && !stop.covered) stop,
+      ];
+      expect(tester.takeException(), isNull);
+      expect(unseen, isEmpty, reason: unseen.join('\n'));
     });
   }
 }

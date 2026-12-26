@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 
 /// The box of a plan card on a phone: a surface, one border, one corner, the
 /// whole of it tappable. The caller names the action for a screen reader.
@@ -31,7 +32,7 @@ class PlanCardFrame extends StatelessWidget {
         borderRadius: radius,
         side: BorderSide(color: colors.outlineVariant),
       ),
-      child: InkWell(
+      child: AppInkWell(
         onTap: onTap,
         excludeFromSemantics: true,
         borderRadius: radius,

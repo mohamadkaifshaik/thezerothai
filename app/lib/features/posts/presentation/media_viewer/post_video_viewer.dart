@@ -14,7 +14,9 @@ import '../../../../shared/widgets/post/card/post_content_label_badge.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
+import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -1248,7 +1250,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         label: time,
         hint: showsLeft ? 'Show elapsed time' : 'Show time left',
         excludeSemantics: true,
-        child: InkWell(
+        child: AppInkWell(
           onTap: ready ? () => setState(() => _timeLeft = !showsLeft) : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -1291,7 +1293,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       label: 'Playback speed ${_speedLabel(speed)}',
       excludeSemantics: true,
       onTap: ready ? _nextSpeed : null,
-      child: InkResponse(
+      child: AppInkResponse(
         onTap: ready ? _nextSpeed : null,
         child: SizedBox.square(
           dimension: AppSpacing.minTapTarget,
@@ -1411,6 +1413,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
               child: Focus(
                 focusNode: _keys,
                 autofocus: true,
+                skipTraversal: true,
                 onKeyEvent: (_, event) => _onKey(event, phone: phone),
                 child: phone
                     ? _phone(context, clips, retry, status.stalled, engagement)
@@ -1941,7 +1944,9 @@ class _UpNext extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Switch(value: autoAdvance, onChanged: onAutoAdvance),
+                  AppFocusRing(
+                    child: Switch(value: autoAdvance, onChanged: onAutoAdvance),
+                  ),
                 ],
               ),
             ),
@@ -1952,7 +1957,7 @@ class _UpNext extends StatelessWidget {
                   : 'Play the next video: $text, by $name',
               excludeSemantics: true,
               onTap: onOpen,
-              child: InkWell(
+              child: AppInkWell(
                 onTap: onOpen,
                 borderRadius: BorderRadius.circular(AppRadius.thumb),
                 child: Row(

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
+import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
@@ -268,7 +269,7 @@ class ProfilePhotoCircle extends StatelessWidget {
       onTap: busy ? null : onTap,
       child: SizedBox.square(
         dimension: sizeOf(context),
-        child: InkResponse(
+        child: AppInkResponse(
           key: const ValueKey('photo-step-circle'),
           onTap: busy ? null : onTap,
           customBorder: const CircleBorder(),

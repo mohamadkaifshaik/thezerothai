@@ -59,7 +59,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
               label: 'Play video',
               excludeSemantics: true,
               onTap: onPlay,
-              child: InkWell(onTap: onPlay),
+              child: AppInkWell(onTap: onPlay),
             ),
           ),
         if (totalSeconds > 0)

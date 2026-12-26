@@ -203,7 +203,7 @@ class _RequestTarget extends StatelessWidget {
         opacity: onPressed == null ? 0.6 : 1,
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
+          child: AppInkWell(
             customBorder: const StadiumBorder(),
             onTap: onPressed,
             child: ConstrainedBox(

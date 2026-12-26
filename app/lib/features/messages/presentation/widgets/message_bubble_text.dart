@@ -167,7 +167,8 @@ class _MessageTextState extends State<MessageText> {
         ),
         Semantics(
           button: true,
-          child: InkWell(
+          child: AppInkWell(
+            focusOutset: AppFocusEdge.aroundText,
             key: MessageText.readMoreKey,
             onTap: () => setState(() {
               _expanded = true;

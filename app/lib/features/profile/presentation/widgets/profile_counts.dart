@@ -125,7 +125,8 @@ class _Count extends StatelessWidget {
         label: '$count $label',
         onTap: onTap,
         excludeSemantics: true,
-        child: InkWell(
+        child: AppInkWell(
+          focusOutset: AppFocusEdge.aroundText,
           borderRadius: BorderRadius.circular(AppRadius.tag),
           onTap: onTap,
           child: Padding(
