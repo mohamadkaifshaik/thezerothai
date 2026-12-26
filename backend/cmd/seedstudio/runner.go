@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	articlesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1"
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	communitiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
 	engagementv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1"
 	graphv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1"
@@ -23,6 +24,7 @@ import (
 	listsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1"
 	mediav1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1"
 	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 // Runner executes Excel syncs, Quick Composer actions, and drip queue items against Dzeroth's Connect-RPC API.
@@ -1042,6 +1044,83 @@ func (r *Runner) syncList(ctx context.Context, prof EnvProfile, l *ListRow) erro
 	return nil
 }
 
+// maxNativeScheduleMedia mirrors backend/internal/posts's validateMedia photo cap (up to 20 photos or 1 MP4 video).
+const maxNativeScheduleMedia = 20
+
+// postHasGIF reports whether p carries a GIF (by post_type, Quick Composer flag, or .gif file extension).
+// Native SchedulePost rejects GIFs (ErrGifNotSchedulable), so GIF posts route to the local drip queue instead.
+func postHasGIF(p *PostRow) bool {
+	if strings.EqualFold(p.PostType, "gif") || p.HasGIF {
+		return true
+	}
+	for _, f := range p.MediaFiles {
+		if strings.EqualFold(filepath.Ext(strings.TrimSpace(f)), ".gif") {
+			return true
+		}
+	}
+	return false
+}
+
+// canUseNativeSchedulePost reports whether Dzeroth's server-side SchedulePost RPC accepts p for due:
+// root text, up to 20 photos, or MP4 video within [now+3m, now+60d-1h]; NOT GIFs, polls, replies, quotes, or communities.
+func canUseNativeSchedulePost(p *PostRow, due, now time.Time) bool {
+	return p.Mode != "local_drip" &&
+		p.CommunityKey == "" &&
+		p.PostType != "poll" &&
+		p.PostType != "reply" &&
+		p.PostType != "quote" &&
+		!postHasGIF(p) &&
+		len(p.MediaFiles) <= maxNativeScheduleMedia &&
+		len(p.MediaIDs) <= maxNativeScheduleMedia &&
+		due.After(now.Add(nativeScheduleMinLead)) &&
+		due.Before(now.Add(nativeScheduleHorizon))
+}
+
+// apierrFeatureOf returns the "feature" metadata field carried on an ErrorDetail, if any.
+func apierrFeatureOf(err *connect.Error) string {
+	if err == nil {
+		return ""
+	}
+	for _, d := range err.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			continue
+		}
+		if detail, ok := v.(*commonv1.ErrorDetail); ok {
+			return detail.GetMetadata()["feature"]
+		}
+	}
+	return ""
+}
+
+// nativeScheduleFallbackReason returns a human-readable reason when a SchedulePost error should gracefully
+// fall back to the local drip queue (FEATURE_DISABLED for scheduled_posts, LIMIT_REACHED, or server GIF rejection).
+func nativeScheduleFallbackReason(err error) string {
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) {
+		return ""
+	}
+	switch apierr.ReasonOf(cerr) {
+	case "FEATURE_DISABLED":
+		// Only fall back when scheduled_posts itself is disabled; other disabled flags
+		// (e.g. "media", "posts", "reply_audience", "content_disclosure", "content_labels")
+		// would fail in the local drip queue too and should surface as errors immediately.
+		if apierrFeatureOf(cerr) == "scheduled_posts" {
+			return "server scheduled_posts feature disabled"
+		}
+	case "LIMIT_REACHED":
+		return "server scheduled-post limit reached"
+	case "VALIDATION":
+		if strings.Contains(strings.ToLower(cerr.Message()), "gif") {
+			return "GIF cannot be natively scheduled"
+		}
+	}
+	if cerr.Code() == connect.CodeInvalidArgument && strings.Contains(strings.ToLower(cerr.Message()), "gif") {
+		return "GIF cannot be natively scheduled"
+	}
+	return ""
+}
+
 func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string) (string, string, error) {
 	if p.RowID != "" {
 		if existingID := r.vault.GetPostID(prof.Name, p.RowID); existingID != "" {
@@ -1060,42 +1139,51 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 		if err != nil {
 			return "", "", wrapValidationError(err)
 		}
-		canNativeSchedule := p.Mode != "local_drip" &&
-			p.CommunityKey == "" &&
-			p.PostType != "poll" &&
-			p.PostType != "gif" &&
-			p.PostType != "reply" &&
-			p.PostType != "quote" &&
-			due.After(time.Now().Add(nativeScheduleMinLead)) &&
-			due.Before(time.Now().Add(nativeScheduleHorizon))
-
-		if canNativeSchedule {
+		now := time.Now()
+		fallbackReason := ""
+		if canUseNativeSchedulePost(p, due, now) {
 			schedID, err := r.schedulePostNative(ctx, prof, p, mediaRoot, due)
-			if err != nil {
+			if err == nil {
+				p.ScheduledID = schedID
+				return "scheduled", fmt.Sprintf("native SchedulePost %s for %s", schedID, due.Format(time.RFC3339)), nil
+			}
+			fallbackReason = nativeScheduleFallbackReason(err)
+			if fallbackReason == "" {
 				return "", "", err
 			}
-			p.ScheduledID = schedID
-			return "scheduled", fmt.Sprintf("native SchedulePost %s for %s", schedID, due.Format(time.RFC3339)), nil
 		}
 
-		if due.After(time.Now()) {
-			if len(p.MediaIDs) > 0 && due.After(time.Now().Add(maxPreUploadedQueueDelay)) {
-				return "", "", errPreUploadedTooFar
+		if due.After(now) {
+			var mediaUploadedAt *time.Time
+			if len(p.MediaIDs) > 0 {
+				uploaded := now.UTC()
+				if p.MediaUploadedAt != nil && !p.MediaUploadedAt.IsZero() {
+					uploaded = p.MediaUploadedAt.UTC()
+				}
+				if due.After(uploaded.Add(maxPreUploadedQueueDelay)) {
+					return "", "", wrapValidationError(errPreUploadedTooFar)
+				}
+				mediaUploadedAt = &uploaded
 			}
 			cp := *p
 			item, err := r.queue.Enqueue(QueueItem{
-				Env:         prof.Name,
-				Kind:        "post",
-				AccountKey:  p.AccountKey,
-				SourceRowID: p.RowID,
-				Summary:     truncateSummary(p.Text, 64),
-				DueAt:       due,
-				PostPayload: &cp,
+				Env:             prof.Name,
+				Kind:            "post",
+				AccountKey:      p.AccountKey,
+				SourceRowID:     p.RowID,
+				Summary:         truncateSummary(p.Text, 64),
+				DueAt:           due,
+				MediaUploadedAt: mediaUploadedAt,
+				PostPayload:     &cp,
 			})
 			if err != nil {
 				return "", "", err
 			}
-			return "queued", fmt.Sprintf("local drip queue %s for %s", item.ID, due.Format(time.RFC3339)), nil
+			msg := fmt.Sprintf("local drip queue %s for %s", item.ID, due.Format(time.RFC3339))
+			if fallbackReason != "" {
+				msg += fmt.Sprintf(" (fallback: %s)", fallbackReason)
+			}
+			return "queued", msg, nil
 		}
 	}
 
@@ -1259,19 +1347,29 @@ func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow
 		if err != nil {
 			return "", "", wrapValidationError(err)
 		}
-		if due.After(time.Now()) {
-			if a.CoverMediaID != "" && due.After(time.Now().Add(maxPreUploadedQueueDelay)) {
-				return "", "", errPreUploadedTooFar
+		now := time.Now()
+		if due.After(now) {
+			var mediaUploadedAt *time.Time
+			if a.CoverMediaID != "" {
+				uploaded := now.UTC()
+				if a.CoverUploadedAt != nil && !a.CoverUploadedAt.IsZero() {
+					uploaded = a.CoverUploadedAt.UTC()
+				}
+				if due.After(uploaded.Add(maxPreUploadedQueueDelay)) {
+					return "", "", wrapValidationError(errPreUploadedTooFar)
+				}
+				mediaUploadedAt = &uploaded
 			}
 			cp := *a
 			item, err := r.queue.Enqueue(QueueItem{
-				Env:         prof.Name,
-				Kind:        "article",
-				AccountKey:  a.AccountKey,
-				SourceRowID: a.RowID,
-				Summary:     truncateSummary(a.Title, 64),
-				DueAt:       due,
-				ArticleData: &cp,
+				Env:             prof.Name,
+				Kind:            "article",
+				AccountKey:      a.AccountKey,
+				SourceRowID:     a.RowID,
+				Summary:         truncateSummary(a.Title, 64),
+				DueAt:           due,
+				MediaUploadedAt: mediaUploadedAt,
+				ArticleData:     &cp,
 			})
 			if err != nil {
 				return "", "", err

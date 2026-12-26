@@ -39,6 +39,8 @@
     <button id="btnLockProd" type="button" class="btn btn-lock-prod">Lock Prod</button>
   </div>
 
+  <div id="queueAlertBanner" class="queue-alert-banner hidden" role="status"></div>
+
   <div id="toast" class="toast hidden"></div>
 
   <nav class="tabs">
@@ -292,6 +294,7 @@
             <p class="muted">Handles scheduled community posts, polls, GIFs, replies, quotes, articles, and delayed interactions while Seed Studio is open.</p>
           </div>
           <div class="btn-group">
+            <label class="inline-check"><input type="checkbox" id="chkQueueAllEnvs" /> Show all environments</label>
             <button id="btnToggleQueue" class="btn btn-secondary">Pause Worker</button>
             <button id="btnRefreshQueue" class="btn btn-ghost">Refresh</button>
           </div>
@@ -299,7 +302,7 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Due (UTC)</th><th>Kind</th><th>Account</th><th>Summary</th><th>Status</th><th>Result / Error</th><th>Actions</th>
+              <th>Env</th><th>Due (UTC)</th><th>Kind</th><th>Account</th><th>Summary</th><th>Status &amp; Warnings</th><th>Result / Error</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="queueTbody"></tbody>

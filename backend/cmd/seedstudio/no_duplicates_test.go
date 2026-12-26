@@ -39,6 +39,7 @@ type fakeContentAPI struct {
 	saveArticleErr    error
 	publishArticleErr error
 	getArticleResp    *articlesv1.Article
+	onSchedulePost    func(*postsv1.SchedulePostRequest) (*postsv1.SchedulePostResponse, error)
 	// gate, when non-nil, pauses the first CreatePost/PublishArticle call until closed so concurrent
 	// requests overlap in flight.
 	onFirstCall chan struct{}
@@ -86,8 +87,18 @@ func (f *fakeContentAPI) CreatePost(_ context.Context, _ *connect.Request[postsv
 	}), nil
 }
 
-func (f *fakeContentAPI) SchedulePost(_ context.Context, _ *connect.Request[postsv1.SchedulePostRequest]) (*connect.Response[postsv1.SchedulePostResponse], error) {
+func (f *fakeContentAPI) SchedulePost(_ context.Context, req *connect.Request[postsv1.SchedulePostRequest]) (*connect.Response[postsv1.SchedulePostResponse], error) {
 	f.waitGate()
+	f.mu.Lock()
+	cb := f.onSchedulePost
+	f.mu.Unlock()
+	if cb != nil {
+		resp, err := cb(req.Msg)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(resp), nil
+	}
 	n := f.schedulePostCalls.Add(1)
 	id := "sched_" + string(rune('0'+n%10))
 	return connect.NewResponse(&postsv1.SchedulePostResponse{
