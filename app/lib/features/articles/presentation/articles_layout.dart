@@ -84,8 +84,9 @@ extension _ArticlesLayout on _ArticlesScreenState {
 
   /// Of the preview: the page or its card, Focus mode and Publish.
   List<Widget> _previewActions() => [
-    if (_previewChoiceInHeader(context)) ...[
+    if (_previewChoiceInHeader(context))
       SizedBox(width: 260, child: _previewChoice(cardLabel: 'Feed card')),
+    if (_previewHeaderWide(context))
       AppIconButton(
         icon: DzIcons.expand,
         tooltip: 'Focus mode',
@@ -95,7 +96,6 @@ extension _ArticlesLayout on _ArticlesScreenState {
           ),
         ),
       ),
-    ],
     _publishButton(),
   ];
 

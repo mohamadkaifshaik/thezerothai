@@ -188,7 +188,11 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
       );
     } on AppException catch (error) {
       if (_directoryStale(round, generation)) return;
-      if (_keeps(state.directory, error)) return;
+      if (_keeps(state.directory, error)) {
+        // This refresh took the place of a next page that was on its way.
+        emit(state.copyWith(directoryLoadingMore: false));
+        return;
+      }
       _directoryToken = '';
       emit(
         state.copyWith(

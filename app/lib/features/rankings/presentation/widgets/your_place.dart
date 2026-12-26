@@ -117,7 +117,7 @@ class YourPlaceBar extends StatelessWidget {
               place.title,
               style: const TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 15,
+                fontSize: AppFontSize.body,
                 height: 20 / 15,
                 fontWeight: FontWeight.w700,
                 color: AppPalette.pearl,
@@ -127,7 +127,7 @@ class YourPlaceBar extends StatelessWidget {
               place.line,
               style: const TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 18 / 13,
                 color: AppPalette.mutedOnDark,
               ),
@@ -218,7 +218,7 @@ class YourPlaceCard extends StatelessWidget {
                             placed ? formatOrdinal(viewer.rank) : place.title,
                             style: placed
                                 ? AppTextStyles.dzRowTitle(theme).copyWith(
-                                    fontSize: 20,
+                                    fontSize: AppFontSize.heading,
                                     height: 25 / 20,
                                     fontWeight: FontWeight.w800,
                                   )

@@ -221,22 +221,28 @@ class _FourOhFour extends StatelessWidget {
           ?.copyWith(fontSize: height, height: 1, letterSpacing: 0),
     );
     return ExcludeSemantics(
-      child: Row(
-        spacing: height * .07,
-        children: [
-          four,
-          SizedBox.square(
-            dimension: height * .75,
-            child: CustomPaint(
-              painter: DashedRingPainter(
-                color: context.appColors.accentText,
-                stroke: height * .07,
-                dash: height * .2,
+      // Smaller where the plans beside it leave less room.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: height * .07,
+          children: [
+            four,
+            SizedBox.square(
+              dimension: height * .75,
+              child: CustomPaint(
+                painter: DashedRingPainter(
+                  color: context.appColors.accentText,
+                  stroke: height * .07,
+                  dash: height * .2,
+                ),
               ),
             ),
-          ),
-          four,
-        ],
+            four,
+          ],
+        ),
       ),
     );
   }

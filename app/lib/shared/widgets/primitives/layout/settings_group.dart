@@ -183,7 +183,11 @@ class SettingsRow extends StatelessWidget {
   static TextStyle? titleStyle(BuildContext context) => Theme.of(context)
       .textTheme
       .bodyLarge
-      ?.copyWith(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600);
+      ?.copyWith(
+        fontSize: AppFontSize.row,
+        height: 22 / 16,
+        fontWeight: FontWeight.w600,
+      );
 
   /// Text scale from which [value] is stacked under the title.
   static const double stackValueScale = 1.3;

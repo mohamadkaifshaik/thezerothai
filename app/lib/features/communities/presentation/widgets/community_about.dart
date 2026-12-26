@@ -176,7 +176,7 @@ class CommunityRuleRow extends StatelessWidget {
               child: Text(
                 '$number',
                 style: theme.textTheme.labelLarge?.copyWith(
-                  fontSize: 13,
+                  fontSize: AppFontSize.small,
                   height: 18 / 13,
                   fontWeight: FontWeight.w700,
                 ),

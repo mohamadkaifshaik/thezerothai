@@ -154,7 +154,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                       title: "Couldn't check your access.",
                       error: true,
                       action: AppPillButton(
-                        label: 'Try again',
+                        label: 'Retry',
                         variant: AppButtonVariant.outline,
                         stretch: true,
                         onPressed: () => _role.load(refresh: true),

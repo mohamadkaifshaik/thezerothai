@@ -124,7 +124,7 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
                           'date.',
                           tone: AppNoteTone.warning,
                           action: AppPillButton(
-                            label: 'Try again',
+                            label: 'Retry',
                             variant: AppButtonVariant.outline,
                             compact: true,
                             onPressed: _cubit.load,

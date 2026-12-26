@@ -5,11 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _host(Widget child, {Brightness brightness = Brightness.light}) =>
-    MaterialApp(
-      theme: ThemeData(brightness: brightness),
-      home: Scaffold(body: Center(child: child)),
-    );
+import '../../../support/helpers/contrast.dart';
+
+Widget _host(
+  Widget child, {
+  Brightness brightness = Brightness.light,
+  ThemeData? theme,
+}) => MaterialApp(
+  theme: theme ?? ThemeData(brightness: brightness),
+  home: Scaffold(body: Center(child: child)),
+);
 
 BoxDecoration _decoration(WidgetTester tester) {
   final box = tester.widget<DecoratedBox>(
@@ -142,8 +147,12 @@ void main() {
           ),
         ),
       );
-      expect(_decoration(tester).color, const Color(0xFFF4212E));
-      expect(_labelStyle(tester, 'Unblock').color, const Color(0xFFFFFFFF));
+      expect(_decoration(tester).color, AppPalette.danger);
+      expect(_labelStyle(tester, 'Unblock').color, AppPalette.white);
+      expect(
+        contrast(AppPalette.white, AppPalette.danger),
+        greaterThanOrEqualTo(4.5),
+      );
     });
   });
 
@@ -159,6 +168,9 @@ void main() {
 
     testWidgets('a mouse over Following reads a red Unfollow', (tester) async {
       await tester.pumpWidget(following());
+      final red = Theme.of(tester.element(find.byType(FollowPill)))
+          .colorScheme
+          .error;
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
@@ -169,15 +181,45 @@ void main() {
       await tester.pump();
 
       expect(find.text('Following'), findsNothing);
-      expect(_labelStyle(tester, 'Unfollow').color, const Color(0xFFF4212E));
-      final d = _decoration(tester);
-      expect(d.color, const Color(0x1AF4212E));
-      expect((d.border! as Border).top.color, const Color(0x80F4212E));
+      expect(_labelStyle(tester, 'Unfollow').color, red);
+      expect((_decoration(tester).border! as Border).top.color, red);
 
       await mouse.moveTo(Offset.zero);
       await tester.pump();
       expect(find.text('Following'), findsOneWidget);
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('the red Unfollow reads on its tint (${brightness.name})', (
+        tester,
+      ) async {
+        final theme = buildAppTheme(brightness: brightness);
+        await tester.pumpWidget(
+          _host(
+            FollowPill(
+              label: 'Following',
+              hoverLabel: 'Unfollow',
+              style: FollowPillStyle.outlined,
+              onPressed: () {},
+            ),
+            theme: theme,
+          ),
+        );
+        final touch = await tester.startGesture(
+          tester.getCenter(find.byType(FollowPill)),
+        );
+        await tester.pump();
+        final ground = Color.alphaBlend(
+          _decoration(tester).color!,
+          theme.colorScheme.surface,
+        );
+        expect(
+          contrast(_labelStyle(tester, 'Unfollow').color!, ground),
+          greaterThanOrEqualTo(4.5),
+        );
+        await touch.up();
+      });
+    }
 
     testWidgets('pressing reads Unfollow too, and the tap still fires', (
       tester,

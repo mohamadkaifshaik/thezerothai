@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
-import '../../presentation/widgets/inbox_chat_row.dart';
 
 /// How many faces a group's picture shows.
 const _kFaces = 2;
@@ -19,6 +19,25 @@ List<common.AuthorSnapshot> groupFaces(
         for (final m in group.members)
           if (m.user.userId != ownUserId && m.user.handle.isNotEmpty) m.user,
       ].take(_kFaces).toList();
+
+const _groupTints = [
+  AppPalette.communityAvatarPurple,
+  AppPalette.communityAvatarBlue,
+  AppPalette.navy,
+  AppPalette.tealText,
+];
+
+/// The colour behind the initials of a group called [name]: deeper than a
+/// person's, so the two are told apart.
+Color groupTint(BuildContext context, String name) {
+  final tint =
+      _groupTints[avatarTintIndex(name, tintCount: _groupTints.length)];
+  final theme = Theme.of(context);
+  // Navy is the page itself in the dark theme.
+  return tint == AppPalette.navy && theme.brightness == Brightness.dark
+      ? theme.colorScheme.surfaceContainerHighest
+      : tint;
+}
 
 /// A group's picture: its photo, else two of its members, one over the other, in a square of
 /// [size]. With one other member the second place is the group's initials, and
@@ -42,7 +61,7 @@ class GroupPicture extends StatelessWidget {
       url: '',
       radius: diameter / 2,
       name: group.name,
-      fallbackTint: InboxChatRow.avatarTint(context, group.name),
+      fallbackTint: groupTint(context, group.name),
     );
     final photo = size > 60 ? group.avatarUrl : group.avatarThumbUrl;
     if (photo.isNotEmpty) {
@@ -51,7 +70,7 @@ class GroupPicture extends StatelessWidget {
           url: photo,
           radius: size / 2,
           name: group.name,
-          fallbackTint: InboxChatRow.avatarTint(context, group.name),
+          fallbackTint: groupTint(context, group.name),
         ),
       );
     }
@@ -67,7 +86,7 @@ class GroupPicture extends StatelessWidget {
         url: user.avatarUrl,
         radius: face / 2,
         name: name.split(' ').first,
-        fallbackTint: InboxChatRow.avatarTint(context, name),
+        tintName: name,
       );
     }
 

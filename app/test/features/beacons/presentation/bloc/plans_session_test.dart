@@ -279,4 +279,23 @@ void main() {
     await plans.view(kBeaconIdA);
     expect(asked(), 4);
   });
+
+  group('a plan of a card', () {
+    test('is asked for again after no answer', () async {
+      final s = session();
+      final id = server.public.single.beacon.beaconId;
+      server.refusals.add(const NetworkException('offline'));
+      await expectLater(s.view(id), throwsA(isA<NetworkException>()));
+      expect((await s.view(id)).beacon.beaconId, id);
+    });
+
+    test('is not asked for again after a refusal', () async {
+      final s = session();
+      final id = server.public.single.beacon.beaconId;
+      server.refusals.add(const NotFoundException('gone'));
+      await expectLater(s.view(id), throwsA(isA<NotFoundException>()));
+      await expectLater(s.view(id), throwsA(isA<NotFoundException>()));
+      expect(server.calls, ['get']);
+    });
+  });
 }

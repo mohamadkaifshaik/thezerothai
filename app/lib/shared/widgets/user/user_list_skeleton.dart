@@ -21,16 +21,21 @@ class UserListSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSkeletonScope(
       semanticsLabel: semanticsLabel,
-      child: Column(
-        children: [
-          for (var i = 0; i < rows; i++) ...[
-            const AppSkeletonRow(
-              avatarSize: AppSize.avatarRow,
-              barWidths: [0.5, 0.3],
-            ),
-            const Divider(height: 1),
+      // It takes its natural height in a sliver, and clips (never overflows)
+      // in a smaller window.
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            for (var i = 0; i < rows; i++) ...[
+              const AppSkeletonRow(
+                avatarSize: AppSize.avatarRow,
+                barWidths: [0.5, 0.3],
+              ),
+              const Divider(height: 1),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

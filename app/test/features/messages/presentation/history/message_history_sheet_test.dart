@@ -153,7 +153,7 @@ void main() {
     await open(tester);
     expect(find.text(historyFailureText(history.peerFails!)), findsOneWidget);
     history.peerFails = null;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     history.workFails = const NetworkException('cut');
     await tester.tap(find.byKey(MessageHistorySheet.sendKey));

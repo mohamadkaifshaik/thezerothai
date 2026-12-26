@@ -185,7 +185,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await open(tester);
     repo.error = null;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('Ananya Rao'), findsOneWidget);
   });

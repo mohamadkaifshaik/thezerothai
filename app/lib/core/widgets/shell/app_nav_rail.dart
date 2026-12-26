@@ -454,9 +454,14 @@ class _Item extends StatelessWidget {
   static const double iconHeight = AppSpacing.minTapTarget;
   static const double _width = 72;
 
-  static TextStyle _name(BuildContext context) =>
-      Theme.of(context).textTheme.labelSmall!
-          .copyWith(fontSize: 11, height: 14 / 11, fontWeight: FontWeight.w600);
+  static TextStyle _name(BuildContext context) => Theme.of(context)
+      .textTheme
+      .labelSmall!
+      .copyWith(
+        fontSize: AppFontSize.badge,
+        height: 14 / 11,
+        fontWeight: FontWeight.w600,
+      );
 
   /// Every name on one line, whole, and no taller than its place.
   static bool namesFit(BuildContext context, List<AppNavDestination> items) {
@@ -518,7 +523,7 @@ class _Item extends StatelessWidget {
                           child: Text(
                             destination.label,
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
+                              fontSize: AppFontSize.row,
                               fontWeight: selected
                                   ? FontWeight.w700
                                   : FontWeight.w500,

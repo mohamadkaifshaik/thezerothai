@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../card/post_content_label_badge.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -650,21 +651,7 @@ class _PostVideoState extends State<PostVideo>
           const PositionedDirectional(
             top: 8,
             start: 8,
-            child: IgnorePointer(
-              child: Material(
-                color: AppColors.mediaDisclosureBackground,
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppRadius.mediaLabel),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Text(
-                    'Made with AI',
-                    style: TextStyle(color: AppColors.onPhotoBackground),
-                  ),
-                ),
-              ),
-            ),
+            child: IgnorePointer(child: AiGeneratedBadge(onDarkOverlay: true)),
           ),
         if (downloadable)
           PositionedDirectional(

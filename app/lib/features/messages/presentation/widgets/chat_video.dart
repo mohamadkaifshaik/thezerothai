@@ -31,7 +31,7 @@ abstract final class VideoCopy {
   static const failed = "Couldn't play this video.";
   static const notSaved = "Couldn't save the video. Try again.";
   static const sending = 'Sending video…';
-  static const retry = 'Try again';
+  static const retry = 'Retry';
 }
 
 /// What puts a video before the player above [context], or null.

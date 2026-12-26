@@ -646,7 +646,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                               title:
                                   state.error ?? 'This group isn\'t available.',
                               action: AppPillButton(
-                                label: 'Try again',
+                                label: 'Retry',
                                 variant: AppButtonVariant.text,
                                 onPressed: cubit.load,
                               ),

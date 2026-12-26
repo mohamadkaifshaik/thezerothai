@@ -274,8 +274,8 @@ void main() {
     expect(cubit.canUpsell(), isTrue);
 
     repo.offeringsError = null;
-    await tester.ensureVisible(find.text('Try again'));
-    await tester.tap(find.text('Try again'));
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(repo.offeringLoads, 2);
     expect(find.text('Get Plus'), findsOneWidget);

@@ -83,6 +83,9 @@ class _FollowPillState extends State<FollowPill> {
     final reveal =
         widget.style == FollowPillStyle.outlined && widget.hoverLabel != null;
     final red = reveal && active;
+    final colors = widget.photoViewer ? AppColors.dark : context.appColors;
+    final danger =
+        (widget.photoViewer ? appDarkTheme : theme).colorScheme.error;
 
     final Color fill;
     final Color ink;
@@ -104,13 +107,13 @@ class _FollowPillState extends State<FollowPill> {
             ? AppFollowButton.darkFillText
             : AppFollowButton.lightFillText;
       case FollowPillStyle.danger:
-        fill = AppFollowButton.danger;
-        ink = AppFollowButton.onDanger;
+        fill = colors.dangerFill;
+        ink = colors.onDangerFill;
       case FollowPillStyle.outlined:
         if (red) {
-          fill = AppFollowButton.dangerFill;
-          ink = AppFollowButton.danger;
-          border = AppFollowButton.dangerBorder;
+          fill = colors.dangerTint;
+          ink = danger;
+          border = danger;
         } else {
           fill = Colors.transparent;
           ink = widget.photoViewer

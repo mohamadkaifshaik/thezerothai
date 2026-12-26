@@ -218,7 +218,7 @@ class _GroupPeopleListState extends State<GroupPeopleList> {
             const Text("Couldn't load people. Try again."),
             const SizedBox(height: AppSpacing.sm),
             AppPillButton(
-              label: 'Try again',
+              label: 'Retry',
               variant: AppButtonVariant.text,
               onPressed: () => unawaited(_loadMore()),
             ),

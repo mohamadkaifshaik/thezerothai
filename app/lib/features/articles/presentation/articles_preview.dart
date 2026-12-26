@@ -14,11 +14,28 @@ extension _ArticlesPreview on _ArticlesScreenState {
     onChanged: (card) => setState(() => _previewCard = card),
   );
 
-  /// The choice beside the title from 600 dp; under the header on a phone and
-  /// where large text leaves no room.
-  bool _previewChoiceInHeader(BuildContext context) =>
+  /// The header has room for more than Publish: not on a phone, nor with large
+  /// text.
+  bool _previewHeaderWide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile &&
       MediaQuery.textScalerOf(context).scale(1) < 1.3;
+
+  /// The least header with the choice, the title and the buttons in it.
+  static const double _choiceHeaderMin = 520;
+
+  /// The choice beside the title where the page has room for it, else under
+  /// the header (also on a tablet whose page shares the window with the
+  /// library).
+  bool _previewChoiceInHeader(BuildContext context) {
+    if (!_previewHeaderWide(context)) return false;
+    final window = MediaQuery.sizeOf(context).width;
+    if (window >= AppBreakpoints.desktop) return true;
+    final pane = ShellGeometry.maybeOf(context)?.content.width ?? window;
+    final library = _libraryShown(context)
+        ? AppArticlesLayout.libraryTablet
+        : 0;
+    return pane - library >= _choiceHeaderMin;
+  }
 
   Widget _previewChoiceBar() => DecoratedBox(
     decoration: BoxDecoration(

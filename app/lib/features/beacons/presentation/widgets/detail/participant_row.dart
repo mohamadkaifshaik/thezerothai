@@ -98,7 +98,7 @@ class PlanRequestCard extends StatelessWidget {
               child: Text(
                 '“${participant.note}”',
                 style: AppTextStyles.dzBody(Theme.of(context)).copyWith(
-                  fontSize: 15,
+                  fontSize: AppFontSize.body,
                   height: 22 / 15,
                   color: context.appColors.text2,
                 ),

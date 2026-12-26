@@ -20,10 +20,6 @@ abstract final class AppPalette {
   static const warningSurfaceDark = Color(0xFF33280F);
   static const infoSurfaceLight = Color(0xFFE2EFFB);
   static const infoSurfaceDark = Color(0xFF172C48);
-  static const avatarGreen = Color(0xFF2B8A3E);
-  static const avatarViolet = Color(0xFF6D3EB3);
-  static const avatarMagenta = Color(0xFFAA356B);
-  static const avatarTeal = Color(0xFF007A70);
 
   /// Group feed sender names on the light theme: each at least 5.7:1 on the
   /// white incoming bubble (teal ink, sky, violet, amber, rose, green, blue,

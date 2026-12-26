@@ -219,6 +219,20 @@ void main() {
       expect(focus.hasFocus, isTrue);
     });
 
+    testWidgets('the photos fit a small phone at twice the text size', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        recent: FakeRecentPhotos(),
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await openPhotos(tester);
+      expect(find.text('Recent'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Back closes the photos first, then leaves', (tester) async {
       await open(tester, recent: FakeRecentPhotos());
       await openPhotos(tester);

@@ -98,7 +98,7 @@ class ExploreSettingsScreen extends StatelessWidget {
           child: Text(
             'We only use the area you pick, never your exact location.',
             style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 13,
+              fontSize: AppFontSize.small,
               height: 18 / 13,
               color: theme.colorScheme.onSurfaceVariant,
             ),

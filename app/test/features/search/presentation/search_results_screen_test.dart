@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/widgets/states/app_error_view.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -24,7 +25,8 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fakes/fake_people_source.dart' show person;
 import '../../../support/fakes/fake_search_repository.dart';
-import '../../../support/rigs/search_field_rig.dart' show FakeRecentSearchesStore;
+import '../../../support/rigs/search_field_rig.dart'
+    show FakeRecentSearchesStore;
 import '../../../support/fixtures/posts_fixtures.dart';
 import '../../../support/rigs/theme_harness.dart';
 
@@ -319,7 +321,6 @@ void main() {
       await open(tester);
 
       expect(find.text(kSearchUnavailableTitle), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
       expect(find.text('Retry'), findsNothing);
     });
 
@@ -335,7 +336,7 @@ void main() {
       search
         ..error = null
         ..postsResult = page([1]);
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
 
       expect(search.calls, hasLength(2));
@@ -347,7 +348,7 @@ void main() {
       await open(tester);
 
       expect(find.text('Too many searches'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
     });
 
     testWidgets('a rate limit on People has the same friendly view', (
@@ -357,7 +358,7 @@ void main() {
       await open(tester, query: '@bob', tab: SearchResultsTab.people);
 
       expect(find.text('Too many searches'), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
     });
 
     testWidgets('an unexpected error shows the shared error view with Retry', (
@@ -366,7 +367,7 @@ void main() {
       search.error = StateError('boom');
       await open(tester);
 
-      expect(find.text('Try again'), findsNothing);
+      expect(find.byType(AppErrorView), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
   });
@@ -464,9 +465,7 @@ void main() {
       expect(find.text('Show more results'), findsNothing);
     });
 
-    testWidgets('a page that adds rows keeps paging automatic', (
-      tester,
-    ) async {
+    testWidgets('a page that adds rows keeps paging automatic', (tester) async {
       search = _PagedSearch([
         page([1], token: 't1'),
         page([], token: 't2'),
@@ -592,10 +591,7 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(
-          find.byType(PostCard),
-          findsWidgets,
-        );
+        expect(find.byType(PostCard), findsWidgets);
       },
       widths: const [360, 600, 1200],
       textScales: kMatrixTextScalesLarge,

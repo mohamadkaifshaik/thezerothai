@@ -4,6 +4,10 @@ import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_picture.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as msg;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -217,6 +221,78 @@ void main() {
         expect(contrast(ink, tint), greaterThanOrEqualTo(4.5), reason: '$tint');
       }
     });
+
+    Future<Color> drawn(
+      WidgetTester tester,
+      Widget child,
+      Brightness brightness,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(brightness: brightness),
+          home: Scaffold(body: Center(child: child)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester
+          .widget<CircleAvatar>(find.byType(CircleAvatar).first)
+          .backgroundColor!;
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('a person has one colour in a list, the inbox, a community '
+          'and a group\'s picture (${brightness.name})', (tester) async {
+        for (final name in ['Ada Lovelace', 'Vikram Shetty', 'Rahul Nair']) {
+          final list = await drawn(
+            tester,
+            AppAvatar(url: '', name: name),
+            brightness,
+          );
+          final inbox = await drawn(
+            tester,
+            InboxChatRow(title: name, now: DateTime.now()),
+            brightness,
+          );
+          final community = await drawn(
+            tester,
+            AppAvatar(url: '', name: name, communityPost: true),
+            brightness,
+          );
+          final face = await drawn(
+            tester,
+            GroupPicture(
+              group: msg.Group(
+                name: 'Runners',
+                faces: [
+                  common.AuthorSnapshot(
+                    userId: 'u',
+                    handle: 'u',
+                    displayName: name,
+                  ),
+                ],
+              ),
+              ownUserId: 'me',
+              size: 48,
+            ),
+            brightness,
+          );
+          expect({list, inbox, community, face}, hasLength(1), reason: name);
+        }
+      });
+
+      testWidgets('no initials stand on the colour of the page '
+          '(${brightness.name})', (tester) async {
+        final page = buildAppTheme(brightness: brightness).colorScheme.surface;
+        for (var i = 0; i < 12; i++) {
+          final tint = await drawn(
+            tester,
+            AppAvatar(url: '', name: 'user $i'),
+            brightness,
+          );
+          expect(contrast(tint, page), greaterThan(1.2), reason: 'user $i');
+        }
+      });
+    }
 
     testWidgets('a failed image shows initials, not the icon', (tester) async {
       useFailingImageCache();

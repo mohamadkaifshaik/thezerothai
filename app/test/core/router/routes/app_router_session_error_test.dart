@@ -254,9 +254,9 @@ void main() {
       expect(find.byType(SessionErrorScreen), findsOneWidget);
       expect(find.text(kSessionErrorTitle), findsOneWidget);
       expect(find.text(kSessionErrorMessage), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
 
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pump();
       verify(() => onboarding.add(any(that: isA<OnboardingRefreshRequested>())))
           .called(1);
@@ -277,7 +277,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(SessionErrorScreen), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
     });
 
@@ -296,7 +296,7 @@ void main() {
 
       expect(find.text(kProfileSettingUpMessage), findsOneWidget);
       expect(find.text('RAW server text'), findsNothing);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
     });
 
     testWidgets('a retry in flight keeps the words and shows its progress '

@@ -364,7 +364,7 @@ void main() {
       beacons.nearbyRefusals.add(const NetworkException('offline'));
       await open(tester);
       beacons.nearby.add(row(1));
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.byType(SmallPlanCard), findsOneWidget);
     });
@@ -441,9 +441,9 @@ void main() {
     testWidgets('error with retry', (tester) async {
       beacons.nearbyRefusals.add(const NetworkException('offline'));
       await openNearby(tester);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
       beacons.nearby.add(row(1));
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsOneWidget);
     });

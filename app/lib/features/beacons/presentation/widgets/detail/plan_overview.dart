@@ -85,7 +85,7 @@ class PlanOverview extends StatelessWidget {
               key: const ValueKey('plan-when'),
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: context.appColors.accentText,
-                fontSize: 15,
+                fontSize: AppFontSize.body,
                 height: 21 / 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -114,7 +114,7 @@ class PlanOverview extends StatelessWidget {
             beacon.details,
             style: AppTextStyles.dzBody(theme).copyWith(
               color: context.appColors.text2,
-              fontSize: 16,
+              fontSize: AppFontSize.row,
               height: 24 / 16,
             ),
           ),

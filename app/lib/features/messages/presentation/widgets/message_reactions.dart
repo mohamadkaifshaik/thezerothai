@@ -147,11 +147,14 @@ class ReactionChips extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 4,
                         children: [
-                          Text(r.emoji, style: const TextStyle(fontSize: 13)),
+                          Text(
+                            r.emoji,
+                            style: const TextStyle(fontSize: AppFontSize.small),
+                          ),
                           Text(
                             '${r.count}',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 12,
+                              fontSize: AppFontSize.caption,
                               height: 16 / 12,
                               fontWeight: FontWeight.w700,
                               color: r.mine ? accent : null,

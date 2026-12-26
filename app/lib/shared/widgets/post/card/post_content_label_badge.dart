@@ -22,15 +22,13 @@ class PostContentLabelBadge extends StatelessWidget {
     if (parsed == PostContentLabel.none) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final colors = context.appColors;
     final (bg, fg) = switch (parsed) {
       PostContentLabel.fact => (
         cs.primaryContainer.withValues(alpha: 0.7),
         cs.onPrimaryContainer,
       ),
-      PostContentLabel.rumor => (
-        cs.tertiaryContainer.withValues(alpha: 0.75),
-        cs.onTertiaryContainer,
-      ),
+      PostContentLabel.rumor => (colors.warningTint, colors.warning),
       _ => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
     };
     return Semantics(
@@ -57,7 +55,11 @@ class PostContentLabelBadge extends StatelessWidget {
   }
 }
 
-/// Compact pill disclosing AI-generated media or post content.
+/// What the app calls it, on photos, videos and posts alike.
+const kMadeWithAi = 'Made with AI';
+
+/// Compact pill disclosing media or a post made with AI. [onDarkOverlay] is
+/// the one over a photo or a video.
 class AiGeneratedBadge extends StatelessWidget {
   const AiGeneratedBadge({super.key, this.onDarkOverlay = false});
 
@@ -75,7 +77,8 @@ class AiGeneratedBadge extends StatelessWidget {
         ? AppColors.onPhotoBackground
         : cs.onSurfaceVariant;
     return Semantics(
-      label: 'AI-generated content',
+      label: kMadeWithAi,
+      excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
@@ -83,7 +86,7 @@ class AiGeneratedBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.tag),
         ),
         child: Text(
-          'AI-generated',
+          kMadeWithAi,
           style: theme.textTheme.labelSmall?.copyWith(
             color: fg,
             fontWeight: FontWeight.w600,

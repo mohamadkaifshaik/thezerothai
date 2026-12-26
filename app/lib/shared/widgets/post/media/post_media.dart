@@ -823,7 +823,8 @@ class _MediaTile extends StatelessWidget {
           freshLink: freshLink,
           onOpen: onOpen,
           communityReferenceStyle: communityReferenceStyle,
-          labels: media.videoLabels,
+          // The label for AI is drawn once, with the ALT chip around it.
+          labels: media.videoLabels & ~kVideoLabelAiBit,
           poster: media.thumbUrl.isEmpty
               ? ColoredBox(
                   color: communityReferenceStyle

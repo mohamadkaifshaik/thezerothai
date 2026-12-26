@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -396,5 +398,64 @@ void main() {
         ).called(1);
       },
     );
+  });
+
+  group('a tap still waiting when the page closes', () {
+    late Completer<graph.Relationship> followed;
+    late List<String> sent;
+    late RelationshipCubit cubit;
+
+    setUp(() {
+      followed = Completer();
+      sent = [];
+      when(
+        () => graphRepository.follow(
+          userId: userId,
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) {
+        sent.add('follow');
+        return followed.future;
+      });
+      when(
+        () => graphRepository.block(
+          userId: userId,
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) async {
+        sent.add('block');
+        return graph.Relationship(userId: userId, blocking: true);
+      });
+      cubit = RelationshipCubit(
+        graphRepository: graphRepository,
+        userId: userId,
+        initial: initialNone,
+      );
+    });
+
+    test('is sent once the call before it answers', () async {
+      final follow = cubit.follow();
+      final block = cubit.block();
+      await cubit.close();
+      followed.complete(
+        graph.Relationship(
+          userId: userId,
+          followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+        ),
+      );
+      await follow;
+      await block;
+      expect(sent, ['follow', 'block']);
+    });
+
+    test('is dropped when the call before it fails', () async {
+      final follow = cubit.follow();
+      final block = cubit.block();
+      await cubit.close();
+      followed.completeError(const NetworkException('offline'));
+      await follow;
+      await block;
+      expect(sent, ['follow']);
+    });
   });
 }

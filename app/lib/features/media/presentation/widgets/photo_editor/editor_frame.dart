@@ -415,7 +415,7 @@ class EditorLayout extends StatelessWidget {
                       panelTitle,
                       style: const TextStyle(
                         color: EditorColors.onButton,
-                        fontSize: 20,
+                        fontSize: AppFontSize.heading,
                         height: 1.3,
                         fontWeight: FontWeight.w700,
                       ),

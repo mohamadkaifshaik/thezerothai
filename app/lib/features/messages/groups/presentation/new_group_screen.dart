@@ -248,7 +248,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                       maxLength: kMaxGroupNameLength,
                       textCapitalization: TextCapitalization.sentences,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: 20,
+                        fontSize: AppFontSize.heading,
                         fontWeight: FontWeight.w700,
                       ),
                       decoration: InputDecoration(

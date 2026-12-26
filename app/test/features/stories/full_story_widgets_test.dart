@@ -189,7 +189,7 @@ void main() {
     expect(find.text("Couldn't load the full story."), findsOneWidget);
 
     repo.loadError = null;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
     expect(repo.gets, 2);

@@ -1329,7 +1329,7 @@ class _Reading extends StatelessWidget {
               value,
               style: const TextStyle(
                 color: EditorColors.onButton,
-                fontSize: 17,
+                fontSize: AppFontSize.title,
                 fontWeight: FontWeight.w700,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),

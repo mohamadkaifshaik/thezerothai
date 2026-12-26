@@ -203,42 +203,45 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
 
         final picked = _photos.where((p) => order(p) != null).length;
         final dimmed = _blockedReason != null || widget.submitting;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _header(context, picked: picked),
-            SizedBox(
-              height: _recentTile,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  if (widget.camera != null)
-                    _RecentCameraTile(enabled: !dimmed, onTap: _takePhoto),
-                  for (final (i, photo) in _photos.indexed)
-                    _RecentPhotoTile(
-                      thumbnail: _thumbs.putIfAbsent(
-                        photo.id,
-                        photo.loadThumbnail,
+        // A small phone with large text has less room than the photos take.
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _header(context, picked: picked),
+              SizedBox(
+                height: _recentTile,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    if (widget.camera != null)
+                      _RecentCameraTile(enabled: !dimmed, onTap: _takePhoto),
+                    for (final (i, photo) in _photos.indexed)
+                      _RecentPhotoTile(
+                        thumbnail: _thumbs.putIfAbsent(
+                          photo.id,
+                          photo.loadThumbnail,
+                        ),
+                        position: i + 1,
+                        order: order(photo),
+                        dimmed: dimmed && order(photo) == null,
+                        onTap: () => _toggle(photo),
                       ),
-                      position: i + 1,
-                      order: order(photo),
-                      dimmed: dimmed && order(photo) == null,
-                      onTap: () => _toggle(photo),
-                    ),
-                  if (access == RecentPhotosAccess.limited)
-                    _RecentManageTile(
-                      onTap: () async {
-                        await widget.source.manageLimited();
-                        await _load();
-                      },
-                    ),
-                ],
+                    if (access == RecentPhotosAccess.limited)
+                      _RecentManageTile(
+                        onTap: () async {
+                          await widget.source.manageLimited();
+                          await _load();
+                        },
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.smd),
-          ],
+              const SizedBox(height: AppSpacing.smd),
+            ],
+          ),
         );
       },
     );

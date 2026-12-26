@@ -54,7 +54,7 @@ void main() {
       );
       expect(find.text('Fact'), findsOneWidget);
       expect(find.text('No label'), findsNothing);
-      expect(find.text('AI-generated'), findsOneWidget);
+      expect(find.text('Made with AI'), findsOneWidget);
     },
   );
 
@@ -67,7 +67,7 @@ void main() {
           home: const Scaffold(body: AiGeneratedBadge(onDarkOverlay: true)),
         ),
       );
-      final ink = tester.widget<Text>(find.text('AI-generated')).style!.color!;
+      final ink = tester.widget<Text>(find.text('Made with AI')).style!.color!;
       final patch =
           (tester
                       .widget<Container>(
@@ -90,6 +90,38 @@ void main() {
           reason: 'over $picture',
         );
       }
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Rumor is drawn as a caution, not in the brand colour '
+        '(${brightness.name})', (tester) async {
+      final theme = buildAppTheme(brightness: brightness);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: PostContentLabelBadge(
+              label: pb.ContentLabel.CONTENT_LABEL_RUMOR,
+            ),
+          ),
+        ),
+      );
+      final colors = theme.extension<AppColors>()!;
+      final ink = tester.widget<Text>(find.text('Rumor')).style!.color!;
+      final fill =
+          (tester
+                      .widget<Container>(
+                        find.descendant(
+                          of: find.byType(PostContentLabelBadge),
+                          matching: find.byType(Container),
+                        ),
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color!;
+      expect((ink, fill), (colors.warning, colors.warningTint));
+      expect(contrast(ink, fill), greaterThanOrEqualTo(4.5));
     });
   }
 }

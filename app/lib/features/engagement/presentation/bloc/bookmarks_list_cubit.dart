@@ -148,7 +148,8 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
     if (error is FeatureDisabledException || state.items.isEmpty) {
       emit(BookmarksListState(status: BookmarksListStatus.error, error: error));
     } else {
-      emit(state.copyWith(notice: error));
+      // Ready, also when this refresh took the place of a next page.
+      emit(state.copyWith(status: BookmarksListStatus.ready, notice: error));
     }
   }
 

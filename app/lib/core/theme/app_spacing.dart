@@ -197,7 +197,7 @@ abstract final class AppBreakpoints {
 
 /// The Follow button: a 32dp pill (36dp large) inside a 48dp hit target, in
 /// the colours of every other action inside a row (navy on light, pearl on
-/// dark). Its danger red is its own.
+/// dark). Unfollow and Unblock are in the theme's danger colours.
 abstract final class AppFollowButton {
   static const double height = 36;
   static const double paddingH = 16;
@@ -216,12 +216,6 @@ abstract final class AppFollowButton {
   /// Follow, light theme.
   static const Color lightFill = AppPalette.navy;
   static const Color lightFillText = AppPalette.pearl;
-
-  /// Unfollow / Cancel on hover or press, and the Unblock fill.
-  static const Color danger = Color(0xFFF4212E);
-  static const Color dangerBorder = Color(0x80F4212E);
-  static const Color dangerFill = Color(0x1AF4212E);
-  static const Color onDanger = Color(0xFFFFFFFF);
 }
 
 /// Sizes of the shared chrome (dp), measured on x.com 2026-10-22 and divided

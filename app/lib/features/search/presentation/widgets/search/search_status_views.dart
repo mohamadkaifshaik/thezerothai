@@ -36,11 +36,7 @@ class SearchRateLimitedView extends StatelessWidget {
       subtitle: rateLimitedMessage(error),
       action: error.isDaily
           ? null
-          : AppPillButton(
-              label: 'Try again',
-              compact: true,
-              onPressed: onRetry,
-            ),
+          : AppPillButton(label: 'Retry', compact: true, onPressed: onRetry),
     );
   }
 }

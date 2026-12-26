@@ -139,7 +139,7 @@ class _FloatingCell extends StatelessWidget {
                       .clamp(maxScaleFactor: 1.2),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: color,
-                    fontSize: 11,
+                    fontSize: AppFontSize.badge,
                     height: 13 / 11,
                     letterSpacing: 0,
                     fontWeight: FontWeight.w600,

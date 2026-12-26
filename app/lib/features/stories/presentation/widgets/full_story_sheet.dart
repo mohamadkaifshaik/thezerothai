@@ -236,7 +236,7 @@ class _Failed extends StatelessWidget {
           if (!featureOff) ...[
             const SizedBox(height: AppSpacing.sm),
             AppPillButton(
-              label: 'Try again',
+              label: 'Retry',
               variant: AppButtonVariant.text,
               onPressed: onRetry,
             ),

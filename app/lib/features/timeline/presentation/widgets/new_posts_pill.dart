@@ -66,12 +66,18 @@ class NewPostsPill extends StatelessWidget {
                   spacing: AppSpacing.sm,
                   children: [
                     if (shown.isNotEmpty) _faces(shown, colors.tealTint),
-                    Text(
-                      'Show $label',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colors.accentText,
-                        fontSize: AppFontSize.label,
-                        fontWeight: FontWeight.w700,
+                    // Large text on a small phone gets smaller, never cut.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Show $label',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.accentText,
+                            fontSize: AppFontSize.label,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ],
