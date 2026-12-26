@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/rankings/domain/rankings_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -104,7 +105,7 @@ Future<ShellsApp> pumpShellsApp(
             handle: 'alice',
             displayName: 'Alice A',
           ),
-      enabledFeatures: flags,
+      enabledFeatures: {...flags, kFeatureRankings},
     ),
   );
   final appRouter = AppRouter(authBloc: auth, onboardingBloc: onboarding);
@@ -180,7 +181,7 @@ Future<Future<void> Function()> pumpBareDrawer(
         handle: 'alice',
         displayName: 'Alice A',
       ),
-      enabledFeatures: flags,
+      enabledFeatures: {...flags, kFeatureRankings},
     ),
   );
   final scaffold = GlobalKey<ScaffoldState>();

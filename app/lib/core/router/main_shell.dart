@@ -27,6 +27,7 @@ import '../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../features/onboarding/presentation/bloc/onboarding_state.dart';
 import '../../features/onboarding/presentation/widgets/account_refresh_banner.dart';
 import '../../features/posts/domain/posts_feature_flag.dart';
+import '../../features/rankings/domain/rankings_feature_flag.dart';
 import '../../features/search/domain/search_feature_flags.dart';
 import '../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import 'shell_entries.dart';
@@ -404,7 +405,7 @@ class MainShell extends StatelessWidget {
       communities: isFeatureEnabled(context, kFeatureCommunities),
       // Never gated on `beacons` (ADR-0034 section 4).
       plans: true,
-      rankings: true,
+      rankings: isFeatureEnabled(context, kFeatureRankings),
       // On a tablet More also opens the destinations of its group;
       // `AppNavRail` hides it when it has no row.
       onMore: moreHasOwnRows || tabletLayout
@@ -415,9 +416,10 @@ class MainShell extends StatelessWidget {
       ownHandle: ownHandle,
       ownUserId: ownIdentity.userId,
     );
-    final selectedIndex = selected == null
-        ? null
-        : tabs.indexWhere((t) => t.tab == selected);
+    // Null too for a page whose destination is not here (a link to a board
+    // while `rankings` is off).
+    final at = tabs.indexWhere((t) => t.tab == selected);
+    final selectedIndex = at < 0 ? null : at;
     final destinations = [
       for (final t in tabs)
         if (t.tab == _Tab.notifications && unread > 0)
@@ -446,6 +448,7 @@ class MainShell extends StatelessWidget {
         unawaited(context.push(AppRouter.composePath));
       }
     }
+
     // Settings is master-detail from 1200dp (the list beside the open page),
     // On the tablet layout it is list-detail from
     // 840dp (band B): the categories beside the category or leaf page, which
