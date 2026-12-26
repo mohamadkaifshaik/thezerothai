@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../../../core/crypto/crypto_engine.dart';
 import '../../../../core/crypto/crypto_types.dart';
@@ -276,12 +277,28 @@ class GroupCrypto {
   /// Every member must have at least one device that can receive encrypted
   /// messages ([GroupCryptoFailure.memberHasNoDevice] otherwise); the
   /// caller's other devices are added when they can be.
+  ///
+  /// A create whose answer never came is settled first. When it was for the
+  /// same group (the person tapped Create again), its group is the answer, not
+  /// a second one; while it still cannot be settled this throws the
+  /// [NetworkException] and keeps it, since the server may already have that
+  /// group and only the kept state opens it.
   Future<pb.Group> createGroup({
     required String name,
     required List<String> memberIds,
     String beaconId = '',
   }) => _locks.run(_createLock, () async {
-    await _resumeCreateLocked();
+    final pending = await _store.pendingCreate();
+    if (pending != null) {
+      final settled = await _settleCreateLocked(pending);
+      final asked = pending.request;
+      if (settled != null &&
+          asked.name == name &&
+          asked.beaconId == beaconId &&
+          setEquals(asked.memberIds.toSet(), memberIds.toSet())) {
+        return settled;
+      }
+    }
     final device = await _device();
     final ownId = utf8.decode(device.id);
     final lists = await _usableDevicesOrThrow(memberIds);
@@ -333,11 +350,21 @@ class GroupCrypto {
     final pending = await _store.pendingCreate();
     if (pending == null) return;
     try {
-      await _finishCreate(pending.request, pending.state);
+      await _settleCreateLocked(pending);
     } on NetworkException {
       // Still unknown: kept for the next launch.
+    }
+  }
+
+  /// The group of [pending], or null when the server refused it for good. A
+  /// [NetworkException] leaves it pending.
+  Future<pb.Group?> _settleCreateLocked(GroupPendingCreate pending) async {
+    try {
+      return await _finishCreate(pending.request, pending.state);
+    } on NetworkException {
+      rethrow;
     } on AppException {
-      // _finishCreate cleared it.
+      return null; // _finishCreate cleared it.
     }
   }
 

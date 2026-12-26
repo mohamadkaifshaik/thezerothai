@@ -105,6 +105,58 @@ void _tests({required bool vault}) {
     },
   );
 
+  group('creating again after a create whose answer was lost', () {
+    // One create and its retries: every answer of the first tap is lost.
+    const everyAnswer = kGroupUnknownOutcomeRetries + 1;
+
+    Future<pb.Group> create({
+      String name = 'Trip',
+      List<String> members = const ['bob', 'carol'],
+    }) => world.crypto('a1').createGroup(name: name, memberIds: members);
+
+    test('answers the group the server already made', () async {
+      server.loseAnswers = everyAnswer;
+      await expectLater(create(), throwsA(isA<NetworkException>()));
+      expect(server.groups, hasLength(1));
+
+      final group = await create(members: ['carol', 'bob']);
+      expect(server.groups.keys, [group.id]);
+      await world.crypto('a1').sendText(group.id, 'hello');
+      await world.crypto('b1').sync(group.id);
+      expect(await world.texts('b1', group.id), ['hello']);
+    });
+
+    test('makes one group when nothing had reached the server', () async {
+      server.offline = true;
+      await expectLater(create(), throwsA(isA<NetworkException>()));
+      expect(server.groups, isEmpty);
+
+      server.offline = false;
+      final group = await create();
+      expect(server.groups.keys, [group.id]);
+    });
+
+    test('keeps waiting for the first group while still offline', () async {
+      server.loseAnswers = everyAnswer;
+      await expectLater(create(), throwsA(isA<NetworkException>()));
+      server.offline = true;
+      await expectLater(create(), throwsA(isA<NetworkException>()));
+
+      server.offline = false;
+      final group = await create();
+      expect(server.groups.keys, [group.id]);
+    });
+
+    test('makes the other group when it asks for another one', () async {
+      server.loseAnswers = everyAnswer;
+      await expectLater(create(), throwsA(isA<NetworkException>()));
+
+      final other = await create(name: 'Dinner');
+      expect(other.name, 'Dinner');
+      expect(server.groups.values.map((g) => g.name), ['Trip', 'Dinner']);
+    });
+  });
+
   test('create, join from welcomes, send and read both ways', () async {
     final a1 = world.crypto('a1');
     final group = await a1.createGroup(

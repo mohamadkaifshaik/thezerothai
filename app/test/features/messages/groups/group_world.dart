@@ -844,7 +844,7 @@ class FakeGroupServer {
   var _change = 0;
   String? hideDevice;
 
-  /// How many answers of a send, an add or a reset are lost (done all the
+  /// How many answers of a create, a send, an add or a reset are lost (done all the
   /// same).
   int loseAnswers = 0;
   set loseNextAnswer(bool lose) => loseAnswers = lose ? 1 : 0;
@@ -968,7 +968,7 @@ class FakeGroupServer {
 
   pb.Group create(String uid, pb.CreateGroupRequest r) {
     final replay = _replays[r.idempotencyKey];
-    if (replay is String) return groupFor(replay, uid);
+    if (replay is String) return _maybeLose(groupFor(replay, uid));
     final g = FakeGroup(_id(), r.name)
       ..members.addAll([uid, ...r.memberIds])
       ..admins.add(uid);
@@ -986,7 +986,7 @@ class FakeGroupServer {
     _welcome(g, r.mlsInit, 0);
     groups[g.id] = g;
     _replays[r.idempotencyKey] = g.id;
-    return groupFor(g.id, uid);
+    return _maybeLose(groupFor(g.id, uid));
   }
 
   pb.Group add(String uid, pb.AddGroupMembersRequest r) {
