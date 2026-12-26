@@ -123,4 +123,41 @@ void main() {
     expect(keys, hasLength(2));
     expect(keys[0], keys[1]);
   });
+
+  group('offline', () {
+    late BeaconDetailCubit cubit;
+    setUp(() async {
+      when(() => beacons.getBeacon(_bid)).thenAnswer((_) async => _view());
+      cubit = BeaconDetailCubit(repository: beacons, beaconId: _bid);
+      addTearDown(cubit.close);
+      await cubit.load();
+    });
+
+    void cancelFails(Object error) => when(
+      () => beacons.cancelBeacon(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        beaconId: _bid,
+      ),
+    ).thenThrow(error);
+
+    test('a write and a refresh that fail keep the plan on screen', () async {
+      when(() => beacons.getBeacon(_bid))
+          .thenThrow(const NetworkException('offline'));
+      cancelFails(const NetworkException('offline'));
+      await cubit.cancel();
+      expect(cubit.state.status, BeaconDetailStatus.ready);
+      expect(cubit.state.actionError, isNotNull);
+
+      await cubit.load();
+      expect(cubit.state.status, BeaconDetailStatus.ready);
+      expect(cubit.state.view?.beacon.title, 'Coffee');
+    });
+
+    test('an unexpected error does not leave the buttons busy', () async {
+      cancelFails(StateError('boom'));
+      await cubit.cancel();
+      expect(cubit.state.busy, isNull);
+      expect(cubit.state.actionError, isNotNull);
+    });
+  });
 }

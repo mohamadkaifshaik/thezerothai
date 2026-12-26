@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
@@ -82,6 +83,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
 
   BeaconDetailCubit _newCubit() => BeaconDetailCubit(
     repository: context.read<BeaconsRepository>(),
+    onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
     beaconId: widget.beaconId,
   )..load();
 

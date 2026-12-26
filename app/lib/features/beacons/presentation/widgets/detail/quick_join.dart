@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -96,6 +97,7 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
     final repository = context.read<BeaconsRepository>();
     final cubit = _cubit ??= BeaconDetailCubit(
       repository: repository,
+      onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
       beaconId: widget.view.beacon.beaconId,
       initialView: widget.view,
     );
