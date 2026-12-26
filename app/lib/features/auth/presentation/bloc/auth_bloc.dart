@@ -605,10 +605,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } catch (_) {
       // Ignored: see comment above.
     }
+    final user = _authRepository.currentUser;
+    if (state.failure == null && user != null && !user.emailVerified) {
+      verificationDelivery.notVerified();
+    }
     // `reload()` updates the cached FirebaseAuth.currentUser but does not
     // reliably re-emit on `userChanges()` on every platform; refresh
     // explicitly so the UI doesn't get stuck on the verification prompt.
-    add(AuthUserChanged(_authRepository.currentUser));
+    add(AuthUserChanged(user));
   }
 
   Future<void> _onSignOutRequested(

@@ -2,7 +2,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/auth_failure.dart';
 
-enum VerificationDelivery { idle, sending, accepted, failed, throttled }
+enum VerificationDelivery {
+  idle,
+  sending,
+  accepted,
+  failed,
+  throttled,
+
+  /// "I've verified" was checked, and the email is not verified.
+  unverified,
+}
 
 /// Scoped to the auth session so navigation cannot lose an in-flight send.
 class VerificationDeliveryCubit extends Cubit<VerificationDelivery> {
@@ -47,6 +56,11 @@ class VerificationDeliveryCubit extends Cubit<VerificationDelivery> {
       if (!isClosed && generation == _generation) reset();
       rethrow;
     }
+  }
+
+  /// "I've verified" found the email still unverified.
+  void notVerified() {
+    if (!isClosed && !sending) emit(VerificationDelivery.unverified);
   }
 
   Future<void> resend(Future<void> Function() send) async {
