@@ -7,6 +7,7 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
+import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
@@ -377,6 +378,32 @@ void main() {
       expect(sent.idempotencyKey, 'post-now-key-0123456789');
       expect(item.status, ScheduledPostStatus.SCHEDULED_POST_STATUS_PUBLISHED);
     });
+  });
+
+  test('Post now puts the post on top of the loaded Home', () async {
+    final store = TimelineStore(db);
+    await store.applyColdOpen(
+      const FeedKey.home(),
+      posts: [postView(1)],
+      nextPageToken: '',
+      sinceToken: 's',
+      session: store.session,
+    );
+    answer = (procedure) => procedure == _postNow
+        ? pb.PublishScheduledPostNowResponse(
+            scheduledPost: scheduledPost(
+              3,
+              status: ScheduledPostStatus.SCHEDULED_POST_STATUS_PUBLISHED,
+            )..postId = postId(9),
+          )
+        : pb.GetPostResponse(post: postView(9));
+    await repo.publishScheduledPostNow(
+      scheduledId: scheduledId(3),
+      idempotencyKey: 'post-now-key-0123456789',
+    );
+    await pumpEventQueue(times: 50);
+    final home = await store.read(const FeedKey.home());
+    expect(home.posts.map((p) => p.post.postId), contains(postId(9)));
   });
 
   group('updateScheduledPost', () {

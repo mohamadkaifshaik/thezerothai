@@ -254,8 +254,10 @@ func TestUpdateScheduled(t *testing.T) {
 		wantCode  connect.Code
 		wantField string
 		wantFeat  string
-		check     func(*testing.T, *ScheduledPost)
-		wantWrite int
+		// The app knows a refusal by it; without one FAILED_PRECONDITION reads as "create your profile first".
+		wantReason string
+		check      func(*testing.T, *ScheduledPost)
+		wantWrite  int
 	}{
 		{name: "text", in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("new text") }, wantWrite: 1,
 			check: func(t *testing.T, p *ScheduledPost) {
@@ -298,13 +300,13 @@ func TestUpdateScheduled(t *testing.T) {
 			in.PublishAt, in.HasPublishAt = at(e, 2000*time.Hour)
 		}, wantCode: connect.CodeInvalidArgument, wantField: "publish_at"},
 		{name: "within 60 s of publish_at is locked", mut: func(p *ScheduledPost) { p.PublishAt = schedClock.Add(59 * time.Second) },
-			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("late edit") }, wantCode: connect.CodeFailedPrecondition},
+			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("late edit") }, wantCode: connect.CodeFailedPrecondition, wantReason: "locked"},
 		{name: "exactly 60 s away is editable", mut: func(p *ScheduledPost) { p.PublishAt = schedClock.Add(60 * time.Second) },
 			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("edge edit") }, wantWrite: 1},
 		{name: "published", mut: func(p *ScheduledPost) { p.Status, p.Draft, p.PostID = ScheduledPublished, nil, "9" },
-			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("after") }, wantCode: connect.CodeFailedPrecondition},
+			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("after") }, wantCode: connect.CodeFailedPrecondition, wantReason: "not_pending"},
 		{name: "cancelled", mut: func(p *ScheduledPost) { p.Status, p.Draft = ScheduledCancelled, nil },
-			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("after") }, wantCode: connect.CodeFailedPrecondition},
+			in: func(e *schedSvcEnv, in *UpdateScheduledInput) { in.Text = str("after") }, wantCode: connect.CodeFailedPrecondition, wantReason: "not_pending"},
 		{name: "unknown id", in: func(e *schedSvcEnv, in *UpdateScheduledInput) {
 			in.ScheduledID = strings.Repeat("b", 32)
 			in.Text = str("x")
@@ -341,6 +343,9 @@ func TestUpdateScheduled(t *testing.T) {
 				}
 				if tt.wantFeat != "" && ae.Metadata["feature"] != tt.wantFeat {
 					t.Errorf("feature = %q, want %q", ae.Metadata["feature"], tt.wantFeat)
+				}
+				if ae.Metadata["reason"] != tt.wantReason {
+					t.Errorf("reason = %q, want %q", ae.Metadata["reason"], tt.wantReason)
 				}
 				return
 			}

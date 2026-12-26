@@ -944,4 +944,42 @@ void main() {
       expect(cubit.state.items.map((i) => i.text), ['one', 'two', 'three']);
     });
   });
+
+  test(
+    'an edit of a post that is no longer waiting takes its row out',
+    () async {
+      stubList((_) => page([scheduledPost(1), scheduledPost(2)]));
+      final cubit = make();
+      await cubit.load();
+      when(
+        () => repo.updateScheduledPost(
+          scheduledId: any(named: 'scheduledId'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+          text: any(named: 'text'),
+          publishAt: any(named: 'publishAt'),
+        ),
+      ).thenThrow(const StateConflictException('not_pending'));
+      final result = await cubit.edit(scheduledPost(1), text: 'x');
+      expect(result.outcome, ScheduledEditOutcome.noLongerScheduled);
+      expect(cubit.state.items.single.scheduledId, scheduledId(2));
+    },
+  );
+
+  test(
+    'Post now of a post that is no longer waiting leaves its row out',
+    () async {
+      stubList((_) => page([scheduledPost(1), scheduledPost(2)]));
+      final cubit = make();
+      await cubit.load();
+      when(
+        () => repo.publishScheduledPostNow(
+          scheduledId: any(named: 'scheduledId'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenThrow(const StateConflictException('not_pending'));
+      final result = await cubit.postNow(scheduledPost(1));
+      expect(result.outcome, ScheduledRemovalOutcome.noLongerScheduled);
+      expect(cubit.state.items.single.scheduledId, scheduledId(2));
+    },
+  );
 }

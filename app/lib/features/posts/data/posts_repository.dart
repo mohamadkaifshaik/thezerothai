@@ -16,7 +16,8 @@ import '../../beacons/domain/beacons_feature_flag.dart'
     show kFeaturePostBeaconEmbed;
 import '../domain/composer_attachment_rules.dart' show kFeaturePolls;
 import '../domain/composer_draft.dart' show DraftPoll;
-import '../domain/content_label.dart' show kFeatureContentLabels, kFeatureTransparentReplies;
+import '../domain/content_label.dart'
+    show kFeatureContentLabels, kFeatureTransparentReplies;
 import '../domain/posts_feature_flag.dart';
 import '../domain/reply_audience.dart';
 
@@ -156,14 +157,20 @@ class PostsRepository {
       ],
     );
     final view = response.post;
-    final authorId = view.post.author.userId;
     // Replies never appear in Home or the Posts tab; skip until a replies
     // slice decides how to show them.
     if (view.post.replyToPostId.isNotEmpty) {
       if (!_replied.isClosed) _replied.add(view.post.replyToPostId);
       return view;
     }
-    await _store.insertOwnPost(
+    await _insertOwn(view, session);
+    return view;
+  }
+
+  /// A new root post of the caller on top of the loaded feeds it belongs to.
+  Future<void> _insertOwn(pb.PostView view, int session) {
+    final authorId = view.post.author.userId;
+    return _store.insertOwnPost(
       view,
       session: session,
       feeds: [
@@ -178,7 +185,6 @@ class PostsRepository {
           FeedKey.community(view.post.community.id),
       ],
     );
-    return view;
   }
 
   /// Schedules a new root post (`SchedulePost`). [idempotencyKey]
@@ -295,6 +301,7 @@ class PostsRepository {
     required String scheduledId,
     required String idempotencyKey,
   }) async {
+    final session = _store.session;
     final response = await _gate.run(
       () => _apiClient.posts.publishScheduledPostNow(
         pb.PublishScheduledPostNowRequest(
@@ -303,7 +310,22 @@ class PostsRepository {
         ),
       ),
     );
-    return response.scheduledPost;
+    final item = response.scheduledPost;
+    if (item.postId.isNotEmpty) unawaited(_showPublished(item.postId, session));
+    return item;
+  }
+
+  /// The answer names the post only: it is read once for the loaded feeds.
+  /// Without it the next refresh brings the post.
+  Future<void> _showPublished(String postId, int session) async {
+    try {
+      final response = await _gate.run(
+        () => _apiClient.posts.getPost(pb.GetPostRequest(postId: postId)),
+      );
+      await _insertOwn(response.post, session);
+    } on Object {
+      // See above.
+    }
   }
 
   /// Edits a PENDING scheduled post (`UpdateScheduledPost`): only the fields

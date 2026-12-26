@@ -296,20 +296,21 @@ class ScheduledPostsCubit extends Cubit<ScheduledPostsState> {
                   ? ScheduledRemovalOutcome.tooLate
                   : ScheduledRemovalOutcome.done),
       );
-    } on NotFoundException {
-      // Gone already (cleaned up after 7 days): nothing left to cancel, and
-      // nothing to post.
-      _refillIfEmptied();
-      return ScheduledRemoval(
-        postNow
-            ? ScheduledRemovalOutcome.noLongerScheduled
-            : ScheduledRemovalOutcome.done,
-      );
     } on FeatureDisabledException catch (e) {
       // Scheduling was switched off for everyone: the list is not usable.
       _unavailable(e);
       return ScheduledRemoval(ScheduledRemovalOutcome.failed, e);
     } on AppException catch (e) {
+      if (_noLongerWaiting(e)) {
+        // Gone already (cleaned up after 7 days), or cancelled or sent
+        // meanwhile: nothing left to cancel, and nothing to post.
+        _refillIfEmptied();
+        return ScheduledRemoval(
+          postNow
+              ? ScheduledRemovalOutcome.noLongerScheduled
+              : ScheduledRemovalOutcome.done,
+        );
+      }
       _restore(item, index);
       return ScheduledRemoval(ScheduledRemovalOutcome.failed, e);
     } catch (error, stack) {
@@ -321,6 +322,10 @@ class ScheduledPostsCubit extends Cubit<ScheduledPostsState> {
       );
     }
   }
+
+  static bool _noLongerWaiting(AppException e) =>
+      e is NotFoundException ||
+      e is StateConflictException && e.reason == 'not_pending';
 
   /// Edits a PENDING [item]: [text] and [publishAt] are sent only when
   /// given (unchanged fields stay out of the request). Not optimistic: the
@@ -362,23 +367,24 @@ class ScheduledPostsCubit extends Cubit<ScheduledPostsState> {
           _refillIfEmptied();
           return const ScheduledEdit(ScheduledEditOutcome.noLongerScheduled);
       }
-    } on NotFoundException {
-      if (!isClosed) {
-        emit(
-          state.copyWith(
-            items: [
-              for (final i in state.items)
-                if (i.scheduledId != id) i,
-            ],
-          ),
-        );
-        _refillIfEmptied();
-      }
-      return const ScheduledEdit(ScheduledEditOutcome.noLongerScheduled);
     } on FeatureDisabledException catch (e) {
       _unavailable(e);
       return ScheduledEdit(ScheduledEditOutcome.failed, e);
     } on AppException catch (e) {
+      if (_noLongerWaiting(e)) {
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              items: [
+                for (final i in state.items)
+                  if (i.scheduledId != id) i,
+              ],
+            ),
+          );
+          _refillIfEmptied();
+        }
+        return const ScheduledEdit(ScheduledEditOutcome.noLongerScheduled);
+      }
       return ScheduledEdit(ScheduledEditOutcome.failed, e);
     } catch (error, stack) {
       _onUnexpectedError?.call(error, stack);
