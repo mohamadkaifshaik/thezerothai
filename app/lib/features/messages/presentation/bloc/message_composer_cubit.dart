@@ -10,8 +10,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../posts/domain/post_text_rules.dart';
 import '../../data/message_outbox.dart';
 import '../../data/messaging_repository.dart';
-import '../../domain/chat_images.dart'
-    show photoCaptionOf;
+import '../../domain/chat_images.dart' show photoCaptionOf;
 import '../../domain/message_replies.dart' show kRepliesEncryptedOnly;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_text_rules.dart';
@@ -236,6 +235,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
          ),
        ) {
     _outbox.restored.addListener(_onRestored);
+    _outbox.settled.addListener(_onSettled);
   }
 
   static MessageComposerState _restore(
@@ -262,9 +262,29 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     emit(state.copyWith(draft: _analyze(draft), outgoing: rows));
   }
 
+  /// An earlier screen of this thread closed with a send on its way, and the
+  /// answer came: its row, "Not sent" here, goes. One being sent again from
+  /// here is this screen's own.
+  void _onSettled() {
+    final done = _outbox.settled.value;
+    if (isClosed || done == null || done.scope != _scope) return;
+    final stale = state.outgoing.any(
+      (m) => m.localId == done.localId && m.status == OutgoingStatus.failed,
+    );
+    final back = done.giveBack.isNotEmpty && state.draft.text.isEmpty;
+    if (!stale && !back) return;
+    emit(
+      state.copyWith(
+        draft: back ? _analyze(done.giveBack) : null,
+        outgoing: stale ? _replace(done.localId, null) : null,
+      ),
+    );
+  }
+
   @override
   Future<void> close() {
     _outbox.restored.removeListener(_onRestored);
+    _outbox.settled.removeListener(_onSettled);
     return super.close();
   }
 
@@ -592,11 +612,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
       onUnexpectedError?.call(StateError('send'), stack);
       if (isClosed) {
         if (retried == null) {
-          _outbox.save(
-            _scope,
-            draft: state.draft.text.isEmpty ? text : state.draft.text,
-            rows: _replace(key, null),
-          );
+          _outbox.settle(_scope, key, giveBack: text);
         } else {
           _keepFailed(
             key,
@@ -631,35 +647,21 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         case SendOutcomeKind.queued:
           _outbox
             ..forgetKey(_scope, text)
-            ..save(
-              _scope,
-              draft: retried == null && state.draft.text == text
-                  ? ''
-                  : state.draft.text,
-              rows: _replace(key, null),
-            );
+            ..settle(_scope, key);
         case SendOutcomeKind.refused:
           final error = outcome.error;
           if (error is CannotMessageException) {
             _outbox
               ..forgetKey(_scope, text)
-              ..removeRow(_scope, key);
+              ..settle(_scope, key);
           } else if (retried == null) {
-            _outbox.save(
-              _scope,
-              draft: state.draft.text.isEmpty ? text : state.draft.text,
-              rows: _replace(key, null),
-            );
+            _outbox.settle(_scope, key, giveBack: text);
           } else {
             _keepFailed(key, retried, error: error);
           }
         case SendOutcomeKind.notEncrypted:
           if (retried == null) {
-            _outbox.save(
-              _scope,
-              draft: state.draft.text.isEmpty ? text : state.draft.text,
-              rows: _replace(key, null),
-            );
+            _outbox.settle(_scope, key, giveBack: text);
           } else {
             _keepFailed(key, retried);
           }
