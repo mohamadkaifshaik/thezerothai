@@ -2,6 +2,7 @@ import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/network/connect_error_mapper.dart';
+import 'package:dzeroth/shared/format/error_message_mapper.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
@@ -840,26 +841,47 @@ void main() {
   });
 
   group('image checks unavailable (W6-40, ADR-0029 Amendment 1 A5.6)', () {
-    test(
-      'UNAVAILABLE with a retry_after and no reason keeps the retry_after',
-      () {
-        final mapped = mapConnectError(
-          _withDetail(
-            connect.Code.unavailable,
-            'image checks are temporarily unavailable, please try again',
-            common.ErrorDetail(
-              message: 'image checks are temporarily unavailable',
-              retryAfter: pb_duration.Duration(seconds: Int64(5)),
-            ),
+    test('UNAVAILABLE that names the image checks keeps the retry_after', () {
+      final mapped = mapConnectError(
+        _withDetail(
+          connect.Code.unavailable,
+          'image checks are temporarily unavailable, please try again',
+          common.ErrorDetail(
+            message: 'image checks are temporarily unavailable',
+            metadata: {'unavailable': 'image_checks'}.entries,
+            retryAfter: pb_duration.Duration(seconds: Int64(5)),
           ),
-        );
-        expect(mapped, isA<ScreeningUnavailableException>());
-        expect(
-          (mapped as ScreeningUnavailableException).retryAfter,
-          const Duration(seconds: 5),
-        );
-      },
-    );
+        ),
+      );
+      expect(mapped, isA<ScreeningUnavailableException>());
+      expect(
+        (mapped as ScreeningUnavailableException).retryAfter,
+        const Duration(seconds: 5),
+      );
+    });
+
+    test('a busy server is a NetworkException that says when to retry', () {
+      final mapped = mapConnectError(
+        _withDetail(
+          connect.Code.unavailable,
+          'temporarily busy, please retry',
+          common.ErrorDetail(
+            message: 'temporarily busy, please retry',
+            retryAfter: pb_duration.Duration(seconds: Int64(1)),
+          ),
+        ),
+      );
+      expect(mapped, isA<NetworkException>());
+      expect(
+        (mapped as NetworkException).retryAfter,
+        const Duration(seconds: 1),
+      );
+      expect(mapped.message, kServerBusyMessage);
+      expect(
+        commonActionErrorMessage(mapped, fallback: 'x', networkMessage: 'off'),
+        kServerBusyMessage,
+      );
+    });
 
     test('a plain UNAVAILABLE stays a NetworkException', () {
       expect(

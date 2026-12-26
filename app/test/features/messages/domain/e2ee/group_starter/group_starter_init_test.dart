@@ -1115,7 +1115,7 @@ class _Starts extends GroupStarterFixture {
         late _SpyBudget budget;
         await newRig(syncBudget: (clock) => budget = _SpyBudget(clock));
         rig.server.sendScript.add((
-          error: const ScreeningUnavailableException(
+          error: const NetworkException(
             'busy',
             retryAfter: Duration(seconds: 5),
           ),
@@ -1146,10 +1146,7 @@ class _Starts extends GroupStarterFixture {
           'resend, and a trigger before that time sends nothing (code review '
           'M6)', () async {
         const busy = (
-          error: ScreeningUnavailableException(
-            'busy',
-            retryAfter: Duration(seconds: 5),
-          ),
+          error: NetworkException('busy', retryAfter: Duration(seconds: 5)),
           stored: false,
         );
         rig.server.sendScript.add(busy);
@@ -3002,36 +2999,39 @@ class _Starts extends GroupStarterFixture {
         Future<List<UnreadableOutboxRow>> damaged() async =>
             (await rig.device.vault.outbox()).unreadable;
 
-        test('an unreadable init row is never set aside, however many launches: '
-            'the stored commit settles it, and what waited goes out', () async {
-          await unreadableInit(stored: true);
-          for (var i = 0; i < 4; i++) {
-            rig.clock.advance(const Duration(minutes: 1));
-            await rig.restart();
-            build();
-            await rig.sender.drain(c1);
-            expect((await damaged()).single.hasInit, isTrue);
-            expect(await rig.sender.unreadableRows(c1, peerRef: bobRef), [
-              (key: (await damaged()).single.key, aside: false),
-            ]);
-          }
-          await rig.sender.enqueue(
-            localId: 'local-2',
-            conversationId: c1,
-            text: 'behind it',
-          );
-          await done();
-          expect(rig.server.sends, hasLength(2), reason: 'nothing past it');
+        test(
+          'an unreadable init row is never set aside, however many launches: '
+          'the stored commit settles it, and what waited goes out',
+          () async {
+            await unreadableInit(stored: true);
+            for (var i = 0; i < 4; i++) {
+              rig.clock.advance(const Duration(minutes: 1));
+              await rig.restart();
+              build();
+              await rig.sender.drain(c1);
+              expect((await damaged()).single.hasInit, isTrue);
+              expect(await rig.sender.unreadableRows(c1, peerRef: bobRef), [
+                (key: (await damaged()).single.key, aside: false),
+              ]);
+            }
+            await rig.sender.enqueue(
+              localId: 'local-2',
+              conversationId: c1,
+              text: 'behind it',
+            );
+            await done();
+            expect(rig.server.sends, hasLength(2), reason: 'nothing past it');
 
-          rig.clock.advance(kProvisionalExpiry);
-          await starter.resumeProvisional();
-          await done();
-          expect((await groupOf())!.provisional, isFalse);
-          expect(await damaged(), isEmpty);
-          expect(await rows(), isEmpty);
-          expect(rig.server.sends, hasLength(3), reason: 'the row behind it');
-          rig.unexpected.clear();
-        });
+            rig.clock.advance(kProvisionalExpiry);
+            await starter.resumeProvisional();
+            await done();
+            expect((await groupOf())!.provisional, isFalse);
+            expect(await damaged(), isEmpty);
+            expect(await rows(), isEmpty);
+            expect(rig.server.sends, hasLength(3), reason: 'the row behind it');
+            rig.unexpected.clear();
+          },
+        );
 
         test('an unreadable init the server never got: its group goes, and the '
             'row stays for the user to delete', () async {
@@ -4057,7 +4057,7 @@ class _Starts extends GroupStarterFixture {
                 // One replay, answered with a retry time an hour away: the
                 // later trigger sends nothing.
                 rig.server.sendScript.add((
-                  error: const ScreeningUnavailableException(
+                  error: const NetworkException(
                     'busy',
                     retryAfter: Duration(hours: 1),
                   ),
@@ -4681,10 +4681,7 @@ class _Starts extends GroupStarterFixture {
         // The init's outcome is unknown and the server names a retry time an
         // hour away: this run remembers "not before" for the row.
         rig.server.sendScript.add((
-          error: const ScreeningUnavailableException(
-            'busy',
-            retryAfter: Duration(hours: 1),
-          ),
+          error: const NetworkException('busy', retryAfter: Duration(hours: 1)),
           stored: false,
         ));
         await start();

@@ -860,10 +860,7 @@ void main() {
         'that time, capped at 24 hours', () async {
       await setUpJoined();
       rig.server.sendScript.add((
-        error: const ScreeningUnavailableException(
-          'busy',
-          retryAfter: Duration(hours: 48),
-        ),
+        error: const NetworkException('busy', retryAfter: Duration(hours: 48)),
         stored: false,
       ));
       await send('l1');
@@ -888,7 +885,7 @@ void main() {
         () async {
           await setUpJoined();
           rig.server.sendScript.add((
-            error: const ScreeningUnavailableException(
+            error: const NetworkException(
               'busy',
               retryAfter: Duration(minutes: 1),
             ),
@@ -1809,10 +1806,7 @@ void main() {
   });
 
   group('the scheduled resend\'s priority (Task 9 review m1)', () {
-    const busy = ScreeningUnavailableException(
-      'busy',
-      retryAfter: Duration(minutes: 1),
-    );
+    const busy = NetworkException('busy', retryAfter: Duration(minutes: 1));
 
     /// Runs the one scheduled resend, whose send answers STALE_EPOCH, and
     /// answers the priority of the unit its catch-up listed commits with.
@@ -2333,10 +2327,7 @@ void main() {
       // A retry time, an unknown outcome and the send count.
       rig.onAcceptForReply = acceptanceSteps;
       rig.server.sendScript.add((
-        error: const ScreeningUnavailableException(
-          'busy',
-          retryAfter: Duration(hours: 1),
-        ),
+        error: const NetworkException('busy', retryAfter: Duration(hours: 1)),
         stored: false,
       ));
       await drain();

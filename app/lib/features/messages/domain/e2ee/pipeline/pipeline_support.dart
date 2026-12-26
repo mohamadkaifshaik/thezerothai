@@ -68,7 +68,7 @@ int? serverMicros(pb.Message m) {
 /// The server's retry time of an unknown outcome, capped at
 /// [kMaxServerRetryWait] (security read L1); null when it named none.
 Duration? retryAfterOf(AppException e) {
-  final wait = e is ScreeningUnavailableException ? e.retryAfter : null;
+  final wait = e is NetworkException ? e.retryAfter : null;
   if (wait == null || wait <= Duration.zero) return null;
   return wait > kMaxServerRetryWait ? kMaxServerRetryWait : wait;
 }
