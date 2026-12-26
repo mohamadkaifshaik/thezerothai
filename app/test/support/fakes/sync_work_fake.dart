@@ -18,7 +18,7 @@ class FakeSyncWork implements SyncWork {
   /// [recentAccepted]'s answer (it takes the first `limit`).
   List<String> recent = [];
 
-  /// [encryptedOutboxConversations]'s answer.
+  /// [outboxConversations]'s answer.
   List<String> outbox = [];
 
   /// [pendingCommitConversations]'s answer.
@@ -69,7 +69,7 @@ class FakeSyncWork implements SyncWork {
       _record('resumeProvisional', null, priority);
 
   @override
-  Future<List<String>> encryptedOutboxConversations() async {
+  Future<List<String>> outboxConversations() async {
     _record('outbox');
     return [...outbox];
   }
