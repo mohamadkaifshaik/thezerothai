@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -545,6 +546,9 @@ class AuthRepository implements AuthTokenProvider {
       }
     }
 
+    // Read before the new sign-in replaces it, and not awaited here: a web
+    // popup must open inside the tap.
+    final signedInAt = _signedInAt(user);
     String? appleCode;
     try {
       if (providerId == 'google.com') {
@@ -646,7 +650,24 @@ class AuthRepository implements AuthTokenProvider {
       requireSameSession();
     }
     _lastReauth = _clock();
+    final told = onReauthenticated;
+    if (told != null) unawaited(signedInAt.then(told));
     return ReauthResult(appleAuthorizationCode: appleCode);
+  }
+
+  /// Told after [reauthenticateWithProvider] confirmed the person, with the
+  /// `auth_time` the session had until then (null when not known). To the
+  /// server the confirmed sign-in is a new session; bootstrap has it continue
+  /// the old one. Never waited for, and must not throw.
+  void Function(DateTime? signedInAt)? onReauthenticated;
+
+  /// The `auth_time` of [user]'s cached token; null when that is not known.
+  Future<DateTime?> _signedInAt(fb.User user) async {
+    try {
+      return (await user.getIdTokenResult()).authTime;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Revokes the Sign in with Apple token (Apple's account-deletion rule,

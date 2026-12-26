@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -94,24 +97,91 @@ func TestKeptSessions(t *testing.T) {
 	}
 }
 
+// fakePushDrops records the drops as "before <unix>" and "of <unix>" and can fail.
+type fakePushDrops struct {
+	calls []string
+	err   error
+}
+
+func (f *fakePushDrops) DropPushRegistrationsBefore(_ context.Context, uid string, cut time.Time) (int, error) {
+	f.calls = append(f.calls, fmt.Sprintf("%s before %d", uid, cut.Unix()))
+	return 1, f.err
+}
+
+func (f *fakePushDrops) DropPushRegistrationsOf(_ context.Context, uid string, signedInAt time.Time) (int, error) {
+	f.calls = append(f.calls, fmt.Sprintf("%s of %d", uid, signedInAt.Unix()))
+	return 1, f.err
+}
+
+// TestNotedSession_ContinuesTheDevicesEarlierOne: a device that confirmed the person again keeps one line in the list; an
+// ended session, another kind of app and a later or unknown session are left alone.
+func TestNotedSession_ContinuesTheDevicesEarlierOne(t *testing.T) {
+	now := cutT0.Add(48 * time.Hour)
+	seen := now.Add(-time.Hour)
+	other := session(time.Minute, seen, false)
+	re := cutT0.Add(47 * time.Hour)
+	for name, tc := range map[string]struct {
+		all      []AccountSession
+		was      time.Time
+		platform string
+		want     int
+	}{
+		"continued":           {[]AccountSession{session(0, seen, false), other}, cutT0, "android", 2},
+		"no word of it":       {[]AccountSession{session(0, seen, false), other}, time.Time{}, "android", 3},
+		"unknown":             {[]AccountSession{other}, cutT0, "android", 2},
+		"ended stays refused": {[]AccountSession{session(0, seen, true), other}, cutT0, "android", 3},
+		"another platform":    {[]AccountSession{session(0, seen, false), other}, cutT0, "web", 3},
+		"itself":              {[]AccountSession{session(0, seen, false), other}, re, "android", 3},
+	} {
+		got, changed := notedSession(tc.all, tc.was, re, tc.platform, time.Time{}, now)
+		if !changed || len(got) != tc.want {
+			t.Errorf("%s: %d sessions (changed %v), want %d", name, len(got), changed, tc.want)
+		}
+		if tc.want == 2 && slices.ContainsFunc(got, func(s AccountSession) bool { return s.is(cutT0) }) {
+			t.Errorf("%s: the earlier session is still listed", name)
+		}
+	}
+	// Already noted (GetMe without the header came first): the earlier one still goes, with a write.
+	both := []AccountSession{session(0, seen, false), {SignedInAt: re, Platform: "android", LastSeenAt: now}}
+	if got, changed := notedSession(both, cutT0, re, "android", time.Time{}, now); !changed || len(got) != 1 || !got[0].is(re) {
+		t.Errorf("noted before = %s (changed %v), want the new one only", sessionIDs(got), changed)
+	}
+	if _, changed := notedSession(both[1:], cutT0, re, "android", time.Time{}, now); changed {
+		t.Error("a repeat writes again")
+	}
+}
+
+// TestGetMe_SessionWasHeader: the header reaches the sessions; garbage is ignored.
+func TestGetMe_SessionWasHeader(t *testing.T) {
+	for header, want := range map[string]int{strconv.FormatInt(cutT0.Unix(), 10): 1, "": 2, "x": 2, "-5": 2} {
+		repo := newFakeRepo()
+		old := AccountSession{SignedInAt: cutT0, Platform: "web", LastSeenAt: cutT1}
+		repo.profiles["u1"] = Profile{UserID: "u1", Status: AccountStatusActive, SessionsEnc: encodeSessions([]AccountSession{old})}
+		s := New(repo, NewCache(time.Minute), time.Hour, WithFeatureFlags(&fakeFeatureFlags{enabled: []string{DeviceSignOutFlag}})).(*service)
+		s.now = func() time.Time { return cutT2 }
+		req := connect.NewRequest(&identityv1.GetMeRequest{})
+		req.Header().Set(SessionWasHeader, header)
+		if _, err := NewServer(s, WithClock(s.now)).GetMe(webSessionCtx(cutT1), req); err != nil {
+			t.Fatal(err)
+		}
+		if got := repo.profiles["u1"].Sessions(); len(got) != want {
+			t.Errorf("header %q: sessions = %s, want %d", header, sessionIDs(got), want)
+		}
+	}
+}
+
 func webSessionCtx(authTime time.Time) context.Context {
 	return clientinfo.WithClient(endSessionsCtx(authTime), clientinfo.Client{Platform: clientinfo.PlatformWeb, Level: 1})
 }
 
 // TestSessions_NotedListedAndEnded: GetMe notes the session once, the list has this one first, and an ended session is
-// refused and gone from the list while the push registrations are dropped.
+// refused and gone from the list while its push registrations are dropped.
 func TestSessions_NotedListedAndEnded(t *testing.T) {
 	now := cutT2
 	repo := newFakeRepo()
 	repo.profiles["u1"] = Profile{UserID: "u1", Status: AccountStatusActive, SessionsEnc: encodeSessions([]AccountSession{session(0, now.Add(-time.Hour), false)})}
-	drops := 0
-	s := New(repo, NewCache(time.Minute), time.Hour, WithFeatureFlags(&fakeFeatureFlags{enabled: []string{DeviceSignOutFlag}}), WithPushDrop(func(_ context.Context, uid string) (int, error) {
-		if uid != "u1" {
-			t.Errorf("push dropped for %q", uid)
-		}
-		drops++
-		return 2, nil
-	})).(*service)
+	push := &fakePushDrops{}
+	s := New(repo, NewCache(time.Minute), time.Hour, WithFeatureFlags(&fakeFeatureFlags{enabled: []string{DeviceSignOutFlag}}), WithPushDrop(push)).(*service)
 	s.now = func() time.Time { return now }
 	ctx := webSessionCtx(cutT1)
 
@@ -147,8 +217,9 @@ func TestSessions_NotedListedAndEnded(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if repo.sessionWrites != 2 || drops != 2 {
-		t.Fatalf("writes %d, drops %d; want 2 and 2", repo.sessionWrites, drops)
+	drop := fmt.Sprintf("u1 of %d", cutT0.Unix()) // the ended session's own registrations, no other device's
+	if repo.sessionWrites != 2 || !slices.Equal(push.calls, []string{drop, drop}) {
+		t.Fatalf("writes %d, drops %v; want 2 writes and %q twice", repo.sessionWrites, push.calls, drop)
 	}
 	for at, want := range map[time.Time]bool{cutT0: true, cutT1: false} {
 		if ended, err := s.SessionEnded(ctx, "u1", at); err != nil || ended != want {
@@ -171,7 +242,7 @@ func TestEndSession_Refusals(t *testing.T) {
 	full = append(full, session(0, now, false))
 	repo := newFakeRepo()
 	repo.profiles["u1"] = Profile{UserID: "u1", Status: AccountStatusActive, SessionsEnc: encodeSessions(full)}
-	s := New(repo, NewCache(time.Minute), time.Hour, WithPushDrop(func(context.Context, string) (int, error) { return 0, errors.New("down") })).(*service)
+	s := New(repo, NewCache(time.Minute), time.Hour, WithPushDrop(&fakePushDrops{err: errors.New("down")})).(*service)
 	s.now = func() time.Time { return now }
 	req := connect.NewRequest(&identityv1.EndSessionRequest{SessionId: session(0, now, false).ID()})
 	fresh := endSessionsCtx(cutT1)

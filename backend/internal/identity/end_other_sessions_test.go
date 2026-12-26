@@ -3,6 +3,8 @@ package identity
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -124,5 +126,32 @@ func TestEndSessionsReason(t *testing.T) {
 		if got := endSessionsReason(in); got != want {
 			t.Errorf("endSessionsReason(%v) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// TestEndOtherSessions_DropsTheirPush: the ended sessions' push registrations go with them, up to the stored cut; a failed
+// drop is UNAVAILABLE, and the call sent again drops again.
+func TestEndOtherSessions_DropsTheirPush(t *testing.T) {
+	repo := newFakeRepo()
+	repo.profiles["u1"] = Profile{UserID: "u1", Status: AccountStatusActive}
+	push := &fakePushDrops{err: errors.New("down")}
+	s := New(repo, NewCache(time.Minute), time.Hour, WithPushDrop(push)).(*service)
+	ctx := context.Background()
+
+	_, err := s.EndOtherSessions(ctx, "u1", cutT1, EndSessionsReasonUserRequested)
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodeUnavailable {
+		t.Fatalf("failed drop = %v, want UNAVAILABLE", err)
+	}
+	if !repo.profiles["u1"].SessionsValidAfter.Equal(cutT1) {
+		t.Error("the sessions are not ended")
+	}
+	push.err = nil
+	if _, err := s.EndOtherSessions(ctx, "u1", cutT1, EndSessionsReasonUserRequested); err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("u1 before %d", cutT1.Unix())
+	if !slices.Equal(push.calls, []string{want, want}) {
+		t.Errorf("drops = %v, want %q twice", push.calls, want)
 	}
 }

@@ -83,8 +83,8 @@ type service struct {
 	// users/{uid}.authBaseline / sessionsValidAfter); nil disables mutations (UNAVAILABLE).
 	signInMethodsStore         SignInMethodsStore
 	signInMethodRemovalsPerDay int64
-	// dropPush drops the account's push registrations when one session is ended (sessions.go); nil = none.
-	dropPush func(ctx context.Context, uid string) (int, error)
+	// push drops the push registrations of the sessions that are ended (sessions.go); nil = none.
+	push PushDropper
 }
 
 // Option configures optional identity.New dependencies that didn't exist in the Phase 0 bootstrap
