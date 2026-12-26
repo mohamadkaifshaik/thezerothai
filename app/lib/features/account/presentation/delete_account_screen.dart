@@ -52,6 +52,9 @@ const kDeleteKeepsSubscriptionNote =
     'Deleting does not cancel a Plus subscription. Cancel it in Google Play or '
     'the App Store first.';
 
+/// What to type to confirm when the handle is not known.
+const kDeleteConfirmWord = 'DELETE';
+
 /// Friendly text for a failed DeleteAccount (never the raw server message).
 String deleteAccountErrorMessage(AppException error) {
   return switch (error) {
@@ -89,11 +92,22 @@ bool handleMatches(String typed, String handle) {
 ///
 /// During setup (`/onboarding/delete-account`, no profile yet) it is a shorter
 /// page of its own: there is only an email and a sign-in method to remove.
+///
+/// `AccountRestrictedView` opens it over itself for a [suspended] account.
 class DeleteAccountScreen extends StatefulWidget {
-  const DeleteAccountScreen({super.key, this.homeIndicator = 0});
+  const DeleteAccountScreen({
+    super.key,
+    this.homeIndicator = 0,
+    this.suspended = false,
+  });
 
   /// The room of the device's home indicator, during setup.
   final double homeIndicator;
+
+  /// The server refuses GetMe for a suspended account, so its profile may be
+  /// unknown here. That is no account without one: the whole page shows, and
+  /// [kDeleteConfirmWord] stands in for the handle.
+  final bool suspended;
 
   @override
   State<DeleteAccountScreen> createState() => _DeleteAccountScreenState();
@@ -251,10 +265,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       child: BlocConsumer<AccountCubit, AccountState>(
         bloc: _cubit,
         listener: _onState,
-        // No handle means no profile (L-5): there is little to remove.
-        builder: (context, state) => profile == null || profile.handle.isEmpty
+        // No handle means no profile (L-5): there is little to remove. Not so
+        // for a suspended account, whose profile was not answered.
+        builder: (context, state) =>
+            !widget.suspended && (profile == null || profile.handle.isEmpty)
             ? _duringSetup(context, state)
-            : _page(context, state, profile),
+            : _page(context, state, profile ?? identity.Profile()),
       ),
     );
   }
@@ -306,12 +322,21 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   ) {
     final working = state.status == AccountStatus.working;
     final handle = profile.handle;
-    final confirmed = handleMatches(_handleController.text, handle);
-    final delete = _deleteAction(state, confirmed: confirmed);
-    final export = AppFormAction(
-      label: 'Download my data first',
-      onPressed: working ? null : () => context.push(AppRouter.exportDataPath),
+    final confirmed = handleMatches(
+      _handleController.text,
+      handle.isEmpty ? kDeleteConfirmWord : handle,
     );
+    final delete = _deleteAction(state, confirmed: confirmed);
+    // The export's route is closed to a suspended account; the page under this
+    // one offers its own.
+    final export = widget.suspended
+        ? null
+        : AppFormAction(
+            label: 'Download my data first',
+            onPressed: working
+                ? null
+                : () => context.push(AppRouter.exportDataPath),
+          );
     // Premium audit P1-4: a store subscription outlives the account (App
     // Store and Google Play deletion guidance), so builds that sell Plus say
     // so before the user deletes.
@@ -340,7 +365,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             SettingsRow(
               icon: DzIcons.person,
               title: 'Your profile and handle',
-              subtitle: '@$handle',
+              subtitle: handle.isEmpty ? null : '@$handle',
             ),
             SettingsRow(
               icon: DzIcons.document,
@@ -384,7 +409,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         AppFormInset(
           child: AppLabeledField(
             key: const ValueKey('delete-account-handle'),
-            label: 'Type your handle, @$handle, to confirm',
+            label: handle.isEmpty
+                ? 'Type $kDeleteConfirmWord to confirm'
+                : 'Type your handle, @$handle, to confirm',
             controller: _handleController,
             enabled: !working,
             plainText: true,
