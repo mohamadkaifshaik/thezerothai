@@ -349,6 +349,27 @@ void main() {
       expect(taps, 2);
     });
 
+    testWidgets('Enter presses it in a browser, where the app sends the intent '
+        'of buttons', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          // What WidgetsApp maps Enter to on the web.
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.tab): NextFocusIntent(),
+            SingleActivator(LogicalKeyboardKey.enter): ButtonActivateIntent(),
+          },
+          home: Scaffold(
+            body: FollowPill(label: 'Follow', onPressed: () => taps++),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(taps, 1);
+    });
+
     testWidgets('a tap does not show the ring', (tester) async {
       await tester.pumpWidget(
         _host(FollowPill(label: 'Follow', onPressed: () {})),

@@ -23,6 +23,7 @@ import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart' as loc;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart'
     as locenum;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -482,5 +483,19 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$size');
       }
     });
+  });
+
+  testWidgets('Nearby: a refresh that fails says so over the plans it keeps', (
+    tester,
+  ) async {
+    beacons.nearby.addAll([row(1), row(2)]);
+    await openNearby(tester);
+    expect(find.byType(BeaconRow), findsNWidgets(2));
+
+    beacons.nearbyRefusals.add(const NetworkException('offline'));
+    await tester.fling(find.text('Plan 1'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.byType(BeaconRow), findsNWidgets(2));
+    expect(find.byType(AppNoticeBanner), findsOneWidget);
   });
 }

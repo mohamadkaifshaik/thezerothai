@@ -1,3 +1,5 @@
+import '../../../core/network/app_exception.dart';
+
 /// Appends [more] to [existing], skipping any item whose [key] is already
 /// listed. A plan rescheduled between two page loads moves later in the
 /// soonest-first order and comes back on a later page: it is shown once.
@@ -37,3 +39,17 @@ Future<P> followEmptyPages<P>(
   }
   return page;
 }
+
+/// Whether a list keeps its rows when reading them again fails with [error]:
+/// the server was out of reach or busy, which says nothing about the rows. Any
+/// other answer (plans are off, the plan is gone, the viewer may not see it)
+/// is about them, so they go.
+bool keepsRows(AppException error) => switch (error) {
+  NetworkException() ||
+  RateLimitedException() ||
+  QuotaExceededException() ||
+  DegradedModeException() ||
+  ServicePausedException() ||
+  UnknownApiException() => true,
+  _ => false,
+};

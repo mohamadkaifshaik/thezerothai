@@ -93,6 +93,59 @@ void main() {
     },
   );
 
+  test('a refresh that fails keeps the people; one that says the plan is gone '
+      'does not', () async {
+    AppException? refusal;
+    stubList((_) {
+      if (refusal case final e?) throw e;
+      return ParticipantsPage(participants: [participant(userId: 'u1')]);
+    });
+    final c = cubit(_accepted);
+    await c.load();
+
+    refusal = const NetworkException('offline');
+    await c.load();
+    expect(c.state.status, PeopleLoad.ready);
+    expect(c.state.rows.map((p) => p.user.userId), ['u1']);
+    expect(c.state.error, isA<NetworkException>());
+
+    refusal = const NotFoundException('gone');
+    await c.load();
+    expect(c.state.status, PeopleLoad.error);
+    expect(c.state.rows, isEmpty);
+  });
+
+  test('someone answered leaves the list even when the reload fails', () async {
+    var offline = false;
+    stubList(
+      (_) => offline
+          ? throw const NetworkException('offline')
+          : ParticipantsPage(
+              participants: [
+                participant(userId: 'u1'),
+                participant(userId: 'u2'),
+              ],
+            ),
+    );
+    when(
+      () => beacons.respondToJoinRequest(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        beaconId: _bid,
+        userId: 'u1',
+        accept: true,
+      ),
+    ).thenAnswer((_) async {
+      offline = true;
+      return pb.BeaconView();
+    });
+    final c = cubit(_requested);
+    await c.load();
+
+    expect(await c.accept('u1'), isTrue);
+    expect(c.state.rows.map((p) => p.user.userId), ['u2']);
+    expect(c.state.error, isA<NetworkException>());
+  });
+
   test('a failed load is an error with nothing to show', () async {
     when(
       () => beacons.listParticipants(

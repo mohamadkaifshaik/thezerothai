@@ -9,7 +9,7 @@ import 'my_beacons_state.dart';
 
 /// `/plans/mine` (R39): one ListMyBeacons of 20 per selection; a window or
 /// role change starts a fresh page; load-more appends; a stale answer is
-/// dropped.
+/// dropped. A refresh that fails keeps the plans it has ([keepsRows]).
 ///
 /// With [pageSize] 2 it is "Your next plans" of the Plans page and the side
 /// column (every role, upcoming).
@@ -115,6 +115,10 @@ class MyBeaconsCubit extends Cubit<MyBeaconsState> {
       );
     } on AppException catch (error) {
       if (_stale(generation)) return;
+      if (state.views.isNotEmpty && keepsRows(error)) {
+        emit(state.copyWith(status: BeaconsLoad.ready, error: error));
+        return;
+      }
       emit(
         state.copyWith(
           status: BeaconsLoad.error,

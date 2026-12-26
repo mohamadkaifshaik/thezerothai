@@ -9,6 +9,7 @@ import 'package:dzeroth/shared/widgets/post/media/gif_badge.dart';
 import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _still = 'https://cdn.example/m/g1-abc_t.jpg';
@@ -268,4 +269,20 @@ void main() {
       }
     }
   }
+
+  testWidgets('Tab reaches a GIF; Enter plays it and stops it', (tester) async {
+    swallowImageErrors(tester);
+    await tester.pumpWidget(_host(PostMedia(media: [_gif()])));
+    expect(_urls(tester), {_still});
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(_urls(tester), contains(_full));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(_urls(tester), {_still});
+  });
 }

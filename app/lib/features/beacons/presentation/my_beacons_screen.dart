@@ -13,6 +13,7 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../data/beacons_repository.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacons_state.dart' show BeaconsLoad;
@@ -216,7 +217,14 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
         if (state.views.isEmpty && !state.hasMore) {
           return _scrollable(_empty(state));
         }
-        final rows = _rows(state);
+        final rows = [
+          if (state.error case final error?)
+            AppNoticeBanner(
+              message: beaconsErrorMessage(error),
+              onRetry: noticeCanRetry(error) ? _refresh : null,
+            ),
+          ..._rows(state),
+        ];
         return ScrollPrefetchListener(
           enabled: state.hasMore && !state.loadingMore,
           onPrefetch: _cubit.loadMore,

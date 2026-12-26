@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_picture_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -265,17 +266,12 @@ class _ChatImageViewState extends State<ChatImageView> {
       image: true,
       label: ChatImageCopy.label,
       button: bytes != null || _canRetry,
-      child: MouseRegion(
-        // A pointer shows it can be tapped (web and desktop).
-        cursor: bytes != null || _canRetry
-            ? SystemMouseCursors.click
-            : MouseCursor.defer,
-        child: GestureDetector(
-          onTap: bytes != null ? _openFull : (_canRetry ? _load : null),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.field),
-            child: SizedBox(width: box.width, height: box.height, child: child),
-          ),
+      child: AppPictureButton(
+        radius: AppRadius.field,
+        onPressed: bytes != null ? _openFull : (_canRetry ? _load : null),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          child: SizedBox(width: box.width, height: box.height, child: child),
         ),
       ),
     );

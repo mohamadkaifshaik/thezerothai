@@ -214,6 +214,13 @@ class _FollowPillState extends State<FollowPill> {
               return null;
             },
           ),
+          // Enter in a browser.
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (_) {
+              widget.onPressed?.call();
+              return null;
+            },
+          ),
         },
         child: MouseRegion(
           cursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,

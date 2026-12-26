@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -23,6 +22,7 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -341,6 +341,28 @@ void main() {
       expect(find.text(VideoCopy.retry), findsOneWidget);
     });
   }
+
+  testWidgets('Enter on a focused video plays it', (tester) async {
+    await oneToOne(
+      tester,
+      on: {...flags}..remove(kFeatureChatVideo),
+      theirs: await received(),
+    );
+    bool onVideo() {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      return focused?.findAncestorWidgetOfExactType<ChatVideoView>() != null;
+    }
+
+    for (var i = 0; i < 30 && !onVideo(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(onVideo(), isTrue, reason: 'Tab reaches the video');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await beat(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ChatVideoScreen), findsOneWidget);
+  });
 
   both('a chat', ChatScope.conversation(kThreadId), oneToOne);
   both('a group', ChatScope.group(kGroupId), groupChat);

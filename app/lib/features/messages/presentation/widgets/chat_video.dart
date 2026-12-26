@@ -11,6 +11,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/post/media/video_picture.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_picture_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -174,9 +175,10 @@ class _ChatVideoViewState extends State<ChatVideoView> {
     );
     final still = _still ?? blurhashPng(m.blurhash);
     final playable = !widget.uploading && maybeVideoStage(context) != null;
-    return GestureDetector(
+    return AppPictureButton(
       key: ChatVideoView.playKey,
-      onTap: playable
+      radius: AppRadius.field,
+      onPressed: playable
           ? () => openChatVideo(
               context,
               widget.scope,
@@ -184,56 +186,51 @@ class _ChatVideoViewState extends State<ChatVideoView> {
               messageId: widget.messageId,
             )
           : null,
-      child: MouseRegion(
-        cursor: playable ? SystemMouseCursors.click : MouseCursor.defer,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          child: SizedBox(
-            width: box.width,
-            height: box.height,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (still != null)
-                  Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true)
-                else
-                  ColoredBox(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
-                  ),
-                Center(
-                  child: _Badge(
-                    round: true,
-                    child: widget.uploading
-                        ? AppSpinner(
-                            size: 28,
-                            value: (widget.progress ?? 1) >= 1
-                                ? null
-                                : widget.progress,
-                            color: AppColors.onPhotoBackground,
-                            semanticsLabel: VideoCopy.sending,
-                          )
-                        : const DzIcon(
-                            DzIcons.play,
-                            size: 32,
-                            color: AppColors.onPhotoBackground,
-                          ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        child: SizedBox(
+          width: box.width,
+          height: box.height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (still != null)
+                Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true)
+              else
+                ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                ),
+              Center(
+                child: _Badge(
+                  round: true,
+                  child: widget.uploading
+                      ? AppSpinner(
+                          size: 28,
+                          value: (widget.progress ?? 1) >= 1
+                              ? null
+                              : widget.progress,
+                          color: AppColors.onPhotoBackground,
+                          semanticsLabel: VideoCopy.sending,
+                        )
+                      : const DzIcon(
+                          DzIcons.play,
+                          size: 32,
+                          color: AppColors.onPhotoBackground,
+                        ),
+                ),
+              ),
+              PositionedDirectional(
+                start: AppSpacing.sm,
+                bottom: AppSpacing.sm,
+                child: _Badge(
+                  child: Text(
+                    clockOf(Duration(milliseconds: a.durationMs)),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: AppColors.onPhotoBackground),
                   ),
                 ),
-                PositionedDirectional(
-                  start: AppSpacing.sm,
-                  bottom: AppSpacing.sm,
-                  child: _Badge(
-                    child: Text(
-                      clockOf(Duration(milliseconds: a.durationMs)),
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: AppColors.onPhotoBackground),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

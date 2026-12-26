@@ -6,6 +6,7 @@ import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/format/rate_limited_message.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../data/beacons_repository.dart';
+import '../../domain/page_merge.dart';
 import '../beacons_error_messages.dart';
 import 'beacon_people_state.dart';
 import 'pending_beacon_blocks.dart';
@@ -87,6 +88,16 @@ class BeaconPeopleCubit extends Cubit<BeaconPeopleState> {
       );
     } on AppException catch (error) {
       if (_stale(generation)) return;
+      if (state.rows.isNotEmpty && keepsRows(error)) {
+        emit(
+          state.copyWith(
+            status: PeopleLoad.ready,
+            loadingMore: false,
+            error: error,
+          ),
+        );
+        return;
+      }
       emit(
         state.copyWith(
           status: PeopleLoad.error,
@@ -251,7 +262,18 @@ class BeaconPeopleCubit extends Cubit<BeaconPeopleState> {
       );
     }
     if (isClosed) return ok;
-    emit(state.copyWith(clearBusy: true));
+    emit(
+      state.copyWith(
+        clearBusy: true,
+        // Answered or removed: off this list, whatever the reload says.
+        rows: ok
+            ? [
+                for (final p in state.rows)
+                  if (p.user.userId != userId) p,
+              ]
+            : null,
+      ),
+    );
     await load();
     return ok;
   }

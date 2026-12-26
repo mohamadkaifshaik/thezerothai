@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import 'app_focus_ring.dart';
 
 /// The way on at the end of a heading's line ("See all"): accent words with
 /// nothing around them, their end on the text's edge, in a 48 dp tap area.
@@ -31,23 +32,26 @@ class AppTextAction extends StatelessWidget {
       label: semanticsLabel ?? label,
       excludeSemantics: true,
       onTap: onPressed,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadius.tag),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontSize: AppFontSize.label,
-                fontWeight: muted ? FontWeight.w600 : FontWeight.w700,
-                color: onPressed == null
-                    ? context.appColors.disabledPillLabel
-                    : muted
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : context.appColors.accentText,
+      child: AppFocusRing(
+        radius: AppRadius.tag,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(AppRadius.tag),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontSize: AppFontSize.label,
+                  fontWeight: muted ? FontWeight.w600 : FontWeight.w700,
+                  color: onPressed == null
+                      ? context.appColors.disabledPillLabel
+                      : muted
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : context.appColors.accentText,
+                ),
               ),
             ),
           ),
