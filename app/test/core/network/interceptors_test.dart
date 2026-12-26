@@ -6,6 +6,7 @@ import 'package:dzeroth/core/network/auth_token_provider.dart';
 import 'package:dzeroth/core/network/interceptors.dart';
 import 'package:dzeroth/core/network/request_session.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -102,9 +103,8 @@ void main() {
     testWidgets('a caller\'s earlier deadline wins', (tester) async {
       final soon = DateTime.now().add(const Duration(seconds: 5));
       final parent = _Signal();
-      when(
-        () => parent.future,
-      ).thenAnswer((_) => Completer<connect.ConnectException>().future);
+      when(() => parent.future)
+          .thenAnswer((_) => Completer<connect.ConnectException>().future);
       when(() => parent.deadline).thenReturn(soon);
       DateTime? seen;
       final send = const DeadlineInterceptor().call<String, String>((
@@ -118,7 +118,83 @@ void main() {
       );
       expect(seen, soon);
     });
+
+    // Attestation or the auth SDK can hang; they never see the signal.
+    testWidgets('a token that never comes ends with the deadline, and the '
+        'call is not sent once it does', (tester) async {
+      final auth = MockAuthTokenProvider();
+      final appCheck = MockAppCheckTokenProvider();
+      final token = Completer<String?>();
+      when(auth.getIdToken).thenAnswer((_) => token.future);
+      when(appCheck.getAppCheckToken).thenAnswer((_) async => null);
+      var sent = 0;
+      final send = const DeadlineInterceptor().call<String, String>(
+        AuthHeadersInterceptor(auth, appCheck).call((request) async {
+          sent++;
+          return _echoResponse(request);
+        }),
+      );
+      final check = expectLater(send(_request()), deadlineExceeded());
+      await tester.pump(const Duration(seconds: 40));
+      await check;
+      token.complete('late');
+      await tester.pump();
+      expect(sent, 0);
+    });
+
+    testWidgets('App Check that hangs is sent without', (tester) async {
+      final auth = MockAuthTokenProvider();
+      final appCheck = MockAppCheckTokenProvider();
+      when(auth.getIdToken).thenAnswer((_) async => 'id');
+      when(appCheck.getAppCheckToken)
+          .thenAnswer((_) => Completer<String?>().future);
+      connect.Headers? headers;
+      final send = const DeadlineInterceptor().call<String, String>(
+        AuthHeadersInterceptor(auth, appCheck).call((request) async {
+          headers = request.headers;
+          return _echoResponse(request);
+        }),
+      );
+      final done = send(_request());
+      await tester.pump(kAppCheckTokenTimeout);
+      await done;
+      expect(headers!['x-firebase-appcheck'], isNull);
+      expect(headers!['authorization'], 'Bearer id');
+    });
   });
+
+  for (final (reason, calls) in [
+    (common.ErrorReason.ERROR_REASON_DEGRADED_MODE, 1),
+    (common.ErrorReason.ERROR_REASON_UNSPECIFIED, 3),
+  ]) {
+    testWidgets('an UNAVAILABLE read with $reason is sent $calls times', (
+      tester,
+    ) async {
+      var sent = 0;
+      final send = const RetryInterceptor().call<String, String>((_) async {
+        sent++;
+        throw connect.ConnectException(
+          connect.Code.unavailable,
+          'x',
+          details: [
+            connect.ErrorDetail(
+              'dzeroth.common.v1.ErrorDetail',
+              common.ErrorDetail(reason: reason).writeToBuffer(),
+            ),
+          ],
+        );
+      });
+      final check = expectLater(
+        send(_request(kind: connect.Idempotency.noSideEffects)),
+        throwsA(isA<connect.ConnectException>()),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await check;
+      expect(sent, calls);
+    });
+  }
 
   testWidgets('elapsed deadline stops dispatch before the signal fires', (
     tester,

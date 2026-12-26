@@ -5,6 +5,7 @@ import 'package:connectrpc/connect.dart' as connect;
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../app_build.dart';
 import 'auth_token_provider.dart';
 import 'connect_error_mapper.dart';
@@ -77,6 +78,9 @@ final class _Unbound {
   const _Unbound();
 }
 
+/// How long a call waits for its App Check token before it goes without.
+const kAppCheckTokenTimeout = Duration(seconds: 8);
+
 /// Attaches the Firebase ID token and the Firebase App Check token to every
 /// outgoing call. Both are refreshed lazily by the providers,
 /// which cache the underlying platform tokens for their own TTL.
@@ -94,6 +98,9 @@ final class _Unbound {
 /// CreatePost) are outside this window: the screen-level session binding of
 /// the composer, replies and uploads (#788) covers them, and the server
 /// already refuses media ids that are not the caller's.
+///
+/// A call whose signal fired while it waited for a token is never sent: its
+/// caller was told it failed.
 final class AuthHeadersInterceptor {
   const AuthHeadersInterceptor(
     this._authTokens,
@@ -113,6 +120,8 @@ final class AuthHeadersInterceptor {
       final reader = _sessionUid;
       final bound = reader?.call();
       if (reader != null) _binding[request] = bound ?? _unbound;
+      connect.ConnectException? aborted;
+      unawaited(request.signal.future.then((e) => aborted = e));
       final idToken = await _authTokens.getIdToken();
       if (idToken != null) {
         request.headers.set('authorization', ['Bearer $idToken']);
@@ -125,7 +134,9 @@ final class AuthHeadersInterceptor {
       // failing it client-side.
       String? appCheckToken;
       try {
-        appCheckToken = await _appCheckTokens.getAppCheckToken();
+        appCheckToken = await _appCheckTokens.getAppCheckToken().timeout(
+          kAppCheckTokenTimeout,
+        );
       } catch (e) {
         _log.warning('App Check token fetch failed, sending no header: $e');
       }
@@ -138,6 +149,7 @@ final class AuthHeadersInterceptor {
               idTokenUid(idToken) != bound)) {
         throw const RequestSessionChangedException();
       }
+      if (aborted case final e?) throw e;
       return next(request);
     };
   }
@@ -186,7 +198,8 @@ final class RequestSessionGuard {
 /// off. A caller's earlier deadline wins. Outermost of the retrying layers, so
 /// the deadline covers every retry attempt ([RetryInterceptor] reads it).
 /// When it fires the HTTP request is aborted and the call fails with
-/// `DEADLINE_EXCEEDED`. The timer is cancelled as soon as the call ends.
+/// `DEADLINE_EXCEEDED`, also while it still waits for a token (the SDKs that
+/// give them do not see the signal). The timer is cancelled as soon as the call ends.
 final class DeadlineInterceptor {
   const DeadlineInterceptor({
     this.readTimeout = const Duration(seconds: 30),
@@ -207,15 +220,18 @@ final class DeadlineInterceptor {
           : writeTimeout;
       final signal = _TimerSignal(request.signal, timeout);
       try {
-        return await next(
-          connect.UnaryRequest<I, O>(
-            request.spec,
-            request.url,
-            request.headers,
-            request.message,
-            signal,
+        return await Future.any([
+          next(
+            connect.UnaryRequest<I, O>(
+              request.spec,
+              request.url,
+              request.headers,
+              request.message,
+              signal,
+            ),
           ),
-        );
+          signal.future.then((e) => throw e),
+        ]);
       } finally {
         signal.dispose();
       }
@@ -262,6 +278,9 @@ final class _TimerSignal implements connect.AbortSignal {
 /// retried automatically: a client-side retry of a write could double it
 /// unless it flows through the `idempotency_key` mechanism, which is a
 /// deliberate per-call decision, not a transport default (the idempotency rule).
+///
+/// An answer with a reason (DEGRADED_MODE above all) is an answer, not a
+/// failure: it is never asked for again.
 final class RetryInterceptor {
   const RetryInterceptor({
     this.maxAttempts = 3,
@@ -294,7 +313,11 @@ final class RetryInterceptor {
           return await next(request);
         } on connect.ConnectException catch (e) {
           final isLastAttempt = attempt >= maxAttempts;
-          if (isLastAttempt || !_retryableCodes.contains(e.code)) {
+          final said = findErrorDetail(e)?.reason;
+          final answered =
+              said != null &&
+              said != common.ErrorReason.ERROR_REASON_UNSPECIFIED;
+          if (isLastAttempt || answered || !_retryableCodes.contains(e.code)) {
             rethrow;
           }
           final backoff = baseDelay * pow(2, attempt - 1).toInt();
