@@ -81,32 +81,48 @@ func (r *FirestoreRepo) AppendModLog(ctx context.Context, postID string, entry M
 	return err
 }
 
-// CreateChallenge creates challenges/{id} if no OPEN challenge exists for c.PostID and logs to modLog.
+// CreateChallenge creates challenges/{id} if no OPEN challenge exists for c.PostID and logs to modLog. The check and the
+// write are one transaction, so of two that arrive together one is refused. The challenger's open one with the same
+// IdempotencyKey is answered as it is: a retry after a lost answer.
 func (r *FirestoreRepo) CreateChallenge(ctx context.Context, c Challenge) (Challenge, error) {
-	// Check for an existing active challenge on this post (1 bounded query).
-	existingIter := r.client.Collection(challengesCollection).
+	open := r.client.Collection(challengesCollection).
 		Where("postId", "==", c.PostID).
 		Where("status", "==", string(ChallengeStatusOpen)).
-		Limit(1).
-		Documents(ctx)
-	defer existingIter.Stop()
-	switch _, err := existingIter.Next(); {
-	case err == nil:
-		return Challenge{}, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT,
-			"an active challenge already exists for this post")
-	case !errors.Is(err, iterator.Done):
-		// A failed check is not "none exists" (audit H5): creating then could duplicate an open challenge.
-		return Challenge{}, fmt.Errorf("moderation: check open challenges: %w", err)
-	}
-
+		Limit(1)
 	reviewers, err := r.sampleReviewers(ctx, c.PostAuthorID, c.ChallengerID)
 	if err != nil {
 		return Challenge{}, err
 	}
 	c.AssignedReviewers = reviewers
 	ref := r.client.Collection(challengesCollection).Doc(c.ID)
-	if _, err := ref.Create(ctx, c); err != nil {
+	var existing *Challenge
+	err = r.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		existing = nil
+		snaps, err := tx.Documents(open).GetAll()
+		if err != nil {
+			// A failed check is not "none exists" (audit H5): creating then could duplicate an open challenge.
+			return fmt.Errorf("moderation: check open challenges: %w", err)
+		}
+		if len(snaps) == 0 {
+			return tx.Create(ref, c)
+		}
+		var e Challenge
+		if err := snaps[0].DataTo(&e); err != nil {
+			return err
+		}
+		if c.IdempotencyKey == "" || e.IdempotencyKey != c.IdempotencyKey || e.ChallengerID != c.ChallengerID {
+			return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT,
+				"an active challenge already exists for this post")
+		}
+		e.ID = snaps[0].Ref.ID
+		existing = &e
+		return nil
+	})
+	if err != nil {
 		return Challenge{}, err
+	}
+	if existing != nil {
+		return *existing, nil
 	}
 	_ = r.AppendModLog(ctx, c.PostID, c.logOpened())
 	return c, nil
