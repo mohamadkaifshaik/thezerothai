@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -14,6 +15,7 @@ import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'fake_admin_server.dart';
 
@@ -22,10 +24,19 @@ class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
 void main() {
   late FakeAdminServer server;
+  late _MockAuthRepository signIn;
 
   setUp(() {
+    signIn = _MockAuthRepository();
+    when(() => signIn.linkedSignInProviders).thenReturn(['google.com']);
+    when(() => signIn.reauthUsesPassword).thenReturn(false);
+    when(
+      () => signIn.reauthenticate(promptPassword: any(named: 'promptPassword')),
+    ).thenAnswer((_) async => const ReauthResult());
     server = FakeAdminServer();
     server.cases[caseIdOf(1)] = sampleCase(1);
   });
@@ -61,6 +72,7 @@ void main() {
         providers: [
           BlocProvider<AuthBloc>.value(value: auth),
           BlocProvider<OnboardingBloc>.value(value: onboarding),
+          RepositoryProvider<AuthRepository>.value(value: signIn),
           RepositoryProvider(
             create: (_) => ModerationAdminRepository(apiClient: server.client),
           ),
@@ -276,5 +288,75 @@ void main() {
     expect(r.decision, pb.AppealDecision.APPEAL_DECISION_OVERTURN);
     expect(find.text('No appeals waiting.'), findsOneWidget);
     expect(find.text('Appeals, 0'), findsOneWidget);
+  });
+
+  /// Applies the decision; its button spins behind the question.
+  Future<void> applyIt(WidgetTester tester) async {
+    final apply = find.byKey(const ValueKey('case-apply'));
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> confirmIt(WidgetTester tester) async {
+    expect(find.text("Confirm it's you"), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a decision after a long shift asks for the sign-in, then goes '
+      'through', (tester) async {
+    await pump(tester);
+    await tap(tester, 'next-claim');
+    server.failNext['EnforceAccount'] = reauthError();
+    await tap(tester, 'decision-Remove and warn');
+    await applyIt(tester);
+    await confirmIt(tester);
+    final sent = server.requests.whereType<pb.EnforceAccountRequest>().toList();
+    expect(sent, hasLength(2));
+    expect(sent.map((r) => r.idempotencyKey).toSet(), hasLength(1));
+    expect(find.text('Decision applied'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a decision whose sign-in was not confirmed says what is missing',
+    (tester) async {
+      await pump(tester);
+      await tap(tester, 'next-claim');
+      server.failNext['EnforceAccount'] = reauthError();
+      await tap(tester, 'decision-Remove and warn');
+      await applyIt(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("Not applied. Confirm it's you to decide."),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('case-apply')), findsOneWidget);
+    },
+  );
+
+  testWidgets('an appeal asks for the sign-in too', (tester) async {
+    server
+      ..appeals.add(
+        pb.StaffEnforcement(
+          enforcement: pb.Enforcement(
+            enforcementId: 'e9',
+            kind: pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
+            ruleCode: 'HARASSMENT',
+          ),
+          userId: 'u-1',
+        ),
+      )
+      ..failNext['ResolveAppeal'] = reauthError();
+    await pump(tester, width: 500);
+    await tester.tap(find.text('Appeals, 1'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'appeal-overturn');
+    await tap(tester, 'appeal-decision-confirm');
+    await confirmIt(tester);
+    expect(find.text('No appeals waiting.'), findsOneWidget);
   });
 }

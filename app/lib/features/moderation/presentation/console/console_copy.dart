@@ -136,6 +136,7 @@ String consoleErrorMessage(AppException error) => switch (error) {
     field: 'duration_days',
   ) => 'Pick a valid enforcement and duration.',
   ValidationException() => 'Check the fields and try again.',
+  ReauthRequiredException() => "Not applied. Confirm it's you to decide.",
   NotFoundException() => 'This case or appeal no longer exists.',
   // The server's FORBIDDEN (shared with communities): the staff role is gone,
   // or the issuing moderator tried to decide their own decision's appeal.
