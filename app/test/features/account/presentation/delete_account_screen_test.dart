@@ -15,6 +15,7 @@ import 'package:dzeroth/core/router/routes/auth_routes.dart'
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/features/account/data/account_repository.dart';
+import 'package:dzeroth/features/account/domain/account_feature_flag.dart';
 import 'package:dzeroth/features/account/presentation/delete_account_screen.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -143,6 +144,7 @@ void main() {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
+        enabledFeatures: const {kFeatureAccountLifecycle},
         profile: identity.Profile(userId: 'u1', handle: 'Kaif'),
       ),
     );
@@ -275,6 +277,21 @@ void main() {
     await tester.tap(find.text('Download my data first'));
     await tester.pumpAndSettle();
     expect(find.text('export stub'), findsOneWidget);
+  });
+
+  testWidgets('no export is offered while its page is off', (tester) async {
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: const {kFeatureAccountDelete},
+        profile: identity.Profile(userId: 'u1', handle: 'Kaif'),
+      ),
+    );
+    await pump(tester);
+    expect(find.text('Delete my account'), findsOneWidget);
+    expect(find.text('Download my data first'), findsNothing);
   });
 
   // Premium audit P1-4: a store subscription outlives the account.

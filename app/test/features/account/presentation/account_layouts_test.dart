@@ -9,6 +9,7 @@ import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/telemetry/telemetry_device_forget.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/account/data/account_repository.dart';
+import 'package:dzeroth/features/account/domain/account_feature_flag.dart';
 import 'package:dzeroth/features/account/presentation/account_deleted_screen.dart';
 import 'package:dzeroth/features/account/presentation/data_export_screen.dart';
 import 'package:dzeroth/features/account/presentation/delete_account_screen.dart';
@@ -92,6 +93,7 @@ void main() {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
+        enabledFeatures: const {kFeatureAccountLifecycle},
         profile: identity.Profile(userId: 'u1', handle: 'Kaif'),
       ),
     );

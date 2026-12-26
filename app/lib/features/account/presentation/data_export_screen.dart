@@ -110,6 +110,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
           title: 'Export data',
           onBack: () => leaveSettingsLeaf(context, AppRouter.exportDataPath),
           primary: primary,
+          phoneSecondary: secondary,
           wideSecondary: secondary,
           children: [
             AppFormInset(
