@@ -1,3 +1,6 @@
+import 'package:dzeroth/features/posts/presentation/composer/composer_pill.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -22,6 +25,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -151,10 +155,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder link(String text) => find.text(text);
+  /// The pill, by what it says to a screen reader (a phone draws less).
+  Finder link(String text) => find.byWidgetPredicate(
+    (w) => w is ComposerPill && w.semanticsLabel == text,
+  );
 
   Future<void> pick(WidgetTester tester, String optionLabel) async {
-    await tester.tap(find.text('Everyone can reply'));
+    await tester.tap(composerPill(DzIcons.reply));
     await tester.pumpAndSettle();
     expect(find.text('Who can reply?'), findsOneWidget);
     await tester.tap(find.text(optionLabel));
@@ -177,17 +184,14 @@ void main() {
     expect(find.textContaining('can reply'), findsNothing);
   });
 
-  testWidgets('shown on a new post: "Everyone can reply", 48dp target', (
+  testWidgets('shown on a new post: "Anyone can reply", 48dp target', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await open(tester);
 
-    expect(link('Everyone can reply'), findsOneWidget);
-    expect(find.byIcon(Icons.public), findsOneWidget);
-    final node = tester.getSemantics(
-      find.bySemanticsLabel('Everyone can reply'),
-    );
+    expect(link('Anyone can reply'), findsOneWidget);
+    final node = tester.getSemantics(find.bySemanticsLabel('Anyone can reply'));
     expect(node.rect.height, greaterThanOrEqualTo(48));
     expect(node.getSemanticsData().hint, 'Choose who can reply');
     handle.dispose();
@@ -199,7 +203,7 @@ void main() {
       features: const {'reply_audience', 'engagement', 'quotes'},
       quote: postId(5),
     );
-    expect(link('Everyone can reply'), findsOneWidget);
+    expect(link('Anyone can reply'), findsOneWidget);
   });
 
   testWidgets('default: Post sends UNSPECIFIED', (tester) async {
@@ -215,15 +219,14 @@ void main() {
     expect(find.text(kReplyPolicyNotAppliedMessage), findsNothing);
   });
 
-  testWidgets('picking Accounts you follow: link text and FOLLOWING sent', (
+  testWidgets('picking People you follow: link text and FOLLOWING sent', (
     tester,
   ) async {
     stubCreate(echo: ReplyPolicy.REPLY_POLICY_FOLLOWING);
     await open(tester);
-    await pick(tester, 'Accounts you follow');
+    await pick(tester, 'People you follow');
 
-    expect(link('Accounts you follow can reply'), findsOneWidget);
-    expect(find.byIcon(Icons.how_to_reg_outlined), findsOneWidget);
+    expect(link('People you follow can reply'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'hello');
     await tester.pump();
     await tester.tap(find.text('Post'));
@@ -233,14 +236,14 @@ void main() {
     expect(find.text(kReplyPolicyNotAppliedMessage), findsNothing);
   });
 
-  testWidgets('picking Only accounts you mention: MENTIONED_ONLY sent', (
+  testWidgets('picking People you mention: MENTIONED_ONLY sent', (
     tester,
   ) async {
     stubCreate(echo: ReplyPolicy.REPLY_POLICY_MENTIONED_ONLY);
     await open(tester);
-    await pick(tester, 'Only accounts you mention');
+    await pick(tester, 'People you mention');
 
-    expect(link('Only accounts you mention can reply'), findsOneWidget);
+    expect(link('People you mention can reply'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'hello');
     await tester.pump();
     await tester.tap(find.text('Post'));
@@ -252,12 +255,12 @@ void main() {
   testWidgets('choosing Everyone again sends UNSPECIFIED', (tester) async {
     stubCreate();
     await open(tester);
-    await pick(tester, 'Accounts you follow');
-    await tester.tap(find.text('Accounts you follow can reply'));
+    await pick(tester, 'People you follow');
+    await tester.tap(composerPill(DzIcons.reply));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Everyone'));
+    await tester.tap(find.text('Anyone'));
     await tester.pumpAndSettle();
-    expect(link('Everyone can reply'), findsOneWidget);
+    expect(link('Anyone can reply'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'hello');
     await tester.pump();
@@ -269,12 +272,12 @@ void main() {
 
   testWidgets('the choice survives typing', (tester) async {
     await open(tester);
-    await pick(tester, 'Accounts you follow');
+    await pick(tester, 'People you follow');
     await tester.enterText(find.byType(TextField), 'a');
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'ab');
     await tester.pump();
-    expect(link('Accounts you follow can reply'), findsOneWidget);
+    expect(link('People you follow can reply'), findsOneWidget);
   });
 
   testWidgets('echo mismatch: the notice shows on the page left behind', (
@@ -283,7 +286,7 @@ void main() {
     // An old revision dropped the field: the post comes back for everyone.
     stubCreate();
     await open(tester);
-    await pick(tester, 'Only accounts you mention');
+    await pick(tester, 'People you mention');
     await tester.enterText(find.byType(TextField), 'hello');
     await tester.pump();
     await tester.tap(find.text('Post'));
@@ -308,9 +311,9 @@ void main() {
         brightness: brightness,
         textScale: 1.3,
       );
-      await pick(tester, 'Only accounts you mention');
+      await pick(tester, 'People you mention');
       expect(tester.takeException(), isNull);
-      final text = find.text('Only accounts you mention can reply');
+      final text = find.text('People you mention');
       expect(text, findsOneWidget);
       expect(tester.getRect(text).right, lessThanOrEqualTo(360));
     });

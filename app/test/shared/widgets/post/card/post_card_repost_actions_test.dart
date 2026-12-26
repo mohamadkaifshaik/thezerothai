@@ -16,6 +16,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class MockGraphRepository extends Mock implements GraphRepository {}
 
@@ -144,16 +145,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Taps the menu entry, checks the sheet title, picks Spam and sends.
+  /// Taps the menu entry, checks whose post the sheet is about, picks Spam and sends.
   Future<void> report(
     WidgetTester tester, {
     required String entry,
-    required String title,
+    required String subject,
   }) async {
     await tester.tap(find.text(entry));
     await tester.pumpAndSettle();
-    expect(find.text(title), findsOneWidget);
-    await tester.tap(find.text("It's spam"));
+    expect(findReportSheet(subject), findsOneWidget);
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.tap(find.widgetWithText(AppPillButton, 'Send report'));
     await tester.pumpAndSettle();
@@ -178,7 +179,7 @@ void main() {
       );
       await open(tester);
       expect(find.text('Report repost'), findsNothing);
-      await report(tester, entry: 'Report post', title: "Report @orig's post");
+      await report(tester, entry: 'Report post', subject: "@orig's post");
       verifyReported(postId(1));
     });
 
@@ -308,11 +309,7 @@ void main() {
       );
       await open(tester);
       expect(find.text('Report post'), findsNothing);
-      await report(
-        tester,
-        entry: 'Report repost',
-        title: "Report @bob's repost",
-      );
+      await report(tester, entry: 'Report repost', subject: "@bob's repost");
       verifyReported(postId(50));
       verifyNever(
         () => graphRepository.block(
@@ -361,7 +358,7 @@ void main() {
       await open(tester);
       expect(find.text('Block @bob'), findsOneWidget);
       expect(find.text('Mute @bob'), findsOneWidget);
-      await report(tester, entry: 'Report post', title: "Report @bob's post");
+      await report(tester, entry: 'Report post', subject: "@bob's post");
       verifyReported(postId(50));
     });
 
@@ -385,7 +382,7 @@ void main() {
       expect(find.text('Block @bob'), findsOneWidget);
       expect(find.text('Mute @bob'), findsOneWidget);
       expect(find.text('Block @orig'), findsNothing);
-      await report(tester, entry: 'Report post', title: "Report @bob's post");
+      await report(tester, entry: 'Report post', subject: "@bob's post");
       verifyReported(postId(50));
     });
   });

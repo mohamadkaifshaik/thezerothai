@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// "Pinned" with a muted pin icon, aligned with the avatar column of the card
@@ -27,11 +29,7 @@ class PinnedPostLabel extends StatelessWidget {
               width: AppSpacing.minTapTarget,
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: Icon(
-                  Icons.push_pin_outlined,
-                  size: AppIconSize.sm,
-                  color: muted,
-                ),
+                child: DzIcon(DzIcons.pin, size: AppIconSize.sm, color: muted),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),

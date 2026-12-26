@@ -239,7 +239,7 @@ void main() {
       answer = null;
       await repo.updatePushPrefs(
         idempotencyKey: 'key-0123456789abcdef',
-        prefs: loaded.withGroup(NotificationPrefsGroup.likesReposts, false),
+        prefs: loaded.withGroup(NotificationPrefsGroup.postsPeople, false),
       );
       final sent = requests.last as pb.UpdateNotificationPrefsRequest;
       final onWire = pb.NotificationPrefs.fromBuffer(

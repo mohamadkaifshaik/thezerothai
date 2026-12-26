@@ -21,6 +21,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../../support/helpers/geometry.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 class MockGraphRepository extends Mock implements GraphRepository {}
@@ -307,9 +308,7 @@ void main() {
           of: find.text(label),
           matching: find.byType(InkWell),
         );
-        final size = tester.getSize(link.first);
-        expect(size.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-        expect(size.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+        expectMinTarget(tester, link.first);
       }
     });
   });
@@ -340,7 +339,6 @@ void main() {
       await open(tester, isOwnProfile: true, onEditProfile: () {});
 
       expect(semanticLabels(tester), [
-        'Settings',
         'Alice Archer',
         '@alice',
         'Designer. Walks, coffee and typography.',

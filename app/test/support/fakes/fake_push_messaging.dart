@@ -46,6 +46,14 @@ class FakePushMessaging implements PushMessaging {
     return currentPermission;
   }
 
+  int settingsOpened = 0;
+
+  @override
+  bool canOpenSettings = true;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+
   @override
   Future<String?> token() async {
     tokenReads++;

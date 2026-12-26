@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import 'video_picture.dart';
 
 /// A clip over its still: [poster] fills the frame until [player] shows a
 /// picture (it has loaded and started), then the clip, fitted by [fit]
@@ -94,7 +95,7 @@ class _AutoplayVideoLayerState extends State<AutoplayVideoLayer> {
                   fit: widget.fit,
                   child: SizedBox.fromSize(
                     size: player.value.size,
-                    child: VideoPlayer(player),
+                    child: VideoPicture(player),
                   ),
                 ),
               ),

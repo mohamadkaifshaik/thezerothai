@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -57,8 +59,8 @@ class GroupSideBoxes extends StatelessWidget {
             Row(
               children: [
                 if (encrypted) ...[
-                  Icon(
-                    Icons.lock_outline,
+                  DzIcon(
+                    DzIcons.lock,
                     size: 14,
                     color: colors.onSurfaceVariant,
                   ),
@@ -93,7 +95,7 @@ class GroupSideBoxes extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: AppPillButton(
                 label: kGroupInfoTitle,
-                icon: Icons.info_outline,
+                icon: DzIcons.info,
                 variant: AppButtonVariant.text,
                 onPressed: onOpenInfo,
               ),

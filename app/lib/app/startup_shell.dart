@@ -147,14 +147,14 @@ class _StartupShellState extends State<StartupShell> {
     } on AppConfigError {
       if (!mounted) return;
       _update(
-        'This version of Dzeroth is configured incorrectly. Update the app or contact support.',
+        'This version of DZEROTH is configured incorrectly. Update the app or contact support.',
         null,
       );
     } catch (_) {
       // Replaying partial application wiring could duplicate listeners.
       if (!mounted) return;
       _update(
-        'We couldn’t start Dzeroth. Reopen the app or reload this page to try again.',
+        'We couldn’t start DZEROTH. Reopen the app or reload this page to try again.',
         null,
       );
     }
@@ -184,7 +184,7 @@ class _StartupShellState extends State<StartupShell> {
       builder: (context, _) => message == null
           ? Semantics(
               liveRegion: true,
-              label: 'Starting Dzeroth',
+              label: 'Starting DZEROTH',
               child: const SplashScreen(),
             )
           : Scaffold(

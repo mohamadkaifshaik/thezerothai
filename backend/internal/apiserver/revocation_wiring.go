@@ -26,6 +26,7 @@ func revocationCheckedProcedures() map[string]struct{} {
 		identityv1connect.IdentityServiceConfirmSignInMethodsProcedure,
 		identityv1connect.IdentityServiceRemoveSignInMethodProcedure,
 		identityv1connect.IdentityServiceEndOtherSessionsProcedure,
+		identityv1connect.IdentityServiceEndSessionProcedure,
 		keysv1connect.KeyServiceRemoveKeyDeviceProcedure,
 		moderationv1connect.ModerationAdminServiceResolveCaseProcedure,
 		moderationv1connect.ModerationAdminServiceEnforceAccountProcedure,

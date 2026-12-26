@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/app/session_wiring.dart';
@@ -286,11 +287,10 @@ void main() {
       await open(tester, size: const Size(1200, 900), location: '/home');
 
       expect(find.text("Talked about today"), findsOneWidget);
-      expect(
-        find.byType(AppSearchField),
-        findsOneWidget,
-        reason: 'the side column pill, on Home',
-      );
+      // Search is on Explore alone, not in the side column.
+      expect(find.byType(AppSearchField), findsNothing);
+      appRouter.router.go(forYou);
+      await tester.pumpAndSettle();
       await submit(tester, '#launch');
       expect(path(), startsWith('/search?q=%23launch'));
       // Beside the results stand their filters.
@@ -319,8 +319,7 @@ void main() {
     for (final s in [false, true]) {
       for (final t in [false, true]) {
         for (final f in [false, true]) {
-          final name =
-              'search=$s trends=$t follow_suggestions=$f';
+          final name = 'search=$s trends=$t follow_suggestions=$f';
           testWidgets(name, (tester) async {
             final flags = {
               'graph',
@@ -339,8 +338,8 @@ void main() {
             // Home: the side column.
             expect(
               find.byType(AppSearchField),
-              reachable ? findsOneWidget : findsNothing,
-              reason: 'side pill',
+              findsNothing,
+              reason: 'the search field is on Explore only',
             );
             expect(
               find.text("Talked about today"),
@@ -348,7 +347,7 @@ void main() {
               reason: 'trends card',
             );
             expect(
-              find.text('You might like'),
+              find.text('Who to follow'),
               f ? findsOneWidget : findsNothing,
               reason: 'W3 card',
             );
@@ -367,11 +366,9 @@ void main() {
               );
               // The side column has them; the page does not repeat them.
               expect(find.byType(ExploreTrendsSection), findsNothing);
-              // At desktop width the side column's "You might like" is the
-              // card; Explore does not repeat it inline.
-              expect(find.text('People to follow'), findsNothing);
+              // So with the people to follow.
               expect(
-                find.text('You might like'),
+                find.text('People to follow'),
                 f ? findsOneWidget : findsNothing,
               );
               expect(find.byType(AppSearchField), findsOneWidget);
@@ -397,7 +394,10 @@ void main() {
       final bar = find.byType(AppFloatingBottomBar);
       expect(bar, findsOneWidget);
       expect(
-        find.descendant(of: bar, matching: byNavIcon(Icons.search)),
+        find.descendant(
+          of: bar,
+          matching: findNav(DzIcons.search, selected: false),
+        ),
         findsOneWidget,
       );
     });
@@ -479,9 +479,7 @@ void main() {
       expect(results, findsOneWidget);
       for (final tab in ['Posts', kSearchMediaLabel, 'People', 'Top']) {
         final label = find.descendant(
-          of: tab == kSearchMediaLabel
-              ? results
-              : find.byType(AppTabBar),
+          of: tab == kSearchMediaLabel ? results : find.byType(AppTabBar),
           matching: find.text(tab),
         );
         await tester.ensureVisible(label.first);

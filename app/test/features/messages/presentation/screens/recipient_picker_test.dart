@@ -29,6 +29,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fixtures/messages_tablet_fixtures.dart'
+    show scrollPickerTo;
 import '../../../../support/fakes/fake_people_source.dart';
 import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
@@ -162,7 +164,7 @@ void main() {
 
             expect(find.text('New message'), findsOneWidget);
             expect(find.text('People you follow'), findsOne);
-            expect(find.text('User 1'), findsOneWidget);
+            await scrollPickerTo(tester, 'User 1');
             expect(find.byType(UserListRow), findsNWidgets(3));
             expect(find.byType(FollowButton), findsNothing);
             expect(find.text('Follow'), findsNothing);
@@ -177,7 +179,7 @@ void main() {
             } else {
               // A card at most 480 dp wide above.
               expect(dialog.width, lessThanOrEqualTo(480));
-              expect(dialog.height, 640);
+              expect(dialog.height, 560);
             }
           });
         }
@@ -506,7 +508,7 @@ void main() {
       await tester.tap(find.text('User 3'));
       await tester.pumpAndSettle();
       expect(find.byType(DraftThreadScreen), findsOneWidget);
-      expect(find.text('Say hello to User 3'), findsOneWidget);
+      expect(find.text('Say hello to User'), findsOneWidget);
       // Nothing was sent or read to open it.
       expect(rig.repo.sendKeys, isEmpty);
 

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// One choice of a [ViewerMenu]; [state] stands after the label ("On").
@@ -55,7 +57,10 @@ class ViewerMenu extends StatelessWidget {
           backgroundColor: AppPhotoPanel.pill,
           foregroundColor: AppColors.onPhotoBackground,
         ),
-        icon: const Icon(Icons.more_vert, color: AppColors.onPhotoBackground),
+        icon: const DzIcon(
+          DzIcons.moreVertical,
+          color: AppColors.onPhotoBackground,
+        ),
         itemBuilder: (_) => [
           for (final entry in entries)
             PopupMenuItem<VoidCallback>(

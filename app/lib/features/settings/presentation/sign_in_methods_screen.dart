@@ -1,9 +1,20 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'widgets/own_device_row.dart';
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../shared/format/calendar_day.dart';
+import '../../auth/presentation/widgets/sign_in_provider_mark.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
+import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/sign_in_methods_feature_flag.dart';
 import '../../../core/network/app_exception.dart';
@@ -11,7 +22,6 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_badge.dart';
@@ -19,9 +29,9 @@ import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../account/data/account_repository.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_failure.dart';
 import '../../onboarding/data/identity_repository.dart';
@@ -44,6 +54,17 @@ const kSignInMethodRemoveMessage =
 const kPasswordChangedMessage =
     "Password changed. You'll need to sign in again on your other devices.";
 
+/// Before and after "Sign out everywhere else".
+const kSignOutElsewhereTitle = 'Sign out everywhere else';
+const kSignOutElsewhereMessage =
+    'Every other phone, tablet and browser will need to sign in again. '
+    'You stay signed in here.';
+const kSignedOutElsewhere = 'Your other devices were signed out.';
+
+/// Before and after "Sign out" beside one device.
+const kSignOutSessionTitle = 'Sign out this device?';
+const kSignedOutSession = 'That device was signed out.';
+
 /// Settings > Sign-in methods (`/settings/sign-in-methods`).
 ///
 /// Gated behind [kFeatureSignInMethods]: when off (e.g. a typed URL), shows
@@ -51,54 +72,59 @@ const kPasswordChangedMessage =
 class SignInMethodsScreen extends StatelessWidget {
   const SignInMethodsScreen({super.key});
 
+  /// Null while `device_sign_out` is off: the server would refuse the calls.
+  static AccountRepository? _accounts(BuildContext context) =>
+      featureEnabledSnapshot(context, kFeatureDeviceSignOut)
+      ? context.read<AccountRepository?>()
+      : null;
+
   @override
   Widget build(BuildContext context) {
     final enabled = isFeatureEnabled(context, kFeatureSignInMethods);
-    return Scaffold(
-      appBar: AppPageBar(title: kSignInMethodsTitle, onBack: () => leaveSettingsLeaf(context, AppRouter.signInMethodsPath),),
+    final page = Scaffold(
+      appBar: AppPageBar(
+        title: kSignInMethodsTitle,
+        onBack: () => leaveSettingsLeaf(context, AppRouter.signInMethodsPath),
+        actions: [if (enabled) const _SignInMethodsMenu()],
+      ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
-            child: enabled
-                ? BlocProvider<SignInMethodsCubit>(
-                    create: (context) => SignInMethodsCubit(
-                      identityRepository: context.read<IdentityRepository>(),
-                      onUnexpectedError: context
-                          .read<UnexpectedErrorReporter?>(),
-                      onNeedReviewChanged: (needReview) {
-                        context.read<OnboardingBloc?>()?.add(
-                          OnboardingSignInMethodsNeedReviewChanged(needReview),
-                        );
-                      },
-                    )..load(),
-                    child: const _SignInMethodsBody(),
-                  )
-                : ListView(
-                    padding:
-                        const EdgeInsets.all(AppSpacing.md) +
-                        shellBottomInsets(context),
-                    children: const [
-                      HeadlineMessage(
-                        title: "Sign-in methods aren't available",
-                        body: 'There is nothing to manage here right now.',
-                      ),
-                    ],
-                  ),
-          ),
+        child: AppFormColumn(
+          child: enabled
+              ? const _SignInMethodsBody()
+              : ListView(
+                  padding:
+                      const EdgeInsets.all(AppSpacing.md) +
+                      shellBottomInsets(context),
+                  children: const [
+                    HeadlineMessage(
+                      title: "Sign-in methods aren't available",
+                      body: 'There is nothing to manage here right now.',
+                    ),
+                  ],
+                ),
         ),
       ),
+    );
+    if (!enabled) return page;
+    return BlocProvider<SignInMethodsCubit>(
+      create: (context) => SignInMethodsCubit(
+        identityRepository: context.read<IdentityRepository>(),
+        onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
+        accounts: _accounts(context),
+        onNeedReviewChanged: (needReview) {
+          context.read<OnboardingBloc?>()?.add(
+            OnboardingSignInMethodsNeedReviewChanged(needReview),
+          );
+        },
+      )..load(),
+      child: page,
     );
   }
 }
 
-class _SignInMethodsBody extends StatelessWidget {
-  const _SignInMethodsBody();
-
+/// What the page and its menu ask before a change, and say after it.
+mixin _SignInMethodsActions on StatelessWidget {
   Future<bool> _reauth(
     BuildContext context,
     SignInMethodsCubit cubit, {
@@ -122,6 +148,88 @@ class _SignInMethodsBody extends StatelessWidget {
     );
   }
 
+  void _showResult(
+    ScaffoldMessengerState messenger,
+    SignInMethodActionResult result, {
+    required String done,
+  }) {
+    if (result.outcome == SignInMethodActionOutcome.cancelled ||
+        result.outcome == SignInMethodActionOutcome.notAttempted) {
+      return;
+    }
+    final text = switch (result.outcome) {
+      SignInMethodActionOutcome.succeeded => done,
+      SignInMethodActionOutcome.needsReauth =>
+        'Sign in again to finish this change.',
+      SignInMethodActionOutcome.unconfirmedSession =>
+        SignInMethodUnconfirmedException.userMessage,
+      SignInMethodActionOutcome.failed =>
+        result.error?.message.isNotEmpty == true
+            ? result.error!.message
+            : "Couldn't update your sign-in methods. Please try again.",
+      SignInMethodActionOutcome.cancelled ||
+      SignInMethodActionOutcome.notAttempted => '',
+    };
+    if (text.isEmpty) return;
+    messenger.showAppSnack(text);
+  }
+}
+
+/// The menu of the page: "Sign out everywhere else".
+class _SignInMethodsMenu extends StatelessWidget with _SignInMethodsActions {
+  const _SignInMethodsMenu();
+
+  Future<void> _signOutElsewhere(
+    BuildContext context,
+    SignInMethodsCubit cubit,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showAppAlertConfirm(
+      context,
+      title: '$kSignOutElsewhereTitle?',
+      message: kSignOutElsewhereMessage,
+      confirmLabel: 'Sign out',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final result = await cubit.signOutElsewhere(
+      reauth: ({bool again = false}) => _reauth(
+        context,
+        cubit,
+        again: again,
+        body: 'Sign in again to sign out your other devices.',
+      ),
+    );
+    if (!messenger.mounted) return;
+    _showResult(messenger, result, done: kSignedOutElsewhere);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<SignInMethodsCubit>();
+    if (cubit.accounts == null) return const SizedBox.shrink();
+    return AppMoreButton<void>(
+      tooltip: 'Sign-in options',
+      enabled:
+          cubit.state.status == SignInMethodsStatus.ready &&
+          cubit.state.busyMethodRef == null,
+      onSelected: (_) {},
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          onTap: () => unawaited(_signOutElsewhere(context, cubit)),
+          child: const AppMenuItemRow(
+            icon: DzIcons.out,
+            label: kSignOutElsewhereTitle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SignInMethodsBody extends StatelessWidget with _SignInMethodsActions {
+  const _SignInMethodsBody();
+
   Future<void> _confirm(
     BuildContext context,
     SignInMethodsCubit cubit,
@@ -138,7 +246,7 @@ class _SignInMethodsBody extends StatelessWidget {
       ),
     );
     if (!messenger.mounted) return;
-    _showResult(messenger, result, confirmed: true);
+    _showResult(messenger, result, done: 'Sign-in method confirmed.');
   }
 
   Future<void> _remove(
@@ -166,7 +274,13 @@ class _SignInMethodsBody extends StatelessWidget {
       ),
     );
     if (!messenger.mounted) return;
-    _showResult(messenger, result, confirmed: false);
+    _showResult(
+      messenger,
+      result,
+      done: result.otherSessionsEnded
+          ? 'Sign-in method removed. Your other devices were signed out.'
+          : 'Sign-in method removed.',
+    );
   }
 
   /// Change password: the current password first (a fresh sign-in, so
@@ -200,41 +314,39 @@ class _SignInMethodsBody extends StatelessWidget {
     messenger.showAppSnack(text);
   }
 
-  void _showResult(
-    ScaffoldMessengerState messenger,
-    SignInMethodActionResult result, {
-    required bool confirmed,
-  }) {
-    if (result.outcome == SignInMethodActionOutcome.cancelled ||
-        result.outcome == SignInMethodActionOutcome.notAttempted) {
-      return;
-    }
-    final text = switch (result.outcome) {
-      SignInMethodActionOutcome.succeeded =>
-        confirmed
-            ? 'Sign-in method confirmed.'
-            : result.otherSessionsEnded
-            ? 'Sign-in method removed. Your other devices were signed out.'
-            : 'Sign-in method removed.',
-      SignInMethodActionOutcome.needsReauth =>
-        'Sign in again to finish this change.',
-      SignInMethodActionOutcome.unconfirmedSession =>
-        SignInMethodUnconfirmedException.userMessage,
-      SignInMethodActionOutcome.failed =>
-        result.error?.message.isNotEmpty == true
-            ? result.error!.message
-            : "Couldn't update your sign-in methods. Please try again.",
-      SignInMethodActionOutcome.cancelled ||
-      SignInMethodActionOutcome.notAttempted => '',
-    };
-    if (text.isEmpty) return;
-    messenger.showAppSnack(text);
+  Future<void> _signOutOf(
+    BuildContext context,
+    SignInMethodsCubit cubit,
+    identity.AccountSession session,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showAppAlertConfirm(
+      context,
+      title: kSignOutSessionTitle,
+      message:
+          '${_SessionRow.titleOf(context, session)}. '
+          '${_SessionRow.subtitleOf(session, DateTime.now())}. '
+          'It will need to sign in again.',
+      confirmLabel: 'Sign out',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final result = await cubit.signOutOf(
+      session.id,
+      reauth: ({bool again = false}) => _reauth(
+        context,
+        cubit,
+        again: again,
+        body: 'Sign in again to sign out another device.',
+      ),
+    );
+    if (!messenger.mounted) return;
+    _showResult(messenger, result, done: kSignedOutSession);
   }
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<SignInMethodsCubit>();
-    final theme = Theme.of(context);
     return BlocBuilder<SignInMethodsCubit, SignInMethodsState>(
       builder: (context, state) {
         if (state.status == SignInMethodsStatus.failed) {
@@ -246,7 +358,10 @@ class _SignInMethodsBody extends StatelessWidget {
         if (state.status == SignInMethodsStatus.loading) {
           return ListView(
             padding:
-                const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.lg) +
+                const EdgeInsets.only(
+                  top: AppSpacing.md,
+                  bottom: AppSpacing.lg,
+                ) +
                 shellBottomInsets(context),
             children: const [
               SettingsGroupPlaceholder(
@@ -256,70 +371,68 @@ class _SignInMethodsBody extends StatelessWidget {
             ],
           );
         }
-        final canRemoveAny = state.methods.length > 1;
+        final several = state.methods.length > 1;
+        final busy = state.busyMethodRef != null;
+        final password = state.methods.any(
+          (m) => m.providerId == 'password' && _confirmed(m),
+        );
         return ListView(
           padding:
               const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.lg) +
               shellBottomInsets(context),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: Text(
-                'Check how your account can be signed in. Confirm methods you '
-                "recognise, and remove anything you don't.",
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const AppSectionHeader(title: 'Linked methods'),
             SettingsGroup(
+              title: 'Linked methods',
               rows: [
                 if (state.methods.isEmpty)
                   const SettingsRow(
-                    icon: Icons.key_outlined,
+                    icon: DzIcons.key,
                     title: 'No sign-in methods found',
-                  )
-                else
-                  for (final method in state.methods)
-                    _SignInMethodRow(
-                      method: method,
-                      busy: state.busyMethodRef == method.methodRef,
-                      anyBusy: state.busyMethodRef != null,
-                      canRemove: canRemoveAny && !method.current,
-                      onConfirm: () => unawaited(_confirm(context, cubit, method)),
-                      onRemove: () => unawaited(_remove(context, cubit, method)),
-                      onChangePassword:
-                          method.providerId == 'password' &&
-                              method.state ==
-                                  identity
-                                      .SignInMethodState
-                                      .SIGN_IN_METHOD_STATE_CONFIRMED
-                          ? () => unawaited(_changePassword(context))
-                          : null,
-                    ),
+                  ),
+                for (final method in state.methods)
+                  _SignInMethodRow(
+                    method: method,
+                    busy: state.busyMethodRef == method.methodRef,
+                    enabled: !busy,
+                    onConfirm: _confirmed(method)
+                        ? null
+                        : () => unawaited(_confirm(context, cubit, method)),
+                    // The server keeps the last one and the one in use.
+                    onRemove: several && !method.current
+                        ? () => unawaited(_remove(context, cubit, method))
+                        : null,
+                  ),
               ],
             ),
-            if (canRemoveAny)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Text(
-                  'Removing a sign-in method signs you out everywhere else.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            if (password)
+              SettingsGroup(
+                title: 'Password',
+                rows: [
+                  SettingsRow(
+                    icon: DzIcons.key,
+                    title: 'Change password',
+                    subtitle: 'Other devices will need to sign in again',
+                    onTap: busy
+                        ? null
+                        : () => unawaited(_changePassword(context)),
                   ),
-                ),
+                ],
               ),
+            SettingsGroup(
+              title: "Where you're signed in",
+              rows: [
+                if (state.sessions.isEmpty)
+                  _SessionRow(identity.AccountSession(current: true)),
+                for (final session in state.sessions)
+                  _SessionRow(
+                    session,
+                    busy: state.busyMethodRef == session.id,
+                    onSignOut: busy
+                        ? null
+                        : () => unawaited(_signOutOf(context, cubit, session)),
+                  ),
+              ],
+            ),
           ],
         );
       },
@@ -327,121 +440,164 @@ class _SignInMethodsBody extends StatelessWidget {
   }
 }
 
+bool _confirmed(identity.SignInMethod method) =>
+    method.state == identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED;
+
+/// One linked method: what it is, whether it is confirmed, and Remove in its
+/// menu, because removing one signs the account out elsewhere.
 class _SignInMethodRow extends StatelessWidget {
   const _SignInMethodRow({
     required this.method,
     required this.busy,
-    required this.anyBusy,
-    required this.canRemove,
+    required this.enabled,
     required this.onConfirm,
     required this.onRemove,
-    this.onChangePassword,
   });
 
   final identity.SignInMethod method;
   final bool busy;
-  final bool anyBusy;
-  final bool canRemove;
-  final VoidCallback onConfirm;
-  final VoidCallback onRemove;
+  final bool enabled;
 
-  /// Set on a confirmed email-and-password method only.
-  final VoidCallback? onChangePassword;
+  /// Null for a confirmed method.
+  final VoidCallback? onConfirm;
+
+  /// Null for a method that has to stay.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final label = signInProviderLabel(method.providerId);
-    final isConfirmed =
-        method.state ==
-        identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED;
-    final isUnconfirmed =
-        method.state ==
-        identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED;
-
+    final onConfirm = this.onConfirm;
+    final onRemove = this.onRemove;
+    final status = onConfirm == null
+        ? const AppTintBadge(label: 'Confirmed', icon: DzIcons.check)
+        : AppPillButton(
+            label: 'Confirm',
+            variant: AppButtonVariant.navy,
+            compact: true,
+            onPressed: enabled ? onConfirm : null,
+          );
+    // Large text takes the status under the name, so neither is squeezed.
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        SettingsRow.stackValueScale;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 4, 12),
+      child: Row(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  signInProviderIcon(method.providerId),
-                  size: AppIconSize.md,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (method.email.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        method.email,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        AppTintBadge(label: isConfirmed ? 'Confirmed' : 'Unconfirmed', tone: isConfirmed ? AppTintTone.accent : AppTintTone.danger),
-                        if (method.current)
-                          const AppTintBadge(label: 'Current session', tone: AppTintTone.neutral),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (busy)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.xs),
-                  child: AppSpinner(),
-                ),
-            ],
+          SizedBox(
+            width: 40,
+            child: Center(child: SignInProviderMark(method.providerId)),
           ),
-          if (!busy &&
-              (isUnconfirmed || canRemove || onChangePassword != null)) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppIconSize.md + AppSpacing.md,
-              ),
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  if (isUnconfirmed)
-                    AppPillButton(label: 'Confirm', variant: AppButtonVariant.outline, stretch: true, onPressed: anyBusy ? null : onConfirm,),
-                  if (onChangePassword != null)
-                    AppPillButton(label: 'Change password', variant: AppButtonVariant.text, onPressed: anyBusy ? null : onChangePassword,),
-                  if (canRemove)
-                    AppPillButton(label: 'Remove', variant: AppButtonVariant.dangerText, onPressed: anyBusy ? null : onRemove,),
-                ],
-              ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: SettingsRow.titleStyle(context)),
+                if (method.email.isNotEmpty)
+                  Text(
+                    method.email,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                if (stacked && !busy)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: status,
+                  ),
+              ],
             ),
-          ],
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          if (busy) const AppSpinner() else if (!stacked) status,
+          if (onRemove == null)
+            const SizedBox(width: 10)
+          else
+            PopupMenuButton<void>(
+              tooltip: '$label options',
+              enabled: enabled,
+              icon: const DzIcon(DzIcons.more, size: AppIconButton.iconSize),
+              itemBuilder: (_) => [
+                PopupMenuItem<void>(
+                  onTap: onRemove,
+                  child: Text(
+                    'Remove',
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
   }
 }
 
+/// One device the account is signed in on: this one with its badge, another
+/// one with "Sign out". Devices have no names here, only their kind and two
+/// dates.
+class _SessionRow extends StatelessWidget {
+  const _SessionRow(this.session, {this.busy = false, this.onSignOut});
+
+  final identity.AccountSession session;
+  final bool busy;
+  final VoidCallback? onSignOut;
+
+  static String titleOf(
+    BuildContext context,
+    identity.AccountSession session,
+  ) => session.current
+      ? 'This ${deviceNoun(context)}'
+      : switch (session.platform) {
+          identity.SessionPlatform.SESSION_PLATFORM_ANDROID => 'Android device',
+          identity.SessionPlatform.SESSION_PLATFORM_IOS => 'iPhone or iPad',
+          identity.SessionPlatform.SESSION_PLATFORM_WEB => 'Web browser',
+          _ => 'Another device',
+        };
+
+  static String subtitleOf(identity.AccountSession session, DateTime now) {
+    if (session.current) return 'Active now';
+    final seen = formatPastDay(session.lastSeenAt.toDateTime(), now);
+    return 'Signed in ${formatDayNear(session.signedInAt.toDateTime(), now)}, '
+        'active ${switch (seen) {
+          'Today' || 'Yesterday' => seen.toLowerCase(),
+          _ => 'on $seen',
+        }}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final web =
+        kIsWeb ||
+        session.platform == identity.SessionPlatform.SESSION_PLATFORM_WEB;
+    final title = titleOf(context, session);
+    final row = SettingsRow(
+      icon: web ? DzIcons.laptop : DzIcons.phoneDev,
+      title: title,
+      subtitle: subtitleOf(session, DateTime.now()),
+      value: session.current ? const AppTintBadge(label: 'Current') : null,
+      valueLabel: session.current ? 'Current' : null,
+    );
+    if (session.current) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        if (busy)
+          const AppSpinner()
+        else
+          AppPillButton(
+            label: 'Sign out',
+            semanticsLabel: 'Sign out, $title',
+            variant: AppButtonVariant.text,
+            compact: true,
+            onPressed: onSignOut,
+          ),
+        const SizedBox(width: AppSpacing.md),
+      ],
+    );
+  }
+}

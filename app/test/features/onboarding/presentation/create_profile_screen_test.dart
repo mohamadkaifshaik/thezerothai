@@ -170,7 +170,7 @@ void main() {
     when(() => onboardingBloc.add(any())).thenReturn(null);
 
     await tester.pumpWidget(wrap());
-    await tester.enterText(find.widgetWithText(TextField, 'Handle'), 'kaif');
+    await tester.enterText(find.byKey(const ValueKey('field-Handle')), 'kaif');
 
     final captured = verify(() => onboardingBloc.add(captureAny())).captured;
     expect(
@@ -189,7 +189,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
-    final signOut = find.widgetWithText(AppPillButton, 'Sign out');
+    final signOut = find.text('Sign out');
     await tester.ensureVisible(signOut);
     await tester.tap(signOut);
     await tester.pump();
@@ -233,6 +233,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
+    await tester.ensureVisible(find.text('Go back'));
     await tester.tap(find.text('Go back'));
     await tester.pump();
 

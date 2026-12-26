@@ -310,3 +310,56 @@ func TestNotificationDoc_KeepsTheMove(t *testing.T) {
 		t.Errorf("doc = %+v, want no times", d)
 	}
 }
+
+// A plan that went with its host's account: the notice still arrives (the host is no longer in the directory), names a
+// role and no person, holds no id the erasure would look for, and stays in the list. Without ActorGone the same event is
+// dropped as before.
+func TestDeliver_BeaconCancelledByAGoneHost(t *testing.T) {
+	r := newRig(t, nil)
+	delete(r.dir.profiles, "alice")
+	r.addDevice("bob", "d1", "tok-b")
+	ev := beaconEvent(TypeBeaconCancelled)
+	out, err := r.f.Deliver(context.Background(), ev)
+	mustNoErr(t, err)
+	if out.Dropped != 1 || len(r.repo.rows["bob"]) != 0 {
+		t.Fatalf("an unmarked event of a gone actor = %+v", out)
+	}
+
+	ev.ActorGone = true
+	for range 2 { // a redelivery writes and pushes nothing more
+		_, err = r.f.Deliver(context.Background(), ev)
+		mustNoErr(t, err)
+	}
+	row, ok := r.repo.rows["bob"]["beacon_cancelled_"+beaconA]
+	if !ok || len(r.repo.rows["bob"]) != 1 || row.Actor != goneHost || row.ActorIDs == nil || len(row.ActorIDs) != 0 || row.BeaconID != beaconA {
+		t.Fatalf("row = %+v", row)
+	}
+	if len(r.sender.sent) != 1 || strings.Contains(fmt.Sprintf("%+v", r.sender.sent), "alice") {
+		t.Fatalf("pushes = %+v", r.sender.sent)
+	}
+	got, err := newService(r.repo, r.dir, &fakeSeen{}, func() time.Time { return t0.Add(time.Hour) }).List(context.Background(), "bob", ListInput{})
+	mustNoErr(t, err)
+	if len(got.Notifications) != 1 {
+		t.Fatalf("listed = %+v", got.Notifications)
+	}
+	p := ToProto(got.Notifications[0])
+	if p.GetActor().GetDisplayName() != "The host" || p.GetActor().GetUserId() != "" || p.GetActorCount() != 1 || len(p.GetActors()) != 0 {
+		t.Fatalf("wire = %v", p)
+	}
+}
+
+// ActorGone travels on the wire and is refused on every type whose row says who did it.
+func TestActorGone_WireAndValidation(t *testing.T) {
+	ev := beaconEvent(TypeBeaconCancelled)
+	ev.ActorGone = true
+	data, err := encodeEvent(ev)
+	mustNoErr(t, err)
+	if !strings.Contains(string(data), `"actorGone":true`) || validateEvent(ev) != "" {
+		t.Fatalf("wire = %s, invalid %q", data, validateEvent(ev))
+	}
+	other := beaconEvent(TypeBeaconAccepted)
+	other.ActorGone = true
+	if got := validateEvent(other); got != "invalid_actor" {
+		t.Fatalf("an accepted request by nobody = %q", got)
+	}
+}

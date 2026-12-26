@@ -10,6 +10,7 @@ import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 /// Matches `^[A-Za-z0-9_]{3,15}$`; callers lowercase before validating, so the
 /// charset only needs to cover lowercase here.
 final kHandlePattern = RegExp(r'^[a-z0-9_]{3,15}$');
+const kMaxHandleLength = 15;
 
 /// Mirrors `reservedHandles` (small, rarely-changed list) so the common case
 /// of a reserved handle gets an instant message instead of a round trip.
@@ -33,8 +34,7 @@ const kReservedHandles = {
 const kHandleFormatMessage =
     '3-15 characters: lowercase letters, numbers, underscore.';
 
-/// The short format hint under an empty or untouched handle field on the
-/// phone sign-up form (the wide form shows [kHandleFormatMessage]). One copy
+/// The short format hint under an empty or untouched handle field. One copy
 /// source, so the hint cannot drift from the rule (onboarding audit P3).
 const kHandleFormatHint = '3–15 letters, numbers or underscores';
 const kHandleReservedMessage = 'That handle is reserved.';

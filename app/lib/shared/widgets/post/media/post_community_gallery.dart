@@ -102,7 +102,7 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
                   padding: const EdgeInsetsDirectional.only(start: 8),
                   child: _GalleryArrow(
                     label: 'Previous photo',
-                    icon: rtl ? Icons.chevron_right : Icons.chevron_left,
+                    icon: rtl ? DzIcons.chevronRight : DzIcons.back,
                     onPressed: page > 0 ? () => _show(page - 1) : null,
                   ),
                 ),
@@ -113,7 +113,7 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
                   padding: const EdgeInsetsDirectional.only(end: 8),
                   child: _GalleryArrow(
                     label: 'Next photo',
-                    icon: rtl ? Icons.chevron_left : Icons.chevron_right,
+                    icon: rtl ? DzIcons.back : DzIcons.chevronRight,
                     onPressed: page + 1 < count ? () => _show(page + 1) : null,
                   ),
                 ),
@@ -164,14 +164,14 @@ class _GalleryArrow extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final DzIconData icon;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: label,
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: DzIcon(icon),
     iconSize: 20,
     style: IconButton.styleFrom(
       fixedSize: const Size.square(44),

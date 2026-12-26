@@ -67,6 +67,8 @@ type TopPost struct {
 	RepostCount int64
 	ReplyCount  int64
 	QuoteCount  int64
+	// ThumbURL is the thumbnail of its first photo or video, "" for none.
+	ThumbURL string
 }
 
 // TopPostsReader is the consumer-side seam to posts (identity cannot import posts): uid's visible posts by lifetime

@@ -127,7 +127,17 @@ class EncryptionStatus {
       kind == EncryptionStatusKind.deviceLimitReached ||
       kind == EncryptionStatusKind.deviceRecordUnusable;
 
-  /// R15's three cases.
+  /// The reset page works: where [offersReset], and while the vault is open on
+  /// a device that is still the account's and may start again, for a person
+  /// whose messages will not open although nothing is known to be wrong.
+  bool get allowsReset =>
+      offersReset ||
+      (mayStart &&
+          vault == VaultStatus.ready &&
+          kind != EncryptionStatusKind.removedElsewhere &&
+          kind != EncryptionStatusKind.engineUnavailable);
+
+  /// R15's three cases: the status card itself offers the reset.
   bool get offersReset => switch (kind) {
     EncryptionStatusKind.keyLostPending ||
     EncryptionStatusKind.storageChanged ||
@@ -172,16 +182,15 @@ class EncryptionStatus {
       other.setupStopped == setupStopped;
 
   @override
-  int get hashCode =>
-      Object.hash(
-        kind,
-        historyLost,
-        mayStart,
-        access,
-        vault,
-        unavailableLong,
-        setupStopped,
-      );
+  int get hashCode => Object.hash(
+    kind,
+    historyLost,
+    mayStart,
+    access,
+    vault,
+    unavailableLong,
+    setupStopped,
+  );
 }
 
 /// Pure. Precedence (first match): access hidden or unsupported => none; removedElsewhere; then by vault status

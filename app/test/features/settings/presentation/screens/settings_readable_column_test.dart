@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -5,10 +7,10 @@ import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/paged_user_list.dart';
 import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/form_column.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
@@ -46,7 +48,7 @@ void main() {
     if (width < AppBreakpoints.expanded) {
       return Rect.fromLTWH(rtl ? 0 : 80, 0, c, 900);
     }
-    final list = ShellGeometry.listPaneWidthFor(c);
+    final list = ShellGeometry.listPaneWidthFor(c, pane: AppSize.settingsPane);
     final detail = c - list - 1;
     return Rect.fromLTWH(rtl ? 0 : 80 + list + 1, 0, detail, 900);
   }
@@ -54,13 +56,8 @@ void main() {
   double capped(double width) =>
       width < AppSize.readableMax ? width : AppSize.readableMax;
 
-  group('Change handle (an AppFormPage leaf)', () {
-    Rect column(WidgetTester tester) => tester.getRect(
-      find.descendant(
-        of: find.byType(ChangeHandleScreen),
-        matching: find.byType(SingleChildScrollView),
-      ),
-    );
+  group('Change handle (a leaf with a form)', () {
+    Rect column(WidgetTester tester) => tester.getRect(findFormColumn());
     Rect bar(WidgetTester tester) => tester.getRect(
       find.descendant(
         of: find.byType(ChangeHandleScreen),
@@ -88,7 +85,7 @@ void main() {
         );
         final area = pane(width, rtl: rtl);
         final col = column(tester);
-        expect(col.width, moreOrLessEquals(capped(area.width)));
+        expect(col.width, moreOrLessEquals(math.min(area.width, 640)));
         expect(col.center.dx, moreOrLessEquals(area.center.dx));
         expect(bar(tester).left, moreOrLessEquals(area.left));
         expect(bar(tester).right, moreOrLessEquals(area.right));
@@ -100,14 +97,14 @@ void main() {
     testWidgets('text scale 2.0 at 1199: nothing overflows', (tester) async {
       await open(tester, AppRouter.changeHandlePath, width: 1199, textScale: 2);
       expectNoOverflow(tester);
-      expect(column(tester).width, AppSize.readableMax);
+      expect(column(tester).width, 640);
       await done(tester);
     });
 
     for (final width in [360.0, 1440.0]) {
-      testWidgets("${width.toInt()}: today's column", (tester) async {
+      testWidgets('${width.toInt()}: at most 640', (tester) async {
         await open(tester, AppRouter.changeHandlePath, width: width);
-        expect(column(tester).width, lessThanOrEqualTo(AppSize.contentMax));
+        expect(column(tester).width, lessThanOrEqualTo(640));
         await done(tester);
       });
     }
@@ -118,20 +115,13 @@ void main() {
         tester.getRect(find.byType(PagedUserList));
 
     for (final width in [839.0, 1024.0, 1199.0]) {
-      testWidgets('${width.toInt()}: the list and the header at most 680, '
-          'centred', (tester) async {
+      testWidgets('${width.toInt()}: the list at most 680, centred', (
+        tester,
+      ) async {
         await open(tester, AppRouter.blockedAccountsPath, width: width);
         final area = pane(width);
         expect(list(tester).width, moreOrLessEquals(capped(area.width)));
         expect(list(tester).center.dx, moreOrLessEquals(area.center.dx));
-        final bar = tester.getRect(
-          find.descendant(
-            of: find.byType(BlockedAccountsScreen),
-            matching: find.byType(AppBackHeader),
-          ),
-        );
-        expect(bar.left, moreOrLessEquals(list(tester).left));
-        expect(bar.right, moreOrLessEquals(list(tester).right));
         await done(tester);
       });
     }

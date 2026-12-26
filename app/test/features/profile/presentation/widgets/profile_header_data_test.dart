@@ -1,3 +1,6 @@
+import '../../../../support/helpers/dz_finders.dart';
+import '../../../../support/helpers/geometry.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -108,7 +111,7 @@ void main() {
       await open(tester, profile: profileOf(location: 'Pune, India'));
 
       expect(find.text('Pune, India'), findsOneWidget);
-      expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+      expect(findDz(DzIcons.mapPin), findsOneWidget);
       expect(find.bySemanticsLabel('Location: Pune, India'), findsOneWidget);
       handle.dispose();
     });
@@ -126,9 +129,9 @@ void main() {
       );
       expect(find.text('www.example.com'), findsOneWidget);
       expect(find.textContaining('/me'), findsNothing);
-      expect(find.byIcon(Icons.link_rounded), findsOneWidget);
+      expect(findDz(DzIcons.link), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.link_rounded));
+      await tester.tap(findDz(DzIcons.link));
       expect(opened, [Uri.parse('https://www.example.com/me?ref=x#top')]);
       handle.dispose();
     });
@@ -148,7 +151,7 @@ void main() {
       );
       expect(find.textContaining('bücher'), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.link_rounded));
+      await tester.tap(findDz(DzIcons.link));
       expect(opened.single.host, 'xn--bcher-kva.example');
       handle.dispose();
     });
@@ -164,16 +167,15 @@ void main() {
       );
 
       final target = find.ancestor(
-        of: find.byIcon(Icons.link_rounded),
+        of: findDz(DzIcons.link),
         matching: find.byType(InkWell),
       );
-      expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(target).width, greaterThanOrEqualTo(48));
+      expectMinTarget(tester, target);
       final node = tester.getSemantics(
         find.bySemanticsLabel('Website · example.com'),
       );
       expect(node.flagsCollection.isLink, isTrue);
-      expect(find.byIcon(Icons.link_rounded), findsOneWidget);
+      expect(findDz(DzIcons.link), findsOneWidget);
       handle.dispose();
     });
 
@@ -187,19 +189,18 @@ void main() {
         'example.com',
       ]) {
         await open(tester, profile: profileOf(website: bad));
-        expect(find.byIcon(Icons.link_rounded), findsNothing, reason: bad);
+        expect(findDz(DzIcons.link), findsNothing, reason: bad);
       }
     });
 
-    testWidgets('none of the three: no row and no icon', (tester) async {
+    testWidgets('neither of the two: no row and no icon', (tester) async {
       await open(tester);
 
-      expect(find.byIcon(Icons.location_on_outlined), findsNothing);
-      expect(find.byIcon(Icons.link_rounded), findsNothing);
-      expect(find.byIcon(Icons.calendar_month_outlined), findsNothing);
+      expect(findDz(DzIcons.mapPin), findsNothing);
+      expect(findDz(DzIcons.link), findsNothing);
     });
 
-    testWidgets('location, website and Joined share one row where they fit', (
+    testWidgets('location and website share one row where they fit', (
       tester,
     ) async {
       await open(
@@ -214,11 +215,8 @@ void main() {
 
       final location = tester.getRect(find.text('Pune'));
       final website = tester.getRect(find.text('example.com'));
-      final joined = tester.getRect(find.text('Joined Mar 2026'));
       expect(location.right, lessThan(website.left));
-      expect(website.right, lessThan(joined.left));
       expect(location.center.dy, closeTo(website.center.dy, 0.5));
-      expect(location.center.dy, closeTo(joined.center.dy, 0.5));
     });
 
     testWidgets('a link of the bio that is the website is not shown twice', (
@@ -229,7 +227,7 @@ void main() {
         profile: profileOf(website: 'https://example.com')
           ..bio = 'All of it: https://example.com',
       );
-      expect(find.byIcon(Icons.link_rounded), findsOneWidget);
+      expect(findDz(DzIcons.link), findsOneWidget);
     });
 
     testWidgets('it sits between the bio and the counts', (tester) async {
@@ -240,7 +238,7 @@ void main() {
         greaterThan(tester.getRect(find.text('Designer.')).bottom),
       );
       expect(
-        tester.getRect(find.text('Joined Mar 2026')).bottom,
+        tester.getRect(find.text('Pune')).bottom,
         lessThan(
           tester
                   .getRect(find.textContaining('following', findRichText: true))
@@ -268,8 +266,7 @@ void main() {
         expect(tester.takeException(), isNull);
         for (final rect in [
           tester.getRect(find.textContaining('A very long place')),
-          tester.getRect(find.byIcon(Icons.link_rounded)),
-          tester.getRect(find.text('Joined Mar 2026')),
+          tester.getRect(findDz(DzIcons.link)),
         ]) {
           expect(rect.right, lessThanOrEqualTo(320.5));
           expect(rect.left, greaterThanOrEqualTo(0));
@@ -349,7 +346,7 @@ void main() {
 
         final text = tester.widget<Text>(find.text('Follows you'));
         final fill = entry.value.colorScheme.surfaceContainerHigh;
-        final ink = entry.value.extension<AppColors>()!.secondaryOnRaised;
+        final ink = entry.value.colorScheme.onSurface;
         expect(text.style?.color, ink);
         final lighter = ink.computeLuminance() > fill.computeLuminance()
             ? ink

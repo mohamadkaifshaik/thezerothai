@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -144,7 +146,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
       );
       _keys.remove(userId);
       messenger.showAppSnack(
-        'Removed @${item.user.handle} from this List.',
+        'Removed @${item.user.handle} from this list.',
         persist: false,
         action: SnackBarAction(
           label: 'Undo',
@@ -215,7 +217,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
               return Column(
                 children: [
                   AppBackHeader(
-                    title: list?.name ?? 'People on this List',
+                    title: list?.name ?? 'People on this list',
                     titleMaxLines: null,
                     onBack: _back,
                     subtitle: list == null
@@ -225,35 +227,31 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                         : '$count people',
                     actions: [
                       if (isOwner && ready)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: AppSpacing.sm,
-                          ),
-                          // Large text leaves the title no room beside a pill.
-                          child: MediaQuery.textScalerOf(context).scale(1) > 1.3
-                              ? AppIconButton(
-                                  icon: Icons.person_add_alt,
-                                  tooltip: 'Add people',
-                                  onPressed: () => unawaited(_addPeople()),
-                                )
-                              : AppPillButton(
-                                  label: 'Add people',
-                                  compact: true,
-                                  onPressed: () => unawaited(_addPeople()),
-                                ),
-                        ),
+                        // Large text leaves the title no room beside a pill.
+                        MediaQuery.textScalerOf(context).scale(1) > 1.3
+                            ? AppIconButton(
+                                icon: DzIcons.personAdd,
+                                tooltip: 'Add people',
+                                onPressed: () => unawaited(_addPeople()),
+                              )
+                            : AppPillButton(
+                                label: 'Add people',
+                                icon: DzIcons.personAdd,
+                                compact: true,
+                                onPressed: () => unawaited(_addPeople()),
+                              ),
                     ],
                   ),
                   if (ready && count > 0)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.md,
-                        AppSpacing.sm,
+                        AppSpacing.smd,
                         AppSpacing.md,
-                        0,
+                        AppSpacing.xs,
                       ),
                       child: AppSearchBox(
-                        hint: 'Search this List',
+                        hint: 'Search this list',
                         onChanged: (text) => unawaited(_search(text)),
                       ),
                     ),
@@ -296,7 +294,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
       child: error is NotFoundException
           ? const ListUnavailableView()
           : const AppEmptyView(
-              icon: Icons.list_alt_outlined,
+              icon: DzIcons.list,
               title: "Lists aren't available right now",
               subtitle: 'Please try again in a little while.',
             ),
@@ -310,8 +308,8 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
   }) => PagedUserList(
     cubit: _cubit,
     emptyMessage: _query.isEmpty
-        ? 'No one is on this List yet'
-        : 'No one on this List matches',
+        ? 'No one is on this list yet'
+        : 'No one on this list matches',
     itemFilter: _query.isEmpty ? null : _matches,
     header: suggestions && _query.isEmpty ? _suggestions() : null,
     rowBuilder: (context, item) => UserListRow(
@@ -322,16 +320,16 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
           ? null
           : () => context.push(AppRouter.profileByIdPath(item.user.userId)),
       extraAction: isOwner && item.user.userId != viewerUserId
-          ? PopupMenuButton<VoidCallback>(
+          ? AppMoreButton<VoidCallback>(
               tooltip: 'Options for @${item.user.handle}',
-              icon: const Icon(Icons.more_horiz),
+              muted: true,
               onSelected: (choice) => choice(),
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: () => unawaited(_remove(item)),
                   child: const AppMenuItemRow(
-                    icon: Icons.person_remove_outlined,
-                    label: 'Remove from this List',
+                    icon: DzIcons.personRemove,
+                    label: 'Remove from this list',
                     destructive: true,
                   ),
                 ),

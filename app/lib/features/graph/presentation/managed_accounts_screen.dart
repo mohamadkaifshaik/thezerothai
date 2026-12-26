@@ -7,9 +7,9 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../data/graph_repository.dart';
@@ -22,8 +22,9 @@ import 'widgets/user_list_row.dart';
 enum _ManagedAccountsKind { blocked, muted }
 
 /// Settings → Blocked accounts (only shown when the graph flag is on, see
-/// `SettingsScreen`). Unblocking is optimistic with an "Undo" snackbar
-/// (undo = Block again, with a fresh idempotency key).
+/// `SettingsScreen`), the first tab of "Blocked and muted". Unblocking is
+/// optimistic with an "Undo" snackbar (undo = Block again, with a fresh
+/// idempotency key).
 class BlockedAccountsScreen extends StatelessWidget {
   const BlockedAccountsScreen({super.key});
 
@@ -33,7 +34,7 @@ class BlockedAccountsScreen extends StatelessWidget {
   }
 }
 
-/// Settings → Muted accounts. Same shape as [BlockedAccountsScreen].
+/// The Muted tab of the same page.
 class MutedAccountsScreen extends StatelessWidget {
   const MutedAccountsScreen({super.key});
 
@@ -132,75 +133,73 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
     }
   }
 
-  /// Back to where the user came from; with nothing to pop (a deep link) up
-  /// to Settings (its category on the tablet layout).
-  void _back() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(
-        settingsLeafExitLocation(
+  /// "blocked Dec 12"; null for one from before the server kept the date.
+  String? _since(graph.UserListItem item) => item.hasSince()
+      ? '${_isBlocked ? 'blocked' : 'muted'} '
+            '${formatDay(item.since.toDateTime().toLocal())}'
+      : null;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppPageBar(
+        title: 'Blocked and muted',
+        onBack: () => leaveSettingsLeaf(
           context,
           _isBlocked
               ? AppRouter.blockedAccountsPath
               : AppRouter.mutedAccountsPath,
         ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+      ),
       body: SafeArea(
         // The floating bar overlays the page: the scroll view runs behind
         // it and ends with the bar's inset.
         bottom: false,
-        child: AppMainColumn(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppBackHeader(
-                title: _isBlocked ? 'Blocked accounts' : 'Muted accounts',
-                onBack: _back,
-              ),
-              // The two lists are two routes: a tab replaces this page with
-              // the other, so Back still leaves for where this one was opened.
-              AppTabBar(
-                style: AppTabBarStyle.zNotifications,
-                semanticLabel: 'Managed accounts',
-                selectedIndex: _isBlocked ? 0 : 1,
-                onChanged: (index) => context.replace(
-                  index == 0
-                      ? AppRouter.blockedAccountsPath
-                      : AppRouter.mutedAccountsPath,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // The two lists are two routes: a tab replaces this page with
+                // the other, so Back still leaves for where this one was opened.
+                AppTabBar(
+                  semanticLabel: 'Managed accounts',
+                  selectedIndex: _isBlocked ? 0 : 1,
+                  onChanged: (index) => context.replace(
+                    index == 0
+                        ? AppRouter.blockedAccountsPath
+                        : AppRouter.mutedAccountsPath,
+                  ),
+                  tabs: const [
+                    AppTab(label: 'Blocked'),
+                    AppTab(label: 'Muted'),
+                  ],
                 ),
-                tabs: const [
-                  AppTab(label: 'Blocked'),
-                  AppTab(label: 'Muted'),
-                ],
-              ),
-              _Intro(blocked: _isBlocked),
-              Expanded(
-                child: PagedUserList(
-                  cubit: _cubit,
-                  emptyMessage: _isBlocked
-                      ? "You haven't blocked anyone."
-                      : "You haven't muted anyone.",
-                  rowBuilder: (context, item) => UserListRow(
-                    item: item,
-                    // ManagedAccounts.dc.html: the 36 dp outline pill in a 48 dp
-                    // target.
-                    trailing: AppPillButton(
-                      label: _isBlocked ? 'Unblock' : 'Unmute',
-                      variant: AppButtonVariant.outline,
-                      compact: true,
-                      onPressed: () => _removeAction(item),
+                _Intro(blocked: _isBlocked),
+                Expanded(
+                  child: PagedUserList(
+                    cubit: _cubit,
+                    emptyMessage: _isBlocked
+                        ? "You haven't blocked anyone."
+                        : "You haven't muted anyone.",
+                    rowBuilder: (context, item) => UserListRow(
+                      item: item,
+                      handleNote: _since(item),
+                      line: '',
+                      showDivider: false,
+                      trailing: AppPillButton(
+                        label: _isBlocked ? 'Unblock' : 'Unmute',
+                        variant: AppButtonVariant.outline,
+                        compact: true,
+                        onPressed: () => _removeAction(item),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -208,8 +207,7 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
   }
 }
 
-/// What blocking or muting does, above the list (the design's line). Muted
-/// has no design of its own: the same line, in its words.
+/// What blocking or muting does, above the list.
 class _Intro extends StatelessWidget {
   const _Intro({required this.blocked});
 
@@ -220,9 +218,9 @@ class _Intro extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg - AppSpacing.xs,
         AppSpacing.md,
-        AppSpacing.lg - AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.md,
         AppSpacing.xs,
       ),
       child: Text(

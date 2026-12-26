@@ -175,7 +175,7 @@ void main() {
         expect(find.text('Always first'), findsOneWidget);
         // The tabs stand beside the Lists where there is a side column.
         expect(inListsPage(card), phone ? findsOneWidget : findsNothing);
-        expect(find.text('Your Lists'), findsOneWidget);
+        expect(find.text('Your lists'), findsOneWidget);
         // Friends is a tab and one of the Lists.
         expect(find.text('Friends'), findsNWidgets(2));
         expect(inListsPage(find.text('Books')), findsOneWidget);
@@ -195,25 +195,25 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Lists: Create, the options of a List and a row', (
+      testWidgets('Lists: Create, the options of a list and a row', (
         tester,
       ) async {
         var rig = await _open(tester, _Screen.lists, size);
-        await tester.tap(find.byTooltip('Create a new List'));
+        await tester.tap(find.byTooltip('Create a new list'));
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
 
         rig = await _open(tester, _Screen.lists, size);
         await tester.tap(find.byTooltip('Options for Books'));
         await tester.pumpAndSettle();
-        expect(find.text('People on this List'), findsOneWidget);
+        expect(find.text('People on this list'), findsOneWidget);
         await tester.tap(find.text('Pin to Home'));
         await tester.pumpAndSettle();
         expect(rig.server.tabs.tabs.map((tab) => tab.id), [kRigListId, '78']);
         await tester.tap(find.byTooltip('Options for Books'));
         await tester.pumpAndSettle();
         expect(find.text('Unpin from Home'), findsOneWidget);
-        await tester.tap(find.text('Edit List'));
+        await tester.tap(find.text('Edit list'));
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
 
@@ -243,7 +243,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('ListDetail: Back, Pin, Members, Edit List and Report', (
+      testWidgets('ListDetail: Back, Pin, Members, Edit list and Report', (
         tester,
       ) async {
         var rig = await _open(tester, _Screen.detail, size);
@@ -262,15 +262,15 @@ void main() {
         expect(rig.uri.path, AppRouter.listMembersPath(kRigListId));
 
         rig = await _open(tester, _Screen.detail, size);
-        await tester.tap(find.text('Edit List'));
+        await tester.tap(find.text('Edit list'));
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
 
         await _open(tester, _Screen.detail, size, owner: false);
-        expect(find.text('Edit List'), findsNothing);
+        expect(find.text('Edit list'), findsNothing);
         await tester.tap(find.byTooltip('More options'));
         await tester.pumpAndSettle();
-        expect(find.text('Report List'), findsOneWidget);
+        expect(find.text('Report list'), findsOneWidget);
       });
 
       testWidgets('ListMembers: the look and Remove', (tester) async {
@@ -279,7 +279,7 @@ void main() {
         expect(find.text('3 people'), findsOneWidget);
         await tester.tap(find.byTooltip('Options for @mia'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove from this List'));
+        await tester.tap(find.text('Remove from this list'));
         await tester.pumpAndSettle();
         expect(rig.server.count('RemoveListMember'), 1);
         expect(find.text('2 people'), findsOneWidget);

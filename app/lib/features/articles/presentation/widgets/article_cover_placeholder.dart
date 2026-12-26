@@ -2,6 +2,8 @@ import 'dart:ui' show PathMetric;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// The empty cover: a dashed teal drop with "Add cover image" (Article
@@ -47,10 +49,7 @@ class ArticleCoverPlaceholder extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.add_photo_alternate_outlined,
-                        color: colors.accentText,
-                      ),
+                      DzIcon(DzIcons.addPhoto, color: colors.accentText),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
                         'Add cover image',

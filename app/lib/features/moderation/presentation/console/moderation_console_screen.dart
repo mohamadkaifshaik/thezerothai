@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
@@ -9,17 +10,21 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/moderation_admin_repository.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'appeal_queue_pane.dart';
 import 'case_detail_view.dart';
 import 'case_queue_pane.dart';
 import 'console_copy.dart';
 import 'console_cubits.dart';
+import 'queue_summary.dart';
 
 /// Width of the queue beside the open case on wide windows.
-const double kConsoleQueueWidth = 400;
+const double kConsoleQueueWidth = 340;
+
+/// From this width of its own the page shows both.
+const double kConsoleSplitFrom = 700;
 
 /// The moderator console (`/moderation`): the case queue and the appeals.
 /// Shown only to staff (GetStaffRole); every action is checked again by the
@@ -50,7 +55,6 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
   CaseDetailCubit? _detail;
   int _tab = 0;
   bool _queueLoaded = false;
-  bool _appealsLoaded = false;
 
   @override
   void dispose() {
@@ -69,26 +73,24 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
     }
   }
 
-  void _selectTab(int i) {
-    setState(() => _tab = i);
-    if (i == 1 && !_appealsLoaded) {
-      _appealsLoaded = true;
-      _appeals.load();
-    }
-  }
-
-  Future<void> _open(pb.ModerationCase c, {required bool wide}) async {
+  /// [claim]: takes the case as soon as it is read.
+  Future<void> _open(
+    pb.ModerationCase c, {
+    required bool wide,
+    bool claim = false,
+  }) async {
     if (wide) {
       if (_detail?.caseId == c.caseId) return;
       final old = _detail;
-      setState(() {
-        _detail = CaseDetailCubit(
-          repository: _repository,
-          caseId: c.caseId,
-          onCaseChanged: _queue.caseChanged,
-        )..load();
-      });
+      final next = CaseDetailCubit(
+        repository: _repository,
+        caseId: c.caseId,
+        onCaseChanged: _queue.caseChanged,
+      );
+      setState(() => _detail = next);
       await old?.close();
+      await next.load();
+      if (claim && !next.isClosed) await next.claim();
       return;
     }
     await context.push(AppRouter.moderationCasePath(c.caseId));
@@ -99,21 +101,23 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: BlocConsumer<StaffRoleCubit, pb.StaffRole?>(
           bloc: _role,
           listener: (context, role) {
             if (StaffRoleCubit.isStaff(role) && !_queueLoaded) {
               _queueLoaded = true;
               _queue.load();
+              // Its number stands on the switch and in the summary.
+              _appeals.load();
             }
           },
           builder: (context, role) {
             final header = AppBackHeader(
               title: kModerationConsoleTitle,
-              subtitle: StaffRoleCubit.isStaff(role)
-                  ? staffRoleLabel(role!)
-                  : null,
               onBack: _back,
+              showBack:
+                  MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
             );
             if (role == null) {
               return Column(
@@ -131,7 +135,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                   header,
                   Expanded(
                     child: AppStateView(
-                      icon: Icons.cloud_off_outlined,
+                      icon: DzIcons.warning,
                       title: "Couldn't check your access.",
                       error: true,
                       action: AppPillButton(
@@ -151,70 +155,43 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                   header,
                   const Expanded(
                     child: AppStateView(
-                      icon: Icons.shield_outlined,
+                      icon: DzIcons.shield,
                       title: 'This page is for moderators.',
                     ),
                   ),
                 ],
               );
             }
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= AppBreakpoints.expanded;
-                final queue = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppTabBar(
-                      semanticLabel: 'Moderation',
-                      selectedIndex: _tab,
-                      onChanged: _selectTab,
-                      tabs: const [
-                        AppTab(label: 'Cases'),
-                        AppTab(label: 'Appeals'),
-                      ],
-                    ),
-                    Expanded(
-                      child: _tab == 0
-                          ? BlocProvider.value(
-                              value: _queue,
-                              child: CaseQueuePane(
-                                selectedCaseId: wide ? _detail?.caseId : null,
-                                onOpen: (c) => _open(c, wide: wide),
-                                now: widget.now,
-                              ),
-                            )
-                          : BlocProvider.value(
-                              value: _appeals,
-                              child: const AppealQueuePane(),
-                            ),
-                    ),
-                  ],
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    header,
-                    Expanded(
-                      child: !wide || _tab == 1
-                          ? queue
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  width: kConsoleQueueWidth,
-                                  child: queue,
-                                ),
-                                VerticalDivider(
-                                  width: 1,
-                                  color: context.appColors.hairline,
-                                ),
-                                Expanded(child: _detailPane()),
-                              ],
-                            ),
-                    ),
-                  ],
-                );
-              },
+            return MultiBlocProvider(
+              providers: [
+                BlocProvider.value(value: _queue),
+                BlocProvider.value(value: _appeals),
+              ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= kConsoleSplitFrom;
+                  final queue = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      _tabs(),
+                      Expanded(child: _list(wide)),
+                    ],
+                  );
+                  if (!wide) return queue;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: kConsoleQueueWidth, child: queue),
+                      VerticalDivider(
+                        width: 1,
+                        color: context.appColors.hairline,
+                      ),
+                      Expanded(child: _detailPane()),
+                    ],
+                  );
+                },
+              ),
             );
           },
         ),
@@ -222,12 +199,38 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
     );
   }
 
+  Widget _tabs() => Builder(
+    builder: (context) {
+      final cases = context.watch<CaseQueueCubit>().state;
+      final appeals = context.watch<AppealQueueCubit>().state;
+      String label(String name, PagedState<Object> s) =>
+          s.loading ? name : '$name, ${queueCount(s)}';
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: AppSegmentedChoice(
+          label: 'Moderation',
+          choices: [(0, label('Cases', cases)), (1, label('Appeals', appeals))],
+          selected: _tab,
+          onChanged: (i) => setState(() => _tab = i),
+        ),
+      );
+    },
+  );
+
+  Widget _list(bool wide) => _tab == 0
+      ? CaseQueuePane(
+          selectedCaseId: wide ? _detail?.caseId : null,
+          onOpen: (c) => _open(c, wide: wide),
+          now: widget.now,
+        )
+      : const AppealQueuePane();
+
   Widget _detailPane() {
     final detail = _detail;
     if (detail == null) {
-      return const AppStateView(
-        icon: Icons.fact_check_outlined,
-        title: 'Pick a case to review it.',
+      return QueueSummary(
+        now: widget.now,
+        onClaim: (c) => _open(c, wide: true, claim: true),
       );
     }
     return BlocProvider.value(
@@ -259,17 +262,12 @@ class ModerationCaseScreen extends StatelessWidget {
       )..load(),
       child: Scaffold(
         body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppBackHeader(
-                title: 'Case',
-                onBack: () => context.canPop()
-                    ? context.pop()
-                    : context.go(AppRouter.moderationPath),
-              ),
-              Expanded(child: CaseDetailView(now: now)),
-            ],
+          bottom: false,
+          child: CaseDetailView(
+            now: now,
+            onBack: () => context.canPop()
+                ? context.pop()
+                : context.go(AppRouter.moderationPath),
           ),
         ),
       ),

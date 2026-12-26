@@ -36,7 +36,11 @@ void main() {
     for (final label in labels) {
       expect(find.text(label), findsNothing, reason: '$label at $width');
     }
-    expect(moreItem(), findsNothing);
+    // A tablet's More also holds the pages off its rail.
+    expect(
+      moreItem(),
+      width >= 600 && width < 1200 ? findsOneWidget : findsNothing,
+    );
   }
 
   for (final width in kMatrixWidths) {

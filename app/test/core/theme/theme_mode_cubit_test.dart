@@ -116,12 +116,6 @@ void main() {
 
       expect(cubit.state, ThemeMode.system);
     });
-
-    test('labels', () {
-      expect(themeModeLabel(ThemeMode.system), 'System default');
-      expect(themeModeLabel(ThemeMode.light), 'Light');
-      expect(themeModeLabel(ThemeMode.dark), 'Dark');
-    });
   });
 
   group('DatabaseThemeModeStore (drift)', () {

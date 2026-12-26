@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/widgets/shell/shell_shortcuts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -163,7 +165,7 @@ void main() {
       tester,
       body: ShellSearchTarget(
         onOpen: () => opened++,
-        child: const Icon(Icons.search),
+        child: const DzIcon(DzIcons.search),
       ),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.slash);

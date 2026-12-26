@@ -58,11 +58,6 @@ class PostHistoryRepository {
     });
   }
 
-  /// The post ids [uid] opened, newest first, at most [kBookmarkHistoryCap].
-  Future<List<String>> recentPostIds(String uid) async => [
-    for (final row in await recentOpens(uid)) row.postId,
-  ];
-
   /// The most recent opens and their timestamps for [uid].
   Future<List<PostHistoryRow>> recentOpens(String uid) async {
     final rows =

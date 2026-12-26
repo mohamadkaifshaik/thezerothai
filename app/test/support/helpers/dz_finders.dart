@@ -18,75 +18,27 @@ Finder findDz(DzIconData data, {bool? filled}) => find.byWidgetPredicate(
       'DzIcon(${_nameOf(data)}${filled == null ? '' : ', filled: $filled'})',
 );
 
-/// `find.byIcon` for tests written against the Material action glyphs: the
-/// five post-action Material icons map to their [DzIcons] twin (the outline
-/// and filled Material pairs to the unfilled and filled state), any other icon
-/// is found as `find.byIcon` finds it.
-Finder byActionIcon(IconData icon) {
-  if (icon == Icons.chat_bubble_outline) return findDz(DzIcons.reply);
-  if (icon == Icons.repeat) return findDz(DzIcons.repost);
-  if (icon == Icons.favorite_border) return findDz(DzIcons.like, filled: false);
-  if (icon == Icons.favorite) return findDz(DzIcons.like, filled: true);
-  if (icon == Icons.ios_share) return findDz(DzIcons.share);
-  if (icon == Icons.bookmark_border) return findDz(DzIcons.save, filled: false);
-  if (icon == Icons.bookmark) return findDz(DzIcons.save, filled: true);
-  return find.byIcon(icon);
-}
+/// `find.widgetWithIcon` for a Dz glyph.
+Finder findWithDz(Type type, DzIconData data) =>
+    find.ancestor(of: findDz(data), matching: find.byType(type));
 
-/// `find.byIcon` for shell tests: the main destinations are Material icons on
-/// the rail and the design's [DzIcons] on the floating phone bar, where the
-/// selected item is the one in `navBarSelected` (the others are
-/// `navBarUnselected`). This finds the Material icon *or* the bar's twin, so a
-/// test is the same on a phone and wide. Other icons are found as
-/// `find.byIcon` finds them.
-Finder byNavIcon(IconData icon) {
-  const pairs = <(IconData, IconData, DzIconData)>[
-    (Icons.home_outlined, Icons.home, DzIcons.home),
-    (Icons.search, Icons.manage_search, DzIcons.search),
-    (Icons.track_changes, Icons.adjust, DzIcons.plans),
-    (Icons.notifications_none, Icons.notifications, DzIcons.bell),
-    (Icons.mail_outline, Icons.mail, DzIcons.mail),
-  ];
-  for (final (idle, selected, dz) in pairs) {
-    if (icon != idle && icon != selected) continue;
-    final wantSelected = icon == selected;
-    return find.byWidgetPredicate(
-      (widget) =>
-          (widget is Icon && widget.icon == icon) ||
-          (widget is DzIcon &&
-              identical(widget.data, dz) &&
-              (widget.color == AppColors.light.navBarSelected) == wantSelected),
-      description: 'Icon($icon) or its bar twin',
-    );
-  }
-  return find.byIcon(icon);
-}
+/// A destination of the phone bar or a rail by its glyph; [selected] narrows
+/// it to the chosen one or the others.
+Finder findNav(DzIconData data, {bool? selected}) => find.byWidgetPredicate(
+  (widget) =>
+      widget is DzIcon &&
+      identical(widget.data, data) &&
+      (selected == null || _navSelected(widget) == selected),
+  description:
+      'nav ${_nameOf(data)}${selected == null ? '' : ', selected: $selected'}',
+);
 
-/// The glyphs inside [of], in tree order, as the Material icons the main
-/// destinations used before the Dz bar: a [DzIcon] of a nav destination is
-/// reported as its Material pair (selected when painted in `navBarSelected`),
-/// a Material [Icon] as itself.
-List<IconData> navGlyphsIn(WidgetTester tester, Finder of) {
-  final dzToMaterial = <DzIconData, (IconData, IconData)>{
-    DzIcons.home: (Icons.home_outlined, Icons.home),
-    DzIcons.search: (Icons.search, Icons.manage_search),
-    DzIcons.plans: (Icons.track_changes, Icons.adjust),
-    DzIcons.bell: (Icons.notifications_none, Icons.notifications),
-    DzIcons.mail: (Icons.mail_outline, Icons.mail),
-  };
-  final glyphs = find.descendant(
-    of: of,
-    matching: find.byWidgetPredicate((w) => w is Icon || w is DzIcon),
-  );
-  return [
-    for (final w in tester.widgetList(glyphs))
-      if (w is Icon)
-        w.icon!
-      else if (w is DzIcon)
-        if (dzToMaterial[w.data] case final pair?)
-          w.color == AppColors.light.navBarSelected ? pair.$2 : pair.$1,
-  ];
-}
+bool _navSelected(DzIcon icon) => {
+  for (final colors in [AppColors.light, AppColors.dark]) ...[
+    colors.navBarSelected,
+    colors.accentText,
+  ],
+}.contains(icon.color);
 
 /// The widget behind [findDz] (for its colour, size or fill).
 DzIcon dzIconOf(WidgetTester tester, DzIconData data, {bool? filled}) =>

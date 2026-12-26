@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/media/domain/video_edit.dart';
 import 'package:dzeroth/features/posts/presentation/media_viewer/photo_bottom_panel.dart';
 import 'package:dzeroth/features/posts/presentation/media_viewer/post_video_viewer.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/photo_viewer_rig.dart';
 
 /// The video viewer on tablets and desktop: the picture, its controls under
@@ -29,7 +31,7 @@ void main() {
   Finder more() => find.descendant(
     of: find.byType(PostVideoViewer),
     matching: find.ancestor(
-      of: find.byIcon(Icons.more_vert),
+      of: findDz(DzIcons.moreVertical),
       matching: find.byType(IconButton),
     ),
   );

@@ -8,7 +8,11 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../timeline/domain/profile_tabs_feature_flag.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -195,6 +199,9 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
         ? context.select((AuthBloc bloc) => bloc.state.user?.uid)
         : null;
     if (_historyUid != historyUid) _closeHistory();
+    final handle = context.select(
+      (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
+    );
     final offered = [
       SavedView.all,
       SavedView.posts,
@@ -222,7 +229,6 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
           // it and ends with the bar's inset (ShellBottomInsetSliver).
           bottom: false,
           child: AppMainColumn(
-            showVerticalBorders: !phone,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -235,6 +241,14 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                         label: view.label,
                         selected: view == current,
                         onPressed: () => setState(() => _selected = view),
+                      ),
+                    if (handle.isNotEmpty &&
+                        isFeatureEnabled(context, kFeatureProfileTabs))
+                      AppFilterPill(
+                        label: 'Reposts',
+                        selected: false,
+                        onPressed: () =>
+                            context.push(AppRouter.profileRepostsPath(handle)),
                       ),
                   ],
                 ),
@@ -313,25 +327,23 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
       actions: [
         AppIconButton(
           tooltip: 'Search saved',
-          icon: Icons.search,
+          icon: DzIcons.search,
           onPressed: () => setState(() => _searching = true),
         ),
         if (historyUid != null)
-          PopupMenuButton<void>(
+          AppMoreButton(
             tooltip: 'More options',
-            icon: const Icon(Icons.more_horiz),
-            onSelected: (_) {},
-            itemBuilder: (context) => [
+            onSelected: (_) => unawaited(_clearHistory(historyUid)),
+            itemBuilder: (context) => const [
               PopupMenuItem(
-                onTap: () => unawaited(_clearHistory(historyUid)),
-                child: const AppMenuItemRow(
-                  icon: Icons.delete_sweep_outlined,
+                value: 'clear',
+                child: AppMenuItemRow(
+                  icon: DzIcons.trash,
                   label: kClearHistoryLabel,
                 ),
               ),
             ],
           ),
-        const SizedBox(width: AppSpacing.sm),
       ],
     );
   }
@@ -568,7 +580,7 @@ class _SavedTabViewState extends State<_SavedTabView> {
           query.isNotEmpty
               ? const SavedNoMatches()
               : AppEmptyView(
-                  icon: Icons.bookmark_border,
+                  icon: DzIcons.save,
                   title: 'No saved ${view.kind}',
                   subtitle: kBookmarksEmptyBody,
                 ),
@@ -596,13 +608,13 @@ class _SavedTabViewState extends State<_SavedTabView> {
         noticeMessage: bookmarksListNoticeMessage,
         empty: unlessPlans(
           const AppEmptyView(
-            icon: Icons.bookmark_border,
+            icon: DzIcons.save,
             title: kBookmarksEmptyTitle,
             subtitle: kBookmarksEmptyBody,
           ),
         ),
         unavailable: const AppEmptyView(
-          icon: Icons.bookmark_border,
+          icon: DzIcons.save,
           title: kBookmarksUnavailableTitle,
           subtitle: kBookmarksUnavailableBody,
         ),

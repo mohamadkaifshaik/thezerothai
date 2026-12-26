@@ -216,14 +216,6 @@ void main() {
         expect(_peopleCalls(search), 1);
       });
     }
-
-    testWidgets('the side column keeps its pill away from search', (
-      tester,
-    ) async {
-      final rig = ContextPaneRig(search: _results());
-      await rig.pump(tester, location: '/home', width: 1440, height: 900);
-      expect(find.byType(AppSearchField), findsOneWidget);
-    });
   });
 
   testWidgets('screen 19 phone composition and highlighted matches', (

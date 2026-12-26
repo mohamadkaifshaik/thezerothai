@@ -64,9 +64,7 @@ class RankRow extends StatelessWidget {
       label: rankSpoken(entry, tied: tied),
       onTap: onTap,
       child: Material(
-        color: marked
-            ? context.appColors.selectedIndicator.withValues(alpha: 0.12)
-            : Colors.transparent,
+        color: marked ? context.appColors.tealTint : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -148,7 +146,9 @@ class _Movement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (entry.isNew) return const AppTintBadge(label: 'New');
+    if (entry.isNew) {
+      return const AppTintBadge(label: 'New', tone: AppTintTone.info);
+    }
     final theme = Theme.of(context);
     final moved = entry.movement;
     final color = moved > 0

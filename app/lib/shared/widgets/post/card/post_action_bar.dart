@@ -63,11 +63,12 @@ enum PostActionBarStyle { feed, photoViewer, photoViewerWide }
 ///   evenly across the width.
 /// * [distributed]: an opened post: 48 dp boxes, the first at the leading
 ///   edge, the last at the trailing edge, the free space shared between them.
+/// * [article]: under an article: as [distributed], like first.
 /// * [conversation]: a row of its conversation: the same shares, never wider
 ///   than [kConversationActionsMax], in [compact]'s 44 dp boxes. The reply
 ///   glyph lines up with the text, and an action stands in the same place in
 ///   every row, with a short count or none.
-enum PostActionBarLayout { compact, spread, distributed, conversation }
+enum PostActionBarLayout { compact, spread, distributed, article, conversation }
 
 /// The widest a conversation row's actions grow.
 const kConversationActionsMax = 460.0;
@@ -128,7 +129,7 @@ class PostActionBar extends StatelessWidget {
   final int? viewCount;
 
   /// The views glyph; [kPostViewsIcon] unless a comparison asks for another.
-  final IconData viewsIcon;
+  final DzIconData viewsIcon;
   final bool liked;
   final bool reposted;
 
@@ -162,7 +163,10 @@ class PostActionBar extends StatelessWidget {
         ? AppColors.onPhotoBackground
         : viewer
         ? AppPhotoPanel.muted
-        : colors.text2;
+        // Quiet on a post's page, where the words lead.
+        : layout == PostActionBarLayout.compact
+        ? colors.text2
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     final compact = layout == PostActionBarLayout.compact;
     final target = compact || conversation
         ? AppIconSize.actionTarget
@@ -238,7 +242,8 @@ class PostActionBar extends StatelessWidget {
             icon: DzIcons.save,
             iconSize: iconSize,
             target: target,
-            minWidth: target,
+            minWidth: conversation ? countedWidth : target,
+            alignStart: conversation,
             idleColor: idle,
             countWeight: weight,
             label: bookmarked ? 'Saved' : 'Save',
@@ -256,7 +261,8 @@ class PostActionBar extends StatelessWidget {
               icon: DzIcons.share,
               iconSize: iconSize,
               target: target,
-              minWidth: target,
+              minWidth: conversation ? countedWidth : target,
+              alignStart: conversation,
               idleColor: idle,
               countWeight: weight,
               label: 'Share',
@@ -279,7 +285,9 @@ class PostActionBar extends StatelessWidget {
               color: viewer ? idle : null,
             ),
           );
-    final leading = <Widget>[...counted];
+    final leading = layout == PostActionBarLayout.article && counted.isNotEmpty
+        ? [counted.last, ...counted.take(counted.length - 1)]
+        : counted;
     // Views stay a read-only stat after the actions.
     final trailing = <Widget>[?saved, ?share, ?views];
     final items = [...leading, ...trailing];

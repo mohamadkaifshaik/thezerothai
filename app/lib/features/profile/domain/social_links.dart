@@ -1,7 +1,6 @@
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import '../domain/profile_extras_rules.dart';
 
-/// Supported social platforms in display order for the Edit Links screen.
+/// Supported social platforms in display order on Edit profile.
 const kSupportedSocialPlatforms = <identity.SocialPlatform>[
   identity.SocialPlatform.SOCIAL_PLATFORM_X,
   identity.SocialPlatform.SOCIAL_PLATFORM_INSTAGRAM,
@@ -139,30 +138,4 @@ bool socialLinksEqual(
     if (a[i].platform != b[i].platform || a[i].url != b[i].url) return false;
   }
   return true;
-}
-
-/// Builds a concise count + summary string for the Edit Profile Links row,
-/// e.g. `dzeroth.com • X • Instagram` (or `Add website or social profiles`).
-String formatLinksSummary({
-  required String website,
-  required List<identity.SocialLink> socialLinks,
-}) {
-  final parts = <String>[];
-  final host = websiteHostPreview(normalizeEditedProfileWebsite(website));
-  if (host != null && host.isNotEmpty) {
-    parts.add(host);
-  }
-  for (final link in socialLinks) {
-    parts.add(socialProtoPlatformLabel(link.platform));
-  }
-  return parts.join(' • ');
-}
-
-/// Total number of configured links (personal website if non-empty + social links).
-int totalLinksCount({
-  required String website,
-  required List<identity.SocialLink> socialLinks,
-}) {
-  final hasWebsite = normalizeEditedProfileWebsite(website).isNotEmpty;
-  return (hasWebsite ? 1 : 0) + socialLinks.length;
 }

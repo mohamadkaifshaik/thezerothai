@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -345,9 +346,8 @@ void main() {
     await open(tester, view());
     await tester.tap(find.byTooltip('More options'));
     await settle(tester);
-    expect(find.byIcon(Icons.open_in_new), findsOneWidget);
-    // Reply in the row is the design's own icon, and nothing else is like it.
-    expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+    expect(findDz(DzIcons.open), findsOneWidget);
+    // Reply in the row, and nothing else is like it.
     expect(findDz(DzIcons.reply), findsOneWidget);
   });
 
@@ -389,20 +389,14 @@ void main() {
 
   group('action row', () {
     // The viewer has its own chat glyph (View post) beside the row's.
-    Finder inRow(IconData icon) => find.descendant(
-      of: find.byType(PostActionBar),
-      matching: byActionIcon(icon),
-    );
-    Color iconColor(WidgetTester tester, IconData icon) =>
+    Finder inRow(DzIconData icon) =>
+        find.descendant(of: find.byType(PostActionBar), matching: findDz(icon));
+    Color iconColor(WidgetTester tester, DzIconData icon) =>
         tester.widget<DzIcon>(inRow(icon)).color!;
 
     testWidgets('idle: outline glyphs in grey, 22 dp', (tester) async {
       await open(tester, view());
-      for (final icon in [
-        Icons.chat_bubble_outline,
-        Icons.repeat,
-        Icons.favorite_border,
-      ]) {
+      for (final icon in [DzIcons.reply, DzIcons.repost, DzIcons.like]) {
         expect(iconColor(tester, icon), AppPhotoPanel.muted);
         expect(tester.widget<DzIcon>(inRow(icon)).size, 22);
       }
@@ -410,14 +404,14 @@ void main() {
 
     testWidgets('liked is a rose filled heart', (tester) async {
       await open(tester, view(liked: true));
-      expect(byActionIcon(Icons.favorite_border), findsNothing);
-      expect(iconColor(tester, Icons.favorite), AppPhotoPanel.liked);
+      expect(findDz(DzIcons.like, filled: false), findsNothing);
+      expect(iconColor(tester, DzIcons.like), AppPhotoPanel.liked);
       expect(AppPhotoPanel.liked, AppPalette.rose);
     });
 
     testWidgets('reposted is Electric Teal', (tester) async {
       await open(tester, view(reposted: true));
-      expect(iconColor(tester, Icons.repeat), AppPhotoPanel.reposted);
+      expect(iconColor(tester, DzIcons.repost), AppPhotoPanel.reposted);
       expect(AppPhotoPanel.reposted, AppPalette.tealElectric);
     });
 
@@ -425,11 +419,11 @@ void main() {
       tester,
     ) async {
       await open(tester, view());
-      double x(IconData icon) => tester.getCenter(inRow(icon)).dx;
-      expect(x(Icons.chat_bubble_outline), lessThan(x(Icons.repeat)));
-      expect(x(Icons.repeat), lessThan(x(Icons.favorite_border)));
-      final reply = x(Icons.repeat) - x(Icons.chat_bubble_outline);
-      final repost = x(Icons.favorite_border) - x(Icons.repeat);
+      double x(DzIconData icon) => tester.getCenter(inRow(icon)).dx;
+      expect(x(DzIcons.reply), lessThan(x(DzIcons.repost)));
+      expect(x(DzIcons.repost), lessThan(x(DzIcons.like)));
+      final reply = x(DzIcons.repost) - x(DzIcons.reply);
+      final repost = x(DzIcons.like) - x(DzIcons.repost);
       expect(reply, closeTo(repost, 1));
     });
 
@@ -437,7 +431,7 @@ void main() {
       tester,
     ) async {
       await open(tester, view(), features: const {'posts', 'replies'});
-      expect(byActionIcon(Icons.favorite_border), findsNothing);
+      expect(findDz(DzIcons.like, filled: false), findsNothing);
       expect(find.text('Post your reply'), findsOneWidget);
     });
   });
@@ -546,12 +540,8 @@ void main() {
       expect(AppPhotoPanel.replyField, const Color(0xFF202327));
       expect(AppPhotoPanel.accent, AppPalette.tealElectric);
       // Photo, GIF and Emoji: the teal accent token.
-      for (final icon in [
-        Icons.image_outlined,
-        Icons.gif_box_outlined,
-        Icons.emoji_emotions_outlined,
-      ]) {
-        final button = find.widgetWithIcon(AppIconButton, icon);
+      for (final icon in [DzIcons.image, DzIcons.gif, DzIcons.smile]) {
+        final button = findWithDz(AppIconButton, icon);
         expect(button, findsOneWidget);
         expect(
           tester.widget<AppIconButton>(button).color,
@@ -693,10 +683,8 @@ void main() {
       Set<String> features = const {'posts', 'engagement', 'replies'},
     }) => open(tester, v, features: features, size: _phone);
 
-    Finder inRow(IconData icon) => find.descendant(
-      of: find.byType(PostActionBar),
-      matching: byActionIcon(icon),
-    );
+    Finder inRow(DzIconData icon) =>
+        find.descendant(of: find.byType(PostActionBar), matching: findDz(icon));
 
     testWidgets('the author row: name and badge, the handle under it, '
         'Follow on the right', (tester) async {
@@ -943,7 +931,7 @@ void main() {
       testWidgets('Share opens the share sheet', (tester) async {
         const links = ShareLinks(origin: 'https://example.test');
         await open(tester, view(), size: _phone, shareLinks: links);
-        await tester.tap(inRow(Icons.ios_share));
+        await tester.tap(inRow(DzIcons.share));
         await settle(tester);
         expect(find.text('Share post'), findsOneWidget);
       });
@@ -951,14 +939,14 @@ void main() {
       testWidgets('liked is the viewer\'s filled like colour', (tester) async {
         await openPhone(tester, view(liked: true));
         expect(
-          tester.widget<DzIcon>(inRow(Icons.favorite)).color,
+          tester.widget<DzIcon>(inRow(DzIcons.like)).color,
           AppPhotoPanel.liked,
         );
       });
 
       testWidgets('Reply opens the reply composer', (tester) async {
         await openPhone(tester, view());
-        await tester.tap(inRow(Icons.chat_bubble_outline));
+        await tester.tap(inRow(DzIcons.reply));
         await settle(tester);
         expect(
           find.text('REPLY ${AppRouter.composeReplyPath(postId(1))}'),
@@ -991,15 +979,9 @@ void main() {
             tester.getCenter(find.byTooltip(tooltip)).dx;
         expect(x('Add photo'), lessThan(x('Add emoji')));
         expect(x('Add emoji'), lessThan(x('Expand reply')));
-        for (final icon in [
-          Icons.image_outlined,
-          Icons.emoji_emotions_outlined,
-          Icons.open_in_full,
-        ]) {
+        for (final icon in [DzIcons.image, DzIcons.smile, DzIcons.expand]) {
           expect(
-            tester
-                .widget<AppIconButton>(find.widgetWithIcon(AppIconButton, icon))
-                .color,
+            tester.widget<AppIconButton>(findWithDz(AppIconButton, icon)).color,
             AppPhotoPanel.accent,
           );
         }
@@ -1107,7 +1089,7 @@ void main() {
       final bottom = tester.getBottomLeft(find.byType(PhotoBottomPanel)).dy;
       final pill = find
           .ancestor(
-            of: inRow(Icons.chat_bubble_outline),
+            of: inRow(DzIcons.reply),
             matching: find.byType(InkResponse),
           )
           .first;
@@ -1156,7 +1138,7 @@ void main() {
       testWidgets('View post pushes the post', (tester) async {
         await openPhone(tester, view());
         await openMenu(tester);
-        expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+        expect(findDz(DzIcons.open), findsOneWidget);
         await tester.tap(find.text('View post'));
         await settle(tester);
         expect(find.text('POST ${postId(1)}'), findsOneWidget);

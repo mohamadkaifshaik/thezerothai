@@ -454,26 +454,20 @@ void main() {
         blocks: [_paragraph('First'), _paragraph('Second')],
       );
       await _pushEditor(tester, repository);
-      // Only the block being edited shows its remove button.
-      expect(
-        tester
-            .widgetList<Visibility>(
-              find.ancestor(
-                of: find.byTooltip('Remove block'),
-                matching: find.byType(Visibility),
-              ),
-            )
-            .map((v) => v.visible),
-        [true, false],
-      );
-      await tester.tap(find.byTooltip('Remove block').first);
+      // A paragraph with words in it cannot be removed by a stray tap.
+      await tester.tap(_bodyField().first);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove block'), findsNothing);
+      await tester.enterText(_bodyField().first, '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Remove block'));
       await tester.pumpAndSettle();
       expect(_bodyField(), findsOneWidget);
       expect(_body(tester).text, 'Second');
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(_bodyField(), findsNWidgets(2));
-      expect(_body(tester).text, 'First');
+      expect(_body(tester).text, isEmpty);
       expect(_body(tester, 1).text, 'Second');
     });
 
@@ -481,13 +475,9 @@ void main() {
       tester,
     ) async {
       await _pushEditor(tester, _Repository(title: 'Title'));
-      final visibility = tester.widget<Visibility>(
-        find.ancestor(
-          of: find.byTooltip('Remove block'),
-          matching: find.byType(Visibility),
-        ),
-      );
-      expect(visibility.visible, isFalse);
+      await tester.tap(_bodyField());
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove block'), findsNothing);
     });
   });
 
@@ -618,7 +608,9 @@ void main() {
       await tester.tap(find.byTooltip('Focus mode'));
       await tester.pumpAndSettle();
       expect(_path(router), '/articles/draft/focus');
-      // The reader's own bar, at every width.
+      await tester.tap(find.byTooltip('Leave focus mode'));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/articles/draft');
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       // The feed the article was opened from, not Home.

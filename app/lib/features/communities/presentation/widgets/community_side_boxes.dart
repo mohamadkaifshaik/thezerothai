@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/session/user_ids.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -50,11 +49,9 @@ class CommunityRulesBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ContextPaneCard(
     title: 'Rules',
+    rows: CommunityRuleRow.gap,
     child: rules.isEmpty
-        ? const Padding(
-            padding: EdgeInsets.only(bottom: AppSpacing.sm),
-            child: CommunityNoRules(),
-          )
+        ? const CommunityNoRules()
         : Column(
             children: [
               for (final (i, rule) in rules.indexed)
@@ -86,6 +83,7 @@ class CommunityStaffBox extends StatelessWidget {
     final people = communityStaff(owner, moderators);
     if (people.isEmpty) return const SizedBox.shrink();
     return ContextPaneCard(
+      rows: 0,
       title: 'Moderators',
       child: Column(
         children: [
@@ -94,8 +92,12 @@ class CommunityStaffBox extends StatelessWidget {
               key: userRowKey(person.user.userId, i, prefix: 'side-mod-'),
               item: person,
               showDivider: false,
+              beside: true,
+              trailing: CommunityStaffBadge(
+                userId: person.user.userId,
+                owner: person.user.userId == owner?.user.userId,
+              ),
             ),
-          const SizedBox(height: AppSpacing.xs),
         ],
       ),
     );

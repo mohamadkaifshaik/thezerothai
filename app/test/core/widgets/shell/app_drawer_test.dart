@@ -1,8 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -22,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
 import '../../../support/rigs/theme_harness.dart';
@@ -266,7 +269,7 @@ void main() {
         await openDrawer(tester);
         expect(find.text('7'), findsOneWidget);
         expect(
-          find.bySemanticsLabel('Follow requests, 7 pending'),
+          find.bySemanticsLabel('Follow requests, 7 waiting'),
           findsOneWidget,
         );
         final y = [
@@ -300,7 +303,7 @@ void main() {
         await openDrawer(tester);
         expect(find.text('1000+'), findsOneWidget);
         expect(
-          find.bySemanticsLabel('Follow requests, 1000 or more pending'),
+          find.bySemanticsLabel('Follow requests, 1000 or more waiting'),
           findsOneWidget,
         );
         expect(followRequestBadgeText(999), '999');
@@ -472,7 +475,7 @@ void main() {
         ];
         expect(y[1], lessThan(y[0]));
         expect(y[0], lessThan(y[2]));
-        expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+        expect(findDz(DzIcons.save), findsOneWidget);
 
         await tester.tap(find.text('Saved'));
         await tester.pumpAndSettle();
@@ -575,22 +578,14 @@ void main() {
       }
 
       final cases = <String, ({Set<String> flags, List<String> rows})>{
-        'no flags': (
-          flags: {},
-          rows: ['Profile', 'Settings and Privacy'],
-        ),
+        'no flags': (flags: {}, rows: ['Profile', 'Settings and Privacy']),
         'posts only': (
           flags: {'posts'},
           rows: ['Articles', 'Profile', 'Settings and Privacy'],
         ),
         'lists and communities': (
           flags: {'lists', 'communities'},
-          rows: [
-            'Lists',
-            'Communities',
-            'Profile',
-            'Settings and Privacy',
-          ],
+          rows: ['Lists', 'Communities', 'Profile', 'Settings and Privacy'],
         ),
         'beacons only (Plans is in the bar, not here)': (
           flags: {'beacons'},
@@ -779,12 +774,9 @@ void main() {
             brightness: dark ? Brightness.dark : Brightness.light,
           );
           await openDrawer(tester);
-          final blue = dark
-              ? AppPalette.drawerTileBlueDark
-              : AppPalette.drawerTileBlue;
-          final teal = dark
-              ? AppPalette.drawerTileTealDark
-              : AppPalette.drawerTileTeal;
+          final colors = dark ? AppColors.dark : AppColors.light;
+          final blue = colors.infoTint;
+          final teal = colors.tealTint;
           expect(tileColor(tester, 'Articles'), blue);
           expect(tileColor(tester, 'Lists'), teal);
           expect(tileColor(tester, 'Communities'), teal);
@@ -795,7 +787,7 @@ void main() {
       testWidgets('tile icons are 32dp in the primary colour', (tester) async {
         await pump(tester, profile: _alice, flags: flagsFor(4));
         await openDrawer(tester);
-        final icon = tester.widget<Icon>(find.byIcon(Icons.groups_outlined));
+        final icon = tester.widget<DzIcon>(findDz(DzIcons.people));
         expect(icon.size, AppSize.drawerTileIcon);
         expect(
           icon.color,
@@ -848,17 +840,13 @@ void main() {
       });
 
       testWidgets('every row has a chevron', (tester) async {
-        await pump(
-          tester,
-          profile: _alice,
-          flags: {'graph', 'shells'},
-        );
+        await pump(tester, profile: _alice, flags: {'graph', 'shells'});
         await openDrawer(tester);
         Finder chevronIn(String label) => find.descendant(
           of: find
               .ancestor(of: find.text(label), matching: find.byType(InkWell))
               .first,
-          matching: find.byIcon(Icons.chevron_right),
+          matching: findDz(DzIcons.chevronRight),
         );
         for (final label in [
           'Profile',
@@ -895,7 +883,7 @@ void main() {
         );
         final chevron = find.descendant(
           of: row,
-          matching: find.byIcon(Icons.chevron_right),
+          matching: findDz(DzIcons.chevronRight),
         );
         expect(badge, findsOneWidget);
         expect(
@@ -904,28 +892,29 @@ void main() {
         );
       });
 
-      testWidgets('header: avatar left of the name, counts below, semibold name', (
-        tester,
-      ) async {
-        await pump(tester, profile: _alice);
-        await openDrawer(tester);
-        final avatar = tester.getRect(
-          find.descendant(
-            of: find.byType(AppDrawer),
-            matching: find.byType(AppAvatar),
-          ),
-        );
-        final name = tester.getRect(find.text('Alice A'));
-        final counts = tester.getRect(
-          find.text('341 Following', findRichText: true),
-        );
-        expect(name.left, greaterThan(avatar.right));
-        expect(counts.top, greaterThan(avatar.bottom - 1));
-        expect(
-          tester.widget<Text>(find.text('Alice A')).style!.fontWeight,
-          FontWeight.w600,
-        );
-      });
+      testWidgets(
+        'header: avatar left of the name, counts below, semibold name',
+        (tester) async {
+          await pump(tester, profile: _alice);
+          await openDrawer(tester);
+          final avatar = tester.getRect(
+            find.descendant(
+              of: find.byType(AppDrawer),
+              matching: find.byType(AppAvatar),
+            ),
+          );
+          final name = tester.getRect(find.text('Alice A'));
+          final counts = tester.getRect(
+            find.text('341 Following', findRichText: true),
+          );
+          expect(name.left, greaterThan(avatar.right));
+          expect(counts.top, greaterThan(avatar.bottom - 1));
+          expect(
+            tester.widget<Text>(find.text('Alice A')).style!.fontWeight,
+            FontWeight.w600,
+          );
+        },
+      );
 
       for (final dark in [false, true]) {
         testWidgets('everything on, 2x text, short screen scrolls without '
@@ -970,9 +959,7 @@ void main() {
     });
 
     testWidgets('row labels are plain (17dp w400 onSurface), tile labels w500, '
-        'the icons are 24dp', (
-      tester,
-    ) async {
+        'the icons are 24dp', (tester) async {
       await pump(tester, profile: _alice);
       await openDrawer(tester);
 
@@ -985,10 +972,7 @@ void main() {
       );
       // (person_outline is also the avatar fallback; settings_outlined is
       // unique to a row.)
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.settings_outlined)).size,
-        AppIconSize.lg,
-      );
+      expect(tester.widget<DzIcon>(findDz(DzIcons.gear)).size, AppIconSize.lg);
     });
 
     testWidgets('Profile closes the drawer and opens /profile/<handle>', (
@@ -1280,7 +1264,7 @@ class _HomeState extends State<_Home> {
       child: Scaffold(
         key: _key,
         drawer: const AppDrawer(),
-        appBar: const AppTopBar(title: 'Home'),
+        appBar: AppBar(actions: const [AppAvatarButton()]),
         body: const SizedBox.expand(),
       ),
     );

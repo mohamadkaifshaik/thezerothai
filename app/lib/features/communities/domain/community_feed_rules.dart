@@ -64,41 +64,41 @@ class CommunityEmptyFeed {
     if (community == null) {
       return const CommunityEmptyFeed(
         title: title,
-        subtitle: 'Posts in this Community will show up here.',
+        subtitle: 'Posts in this community will show up here.',
         action: CommunityEmptyAction.none,
       );
     }
     if (community.status == pb.CommunityStatus.COMMUNITY_STATUS_ARCHIVED) {
       return const CommunityEmptyFeed(
         title: title,
-        subtitle: 'This Community is archived, so no one can post here.',
+        subtitle: 'This community is archived, so no one can post here.',
         action: CommunityEmptyAction.none,
       );
     }
     if (banned) {
       return const CommunityEmptyFeed(
         title: title,
-        subtitle: 'Posts in this Community will show up here.',
+        subtitle: 'Posts in this community will show up here.',
         action: CommunityEmptyAction.none,
       );
     }
     if (!community.role.isMember) {
       return const CommunityEmptyFeed(
         title: title,
-        subtitle: 'Join this Community to start the conversation.',
+        subtitle: 'Join this community to start the conversation.',
         action: CommunityEmptyAction.join,
       );
     }
     if (canCompose) {
       return const CommunityEmptyFeed(
         title: title,
-        subtitle: 'Be the first to post in this Community.',
+        subtitle: 'Be the first to post in this community.',
         action: CommunityEmptyAction.post,
       );
     }
     return const CommunityEmptyFeed(
       title: title,
-      subtitle: 'Posts in this Community will show up here.',
+      subtitle: 'Posts in this community will show up here.',
       action: CommunityEmptyAction.none,
     );
   }

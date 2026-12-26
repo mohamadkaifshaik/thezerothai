@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/inputs/emoji_panel.dart';
+import 'composer_tool_button.dart';
 
 /// What stands under a composer's tools in place of the keyboard.
 enum ComposerPanel { none, emoji, photos }
@@ -60,13 +62,11 @@ mixin ComposerPanelHost<T extends StatefulWidget> on State<T> {
 
   Widget emojiTool({required bool enabled}) {
     final open = panel == ComposerPanel.emoji;
-    return IconButton(
+    return ComposerToolButton(
+      icon: open ? DzIcons.keyboard : DzIcons.smile,
       tooltip: open ? 'Show keyboard' : 'Add emoji',
-      isSelected: open,
+      selected: open,
       onPressed: enabled ? () => togglePanel(ComposerPanel.emoji) : null,
-      icon: Icon(
-        open ? Icons.keyboard_outlined : Icons.emoji_emotions_outlined,
-      ),
     );
   }
 

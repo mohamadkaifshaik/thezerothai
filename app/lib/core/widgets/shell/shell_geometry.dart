@@ -135,61 +135,67 @@ class ShellGeometry extends InheritedWidget {
     );
   }
 
-  /// The width of band B's list pane for a
-  /// content area [contentWidth] (C) wide: `clamp(0.4 * C, 320, 400)`, in
-  /// whole dp. The detail takes the rest after the 1 dp hairline between the
-  /// two: 840 -> 320 / 439, 1024 -> 377 / 566, 1199 -> 400 / 718.
-  static double listPaneWidthFor(double contentWidth) => (contentWidth * 0.4)
-      .floorToDouble()
-      .clamp(AppSize.listPaneMin, AppSize.listPaneMax);
+  /// The width of band B's list pane for a content area [contentWidth] wide:
+  /// two fifths of it, at least 320 dp and at most [pane] (360, Settings 320).
+  /// The detail takes the rest after the 1 dp hairline between the two.
+  static double listPaneWidthFor(
+    double contentWidth, {
+    double pane = AppSize.listPane,
+  }) => (contentWidth * 0.4).floorToDouble().clamp(AppSize.settingsPane, pane);
 
   /// The width of the page on a tablet that shows a side column, for a
   /// content area [contentWidth] wide: the feed's 600 dp, growing to 680 once
-  /// the column has its full width. Null where the two do not fit (below
+  /// the column has its own 344. Null where the two do not fit (below
   /// 1024 dp): the page then keeps the whole content.
   static double? tabletFeedWidthFor(double contentWidth) {
-    if (contentWidth < AppSize.contentMax + AppSize.tabletSideMin) return null;
-    return (contentWidth - AppSize.sideColumn - 2 * AppSize.tabletSideGutter)
-        .clamp(AppSize.contentMax, AppSize.readableMax);
+    if (contentWidth < AppSize.contentMax + AppSize.tabletSide) return null;
+    return (contentWidth - AppSize.tabletSide).clamp(
+      AppSize.contentMax,
+      AppSize.readableMax,
+    );
   }
 
-  /// The feed column of the desktop shell (`ResponsiveScaffold` at >= 1200
-  /// dp) in window coordinates, for a [window] with the safe-area [padding]
-  /// (a pure function: no `BuildContext`). It mirrors that layout: inside
-  /// the safe area, one centred row of the extended rail ([railWidth]), then
-  /// the [master] pane (350, Settings), the column (at most 600, taking what
-  /// is left) and, without a master pane, the [side] column (24 + 350).
-  /// A [wide] page takes the side column's room too. [textDirection] decides
-  /// which side is leading: the rail sits there. The rect spans the safe area's height.
-  /// The narrowest desktop window that fits a master pane and the side
-  /// column together: the extended rail, the 350 dp pane, a full 600 dp
-  /// column and the 24 + 350 dp side column (1,580 dp). Messages keeps the
-  /// peer's column beside its list from here; below it the list wins.
+  /// The narrowest desktop window that fits a list, its detail and the side
+  /// column together (1,590 dp). Messages keeps the peer's column beside its
+  /// list from here; below it the list wins.
   static const double desktopFourColumnsMin =
       AppSize.railExtended +
-      AppSize.sideColumn +
+      AppSize.railExtendedGap +
+      AppSize.listPane +
       AppSize.contentMax +
       AppSpacing.lg +
       AppSize.sideColumn;
 
+  /// The page of the desktop shell (`ResponsiveScaffold` at >= 1200 dp) in
+  /// window coordinates, for a [window] with the safe-area [padding] (a pure
+  /// function: no `BuildContext`). It mirrors that layout: inside the safe
+  /// area, one centred row of the extended rail, then the [master] pane (its
+  /// width), the page (at most 600, or what a master pane leaves of 974) and,
+  /// without a master pane, the [side] column (24 + 350). A [wide] page takes
+  /// the side column's room too. [textDirection] decides which side is
+  /// leading: the rail sits there. The rect spans the safe area's height.
   static Rect desktopColumnFor(
     Size window,
     EdgeInsets padding, {
-    required bool master,
+    double? master,
     required bool side,
     bool sideBesideMaster = false,
     bool wide = false,
-    double railWidth = AppSize.railExtended,
     TextDirection textDirection = TextDirection.ltr,
   }) {
     final inner = math.max(0.0, window.width - padding.left - padding.right);
-    final before = railWidth + (master ? AppSize.sideColumn : 0.0);
-    final after = side && (!master || sideBesideMaster)
+    final before =
+        AppSize.railExtended + AppSize.railExtendedGap + (master ?? 0.0);
+    final after = side && (master == null || sideBesideMaster)
         ? AppSpacing.lg + AppSize.sideColumn
         : 0.0;
     final column = (inner - before - after).clamp(
       0.0,
-      wide ? AppSize.widePage : AppSize.contentMax,
+      wide
+          ? AppSize.widePage
+          : master != null
+          ? AppSize.widePage - master
+          : AppSize.contentMax,
     );
     // `MainAxisAlignment.center`: the free space is split on both ends.
     final lead = math.max(0.0, (inner - before - column - after) / 2);

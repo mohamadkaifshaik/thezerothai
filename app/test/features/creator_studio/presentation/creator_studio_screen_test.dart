@@ -104,7 +104,7 @@ void main() {
     expect(find.text(CreatorStudioScreen.title), findsOneWidget);
     // Every row stays reachable: scroll the last one into view.
     await tester.scrollUntilVisible(
-      find.text(CreatorStudioScreen.footnote),
+      find.text('Joined'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -124,7 +124,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Followers'), findsNothing);
-    expect(find.text(CreatorStudioScreen.intro), findsOneWidget);
+    expect(find.text(CreatorStudioScreen.title), findsOneWidget);
   }, textScales: kMatrixTextScalesLarge);
 
   testWidgets('text scale 2.0 at 360 dp, explicit, no overflow', (
@@ -148,7 +148,7 @@ void main() {
       'Followers, 12',
       'Following, 3',
       'Posts, 40',
-      'Joined, October $_joinedYear',
+      'Joined, Oct $_joinedYear',
     ]) {
       expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
     }
@@ -170,8 +170,7 @@ void main() {
     await _pump(tester, size: const Size(600, 1600));
     expect(find.text('Followers'), findsNothing);
     expect(find.text('0'), findsNothing);
-    expect(find.text(CreatorStudioScreen.intro), findsOneWidget);
-    expect(find.text(CreatorStudioScreen.footnote), findsOneWidget);
+    expect(find.text(CreatorStudioScreen.title), findsOneWidget);
   });
 
   shellsTest('no placeholders: nothing "coming soon", no status pills', (
@@ -181,12 +180,11 @@ void main() {
     expect(find.textContaining('oming soon'), findsNothing);
     expect(find.text('Earnings from posts'), findsNothing);
     expect(find.text('Creator subscriptions'), findsNothing);
-    expect(find.text(CreatorStudioScreen.intro), findsOneWidget);
-    expect(find.text('Counts are as of your last refresh.'), findsOneWidget);
+    expect(find.text(CreatorStudioScreen.title), findsOneWidget);
   });
 
   shellsTest('semantics: nothing is a button but Back', (tester) async {
-    await _pump(tester, profile: _profile(), size: const Size(600, 1600));
+    await _pump(tester, profile: _profile());
     final buttons = find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.button == true,
     );

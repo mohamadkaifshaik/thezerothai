@@ -31,6 +31,9 @@ type FirestoreRepo struct {
 	now    func() time.Time
 	// hooks is nil in production; tests set it to commit a competing write at the exact point a race would happen.
 	hooks *raceHooks
+	// Group photos (groups_photo.go): the media seam, and the writer that stages a replaced photo's retire job.
+	photos      GroupPhotoLoader
+	retirePhoto func(b store.Batch, gid string, old GroupPhoto, changedAt time.Time) error
 }
 
 // raceHooks are test seams. afterTombstoneRead runs after the page query and before its writes. For the takedown

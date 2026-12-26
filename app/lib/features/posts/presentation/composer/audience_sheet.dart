@@ -2,12 +2,15 @@ import 'dart:ui' show SemanticsRole;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pbc;
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../communities/presentation/widgets/community_row.dart';
 import '../../domain/compose_audience.dart';
+import 'reply_audience_sheet.dart' show PostLabelRow;
 
 /// "Choose audience" (`composer.md` §3): `Everyone`, then a "My
 /// Communities" section with one row per community the caller is in (name,
@@ -21,6 +24,7 @@ Future<ComposeAudience?> showAudienceSheet(
   required ComposeAudience selected,
   required List<pbc.Community> communities,
   BuildContext? anchor,
+  VoidCallback? onLabel,
 }) {
   return showAppSheet<ComposeAudience>(
     context: context,
@@ -30,7 +34,11 @@ Future<ComposeAudience?> showAudienceSheet(
     ),
     onTablet: AppSheetOnTablet.menu,
     anchor: anchor,
-    builder: (_) => AudienceSheet(selected: selected, communities: communities),
+    builder: (_) => AudienceSheet(
+      selected: selected,
+      communities: communities,
+      onLabel: onLabel,
+    ),
   );
 }
 
@@ -39,16 +47,21 @@ class AudienceSheet extends StatelessWidget {
     super.key,
     required this.selected,
     required this.communities,
+    this.onLabel,
   });
 
   final ComposeAudience selected;
   final List<pbc.Community> communities;
 
+  /// Opens the post's label instead; null: the way to it is elsewhere.
+  final VoidCallback? onLabel;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
-    Widget check() => Icon(Icons.check, size: AppIconSize.lg, color: accent);
+    Widget check() =>
+        DzIcon(DzIcons.check, size: AppIconSize.lg, color: accent);
     // Title, Everyone, the section label, then the communities (at most 50).
     const fixed = 3;
     return SafeArea(
@@ -62,7 +75,7 @@ class AudienceSheet extends StatelessWidget {
           explicitChildNodes: true,
           child: ListView.builder(
             shrinkWrap: true,
-            itemCount: fixed + communities.length,
+            itemCount: fixed + communities.length + (onLabel == null ? 0 : 1),
             itemBuilder: (context, index) {
               if (index == 0) {
                 return Padding(
@@ -84,7 +97,7 @@ class AudienceSheet extends StatelessWidget {
               if (index == 1) {
                 final isSelected = !selected.isCommunity;
                 return SheetOptionRow(
-                  icon: Icons.public,
+                  icon: DzIcons.globe,
                   label: ComposeAudience.everyone.label,
                   selected: isSelected,
                   role: SemanticsRole.menuItem,
@@ -104,12 +117,18 @@ class AudienceSheet extends StatelessWidget {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      'My Communities',
+                      'My communities',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
+                );
+              }
+              if (index == fixed + communities.length) {
+                return PostLabelRow(
+                  role: SemanticsRole.menuItem,
+                  onTap: onLabel!,
                 );
               }
               final community = communities[index - fixed];

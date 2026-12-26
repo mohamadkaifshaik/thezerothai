@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -35,6 +36,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fixtures/explore_feed_fixtures.dart';
 import '../../../support/fakes/fake_explore_feed_repository.dart';
 import '../../../support/fakes/fake_video_controller.dart';
@@ -452,7 +454,7 @@ void main() {
         tester
             .widget<IconButton>(
               find.ancestor(
-                of: find.byIcon(Icons.keyboard_arrow_up),
+                of: findDz(DzIcons.chevronUp),
                 matching: find.byType(IconButton),
               ),
             )

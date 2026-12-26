@@ -11,6 +11,11 @@ import '../../../../support/fixtures/profile_edit_fixtures.dart';
 
 /// Request shaping of Edit profile's `profile_extras` fields: changed fields only, `""` clears, and nothing extra ever reaches a
 /// request while the flag is off.
+extension on EditProfileCubit {
+  void websiteChanged(String value) =>
+      linksChanged(website: value, socialLinks: state.socialLinks);
+}
+
 void main() {
   setUpAll(registerMediaFallbacks);
 

@@ -98,9 +98,11 @@ type Enforcement struct {
 	// TargetType/TargetID are the reported content ("" for an ACCOUNT case).
 	TargetType TargetType
 	TargetID   string
-	Note       string
-	IssuedBy   string
-	CreatedAt  time.Time
+	// Note is the moderators' own; Message is what the subject reads. Neither is ever filled from the other.
+	Note      string
+	Message   string
+	IssuedBy  string
+	CreatedAt time.Time
 	// ExpiresAt is zero for WARN and BAN.
 	ExpiresAt    time.Time
 	LiftedAt     time.Time

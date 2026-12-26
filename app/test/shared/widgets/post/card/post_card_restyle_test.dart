@@ -175,8 +175,8 @@ void main() {
         expect(xs[i], greaterThan(xs[i - 1]), reason: '${icons[i]}');
       }
       // F1 (view counts) has no backend: nothing draws a fourth count.
-      expect(find.byIcon(Icons.bar_chart), findsNothing);
-      expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+      expect(findDz(DzIcons.poll), findsNothing);
+      expect(findDz(DzIcons.eye), findsNothing);
       expect(find.text('6'), findsOneWidget, reason: 'the reply count only');
     });
 

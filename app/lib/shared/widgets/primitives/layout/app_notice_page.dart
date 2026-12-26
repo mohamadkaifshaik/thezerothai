@@ -24,7 +24,8 @@ class AppNoticePage extends StatelessWidget {
   /// The main action first. Each fills the width.
   final List<Widget> actions;
 
-  static const double _textWidth = 360;
+  static const double _textWidth = 420;
+  static const double _buttonWidth = 320;
   static const double _pinnedMinHeight = 480;
 
   @override
@@ -41,22 +42,21 @@ class AppNoticePage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           art,
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 32),
           Semantics(
             header: true,
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.displaySmall,
+              style: AppTextStyles.dzEntryTitle(context)
+                  .copyWith(fontSize: 28, height: 33 / 28),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.smd),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTextStyles.dzLead(theme),
           ),
         ],
       ),
@@ -92,8 +92,14 @@ class AppNoticePage extends StatelessWidget {
             : centred(
                 Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [words, const SizedBox(height: 28), buttons],
+                  children: [
+                    words,
+                    const SizedBox(height: 28),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _buttonWidth),
+                      child: buttons,
+                    ),
+                  ],
                 ),
               ),
       ),

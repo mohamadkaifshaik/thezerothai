@@ -105,31 +105,4 @@ void main() {
       );
     });
   });
-
-  group('summary helpers', () {
-    test('formats website host and social platform names', () {
-      final links = [
-        identity.SocialLink(
-          platform: identity.SocialPlatform.SOCIAL_PLATFORM_X,
-          url: 'https://x.com/kaif',
-        ),
-        identity.SocialLink(
-          platform: identity.SocialPlatform.SOCIAL_PLATFORM_INSTAGRAM,
-          url: 'https://instagram.com/kaif',
-        ),
-      ];
-      expect(
-        formatLinksSummary(
-          website: 'https://dzeroth.com',
-          socialLinks: links,
-        ),
-        'dzeroth.com • X • Instagram',
-      );
-      expect(
-        totalLinksCount(website: 'https://dzeroth.com', socialLinks: links),
-        3,
-      );
-      expect(totalLinksCount(website: '', socialLinks: const []), 0);
-    });
-  });
 }

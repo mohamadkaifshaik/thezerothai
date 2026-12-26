@@ -269,6 +269,9 @@ enum CaseAction {
   CASE_ACTION_DISMISS = 1;
   // Take the content down (POST only for now): reports resolved TAKEDOWN.
   CASE_ACTION_TAKEDOWN_CONTENT = 2;
+  // The account was acted on instead: every open report is resolved ENFORCED. Refused (MODERATION_CONFLICT, state) while
+  // no enforcement was issued under this case, or every one was lifted.
+  CASE_ACTION_ACCOUNT_ENFORCED = 3;
 }
 
 // The reporter's account age when reporting, so a moderator can weigh a burst of new accounts without seeing who they are.
@@ -405,6 +408,24 @@ message GetCaseResponse {
   repeated CaseReport reports = 2;
   CaseEvidence evidence = 3;
   repeated AuditTrailEntry audit = 4;
+  // What was decided about the account behind the case before, newest first (at most 20): the enforcements against it
+  // and its other cases that were dismissed. Empty when the case has no account, or it is gone.
+  repeated AccountHistoryEntry account_history = 5;
+}
+
+// One earlier decision about the account behind a case.
+message AccountHistoryEntry {
+  // The enforcement issued; UNSPECIFIED: a report about the account or its content was dismissed.
+  EnforcementKind enforcement_kind = 1;
+  string rule_code = 2;
+  google.protobuf.Timestamp decided_at = 3;
+  // Whether the caller decided it; another moderator is never named here.
+  bool decided_by_you = 4;
+  // Of an enforcement: whether it was appealed, and how that ended.
+  AppealState appeal_state = 5;
+  // Of an enforcement that ends: when.
+  google.protobuf.Timestamp expires_at = 6;
+  string case_id = 7;
 }
 
 message ClaimCaseRequest {
@@ -452,7 +473,8 @@ enum EnforcementKind {
   ENFORCEMENT_KIND_RESTRICT_MESSAGING = 3;
   // Left out of every leaderboard rollup until expires_at.
   ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY = 4;
-  // Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  // Every RPC but GetMyEnforcements, SubmitAppeal, DeleteAccount and the export of the own data (RequestAccountExport,
+  // GetAccountExport) is ACCOUNT_RESTRICTED until expires_at.
   ENFORCEMENT_KIND_SUSPEND_TEMPORARY = 5;
   // The account is suspended with `opsctl suspend-user` (its posts hidden) until an operator lifts it. No expires_at.
   ENFORCEMENT_KIND_BAN = 6;
@@ -489,6 +511,8 @@ message Enforcement {
   ReportTargetType target_type = 8;
   string content_id = 9;
   google.protobuf.Timestamp appeal_decided_at = 10;
+  // What the moderator wrote to the person (EnforceAccountRequest.message_to_author). "" when nothing was written.
+  string message = 11;
 }
 
 // An enforcement as staff see it.
@@ -527,6 +551,9 @@ message EnforceAccountRequest {
   // Optional, <= 500 code points; internal (audit log and staff view only).
   string note = 5;
   string idempotency_key = 6;
+  // Optional, <= 500 code points; the person the decision is about reads it (Enforcement.message). Kept apart from
+  // note: the server never copies one into the other.
+  string message_to_author = 7;
 }
 
 message EnforceAccountResponse {

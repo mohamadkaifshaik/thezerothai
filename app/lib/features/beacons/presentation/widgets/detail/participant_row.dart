@@ -80,8 +80,9 @@ class PlanRequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PlanCardFrame(
     onTap: null,
+    radius: AppRadius.box,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, AppSpacing.sm),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -92,7 +93,7 @@ class PlanRequestCard extends StatelessWidget {
             padding: EdgeInsets.zero,
           ),
           if (participant.note.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 10),
             ExcludeSemantics(
               child: Text(
                 '“${participant.note}”',
@@ -104,7 +105,7 @@ class PlanRequestCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.smd),
           actions,
         ],
       ),

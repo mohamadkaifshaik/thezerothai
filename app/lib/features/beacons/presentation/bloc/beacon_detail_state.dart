@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../data/beacons_repository.dart' show HostedPlans;
 
 enum BeaconDetailStatus { loading, ready, error }
 
@@ -21,16 +20,12 @@ class BeaconDetailState {
     this.actionError,
     this.noteRequired = false,
     this.faces = const [],
-    this.hosted,
   });
 
   /// The first people going (ACCEPTED, oldest first), for the faces on the
   /// seats. Empty when the viewer may not list participants, or the read
   /// failed: the seats then only count.
   final List<pb.Participant> faces;
-
-  /// The organiser's plans and how many they have hosted; null while unknown.
-  final HostedPlans? hosted;
 
   final BeaconDetailStatus status;
 
@@ -64,7 +59,6 @@ class BeaconDetailState {
     bool clearActionError = false,
     bool? noteRequired,
     List<pb.Participant>? faces,
-    HostedPlans? hosted,
   }) => BeaconDetailState(
     status: status ?? this.status,
     view: view ?? this.view,
@@ -73,6 +67,5 @@ class BeaconDetailState {
     actionError: clearActionError ? null : (actionError ?? this.actionError),
     noteRequired: noteRequired ?? this.noteRequired,
     faces: faces ?? this.faces,
-    hosted: hosted ?? this.hosted,
   );
 }

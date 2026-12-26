@@ -34,8 +34,6 @@ LeaderboardData board({String geo = 'in.hyd', int scored = 4}) {
       optedIn: true,
       rank: 1,
       totalPoints: 120,
-      pointsToNext: 7,
-      nextRank: 2,
       geoCode: geo,
       regionLabel: 'Hyderabad',
       geoCooldownUntil: now.add(const Duration(days: 30)),
@@ -59,8 +57,6 @@ void main() {
     await store.write('u1', 'k', b);
     final got = (await store.read('u1', 'k'))!;
     expect(got.toJson(), b.toJson());
-    expect(got.viewerRank.pointsToNext, 7);
-    expect(got.viewerRank.nextRank, 2);
     expect(got.viewerRank.graceUntil, b.viewerRank.graceUntil);
     expect(got.nextRefreshAt, b.nextRefreshAt);
     expect(got.scoredCreators, 4);

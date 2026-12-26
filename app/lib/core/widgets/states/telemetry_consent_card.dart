@@ -113,7 +113,6 @@ class _TelemetryConsentCardState extends State<TelemetryConsentCard> {
               icon: null,
               title: TelemetryConsentCopy.label(kind),
               subtitle: TelemetryConsentCopy.sentence(kind),
-              subtitleMaxLines: null,
               toggled: _on.contains(kind),
               onTap: () => setState(
                 () => _on.contains(kind) ? _on.remove(kind) : _on.add(kind),

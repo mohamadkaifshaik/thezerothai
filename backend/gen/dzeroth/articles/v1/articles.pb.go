@@ -349,8 +349,15 @@ type ListArticlesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Articles      []*Article             `protobuf:"bytes,1,rep,name=articles,proto3" json:"articles,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The root posts of the listed published articles, for their cover, day and numbers (the caller is their author, so
+	// view_count is always set where view counts are on). Match one to its article by post_id; an article whose post
+	// could not be read has none. Empty for drafts, whose cover_url is on the article itself.
+	Posts []*v1.PostView `protobuf:"bytes,3,rep,name=posts,proto3" json:"posts,omitempty"`
+	// How many drafts and published articles the caller has. On the first page only, and absent when not known.
+	DraftCount     *int32 `protobuf:"varint,4,opt,name=draft_count,json=draftCount,proto3,oneof" json:"draft_count,omitempty"`
+	PublishedCount *int32 `protobuf:"varint,5,opt,name=published_count,json=publishedCount,proto3,oneof" json:"published_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListArticlesResponse) Reset() {
@@ -395,6 +402,27 @@ func (x *ListArticlesResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *ListArticlesResponse) GetPosts() []*v1.PostView {
+	if x != nil {
+		return x.Posts
+	}
+	return nil
+}
+
+func (x *ListArticlesResponse) GetDraftCount() int32 {
+	if x != nil && x.DraftCount != nil {
+		return *x.DraftCount
+	}
+	return 0
+}
+
+func (x *ListArticlesResponse) GetPublishedCount() int32 {
+	if x != nil && x.PublishedCount != nil {
+		return *x.PublishedCount
+	}
+	return 0
 }
 
 type SaveArticleRequest struct {
@@ -863,10 +891,16 @@ const file_dzeroth_articles_v1_articles_proto_rawDesc = "" +
 	"\tpublished\x18\x01 \x01(\bR\tpublished\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\"x\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\xa2\x02\n" +
 	"\x14ListArticlesResponse\x128\n" +
 	"\barticles\x18\x01 \x03(\v2\x1c.dzeroth.articles.v1.ArticleR\barticles\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"y\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x120\n" +
+	"\x05posts\x18\x03 \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\x05posts\x12$\n" +
+	"\vdraft_count\x18\x04 \x01(\x05H\x00R\n" +
+	"draftCount\x88\x01\x01\x12,\n" +
+	"\x0fpublished_count\x18\x05 \x01(\x05H\x01R\x0epublishedCount\x88\x01\x01B\x0e\n" +
+	"\f_draft_countB\x12\n" +
+	"\x10_published_count\"y\n" +
 	"\x12SaveArticleRequest\x126\n" +
 	"\aarticle\x18\x01 \x01(\v2\x1c.dzeroth.articles.v1.ArticleR\aarticle\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\"M\n" +
@@ -945,30 +979,31 @@ var file_dzeroth_articles_v1_articles_proto_depIdxs = []int32{
 	0,  // 4: dzeroth.articles.v1.GetArticleResponse.article:type_name -> dzeroth.articles.v1.Article
 	16, // 5: dzeroth.articles.v1.GetArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
 	0,  // 6: dzeroth.articles.v1.ListArticlesResponse.articles:type_name -> dzeroth.articles.v1.Article
-	0,  // 7: dzeroth.articles.v1.SaveArticleRequest.article:type_name -> dzeroth.articles.v1.Article
-	0,  // 8: dzeroth.articles.v1.SaveArticleResponse.article:type_name -> dzeroth.articles.v1.Article
-	14, // 9: dzeroth.articles.v1.PublishArticleRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	0,  // 10: dzeroth.articles.v1.PublishArticleResponse.article:type_name -> dzeroth.articles.v1.Article
-	16, // 11: dzeroth.articles.v1.PublishArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
-	0,  // 12: dzeroth.articles.v1.UpdateArticleResponse.article:type_name -> dzeroth.articles.v1.Article
-	16, // 13: dzeroth.articles.v1.UpdateArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
-	1,  // 14: dzeroth.articles.v1.ArticleService.GetArticle:input_type -> dzeroth.articles.v1.GetArticleRequest
-	3,  // 15: dzeroth.articles.v1.ArticleService.ListArticles:input_type -> dzeroth.articles.v1.ListArticlesRequest
-	5,  // 16: dzeroth.articles.v1.ArticleService.SaveArticle:input_type -> dzeroth.articles.v1.SaveArticleRequest
-	7,  // 17: dzeroth.articles.v1.ArticleService.DeleteArticle:input_type -> dzeroth.articles.v1.DeleteArticleRequest
-	9,  // 18: dzeroth.articles.v1.ArticleService.PublishArticle:input_type -> dzeroth.articles.v1.PublishArticleRequest
-	11, // 19: dzeroth.articles.v1.ArticleService.UpdateArticle:input_type -> dzeroth.articles.v1.UpdateArticleRequest
-	2,  // 20: dzeroth.articles.v1.ArticleService.GetArticle:output_type -> dzeroth.articles.v1.GetArticleResponse
-	4,  // 21: dzeroth.articles.v1.ArticleService.ListArticles:output_type -> dzeroth.articles.v1.ListArticlesResponse
-	6,  // 22: dzeroth.articles.v1.ArticleService.SaveArticle:output_type -> dzeroth.articles.v1.SaveArticleResponse
-	8,  // 23: dzeroth.articles.v1.ArticleService.DeleteArticle:output_type -> dzeroth.articles.v1.DeleteArticleResponse
-	10, // 24: dzeroth.articles.v1.ArticleService.PublishArticle:output_type -> dzeroth.articles.v1.PublishArticleResponse
-	12, // 25: dzeroth.articles.v1.ArticleService.UpdateArticle:output_type -> dzeroth.articles.v1.UpdateArticleResponse
-	20, // [20:26] is the sub-list for method output_type
-	14, // [14:20] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	16, // 7: dzeroth.articles.v1.ListArticlesResponse.posts:type_name -> dzeroth.posts.v1.PostView
+	0,  // 8: dzeroth.articles.v1.SaveArticleRequest.article:type_name -> dzeroth.articles.v1.Article
+	0,  // 9: dzeroth.articles.v1.SaveArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	14, // 10: dzeroth.articles.v1.PublishArticleRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	0,  // 11: dzeroth.articles.v1.PublishArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	16, // 12: dzeroth.articles.v1.PublishArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
+	0,  // 13: dzeroth.articles.v1.UpdateArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	16, // 14: dzeroth.articles.v1.UpdateArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
+	1,  // 15: dzeroth.articles.v1.ArticleService.GetArticle:input_type -> dzeroth.articles.v1.GetArticleRequest
+	3,  // 16: dzeroth.articles.v1.ArticleService.ListArticles:input_type -> dzeroth.articles.v1.ListArticlesRequest
+	5,  // 17: dzeroth.articles.v1.ArticleService.SaveArticle:input_type -> dzeroth.articles.v1.SaveArticleRequest
+	7,  // 18: dzeroth.articles.v1.ArticleService.DeleteArticle:input_type -> dzeroth.articles.v1.DeleteArticleRequest
+	9,  // 19: dzeroth.articles.v1.ArticleService.PublishArticle:input_type -> dzeroth.articles.v1.PublishArticleRequest
+	11, // 20: dzeroth.articles.v1.ArticleService.UpdateArticle:input_type -> dzeroth.articles.v1.UpdateArticleRequest
+	2,  // 21: dzeroth.articles.v1.ArticleService.GetArticle:output_type -> dzeroth.articles.v1.GetArticleResponse
+	4,  // 22: dzeroth.articles.v1.ArticleService.ListArticles:output_type -> dzeroth.articles.v1.ListArticlesResponse
+	6,  // 23: dzeroth.articles.v1.ArticleService.SaveArticle:output_type -> dzeroth.articles.v1.SaveArticleResponse
+	8,  // 24: dzeroth.articles.v1.ArticleService.DeleteArticle:output_type -> dzeroth.articles.v1.DeleteArticleResponse
+	10, // 25: dzeroth.articles.v1.ArticleService.PublishArticle:output_type -> dzeroth.articles.v1.PublishArticleResponse
+	12, // 26: dzeroth.articles.v1.ArticleService.UpdateArticle:output_type -> dzeroth.articles.v1.UpdateArticleResponse
+	21, // [21:27] is the sub-list for method output_type
+	15, // [15:21] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_articles_v1_articles_proto_init() }
@@ -976,6 +1011,7 @@ func file_dzeroth_articles_v1_articles_proto_init() {
 	if File_dzeroth_articles_v1_articles_proto != nil {
 		return
 	}
+	file_dzeroth_articles_v1_articles_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

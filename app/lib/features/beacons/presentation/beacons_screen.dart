@@ -22,14 +22,15 @@ import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../location/data/location_repository.dart';
-import '../../location/presentation/widgets/area_picture.dart';
+import '../../location/presentation/widgets/area_map.dart';
 import '../data/beacons_repository.dart';
 import '../domain/beacon_labels.dart';
 import '../domain/beacons_feature_flag.dart';
 import '../domain/plan_day.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacons_cubit.dart';
 import 'bloc/beacons_state.dart';
@@ -119,17 +120,16 @@ class _PlansPausedColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AppTopBar.of(
-          context,
-          style: AppTopBarStyle.primary,
+        AppBackHeader(
           title: 'Plans',
+          showBack: _plansBack(context) != null,
           onBack: _plansBack(context),
         ),
         // The bar spans the pane; the notice sits in the reading column.
         const Expanded(
           child: AppMainColumn(
             child: AppStateView(
-              icon: Icons.event_outlined,
+              icon: DzIcons.plans,
               title: kPlansPausedTitle,
               body: kPlansPausedBody,
             ),
@@ -273,12 +273,11 @@ class _PlansRouteState extends State<_PlansRoute> {
           ),
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            AppTopBar.sliver(
-              style: AppTopBarStyle.primary,
+            AppTopBar(
               title: 'Plans',
               actions: [
                 if (phone || !roomy)
-                  AppRoundAction(
+                  AppIconButton(
                     icon: DzIcons.calendarCheck,
                     tooltip: 'My plans',
                     onPressed: _myPlans,
@@ -286,22 +285,22 @@ class _PlansRouteState extends State<_PlansRoute> {
                 else
                   AppPillButton(
                     label: 'My plans',
-                    icon: Icons.event_available_outlined,
+                    icon: DzIcons.calendarCheck,
                     variant: AppButtonVariant.outline,
                     compact: true,
                     onPressed: _myPlans,
                   ),
-                const SizedBox(width: AppSpacing.sm),
-                if (roomy)
+                // Wide windows have it on the rail.
+                if (phone && roomy)
                   AppPillButton(
                     label: 'New plan',
-                    icon: Icons.add,
+                    icon: DzIcons.plus,
                     compact: true,
                     onPressed: _newPlan,
                   )
-                else
-                  AppRoundAction.material(
-                    icon: Icons.add,
+                else if (phone)
+                  AppIconButton(
+                    icon: DzIcons.plus,
                     tooltip: 'New plan',
                     onPressed: _newPlan,
                   ),
@@ -370,7 +369,7 @@ class _PlansRouteState extends State<_PlansRoute> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (near != null) ...[
-          AreaPicture(name: near),
+          AreaMap(name: near),
           const SizedBox(height: AppSpacing.sm),
           if (count != null && (count.few || count.plans > 0))
             Text(
@@ -400,7 +399,7 @@ class _PlansRouteState extends State<_PlansRoute> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
               child: AppEmptyView(
-                icon: Icons.error_outline,
+                icon: DzIcons.warning,
                 title: beaconsErrorMessage(state.error!),
                 action: AppPillButton(
                   label: 'Retry',
@@ -440,7 +439,7 @@ class _PlansRouteState extends State<_PlansRoute> {
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
     child: state.filtered
         ? AppEmptyView(
-            icon: Icons.event_outlined,
+            icon: DzIcons.plans,
             title: plansFilteredEmptyTitle(state.activity, state.day),
             subtitle: 'Try another day or activity, or make one.',
             action: AppPillButton(
@@ -450,7 +449,7 @@ class _PlansRouteState extends State<_PlansRoute> {
             ),
           )
         : AppEmptyView(
-            icon: Icons.event_outlined,
+            icon: DzIcons.plans,
             title: 'No plans yet',
             subtitle: 'Create one and invite people along.',
             action: AppPillButton(label: 'Create a plan', onPressed: _newPlan),

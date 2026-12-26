@@ -62,8 +62,9 @@ class _Card extends StatelessWidget {
         onTap: onTap,
         child: AppSurface(
           padding: EdgeInsets.zero,
+          radius: AppRadius.box,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card - 1),
+            borderRadius: BorderRadius.circular(AppRadius.box - 1),
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
@@ -79,7 +80,7 @@ class _Card extends StatelessWidget {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.all(AppSpacing.smd),
+                      padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

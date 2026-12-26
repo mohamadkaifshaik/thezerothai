@@ -24,142 +24,152 @@ class _MockEngagement extends Mock implements EngagementRepository {}
 
 void main() {
   group('Cross-screen relationship sync', () {
-    test('RelationshipCubit updates when another screen mutates same user', () async {
-      final changes = StreamController<RelationshipChange>.broadcast();
-      addTearDown(changes.close);
+    test(
+      'RelationshipCubit updates when another screen mutates same user',
+      () async {
+        final changes = StreamController<RelationshipChange>.broadcast();
+        addTearDown(changes.close);
 
-      final repo = _MockGraph();
-      when(() => repo.relationshipChanges).thenAnswer((_) => changes.stream);
+        final repo = _MockGraph();
+        when(() => repo.relationshipChanges).thenAnswer((_) => changes.stream);
 
-      final cubit = RelationshipCubit(
-        graphRepository: repo,
-        userId: 'u2',
-        initial: graph.Relationship(
+        final cubit = RelationshipCubit(
+          graphRepository: repo,
           userId: 'u2',
-          followState: graph.FollowState.FOLLOW_STATE_NONE,
-        ),
-      );
-      addTearDown(cubit.close);
+          initial: graph.Relationship(
+            userId: 'u2',
+            followState: graph.FollowState.FOLLOW_STATE_NONE,
+          ),
+        );
+        addTearDown(cubit.close);
 
-      // Unrelated user ignored:
-      changes.add(
-        RelationshipChange(
-          userId: 'u3',
-          relationship: graph.Relationship(
+        // Unrelated user ignored:
+        changes.add(
+          RelationshipChange(
             userId: 'u3',
-            followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+            relationship: graph.Relationship(
+              userId: 'u3',
+              followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+            ),
+            followDelta: 1,
           ),
-          followDelta: 1,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        cubit.state.relationship.followState,
-        graph.FollowState.FOLLOW_STATE_NONE,
-      );
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          cubit.state.relationship.followState,
+          graph.FollowState.FOLLOW_STATE_NONE,
+        );
 
-      // Matching user synced immediately:
-      changes.add(
-        RelationshipChange(
-          userId: 'u2',
-          relationship: graph.Relationship(
+        // Matching user synced immediately:
+        changes.add(
+          RelationshipChange(
             userId: 'u2',
-            followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+            relationship: graph.Relationship(
+              userId: 'u2',
+              followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+            ),
+            followDelta: 1,
           ),
-          followDelta: 1,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        cubit.state.relationship.followState,
-        graph.FollowState.FOLLOW_STATE_FOLLOWING,
-      );
-    });
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          cubit.state.relationship.followState,
+          graph.FollowState.FOLLOW_STATE_FOLLOWING,
+        );
+      },
+    );
 
-    test('ProfileCubit adjusts followersCount and own followingCount live', () async {
-      final changes = StreamController<RelationshipChange>.broadcast();
-      addTearDown(changes.close);
+    test(
+      'ProfileCubit adjusts followersCount and own followingCount live',
+      () async {
+        final changes = StreamController<RelationshipChange>.broadcast();
+        addTearDown(changes.close);
 
-      final graphRepo = _MockGraph();
-      final idRepo = _MockIdentity();
-      when(() => graphRepo.relationshipChanges).thenAnswer((_) => changes.stream);
-      when(() => idRepo.getProfile(userId: 'u2')).thenAnswer(
-        (_) async => identity.Profile(
-          userId: 'u2',
-          handle: 'bob',
-          displayName: 'Bob',
-          followersCount: Int64(10),
-        ),
-      );
-      when(() => graphRepo.profileRelationshipFor('u2')).thenAnswer(
-        (_) async => ProfileRelationship(
-          relationship: graph.Relationship(
+        final graphRepo = _MockGraph();
+        final idRepo = _MockIdentity();
+        when(() => graphRepo.relationshipChanges)
+            .thenAnswer((_) => changes.stream);
+        when(() => idRepo.getProfile(userId: 'u2')).thenAnswer(
+          (_) async => identity.Profile(
             userId: 'u2',
-            followState: graph.FollowState.FOLLOW_STATE_NONE,
+            handle: 'bob',
+            displayName: 'Bob',
+            followersCount: Int64(10),
           ),
-          followedBy: true,
-        ),
-      );
+        );
+        when(() => graphRepo.profileRelationshipFor('u2')).thenAnswer(
+          (_) async => ProfileRelationship(
+            relationship: graph.Relationship(
+              userId: 'u2',
+              followState: graph.FollowState.FOLLOW_STATE_NONE,
+            ),
+            followedBy: true,
+          ),
+        );
 
-      final otherProfile = ProfileCubit(
-        identityRepository: idRepo,
-        graphRepository: graphRepo,
-        userId: 'u2',
-        graphEnabled: true,
-        ownUserId: 'me',
-      );
-      addTearDown(otherProfile.close);
-      await otherProfile.load();
-      expect(otherProfile.state.profile?.followersCount, Int64(10));
-
-      changes.add(
-        RelationshipChange(
+        final otherProfile = ProfileCubit(
+          identityRepository: idRepo,
+          graphRepository: graphRepo,
           userId: 'u2',
-          relationship: graph.Relationship(
+          graphEnabled: true,
+          ownUserId: 'me',
+        );
+        addTearDown(otherProfile.close);
+        await otherProfile.load();
+        expect(otherProfile.state.profile?.followersCount, Int64(10));
+
+        changes.add(
+          RelationshipChange(
             userId: 'u2',
-            followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+            relationship: graph.Relationship(
+              userId: 'u2',
+              followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+            ),
+            followDelta: 1,
           ),
-          followDelta: 1,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(otherProfile.state.profile?.followersCount, Int64(11));
-      expect(
-        otherProfile.state.relationship?.followState,
-        graph.FollowState.FOLLOW_STATE_FOLLOWING,
-      );
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(otherProfile.state.profile?.followersCount, Int64(11));
+        expect(
+          otherProfile.state.relationship?.followState,
+          graph.FollowState.FOLLOW_STATE_FOLLOWING,
+        );
 
-      // Blocking drops both follow and followedBy:
-      changes.add(
-        RelationshipChange(
-          userId: 'u2',
-          relationship: graph.Relationship(
+        // Blocking drops both follow and followedBy:
+        changes.add(
+          RelationshipChange(
             userId: 'u2',
-            followState: graph.FollowState.FOLLOW_STATE_NONE,
-            blocking: true,
+            relationship: graph.Relationship(
+              userId: 'u2',
+              followState: graph.FollowState.FOLLOW_STATE_NONE,
+              blocking: true,
+            ),
+            followDelta: -1,
           ),
-          followDelta: -1,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(otherProfile.state.profile?.followersCount, Int64(10));
-      expect(otherProfile.state.followedBy, isFalse);
-    });
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(otherProfile.state.profile?.followersCount, Int64(10));
+        expect(otherProfile.state.followedBy, isFalse);
+      },
+    );
 
-    test('OnboardingBloc adjusts own followingCount and clamps at zero', () async {
-      final idRepo = _MockIdentity();
-      final bloc = OnboardingBloc(identityRepository: idRepo);
-      addTearDown(bloc.close);
+    test(
+      'OnboardingBloc adjusts own followingCount and clamps at zero',
+      () async {
+        final idRepo = _MockIdentity();
+        final bloc = OnboardingBloc(identityRepository: idRepo);
+        addTearDown(bloc.close);
 
-      // Seed state via emit helper is private, so verify no-op when profile null
-      bloc.add(const OnboardingFollowingCountAdjusted(1));
-      await Future<void>.delayed(Duration.zero);
-      expect(bloc.state.profile, isNull);
-    });
+        // Seed state via emit helper is private, so verify no-op when profile null
+        bloc.add(const OnboardingFollowingCountAdjusted(1));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.profile, isNull);
+      },
+    );
   });
 
   group('EngagementCubit reply count deltas', () {
-    test('adjustReplyCount tracks deltas and clearReplyDeltasFor reconciles', () {
+    test('adjustReplyCount tracks deltas; a reset drops them', () {
       final cubit = EngagementCubit(repository: _MockEngagement());
       addTearDown(cubit.close);
 
@@ -174,8 +184,6 @@ void main() {
 
       cubit.adjustReplyCount('p1', 1);
       cubit.adjustReplyCount('p2', 1);
-      cubit.clearReplyDeltasFor(['p1']);
-      expect(cubit.state.replyDeltas.containsKey('p1'), isFalse);
       expect(cubit.state.replyDeltas['p2'], 1);
 
       cubit.reset();

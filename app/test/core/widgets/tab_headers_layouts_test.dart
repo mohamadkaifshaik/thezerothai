@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
@@ -20,7 +21,6 @@ import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -275,9 +275,9 @@ void main() {
           );
           expect(barRect.width, pane.width, reason: '${tab.name} bar width');
           expect(barRect.left, pane.left, reason: '${tab.name} bar left');
-          // The same 64 dp row everywhere: a tab bar riding in the header is
+          // The same row everywhere (60 dp on a phone, 68 wider): a tab bar riding in the header is
           // under the row; with no tab bar on the screen the header draws its
-          // own 1 dp hairline.
+          // own 1 dp hairline, but for Messages: its pills stand close under it.
           final riding = find.descendant(
             of: bar(),
             matching: find.byType(AppTabBar),
@@ -288,14 +288,12 @@ void main() {
           final hasTabs = find.byType(AppTabBar).evaluate().isNotEmpty;
           expect(
             barRect.height - ridingHeight,
-            AppHeaderTokens.row + (hasTabs ? 0 : AppHeaderTokens.divider),
+            (phone ? AppHeaderTokens.rowPhone : AppHeaderTokens.rowWide) +
+                (hasTabs || tab == _Tab.messages ? 0 : 1),
             reason: '${tab.name} header row',
           );
           if (riding.evaluate().isNotEmpty) {
-            expect(
-              tester.getRect(riding).bottom,
-              closeTo(barRect.bottom, 0.5),
-            );
+            expect(tester.getRect(riding).bottom, closeTo(barRect.bottom, 0.5));
           }
           // Semantics: the avatar is its own button; one header node per
           // titled bar; Explore's field is a text field, not a header.
@@ -316,10 +314,8 @@ void main() {
             hasLength(tab == _Tab.explore ? 0 : 1),
             reason: '${tab.name} header nodes',
           );
-          // Alerts starts with its title at the edge and Explore with its
-          // search; the menu is one tap away, on Home.
-          final hasAvatar =
-              phone && tab != _Tab.notifications && tab != _Tab.explore;
+          // The account picture, which opens the menu, is on Home alone.
+          final hasAvatar = phone && tab == _Tab.home;
           if (!hasAvatar) {
             expect(find.byType(AppAvatarButton), findsNothing);
           }
@@ -356,47 +352,32 @@ void main() {
               matching: find.byType(AppAvatar),
             );
             expect(avatar, findsOneWidget, reason: '${tab.name} avatar');
-            if (tab == _Tab.home) {
-              // The brand header: the avatar ends it, 16 dp in.
-              expect(
-                pane.right - tester.getRect(avatar).right,
-                AppHeaderTokens.visualInset,
-              );
-            } else {
-              expect(
-                tester.getSize(avatar),
-                const Size.square(AppHeaderTokens.avatar),
-              );
-              // 16 dp from the screen edge.
-              expect(
-                tester.getRect(avatar).left - pane.left,
-                AppHeaderTokens.visualInset,
-              );
-              avatars[tab] = tester.getTopLeft(avatar);
-            }
+            // It ends the header, 16 dp in.
+            expect(pane.right - tester.getRect(avatar).right, 16);
           }
-          // Every action is the same 44 dp round disc, 16 dp from the end;
-          // Plans ends with its New plan pill, in words.
+          // Every action is the same 44 dp button, 8 or 12 dp from the end;
+          // Plans ends with a pill, in words.
           final actions = find.descendant(
             of: bar(),
-            matching: find.byType(AppRoundAction),
+            matching: find.byType(AppIconButton),
           );
           final plans = tab == _Tab.plans;
           if (plans) {
-            final pill = find.widgetWithText(AppPillButton, 'New plan');
-            expect(
-              pane.right - tester.getRect(pill).right,
-              AppHeaderTokens.visualInset,
+            final pill = find.descendant(
+              of: bar(),
+              matching: find.widgetWithText(
+                AppPillButton,
+                phone ? 'New plan' : 'My plans',
+              ),
             );
+            expect(pane.right - tester.getRect(pill).right, phone ? 8 : 12);
           }
           // Home has no bell (Alerts is in the bar and on the rail); wide
           // Home has "Manage pinned tabs". Explore's settings are inside its
           // search bar.
           expect(
             actions,
-            tab == _Tab.home && phone ||
-                    plans && !phone ||
-                    tab == _Tab.explore
+            tab == _Tab.home && phone || plans && !phone || tab == _Tab.explore
                 ? findsNothing
                 : findsWidgets,
             reason: '${tab.name} actions',
@@ -404,14 +385,14 @@ void main() {
           for (final a in actions.evaluate()) {
             expect(
               tester.getSize(find.byWidget(a.widget)),
-              const Size.square(AppHeaderTokens.action),
+              const Size.square(44),
               reason: '${tab.name} action size',
             );
           }
           if (actions.evaluate().isNotEmpty && !plans) {
             expect(
               pane.right - tester.getRect(actions.last).right,
-              AppHeaderTokens.visualInset,
+              phone ? 8 : 12,
               reason: '${tab.name} end inset',
             );
           }
@@ -423,9 +404,8 @@ void main() {
               matching: find.text(tab.label),
             );
             expect(title, findsOneWidget, reason: tab.label);
-            titleStyles[tab] = tester.widget<Text>(title).style!;
-            expect(titleStyles[tab]!.fontSize, 24);
-            expect(titleStyles[tab]!.fontFamily, AppFonts.heading);
+            titleStyles[tab] = DefaultTextStyle.of(tester.element(title)).style;
+            expect(titleStyles[tab]!.fontSize, 22);
             expect(tester.getRect(title).left, lessThan(size.width / 2));
           } else if (tab == _Tab.explore) {
             expect(
@@ -578,7 +558,7 @@ void main() {
           tester.getRect(feed).top +
           tester.widget<TimelineFeedView>(feed).newPostsPillTop;
       final headersBottom = tester.getRect(find.byType(AppTabBar).first).bottom;
-      expect(button - AppSpacing.sm, closeTo(headersBottom, 1.0));
+      expect(button - 10, closeTo(headersBottom, 1.0));
       expect(tester.takeException(), isNull);
     });
   }

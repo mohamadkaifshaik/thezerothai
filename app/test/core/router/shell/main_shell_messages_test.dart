@@ -1,4 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -43,6 +45,8 @@ class _MemoryThemeStore implements ThemeModeStore {
 /// The Messages destination of `MainShell` (F10): which flag
 /// combinations show it, where it sits, which locations select it, its
 /// badge, and the responsive matrix with the full text-scale axis.
+final _shownDot = find.byWidgetPredicate((w) => w is AppNewsDot && w.shown);
+
 void main() {
   late _MockOnboardingBloc onboarding;
   late _MockAuthBloc auth;
@@ -148,10 +152,10 @@ void main() {
       testWidgets('$name: ${shown ? 'shown' : 'hidden'}', (tester) async {
         await pump(tester, flags: flags);
         expect(
-          byNavIcon(Icons.mail_outline),
+          findNav(DzIcons.mail, selected: false),
           shown ? findsOneWidget : findsNothing,
         );
-        expect(byNavIcon(Icons.mail), findsNothing);
+        expect(findNav(DzIcons.mail, selected: true), findsNothing);
       });
     }
   });
@@ -162,13 +166,15 @@ void main() {
     await pump(tester);
 
     final bar = find.byType(AppFloatingBottomBar);
-    double x(IconData icon) => tester
-        .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
-        .dx;
-    expect(x(Icons.home), lessThan(x(Icons.notifications_none)));
-    expect(x(Icons.notifications_none), lessThan(x(Icons.mail_outline)));
+    double x(DzIconData icon) =>
+        tester.getCenter(find.descendant(of: bar, matching: findNav(icon))).dx;
+    expect(x(DzIcons.home), lessThan(x(DzIcons.bell)));
+    expect(x(DzIcons.bell), lessThan(x(DzIcons.mail)));
     expect(
-      find.descendant(of: bar, matching: byNavIcon(Icons.person_outline)),
+      find.descendant(
+        of: bar,
+        matching: findNav(DzIcons.person, selected: false),
+      ),
       findsNothing,
     );
   });
@@ -177,10 +183,9 @@ void main() {
     await pump(tester, flags: {'posts', 'messaging'});
 
     final bar = find.byType(AppFloatingBottomBar);
-    double x(IconData icon) => tester
-        .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
-        .dx;
-    expect(x(Icons.home), lessThan(x(Icons.mail_outline)));
+    double x(DzIconData icon) =>
+        tester.getCenter(find.descendant(of: bar, matching: findNav(icon))).dx;
+    expect(x(DzIcons.home), lessThan(x(DzIcons.mail)));
   });
 
   group('selection', () {
@@ -191,11 +196,11 @@ void main() {
           expect(find.byType(AppFloatingBottomBar), findsNothing);
           return;
         }
-        expect(byNavIcon(Icons.mail), findsOneWidget);
-        expect(byNavIcon(Icons.mail_outline), findsNothing);
-        expect(byNavIcon(Icons.home), findsNothing);
+        expect(findNav(DzIcons.mail, selected: true), findsOneWidget);
+        expect(findNav(DzIcons.mail, selected: false), findsNothing);
+        expect(findNav(DzIcons.home, selected: true), findsNothing);
         final cell = find.ancestor(
-          of: byNavIcon(Icons.mail),
+          of: findNav(DzIcons.mail, selected: true),
           matching: find.bySemanticsLabel('Messages'),
         );
         expect(cell, findsWidgets);
@@ -205,18 +210,18 @@ void main() {
     testWidgets('Home does not select Messages', (tester) async {
       await pump(tester);
 
-      expect(byNavIcon(Icons.mail_outline), findsOneWidget);
-      expect(byNavIcon(Icons.home), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: false), findsOneWidget);
+      expect(findNav(DzIcons.home, selected: true), findsOneWidget);
     });
 
     testWidgets('tapping it goes to /messages', (tester) async {
       final router = await pump(tester);
 
-      await tester.tap(byNavIcon(Icons.mail_outline));
+      await tester.tap(findNav(DzIcons.mail, selected: false));
       await tester.pumpAndSettle();
 
       expect(router.routeInformationProvider.value.uri.path, '/messages');
-      expect(byNavIcon(Icons.mail), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: true), findsOneWidget);
     });
 
     testWidgets('the rail item goes to /messages too', (tester) async {
@@ -224,8 +229,8 @@ void main() {
 
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationRail),
-          matching: byNavIcon(Icons.mail_outline),
+          of: find.byType(AppNavRail),
+          matching: findNav(DzIcons.mail, selected: false),
         ),
       );
       await tester.pumpAndSettle();
@@ -251,7 +256,7 @@ void main() {
       addTearDown(badge.close);
       await pump(tester, messagesBadge: badge);
 
-      expect(find.byType(AppUnreadDot), findsOneWidget);
+      expect(_shownDot, findsOneWidget);
       expect(find.text('3'), findsNothing);
       expect(spoken(tester), 'Messages, 3 unread conversations');
       handle.dispose();
@@ -278,9 +283,7 @@ void main() {
     });
 
     group('on the rail (tablet and desktop)', () {
-      Finder railFinder(Size size) => size.width >= AppBreakpoints.desktop
-          ? find.byType(NavigationRail)
-          : find.byType(AppNavRail);
+      Finder railFinder(Size size) => find.byType(AppNavRail);
 
       /// What the rail item for Messages says aloud (the icon's badge, then
       /// the label: the same shape as the Notifications item).
@@ -307,8 +310,14 @@ void main() {
           addTearDown(badge.close);
           await pump(tester, messagesBadge: badge, size: size);
 
+          // A number where there is room for it, else a dot.
           expect(
-            find.descendant(of: railFinder(size), matching: find.text('3')),
+            find.descendant(
+              of: railFinder(size),
+              matching: size.width >= AppBreakpoints.desktop
+                  ? find.text('3')
+                  : _shownDot,
+            ),
             findsOneWidget,
           );
           final spoken = railSpoken(tester, size: size);
@@ -325,7 +334,7 @@ void main() {
         final badge = MessagesBadgeCubit(1);
         addTearDown(badge.close);
         await pump(tester, messagesBadge: badge, size: const Size(1200, 900));
-        expect(railSpoken(tester), contains('1 unread conversation\n'));
+        expect(railSpoken(tester), endsWith('1 unread conversation'));
 
         badge.seed(100);
         await tester.pumpAndSettle();
@@ -336,8 +345,8 @@ void main() {
         expect(railSpoken(tester), isNot(contains('unread')));
         expect(
           find.descendant(
-            of: find.byType(NavigationRail),
-            matching: find.byType(Badge),
+            of: find.byType(AppNavRail),
+            matching: find.byType(AppCount),
           ),
           findsNothing,
         );
@@ -352,16 +361,16 @@ void main() {
       final badge = MessagesBadgeCubit();
       addTearDown(badge.close);
       await pump(tester, messagesBadge: badge);
-      expect(find.byType(AppUnreadDot), findsNothing);
+      expect(_shownDot, findsNothing);
       expect(spoken(tester), 'Messages');
 
       badge.seed(2);
       await tester.pumpAndSettle();
-      expect(find.byType(AppUnreadDot), findsOneWidget);
+      expect(_shownDot, findsOneWidget);
 
       badge.seed(0);
       await tester.pumpAndSettle();
-      expect(find.byType(AppUnreadDot), findsNothing);
+      expect(_shownDot, findsNothing);
       handle.dispose();
     });
 
@@ -399,7 +408,7 @@ void main() {
         messagesBadge: badge,
       );
 
-      expect(find.byType(Badge), findsNothing);
+      expect(_shownDot, findsNothing);
     });
   });
 
@@ -419,12 +428,10 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(byNavIcon(Icons.mail_outline), findsOneWidget);
-      // Digits on the rail, a dot on the phone bar.
+      expect(findNav(DzIcons.mail, selected: false), findsOneWidget);
+      // Digits on the desktop rail, a dot elsewhere.
       expect(
-        env.size.width < AppBreakpoints.mobile
-            ? find.byType(AppUnreadDot)
-            : find.text('99+'),
+        env.size.width < AppBreakpoints.desktop ? _shownDot : find.text('99+'),
         findsOneWidget,
       );
 
@@ -432,7 +439,7 @@ void main() {
       router.go('/messages');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(byNavIcon(Icons.mail), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: true), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
   });
 }

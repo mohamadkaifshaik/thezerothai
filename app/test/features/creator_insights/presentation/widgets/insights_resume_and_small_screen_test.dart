@@ -7,6 +7,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
 import 'package:dzeroth/features/creator_insights/domain/creator_insights_feature_flag.dart';
+import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_chart.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_metric_tile.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -100,13 +101,25 @@ Future<void> _backgroundAndResume(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Chooses a window from the header's pill (a phone).
+Future<void> _choose(WidgetTester tester, String window) async {
+  await tester.tap(find.byKey(const ValueKey('insights-window')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(window).last);
+  await tester.pumpAndSettle();
+}
+
+/// How many days the chart draws.
+int _drawn(WidgetTester tester) =>
+    tester.widget<InsightsChart>(find.byType(InsightsChart)).values.length;
+
 void main() {
   group('coming back to the app (Phase B)', () {
     testWidgets('inside the cache time it shows the same numbers, no call', (
       tester,
     ) async {
       final repo = await _pump(tester);
-      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+      verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
           .called(1);
 
       await _backgroundAndResume(tester);
@@ -131,7 +144,7 @@ void main() {
         ),
       ).thenThrow(const NetworkException('offline'));
       await _pump(tester, repository: repo);
-      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+      verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
           .called(1);
       expect(find.byType(InsightsMetricTile), findsNothing);
 
@@ -143,7 +156,7 @@ void main() {
       ).thenAnswer((_) async => insightsResponse());
       await _backgroundAndResume(tester);
 
-      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+      verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
           .called(1);
       expect(find.byType(InsightsMetricTile), findsNWidgets(4));
     });
@@ -156,34 +169,27 @@ void main() {
   group('narrowest phone, text scale 2 (Phase B)', () {
     const narrow = Size(320, 640);
 
-    testWidgets('the 28-day chart draws every day inside the screen', (
-      tester,
-    ) async {
+    testWidgets('the chart stays inside the screen', (tester) async {
       await _pump(tester, size: narrow, textScale: 2);
       expect(tester.takeException(), isNull);
-
-      for (var i = 0; i < 28; i++) {
-        final bar = find.byKey(ValueKey('insight-bar-$i'));
-        expect(bar, findsOneWidget, reason: 'day $i');
-        final r = tester.getRect(bar);
-        expect(r.left, greaterThanOrEqualTo(0), reason: 'day $i');
-        expect(r.right, lessThanOrEqualTo(narrow.width), reason: 'day $i');
-      }
+      final chart = tester.getRect(find.byType(InsightsChart));
+      expect(chart.left, greaterThanOrEqualTo(0));
+      expect(chart.right, lessThanOrEqualTo(narrow.width));
+      expect(_drawn(tester), 14);
     });
 
     testWidgets('switching to 7 days and back still fits', (tester) async {
       await _pump(tester, size: narrow, textScale: 2);
-      await tester.ensureVisible(find.text('7 days'));
-      await tester.tap(find.text('7 days'));
+      await _choose(tester, '7 days');
       await tester.pump();
       await tester.pump();
-      expect(find.byKey(const ValueKey('insight-bar-6')), findsOneWidget);
+      expect(_drawn(tester), 7);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('28 days'));
+      await _choose(tester, '14 days');
       await tester.pump();
       await tester.pump();
-      expect(find.byKey(const ValueKey('insight-bar-27')), findsOneWidget);
+      expect(_drawn(tester), 14);
       expect(tester.takeException(), isNull);
     });
   });

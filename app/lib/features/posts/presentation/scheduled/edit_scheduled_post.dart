@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
@@ -177,7 +179,7 @@ class _EditScheduledPostViewState extends State<EditScheduledPostView> {
           child: Row(
             children: [
               AppIconButton(
-                icon: Icons.close,
+                icon: DzIcons.close,
                 tooltip: 'Close',
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
               ),
@@ -246,8 +248,8 @@ class _EditScheduledPostViewState extends State<EditScheduledPostView> {
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
-                    Icon(
-                      Icons.schedule_outlined,
+                    DzIcon(
+                      DzIcons.clock,
                       size: AppIconSize.md,
                       color: context.appColors.accentText,
                     ),

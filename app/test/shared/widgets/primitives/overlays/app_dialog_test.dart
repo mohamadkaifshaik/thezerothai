@@ -208,7 +208,7 @@ void main() {
       expect(frame.top, greaterThanOrEqualTo(24));
     });
 
-    testWidgets('paints AppShadows.brand on a card-radius surface', (
+    testWidgets('paints AppShadows.dialog on a card-radius surface', (
       tester,
     ) async {
       await _pump(tester);
@@ -223,7 +223,7 @@ void main() {
           .map((d) => d.decoration)
           .whereType<BoxDecoration>()
           .firstWhere((d) => d.boxShadow != null);
-      expect(deco.boxShadow, AppShadows.brand);
+      expect(deco.boxShadow, AppShadows.dialog);
       expect(deco.borderRadius, BorderRadius.circular(AppRadius.card));
     });
 

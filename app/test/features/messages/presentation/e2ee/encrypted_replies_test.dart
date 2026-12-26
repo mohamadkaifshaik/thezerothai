@@ -24,6 +24,7 @@ import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/helpers/geometry.dart';
 
 // Replies in encrypted one-to-one chats (messages plan P1.1a): writing one,
 // the quote, the jump, and every way to start one.
@@ -310,7 +311,7 @@ void main() {
         of: banner,
         matching: find.byTooltip('Cancel'),
       );
-      expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+      expectMinTarget(tester, close);
       await tester.tap(close);
       await tester.pumpAndSettle();
       expect(banner, findsNothing);

@@ -6,6 +6,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/signing_out_overlay.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,8 +93,8 @@ void main() {
 
     await tester.pumpWidget(wrap(bloc));
 
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('Signing out…'), findsNothing);
+    expect(find.byType(AppSeats), findsNothing);
+    expect(find.text('Signing out'), findsNothing);
     expect(find.text('Underlying button'), findsOneWidget);
   });
 
@@ -113,8 +114,8 @@ void main() {
 
     await tester.pumpWidget(wrap(bloc, onTap: () => tapped++));
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Signing out…'), findsOneWidget);
+    expect(find.byType(AppSeats), findsOneWidget);
+    expect(find.text('Signing out'), findsOneWidget);
 
     final button = find.text('Underlying button');
     expect(button.hitTestable(), findsNothing);

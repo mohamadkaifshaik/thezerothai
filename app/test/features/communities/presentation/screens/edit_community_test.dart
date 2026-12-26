@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/bloc/create_community_cubit.dart';
@@ -211,7 +212,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Public'), findsOneWidget);
-    expect(find.byType(Switch), findsNothing);
+    expect(find.byType(SettingsSwitch), findsNothing);
     final name = find.descendant(
       of: find.byWidgetPredicate((w) => w is AppTextField && w.label == 'Name'),
       matching: find.byType(TextField),

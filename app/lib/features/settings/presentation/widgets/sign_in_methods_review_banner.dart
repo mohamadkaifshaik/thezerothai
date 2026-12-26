@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
@@ -32,8 +34,8 @@ class SignInMethodsReviewBanner extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.verified_user_outlined,
+                  DzIcon(
+                    DzIcons.shield,
                     size: AppIconSize.md,
                     color: colors.onSecondaryContainer,
                   ),

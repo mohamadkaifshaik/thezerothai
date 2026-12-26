@@ -104,7 +104,7 @@ void main() {
     expect(cubit.state.followBusy, isFalse);
   });
 
-  test('NOT_FOUND marks the List unavailable', () async {
+  test('NOT_FOUND marks the list unavailable', () async {
     when(
       () => lists.followList(
         idempotencyKey: any(named: 'idempotencyKey'),

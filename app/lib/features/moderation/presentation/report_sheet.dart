@@ -10,8 +10,11 @@ import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
     show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
+import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
 import '../data/moderation_repository.dart';
 import '../domain/report_rules.dart';
 import 'bloc/report_cubit.dart';
@@ -35,12 +38,11 @@ enum ReportOutcome {
 
 /// Opens the report sheet for one post or account.
 ///
-/// [subject] is the sentence fragment shown in the title ("@alice's post",
-/// "@alice"). [offerBlock] adds a "Block" action after a successful report;
+/// [subject] names the target to a screen reader ("Report @alice's post"). [offerBlock] adds a "Block" action after a successful report;
 /// the caller runs its own block flow when the result is
 /// [ReportOutcome.blockRequested] (reusing `RelationshipCubit` and the block
 /// confirmation, never a second implementation). [detail] is one extra
-/// sentence under the intro (what the reviewers will see), or null.
+/// sentence under the title (what the reviewers will see), or null.
 Future<ReportOutcome> showReportSheet(
   BuildContext context, {
   required ReportTargetType targetType,
@@ -66,15 +68,11 @@ Future<ReportOutcome> showReportSheet(
     // A dialog on the tablet layout (600-1199 dp), the sheet elsewhere.
     final result = await showAppSheet<ReportOutcome>(
       context: context,
-      material: const MaterialSheetOptions(
-        isScrollControlled: true,
-        showDragHandle: true,
-        useSafeArea: true,
-      ),
+      semanticLabel: 'Report $subject',
+      tabletDialogMaxWidth: AppSize.sheetDialog,
       builder: (sheetContext) => BlocProvider.value(
         value: cubit,
         child: ReportSheet(
-          subject: subject,
           blockLabel: blockLabel,
           detail: detail,
           notFoundMessage: notFoundMessage,
@@ -103,14 +101,11 @@ Future<ReportOutcome> showReportSheet(
 class ReportSheet extends StatelessWidget {
   const ReportSheet({
     super.key,
-    required this.subject,
     this.blockLabel,
     this.detail,
     this.otherReasonNote,
     this.notFoundMessage,
   });
-
-  final String subject;
 
   /// The NOT_FOUND text when it should name the target, or null for the
   /// generic one.
@@ -119,210 +114,177 @@ class ReportSheet extends StatelessWidget {
   /// Shown under "Something else" while it is selected, or null.
   final String? otherReasonNote;
 
-  /// One more sentence under the intro (what a reported message shares).
+  /// One more sentence under the title (what a reported message shares).
   final String? detail;
 
   /// Label of the block follow-up ("Block @alice"); null hides it.
   final String? blockLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
-        child: BlocBuilder<ReportCubit, ReportState>(
-          buildWhen: (a, b) => a.sent != b.sent,
-          builder: (context, state) {
-            return state.sent
-                ? _Confirmation(blockLabel: blockLabel)
-                : _Form(
-                    subject: subject,
-                    detail: detail,
-                    otherReasonNote: otherReasonNote,
-                    notFoundMessage: notFoundMessage,
-                  );
-          },
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BlocBuilder<ReportCubit, ReportState>(
+    buildWhen: (a, b) => a.sent != b.sent,
+    builder: (context, state) => state.sent
+        ? _Confirmation(blockLabel: blockLabel)
+        : _Form(
+            detail: detail,
+            otherReasonNote: otherReasonNote,
+            notFoundMessage: notFoundMessage,
+          ),
+  );
 }
 
-class _Form extends StatelessWidget {
-  const _Form({
-    required this.subject,
-    this.detail,
-    this.otherReasonNote,
-    this.notFoundMessage,
-  });
+class _Form extends StatefulWidget {
+  const _Form({this.detail, this.otherReasonNote, this.notFoundMessage});
 
-  final String subject;
   final String? notFoundMessage;
   final String? otherReasonNote;
   final String? detail;
 
   @override
+  State<_Form> createState() => _FormState();
+}
+
+class _FormState extends State<_Form> {
+  /// The count shows from this many characters left.
+  static const _countFrom = 100;
+
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cubit = context.read<ReportCubit>();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text('Report $subject', style: theme.textTheme.titleLarge),
+    return BlocBuilder<ReportCubit, ReportState>(
+      builder: (context, state) {
+        final other = state.reason == ReportReason.REPORT_REASON_OTHER;
+        final more = other || kOtherReportReasons.contains(state.reason);
+        _ReasonRow row(ReportReason reason, {bool under = false}) => _ReasonRow(
+          key: ValueKey('report-reason-${reason.value}'),
+          label: reportReasonLabel(reason),
+          under: under,
+          selected: under || reason != ReportReason.REPORT_REASON_OTHER
+              ? state.reason == reason
+              : more,
+          onTap: state.submitting ? null : () => cubit.selectReason(reason),
+        );
+        return AppSheetForm(
+          title: 'Why are you reporting this?',
+          note:
+              'Reports are private. We review them within 48 hours.'
+              '${widget.detail == null ? '' : ' ${widget.detail}'}',
+          action: AppPillButton(
+            label: 'Send report',
+            size: AppButtonSize.large,
+            busy: state.submitting,
+            onPressed: state.canSubmit ? cubit.submit : null,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Why are you reporting this? Reports are private; the account '
-            "won't see who reported."
-            '${detail == null ? '' : ' $detail'}',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          BlocBuilder<ReportCubit, ReportState>(
-            buildWhen: (a, b) =>
-                a.reason != b.reason || a.submitting != b.submitting,
-            builder: (context, state) {
-              return Column(
-                children: [
-                  for (final reason in kReportReasons)
-                    _ReasonRow(
-                      key: ValueKey('report-reason-${reason.value}'),
-                      label: reportReasonLabel(reason),
-                      selected: state.reason == reason,
-                      enabled: !state.submitting,
-                      onTap: () => cubit.selectReason(reason),
-                    ),
-                  if (otherReasonNote != null &&
-                      state.reason == ReportReason.REPORT_REASON_OTHER)
-                    Padding(
-                      key: const ValueKey("report-other-note"),
-                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                      child: Text(
-                        otherReasonNote!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          BlocBuilder<ReportCubit, ReportState>(
-            buildWhen: (a, b) =>
-                a.noteRemaining != b.noteRemaining ||
-                a.submitting != b.submitting,
-            builder: (context, state) {
-              return TextField(
-                key: const ValueKey('report-note'),
-                enabled: !state.submitting,
-                onChanged: cubit.noteChanged,
-                minLines: 2,
-                maxLines: 4,
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  labelText: 'Add details (optional)',
-                  counter: CharacterCounter(remaining: state.noteRemaining),
+          children: [
+            const SizedBox(height: AppSpacing.sm),
+            for (final reason in kReportReasons) row(reason),
+            if (more) ...[
+              for (final reason in kOtherReportReasons)
+                row(reason, under: true),
+              if (other && widget.otherReasonNote != null)
+                Padding(
+                  key: const ValueKey('report-other-note'),
+                  padding: const EdgeInsets.only(top: AppSpacing.smd),
+                  child: AppNote(widget.otherReasonNote!),
                 ),
-              );
-            },
-          ),
-          BlocBuilder<ReportCubit, ReportState>(
-            buildWhen: (a, b) => a.error != b.error,
-            builder: (context, state) {
-              final error = state.error;
-              if (error == null) return const SizedBox.shrink();
-              return Padding(
+            ],
+            AppLabeledField(
+              label: 'Add details',
+              hint: 'Optional',
+              controller: _note,
+              enabled: !state.submitting,
+              onChanged: cubit.noteChanged,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              limit: state.noteRemaining <= _countFrom
+                  ? kMaxReportNoteCodePoints
+                  : null,
+              remaining: state.noteRemaining,
+            ),
+            if (state.error case final error?)
+              Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    reportErrorMessage(error, notFoundMessage: notFoundMessage),
+                    reportErrorMessage(
+                      error,
+                      notFoundMessage: widget.notFoundMessage,
+                    ),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.error,
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          BlocBuilder<ReportCubit, ReportState>(
-            buildWhen: (a, b) =>
-                a.canSubmit != b.canSubmit || a.submitting != b.submitting,
-            builder: (context, state) {
-              return SizedBox(
-                width: double.infinity,
-                child: AppPillButton(
-                  label: 'Send report',
-                  busy: state.submitting,
-                  onPressed: state.canSubmit ? cubit.submit : null,
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-/// One selectable reason: a 48dp row with a radio mark (no ListTile).
+/// One reason: its label and a ring at the end. [under] is one of those
+/// "Something else" brings up.
 class _ReasonRow extends StatelessWidget {
   const _ReasonRow({
     super.key,
     required this.label,
     required this.selected,
-    required this.enabled,
     required this.onTap,
+    this.under = false,
   });
 
   final String label;
   final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
+  final bool under;
+
+  /// Null: disabled.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: selected,
-      enabled: enabled,
+      enabled: onTap != null,
       label: label,
       excludeSemantics: true,
-      onTap: enabled ? onTap : null,
+      onTap: onTap,
       child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppRadius.thumb),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: EdgeInsetsDirectional.fromSTEB(under ? 20 : 4, 8, 4, 8),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: context.appColors.hairline),
+            ),
+          ),
           child: Row(
+            spacing: 14,
             children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                size: AppIconSize.lg,
-                color: selected ? colors.primary : colors.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 16,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+              SettingsRing(chosen: selected),
             ],
           ),
         ),
@@ -338,64 +300,35 @@ class _Confirmation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final already = context.select((ReportCubit c) => c.state.alreadyReported);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      child: Semantics(
-        liveRegion: true,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.check_circle_outline,
-              size: AppIconSize.xl,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              already ? "You've already reported this" : 'Thanks for reporting',
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              already
-                  ? "We have your report and we'll look at it."
-                  : "We'll review it within 48 hours. Clearly illegal "
-                        'content is removed as soon as we see it.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (blockLabel != null) ...[
-              SizedBox(
-                width: double.infinity,
-                child: AppPillButton(
-                  label: blockLabel!,
-                  variant: AppButtonVariant.outline,
-                  onPressed: () =>
-                      Navigator.of(context).pop(ReportOutcome.blockRequested),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-            SizedBox(
-              width: double.infinity,
-              child: AppPillButton(
-                label: 'Done',
-                onPressed: () => Navigator.of(context).pop(
-                  already ? ReportOutcome.alreadyReported : ReportOutcome.sent,
-                ),
-              ),
-            ),
-          ],
+    return Semantics(
+      liveRegion: true,
+      explicitChildNodes: true,
+      child: AppSheetForm(
+        title: already
+            ? "You've already reported this"
+            : 'Thanks for reporting',
+        note: already
+            ? "We have your report and we'll look at it."
+            : "We'll review it within 48 hours. Clearly illegal "
+                  'content is removed as soon as we see it.',
+        cancel: false,
+        secondary: switch (blockLabel) {
+          final label? => AppPillButton(
+            label: label,
+            variant: AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            onPressed: () =>
+                Navigator.of(context).pop(ReportOutcome.blockRequested),
+          ),
+          null => null,
+        },
+        action: AppPillButton(
+          label: 'Done',
+          size: AppButtonSize.large,
+          onPressed: () => Navigator.of(
+            context,
+          ).pop(already ? ReportOutcome.alreadyReported : ReportOutcome.sent),
         ),
       ),
     );

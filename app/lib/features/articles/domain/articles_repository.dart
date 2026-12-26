@@ -24,6 +24,8 @@ class ArticleRecord {
     this.images = const {},
     this.editedAt,
     this.scamStory,
+    this.viewCount,
+    this.replyCount = 0,
   });
   final ArticleDraft draft;
   final DateTime updatedAt;
@@ -73,6 +75,11 @@ class ArticleRecord {
   /// flagged a link in it): the reader asks before any of its links opens.
   /// Null for every other story, or none.
   final StorySummary? scamStory;
+
+  /// Of a published article in the library: how often its post was seen (null
+  /// where views are not counted) and answered.
+  final int? viewCount;
+  final int replyCount;
   bool get published => postId.isNotEmpty;
 
   /// This record once the server refused its pending publication
@@ -96,6 +103,8 @@ class ArticleRecord {
     images: images,
     editedAt: editedAt,
     scamStory: scamStory,
+    viewCount: viewCount,
+    replyCount: replyCount,
   );
 
   /// This record with [images] (a save's answer carries none).
@@ -118,6 +127,8 @@ class ArticleRecord {
     images: images,
     editedAt: editedAt,
     scamStory: scamStory,
+    viewCount: viewCount,
+    replyCount: replyCount,
   );
 
   /// The list summary: the server excerpt, or one derived from loaded blocks.
@@ -125,9 +136,19 @@ class ArticleRecord {
 }
 
 class ArticlePage {
-  const ArticlePage(this.articles, {this.nextPageToken = ''});
+  const ArticlePage(
+    this.articles, {
+    this.nextPageToken = '',
+    this.draftCount,
+    this.publishedCount,
+  });
   final List<ArticleRecord> articles;
   final String nextPageToken;
+
+  /// How many the author has of each; on a first page only, null when not
+  /// known.
+  final int? draftCount;
+  final int? publishedCount;
 }
 
 /// A save whose expected revision is no longer the server's (ABORTED): the

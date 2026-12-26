@@ -17,6 +17,9 @@ import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart'
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
+import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -48,6 +51,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../fixtures/media_fixtures.dart';
 import '../fakes/failing_image_cache.dart';
 import '../fakes/fake_search_repository.dart';
 import 'search_field_rig.dart';
@@ -542,6 +546,14 @@ class ProfileTabletRig {
             value: FakeRecentSearchesStore(),
           ),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+          // Edit profile's photo, with the media flag.
+          RepositoryProvider<MediaRepository>.value(
+            value: MockMediaRepository(),
+          ),
+          RepositoryProvider<ImagePickerService>.value(
+            value: FakeImagePicker(),
+          ),
+          RepositoryProvider<ImageProcessor>.value(value: FakeImageProcessor()),
         ],
         child: MultiBlocProvider(
           providers: [

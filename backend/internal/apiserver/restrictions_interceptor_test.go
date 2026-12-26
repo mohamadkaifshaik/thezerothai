@@ -104,7 +104,7 @@ func TestRestrictions_PostingMessagingAndSuspension(t *testing.T) {
 	if err := callRestricted(t, suspended, "u", graphv1connect.GraphServiceFollowProcedure, nil); err == nil {
 		t.Fatal("Follow passed a temporary suspension")
 	}
-	for _, p := range enforcementReachable() {
+	for _, p := range append(enforcementReachable(), SuspendedAllowedProcedures()...) {
 		if err := callRestricted(t, suspended, "u", p, nil); err != nil {
 			t.Fatalf("%s under a suspension = %v", p, err)
 		}
@@ -167,7 +167,7 @@ func TestRestrictions_SetsNameRegisteredProcedures(t *testing.T) {
 	for _, p := range procs {
 		known[p] = true
 	}
-	for _, set := range [][]string{postingProcedures(), messagingProcedures(), enforcementReachable(), engagementProcedures()} {
+	for _, set := range [][]string{postingProcedures(), messagingProcedures(), enforcementReachable(), SuspendedAllowedProcedures(), engagementProcedures()} {
 		for _, p := range set {
 			if !known[p] {
 				t.Errorf("%s is not a registered procedure", p)

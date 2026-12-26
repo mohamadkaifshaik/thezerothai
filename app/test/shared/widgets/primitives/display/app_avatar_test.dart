@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -17,7 +20,7 @@ void main() {
         home: Scaffold(body: AppAvatar(url: '')),
       ),
     );
-    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(findDz(DzIcons.person), findsOneWidget);
   });
 
   testWidgets('decodes at display size, capped', (tester) async {
@@ -75,21 +78,21 @@ void main() {
         await pump(tester, brightness: brightness);
         // Loading: the circle is there before the answer arrives.
         final loading = tester.getSize(find.byType(CircleAvatar));
-        expect(find.byIcon(Icons.person_outline), findsNothing);
+        expect(findDz(DzIcons.person), findsNothing);
 
         await tester.pumpAndSettle();
 
         expect(cache.requested, [url]);
         expect(tester.takeException(), isNull);
-        expect(find.byIcon(Icons.person_outline), findsOneWidget);
+        expect(findDz(DzIcons.person), findsOneWidget);
         final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
         expect(avatar.backgroundImage, isNull);
         expect(tester.getSize(find.byType(CircleAvatar)), loading);
         expect(loading, const Size(40, 40));
         // The icon is the one an empty url shows: same size, same colours.
-        final icon = tester.widget<Icon>(find.byIcon(Icons.person_outline));
+        final icon = tester.widget<DzIcon>(findDz(DzIcons.person));
         await pump(tester, url: '', brightness: brightness);
-        final empty = tester.widget<Icon>(find.byIcon(Icons.person_outline));
+        final empty = tester.widget<DzIcon>(findDz(DzIcons.person));
         expect(icon.size, empty.size);
         expect(tester.getSize(find.byType(CircleAvatar)), loading);
       });
@@ -104,7 +107,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(findDz(DzIcons.person), findsOneWidget);
       expect(tester.getSize(find.byType(CircleAvatar)), const Size(88, 88));
     });
 
@@ -117,7 +120,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull, reason: '$status');
-        expect(find.byIcon(Icons.person_outline), findsOneWidget);
+        expect(findDz(DzIcons.person), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });
@@ -133,14 +136,14 @@ void main() {
       await pump(tester);
       await tester.pumpAndSettle();
       expect(cache.requested, [url]);
-      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(findDz(DzIcons.person), findsOneWidget);
 
       // A different url (the profile changed its photo) is tried afresh.
       await pump(tester, url: 'https://m.test/m/2.webp');
-      expect(find.byIcon(Icons.person_outline), findsNothing);
+      expect(findDz(DzIcons.person), findsNothing);
       await tester.pumpAndSettle();
       expect(cache.requested, [url, 'https://m.test/m/2.webp']);
-      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(findDz(DzIcons.person), findsOneWidget);
     });
 
     testWidgets('every avatar of a list falls back, none moves the others', (
@@ -167,7 +170,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.person_outline), findsNWidgets(5));
+      expect(findDz(DzIcons.person), findsNWidgets(5));
       expect([
         for (final e in find.byType(CircleAvatar).evaluate())
           tester.getRect(find.byWidget(e.widget)),
@@ -229,13 +232,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('AL'), findsOneWidget);
-      expect(find.byIcon(Icons.person_outline), findsNothing);
+      expect(findDz(DzIcons.person), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
     test('sized presets use the AppSize diameters', () {
       expect(AppAvatarSize.sm.diameter, 32);
-      expect(AppAvatarSize.row.diameter, 40);
+      expect(AppAvatarSize.row.diameter, 44);
       expect(AppAvatarSize.post.diameter, 42);
       expect(AppAvatarSize.lg.diameter, 56);
       expect(AppAvatarSize.xl.diameter, 120);

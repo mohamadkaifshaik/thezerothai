@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/widgets/shell/context_pane_slots.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
@@ -17,7 +21,6 @@ import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../graph/data/graph_repository.dart';
 import '../data/beacons_repository.dart';
@@ -33,6 +36,7 @@ import '../../../shared/widgets/post/menus/post_share_menu.dart'
 import '../../../shared/widgets/primitives/display/app_seats.dart'
     show kAppSeatsMax;
 import '../domain/beacon_labels.dart';
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'widgets/detail/plan_seats_card.dart';
 import 'widgets/detail/plan_share.dart';
 
@@ -123,6 +127,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
 
   @override
   void dispose() {
+    _side.dispose();
     _going.close();
     _requests?.close();
     super.dispose();
@@ -196,9 +201,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
               ),
       );
 
-  /// The narrowest page with the people going beside the requests.
-  static const double _besideMin = 760;
-  static const double _side = 340;
+  final _side = ShellSideColumnLease();
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +260,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     if (_error case final error?) {
       return Center(
         child: AppEmptyView(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           title: beaconsErrorMessage(error),
         ),
       );
@@ -272,43 +275,23 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     if (!_mayList) {
       return const Center(
         child: AppEmptyView(
-          icon: Icons.lock_outline,
+          icon: DzIcons.lock,
           title: 'Only people who are going can see this list.',
         ),
       );
     }
+    final beside = shellSideColumnBeside(context);
+    _side.set(context, active: true, builder: (_) => _sideColumn(view));
     return LayoutBuilder(
-      builder: (context, box) {
-        final beside = box.maxWidth >= _besideMin;
-        final inset = beside
-            ? 0.0
-            : ShellGeometry.readableInset(context, box.maxWidth);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _main(
-                view,
-                beside: beside,
-                margin: EdgeInsets.symmetric(horizontal: AppSpacing.md + inset),
-              ),
-            ),
-            if (beside)
-              SizedBox(
-                width: _side + AppSpacing.md,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ).add(shellBottomInsets(context)),
-                  child: _sideColumn(view),
-                ),
-              ),
-          ],
-        );
-      },
+      builder: (context, box) => _main(
+        view,
+        beside: beside,
+        margin: EdgeInsets.symmetric(
+          horizontal:
+              AppSpacing.md +
+              ShellGeometry.readableInset(context, box.maxWidth),
+        ),
+      ),
     );
   }
 
@@ -319,7 +302,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   }) {
     final requests = _requests;
     final showRequests = requests != null && (beside || _showRequests);
-    final heading = Theme.of(context).textTheme.titleMedium;
     return _PeopleList(
       cubit: showRequests ? requests : _going,
       margin: margin,
@@ -340,7 +322,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                 header: true,
                 child: Text(
                   requests == null ? 'Going' : 'Requests',
-                  style: heading?.copyWith(fontWeight: FontWeight.w800),
+                  style: AppTextStyles.dzHeadingS(Theme.of(context)),
                 ),
               ),
             )
@@ -355,7 +337,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         ],
       ),
       footer: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.md),
         child: Text(
           'People who aren’t going can’t see who is.',
           style: AppTextStyles.dzMeta(Theme.of(context)),
@@ -415,35 +397,38 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
 
   static bool _full(pb.Beacon plan) => plan.acceptedCount >= plan.openSpots;
 
-  Widget _switch(pb.Beacon plan, BeaconPeopleCubit requests) =>
-      BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
-        bloc: requests,
-        buildWhen: (a, b) =>
-            a.status != b.status ||
-            a.rows.length != b.rows.length ||
-            a.hasMore != b.hasMore,
-        builder: (context, state) => AppTabBar(
-          segmented: true,
-          compactSegments: true,
-          equalWidth: true,
-          semanticLabel: 'Plan people',
-          tabs: [
-            AppTab(
-              label: state.status == PeopleLoad.ready
-                  ? 'Requests, ${state.rows.length}${state.hasMore ? '+' : ''}'
-                  : 'Requests',
-            ),
-            // The organiser is one of the people going.
-            AppTab(label: 'Going, ${plan.acceptedCount + 1}'),
-          ],
-          selectedIndex: _showRequests ? 0 : 1,
-          onChanged: (i) {
-            setState(() => _showRequests = i == 0);
-            // The other list may have changed under an action here.
-            (_showRequests ? requests : _going).load();
-          },
-        ),
-      );
+  Widget _switch(
+    pb.Beacon plan,
+    BeaconPeopleCubit requests,
+  ) => BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
+    bloc: requests,
+    buildWhen: (a, b) =>
+        a.status != b.status ||
+        a.rows.length != b.rows.length ||
+        a.hasMore != b.hasMore,
+    builder: (context, state) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: AppSegmentedChoice(
+        label: 'Plan people',
+        choices: [
+          (
+            true,
+            state.status == PeopleLoad.ready
+                ? 'Requests, ${state.rows.length}${state.hasMore ? '+' : ''}'
+                : 'Requests',
+          ),
+          // The organiser is one of the people going.
+          (false, 'Going, ${plan.acceptedCount + 1}'),
+        ],
+        selected: _showRequests,
+        onChanged: (requested) {
+          setState(() => _showRequests = requested);
+          // The other list may have changed under an action here.
+          (requested ? requests : _going).load();
+        },
+      ),
+    ),
+  );
 
   Widget _pendingBlocks(BeaconPeopleCubit requests) =>
       BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
@@ -484,34 +469,26 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       if (_requests != null)
         ContextPaneCard(
           title: 'Going',
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.sm,
-              AppSpacing.sm,
-            ),
-            child: BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
-              bloc: _going,
-              builder: (context, state) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _organiser(view),
-                  for (final p in state.rows) _goingRow(p),
-                  if (state.error case final error?)
-                    AppNoticeBanner(
-                      message: beaconsErrorMessage(error),
-                      onRetry: _going.load,
-                    )
-                  else if (state.hasMore)
-                    AppPillButton(
-                      label: 'Show more',
-                      variant: AppButtonVariant.text,
-                      compact: true,
-                      onPressed: state.loadingMore ? null : _going.loadMore,
-                    ),
-                ],
-              ),
+          child: BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
+            bloc: _going,
+            builder: (context, state) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _organiser(view),
+                for (final p in state.rows) _goingRow(p),
+                if (state.error case final error?)
+                  AppNoticeBanner(
+                    message: beaconsErrorMessage(error),
+                    onRetry: _going.load,
+                  )
+                else if (state.hasMore)
+                  AppPillButton(
+                    label: 'Show more',
+                    variant: AppButtonVariant.text,
+                    compact: true,
+                    onPressed: state.loadingMore ? null : _going.loadMore,
+                  ),
+              ],
             ),
           ),
         ),
@@ -533,39 +510,31 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       final stays = left == 1 ? 'stays' : 'stay';
       return ContextPaneCard(
         title: 'Share this plan',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.sm,
-            children: [
-              Text(switch (asked) {
-                0 => '$spots ${left == 1 ? 'is' : 'are'} still open.',
-                1 => '$spots $stays open if you accept this request.',
-                2 => '$spots $stays open if you accept both.',
-                _ => '$spots $stays open if you accept everyone.',
-              }),
-              Builder(
-                builder: (context) => AppPillButton(
-                  label: 'Share plan',
-                  icon: Icons.ios_share,
-                  variant: AppButtonVariant.outline,
-                  compact: true,
-                  stretch: true,
-                  onPressed: () => showPlanShareMenu(
-                    context,
-                    view,
-                    anchor: targetRectOf(context),
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            Text(switch (asked) {
+              0 => '$spots ${left == 1 ? 'is' : 'are'} still open.',
+              1 => '$spots $stays open if you accept this request.',
+              2 => '$spots $stays open if you accept both.',
+              _ => '$spots $stays open if you accept everyone.',
+            }),
+            Builder(
+              builder: (context) => AppPillButton(
+                label: 'Share plan',
+                icon: DzIcons.share,
+                variant: AppButtonVariant.outline,
+                compact: true,
+                stretch: true,
+                onPressed: () => showPlanShareMenu(
+                  context,
+                  view,
+                  anchor: targetRectOf(context),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
@@ -602,7 +571,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
           child: AppPillButton(
             label: 'Decline',
             variant: AppButtonVariant.outline,
-            compact: true,
+            size: AppButtonSize.answer,
             stretch: true,
             onPressed: busy ? null : () => _decline(p, block: false),
           ),
@@ -612,7 +581,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
           child: AppPillButton(
             label: 'Accept',
             variant: AppButtonVariant.navy,
-            compact: true,
+            size: AppButtonSize.answer,
             stretch: true,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
@@ -629,32 +598,27 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// Decline itself is the pill under the row, so it is not repeated here.
   Widget? _requestMenu(pb.Participant p, BeaconPeopleCubit requests) {
     if (context.read<GraphRepository?>() == null) return null;
-    return PopupMenuButton<String>(
+    return AppMoreButton(
       tooltip: 'Request options',
-      icon: const Icon(Icons.more_horiz),
       enabled: requests.state.busyUserId == null,
       onSelected: (_) => _decline(p, block: true),
       itemBuilder: (context) => const [
         PopupMenuItem(
           value: 'block',
-          child: AppMenuItemRow(icon: Icons.block, label: 'Decline and block'),
+          child: AppMenuItemRow(icon: DzIcons.ban, label: 'Decline and block'),
         ),
       ],
     );
   }
 
-  Widget _goingControls(pb.Participant p) => PopupMenuButton<String>(
+  Widget _goingControls(pb.Participant p) => AppMoreButton(
     tooltip: 'Participant options',
-    icon: const Icon(Icons.more_horiz),
     enabled: _going.state.busyUserId == null,
     onSelected: (_) => _remove(p),
     itemBuilder: (context) => const [
       PopupMenuItem(
         value: 'remove',
-        child: AppMenuItemRow(
-          icon: Icons.person_remove_outlined,
-          label: 'Remove',
-        ),
+        child: AppMenuItemRow(icon: DzIcons.personRemove, label: 'Remove'),
       ),
     ],
   );
@@ -755,7 +719,7 @@ class _PeopleList extends StatelessWidget {
     PeopleLoad.error => [
       SliverToBoxAdapter(
         child: AppEmptyView(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           title: beaconsErrorMessage(state.error!),
           action: AppPillButton(
             label: 'Retry',

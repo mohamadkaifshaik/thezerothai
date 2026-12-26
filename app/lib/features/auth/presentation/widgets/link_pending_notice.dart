@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
@@ -41,8 +43,8 @@ class LinkPendingNotice extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: ExcludeSemantics(
-                  child: Icon(
-                    Icons.link,
+                  child: DzIcon(
+                    DzIcons.link,
                     size: AppIconSize.sm,
                     color: colors.accentText,
                   ),

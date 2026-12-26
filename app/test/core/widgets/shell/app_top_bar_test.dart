@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
@@ -6,709 +7,212 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../support/helpers/contrast.dart';
-import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
-import '../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../support/rigs/theme_harness.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
-typedef _BarBuilder = PreferredSizeWidget Function(BuildContext context);
+const _phone = Size(390, 844);
+const _wide = Size(1024, 768);
+
+Future<void> _pump(
+  WidgetTester tester,
+  AppTopBar bar, {
+  Size size = _phone,
+  double textScale = 1,
+  Brightness brightness = Brightness.light,
+  VoidCallback? openDrawer,
+}) {
+  final onboarding = _MockOnboardingBloc();
+  whenListen(
+    onboarding,
+    const Stream<OnboardingState>.empty(),
+    initialState: OnboardingState(
+      status: OnboardingStatus.ready,
+      enabledFeatures: <String>{},
+      profile: identity.Profile(userId: 'u1', handle: 'alice'),
+    ),
+  );
+  final page = CustomScrollView(slivers: [bar]);
+  return pumpThemed(
+    tester,
+    BlocProvider<OnboardingBloc>.value(
+      value: onboarding,
+      child: openDrawer == null
+          ? page
+          : AppShellScope(openDrawer: openDrawer, child: page),
+    ),
+    size: size,
+    textScale: textScale,
+    brightness: brightness,
+  );
+}
+
+AppIconButton _action(String tooltip) =>
+    AppIconButton(icon: DzIcons.search, tooltip: tooltip, onPressed: () {});
+
+double _height(WidgetTester tester) =>
+    tester.getSize(find.byType(AppBar)).height;
 
 void main() {
-  late _MockOnboardingBloc onboarding;
+  for (final (size, row, start, end) in [
+    (_phone, 60.0, 16.0, 8.0),
+    (_wide, 68.0, 20.0, 12.0),
+  ]) {
+    final w = '${size.width.toInt()} dp';
 
-  setUp(() {
-    onboarding = _MockOnboardingBloc();
+    testWidgets('$w: a $row dp row over a hairline; the title $start in, the '
+        'actions 4 apart and $end from the edge', (tester) async {
+      await _pump(
+        tester,
+        AppTopBar(title: 'Plans', actions: [_action('One'), _action('Two')]),
+        size: size,
+      );
+      expect(_height(tester), row + 1);
+      expect(tester.getRect(find.text('Plans')).left, start);
+      final style =
+          tester.widget<Text>(find.text('Plans')).style ??
+          DefaultTextStyle.of(tester.element(find.text('Plans'))).style;
+      expect((style.fontSize, style.fontWeight), (22, FontWeight.w800));
+      final one = tester.getRect(find.byTooltip('One'));
+      final two = tester.getRect(find.byTooltip('Two'));
+      expect(two.left - one.right, 4);
+      expect(size.width - two.right, end);
+      expect(one.size, const Size.square(44));
+      // The account picture is on Home alone.
+      expect(find.byType(AppAvatar), findsNothing);
+    });
+
+    testWidgets('$w: Back stands before the title', (tester) async {
+      var back = 0;
+      await _pump(
+        tester,
+        AppTopBar(title: 'Plans', onBack: () => back++),
+        size: size,
+      );
+      final button = tester.getRect(find.byTooltip('Back'));
+      expect(button.left, start == 16 ? 4 : 8);
+      expect(tester.getRect(find.text('Plans')).left - button.right, 4);
+      await tester.tap(find.byTooltip('Back'));
+      expect(back, 1);
+    });
+  }
+
+  testWidgets('a tab bar rides under the row and has the only hairline', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AppTopBar(
+        title: 'Plans',
+        bottom: SizedBox(height: 49, child: Text('tabs')),
+        bottomHeight: 49,
+      ),
+    );
+    expect(_height(tester), 60 + 49);
+    await _pump(tester, const AppTopBar(title: 'Plans', divider: false));
+    expect(_height(tester), 60);
   });
 
-  /// Seeds the signed-in profile the avatar reads.
-  void seed() {
-    whenListen(
-      onboarding,
-      const Stream<OnboardingState>.empty(),
-      initialState: OnboardingState(
-        status: OnboardingStatus.ready,
-        enabledFeatures: <String>{},
-        profile: identity.Profile(userId: 'u1', handle: 'alice'),
+  testWidgets('a search field fills the row', (tester) async {
+    await _pump(
+      tester,
+      const AppTopBar.search(
+        search: SizedBox(key: Key('field'), height: 48),
+        searchHeight: 44,
       ),
     );
-  }
+    final field = tester.getRect(find.byKey(const Key('field')));
+    expect((field.left, field.right), (16, 390 - 12));
+    expect(_height(tester), 60 + 1);
+  });
 
-  Future<void> pump(
-    WidgetTester tester, {
-    required _BarBuilder bar,
-    VoidCallback? openDrawer,
-    Size size = const Size(360, 800),
-    Brightness brightness = Brightness.light,
-    double textScale = 1,
-  }) {
-    seed();
-    final page = Builder(builder: (context) => Scaffold(appBar: bar(context)));
-    return pumpThemed(
-      tester,
-      BlocProvider<OnboardingBloc>.value(
-        value: onboarding,
-        child: openDrawer == null
-            ? page
-            : AppShellScope(openDrawer: openDrawer, child: page),
-      ),
-      brightness: brightness,
-      size: size,
-      textScale: textScale,
-      useScaffold: false,
-    );
-  }
+  group('Home on a phone', () {
+    const brand = AppTopBar.brand(title: 'Posts');
 
-  Future<void> pumpSliver(
-    WidgetTester tester, {
-    required Widget sliver,
-    double textScale = 1,
-    Size size = const Size(360, 800),
-  }) {
-    seed();
-    return pumpThemed(
-      tester,
-      BlocProvider<OnboardingBloc>.value(
-        value: onboarding,
-        child: AppShellScope(
-          openDrawer: () {},
-          child: CustomScrollView(slivers: [sliver]),
-        ),
-      ),
-      size: size,
-      textScale: textScale,
-    );
-  }
-
-  BoxDecoration surfaceOf(WidgetTester tester) {
-    final box = tester.widget<DecoratedBox>(
-      find
-          .descendant(
-            of: find.byType(AppTopBar),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
-    return box.decoration as BoxDecoration;
-  }
-
-  Finder inBar(Finder matching) =>
-      find.descendant(of: find.byType(AppTopBar), matching: matching);
-
-  group('AppTopBar', () {
-    testWidgets('is a 53dp row with the title at text scale 1.0', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-      );
-
-      expectSize(tester, find.byType(AppTopBar), height: AppSize.headerRow);
-      expect(find.text('Notifications'), findsOneWidget);
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('has no avatar button outside the shell (no scope)', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-      );
-
-      expect(find.byType(AppAvatar), findsNothing);
-      expect(find.bySemanticsLabel('Open account menu'), findsNothing);
-    });
-
-    testWidgets('narrow + shell: a 36dp avatar in a 48dp tap target opens '
-        'the drawer', (tester) async {
+    testWidgets('the logo and the wordmark; the account picture ends the row '
+        'and opens the drawer', (tester) async {
+      final handle = tester.ensureSemantics();
       var opened = 0;
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-        openDrawer: () => opened++,
-      );
-
-      expectSize(tester, find.byType(AppAvatar), width: 36, height: 36);
-      expectSize(
-        tester,
-        find.byType(AppAvatarButton),
-        width: AppSpacing.minTapTarget,
-        height: AppSpacing.minTapTarget,
-        tolerance: 0,
-      );
-
-      await tester.tap(find.byType(AppAvatar));
-      expect(opened, 1);
-    });
-
-    testWidgets('the avatar button is announced as "Open account menu"', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-        openDrawer: () {},
-      );
-
+      await _pump(tester, brand, openDrawer: () => opened++);
       expect(
-        tester.getSemantics(find.byType(AppAvatar)),
-        isSemantics(
-          label: 'Open account menu',
-          isButton: true,
-          hasTapAction: true,
-        ),
+        tester.getRect(find.byType(DzLogo)),
+        const Rect.fromLTWH(16, 14, 32, 32),
       );
-      handle.dispose();
-    });
-
-    testWidgets('on a wide layout the avatar button is not drawn, even with '
-        'a scope (the rail has the account chip)', (tester) async {
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-        openDrawer: () {},
-        size: const Size(1200, 800),
-      );
-
-      expect(find.byType(AppAvatar), findsNothing);
-      expect(find.text('Notifications'), findsOneWidget);
-    });
-
-    testWidgets('title is Inter titleLarge w800 and a semantics header', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-      );
-
-      final style = tester.widget<Text>(find.text('Notifications')).style!;
-      expect(style.fontSize, appLightTheme.textTheme.titleLarge!.fontSize);
-      expect(style.fontWeight, AppTypeTokens.weightDisplay);
-      expect(style.fontWeight, FontWeight.w800);
-      expect(style.fontFamily, AppFonts.display);
-      // Weight through `fontWeight` only (ADR-0033 amendment 2).
+      expect(tester.getRect(find.text('DZEROTH')).left, 16 + 32 + 10);
+      final avatar = tester.getRect(find.byType(AppAvatar));
+      expect(avatar.size, const Size.square(34));
+      expect(avatar.right, 390 - 16);
+      final button = find.bySemanticsLabel('Open account menu');
       expect(
-        style.fontVariations?.where((v) => v.axis == 'wght'),
-        anyOf(isNull, isEmpty),
-      );
-      expect(
-        tester.getSemantics(find.text('Notifications')),
-        isSemantics(label: 'Notifications', isHeader: true),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('shows a secondary subtitle line', (tester) async {
-      await pump(
-        tester,
-        bar: (context) =>
-            AppTopBar.of(context, title: 'Alice', subtitle: '1,767 posts'),
-      );
-
-      final style = tester.widget<Text>(find.text('1,767 posts')).style!;
-      expect(style.color, appLightTheme.colorScheme.onSurfaceVariant);
-      expectSize(tester, find.byType(AppTopBar), height: AppSize.headerRow);
-    });
-
-    for (final brightness in Brightness.values) {
-      testWidgets('the surface is the page colour at 88 % alpha, with the '
-          'bottom hairline, and the title keeps AA contrast '
-          '(${brightness.name})', (tester) async {
-        await pump(
-          tester,
-          bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-          brightness: brightness,
-        );
-        final scheme = buildAppTheme(brightness: brightness).colorScheme;
-
-        final decoration = surfaceOf(tester);
-        expect(decoration.color!.a, closeTo(0.88, 0.005));
-        expect(decoration.color!.withValues(alpha: 1), scheme.surface);
-        expect(decoration.gradient, isNull);
-        expect(
-          (decoration.border! as Border).bottom.color,
-          scheme.outlineVariant,
-        );
-        // No blur (decision D4 of W0).
-        expect(inBar(find.byType(BackdropFilter)), findsNothing);
-        expect(
-          contrast(scheme.onSurface, scheme.surface),
-          greaterThanOrEqualTo(4.5),
-        );
-      });
-    }
-
-    testWidgets('at text scale 2.0 the bar grows and the title is not '
-        'scaled down', (tester) async {
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Notifications'),
-        openDrawer: () {},
-        textScale: 2,
-      );
-
-      // titleLarge is 20 sp on a 1.25 line: 50dp at 2.0, plus 2 x 4dp.
-      expectSize(tester, find.byType(AppTopBar), height: 58, tolerance: 0);
-      expect(
-        tester.getSize(find.byType(AppTopBar)).height,
-        greaterThan(AppSize.headerRow),
-      );
-      expect(inBar(find.byType(FittedBox)), findsNothing);
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.text('Notifications'),
-      );
-      expect(paragraph.textScaler, const TextScaler.linear(2));
-      expect(paragraph.size.height, closeTo(50, 0.5));
-      // The paragraph is painted at its own size: no ancestor transform.
-      expect(
-        paragraph.getTransformTo(null).getMaxScaleOnAxis(),
-        closeTo(1, 0.0001),
+        tester.getSemantics(button),
+        isSemantics(isButton: true, hasTapAction: true),
       );
       expectMinTarget(tester, find.byType(AppAvatarButton));
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('at text scale 2.0 a title plus a subtitle grows further', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        bar: (context) =>
-            AppTopBar.of(context, title: 'Alice', subtitle: '1,767 posts'),
-        textScale: 2,
-      );
-
-      // 2 x (25 + 19.6) + 8 = 97.2, rounded up.
-      expectSize(tester, find.byType(AppTopBar), height: 98, tolerance: 0);
-      expect(inBar(find.byType(FittedBox)), findsNothing);
+      await tester.tap(find.byType(AppAvatarButton));
+      expect(opened, 1);
+      // The page's name, not the brand's, is its heading.
       expect(
-        tester.getRect(find.text('1,767 posts')).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(AppTopBar)).bottom),
-      );
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('the body starts under the grown bar', (tester) async {
-      seed();
-      await pumpThemed(
-        tester,
-        BlocProvider<OnboardingBloc>.value(
-          value: onboarding,
-          child: Builder(
-            builder: (context) => Scaffold(
-              appBar: AppTopBar.of(context, title: 'Notifications'),
-              body: const SizedBox.expand(key: Key('body')),
-            ),
-          ),
-        ),
-        size: const Size(360, 800),
-        textScale: 2,
-        useScaffold: false,
-      );
-
-      expect(tester.getRect(find.byKey(const Key('body'))).top, 58);
-    });
-
-    testWidgets('the fixed constructor cannot grow: a block taller than '
-        '53dp at 2.0 is a loud overflow, not a silent clip or scale-down '
-        '(use AppTopBar.of)', (tester) async {
-      await pump(
-        tester,
-        bar: (_) => const AppTopBar(title: 'Alice', subtitle: '1,767 posts'),
-        textScale: 2,
-      );
-
-      expectSize(
-        tester,
-        find.byType(AppTopBar),
-        height: AppSize.headerRow,
-        tolerance: 0,
-      );
-      expect(inBar(find.byType(FittedBox)), findsNothing);
-      expect(inBar(find.byType(ClipRect)), findsNothing);
-      final error = tester.takeException();
-      expect(error, isFlutterError);
-      expect(error.toString(), contains('overflowed'));
-    });
-
-    testWidgets('the sliver overrides only the text scaler: the paddings '
-        'are those inside the app bar', (tester) async {
-      seed();
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: appLightTheme,
-          home: MediaQuery(
-            data: const MediaQueryData(
-              size: Size(360, 800),
-              padding: EdgeInsets.only(top: 24),
-              textScaler: TextScaler.linear(2),
-            ),
-            child: BlocProvider<OnboardingBloc>.value(
-              value: onboarding,
-              child: Scaffold(
-                body: CustomScrollView(
-                  slivers: [AppTopBar.sliver(title: 'Notifications')],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final inner = MediaQuery.of(tester.element(find.text('Notifications')));
-      expect(inner.textScaler, const TextScaler.linear(2));
-      // The app bar's safe area consumed the status bar inset.
-      expect(inner.padding.top, 0);
-      expect(tester.takeException(), isNull);
-    });
-
-    AppTopBar brand(BuildContext context, {String? title = 'Home'}) =>
-        AppTopBar.of(
-          context,
-          title: title,
-          wordmark: true,
-          style: AppTopBarStyle.primary,
-        );
-
-    testWidgets('wordmark: logo and DZEROTH at the start, the avatar at the '
-        'end, named by the title as the header', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pump(tester, bar: brand, openDrawer: () {});
-
-      expect(find.text('Home'), findsNothing);
-      final mark = tester.getRect(find.byType(DzMark));
-      final name = tester.getRect(find.text('DZEROTH'));
-      final avatar = tester.getRect(find.byType(AppAvatarButton));
-      expect(mark.left, AppHeaderTokens.visualInset);
-      expect(name.left, mark.right + 10);
-      expect(avatar.left, greaterThan(name.left));
-      expect(
-        tester.getRect(find.byType(AppAvatar)).right,
-        360 - AppHeaderTokens.visualInset,
-      );
-      expect(
-        tester.getSemantics(find.text('DZEROTH')),
-        isSemantics(label: 'Home', isHeader: true),
-      );
-      expect(find.bySemanticsLabel('DZEROTH'), findsNothing);
-      handle.dispose();
-    });
-
-    testWidgets('wordmark without a title is left out of semantics (the '
-        'screen has its own heading)', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pump(tester, bar: (context) => brand(context, title: null));
-
-      expect(find.text('DZEROTH'), findsOneWidget);
-      expect(find.bySemanticsLabel('DZEROTH'), findsNothing);
-      expect(
-        find.semantics.byPredicate(
-          (node) => node.flagsCollection.isHeader,
-          describeMatch: (_) => 'a header node',
-        ),
-        findsNothing,
+        tester.getSemantics(find.bySemanticsLabel('Posts')),
+        isSemantics(isHeader: true),
       );
       handle.dispose();
     });
 
-    testWidgets('wordmark fits at 360dp and text scale 2.0', (tester) async {
-      await pump(tester, bar: brand, openDrawer: () {}, textScale: 2);
-
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.text('DZEROTH'),
-      );
-      expect(paragraph.textScaler, const TextScaler.linear(2));
-      expect(paragraph.didExceedMaxLines, isFalse);
-      expect(
-        tester.getRect(find.text('DZEROTH')).right,
-        lessThanOrEqualTo(tester.getRect(find.byType(AppAvatarButton)).left),
-      );
-      expectNoOverflow(tester);
+    testWidgets('no picture outside the shell', (tester) async {
+      await _pump(tester, brand);
+      expect(find.byType(AppAvatarButton), findsNothing);
     });
+  });
 
-    testWidgets('two AppTopBarActions keep an 8dp gap', (tester) async {
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(
-          context,
-          title: 'Messages',
-          actions: [
-            AppTopBarAction(
-              icon: Icons.mail_outline,
-              tooltip: 'New message',
-              onPressed: () {},
-            ),
-            AppTopBarAction(
-              icon: Icons.settings_outlined,
-              tooltip: 'Settings',
-              onPressed: () {},
-            ),
-          ],
-        ),
-      );
-
-      final first = tester.getRect(find.byUiTooltip('New message'));
-      final second = tester.getRect(find.byUiTooltip('Settings'));
-      expect(second.left - first.right, greaterThanOrEqualTo(AppSpacing.sm));
-    });
-
-    testWidgets('AppTopBarAction is the shared 44 dp AppRoundAction (48 dp '
-        'target) at the end', (
+  testWidgets('a large text size grows the row; a long title is drawn '
+      'smaller, never cut', (tester) async {
+    await _pump(
       tester,
-    ) async {
-      var pressed = 0;
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(
-          context,
-          title: 'Messages',
-          actions: [
-            AppTopBarAction(
-              icon: Icons.mail_outline,
-              tooltip: 'New message',
-              onPressed: () => pressed++,
-            ),
-          ],
-        ),
-      );
-
-      final button = tester.widget<AppRoundAction>(
-        find.byType(AppRoundAction),
-      );
-      expect(button.tooltip, 'New message');
-      expect(
-        tester.getSize(find.byType(AppRoundAction)),
-        const Size.square(AppHeaderTokens.action),
-      );
-      expect(
-        tapAreaOf(tester, find.byType(InkResponse).last).size,
-        const Size.square(AppSpacing.minTapTarget),
-      );
-      expect(
-        tester.getRect(find.byType(AppRoundAction)).left,
-        greaterThan(tester.getRect(find.text('Messages')).right),
-      );
-      expectInsideHorizontally(tester, find.byType(AppRoundAction), 360);
-      await tester.tap(find.byUiTooltip('New message'));
-      expect(pressed, 1);
-    });
-
-    void matrix(
-      String name, {
-      required List<double> widths,
-      required List<double> textScales,
-      Map<double, double>? heights,
-    }) {
-      forEachThemeAndWidth(
-        'does not overflow and keeps 48dp targets ($name)',
-        (tester, env) async {
-          await pump(
-            tester,
-            bar: (context) => AppTopBar.of(
-              context,
-              title: 'A rather long page title that must ellipsize',
-              subtitle: 'and a long subtitle line as well',
-              actions: [
-                AppTopBarAction(
-                  icon: Icons.mail_outline,
-                  tooltip: 'New message',
-                  onPressed: () {},
-                ),
-              ],
-            ),
-            openDrawer: () {},
-            size: env.size,
-            brightness: env.brightness,
-            textScale: env.textScale,
-          );
-
-          expectNoOverflow(tester);
-          expect(inBar(find.byType(FittedBox)), findsNothing);
-          expect(
-            tapAreaOf(
-              tester,
-              find
-                  .descendant(
-                    of: find.byType(AppRoundAction),
-                    matching: find.byType(InkResponse),
-                  )
-                  .first,
-            ).size,
-            const Size.square(AppSpacing.minTapTarget),
-          );
-          expectInsideHorizontally(
-            tester,
-            find.byType(AppRoundAction),
-            env.size.width,
-          );
-          final narrow = env.size.width < AppBreakpoints.mobile;
-          expect(
-            find.byType(AppAvatarButton),
-            narrow ? findsOneWidget : findsNothing,
-          );
-          if (narrow) expectMinTarget(tester, find.byType(AppAvatarButton));
-          final bar = tester.getRect(find.byType(AppTopBar));
-          expect(
-            bar.height,
-            env.textScale > 1
-                ? greaterThan(AppSize.headerRow)
-                : AppSize.headerRow,
-          );
-          expect(
-            tester
-                .getRect(find.text('and a long subtitle line as well'))
-                .bottom,
-            lessThanOrEqualTo(bar.bottom),
-          );
-          await expectGolden(
-            tester,
-            find.byType(AppTopBar),
-            'app_top_bar',
-            env,
-          );
-        },
-        widths: widths,
-        textScales: textScales,
-        heights: heights,
-      );
-    }
-
-    matrix(
-      'redesign widths',
-      widths: kRedesignWidths,
-      textScales: kRedesignTextScales,
-      heights: kRedesignHeights,
+      AppTopBar(
+        title: 'Notifications',
+        actions: [_action('One'), _action('Two')],
+      ),
+      size: const Size(320, 640),
+      textScale: 2,
     );
-    matrix(
-      '600 and 1200 boundaries',
-      widths: kMatrixWidths,
-      textScales: kMatrixTextScalesLarge,
-    );
-
-    forEachThemeAndWidth(
-      'the wordmark bar does not overflow',
-      (tester, env) async {
-        await pump(
-          tester,
-          bar: (context) => AppTopBar.of(
-            context,
-            title: 'Home',
-            wordmark: true,
-            style: AppTopBarStyle.primary,
-          ),
-          openDrawer: () {},
-          size: env.size,
-          brightness: env.brightness,
-          textScale: env.textScale,
-        );
-
-        expectNoOverflow(tester);
-        expect(find.text('DZEROTH'), findsOneWidget);
-        expectInsideHorizontally(tester, find.text('DZEROTH'), env.size.width);
-      },
-      widths: kRedesignWidths,
-      textScales: kRedesignTextScales,
-      heights: kRedesignHeights,
+    expect(tester.takeException(), isNull);
+    expect(_height(tester), greaterThan(61));
+    expect(
+      find.ancestor(
+        of: find.text('Notifications'),
+        matching: find.byType(FittedBox),
+      ),
+      findsOneWidget,
     );
   });
 
-  group('AppTopBar.sliver', () {
-    testWidgets('a floating, snapping 53dp sliver app bar at '
-        '88 % alpha', (tester) async {
-      await pumpSliver(
+  forEachThemeAndWidth('nothing overflows', (tester, env) async {
+    for (final bar in [
+      AppTopBar(title: 'Notifications', actions: [_action('One')]),
+      const AppTopBar.brand(title: 'Posts'),
+    ]) {
+      await _pump(
         tester,
-        sliver: AppTopBar.sliver(title: 'Notifications'),
-      );
-
-      final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-      expect(bar.floating, isTrue);
-      expect(bar.snap, isTrue);
-      expect(bar.toolbarHeight, AppSize.headerRow);
-      expect(bar.backgroundColor!.a, closeTo(0.88, 0.005));
-      expect(
-        bar.backgroundColor!.withValues(alpha: 1),
-        appLightTheme.colorScheme.surface,
-      );
-      expect(find.text('Notifications'), findsOneWidget);
-      expect(find.byType(AppAvatar), findsOneWidget);
-    });
-
-    testWidgets('grows at text scale 2.0 for a title alone', (
-      tester,
-    ) async {
-      await pumpSliver(
-        tester,
-        sliver: AppTopBar.sliver(title: 'Notifications'),
-        textScale: 2,
-      );
-
-      final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-      expect(bar.toolbarHeight, 58);
-      expectSize(tester, find.byType(AppBar), height: 58, tolerance: 0);
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.text('Notifications'),
-      );
-      expect(paragraph.textScaler, const TextScaler.linear(2));
-      expect(
-        find.descendant(
-          of: find.byType(SliverAppBar),
-          matching: find.byType(FittedBox),
-        ),
-        findsNothing,
+        bar,
+        size: env.size,
+        textScale: env.textScale,
+        brightness: env.brightness,
+        openDrawer: () {},
       );
       expectNoOverflow(tester);
-    });
-
-    testWidgets('grows further with a subtitle', (tester) async {
-      await pumpSliver(
-        tester,
-        sliver: AppTopBar.sliver(title: 'Alice', subtitle: '1,767 posts'),
-        textScale: 2,
-      );
-
-      final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-      expect(bar.toolbarHeight, 98);
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('the wordmark replaces the title', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpSliver(
-        tester,
-        sliver: AppTopBar.sliver(
-          title: 'Home',
-          wordmark: true,
-          style: AppTopBarStyle.primary,
-        ),
-      );
-
-      expect(find.text('Home'), findsNothing);
       expect(
-        tester.getSemantics(find.text('DZEROTH')),
-        isSemantics(label: 'Home', isHeader: true),
+        tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+        buildAppTheme(brightness: env.brightness).colorScheme.surface,
       );
-      expect(
-        tester.getRect(find.byType(DzMark)).left,
-        AppHeaderTokens.visualInset,
-      );
-      handle.dispose();
-    });
-
+    }
   });
 }

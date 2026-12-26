@@ -8,7 +8,6 @@ import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../core/feature_flags/feature_flags.dart' show needsUpdateFor;
@@ -77,12 +76,10 @@ class _ConnectedEncryptionStatusCardState
     try {
       bool confirmed;
       try {
-        final host = TabletModalHost.of(context);
         final navigator = Navigator.of(context, rootNavigator: true);
         confirmed =
             await showAppDialog<bool>(
               context: navigator.context,
-              host: host,
               destructive: true,
               maxWidth: AppSize.alertDialogMax,
               builder: (_) => const AppConfirmDialog(

@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
@@ -19,7 +20,9 @@ import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../../beacons/presentation/widgets/cards/beacon_row.dart';
 import '../../../beacons/presentation/widgets/cards/plan_card_frame.dart';
+import '../../../beacons/presentation/widgets/cards/plan_view_builder.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import '../../data/rankings_repository.dart';
 import '../../domain/ranking_models.dart';
@@ -102,7 +105,7 @@ class CreatorRankScreen extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
                   ? double.infinity
-                  : 280,
+                  : 260,
             ),
             child: AppSegmentedChoice<RankingWindow>(
               label: 'Period',
@@ -129,7 +132,7 @@ class CreatorRankScreen extends StatelessWidget {
   Widget _failed(BuildContext context, AppException error) =>
       error is NotFoundException
       ? AppEmptyView(
-          icon: Icons.emoji_events_outlined,
+          icon: DzIcons.trophy,
           title: "@$handle isn't on the rankings",
           subtitle: 'Only people who chose a city appear there.',
           action: AppPillButton(
@@ -139,7 +142,7 @@ class CreatorRankScreen extends StatelessWidget {
           ),
         )
       : AppEmptyView(
-          icon: Icons.error_outline_rounded,
+          icon: DzIcons.warning,
           title: commonActionErrorMessage(
             error,
             fallback: 'Unable to load this place right now.',
@@ -159,17 +162,12 @@ class CreatorRankScreen extends StatelessWidget {
     final theme = Theme.of(context);
     Widget heading(String text) => Semantics(
       header: true,
-      child: Text(
-        text,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+      child: Text(text, style: AppTextStyles.dzHeadingS(theme)),
     );
     Widget box(List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: AppSurface(
+        radius: AppRadius.box,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
@@ -185,7 +183,7 @@ class CreatorRankScreen extends StatelessWidget {
       ]),
       if (rank.weeks.length > 1)
         box([
-          heading('Last ${rank.weeks.length} weeks'),
+          heading('Last ${_words(rank.weeks.length)} weeks'),
           Text(
             'Place in ${rank.regionLabel}, 1st is best',
             style: AppTextStyles.dzMeta(theme),
@@ -209,6 +207,15 @@ class CreatorRankScreen extends StatelessWidget {
       ],
     ];
   }
+
+  static String _words(int n) => switch (n) {
+    2 => 'two',
+    3 => 'three',
+    4 => 'four',
+    5 => 'five',
+    6 => 'six',
+    _ => '$n',
+  };
 
   Widget _who(BuildContext context, CreatorRank rank, RankingWindow window) {
     final theme = Theme.of(context);
@@ -241,8 +248,10 @@ class CreatorRankScreen extends StatelessWidget {
       children: [
         Text(
           rank.displayName,
-          style: AppTextStyles.dzHeading(theme)
-              .copyWith(fontSize: phone ? 20 : 24, height: 1.25),
+          style: AppTextStyles.dzHeading(theme).copyWith(
+            fontSize: phone ? 22 : 26,
+            height: phone ? 27 / 22 : 31 / 26,
+          ),
         ),
         Text(
           [
@@ -269,7 +278,7 @@ class CreatorRankScreen extends StatelessWidget {
                 name: rank.displayName,
                 radius: phone ? 32 : 40,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(child: who),
               if (rank.rank > 0 && !stacked) ...[
                 const SizedBox(width: 12),
@@ -305,6 +314,7 @@ class CreatorRankScreen extends StatelessWidget {
             child: Builder(
               builder: (anchor) => AppPillButton(
                 label: 'Share rank',
+                icon: DzIcons.share,
                 stretch: true,
                 variant: AppButtonVariant.navy,
                 onPressed: () => showPostShareMenu(
@@ -321,44 +331,38 @@ class CreatorRankScreen extends StatelessWidget {
     );
   }
 
+  /// The plan as every list shows it, once it is read; its name and when
+  /// until then, and for a viewer who may not see more.
   Widget _plan(BuildContext context, ActivePlanPreview plan) {
     final theme = Theme.of(context);
-    void open() => context.push(AppRouter.planPath(plan.beaconId));
-    return MergeSemantics(
-      child: PlanCardFrame(
-        onTap: open,
-        child: Padding(
-          padding: PlanCardFrame.padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                formatScheduledTime(plan.startAt),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: context.appColors.accentText,
-                  fontWeight: FontWeight.w700,
+    void open() => openPlan(context, plan.beaconId);
+    return PlanViewBuilder(
+      beaconId: plan.beaconId,
+      builder: (context, view, {required loading}) => view != null
+          ? BeaconRow(view: view, margin: EdgeInsets.zero, onTap: open)
+          : MergeSemantics(
+              child: PlanCardFrame(
+                onTap: open,
+                child: Padding(
+                  padding: PlanCardFrame.padding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        formatScheduledTime(plan.startAt),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: context.appColors.accentText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(plan.title, style: AppTextStyles.dzCardTitle(theme)),
+                      if (plan.venue.isNotEmpty)
+                        Text(plan.venue, style: AppTextStyles.dzMeta(theme)),
+                    ],
+                  ),
                 ),
               ),
-              Text(
-                plan.title,
-                style: AppTextStyles.dzCardTitle(theme)
-                    .copyWith(fontSize: AppFontSize.heading),
-              ),
-              if (plan.venue.isNotEmpty)
-                Text(plan.venue, style: AppTextStyles.dzMeta(theme)),
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppPillButton(
-                  label: 'See the plan',
-                  compact: true,
-                  onPressed: open,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

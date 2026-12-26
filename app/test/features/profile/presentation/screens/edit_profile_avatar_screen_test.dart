@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 
 class MockIdentityRepository extends Mock implements IdentityRepository {}
@@ -133,7 +135,7 @@ void main() {
 
     expect(find.bySemanticsLabel('Profile photo'), findsOneWidget);
     expect(find.bySemanticsLabel('Change profile photo'), findsNothing);
-    expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+    expect(findDz(DzIcons.camera), findsNothing);
   });
 
   testWidgets('media on: tap the photo, preview it, Save uploads and sends '

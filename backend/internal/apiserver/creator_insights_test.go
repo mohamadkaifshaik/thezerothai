@@ -69,11 +69,12 @@ func TestTopPostsAdapter(t *testing.T) {
 	}
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	long := strings.Repeat("日", 150)
-	got, err := (topPostsAdapter{fakeTopSource{ps: []*posts.Post{{ID: "p1", Text: long, CreatedAt: at, ViewCount: 7, LikeCount: 2, ReplyCount: 1}}}}).TopPostsByViews(ctx, "u", 5)
-	if err != nil || len(got) != 1 {
+	got, err := (topPostsAdapter{fakeTopSource{ps: []*posts.Post{{ID: "p1", Text: long, CreatedAt: at, ViewCount: 7, LikeCount: 2, ReplyCount: 1,
+		Media: []posts.MediaRef{{ThumbURL: "thumb-1"}, {ThumbURL: "thumb-2"}}}, {ID: "p2"}}}}).TopPostsByViews(ctx, "u", 5)
+	if err != nil || len(got) != 2 {
 		t.Fatalf("got %v, %v", got, err)
 	}
-	if p := got[0]; p.ID != "p1" || len([]rune(p.Text)) != 140 || !p.CreatedAt.Equal(at) || p.ViewCount != 7 || p.LikeCount != 2 || p.ReplyCount != 1 {
+	if p := got[0]; p.ID != "p1" || len([]rune(p.Text)) != 140 || !p.CreatedAt.Equal(at) || p.ViewCount != 7 || p.LikeCount != 2 || p.ReplyCount != 1 || p.ThumbURL != "thumb-1" || got[1].ThumbURL != "" {
 		t.Fatalf("converted = %+v", p)
 	}
 	if cutText("short", 140) != "short" {

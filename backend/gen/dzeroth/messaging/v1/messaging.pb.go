@@ -909,6 +909,8 @@ const (
 	GroupEventKind_GROUP_EVENT_KIND_ENCRYPTION_RESET GroupEventKind = 12
 	// The group's plan was chosen, changed or taken off (Group.beacon_id says which it is now).
 	GroupEventKind_GROUP_EVENT_KIND_PLAN_CHANGED GroupEventKind = 13
+	// The group's photo was set, changed or removed (Group.avatar_url says which it is now).
+	GroupEventKind_GROUP_EVENT_KIND_PHOTO_CHANGED GroupEventKind = 14
 )
 
 // Enum value maps for GroupEventKind.
@@ -928,6 +930,7 @@ var (
 		11: "GROUP_EVENT_KIND_INFO_UNLOCKED",
 		12: "GROUP_EVENT_KIND_ENCRYPTION_RESET",
 		13: "GROUP_EVENT_KIND_PLAN_CHANGED",
+		14: "GROUP_EVENT_KIND_PHOTO_CHANGED",
 	}
 	GroupEventKind_value = map[string]int32{
 		"GROUP_EVENT_KIND_UNSPECIFIED":         0,
@@ -944,6 +947,7 @@ var (
 		"GROUP_EVENT_KIND_INFO_UNLOCKED":       11,
 		"GROUP_EVENT_KIND_ENCRYPTION_RESET":    12,
 		"GROUP_EVENT_KIND_PLAN_CHANGED":        13,
+		"GROUP_EVENT_KIND_PHOTO_CHANGED":       14,
 	}
 )
 
@@ -5111,9 +5115,14 @@ type Group struct {
 	BeaconId string `protobuf:"bytes,21,opt,name=beacon_id,json=beaconId,proto3" json:"beacon_id,omitempty"`
 	// ListGroups only: up to 2 other members in join order, for the group's picture (live profiles, 60 s). A member who
 	// deleted the account is left out.
-	Faces         []*v1.AuthorSnapshot `protobuf:"bytes,22,rep,name=faces,proto3" json:"faces,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Faces []*v1.AuthorSnapshot `protobuf:"bytes,22,rep,name=faces,proto3" json:"faces,omitempty"`
+	// The group's photo (400 px, and 96 px for rows); both empty when it has none, and the members' faces stand for it.
+	// Like the name it is stored by the server (not end-to-end encrypted). The image goes with its uploader's account,
+	// so a client must have something to show when it no longer loads.
+	AvatarUrl      string `protobuf:"bytes,23,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	AvatarThumbUrl string `protobuf:"bytes,24,opt,name=avatar_thumb_url,json=avatarThumbUrl,proto3" json:"avatar_thumb_url,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Group) Reset() {
@@ -5298,6 +5307,20 @@ func (x *Group) GetFaces() []*v1.AuthorSnapshot {
 		return x.Faces
 	}
 	return nil
+}
+
+func (x *Group) GetAvatarUrl() string {
+	if x != nil {
+		return x.AvatarUrl
+	}
+	return ""
+}
+
+func (x *Group) GetAvatarThumbUrl() string {
+	if x != nil {
+		return x.AvatarThumbUrl
+	}
+	return ""
 }
 
 type GroupMessage struct {
@@ -6098,8 +6121,11 @@ type UpdateGroupSettingsRequest struct {
 	InfoAdminsOnly *bool                  `protobuf:"varint,4,opt,name=info_admins_only,json=infoAdminsOnly,proto3,oneof" json:"info_admins_only,omitempty"`
 	Muted          *bool                  `protobuf:"varint,5,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
 	BeaconId       *string                `protobuf:"bytes,6,opt,name=beacon_id,json=beaconId,proto3,oneof" json:"beacon_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Set => the group's photo: a READY media id with purpose GROUP_AVATAR that the caller uploaded and that belongs to no
+	// group yet; "" removes the photo.
+	AvatarMediaId *string `protobuf:"bytes,7,opt,name=avatar_media_id,json=avatarMediaId,proto3,oneof" json:"avatar_media_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateGroupSettingsRequest) Reset() {
@@ -6170,6 +6196,13 @@ func (x *UpdateGroupSettingsRequest) GetMuted() bool {
 func (x *UpdateGroupSettingsRequest) GetBeaconId() string {
 	if x != nil && x.BeaconId != nil {
 		return *x.BeaconId
+	}
+	return ""
+}
+
+func (x *UpdateGroupSettingsRequest) GetAvatarMediaId() string {
+	if x != nil && x.AvatarMediaId != nil {
+		return *x.AvatarMediaId
 	}
 	return ""
 }
@@ -9764,7 +9797,7 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12\x1d\n" +
 	"\n" +
 	"device_ids\x18\x04 \x03(\tR\tdeviceIds\x12*\n" +
-	"\x11rejoin_device_ids\x18\x05 \x03(\tR\x0frejoinDeviceIds\"\xf1\a\n" +
+	"\x11rejoin_device_ids\x18\x05 \x03(\tR\x0frejoinDeviceIds\"\xba\b\n" +
 	"\x05Group\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
@@ -9793,7 +9826,10 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\fcaller_muted\x18\x13 \x01(\bR\vcallerMuted\x12>\n" +
 	"\bsettings\x18\x14 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\x12\x1b\n" +
 	"\tbeacon_id\x18\x15 \x01(\tR\bbeaconId\x127\n" +
-	"\x05faces\x18\x16 \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x05faces\"\xfe\x05\n" +
+	"\x05faces\x18\x16 \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x05faces\x12\x1d\n" +
+	"\n" +
+	"avatar_url\x18\x17 \x01(\tR\tavatarUrl\x12(\n" +
+	"\x10avatar_thumb_url\x18\x18 \x01(\tR\x0eavatarThumbUrl\"\xfe\x05\n" +
 	"\fGroupMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12!\n" +
@@ -9860,19 +9896,21 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\a_pinnedB\v\n" +
 	"\t_archived\"\\\n" +
 	"\x1aUpdateChatSettingsResponse\x12>\n" +
-	"\bsettings\x18\x01 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\"\xb0\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\"\xf1\x02\n" +
 	"\x1aUpdateGroupSettingsRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12%\n" +
 	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12-\n" +
 	"\x10info_admins_only\x18\x04 \x01(\bH\x01R\x0einfoAdminsOnly\x88\x01\x01\x12\x19\n" +
 	"\x05muted\x18\x05 \x01(\bH\x02R\x05muted\x88\x01\x01\x12 \n" +
-	"\tbeacon_id\x18\x06 \x01(\tH\x03R\bbeaconId\x88\x01\x01B\x0e\n" +
+	"\tbeacon_id\x18\x06 \x01(\tH\x03R\bbeaconId\x88\x01\x01\x12+\n" +
+	"\x0favatar_media_id\x18\a \x01(\tH\x04R\ravatarMediaId\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\x13\n" +
 	"\x11_info_admins_onlyB\b\n" +
 	"\x06_mutedB\f\n" +
 	"\n" +
-	"_beacon_id\"P\n" +
+	"_beacon_idB\x12\n" +
+	"\x10_avatar_media_id\"P\n" +
 	"\x1bUpdateGroupSettingsResponse\x121\n" +
 	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"\xcb\x01\n" +
 	"\x1cCreateChatMediaUploadRequest\x12'\n" +
@@ -10187,7 +10225,7 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"*MESSAGE_SUGGESTION_REASON_COMMUNITY_MEMBER\x10\x04*\\\n" +
 	"\x11EpochMessageOrder\x12#\n" +
 	"\x1fEPOCH_MESSAGE_ORDER_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1eEPOCH_MESSAGE_ORDER_CREATED_AT\x10\x01*\xf6\x03\n" +
+	"\x1eEPOCH_MESSAGE_ORDER_CREATED_AT\x10\x01*\x9a\x04\n" +
 	"\x0eGroupEventKind\x12 \n" +
 	"\x1cGROUP_EVENT_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15GROUP_EVENT_KIND_TEXT\x10\x01\x12\x1c\n" +
@@ -10203,7 +10241,8 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x12\"\n" +
 	"\x1eGROUP_EVENT_KIND_INFO_UNLOCKED\x10\v\x12%\n" +
 	"!GROUP_EVENT_KIND_ENCRYPTION_RESET\x10\f\x12!\n" +
-	"\x1dGROUP_EVENT_KIND_PLAN_CHANGED\x10\r*h\n" +
+	"\x1dGROUP_EVENT_KIND_PLAN_CHANGED\x10\r\x12\"\n" +
+	"\x1eGROUP_EVENT_KIND_PHOTO_CHANGED\x10\x0e*h\n" +
 	"\x0fGroupEncryption\x12 \n" +
 	"\x1cGROUP_ENCRYPTION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15GROUP_ENCRYPTION_NONE\x10\x01\x12\x18\n" +

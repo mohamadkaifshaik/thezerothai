@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
@@ -63,9 +66,9 @@ part 'gif_tile.dart';
 /// high-density column, or a frame wider than the 1080 px thumb): then the
 /// full `url` loads. Most tiles show the thumbnail while waiting. Thin strips
 /// request it only if the original fails, to avoid competing downloads. The detail view
-/// passes [useFullImage] to show `url` instead. Data saver, or High-quality
-/// images set to Never (or Wi-Fi only on mobile data), turns that exception
-/// off in the feed: the thumbnail only (Settings > Data usage); the detail
+/// passes [useFullImage] to show `url` instead. High-quality photos set to
+/// Never, or to On Wi-Fi (as Data saver does) on mobile data, turn that
+/// exception off in the feed: the thumbnail only (Settings > Data usage); the detail
 /// view and the photo viewer still load the full image.
 ///
 /// A GIF (`MediaRef.content_type == image/gif`) fills the same frame: its
@@ -978,7 +981,7 @@ Widget _feedImage(
         _aspectOf(media),
         dpr,
       );
-      // Settings > Data usage: Data saver, "Never", or "Wi-Fi only" on mobile
+      // Settings > Data usage: "Never", or "On Wi-Fi" (Data saver too) on mobile
       // data keep the feed on the thumbnail (true without the cubit).
       final allowFull = context.select<DataUsageCubit?, bool>(
         (cubit) => cubit?.state.feedMayLoadFull ?? true,
@@ -1069,10 +1072,7 @@ Widget _cached(
         }
         return ColoredBox(
           color: colors.surfaceContainerHigh,
-          child: Icon(
-            Icons.broken_image_outlined,
-            color: colors.onSurfaceVariant,
-          ),
+          child: DzIcon(DzIcons.image, color: colors.onSurfaceVariant),
         );
       },
     ),
@@ -1211,11 +1211,7 @@ class PostMediaPreview extends StatelessWidget {
           ),
           child: const Padding(
             padding: EdgeInsets.all(AppSpacing.sm),
-            child: Icon(
-              Icons.play_arrow_rounded,
-              color: AppPalette.white,
-              size: 24,
-            ),
+            child: DzIcon(DzIcons.play, color: AppPalette.white, size: 24),
           ),
         ),
       ),

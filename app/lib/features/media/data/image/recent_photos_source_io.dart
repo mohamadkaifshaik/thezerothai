@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:photo_manager/photo_manager.dart';
 
+import '../../../../core/platform/system_settings.dart';
+
 import 'recent_photos_source.dart';
 
 /// Android and iOS: `photo_manager`. Desktop has no strip (null).
@@ -80,7 +82,7 @@ class PhotoManagerRecentPhotos implements RecentPhotosSource {
       PhotoManager.presentLimited(type: RequestType.image);
 
   @override
-  Future<void> openSettings() => PhotoManager.openSetting();
+  Future<void> openSettings() => openSystemSettings();
 
   static RecentPhotosAccess _map(PermissionState state) => switch (state) {
     PermissionState.authorized => RecentPhotosAccess.granted,

@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/widgets/layout/tablet_modal.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -37,7 +36,6 @@ Future<void> showSharePostPicker(
   required SharePostTarget target,
   PeopleSource? source,
 }) {
-  final host = TabletModalHost.of(context);
   final onboarding = context.read<OnboardingBloc>();
   final messaging = context.read<MessagingRepository>();
   final graph = context.read<GraphRepository>();
@@ -46,26 +44,21 @@ Future<void> showSharePostPicker(
   return showDialog<void>(
     context: context,
     useRootNavigator: true,
-    useSafeArea: host == null,
+    useSafeArea: false,
     barrierDismissible: true,
     barrierLabel: 'Close',
-    builder: (dialogContext) {
-      final dialog = MultiRepositoryProvider(
-        providers: [
-          BlocProvider<OnboardingBloc>.value(value: onboarding),
-          RepositoryProvider<MessagingRepository>.value(value: messaging),
-          RepositoryProvider<GraphRepository>.value(value: graph),
-          RepositoryProvider<IdentityRepository>.value(value: identity),
-          RepositoryProvider<UnexpectedErrorReporter>.value(value: reporter),
-        ],
-        child: MessageDialog(
-          host: host,
-          builder: (_) => RecipientPicker(share: target, source: source),
-        ),
-      );
-      return host == null
-          ? dialog
-          : TabletModalScope(host: host, child: dialog);
-    },
+    builder: (_) => MultiRepositoryProvider(
+      providers: [
+        BlocProvider<OnboardingBloc>.value(value: onboarding),
+        RepositoryProvider<MessagingRepository>.value(value: messaging),
+        RepositoryProvider<GraphRepository>.value(value: graph),
+        RepositoryProvider<IdentityRepository>.value(value: identity),
+        RepositoryProvider<UnexpectedErrorReporter>.value(value: reporter),
+      ],
+      child: MessageDialog(
+        height: kNewMessageDialogHeight,
+        builder: (_) => RecipientPicker(share: target, source: source),
+      ),
+    ),
   );
 }

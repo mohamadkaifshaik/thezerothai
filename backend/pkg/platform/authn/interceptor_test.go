@@ -329,6 +329,42 @@ func TestAccountStatusInterceptor_AllowRestricted(t *testing.T) {
 	}
 }
 
+// TestAccountStatusInterceptor_AllowSuspended: the procedures named for a SUSPENDED caller stay closed to a DELETING one.
+func TestAccountStatusInterceptor_AllowSuspended(t *testing.T) {
+	type acct = struct {
+		exists bool
+		status authn.AccountStatus
+	}
+	for _, tt := range []struct {
+		name      string
+		status    authn.AccountStatus
+		allowed   string
+		wantAllow bool
+	}{
+		{"suspended, procedure allowed", authn.AccountStatusSuspended, procedure, true},
+		{"suspended, another procedure allowed", authn.AccountStatusSuspended, "/x.v1.S/Other", false},
+		{"deleting, procedure allowed for suspended only", authn.AccountStatusDeleting, procedure, false},
+		{"unknown status", authn.AccountStatusUnknown, procedure, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			provider := fakeAccountStatusProvider{byUID: map[string]acct{"u": {true, tt.status}}}
+			idVerifier := fakeIDTokenVerifier{tokens: map[string]authn.Claims{"good": {UID: "u"}}}
+			srv := newServer(t, authn.IDTokenInterceptor(idVerifier),
+				authn.AccountStatusInterceptor(provider, authn.ProfileExemptProcedures(), authn.AllowSuspended(tt.allowed)))
+			err := call(t, srv, map[string]string{"Authorization": "Bearer good"})
+			if tt.wantAllow {
+				if err != nil {
+					t.Fatalf("want pass, got %v", err)
+				}
+				return
+			}
+			if err == nil || codeOf(t, err) != connect.CodePermissionDenied {
+				t.Fatalf("err = %v, want permission denied", err)
+			}
+		})
+	}
+}
+
 func TestIsRecentSignIn_FailsClosedOnNonPositiveMaxAge(t *testing.T) {
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	ctx := authn.WithClaims(context.Background(), authn.Claims{UID: "u", AuthTime: now})

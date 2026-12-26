@@ -7,6 +7,8 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../shared/widgets/post/media/video_picture.dart';
+
 import '../../../data/image/text_layer_paint.dart';
 import '../../../data/video/video_artwork.dart';
 import '../../../domain/edit_layer.dart';
@@ -131,7 +133,7 @@ class _VideoStageState extends State<VideoStage> {
                                 const ColoredBox(color: EditorColors.button),
                           )
                         else
-                          VideoPlayer(widget.player),
+                          VideoPicture(widget.player),
                         if (widget.cover == null && cue != null)
                           _caption(cue.text, rect.size),
                         if (widget.cover == null && text != null)

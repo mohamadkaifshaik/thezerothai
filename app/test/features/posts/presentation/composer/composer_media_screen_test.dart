@@ -15,7 +15,7 @@ import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/media/presentation/widgets/alt_text_editor.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
-import 'package:dzeroth/shared/widgets/primitives/inputs/app_form_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -31,6 +31,8 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -156,8 +158,7 @@ void main() {
   ) async {
     await open(tester, mediaOn: false);
 
-    expect(find.byTooltip('Add photos'), findsNothing);
-    expect(find.byIcon(Icons.image_outlined), findsNothing);
+    expect(mediaTool, findsNothing);
     expect(postButton(tester).onPressed, isNull);
   });
 
@@ -179,8 +180,7 @@ void main() {
         'leaves the photo attached', (tester) async {
       await open(tester);
       picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'Photos');
 
       expect(find.text('Edit image'), findsOneWidget);
       await tester.tap(find.text('Next'));
@@ -195,8 +195,7 @@ void main() {
         stubPhotoGallery(available: available);
         await open(tester);
         picker.next = [imageBytes('a')];
-        await tester.tap(find.byTooltip('Add photos'));
-        await tester.pumpAndSettle();
+        await addMedia(tester, 'Photos');
 
         final editor = tester.widget<PhotoEditorView>(
           find.byType(PhotoEditorView),
@@ -208,8 +207,7 @@ void main() {
     testWidgets('two photos go straight to the composer', (tester) async {
       await open(tester);
       picker.next = [imageBytes('a'), imageBytes('b')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'Photos');
 
       expect(find.text('Edit image'), findsNothing);
       expect(find.bySemanticsLabel('Photo 1 of 2'), findsOneWidget);
@@ -219,8 +217,7 @@ void main() {
       await open(tester);
       await addPhotos(tester, ['a']);
       picker.next = [imageBytes('b')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'Photos');
 
       expect(find.text('Edit image'), findsNothing);
       expect(find.bySemanticsLabel('Photo 2 of 2'), findsOneWidget);
@@ -231,9 +228,10 @@ void main() {
       final processor = FakeImageProcessor(gated: true);
       await open(tester, processor: processor);
       picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pump();
-      await tester.pump();
+      await openMediaMenu(tester);
+      await tester.tap(mediaMenuRow('Photos'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.bySemanticsLabel('Photo 1 of 1, preparing'), findsOneWidget);
       expect(find.text('Edit image'), findsNothing);
 
@@ -249,9 +247,10 @@ void main() {
       final processor = FakeImageProcessor(gated: true);
       await open(tester, processor: processor);
       picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pump();
-      await tester.pump();
+      await openMediaMenu(tester);
+      await tester.tap(mediaMenuRow('Photos'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip('Remove photo 1'));
       await tester.pumpAndSettle();
 
@@ -263,8 +262,7 @@ void main() {
         'changes', (tester) async {
       await open(tester, size: const Size(500, 900));
       picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await addMedia(tester, 'Photos');
       expect(find.text('Edit image'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Cancel'));
       await tester.pumpAndSettle();
@@ -294,10 +292,7 @@ void main() {
     await addPhotos(tester, List.generate(20, (i) => i.toString()));
 
     expect(find.byTooltip('20 photos is the limit'), findsOneWidget);
-    final button = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.image_outlined),
-    );
-    expect(button.onPressed, isNull);
+    expect(toolIsOn(tester, mediaTool), isFalse);
   });
 
   testWidgets('Post uploads the photos then creates the post and closes', (
@@ -404,8 +399,7 @@ void main() {
     await open(tester);
     picker.failWith = StateError('denied');
 
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
+    await addMedia(tester, 'Photos');
 
     expect(find.textContaining("Couldn't open your photos"), findsOneWidget);
   });
@@ -512,8 +506,7 @@ void main() {
       await addPhotos(tester, List.generate(20, (i) => i.toString()));
 
       expect(tester.takeException(), isNull);
-      final add = tester.getSize(find.byType(AddPhotoButton));
-      expect(add, const Size.square(48));
+      expectMinTarget(tester, mediaTool);
       final tile = find.byType(AttachmentTile).first;
       expect(tester.getSize(tile), const Size(120, 150));
       final clip = tester.widget<ClipRRect>(
@@ -531,7 +524,7 @@ void main() {
     );
     final editorCancel = find.descendant(
       of: editor,
-      matching: find.text('Cancel'),
+      matching: find.byTooltip('Close'),
     );
     final tileAlt = find.descendant(
       of: find.byType(AttachmentTile),
@@ -760,7 +753,7 @@ void main() {
             fullScreen ? findsNothing : findsOneWidget,
           );
           final box = tester.getRect(
-            find.descendant(of: editor, matching: find.byType(AppFormHeader)),
+            find.descendant(of: editor, matching: find.byType(AppBackHeader)),
           );
           if (fullScreen) {
             expect(box.left, 0);
@@ -792,12 +785,9 @@ void main() {
           expect(tester.takeException(), isNull);
           for (final target in [
             find.widgetWithText(AppPillButton, 'Save'),
-            find.widgetWithText(AppPillButton, 'Cancel'),
+            find.byTooltip('Close'),
           ]) {
-            expect(
-              tester.getSize(target).height,
-              greaterThanOrEqualTo(AppSpacing.minTapTarget),
-            );
+            expectMinTarget(tester, target);
           }
         });
       }
@@ -848,10 +838,10 @@ void main() {
               final screen = Rect.fromLTWH(0, 0, width, 900);
               for (final target in [
                 inEditor(find.widgetWithText(AppPillButton, 'Save')),
-                inEditor(find.widgetWithText(AppPillButton, 'Cancel')),
+                inEditor(find.byTooltip('Close')),
               ]) {
                 final r = tester.getRect(target);
-                expect(r.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+                expectMinTarget(tester, target);
                 expect(screen.inflate(0.5).contains(r.topLeft), isTrue);
                 expect(screen.inflate(0.5).contains(r.bottomRight), isTrue);
               }
@@ -887,7 +877,7 @@ void main() {
       expect(tester.takeException(), isNull);
       for (final target in [
         inEditor(find.widgetWithText(AppPillButton, 'Save')),
-        inEditor(find.widgetWithText(AppPillButton, 'Cancel')),
+        inEditor(find.byTooltip('Close')),
       ]) {
         final r = tester.getRect(target);
         expect(r.bottom, lessThanOrEqualTo(640 - 300 + 0.5));

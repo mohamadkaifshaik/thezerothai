@@ -18,9 +18,6 @@ class _PrivacyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
     return Container(
       margin: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.md,
@@ -33,27 +30,18 @@ class _PrivacyNotice extends StatelessWidget {
         vertical: AppSpacing.smd,
       ),
       decoration: BoxDecoration(
-        color: light ? AppFollowRequests.noticeLight : colors.primaryContainer,
+        color: context.appColors.tealTint,
         borderRadius: BorderRadius.circular(AppRadius.field),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _RequestGlyph.lock.draw(
-            18,
-            light ? AppPalette.tealText : colors.onPrimaryContainer,
-          ),
+          _RequestGlyph.lock.draw(18, context.appColors.accentText),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Your posts are protected. Only people you accept can see them.',
-              style: _requestText(
-                13,
-                light
-                    ? AppFollowRequests.noticeInkLight
-                    : colors.onPrimaryContainer,
-                height: 19 / 13,
-              ),
+              style: _requestText(13, context.appColors.text2, height: 19 / 13),
             ),
           ),
         ],
@@ -127,7 +115,6 @@ class _RequestRow extends StatelessWidget {
   Widget _actions(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
     final handle = '@${item.user.handle}';
     final answer = this.answer;
     final state = answer?.followState;
@@ -172,11 +159,7 @@ class _RequestRow extends StatelessWidget {
             child: Ink(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: light
-                      ? AppFollowRequests.declineBorderLight
-                      : colors.outline,
-                ),
+                border: Border.all(color: colors.outline),
               ),
               child: Center(
                 child: _RequestGlyph.close.draw(16, colors.onSurface),

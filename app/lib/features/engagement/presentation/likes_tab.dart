@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
@@ -27,12 +28,12 @@ import 'widgets/saved_rows.dart';
 /// (the server caches the list for 60 s).
 const kLikesEmptyTitle = 'No likes yet';
 const kLikesEmptyBody =
-    'Posts you like are listed here. Dzeroth keeps your 1,000 most recent '
+    'Posts you like are listed here. DZEROTH keeps your 1,000 most recent '
     'likes, and a new like can take a minute to show up.';
 
 /// Under the last row once there is no next page.
 const kLikesEndNote =
-    "That's all of them. Dzeroth keeps your 1,000 most recent likes.";
+    "That's all of them. DZEROTH keeps your 1,000 most recent likes.";
 
 /// Shown instead of the list when the server answers FEATURE_DISABLED (or
 /// UNIMPLEMENTED) to the list: the screen hides the tab right after.
@@ -172,12 +173,12 @@ class _LikesTabView extends StatelessWidget {
           loadingLabel: 'Loading likes',
           noticeMessage: (error) => listNoticeMessage(error, noun: 'likes'),
           empty: const AppEmptyView(
-            icon: Icons.favorite_border,
+            icon: DzIcons.like,
             title: kLikesEmptyTitle,
             subtitle: kLikesEmptyBody,
           ),
           unavailable: const AppEmptyView(
-            icon: Icons.favorite_border,
+            icon: DzIcons.like,
             title: kLikesUnavailableTitle,
             subtitle: kLikesUnavailableBody,
           ),

@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +33,7 @@ class _Gallery extends StatelessWidget {
             IconButton(
               onPressed: () {},
               tooltip: 'Search',
-              icon: const Icon(Icons.search),
+              icon: const DzIcon(DzIcons.search),
             ),
             FilterChip(
               label: const Text('Chip'),

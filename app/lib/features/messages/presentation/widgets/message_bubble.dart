@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -155,20 +159,14 @@ BoxDecoration messageBubbleDecoration(
     );
   }
   final light = Theme.of(context).brightness == Brightness.light;
-  if (light) {
-    return BoxDecoration(
-      color: own ? AppPalette.navy : AppPalette.white,
-      borderRadius: shape,
-    );
-  }
-  if (own) {
-    return BoxDecoration(
-      color: context.appColors.primaryFill,
-      borderRadius: shape,
-      boxShadow: AppMessagesLayout.mineShadow,
-    );
-  }
-  return BoxDecoration(color: colors.surfaceContainerHigh, borderRadius: shape);
+  return BoxDecoration(
+    color: !own
+        ? colors.surfaceContainerHigh
+        : light
+        ? AppPalette.navy
+        : context.appColors.primaryFill,
+    borderRadius: shape,
+  );
 }
 
 /// The text colour on a bubble made by [messageBubbleDecoration].
@@ -510,18 +508,26 @@ class MessageBubble extends StatelessWidget {
       shape: shape,
     );
     final framed = !tombstone && (attachment?.framed ?? false);
+    final card = !tombstone && (attachment?.bare ?? false)
+        ? attachment!.child
+        : null;
+    final onlyCard =
+        card != null && text.isEmpty && quote == null && senderLabel == null;
     Widget bubble = DecoratedBox(
       key: ValueKey('bubble-${data.id}'),
       decoration: data.failed
           ? decoration.copyWith(border: Border.all(color: colors.error))
           : decoration,
       child: Padding(
-        padding: framed
+        padding: framed && card == null
             ? const EdgeInsets.all(4)
-            : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            : const EdgeInsets.symmetric(
+                horizontal: AppMessagesLayout.bubblePaddingH,
+                vertical: AppMessagesLayout.bubblePaddingV,
+              ),
         child: _withHeader(
           context,
-          inset: framed,
+          inset: framed && card == null,
           senderLabel: senderLabel,
           senderColor: senderColor,
           forwarded: forwarded && !tombstone,
@@ -539,7 +545,7 @@ class MessageBubble extends StatelessWidget {
                 )
               : _content(
                   context,
-                  attachment: attachment,
+                  attachment: card == null ? attachment : null,
                   text: text.isEmpty
                       ? null
                       : MessageText(
@@ -547,11 +553,7 @@ class MessageBubble extends StatelessWidget {
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: foreground,
                             fontSize: AppFontSize.body,
-                            height: 1.4,
-                            fontWeight:
-                                onAccent && theme.brightness == Brightness.dark
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                            height: 22 / AppFontSize.body,
                           ),
                           linkColor: linkColor,
                           linksEnabled: linksEnabled,
@@ -564,6 +566,16 @@ class MessageBubble extends StatelessWidget {
         ),
       ),
     );
+    if (card != null) {
+      bubble = Column(
+        crossAxisAlignment: own
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.sm,
+        children: [if (!onlyCard) bubble, card],
+      );
+    }
     final report = data.reportable ? onReport : null;
     final actions = report == null ? onActions : null;
     if (report != null || actions != null) {
@@ -630,6 +642,14 @@ class MessageBubble extends StatelessWidget {
           : column;
     }
 
+    final gutter = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+        ? 12.0
+        : 20.0;
+    final timeStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: AppFontSize.caption,
+      height: _timeLine,
+      color: colors.onSurfaceVariant,
+    );
     final showTime = seenAt != null || (lastOfGroup && clock.isNotEmpty);
     final lead = own ? null : leading;
     final body = Align(
@@ -638,10 +658,15 @@ class MessageBubble extends StatelessWidget {
           : AlignmentDirectional.centerStart,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final share = math.min(
+            constraints.maxWidth * AppMessagesLayout.bubbleShare,
+            AppMessagesLayout.bubbleMax,
+          );
+          // Beside a wide thread's bubbles the mouse has room for its buttons.
+          final beside = constraints.maxWidth - _HoverActions.allWidth;
+          final widest = beside >= 270 ? math.min(share, beside) : share;
           final message = ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: constraints.maxWidth.clamp(0.0, 270.0).toDouble(),
-            ),
+            constraints: BoxConstraints(maxWidth: widest),
             child: Column(
               crossAxisAlignment: own
                   ? CrossAxisAlignment.end
@@ -679,7 +704,7 @@ class MessageBubble extends StatelessWidget {
                 ),
                 if (reactions.isNotEmpty && !tombstone)
                   Padding(
-                    padding: const EdgeInsets.only(top: 3),
+                    padding: const EdgeInsetsDirectional.only(start: 8),
                     child: ReactionChips(
                       reactions: reactions,
                       onToggle: onToggleReaction,
@@ -707,7 +732,7 @@ class MessageBubble extends StatelessWidget {
                 if (status.isEmpty &&
                     (showTime || data.edited || data.isDisappearing))
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
                     // The peer's time is already in the bubble's label.
                     child: ExcludeSemantics(
                       excluding: !own,
@@ -718,17 +743,14 @@ class MessageBubble extends StatelessWidget {
                             Text(
                               kMessageEditedLabel,
                               key: editedKey,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: AppFontSize.badge,
-                                color: colors.onSurfaceVariant,
-                              ),
+                              style: timeStyle,
                             ),
                             if (showTime || data.isDisappearing)
                               const SizedBox(width: 4),
                           ],
                           if (data.isDisappearing) ...[
-                            Icon(
-                              Icons.timer_outlined,
+                            DzIcon(
+                              DzIcons.clock,
                               size: 12,
                               color: colors.onSurfaceVariant,
                             ),
@@ -740,21 +762,22 @@ class MessageBubble extends StatelessWidget {
                                   ? clock
                                   : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
                               key: timeKey,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: AppFontSize.badge,
-                                color: colors.onSurfaceVariant,
-                              ),
+                              style: timeStyle,
                             ),
-                          if (showTime && own && !tombstone) ...[
+                          // "Seen" says it in words.
+                          if (showTime &&
+                              own &&
+                              !tombstone &&
+                              seenAt == null) ...[
                             const SizedBox(width: 3),
-                            Icon(
+                            DzIcon(
                               data.isSending
-                                  ? Icons.schedule
-                                  : (data.deliveryState >= 1 || seenAt != null
-                                        ? Icons.done_all
-                                        : Icons.check),
-                              size: 13,
-                              color: (data.deliveryState >= 2 || seenAt != null)
+                                  ? DzIcons.clock
+                                  : data.deliveryState >= 1
+                                  ? DzIcons.checkTwice
+                                  : DzIcons.check,
+                              size: 14,
+                              color: data.deliveryState >= 2
                                   ? context.appColors.accentText
                                   : colors.onSurfaceVariant,
                             ),
@@ -768,7 +791,7 @@ class MessageBubble extends StatelessWidget {
           );
           return _HoverActions.wrap(
             own: own,
-            room: constraints.maxWidth - 270,
+            room: constraints.maxWidth - widest,
             onReact: tombstone ? null : onToggleReaction,
             reacted: ownReaction(reactions),
             onReply: onReply,
@@ -780,9 +803,9 @@ class MessageBubble extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsetsDirectional.only(
-        start: lead == null ? 14 : 8,
-        end: 14,
-        top: firstOfGroup ? 6 : 2,
+        start: gutter,
+        end: gutter,
+        top: firstOfGroup ? 14 : 3,
       ),
       child: lead == null
           ? body
@@ -793,12 +816,15 @@ class MessageBubble extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(
                     bottom: lastOfGroup && status.isEmpty && clock.isNotEmpty
-                        ? 2 + MediaQuery.textScalerOf(context).scale(11) * 1.45
+                        ? 4 +
+                              MediaQuery.textScalerOf(context)
+                                      .scale(AppFontSize.caption) *
+                                  _timeLine
                         : 0,
                   ),
                   child: lead,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(child: body),
               ],
             ),
@@ -830,16 +856,15 @@ Widget _withHeader(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (senderLabel != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Text(
-            senderLabel,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w700,
-            ),
+        Text(
+          senderLabel,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: accent,
+            fontSize: AppFontSize.caption,
+            height: 18 / AppFontSize.caption,
+            fontWeight: FontWeight.w700,
           ),
         ),
       if (forwarded)
@@ -848,8 +873,8 @@ Widget _withHeader(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.shortcut,
+              DzIcon(
+                DzIcons.arrowRight,
                 size: 14,
                 color: foreground.withValues(alpha: 0.75),
               ),
@@ -907,6 +932,8 @@ class MessageMenuAnchor {
 /// middle of the thread and never taller than a bubble, so nothing moves when
 /// they come. Not for touch, the keyboard or assistive technology: they have
 /// their own ways.
+const _timeLine = 18 / AppFontSize.caption;
+
 class _HoverActions extends StatefulWidget {
   const _HoverActions({
     required this.own,
@@ -946,6 +973,9 @@ class _HoverActions extends StatefulWidget {
   static const double _width = AppSpacing.minTapTarget;
   static const double _height = 36;
 
+  /// React, reply and more.
+  static const double allWidth = _width * 3;
+
   final bool own;
   final ValueChanged<String>? onReact;
   final String? reacted;
@@ -978,7 +1008,7 @@ class _HoverActionsState extends State<_HoverActions> {
 
   Widget _button(
     Key key,
-    IconData icon,
+    DzIconData icon,
     String label,
     void Function(Rect anchor) onTap,
   ) => Builder(
@@ -991,7 +1021,7 @@ class _HoverActionsState extends State<_HoverActions> {
         child: SizedBox(
           width: _HoverActions._width,
           height: _HoverActions._height,
-          child: Icon(
+          child: DzIcon(
             icon,
             size: 20,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1009,21 +1039,21 @@ class _HoverActionsState extends State<_HoverActions> {
       if (widget.onReact != null)
         _button(
           MessageBubble.reactKey,
-          Icons.add_reaction_outlined,
+          DzIcons.smile,
           kReactLabel,
           (anchor) => unawaited(_react(anchor)),
         ),
       if (onReply != null)
         _button(
           MessageBubble.replyKey,
-          Icons.reply,
+          DzIcons.reply,
           kReplyLabel,
           (_) => onReply(),
         ),
       if (onMore != null)
         _button(
           MessageBubble.moreKey,
-          Icons.more_horiz,
+          DzIcons.more,
           kMessageOptionsLabel,
           (anchor) => onMore(MessageMenuAnchor(anchor, touch: false)),
         ),
@@ -1150,6 +1180,7 @@ class BubbleAttachment {
     required this.child,
     required this.said,
     required this.framed,
+    this.bare = false,
     this.actionLabel = '',
     this.onAction,
   });
@@ -1161,6 +1192,9 @@ class BubbleAttachment {
 
   /// It fills the bubble edge to edge; else it has the inset of a text.
   final bool framed;
+
+  /// A card of its own: it stands under the bubble of its words, not in one.
+  final bool bare;
 
   /// What assistive technology can do with it (the bubble is one node, so
   /// [child]'s own buttons are not reachable).

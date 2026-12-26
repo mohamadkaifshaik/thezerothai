@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/unusual_aspect.dart';
@@ -74,8 +76,8 @@ class _UnusualPhotoNoticeState extends State<UnusualPhotoNotice> {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: ExcludeSemantics(
-                    child: Icon(
-                      Icons.info_outline_rounded,
+                    child: DzIcon(
+                      DzIcons.info,
                       size: AppIconSize.md,
                       color: warning,
                     ),

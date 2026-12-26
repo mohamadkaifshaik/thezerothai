@@ -434,3 +434,25 @@ List<int> articleListNumbers(Iterable<ArticleBlockKind> kinds) {
   }
   return numbers;
 }
+
+/// How many parts of an article differ between [before] and [after]: its
+/// title, and each block that was changed, added or removed. A block moved
+/// elsewhere unchanged is not counted.
+int articleChangeCount(ArticleDraft before, ArticleDraft after) {
+  final kept = <String, int>{};
+  for (final block in before.blocks) {
+    kept.update(jsonEncode(block.toJson()), (n) => n + 1, ifAbsent: () => 1);
+  }
+  var added = 0;
+  for (final block in after.blocks) {
+    final key = jsonEncode(block.toJson());
+    final left = kept[key] ?? 0;
+    if (left == 0) {
+      added++;
+    } else {
+      kept[key] = left - 1;
+    }
+  }
+  final gone = kept.values.fold(0, (sum, n) => sum + n);
+  return (before.title == after.title ? 0 : 1) + (added > gone ? added : gone);
+}

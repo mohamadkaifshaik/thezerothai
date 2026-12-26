@@ -71,6 +71,7 @@ class DzIconData {
     this.strokeWidth = 2,
     this.cap = StrokeCap.butt,
     this.join = StrokeJoin.round,
+    this.mirrored = false,
   });
 
   final List<DzShape> shapes;
@@ -79,6 +80,10 @@ class DzIconData {
   final double strokeWidth;
   final StrokeCap cap;
   final StrokeJoin join;
+
+  /// Points along the text (back, a chevron): flipped where the text runs
+  /// right to left.
+  final bool mirrored;
 
   /// The grid the shapes are drawn on.
   static const double grid = 24;

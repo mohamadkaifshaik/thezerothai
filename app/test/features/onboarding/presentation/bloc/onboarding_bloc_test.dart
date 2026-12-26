@@ -366,6 +366,82 @@ void main() {
       },
     );
 
+    group('the bio of the first step', () {
+      final created = identity.Profile(userId: 'uid-1', handle: 'kaif');
+      Future<identity.Profile> saveBio() => identityRepository.updateProfile(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        bio: any(named: 'bio'),
+      );
+      Future<void> submit(OnboardingBloc bloc) async {
+        bloc.add(const OnboardingUserAuthenticated(user));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        bloc
+          ..add(const OnboardingBioChanged(' Sketching. '))
+          ..add(const OnboardingProfileSubmitted());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+
+      setUp(() {
+        when(() => identityRepository.getMe())
+            .thenThrow(const ProfileRequiredException('create a profile'));
+        when(
+          () => identityRepository.createProfile(
+            handle: any(named: 'handle'),
+            displayName: any(named: 'displayName'),
+            idempotencyKey: any(named: 'idempotencyKey'),
+          ),
+        ).thenAnswer((_) async => created);
+      });
+
+      const seed = OnboardingState(
+        handle: 'kaif',
+        displayName: 'Kaif',
+        handleCheckStatus: HandleCheckStatus.available,
+      );
+
+      blocTest<OnboardingBloc, OnboardingState>(
+        'is saved right after the profile is made',
+        setUp: () => when(saveBio).thenAnswer((_) async => created),
+        build: () => OnboardingBloc(identityRepository: identityRepository),
+        seed: () => seed,
+        act: submit,
+        verify: (_) => verify(
+          () => identityRepository.updateProfile(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            bio: 'Sketching.',
+          ),
+        ).called(1),
+      );
+
+      final messages = <String>[];
+      blocTest<OnboardingBloc, OnboardingState>(
+        'that did not make it is said, and the profile stands',
+        setUp: () {
+          messages.clear();
+          when(saveBio).thenThrow(const NetworkException('offline'));
+        },
+        build: () => OnboardingBloc(identityRepository: identityRepository),
+        seed: () => seed,
+        act: (bloc) async {
+          final sub = bloc.stream.listen((s) {
+            if (s.error case final error?) messages.add(error.message);
+          });
+          await submit(bloc);
+          await sub.cancel();
+        },
+        verify: (_) {
+          expect(messages, contains(kBioNotSavedMessage));
+          verify(
+            () => identityRepository.createProfile(
+              handle: any(named: 'handle'),
+              displayName: any(named: 'displayName'),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ),
+          ).called(1);
+        },
+      );
+    });
+
     blocTest<OnboardingBloc, OnboardingState>(
       'a CreateProfile completing after sign-out never emits the old profile',
       setUp: () {

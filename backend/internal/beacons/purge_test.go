@@ -20,7 +20,7 @@ type fakePurger struct {
 	err            error
 }
 
-func (f *fakePurger) PurgeOrganisedPage(context.Context, string) (int, bool, error) {
+func (f *fakePurger) PurgeOrganisedPage(context.Context, string, func(context.Context, string) error) (int, bool, error) {
 	f.oCalls++
 	if f.err != nil {
 		return 0, false, f.err

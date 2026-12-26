@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/router/app_router.dart';
-import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../bloc/my_beacons_cubit.dart';
@@ -51,6 +50,7 @@ class _NextPlansCardState extends State<NextPlansCard> {
         final views = state.views.where((v) => !_over(v.beacon));
         if (views.isEmpty) return const SizedBox.shrink();
         return ContextPaneCard(
+          rows: PlanLine.gap,
           key: const ValueKey('next-plans'),
           title: 'Your next plans',
           actionLabel: widget.link ? 'My plans' : null,
@@ -67,7 +67,6 @@ class _NextPlansCardState extends State<NextPlansCard> {
                   onTap: () =>
                       context.push(AppRouter.planPath(view.beacon.beaconId)),
                 ),
-              const SizedBox(height: AppSpacing.sm),
             ],
           ),
         );

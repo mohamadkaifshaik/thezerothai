@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -72,7 +73,7 @@ class TimelineFeedView extends StatefulWidget {
     this.pendingAuthorId,
     this.hideAuthorsOnRelationship = true,
     this.onRelationshipChanged,
-    this.newPostsPillTop = kToolbarHeight + AppSpacing.sm,
+    this.newPostsPillTop = kToolbarHeight + NewPostsPill.top,
     this.nested = false,
     this.scrollViewKey,
     this.fillViewport = false,
@@ -190,6 +191,18 @@ class TimelineFeedView extends StatefulWidget {
 class _TimelineFeedViewState extends State<TimelineFeedView>
     with WidgetsBindingObserver {
   final ScrollController _controller = ScrollController();
+
+  /// "Show new posts" has a row of its own above the first post. It is made
+  /// when the button comes to a feed that is at its top; a feed someone is
+  /// reading further down keeps its place, with the button over it.
+  bool _newPostsRow = false;
+
+  void _onNewPosts(int count) {
+    final room =
+        count > 0 && (_newPostsRow || (_scrollPosition?.pixels ?? 0) <= 1);
+    if (room != _newPostsRow) setState(() => _newPostsRow = room);
+  }
+
   Timer? _ticker;
   late DateTime _now = DateTime.now();
   final FeedKeyboardRows _keyboardRows = FeedKeyboardRows();
@@ -199,6 +212,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
   @override
   void initState() {
     super.initState();
+    _newPostsRow = context.read<TimelineCubit>().state.newPosts > 0;
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onScroll);
     widget.retapSignal?.addListener(_onRetap);
@@ -474,8 +488,10 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                       context,
                     ),
                   ),
+                if (widget.nested) _newPostsRoom,
                 for (final sliver in widget.headerSlivers)
                   _inset(inset, sliver),
+                if (!widget.nested) _newPostsRoom,
                 _inset(
                   inset,
                   SliverToBoxAdapter(
@@ -579,13 +595,21 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                   a.notice != b.notice,
               listener: (context, state) => WidgetsBinding.instance
                   .addPostFrameCallback((_) => _fillIfShort()),
-              child: region,
+              child: BlocListener<TimelineCubit, TimelineState>(
+                listenWhen: (a, b) => a.newPosts != b.newPosts,
+                listener: (context, state) => _onNewPosts(state.newPosts),
+                child: region,
+              ),
             );
           },
         );
       },
     );
   }
+
+  Widget get _newPostsRoom => SliverToBoxAdapter(
+    child: SizedBox(height: _newPostsRow ? NewPostsPill.rowHeight : 0),
+  );
 
   /// [sliver] in the reading column. Its header dividers and tab bars
   /// (Home's tabs, a list's or a community's header) span the pane: the
@@ -613,12 +637,12 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
         child =
             widget.unavailableView ??
             const AppEmptyView(
-              icon: Icons.dynamic_feed_outlined,
+              icon: DzIcons.document,
               title: "This timeline is unavailable",
             );
       } else if (state.error is FeatureDisabledException) {
         child = const AppEmptyView(
-          icon: Icons.dynamic_feed_outlined,
+          icon: DzIcons.document,
           title: "This timeline isn't available yet",
           subtitle: "Please try again in a little while.",
         );
@@ -635,7 +659,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
         child = const SizedBox.shrink();
       } else {
         child = AppEmptyView(
-          icon: Icons.dynamic_feed_outlined,
+          icon: DzIcons.document,
           title: widget.emptyTitle,
           subtitle: widget.emptySubtitle,
           action: widget.emptyAction,
@@ -742,16 +766,17 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Center(
-              child: AppPillButton(label: "Couldn't load more posts. Retry", variant: AppButtonVariant.text, onPressed: cubit.retryLoadMore,),
+              child: AppPillButton(
+                label: "Couldn't load more posts. Retry",
+                variant: AppButtonVariant.text,
+                onPressed: cubit.retryLoadMore,
+              ),
             ),
           );
         }
         final endLabel = widget.endLabel;
         if (footer.atEnd && endLabel != null) {
-          return FeedEndMarker(
-            label: endLabel,
-            onBackToTop: _scrollToTop,
-          );
+          return FeedEndMarker(label: endLabel, onBackToTop: _scrollToTop);
         }
         return const SizedBox(height: AppSpacing.lg);
       },

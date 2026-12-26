@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/onboarding/data/identity_repository.dart';
@@ -181,7 +183,7 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
                           color: AppPalette.white,
                         ),
                       )
-                    : const Icon(Icons.link, color: AppPalette.white),
+                    : const DzIcon(DzIcons.link, color: AppPalette.white),
               ),
             ),
             Expanded(

@@ -5,16 +5,21 @@ import '../../media/domain/media_feature_flag.dart';
 /// The sign-up steps, in the order they show.
 enum OnboardingStep {
   /// Create profile (handle and name). Every account has it.
-  profile,
+  profile('Profile'),
 
   /// "Add a profile photo", when `media` is on.
-  photo,
+  photo('Photo'),
 
   /// "Plans happen nearby" (the area), when `location` is on.
-  area,
+  area('Area'),
 
-  /// "Make Home yours" (pick communities & people), when `communities` is on.
-  communities,
+  /// "Make Home yours" (pick communities), when `communities` is on.
+  communities('Communities');
+
+  const OnboardingStep(this.label);
+
+  /// What the progress calls it.
+  final String label;
 }
 
 /// Where [step] sits in the sign-up an account with [enabledFeatures] gets:
@@ -37,12 +42,9 @@ enum OnboardingStep {
   return (position: position, total: shown.length);
 }
 
-bool _shows(OnboardingStep step, Set<String> enabledFeatures) =>
-    switch (step) {
-      OnboardingStep.profile => true,
-      OnboardingStep.photo => enabledFeatures.contains(kFeatureMedia),
-      OnboardingStep.area => enabledFeatures.contains(kFeatureLocation),
-      OnboardingStep.communities => enabledFeatures.contains(
-        kFeatureCommunities,
-      ),
-    };
+bool _shows(OnboardingStep step, Set<String> enabledFeatures) => switch (step) {
+  OnboardingStep.profile => true,
+  OnboardingStep.photo => enabledFeatures.contains(kFeatureMedia),
+  OnboardingStep.area => enabledFeatures.contains(kFeatureLocation),
+  OnboardingStep.communities => enabledFeatures.contains(kFeatureCommunities),
+};

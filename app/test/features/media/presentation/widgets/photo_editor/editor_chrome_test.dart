@@ -1,3 +1,7 @@
+import '../../../../../support/helpers/dz_finders.dart';
+
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_controls.dart';
@@ -121,13 +125,13 @@ void main() {
     await pump(
       tester,
       const EditorRoundButton(
-        icon: Icons.undo,
+        icon: DzIcons.undo,
         label: 'Undo',
         selected: true,
         onPressed: null,
       ),
     );
-    final icon = tester.widget<Icon>(find.byIcon(Icons.undo));
+    final icon = tester.widget<DzIcon>(findDz(DzIcons.undo));
     expect(icon.color, Colors.black);
     expect(tester.getSize(find.byType(EditorRoundButton)), const Size(48, 48));
   });

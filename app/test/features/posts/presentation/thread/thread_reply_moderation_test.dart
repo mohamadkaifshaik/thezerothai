@@ -351,7 +351,7 @@ void main() {
       expect(find.text('reply 2'), findsOneWidget);
       expect(
         find.text(
-          'Only the Community owner can remove a reply by the owner or '
+          'Only the community owner can remove a reply by the owner or '
           'another moderator.',
         ),
         findsOneWidget,

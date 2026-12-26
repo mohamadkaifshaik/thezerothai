@@ -90,15 +90,13 @@ class GroupFeedUnread extends GroupFeedRow {
   String get key => 'unread';
 }
 
-/// The group's encryption note, above the oldest message once the whole
+/// That a group is not encrypted, above its oldest message once the whole
 /// history is loaded.
-class GroupFeedEncryptionNote extends GroupFeedRow {
-  const GroupFeedEncryptionNote({required this.encrypted});
-
-  final bool encrypted;
+class GroupFeedPlainNote extends GroupFeedRow {
+  const GroupFeedPlainNote();
 
   @override
-  String get key => 'encryption-note';
+  String get key => 'plain-note';
 }
 
 DateTime _local(GroupThreadItem i) =>
@@ -110,19 +108,18 @@ DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 /// newest first. A run is consecutive messages of one sender within one day,
 /// each within [kThreadRunGap] of the one before, with no system line or
 /// unread divider between them. [unreadFromId] places the unread divider
-/// above that message ([unreadCount] is its number). [historyComplete] adds
-/// the encryption note at the top; [queue] goes below the newest message.
+/// above that message ([unreadCount] is its number). [plainNote] adds
+/// [GroupFeedPlainNote] at the top; [queue] goes below the newest message.
 /// Pure, for tests.
 List<GroupFeedRow> buildGroupFeed(
   List<GroupThreadItem> oldestFirst, {
   String? unreadFromId,
   int unreadCount = 0,
-  bool historyComplete = true,
-  bool encrypted = false,
+  bool plainNote = false,
   GroupQueue queue = const GroupQueue(),
 }) {
   final rows = <GroupFeedRow>[];
-  if (historyComplete) rows.add(GroupFeedEncryptionNote(encrypted: encrypted));
+  if (plainNote) rows.add(const GroupFeedPlainNote());
   DateTime? lastDay;
   bool breaks(int i) {
     // Whether a new run starts at [i] (compared with i - 1).

@@ -77,7 +77,7 @@ void main() {
     GoRoute route(String path) => GoRoute(
       path: path,
       builder: (context, state) {
-        seenByState.add(screenNameFor(state));
+        seenByState.add(screenNameForTemplate(state.fullPath));
         return const Scaffold(body: SizedBox());
       },
     );

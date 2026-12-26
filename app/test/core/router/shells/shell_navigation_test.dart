@@ -1,10 +1,10 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
@@ -54,8 +55,8 @@ void main() {
       expect(kShellEntries.map((e) => e.kind), ShellKind.values);
       expect(kShellEntries.map((e) => e.label), _labels);
       expect(kShellEntries.map((e) => e.icon), [
-        Icons.insights_outlined,
-        Icons.workspace_premium_outlined,
+        DzIcons.studio,
+        DzIcons.trophy,
       ]);
       expect(kShellEntries.map((e) => e.path), [
         AppRouter.creatorStudioPath,
@@ -218,7 +219,13 @@ void main() {
           shellsTest('rail ${width.toInt()}dp, flags $flags', (tester) async {
             await pumpShellsApp(tester, flags: flags, size: Size(width, 800));
 
-            expect(moreItem(), expectEntries ? findsOneWidget : findsNothing);
+            // A tablet's also holds the pages off its rail.
+            expect(
+              moreItem(),
+              expectEntries || width < AppBreakpoints.desktop
+                  ? findsOneWidget
+                  : findsNothing,
+            );
           });
         }
       }
@@ -252,26 +259,20 @@ void main() {
               brightness: brightness,
               textScale: scale,
             );
-            if (width >= AppBreakpoints.desktop) {
-              final rail = tester.widget<NavigationRail>(
-                find.byType(NavigationRail),
-              );
-              // The last tab of the rail ("Tab 3 of 3").
-              final spoken = tester.getSemantics(moreItem()).label;
-              expect(RegExp(r'Tab (\d+) of \1$').hasMatch(spoken), isTrue);
-              expect(rail.selectedIndex, 0, reason: 'Home is selected');
-            } else {
-              final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
-              expect(rail.selectedIndex, 0, reason: 'Home is selected');
-            }
+            final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
+            expect(rail.selectedIndex, 0, reason: 'Home is selected');
+            expect(rail.destinations.last.label, 'More');
 
             await openMore(tester);
 
-            expect(menuLabels(), findsNWidgets(2));
-            expect([
-              for (final e in tester.widgetList<AppMenuItemRow>(menuLabels()))
-                e.label,
-            ], _labels);
+            // A tablet's starts with the pages off its rail.
+            expect(
+              [
+                for (final e in tester.widgetList<AppMenuItemRow>(menuLabels()))
+                  e.label,
+              ].where((label) => label != 'Profile'),
+              _labels,
+            );
             expectNoOverflow(tester);
             // Opening the menu does not navigate.
             expect(find.byType(CreatorStudioScreen), findsNothing);
@@ -285,7 +286,7 @@ void main() {
 
       expect(find.byType(AppFloatingBottomBar), findsOneWidget);
       expect(moreItem(), findsNothing);
-      expect(find.byIcon(Icons.more_horiz), findsNothing);
+      expect(findDz(DzIcons.more), findsNothing);
     });
 
     shellsTest('announces as "More, menu"', (tester) async {
@@ -318,7 +319,7 @@ void main() {
 
       expect(app.path, AppRouter.creatorStudioPath);
       expect(find.byType(CreatorStudioScreen), findsOneWidget);
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.selectedIndex, rail.destinations.length - 1);
 
       // More stays interactive while selected (selectedIcon keeps an anchor)
@@ -340,9 +341,7 @@ void main() {
             size: Size(width, 800),
           );
           if (width >= AppBreakpoints.desktop) {
-            final rail = tester.widget<NavigationRail>(
-              find.byType(NavigationRail),
-            );
+            final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
             expect(rail.selectedIndex, rail.destinations.length - 1);
           } else {
             final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
@@ -364,7 +363,7 @@ void main() {
 
       expect(find.byType(PremiumDialog), findsOneWidget);
       expect(app.path, AppRouter.premiumPath);
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
       expect(rail.selectedIndex, 0);
 
       await tester.tap(find.byTooltip('Close'));
@@ -429,15 +428,9 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(find.byKey(PremiumDialog.titleKey), findsOneWidget);
-            // Phone: the Plus page (screen 27); wider: the plan comparison.
-            expect(
-              find.text(
-                width < 600
-                    ? 'Write more.\nPublish articles.'
-                    : 'Compare plans',
-              ),
-              findsOneWidget,
-            );
+            // Both plans at every width.
+            expect(find.text('Free'), findsOneWidget);
+            expect(find.text('Plus'), findsOneWidget);
             expect(find.byTooltip('Close'), findsOneWidget);
             // Close is the only button.
             expect(
@@ -468,22 +461,11 @@ void main() {
               final dialog = tester.getRect(
                 find.descendant(
                   of: find.byType(PremiumDialog),
-                  matching: find.byType(Divider),
+                  matching: find.byType(SingleChildScrollView),
                 ),
               );
-              expect(dialog.width, lessThanOrEqualTo(600));
-              final expectedCenter = width >= AppBreakpoints.desktop
-                  ? ShellGeometry.desktopColumnFor(
-                      Size(width, 800),
-                      EdgeInsets.zero,
-                      master: false,
-                      side: true,
-                      railWidth: tester
-                          .getRect(find.byType(NavigationRail))
-                          .width,
-                    ).center.dx
-                  : AppSize.railCompact + (width - AppSize.railCompact) / 2;
-              expect(dialog.center.dx, closeTo(expectedCenter, 1));
+              expect(dialog.width, lessThanOrEqualTo(AppSize.plansDialog));
+              expect(dialog.center.dx, closeTo(width / 2, 0.5));
             }
             expectNoOverflow(tester);
           });
@@ -499,8 +481,7 @@ void main() {
       expect(
         tester.getSemantics(find.byKey(PremiumDialog.titleKey)),
         matchesSemantics(
-          // The phone Plus page's headline (screen 27) is the header.
-          label: 'Write more.\nPublish articles.',
+          label: PremiumDialog.title,
           isHeader: true,
           // The screen-reader / keyboard focus starts on the title.
           isFocusable: true,

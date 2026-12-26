@@ -1,68 +1,76 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 
-/// "+12.5%", "-3%", "0%": one decimal under 10 percent, none above.
-String formatChangePct(double pct) {
-  final abs = pct.abs();
-  final text = abs < 10 ? abs.toStringAsFixed(1) : abs.toStringAsFixed(0);
-  final trimmed = text.endsWith('.0')
-      ? text.substring(0, text.length - 2)
-      : text;
-  if (trimmed == '0') return '0%';
-  return '${pct < 0 ? '-' : '+'}$trimmed%';
+/// How a number moved since the period before: up or down, and by how much in
+/// words ("18% more", "2 fewer").
+@immutable
+class MetricChange {
+  const MetricChange._(this.words, this.up);
+
+  /// By [pct] percent: one decimal under ten, none above.
+  factory MetricChange.percent(double pct) {
+    final abs = pct.abs();
+    final text = abs < 10 ? abs.toStringAsFixed(1) : abs.toStringAsFixed(0);
+    final trimmed = text.endsWith('.0')
+        ? text.substring(0, text.length - 2)
+        : text;
+    if (trimmed == '0') return same;
+    return MetricChange._('$trimmed% ${pct < 0 ? 'fewer' : 'more'}', pct > 0);
+  }
+
+  factory MetricChange.count(int n) => n == 0
+      ? same
+      : MetricChange._('${n.abs()} ${n < 0 ? 'fewer' : 'more'}', n > 0);
+
+  static const same = MetricChange._('Same as before', null);
+
+  final String words;
+
+  /// Null when it did not move.
+  final bool? up;
 }
 
+/// One number of the period with its name and how it moved. Read as one line.
 class InsightsMetricTile extends StatelessWidget {
   const InsightsMetricTile({
     super.key,
     required this.label,
     required this.value,
     this.change,
-    this.decreased = false,
-    this.highlighted = false,
-    this.unavailable = false,
+    this.goodUp = true,
   });
 
   final String label;
   final String value;
-  final String? change;
-  final bool decreased;
-  final bool highlighted;
-  final bool unavailable;
+
+  /// Null when there is nothing to compare with.
+  final MetricChange? change;
+
+  /// More of it is good news (not so for unfollows): only then a rise takes
+  /// the accent colour.
+  final bool goodUp;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final foreground = highlighted ? AppPalette.white : colors.onSurface;
-    final muted = highlighted
-        ? AppPalette.mutedOnDark
-        : colors.onSurfaceVariant;
-    final changeColor = decreased
-        ? (highlighted ? AppPalette.dangerOnDark : colors.error)
-        : (highlighted
-              ? AppPalette.tealElectric
-              : context.appColors.accentText);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: highlighted
-            ? (theme.brightness == Brightness.dark
-                  ? AppPalette.navy2
-                  : AppPalette.navy)
-            : colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Padding(
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final change = this.change;
+    final ink = change?.up == true && goodUp
+        ? context.appColors.accentText
+        : muted;
+    return MergeSemantics(
+      child: AppSurface(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label,
-              style: TextStyle(
-                fontSize: AppFontSize.small,
-                height: 16 / 13,
+              style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: muted,
               ),
@@ -76,26 +84,34 @@ class InsightsMetricTile extends StatelessWidget {
               child: Text(
                 value,
                 maxLines: 1,
-                style: TextStyle(
-                  fontSize: 26,
-                  height: 32 / 26,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontSize: 32,
+                  height: 38 / 32,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: foreground,
                 ),
               ),
             ),
-            const SizedBox(height: 2),
-            if (change != null || unavailable)
-              Text(
-                unavailable ? 'Unavailable' : change!,
-                key: unavailable ? null : const ValueKey('insight-change'),
-                style: TextStyle(
-                  fontSize: AppFontSize.small,
-                  height: 16 / 13,
-                  fontWeight: FontWeight.w700,
-                  color: unavailable ? muted : changeColor,
-                ),
+            if (change != null)
+              Row(
+                key: const ValueKey('insight-change'),
+                spacing: 4,
+                children: [
+                  if (change.up case final up?)
+                    DzIcon(
+                      up ? DzIcons.chevronUp : DzIcons.chevronDown,
+                      size: 14,
+                      color: ink,
+                    ),
+                  Flexible(
+                    child: Text(
+                      change.words,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
