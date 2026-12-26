@@ -5,8 +5,7 @@ import '../widgets/shell/shell_geometry.dart';
 import 'main_shell.dart';
 
 /// A root page that keeps the navigation around it on wide screens (roadmap
-/// P1-5, W2): Drafts, Scheduled, the article reader and (on the tablet
-/// layout) the article editor. From 600 dp, opened over a shell page
+/// P1-5, W2): Drafts, Scheduled and the article pages. From 600 dp, opened over a shell page
 /// (Settings, Home) or on its own (a link), it draws [MainShell] around
 /// itself, so the rail stays; phones keep today's full-screen page.
 ///
@@ -24,7 +23,6 @@ class ShellFramedPage extends StatefulWidget {
     required this.pageKey,
     required this.child,
     this.framed = true,
-    this.framedOnDesktop = true,
   });
 
   /// The page's path (the shell's location: nothing on the rail matches it).
@@ -34,11 +32,6 @@ class ShellFramedPage extends StatefulWidget {
   final LocalKey pageKey;
   final Widget child;
   final bool framed;
-
-  /// False: from 1200 dp the page keeps the whole window (the article
-  /// editor, whose own library pane sits beside the text there; the desktop
-  /// shell would fit it in the 600 dp column).
-  final bool framedOnDesktop;
 
   @override
   State<ShellFramedPage> createState() => _ShellFramedPageState();
@@ -50,10 +43,8 @@ class _ShellFramedPageState extends State<ShellFramedPage> {
   @override
   Widget build(BuildContext context) {
     final child = KeyedSubtree(key: _childKey, child: widget.child);
-    final band = ShellBand.of(MediaQuery.sizeOf(context).width);
     final wide =
-        band != ShellBand.phone &&
-        (widget.framedOnDesktop || band != ShellBand.desktop);
+        ShellBand.of(MediaQuery.sizeOf(context).width) != ShellBand.phone;
     if (!widget.framed ||
         !wide ||
         !shellOrNothingBelow(context, widget.pageKey)) {

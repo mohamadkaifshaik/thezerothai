@@ -34,19 +34,15 @@ enum ReplyAudience {
     _ => ReplyAudience.everyone,
   };
 
-  /// The option name in the "Who can reply?" sheet.
+  /// The option name in the "Who can reply?" sheet, and on a phone's composer.
   String get optionLabel => switch (this) {
-    ReplyAudience.everyone => 'Everyone',
-    ReplyAudience.following => 'Accounts you follow',
-    ReplyAudience.mentionedOnly => 'Only accounts you mention',
+    ReplyAudience.everyone => 'Anyone',
+    ReplyAudience.following => 'People you follow',
+    ReplyAudience.mentionedOnly => 'People you mention',
   };
 
-  /// The link under the composer text.
-  String get linkLabel => switch (this) {
-    ReplyAudience.everyone => 'Everyone can reply',
-    ReplyAudience.following => 'Accounts you follow can reply',
-    ReplyAudience.mentionedOnly => 'Only accounts you mention can reply',
-  };
+  /// The composer's pill.
+  String get linkLabel => '$optionLabel can reply';
 }
 
 /// Whether two reply policies mean the same thing: UNSPECIFIED is EVERYONE

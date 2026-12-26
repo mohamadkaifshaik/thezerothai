@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
@@ -228,7 +229,7 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
         children: [
           Row(
             children: [
-              Icon(
+              DzIcon(
                 activityIcon(_beacon.activity),
                 size: AppIconSize.sm,
                 color: AppPlanStrip.accent,

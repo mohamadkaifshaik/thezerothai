@@ -9,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/report_sheet_finder.dart';
+
 class MockGraphRepository extends Mock implements GraphRepository {}
 
 class MockModerationRepository extends Mock implements ModerationRepository {}
@@ -166,7 +168,7 @@ void main() {
     await tester.tap(find.text('Report @alice'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Report @alice'), findsOneWidget);
-    expect(find.text("It's spam"), findsOneWidget);
+    expect(findReportSheet('@alice'), findsOneWidget);
+    expect(find.text('Spam'), findsOneWidget);
   });
 }

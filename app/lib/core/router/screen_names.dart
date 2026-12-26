@@ -105,11 +105,6 @@ const Map<String, String> kScreenNames = {
 String screenNameForTemplate(String? template) =>
     kScreenNames[template] ?? kOtherScreen;
 
-/// The screen name for [state], from `state.fullPath` only: never `uri` or
-/// `matchedLocation`, which hold the id, the handle and the query.
-String screenNameFor(GoRouterState state) =>
-    screenNameForTemplate(state.fullPath);
-
 /// Reports one `screen_view` each time the page on top changes.
 ///
 /// It reads the template of the top route (`GoRoute.path`; every route is

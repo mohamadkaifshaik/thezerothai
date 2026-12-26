@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/features/settings/domain/data_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
-import 'package:dzeroth/features/settings/presentation/bloc/data_usage_state.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,7 +66,7 @@ String _firstUrl(WidgetTester tester) => tester
 
 DataUsageCubit _cubit({
   bool dataSaver = false,
-  HighQualityImages images = HighQualityImages.mobileAndWifi,
+  DataUse images = DataUse.always,
   bool metered = false,
 }) {
   final cubit = DataUsageCubit(
@@ -81,35 +80,6 @@ DataUsageCubit _cubit({
 }
 
 void main() {
-  group('feedMayLoadFullImage', () {
-    const wifi = false;
-    const mobile = true;
-    // (data saver, choice, metered) -> may the feed load the full file
-    final cases = <(bool, HighQualityImages, bool, bool)>[
-      (false, HighQualityImages.mobileAndWifi, wifi, true),
-      (false, HighQualityImages.mobileAndWifi, mobile, true),
-      (false, HighQualityImages.wifiOnly, wifi, true),
-      (false, HighQualityImages.wifiOnly, mobile, false),
-      (false, HighQualityImages.never, wifi, false),
-      (false, HighQualityImages.never, mobile, false),
-      for (final images in HighQualityImages.values)
-        for (final metered in [wifi, mobile]) (true, images, metered, false),
-    ];
-    for (final (saver, images, metered, expected) in cases) {
-      test('data saver=$saver, ${images.name}, ${metered ? 'mobile' : 'wifi'}'
-          ' -> $expected', () {
-        expect(
-          feedMayLoadFullImage(
-            dataSaver: saver,
-            images: images,
-            metered: metered,
-          ),
-          expected,
-        );
-      });
-    }
-  });
-
   testWidgets('without the cubit a legacy photo still loads the full file', (
     tester,
   ) async {
@@ -122,33 +92,27 @@ void main() {
     expect(_firstUrl(tester), 'https://cdn/full.jpg');
   });
 
-  testWidgets('data saver keeps even an old small thumb', (tester) async {
-    await _pump(tester, _legacy, cubit: _cubit(dataSaver: true));
+  testWidgets('data saver keeps even an old small thumb on mobile data', (
+    tester,
+  ) async {
+    await _pump(tester, _legacy, cubit: _cubit(dataSaver: true, metered: true));
     expect(_firstUrl(tester), 'https://cdn/t.jpg');
   });
 
   testWidgets('Never keeps the thumbnail', (tester) async {
-    await _pump(
-      tester,
-      _legacy,
-      cubit: _cubit(images: HighQualityImages.never),
-    );
+    await _pump(tester, _legacy, cubit: _cubit(images: DataUse.never));
     expect(_firstUrl(tester), 'https://cdn/t.jpg');
   });
 
-  testWidgets('Wi-Fi only: full on Wi-Fi, thumbnail on mobile data', (
+  testWidgets('On Wi-Fi: full on Wi-Fi, thumbnail on mobile data', (
     tester,
   ) async {
-    await _pump(
-      tester,
-      _legacy,
-      cubit: _cubit(images: HighQualityImages.wifiOnly),
-    );
+    await _pump(tester, _legacy, cubit: _cubit(images: DataUse.onWifi));
     expect(_firstUrl(tester), 'https://cdn/full.jpg');
     await _pump(
       tester,
       _legacy,
-      cubit: _cubit(images: HighQualityImages.wifiOnly, metered: true),
+      cubit: _cubit(images: DataUse.onWifi, metered: true),
     );
     expect(_firstUrl(tester), 'https://cdn/t.jpg');
   });
@@ -157,7 +121,7 @@ void main() {
     final network = FakeNetworkTypeService();
     final cubit = DataUsageCubit(_MemoryStore(), network);
     addTearDown(cubit.close);
-    await cubit.setImages(HighQualityImages.wifiOnly);
+    await cubit.setImages(DataUse.onWifi);
     await _pump(tester, _legacy, cubit: cubit);
     expect(_firstUrl(tester), 'https://cdn/full.jpg');
     network.setMetered(true);
@@ -173,14 +137,9 @@ void main() {
     await _pump(
       tester,
       _ref(2048, 1536),
-      cubit: _cubit(dataSaver: true, images: HighQualityImages.never),
+      cubit: _cubit(dataSaver: true, metered: true),
       useFullImage: true,
     );
     expect(_firstUrl(tester), 'https://cdn/full.jpg');
-  });
-
-  test('state exposes the same rules', () {
-    expect(const DataUsageState(dataSaver: true).feedMayLoadFull, isFalse);
-    expect(const DataUsageState().feedMayLoadFull, isTrue);
   });
 }

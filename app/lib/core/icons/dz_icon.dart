@@ -61,7 +61,7 @@ class DzIcon extends StatelessWidget {
         strokeWidth: strokeWidth ?? data.strokeWidth,
       ),
     );
-    final painted = SizedBox.square(
+    final glyph = SizedBox.square(
       dimension: dimension,
       child: fillDuration == Duration.zero
           ? paint(fill)
@@ -71,8 +71,19 @@ class DzIcon extends StatelessWidget {
               builder: (context, shown, _) => paint(shown),
             ),
     );
-    if (semanticLabel == null) return ExcludeSemantics(child: painted);
-    return Semantics(label: semanticLabel, image: true, child: painted);
+    // Its own size in the middle of a box that is larger, as an `Icon`.
+    final painted = SizedBox.square(
+      dimension: dimension,
+      child: Center(child: glyph),
+    );
+    final shown = data.mirrored
+        ? Transform.flip(
+            flipX: Directionality.of(context) == TextDirection.rtl,
+            child: painted,
+          )
+        : painted;
+    if (semanticLabel == null) return ExcludeSemantics(child: shown);
+    return Semantics(label: semanticLabel, image: true, child: shown);
   }
 }
 

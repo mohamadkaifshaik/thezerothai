@@ -210,7 +210,6 @@ void main() {
 
     final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
     expect(bar.tabs.map((tab) => tab.label), ['Posts', 'Articles']);
-    expect(bar.style, AppTabBarStyle.zNotifications);
     expect(bar.semanticLabel, 'Profile timelines');
     // Two labels fit their equal shares: no scroller, the tabs split the row.
     expect(

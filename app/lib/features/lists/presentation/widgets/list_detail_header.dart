@@ -7,7 +7,6 @@ import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_card.dart'
     show PostLinkPreview;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_cover.dart';
@@ -16,6 +15,7 @@ import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../domain/list_look.dart';
 import '../bloc/list_detail_state.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'list_follow_button.dart';
 
 /// The top of a List's page: its drawing with Back, Share and the menu on it,
@@ -64,7 +64,7 @@ class ListDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final phone = constraints.maxWidth < AppBreakpoints.mobile;
+      final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
       final list = state.header;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,9 +77,10 @@ class ListDetailHeader extends StatelessWidget {
                   !list.isPrivate &&
                   ShareLinksScope.maybeOf(context) != null)
                 Builder(
-                  builder: (context) => AppRoundAction(
+                  builder: (context) => AppIconButton(
+                    onCover: true,
                     icon: DzIcons.share,
-                    tooltip: 'Share List',
+                    tooltip: 'Share list',
                     onPressed: () => onShare(context),
                   ),
                 ),
@@ -87,9 +88,12 @@ class ListDetailHeader extends StatelessWidget {
             ],
           ),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: phone ? AppSpacing.md : AppProfileLayout.gutterWide,
-              vertical: AppSpacing.smd,
+            padding: EdgeInsets.fromLTRB(
+              phone ? AppSpacing.md : AppProfileLayout.gutterWide,
+              14,
+              phone ? AppSpacing.md : AppProfileLayout.gutterWide,
+              // The buttons bring 6 of their own.
+              8,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +114,7 @@ class ListDetailHeader extends StatelessWidget {
         list?.name ?? 'List',
         style: theme.textTheme.titleLarge?.copyWith(
           fontSize: AppProfileLayout.namePhone,
-          height: AppTypeTokens.displayLineHeight,
+          height: 30 / 24,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -120,7 +124,7 @@ class ListDetailHeader extends StatelessWidget {
         title,
         if (state.headerFailed)
           AppPillButton(
-            label: "Couldn't load List details. Retry",
+            label: "Couldn't load list details. Retry",
             variant: AppButtonVariant.text,
             onPressed: onRetry,
           ),
@@ -135,8 +139,12 @@ class ListDetailHeader extends StatelessWidget {
     return [
       title,
       if (about.isNotEmpty) ...[
-        const SizedBox(height: AppSpacing.xs),
-        Text(about, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 6),
+        Text(
+          about,
+          style: AppTextStyles.dzBody(theme)
+              .copyWith(height: 22 / 15, color: context.appColors.text2),
+        ),
         for (final uri in postLinks(about))
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -145,6 +153,7 @@ class ListDetailHeader extends StatelessWidget {
       ],
       if (!isOwner && list.owner.handle.isNotEmpty)
         _Owner(list: list, onTap: onOwner),
+      const SizedBox(height: 6),
       PeopleLine(
         faces: state.recentMembers,
         counts: [
@@ -152,7 +161,7 @@ class ListDetailHeader extends StatelessWidget {
           if (showFollows) (list.followerCount, 'follower', 'followers'),
         ],
         audience: list.isPrivate ? 'private' : 'public',
-        hint: 'Shows the people on this List',
+        hint: 'Shows the people on this list',
         onTap: onMembers,
       ),
       Wrap(
@@ -175,7 +184,7 @@ class ListDetailHeader extends StatelessWidget {
           ),
           if (isOwner)
             AppPillButton(
-              label: 'Edit List',
+              label: 'Edit list',
               variant: AppButtonVariant.outline,
               compact: true,
               onPressed: onEdit,

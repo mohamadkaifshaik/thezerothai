@@ -72,24 +72,31 @@ void main() {
     await open(tester);
     expectNoOverflow(tester);
     expect(planAnswer(who, 'Everyone'), findsOneWidget);
-    // One answer: nothing opens.
+    // One answer: nothing opens, and no rule is told.
     await tester.ensureVisible(planChoice(who));
     await tester.pumpAndSettle();
     await tester.tap(planChoice(who));
     await tester.pumpAndSettle();
     expect(find.byType(SheetOptionRow), findsNothing);
-    expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
+    expect(find.text(kPlanAudienceWidenNote), findsNothing);
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('a community plan offers Community and the wider Public', (
+  testWidgets('a community plan offers community and the wider Public', (
     tester,
   ) async {
     seed(communityId: community);
     await open(tester);
     expectNoOverflow(tester);
     expect(planAnswer(who, 'Community'), findsOneWidget);
+    // The rule is over the answers.
+    await tester.ensureVisible(planChoice(who));
+    await tester.pumpAndSettle();
+    await tester.tap(planChoice(who));
+    await tester.pumpAndSettle();
     expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
+    await tester.tap(find.widgetWithText(SheetOptionRow, 'Community'));
+    await tester.pumpAndSettle();
     expect(find.text('Who can see it: Community'), findsNothing);
     expect(save(tester).onPressed, isNull);
 
@@ -143,8 +150,7 @@ void main() {
     await choosePlan(tester, who, 'Everyone');
     await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
     await tester.pumpAndSettle();
-    // The note under the answer and the save error.
-    expect(find.text(kPlanAudienceWidenNote), findsNWidgets(2));
+    expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
   });
 
   testWidgets('a cancelled plan is read-only with Back, no form', (

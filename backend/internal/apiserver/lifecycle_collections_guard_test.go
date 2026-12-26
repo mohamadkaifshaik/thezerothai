@@ -530,7 +530,7 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 	if err := apilifecycle.RegisterCommunitiesLifecycle(l, communities.NewFirestoreRepo(nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := apilifecycle.RegisterBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil)); err != nil {
+	if err := apilifecycle.RegisterBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil), nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := apilifecycle.RegisterOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {

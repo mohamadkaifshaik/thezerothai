@@ -176,6 +176,8 @@ func purposeFromProto(p mediav1.MediaPurpose) Purpose {
 		return PurposeAvatar
 	case mediav1.MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR:
 		return PurposeCommunityAvatar
+	case mediav1.MediaPurpose_MEDIA_PURPOSE_GROUP_AVATAR:
+		return PurposeGroupAvatar
 	default:
 		return ""
 	}

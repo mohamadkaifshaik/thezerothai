@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../core/icons/dz_icons.dart';
+import '../core/icons/dz_icon_data.dart';
 import '../features/premium/domain/subscription_repository.dart';
 import '../features/premium/presentation/bloc/subscription_cubit.dart';
 
@@ -42,7 +44,7 @@ import '../core/vault/vault_status.dart' show VaultStatus;
 import '../core/widgets/shell/explore_retap_signal.dart';
 import '../core/widgets/shell/home_retap_signal.dart';
 import '../core/widgets/states/service_paused_view.dart';
-import '../core/widgets/layout/tablet_modal.dart';
+import '../core/widgets/layout/tablet_snack_bars.dart';
 import '../features/account/data/account_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/domain/auth_failure.dart';
@@ -58,10 +60,7 @@ import '../features/beacons/data/beacons_repository.dart';
 import '../features/beacons/data/database_plan_form_store.dart';
 import '../features/beacons/domain/plan_quick_start.dart';
 import '../features/location/data/location_repository.dart';
-import '../features/beacons/presentation/bloc/happening_nearby_session.dart';
 import '../features/beacons/presentation/bloc/plans_session.dart';
-import '../features/beacons/presentation/widgets/cards/happening_nearby_card.dart'
-    show kHappeningNearbyFlags;
 import '../features/creator_insights/data/creator_insights_repository.dart';
 import '../features/communities/data/communities_repository.dart';
 import '../features/lists/data/home_tabs_repository.dart';
@@ -517,15 +516,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           location: widget.locationRepository,
           relationshipChanges: relationshipChangesOf(widget.graphRepository),
         );
-  // The desktop side column's "Happening nearby" count: one Nearby call per
-  // 5 minutes, only once a card asks. Null without both repositories (tests).
-  late final HappeningNearbySession? _happening =
-      widget.beaconsRepository == null || widget.locationRepository == null
-      ? null
-      : HappeningNearbySession(
-          beacons: widget.beaconsRepository!,
-          location: widget.locationRepository!,
-        );
   // The inbox and the Requests folder, shared by the `/messages` route, the
   // band B list pane and the Messages split page. Created on first read only,
   // while Messages is available; the account reset and access turning `hidden`
@@ -790,7 +780,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         idBearing: true,
       )
       ..register('plans', () => _plans?.reset(), idBearing: true)
-      ..register('happening nearby', () => _happening?.reset(), idBearing: true)
       ..register('conversations', _conversations.reset, idBearing: true)
       ..register('message privacy', _ownPrivacy.clear, idBearing: true)
       ..register('badges', () {
@@ -965,9 +954,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final route = message.location ?? AppRouter.notificationsPath;
     if (path == AppRouter.notificationsPath || path == route) return;
     final showPreviews = _socialPreviews.state;
-    final (String title, String subtitle, IconData icon) = showPreviews
+    final (String title, String subtitle, DzIconData icon) = showPreviews
         ? _describeSocialPush(message)
-        : ('New notification', 'Tap to view', Icons.notifications_none_rounded);
+        : ('New notification', 'Tap to view', DzIcons.bell);
     _foregroundMessageBanner.value = ForegroundMessageAlert(
       id: ++_foregroundBannerSeq,
       title: title,
@@ -977,7 +966,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     );
   }
 
-  (String, String, IconData) _describeSocialPush(PushMessage message) {
+  (String, String, DzIconData) _describeSocialPush(PushMessage message) {
     final actor = _userSummaries.state[message.actorId];
     final actorName = actor != null && actor.displayName.trim().isNotEmpty
         ? actor.displayName.trim()
@@ -985,61 +974,45 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final (
       String fallbackTitle,
       String action,
-      IconData icon,
+      DzIconData icon,
     ) = switch (message.type) {
-      'reply' => (
-        'New reply',
-        'Replied to your post',
-        Icons.chat_bubble_outline_rounded,
-      ),
-      'mention' => (
-        'New mention',
-        'Mentioned you in a post',
-        Icons.alternate_email_rounded,
-      ),
-      'quote' => ('New quote', 'Quoted your post', Icons.format_quote_rounded),
-      'like' => ('New like', 'Liked your post', Icons.favorite_border_rounded),
-      'repost' => ('New repost', 'Reposted your post', Icons.repeat_rounded),
-      'follow' => (
-        'New follower',
-        'Started following you',
-        Icons.person_add_alt_1_outlined,
-      ),
+      'reply' => ('New reply', 'Replied to your post', DzIcons.reply),
+      'mention' => ('New mention', 'Mentioned you in a post', DzIcons.at),
+      'quote' => ('New quote', 'Quoted your post', DzIcons.quote),
+      'like' => ('New like', 'Liked your post', DzIcons.like),
+      'repost' => ('New repost', 'Reposted your post', DzIcons.repost),
+      'follow' => ('New follower', 'Started following you', DzIcons.personAdd),
       'follow_request' => (
         'New follow request',
         'Requested to follow you',
-        Icons.person_add_outlined,
+        DzIcons.personAdd,
       ),
       'follow_accepted' => (
         'Follow request accepted',
         'Accepted your follow request',
-        Icons.check_circle_outline_rounded,
+        DzIcons.check,
       ),
       'beacon_request' => (
         'New join request',
         'Asked to join your plan',
-        Icons.event_outlined,
+        DzIcons.plans,
       ),
       'beacon_accepted' => (
         'Request accepted',
         'Accepted your plan request',
-        Icons.event_available_outlined,
+        DzIcons.calendarCheck,
       ),
       'beacon_cancelled' => (
         'Plan cancelled',
         'A plan you joined was cancelled',
-        Icons.event_busy_outlined,
+        DzIcons.plans,
       ),
       'beacon_updated' => (
         'Plan updated',
         'A plan you joined was updated',
-        Icons.event_note_outlined,
+        DzIcons.plans,
       ),
-      _ => (
-        'New notification',
-        'Tap to view',
-        Icons.notifications_none_rounded,
-      ),
+      _ => ('New notification', 'Tap to view', DzIcons.bell),
     };
     return (actorName.isNotEmpty ? actorName : fallbackTitle, action, icon);
   }
@@ -1117,9 +1090,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     // `beacons` off drops the hoisted Plans list; `communities` changing
     // rebuilds it (its audience chips are fixed at construction).
     if (flagsChanged) _plans?.featuresChanged(state.enabledFeatures);
-    if (flagsChanged) {
-      _happening?.featuresChanged(state.enabledFeatures, kHappeningNearbyFlags);
-    }
+    if (flagsChanged) {}
     // `messaging` off with no read-only answer drops the hoisted folders.
     if (flagsChanged) _onMessagingAccess();
     final apiUserId = state.myUserId;
@@ -1201,7 +1172,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _trends?.close();
     unawaited(_rankings?.close());
     _plans?.dispose();
-    _happening?.dispose();
     _conversations.dispose();
     _hiddenActors.dispose();
     _homeRetap.dispose();
@@ -1415,8 +1385,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           RepositoryProvider.value(value: widget.locationRepository!),
         if (_plans case final plans?)
           RepositoryProvider<PlansSession>.value(value: plans),
-        if (_happening case final happening?)
-          RepositoryProvider<HappeningNearbySession>.value(value: happening),
         RepositoryProvider<ConversationsSession>.value(value: _conversations),
         RepositoryProvider<NotificationHiddenActors>.value(
           value: _hiddenActors,
@@ -1478,7 +1446,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           links: widget.shareLinks,
           child: BlocBuilder<ThemeModeCubit, ThemeMode>(
             builder: (context, mode) => MaterialApp.router(
-              title: 'Dzeroth',
+              title: 'DZEROTH',
               debugShowCheckedModeBanner: false,
               scaffoldMessengerKey: _messengerKey,
               theme: appLightTheme,
@@ -1495,7 +1463,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                 // The web theme colour and the status-bar icons follow the
                 // theme (a top bar that is not an `AppBar` sets neither).
                 return Title(
-                  title: 'Dzeroth',
+                  title: 'DZEROTH',
                   color: surface,
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: SystemUiOverlayStyle(

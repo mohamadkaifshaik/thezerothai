@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -179,7 +180,7 @@ void main() {
                 findsOneWidget,
               );
 
-              await tester.tap(byActionIcon(Icons.ios_share));
+              await tester.tap(findDz(DzIcons.share));
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);
               // Send in a message needs messaging and dm_post_share, both.

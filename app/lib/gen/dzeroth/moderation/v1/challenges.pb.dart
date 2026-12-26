@@ -222,12 +222,24 @@ class ModLogEntry extends $pb.GeneratedMessage {
     ModLogKind? kind,
     $core.String? summary,
     $0.Timestamp? createdAt,
+    $1.ContentLabel? label,
+    $core.bool? labelChanged,
+    ModLogDecider? decidedBy,
+    $core.int? upholdVotes,
+    $core.int? rejectVotes,
+    $core.String? text,
   }) {
     final result = ModLogEntry._();
     if (entryId != null) result.entryId = entryId;
     if (kind != null) result.kind = kind;
     if (summary != null) result.summary = summary;
     if (createdAt != null) result.createdAt = createdAt;
+    if (label != null) result.label = label;
+    if (labelChanged != null) result.labelChanged = labelChanged;
+    if (decidedBy != null) result.decidedBy = decidedBy;
+    if (upholdVotes != null) result.upholdVotes = upholdVotes;
+    if (rejectVotes != null) result.rejectVotes = rejectVotes;
+    if (text != null) result.text = text;
     return result;
   }
 
@@ -251,6 +263,14 @@ class ModLogEntry extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'summary')
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aE<$1.ContentLabel>(5, _omitFieldNames ? '' : 'label',
+        enumValues: $1.ContentLabel.values)
+    ..aOB(6, _omitFieldNames ? '' : 'labelChanged')
+    ..aE<ModLogDecider>(7, _omitFieldNames ? '' : 'decidedBy',
+        enumValues: ModLogDecider.values)
+    ..aI(8, _omitFieldNames ? '' : 'upholdVotes')
+    ..aI(9, _omitFieldNames ? '' : 'rejectVotes')
+    ..aOS(10, _omitFieldNames ? '' : 'text')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -293,6 +313,7 @@ class ModLogEntry extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearKind() => $_clearField(2);
 
+  /// The entry in one English line, for a client that does not read the fields below.
   @$pb.TagNumber(3)
   $core.String get summary => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -312,6 +333,64 @@ class ModLogEntry extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(4);
   @$pb.TagNumber(4)
   $0.Timestamp ensureCreatedAt() => $_ensure(3);
+
+  /// CHALLENGE_OPENED: the label asked for. CHALLENGE_RESOLVED: the label the post has now. UNSPECIFIED on an entry
+  /// written before these fields: only summary says what happened.
+  @$pb.TagNumber(5)
+  $1.ContentLabel get label => $_getN(4);
+  @$pb.TagNumber(5)
+  set label($1.ContentLabel value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLabel() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLabel() => $_clearField(5);
+
+  /// CHALLENGE_RESOLVED: whether the label changed, who decided, and the readers' votes when they did.
+  @$pb.TagNumber(6)
+  $core.bool get labelChanged => $_getBF(5);
+  @$pb.TagNumber(6)
+  set labelChanged($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLabelChanged() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLabelChanged() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  ModLogDecider get decidedBy => $_getN(6);
+  @$pb.TagNumber(7)
+  set decidedBy(ModLogDecider value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDecidedBy() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDecidedBy() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get upholdVotes => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set upholdVotes($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasUpholdVotes() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearUpholdVotes() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get rejectVotes => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set rejectVotes($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasRejectVotes() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearRejectVotes() => $_clearField(9);
+
+  /// AUTHOR_REPLIED: the author's own public words. "" when they added none.
+  @$pb.TagNumber(10)
+  $core.String get text => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set text($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasText() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearText() => $_clearField(10);
 }
 
 class CreateChallengeRequest extends $pb.GeneratedMessage {

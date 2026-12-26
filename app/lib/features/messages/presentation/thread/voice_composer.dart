@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -21,7 +23,7 @@ abstract final class VoiceRecordCopy {
   static const recording = 'Recording';
   static const waiting = 'Paused';
   static const denied =
-      "Dzeroth can't use the microphone. Allow it in your device's settings.";
+      "DZEROTH can't use the microphone. Allow it in your device's settings.";
   static const unavailable = "Couldn't start recording. Try again.";
   static const failed = "Couldn't save the voice message. Try again.";
   static const limit = 'Voice messages can be 5 minutes long.';
@@ -259,7 +261,7 @@ class VoiceRecordingBar extends StatelessWidget {
       children: [
         AppIconButton(
           key: discardKey,
-          icon: Icons.delete_outline,
+          icon: DzIcons.trash,
           tooltip: VoiceRecordCopy.discard,
           color: colors.error,
           onPressed: () {
@@ -275,15 +277,15 @@ class VoiceRecordingBar extends StatelessWidget {
               final playing = now.id == _heldId && now.playing;
               return AppIconButton(
                 key: listenKey,
-                icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                icon: playing ? DzIcons.pause : DzIcons.play,
                 tooltip: playing ? VoiceCopy.pause : VoiceCopy.play,
                 onPressed: () => unawaited(_listen(context, held)),
               );
             },
           )
         else
-          Icon(
-            voice.interrupted ? Icons.mic_off : Icons.fiber_manual_record,
+          DzIcon(
+            voice.interrupted ? DzIcons.mic : DzIcons.dot,
             size: 14,
             color: voice.interrupted ? colors.onSurfaceVariant : colors.error,
           ),

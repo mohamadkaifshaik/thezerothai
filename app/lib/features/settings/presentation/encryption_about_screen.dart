@@ -1,14 +1,15 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/display/app_fact.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
-import '../../../shared/widgets/primitives/layout/app_section_header.dart';
-import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../messages/presentation/e2ee/widgets/claim_headline.dart';
 import 'settings_up.dart';
@@ -48,35 +49,27 @@ class EncryptionAboutScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
-            child: ClaimVisibilityBuilder(
-              platform: platform,
-              builder: (context, visible) {
-                final signOut = claimFlagsOf(context).features
-                    .contains(kFeatureDeviceSignOut);
-                return ListView(
-                  padding:
-                      const EdgeInsets.only(
-                        top: AppSpacing.md,
-                        bottom: AppSpacing.lg,
-                      ) +
-                      shellBottomInsets(context),
-                  children: visible
-                      ? _claimPage(context, signOut: signOut)
-                      : [
-                          const AppSectionHeader(title: kDevicesAboutHeader),
-                          _group(context, [
-                            for (final line in encryptionHelpLines(web: web))
-                              _line(context, line),
-                          ]),
-                        ],
-                );
-              },
+        child: AppFormColumn(
+          child: ClaimVisibilityBuilder(
+            platform: platform,
+            builder: (context, visible) => ListView(
+              padding:
+                  const EdgeInsets.all(AppSpacing.md) +
+                  shellBottomInsets(context),
+              children: visible
+                  ? _claimPage(
+                      context,
+                      signOut: claimFlagsOf(context).features
+                          .contains(kFeatureDeviceSignOut),
+                    )
+                  : [
+                      const _Title(kEncryptionHowItWorksLabel),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final (i, line) in encryptionHelpLines(
+                        web: web,
+                      ).indexed)
+                        AppFact(DzIcons.info, body: line, first: i == 0),
+                    ],
             ),
           ),
         ),
@@ -86,91 +79,92 @@ class EncryptionAboutScreen extends StatelessWidget {
 
   List<Widget> _claimPage(BuildContext context, {required bool signOut}) {
     final theme = Theme.of(context);
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: theme.textTheme.titleMedium),
+      ),
+    );
     return [
       // The page header. Its headline has no "What this covers" link: this
-      // page IS what that link opens, and its "What this covers" section
-      // follows right below (fix round 1, code review m3).
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(kClaimHeadline, style: theme.textTheme.titleLarge),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(kClaimAboutLead, style: theme.textTheme.bodyMedium),
-          ],
+      // page IS what that link opens (fix round 1, code review m3).
+      const _Title(kClaimHeadline),
+      const SizedBox(height: AppSpacing.sm),
+      Text(
+        kClaimAboutLead,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: context.appColors.text2,
         ),
       ),
-      const AppSectionHeader(title: kClaimCoversHeader),
-      _group(context, [
-        for (final item in kClaimCoversItems) _line(context, item),
-      ]),
-      const AppSectionHeader(title: kClaimNotCoveredHeader),
-      _group(context, [
-        for (final item in kClaimNotCoveredItems) _item(context, item),
-        // With device_sign_out off no stolen-device wording at all (§5.2,
-        // fix round 1 B1): the §5.3 sentence and kRemovalsNote, untitled.
-        if (signOut)
-          _item(context, (
-            title: kClaimLostDeviceItemTitle,
-            body: kClaimLostDeviceItemBody,
-          ))
-        else
-          _line(context, '$kClaimLostDeviceItemBodyNoSignOut $kRemovalsNote'),
-        for (final item in kClaimNotCoveredItemsAfter) _item(context, item),
-      ]),
+      const SizedBox(height: AppSpacing.sm),
+      for (final item in kClaimCoversItems)
+        AppFact(
+          DzIcons.lock,
+          title: kClaimCoversHeader,
+          body: item,
+          first: true,
+        ),
+      section(kClaimNotCoveredHeader),
+      for (final (i, item) in kClaimNotCoveredItems.indexed)
+        AppFact(
+          _icons[item.title] ?? DzIcons.info,
+          title: item.title,
+          body: item.body,
+          first: i == 0,
+        ),
+      // With device_sign_out off no stolen-device wording at all (§5.2,
+      // fix round 1 B1): the §5.3 sentence and kRemovalsNote, untitled.
+      if (signOut)
+        const AppFact(
+          DzIcons.phoneDev,
+          title: kClaimLostDeviceItemTitle,
+          body: kClaimLostDeviceItemBody,
+        )
+      else
+        const AppFact(
+          DzIcons.phoneDev,
+          body: '$kClaimLostDeviceItemBodyNoSignOut $kRemovalsNote',
+        ),
+      for (final item in kClaimNotCoveredItemsAfter)
+        AppFact(
+          _icons[item.title] ?? DzIcons.info,
+          title: item.title,
+          body: item.body,
+        ),
       if (signOut) ...[
-        const AppSectionHeader(title: kClaimLostDeviceHeader),
-        _group(context, [_line(context, kClaimLostDeviceBody)]),
+        section(kClaimLostDeviceHeader),
+        const SizedBox(height: AppSpacing.sm),
+        Text(kClaimLostDeviceBody, style: theme.textTheme.bodyMedium),
       ],
       if (web)
-        _group(context, [
-          _line(context, kEncryptionHelpWeb),
-          _line(context, kWebStorageNote),
-        ]),
+        for (final line in const [kEncryptionHelpWeb, kWebStorageNote])
+          AppFact(DzIcons.laptop, body: line),
     ];
   }
 
-  Widget _group(BuildContext context, List<Widget> rows) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-    child: SettingsGroup(rows: rows),
-  );
+  /// The picture of each fact, by its title.
+  static const _icons = {
+    'Who you message and when.': DzIcons.eye,
+    'Which post you share.': DzIcons.document,
+    'Notifications.': DzIcons.bell,
+    'Reports.': DzIcons.flag,
+    'The web.': DzIcons.laptop,
+    'The iPhone and iPad app.': DzIcons.phoneDev,
+    'Your devices.': DzIcons.laptop,
+    "Checking who you're talking to.": DzIcons.shield,
+    'Delivery.': DzIcons.send,
+  };
+}
 
-  Widget _line(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.sm,
-    ),
-    child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
-  );
+class _Title extends StatelessWidget {
+  const _Title(this.text);
 
-  Widget _item(BuildContext context, ClaimItem item) {
-    final style = Theme.of(context).textTheme.bodyMedium;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: item.title,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            TextSpan(text: ' ${item.body}'),
-          ],
-        ),
-        style: style,
-      ),
-    );
-  }
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(text, style: Theme.of(context).textTheme.headlineMedium),
+  );
 }

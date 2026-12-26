@@ -1,5 +1,8 @@
+import '../../support/helpers/dz_finders.dart';
+
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
@@ -13,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import 'fake_stories_repository.dart';
 
 FakeStoriesRepository _repo({StoryType type = StoryType.STORY_TYPE_EVENT}) =>
@@ -75,15 +79,15 @@ void main() {
           )
           .first,
     );
-    expect(verified.color, AppPalette.teal.withValues(alpha: 0.12));
+    expect(verified.color, AppPalette.tealSurfaceLight);
 
     await pump(storySummary());
     expect(find.text('Full Story · Developing'), findsOneWidget);
-    expect(find.byIcon(Icons.timelapse), findsOneWidget);
+    expect(findDz(DzIcons.clock), findsOneWidget);
 
     await pump(storySummary(status: StoryStatus.STORY_STATUS_DISPUTED));
     expect(find.text('Full Story · Disputed'), findsOneWidget);
-    expect(find.byIcon(Icons.forum_outlined), findsOneWidget);
+    expect(findDz(DzIcons.mail), findsOneWidget);
     final disputed = tester.widget<Material>(
       find
           .ancestor(
@@ -211,11 +215,9 @@ void main() {
       detail: StoryDetail(
         summary: long,
         published: [
-          storyNode(
-            'p1',
-            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
-          )..sourceDomain =
-              'a-really-long-subdomain-name.of-a-news-site.example.org',
+          storyNode('p1', status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED)
+            ..sourceDomain =
+                'a-really-long-subdomain-name.of-a-news-site.example.org',
         ],
         pending: const [],
       ),

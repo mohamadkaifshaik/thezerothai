@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -102,6 +103,7 @@ void main() {
         'messaging',
         'lists',
         'reports',
+        'media',
       },
       shareLinks: ShareLinks(origin: 'https://dzeroth.com'),
       width: look.width,
@@ -125,6 +127,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sunrise walk'), findsWidgets);
   });
+  pictureScreen(
+    'edit_profile',
+    (tester, look) => open(tester, look, location: AppRouter.editProfilePath),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen('edit_profile_links', (tester, look) async {
+    await open(tester, look, location: AppRouter.editProfilePath);
+    final add = find.byKey(const ValueKey('edit-links-add'));
+    await tester.scrollUntilVisible(
+      add,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Instagram'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('field-Instagram')), 'ira');
+    // No blinking cursor in the picture.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }, looks: const [kPhoneLight]);
   pictureScreen('profile_menu', (tester, look) async {
     await open(tester, look, location: _other);
     await tester.tap(find.byType(PopupMenuButton<String>).first);

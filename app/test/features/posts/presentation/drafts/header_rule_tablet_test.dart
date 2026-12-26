@@ -45,6 +45,10 @@ const _tablet = <String>{};
 /// /compose is no longer full screen on wide windows: it opens as the dialog
 /// over Home, which composer_tablet_test pins.) Phones, desktop and either flag off keep the
 /// controls at the column's edges, as before.
+/// From the edge of a wide header to its Back button, and to its last action.
+const double _start = 8;
+const double _end = 12;
+
 void main() {
   final now = DateTime.now();
 
@@ -155,7 +159,7 @@ void main() {
 
   /// The column's left edge on phones and desktop: 600 centred (the whole
   /// window below 600).
-  double legacyColumnLeft(double width) => width < 600 ? 0 : (width - 600) / 2;
+  double columnLeftOf(double width) => width < 600 ? 0 : (width - 600) / 2;
 
   const tabletWidths = [600.0, 839.0, 840.0, 1024.0, 1199.0];
 
@@ -176,11 +180,11 @@ void main() {
             find.widgetWithText(AppPillButton, 'Select'),
           );
           if (rtl) {
-            expect(back(tester).right, moreOrLessEquals(width - AppSpacing.xs));
-            expect(edit.left, moreOrLessEquals(AppSpacing.xs));
+            expect(back(tester).right, moreOrLessEquals(width - _start));
+            expect(edit.left, moreOrLessEquals(_end));
           } else {
-            expect(back(tester).left, moreOrLessEquals(AppSpacing.xs));
-            expect(edit.right, moreOrLessEquals(width - AppSpacing.xs));
+            expect(back(tester).left, moreOrLessEquals(_start));
+            expect(edit.right, moreOrLessEquals(width - _end));
           }
           final row = tester.getRect(find.text('First thought'));
           final column = width < AppSize.readableMax
@@ -205,9 +209,9 @@ void main() {
     ) async {
       await open(tester, '/drafts', width: 600, textScale: 2);
       expect(tester.takeException(), isNull);
-      expect(back(tester).left, moreOrLessEquals(AppSpacing.xs));
+      expect(back(tester).left, moreOrLessEquals(_start));
       final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Select'));
-      expect(edit.right, moreOrLessEquals(600 - AppSpacing.xs));
+      expect(edit.right, moreOrLessEquals(600 - _end));
     });
 
     for (final (width, flags) in <(double, Set<String>)>[
@@ -219,13 +223,16 @@ void main() {
         await open(tester, '/drafts', width: width, flags: flags);
         expect(
           back(tester).left,
-          moreOrLessEquals(legacyColumnLeft(width) + AppSpacing.xs),
+          moreOrLessEquals(columnLeftOf(width) + (width < 600 ? 4 : _start)),
         );
         final edit = tester.getRect(
           find.widgetWithText(AppPillButton, 'Select'),
         );
         final columnRight = width < 600 ? width : (width + 600) / 2;
-        expect(edit.right, moreOrLessEquals(columnRight - AppSpacing.xs));
+        expect(
+          edit.right,
+          moreOrLessEquals(columnRight - (width < 600 ? 8 : _end)),
+        );
       });
     }
   });
@@ -234,7 +241,7 @@ void main() {
     for (final width in tabletWidths) {
       testWidgets('${width.toInt()}: Back leads the window', (tester) async {
         await open(tester, '/scheduled', width: width);
-        expect(back(tester).left, moreOrLessEquals(AppSpacing.xs));
+        expect(back(tester).left, moreOrLessEquals(_start));
         await tester.tapAt(back(tester).center);
         await tester.pumpAndSettle();
         expect(find.text('came from'), findsOneWidget);
@@ -250,7 +257,7 @@ void main() {
         width: 1024,
         textDirection: TextDirection.rtl,
       );
-      expect(back(tester).right, 1024 - AppSpacing.xs);
+      expect(back(tester).right, 1024 - _start);
     });
 
     for (final width in [390.0, 1440.0]) {
@@ -258,7 +265,7 @@ void main() {
         await open(tester, '/scheduled', width: width);
         expect(
           back(tester).left,
-          moreOrLessEquals(legacyColumnLeft(width) + AppSpacing.xs),
+          moreOrLessEquals(columnLeftOf(width) + (width < 600 ? 4 : _start)),
         );
       });
     }
@@ -304,8 +311,8 @@ void main() {
         height: 844,
         location: AppRouter.composePath,
       );
-      expect(cancel(tester).left, moreOrLessEquals(AppSpacing.sm));
-      expect(post(tester).right, moreOrLessEquals(390 - 12));
+      expect(cancel(tester).left, moreOrLessEquals(4));
+      expect(post(tester).right, moreOrLessEquals(390 - 8));
     });
   });
 }

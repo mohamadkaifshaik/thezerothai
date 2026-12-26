@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
@@ -217,8 +218,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder outline() => byActionIcon(Icons.bookmark_border);
-  Finder filled() => byActionIcon(Icons.bookmark);
+  Finder outline() => findDz(DzIcons.save, filled: false);
+  Finder filled() => findDz(DzIcons.save, filled: true);
 
   testWidgets('flag off: no bookmark icon and the cubit is never read', (
     tester,
@@ -226,19 +227,19 @@ void main() {
     await pump(tester, _view(), features: const {'engagement', 'replies'});
     expect(outline(), findsNothing);
     expect(filled(), findsNothing);
-    expect(byActionIcon(Icons.favorite_border), findsOneWidget);
+    expect(findDz(DzIcons.like, filled: false), findsOneWidget);
     expect(calls, isEmpty);
   });
 
   testWidgets('flag on: an outline icon after Like, no Share', (tester) async {
     await pump(tester, _view());
     expect(outline(), findsOneWidget);
-    expect(byActionIcon(Icons.ios_share), findsNothing);
+    expect(findDz(DzIcons.share), findsNothing);
 
     final likeBox = tester.getRect(
       find
           .ancestor(
-            of: byActionIcon(Icons.favorite_border),
+            of: findDz(DzIcons.like, filled: false),
             matching: find.byType(InkResponse),
           )
           .first,
@@ -252,39 +253,36 @@ void main() {
     );
   });
 
-  testWidgets(
-    'semantics: "Save", a 48 x 40 dp button; "Saved" is selected '
-    'and accent',
-    (tester) async {
-      final handle = tester.ensureSemantics();
-      await pump(tester, _view());
+  testWidgets('semantics: "Save", a 48 x 40 dp button; "Saved" is selected '
+      'and accent', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, _view());
 
-      final off = tester.getSemantics(find.bySemanticsLabel('Save'));
-      expect(off.flagsCollection.isButton, isTrue);
-      expect(off.flagsCollection.isSelected, Tristate.isFalse);
-      expect(off.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      // 48 x 48 at least (AppSpacing.minTapTarget).
-      expect(
-        off.rect.size.shortestSide,
-        greaterThanOrEqualTo(AppSpacing.minTapTarget),
-      );
-      expect(
-        tester.widget<DzIcon>(outline()).color,
-        isNot(appDarkTheme.colorScheme.primary),
-      );
+    final off = tester.getSemantics(find.bySemanticsLabel('Save'));
+    expect(off.flagsCollection.isButton, isTrue);
+    expect(off.flagsCollection.isSelected, Tristate.isFalse);
+    expect(off.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    // 48 x 48 at least (AppSpacing.minTapTarget).
+    expect(
+      off.rect.size.shortestSide,
+      greaterThanOrEqualTo(AppSpacing.minTapTarget),
+    );
+    expect(
+      tester.widget<DzIcon>(outline()).color,
+      isNot(appDarkTheme.colorScheme.primary),
+    );
 
-      await tester.pumpWidget(const SizedBox());
-      await pump(tester, _view(), serverState: true);
-      final on = tester.getSemantics(find.bySemanticsLabel('Saved'));
-      expect(on.flagsCollection.isSelected, Tristate.isTrue);
-      expect(
-        on.rect.size.shortestSide,
-        greaterThanOrEqualTo(AppSpacing.minTapTarget),
-      );
-      expect(tester.widget<DzIcon>(filled()).color, AppColors.dark.bookmark);
-      handle.dispose();
-    },
-  );
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, _view(), serverState: true);
+    final on = tester.getSemantics(find.bySemanticsLabel('Saved'));
+    expect(on.flagsCollection.isSelected, Tristate.isTrue);
+    expect(
+      on.rect.size.shortestSide,
+      greaterThanOrEqualTo(AppSpacing.minTapTarget),
+    );
+    expect(tester.widget<DzIcon>(filled()).color, AppColors.dark.bookmark);
+    handle.dispose();
+  });
 
   testWidgets('tap is optimistic, sends one AddBookmark, then toasts '
       '"Saved" with no View action while /bookmarks does '
@@ -584,13 +582,13 @@ void main() {
               expect(tester.takeException(), isNull);
               final row = tester.getRect(find.byType(PostEngagementBar));
               for (final icon in [
-                Icons.chat_bubble_outline,
-                Icons.repeat,
-                Icons.favorite_border,
-                Icons.bookmark,
+                DzIcons.reply,
+                DzIcons.repost,
+                DzIcons.like,
+                DzIcons.save,
               ]) {
-                expect(byActionIcon(icon), findsOneWidget, reason: '$icon');
-                final r = tester.getRect(byActionIcon(icon));
+                expect(findDz(icon), findsOneWidget, reason: '$icon');
+                final r = tester.getRect(findDz(icon));
                 expect(
                   row.inflate(0.5).contains(r.topLeft) &&
                       row.inflate(0.5).contains(r.bottomRight),

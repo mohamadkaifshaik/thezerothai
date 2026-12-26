@@ -1,3 +1,5 @@
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/message_controls.dart' show kMessageTimerTitle;
 
@@ -111,13 +113,13 @@ class ThreadInfoSheet extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         if (showEncryption)
           ThreadInfoActionRow(
-            icon: Icons.lock_outline,
+            icon: DzIcons.lock,
             label: kEncryptionEntryLabel,
             onTap: () => choose(ThreadInfoAction.encryption),
           ),
         if (showTimer)
           ThreadInfoActionRow(
-            icon: Icons.timer_outlined,
+            icon: DzIcons.clock,
             label: kMessageTimerTitle,
             onTap: () => choose(ThreadInfoAction.timer),
           ),
@@ -129,18 +131,18 @@ class ThreadInfoSheet extends StatelessWidget {
           ),
         if (canBlock)
           ThreadInfoActionRow(
-            icon: Icons.block,
+            icon: DzIcons.ban,
             label: 'Block$handle',
             onTap: () => choose(ThreadInfoAction.block),
           ),
         if (showReport)
           ThreadInfoActionRow(
-            icon: Icons.flag_outlined,
+            icon: DzIcons.flag,
             label: 'Report$handle',
             onTap: canReport ? () => choose(ThreadInfoAction.report) : null,
           ),
         ThreadInfoActionRow(
-          icon: Icons.delete_outline,
+          icon: DzIcons.trash,
           label: 'Delete conversation',
           destructive: true,
           onTap: () => choose(ThreadInfoAction.delete),
@@ -239,7 +241,7 @@ class ThreadInfoActionRow extends StatelessWidget {
     this.destructive = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final VoidCallback? onTap;
   final bool destructive;

@@ -278,18 +278,18 @@ void main() {
       size: const Size(400, 400),
     );
     final bookmark = tester.getRect(findDz(DzIcons.save));
-    final views = tester.getRect(find.byIcon(kPostViewsIcon));
+    final views = tester.getRect(findDz(kPostViewsIcon));
     expect(views.left, greaterThan(bookmark.right));
     expect(tester.takeException(), isNull);
   });
 
   test('the views glyph is the single constant', () {
-    expect(kPostViewsIcon, Icons.bar_chart_rounded);
+    expect(kPostViewsIcon, DzIcons.poll);
   });
 
   testWidgets('the views stat draws kPostViewsIcon', (tester) async {
     await pumpThemed(tester, const PostViewsStat(count: 1200));
-    expect(find.byIcon(kPostViewsIcon), findsOneWidget);
-    expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+    expect(findDz(kPostViewsIcon), findsOneWidget);
+    expect(findDz(DzIcons.eye), findsNothing);
   });
 }

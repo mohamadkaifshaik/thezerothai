@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 
 /// The content of one popup-menu entry: a leading outline [icon] and a
 /// [label]. With [destructive] both use the theme's error colour, so an
@@ -25,7 +28,7 @@ class AppMenuItemRow extends StatelessWidget {
     this.enabled = true,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final bool destructive;
 
@@ -59,7 +62,7 @@ class AppMenuItemRow extends StatelessWidget {
       child: Row(
         children: [
           ExcludeSemantics(
-            child: Icon(icon, size: AppIconSize.md, color: iconColor),
+            child: DzIcon(icon, size: AppIconSize.md, color: iconColor),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -71,7 +74,7 @@ class AppMenuItemRow extends StatelessWidget {
           if (isSelected) ...[
             const SizedBox(width: AppSpacing.md),
             ExcludeSemantics(
-              child: Icon(Icons.check, size: AppIconSize.md, color: accent),
+              child: DzIcon(DzIcons.check, size: AppIconSize.md, color: accent),
             ),
           ],
         ],

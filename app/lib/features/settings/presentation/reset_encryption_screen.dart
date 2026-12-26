@@ -4,18 +4,25 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/vault/vault_session.dart';
+import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
+import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../messages/domain/history/message_backup.dart';
+import '../../messages/presentation/history/message_backup_sheet.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../messages/presentation/e2ee/encryption_status.dart';
 import 'settings_up.dart';
@@ -171,8 +178,9 @@ class ResetEncryptionHolder {
 }
 
 /// Settings > Encrypted messages > Reset (`/settings/encryption/reset`, R15). Reached from the status card's
-/// Reset... action. Opened any other way (a typed URL, no status cubit, a status that does not offer a reset) it
-/// shows "Nothing to reset" and cannot call anything: the session is read only once a reset is offered.
+/// Reset... action and from the page's last row. Where a reset does not work ([EncryptionStatus.allowsReset]: no
+/// status cubit, a vault that is not open for another reason) it shows "Nothing to reset" and cannot call
+/// anything: the session is read only once a reset is possible.
 ///
 /// Nothing is deleted before every confirmation the status needs (one; two when the device may not start again,
 /// read again after the first closes) has been given. While it runs the button is busy and leaving is disabled.
@@ -253,7 +261,7 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
         final status = _status;
         if (status != null) {
           status.refresh();
-          if (!status.state.offersReset) {
+          if (!status.state.allowsReset) {
             context.go(AppRouter.encryptionSettingsPath);
           }
         }
@@ -298,6 +306,7 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
       // Read before the first await (the sign-out flow does the same): the account the user confirmed for.
       final auth = context.read<AuthBloc>();
       final uid = auth.state.user?.uid;
+      final offered = status.state.offersReset;
       final report = context.read<UnexpectedErrorReporter?>();
       final first = await _confirm(
         report,
@@ -318,21 +327,15 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
         if (!second || !mounted) return;
       }
       // No await from here to the call. A different account, or a status that no longer offers the reset
-      // (the vault reopened while a dialog was open), deletes nothing.
+      // (the vault reopened while a dialog was open), deletes nothing: a person who had lost the key has it back.
       if (auth.state.user?.uid != uid) return;
       status.refresh();
-      if (!status.state.offersReset) return;
+      if (!(offered ? status.state.offersReset : status.state.allowsReset)) {
+        return;
+      }
       await cubit.run();
     } finally {
       _asking = false;
-    }
-  }
-
-  void _cancel() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRouter.encryptionSettingsPath);
     }
   }
 
@@ -353,160 +356,146 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
     final held = _cubit ?? _holder?.cubitIfCreated;
     final existing = held == null ? null : _bind(held);
     final running = existing?.state == ResetEncryptionPhase.running;
-    final offered = state != null && state.offersReset;
+    final offered = state != null && state.allowsReset;
     final showForm = status != null && (offered || running);
     final cubit = showForm ? _ensureCubit(context, status) : null;
+    void back() => leaveSettingsLeaf(context, AppRouter.resetEncryptionPath);
     return PopScope(
       canPop: !running,
-      child: Scaffold(
-        appBar: AppPageBar(
-          title: kResetTitle,
-          busy: running,
-          showBack: Navigator.maybeOf(context) != null,
-          onBack: () =>
-              leaveSettingsLeaf(context, AppRouter.resetEncryptionPath),
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: ShellGeometry.readableMaxWidth(context),
+      child: cubit == null
+          ? Scaffold(
+              appBar: AppPageBar(
+                title: kResetTitle,
+                showBack: Navigator.maybeOf(context) != null,
+                onBack: back,
               ),
-              child: cubit == null
-                  ? ListView(
-                      padding:
-                          const EdgeInsets.all(AppSpacing.md) +
-                          shellBottomInsets(context),
-                      children: const [
-                        HeadlineMessage(
-                          title: kResetNothingTitle,
-                          body: kResetNothingBody,
-                        ),
-                      ],
-                    )
-                  : BlocBuilder<ResetEncryptionCubit, ResetEncryptionPhase>(
-                      bloc: cubit,
-                      builder: (context, phase) => _Form(
-                        mayStart: state?.mayStart ?? false,
-                        running: phase == ResetEncryptionPhase.running,
-                        onReset: () => unawaited(_start(status!, cubit)),
-                        onCancel: _cancel,
-                      ),
+              body: SafeArea(
+                bottom: false,
+                child: ListView(
+                  padding:
+                      const EdgeInsets.all(AppSpacing.md) +
+                      shellBottomInsets(context),
+                  children: const [
+                    HeadlineMessage(
+                      title: kResetNothingTitle,
+                      body: kResetNothingBody,
                     ),
+                  ],
+                ),
+              ),
+            )
+          : BlocBuilder<ResetEncryptionCubit, ResetEncryptionPhase>(
+              bloc: cubit,
+              builder: (context, phase) => _form(
+                context,
+                state,
+                running: phase == ResetEncryptionPhase.running,
+                onReset: () => unawaited(_start(status!, cubit)),
+                onBack: back,
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
-}
 
-class _Form extends StatelessWidget {
-  const _Form({
-    required this.mayStart,
-    required this.running,
-    required this.onReset,
-    required this.onCancel,
-  });
-
-  final bool mayStart;
-  final bool running;
-  final VoidCallback onReset;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final phone = width < AppBreakpoints.mobile;
-    final points = [
-      kResetPoint1,
-      kResetPoint2,
-      if (mayStart) kResetPoint3,
-      kResetPoint4,
-    ];
-    final reset = AppPillButton(
-      label: kResetAction,
-      variant: AppButtonVariant.danger,
-      size: phone ? AppButtonSize.large : AppButtonSize.regular,
-      busy: running,
-      busySemanticsLabel: kResetRunningLabel,
-      onPressed: running ? null : onReset,
-    );
-    final cancel = AppPillButton(
-      label: 'Cancel',
-      variant: phone ? AppButtonVariant.text : AppButtonVariant.outline,
-      onPressed: running ? null : onCancel,
-    );
-    return ListView(
-      padding:
-          const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.lg,
-          ) +
-          shellBottomInsets(context),
-      children: [
-        Text(kResetLead, style: theme.textTheme.bodyLarge),
-        const SizedBox(height: AppSpacing.md),
-        for (final point in points)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const ExcludeSemantics(child: Text('•  ')),
-                Expanded(child: Text(point, style: theme.textTheme.bodyMedium)),
-              ],
-            ),
-          ),
-        if (!mayStart)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Semantics(
-              liveRegion: true,
-              container: true,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      kResetNoRestartWarning,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                        fontWeight: FontWeight.w600,
-                      ),
+  /// Who should do this, what goes and what stays, then the button. The backup
+  /// comes first only while the messages on this device can still be read.
+  Widget _form(
+    BuildContext context,
+    EncryptionStatus? state, {
+    required bool running,
+    required VoidCallback onReset,
+    required VoidCallback onBack,
+  }) {
+    final mayStart = state?.mayStart ?? false;
+    final hasBackup =
+        context.read<MessageBackup?>() != null &&
+        featureEnabledSnapshot(context, kFeatureEncryptedBackup);
+    final backup = hasBackup && state?.vault == VaultStatus.ready
+        ? AppFormAction(
+            label: kResetBackUpFirst,
+            onPressed: running
+                ? null
+                : () => unawaited(
+                    showMessageBackup(
+                      context,
+                      backup: context.read<MessageBackup>(),
+                      onUnexpectedError: context
+                          .read<UnexpectedErrorReporter?>(),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        const SizedBox(height: AppSpacing.lg),
-        if (phone)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              reset,
-              const SizedBox(height: AppSpacing.sm),
-              cancel,
-            ],
           )
-        else
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            // Desktop and tablet alike: the destructive action first.
-            children: [reset, cancel],
+        : null;
+    return AppFormPage(
+      title: kResetTitle,
+      busy: running,
+      onBack: onBack,
+      primary: AppFormAction(
+        label: kResetAction,
+        variant: AppButtonVariant.danger,
+        busy: running,
+        busySemanticsLabel: kResetRunningLabel,
+        onPressed: running ? null : onReset,
+      ),
+      phoneSecondary: backup,
+      wideSecondary: backup,
+      children: [
+        AppFormInset(
+          top: AppSpacing.md,
+          bottom: 18,
+          child: Text(
+            kResetLead,
+            style: AppTextStyles.dzLead(Theme.of(context))
+                .copyWith(color: context.appColors.text2),
           ),
+        ),
+        SettingsGroup(
+          title: kResetLoseHeader,
+          rows: [
+            const SettingsRow(
+              icon: DzIcons.mail,
+              title: kResetLoseMessages,
+              destructive: true,
+            ),
+            if (mayStart)
+              const SettingsRow(
+                icon: DzIcons.link,
+                title: kResetLosePlace,
+                subtitle: kResetLosePlaceNote,
+                destructive: true,
+              ),
+          ],
+        ),
+        if (mayStart || hasBackup)
+          SettingsGroup(
+            title: kResetKeepHeader,
+            rows: [
+              if (mayStart)
+                const SettingsRow(
+                  icon: DzIcons.people,
+                  title: kResetKeepChats,
+                  subtitle: kResetKeepChatsNote,
+                ),
+              if (hasBackup)
+                const SettingsRow(
+                  icon: DzIcons.key,
+                  title: kResetKeepBackup,
+                  subtitle: kResetKeepBackupNote,
+                ),
+            ],
+          ),
+        AppFormInset(
+          bottom: AppSpacing.md,
+          child: mayStart
+              ? const AppNote(kResetPeopleNote)
+              : Semantics(
+                  liveRegion: true,
+                  container: true,
+                  child: const AppNote(
+                    kResetNoRestartWarning,
+                    tone: AppNoteTone.danger,
+                  ),
+                ),
+        ),
       ],
     );
   }

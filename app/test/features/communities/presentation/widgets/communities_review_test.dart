@@ -52,7 +52,7 @@ List<pb.Community> _directoryOf(int n) => [
 void main() {
   group('1-2. the no-match copy, and no "Try Search"', () {
     for (final w in <double>[360, 1024]) {
-      testWidgets('$w: 50 loaded rows: "No matches among the Communities '
+      testWidgets('$w: 50 loaded rows: "No matches among the communities '
           'shown." and no Try Search', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.directory = _directoryOf(50);
@@ -62,14 +62,14 @@ void main() {
         await tester.enterText(_field(_communitiesHint), 'zzz');
         await tester.pumpAndSettle();
         expect(
-          find.text('No matches among the Communities shown.'),
+          find.text('No matches among the communities shown.'),
           findsOneWidget,
         );
         expect(find.text('Try Search'), findsNothing);
       });
     }
 
-    testWidgets('a whole list: "No Communities match."', (tester) async {
+    testWidgets('a whole list: "No communities match."', (tester) async {
       final rig = CommunitiesTabletRig();
       rig.server.directory = _directoryOf(49);
       await rig.pump(tester, width: 360);
@@ -77,7 +77,7 @@ void main() {
       await openCommunitiesSearch(tester);
       await tester.enterText(_field(_communitiesHint), 'zzz');
       await tester.pumpAndSettle();
-      expect(find.text('No Communities match.'), findsOneWidget);
+      expect(find.text('No communities match.'), findsOneWidget);
     });
   });
 
@@ -191,7 +191,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('Communities: "N Communities match" over a filtered list, '
+    testWidgets('Communities: "N communities match" over a filtered list, '
         'live', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
@@ -200,17 +200,17 @@ void main() {
       await openCommunitiesSearch(tester);
       await tester.enterText(_field(_communitiesHint), 'club');
       await tester.pumpAndSettle();
-      final line = find.text('2 Communities match "club"');
+      final line = find.text('2 communities match "club"');
       expect(line, findsOneWidget);
       expect(tester.getSemantics(line).flagsCollection.isLiveRegion, isTrue);
       await tester.enterText(_field(_communitiesHint), 'book');
       await tester.pumpAndSettle();
-      expect(find.text('1 Community matches "book"'), findsOneWidget);
+      expect(find.text('1 community matches "book"'), findsOneWidget);
       handle.dispose();
     });
   });
 
-  group('11. the description in the Community header', () {
+  group('11. the description in the community header', () {
     for (final w in <double>[360, 744, 1024, 1440]) {
       testWidgets('$w: in the header, whole', (tester) async {
         final rig = CommunitiesTabletRig();

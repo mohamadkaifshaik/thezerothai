@@ -140,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const add = 'Add or remove from Lists';
+  const add = 'Add or remove from lists';
 
   for (final graphEnabled in [true, false]) {
     group('graph ${graphEnabled ? 'on' : 'off'}', () {
@@ -148,7 +148,7 @@ void main() {
         await header(tester, graphEnabled: graphEnabled);
         await openMenu(tester);
         expect(find.text(add), findsOneWidget);
-        expect(find.text('View Lists'), findsOneWidget);
+        expect(find.text('View lists'), findsOneWidget);
       });
 
       testWidgets('lists off: no menu rows', (tester) async {
@@ -156,7 +156,7 @@ void main() {
         // With the graph on the menu still holds Mute and Block.
         if (graphEnabled) await openMenu(tester);
         expect(find.text(add), findsNothing);
-        expect(find.text('View Lists'), findsNothing);
+        expect(find.text('View lists'), findsNothing);
       });
 
       testWidgets('own profile: no menu rows', (tester) async {
@@ -164,12 +164,12 @@ void main() {
         expect(find.byTooltip('More options'), findsNothing);
       });
 
-      testWidgets('View Lists opens /u/:id/lists with the handle', (
+      testWidgets('View lists opens /u/:id/lists with the handle', (
         tester,
       ) async {
         await header(tester, graphEnabled: graphEnabled);
         await openMenu(tester);
-        await tester.tap(find.text('View Lists'));
+        await tester.tap(find.text('View lists'));
         await tester.pumpAndSettle();
         expect(visited, '/u/u-kaif/lists');
         expect(visitedExtra, 'kaif');
@@ -197,34 +197,34 @@ void main() {
 
   // A protected profile the viewer does not follow hides "View Lists".
   group('protected profile (W5-42)', () {
-    testWidgets('not followed: no View Lists, Add stays', (tester) async {
+    testWidgets('not followed: no View lists, Add stays', (tester) async {
       await header(tester, protected: true);
       await openMenu(tester);
-      expect(find.text('View Lists'), findsNothing);
+      expect(find.text('View lists'), findsNothing);
       expect(find.text(add), findsOneWidget);
     });
 
-    testWidgets('followed: View Lists shown', (tester) async {
+    testWidgets('followed: View lists shown', (tester) async {
       await header(tester, protected: true, following: true);
       await openMenu(tester);
-      expect(find.text('View Lists'), findsOneWidget);
+      expect(find.text('View lists'), findsOneWidget);
     });
 
-    testWidgets('graph off (relationship unknown): no View Lists', (
+    testWidgets('graph off (relationship unknown): no View lists', (
       tester,
     ) async {
       await header(tester, protected: true, graphEnabled: false);
       await openMenu(tester);
-      expect(find.text('View Lists'), findsNothing);
+      expect(find.text('View lists'), findsNothing);
       expect(find.text(add), findsOneWidget);
     });
 
-    testWidgets('public profile not followed: View Lists shown', (
+    testWidgets('public profile not followed: View lists shown', (
       tester,
     ) async {
       await header(tester);
       await openMenu(tester);
-      expect(find.text('View Lists'), findsOneWidget);
+      expect(find.text('View lists'), findsOneWidget);
     });
   });
 
@@ -235,11 +235,11 @@ void main() {
     expect(find.text('Report @kaif'), findsOneWidget);
   });
 
-  testWidgets('blocked by the viewer: View Lists only, no Add', (tester) async {
+  testWidgets('blocked by the viewer: View lists only, no Add', (tester) async {
     await header(tester, blocking: true);
     await openMenu(tester);
     expect(find.text(add), findsNothing);
-    expect(find.text('View Lists'), findsOneWidget);
+    expect(find.text('View lists'), findsOneWidget);
   });
 
   testWidgets('large text on a narrow screen: no overflow', (tester) async {

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/media/expiring_image.dart';
 import '../../../../../shared/media/media_cache_key.dart';
@@ -307,7 +309,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     final sensitive = exploreEntryIsSensitive(entry);
     final count = shownViewCount(context, entry.post.post);
     final Widget image = sensitive
-        ? const Center(child: Icon(Icons.visibility_off_outlined))
+        ? const Center(child: DzIcon(DzIcons.eyeOff))
         : LayoutBuilder(
             builder: (context, constraints) {
               final px =
@@ -329,8 +331,8 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
                       ? ColoredBox(color: colors.surfaceContainerHigh)
                       : ColoredBox(
                           color: colors.surfaceContainerHigh,
-                          child: Icon(
-                            Icons.broken_image_outlined,
+                          child: DzIcon(
+                            DzIcons.image,
                             color: colors.onSurfaceVariant,
                           ),
                         ),
@@ -419,7 +421,7 @@ class _CountOverlay extends StatelessWidget {
               alignment: AlignmentDirectional.bottomStart,
               child: PostViewsStat(
                 count: count,
-                icon: Icons.visibility_outlined,
+                icon: DzIcons.eye,
                 color: AppColors.onPhotoBackground,
                 iconSize: 16,
               ),

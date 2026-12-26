@@ -45,6 +45,11 @@ final class OnboardingDisplayNameChanged extends OnboardingEvent {
   final String displayName;
 }
 
+final class OnboardingBioChanged extends OnboardingEvent {
+  const OnboardingBioChanged(this.bio);
+  final String bio;
+}
+
 /// The caller's own profile was edited (UpdateProfile / ChangeHandle
 /// succeeded): swap in the server's copy. Ignored for any other user id.
 final class OnboardingProfileUpdated extends OnboardingEvent {

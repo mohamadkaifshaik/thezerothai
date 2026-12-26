@@ -116,7 +116,7 @@ void main() {
       'before the load answered nothing is sent (no save from defaults)',
       () async {
         final cubit = build();
-        await cubit.setGroup(NotificationPrefsGroup.followers, on: false);
+        await cubit.setGroup(NotificationPrefsGroup.postsPeople, on: false);
         verifyNever(
           () => repo.updatePushPrefs(
             idempotencyKey: any(named: 'idempotencyKey'),
@@ -144,17 +144,17 @@ void main() {
         prefs: _server,
       ),
       act: (cubit) =>
-          cubit.setGroup(NotificationPrefsGroup.followers, on: false),
+          cubit.setGroup(NotificationPrefsGroup.postsPeople, on: false),
       expect: () => [
         // Saving: the switch still shows the server's ON.
         const NotificationPrefsState(
           status: NotificationPrefsStatus.ready,
           prefs: _server,
-          saving: NotificationPrefsGroup.followers,
+          saving: NotificationPrefsGroup.postsPeople,
         ),
         NotificationPrefsState(
           status: NotificationPrefsStatus.ready,
-          prefs: _server.withGroup(NotificationPrefsGroup.followers, false),
+          prefs: _server.withGroup(NotificationPrefsGroup.postsPeople, false),
         ),
       ],
       verify: (_) {
@@ -164,9 +164,10 @@ void main() {
             prefs: const NotificationPushPrefs(
               plans: true,
               mentionsReplies: false,
-              likesReposts: true,
+              likesReposts: false,
               followers: false,
               messages: false,
+              communities: false,
             ),
           ),
         ).called(1);

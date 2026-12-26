@@ -20,10 +20,7 @@ import 'package:dzeroth/features/settings/presentation/message_settings_screen.d
 import 'package:dzeroth/features/settings/presentation/widgets/message_privacy_rows.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
-import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart'
-    show kNewGroupTitle;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -55,6 +52,7 @@ const _aPrefs = NotificationPushPrefs(
   mentionsReplies: false,
   likesReposts: false,
   followers: false,
+  communities: false,
   messages: false,
 );
 const _bPrefs = NotificationPushPrefs(
@@ -184,7 +182,9 @@ void main() {
       );
       expect(
         tester
-            .widget<SettingsRow>(find.widgetWithText(SettingsRow, 'Followers'))
+            .widget<SettingsRow>(
+              find.widgetWithText(SettingsRow, 'Posts and people'),
+            )
             .toggled,
         isFalse,
       );
@@ -197,12 +197,14 @@ void main() {
       verify(() => notifications.getPushPrefs()).called(2);
       expect(
         tester
-            .widget<SettingsRow>(find.widgetWithText(SettingsRow, 'Followers'))
+            .widget<SettingsRow>(
+              find.widgetWithText(SettingsRow, 'Posts and people'),
+            )
             .toggled,
         isTrue,
         reason: "B's own values",
       );
-      await tester.tap(find.widgetWithText(SettingsRow, 'Followers'));
+      await tester.tap(find.widgetWithText(SettingsRow, 'Posts and people'));
       await tester.pumpAndSettle();
       final sent =
           verify(
@@ -212,7 +214,10 @@ void main() {
                 ),
               ).captured.single
               as NotificationPushPrefs;
-      expect(sent, _bPrefs.withGroup(NotificationPrefsGroup.followers, false));
+      expect(
+        sent,
+        _bPrefs.withGroup(NotificationPrefsGroup.postsPeople, false),
+      );
     });
   });
 
@@ -228,7 +233,7 @@ void main() {
       expect(store.value?.whoCanMessage, isNull);
     });
 
-    testWidgets('no pill is selected, the way back to Everyone stays', (
+    testWidgets('nothing is chosen, the way back to Everyone stays', (
       tester,
     ) async {
       final store = OwnPrivacyStore()..record(futurePolicy());
@@ -239,40 +244,87 @@ void main() {
         onboardingState: ready({kFeatureMessaging}),
         store: store,
       );
-      final pills = tester.widgetList<AppFilterPill>(
-        find.byType(AppFilterPill),
-      );
-      expect([for (final p in pills) p.label], ['Everyone']);
-      expect([for (final p in pills) p.selected], [false]);
+      final rows = tester
+          .widgetList<SettingsRow>(find.byType(SettingsRow))
+          .where((row) => row.chosen != null);
+      expect([for (final r in rows) r.title], ['Everyone']);
+      expect([for (final r in rows) r.chosen], [false]);
     });
   });
 
-  group('New group lives in Message settings', () {
-    testWidgets('groups on: the New group row, 48dp or taller, and no '
-        '"not available"', (tester) async {
+  group('being added to groups', () {
+    Finder row() => find.byType(GroupAddsRow);
+    SettingsRow inside(WidgetTester tester) => tester.widget<SettingsRow>(
+      find.descendant(of: row(), matching: find.byType(SettingsRow)),
+    );
+
+    testWidgets('turned off, saved, and it says who the switch lets in', (
+      tester,
+    ) async {
+      when(
+        () => identityRepo.updateProfile(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          groupAdds: any(named: 'groupAdds'),
+        ),
+      ).thenAnswer(
+        (_) async => identity.Profile(userId: 'uid-a', groupAddsOff: true),
+      );
+      await pump(
+        tester,
+        const MessageSettingsScreen(),
+        authState: _signedIn('uid-a'),
+        onboardingState: ready({
+          kFeatureMessaging,
+          kFeatureGroups,
+          kFeatureDmPolicy,
+        }),
+        store: OwnPrivacyStore()..record(identity.Profile(userId: 'uid-a')),
+      );
+      expect(inside(tester).toggled, isTrue);
+      expect(find.text('Anyone who can message you'), findsOneWidget);
+      await tester.tap(row());
+      await tester.pumpAndSettle();
+      expect(inside(tester).toggled, isFalse);
+      verify(
+        () => identityRepo.updateProfile(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          groupAdds: false,
+        ),
+      ).called(1);
+    });
+
+    testWidgets('with People you follow it says only those', (tester) async {
       await pump(
         tester,
         const MessageSettingsScreen(),
         authState: _signedIn('uid-a'),
         onboardingState: ready({kFeatureMessaging, kFeatureGroups}),
-        store: OwnPrivacyStore(),
+        store: OwnPrivacyStore()
+          ..record(
+            identity.Profile(
+              userId: 'uid-a',
+              dmPolicy: identity.DmPolicy.DM_POLICY_FOLLOWING_ONLY,
+            ),
+          ),
       );
-      final row = find.byKey(const ValueKey('message-settings-new-group'));
-      expect(row, findsOneWidget);
-      expect(find.text(kNewGroupTitle), findsOneWidget);
-      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
-      expect(find.text(kMessageSettingsUnavailableTitle), findsNothing);
+      expect(inside(tester).subtitle, 'Only people you follow');
     });
 
-    testWidgets('groups off: no New group row', (tester) async {
-      await pump(
-        tester,
-        const MessageSettingsScreen(),
-        authState: _signedIn('uid-a'),
-        onboardingState: ready({kFeatureMessaging}),
-        store: OwnPrivacyStore(),
-      );
-      expect(find.text(kNewGroupTitle), findsNothing);
+    testWidgets('groups off: no switch, unless it is the way back on', (
+      tester,
+    ) async {
+      for (final off in [false, true]) {
+        await pump(
+          tester,
+          const MessageSettingsScreen(),
+          authState: _signedIn('uid-a'),
+          onboardingState: ready({kFeatureMessaging}),
+          store: OwnPrivacyStore()
+            ..record(identity.Profile(userId: 'uid-a', groupAddsOff: off)),
+        );
+        expect(row(), off ? findsOneWidget : findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
   });
 
@@ -339,11 +391,7 @@ void main() {
         }),
         textScale: 2,
       );
-      for (final group in [
-        NotificationPrefsGroup.mentionsReplies,
-        NotificationPrefsGroup.likesReposts,
-        NotificationPrefsGroup.followers,
-      ]) {
+      for (final group in [NotificationPrefsGroup.postsPeople]) {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.text(group.description),
         );
@@ -380,7 +428,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ReadReceiptsRow),
-          matching: find.byType(Switch),
+          matching: find.byType(SettingsSwitch),
         ),
         findsNothing,
       );
@@ -393,25 +441,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ReadReceiptsRow),
-          matching: find.byType(Switch),
+          matching: find.byType(SettingsSwitch),
         ),
         findsOneWidget,
       );
       handle.dispose();
-    });
-  });
-
-  group('UX 8 and 9: copy', () {
-    test('read receipts and the F9 note', () {
-      expect(
-        kReadReceiptsSubtitle,
-        "When off, you won't send or see read receipts. They only show when "
-        'you both have them on.',
-      );
-      expect(
-        kWhoCanMessageNote,
-        "Conversations you've already accepted keep working either way.",
-      );
     });
   });
 }

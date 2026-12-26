@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../icons/dz_icon_data.dart';
+import '../../icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../network/app_exception.dart';
 
@@ -23,21 +25,21 @@ class AppStateView extends StatelessWidget {
   /// hidden when its flag is off; this is what a deep link shows).
   const AppStateView.featureOff({super.key, this.action})
     : title = featureOffMessage,
-      icon = Icons.hourglass_empty_outlined,
+      icon = DzIcons.clock,
       body = null,
       error = false;
 
   /// The server refused an action for this account. Never says why.
   AppStateView.permissionDenied({super.key, this.action})
     : title = CommunityForbiddenReason.unknown.userMessage,
-      icon = Icons.block_outlined,
+      icon = DzIcons.ban,
       body = null,
       error = true;
 
   static const featureOffMessage = "This feature isn't available yet.";
 
   final String title;
-  final IconData? icon;
+  final DzIconData? icon;
   final String? body;
   final Widget? action;
 

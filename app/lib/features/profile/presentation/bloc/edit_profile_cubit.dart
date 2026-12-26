@@ -312,14 +312,12 @@ class EditProfileCubit extends Cubit<EditProfileState> {
               !state.websiteRejected));
 
   /// Save is offered only for a valid, changed, idle form.
-  bool get canSave => canSubmit && hasChanges;
-
-  /// The phone header also lets a valid, unchanged form close via Save.
-  bool get canSubmit =>
+  bool get canSave =>
       !state.isSaving &&
       state.status != EditProfileStatus.saved &&
       !state.isPreparingAvatar &&
-      _valid;
+      _valid &&
+      hasChanges;
 
   /// Opens the picker and prepares the chosen photo for upload (resize,
   /// compress and strip metadata on the device). Nothing is sent until
@@ -463,20 +461,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     emit(state.copyWith(profileStatus: value, clearError: true));
   }
 
-  void websiteChanged(String value) {
-    if (state.isSaving || !state.extrasEnabled) return;
-    emit(
-      state.copyWith(
-        website: value,
-        websiteRejected: false,
-        status: EditProfileStatus.editing,
-        clearError: true,
-      ),
-    );
-  }
-
-  /// Updates both [website] and [socialLinks] from the dedicated Edit Links
-  /// screen.
+  /// The website as typed and the social profiles.
   void linksChanged({
     required String website,
     required List<identity.SocialLink> socialLinks,
@@ -550,8 +535,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         website,
         if (updateSocialLinks)
           [
-            for (final link in socialLinks!)
-              [link.platform.name, link.url],
+            for (final link in socialLinks!) [link.platform.name, link.url],
           ],
       ]);
       final key = _keys.putIfAbsent(intent, _uuid.v4);

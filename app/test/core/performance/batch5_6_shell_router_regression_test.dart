@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,16 +15,8 @@ void main() {
         addTearDown(widthNotifier.dispose);
 
         final destinations = const [
-          AppNavDestination(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home,
-            label: 'Home',
-          ),
-          AppNavDestination(
-            icon: Icons.search_outlined,
-            selectedIcon: Icons.search,
-            label: 'Explore',
-          ),
+          AppNavDestination(icon: DzIcons.home, label: 'Home'),
+          AppNavDestination(icon: DzIcons.search, label: 'Explore'),
         ];
 
         await tester.pumpWidget(
@@ -87,11 +81,11 @@ void main() {
                   onTap: (i) => shell.goBranch(i),
                   items: const [
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.home),
+                      icon: DzIcon(DzIcons.home),
                       label: 'Home',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.explore),
+                      icon: DzIcon(DzIcons.search),
                       label: 'Explore',
                     ),
                   ],

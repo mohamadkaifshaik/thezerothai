@@ -1,5 +1,4 @@
 import 'package:dzeroth/app/session_wiring.dart';
-import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
@@ -39,21 +38,16 @@ void main() {
   );
 
   Finder headline() => find.text(kClaimHeadline);
-  Finder covers() => find.byKey(ClaimHeadlineBody.coversKey);
 
-  testWidgets('Messages omits the claim and covers link with live flags', (
-    tester,
-  ) async {
+  testWidgets('Messages omits the claim with live flags', (tester) async {
     await rigWith().open(tester);
     expect(headline(), findsNothing);
-    expect(covers(), findsNothing);
   });
 
   testWidgets('the headline is hidden without claim_live', (tester) async {
     await rigWith(features: {kFeatureE2eeRequired})
         .open(tester, body: const _Claim());
     expect(headline(), findsNothing);
-    expect(covers(), findsNothing);
   });
 
   testWidgets('hidden without e2ee_required', (tester) async {
@@ -67,7 +61,6 @@ void main() {
     try {
       await rigWith().open(tester, body: const _Claim());
       expect(headline(), findsNothing);
-      expect(covers(), findsNothing);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -77,7 +70,6 @@ void main() {
     await rigWith(vaultStatus: VaultStatus.unavailable)
         .open(tester, body: const _Claim());
     expect(headline(), findsNothing);
-    expect(covers(), findsNothing);
   });
 
   testWidgets('hidden while the vault is open in another tab', (tester) async {
@@ -93,7 +85,6 @@ void main() {
     rig.device.vaultStatus.value = VaultStatus.unavailable;
     await tester.pump();
     expect(headline(), findsNothing);
-    expect(covers(), findsNothing);
   });
 
   testWidgets('hidden while the encryption status blocks messaging', (
@@ -123,47 +114,9 @@ void main() {
     expect(headline(), findsNothing);
   });
 
-  for (final (name, size) in const [
-    ('phone', Size(400, 800)),
-    ('tablet', Size(900, 900)),
-    ('desktop', Size(1300, 900)),
-  ]) {
-    testWidgets('always shown with its covers link ($name)', (tester) async {
-      final rig = rigWith();
-      await rig.open(tester, size: size, body: const _Claim());
-      expect(tester.takeException(), isNull);
-      expect(headline(), findsOneWidget);
-      expect(covers(), findsOneWidget);
-      expect(
-        find.descendant(of: covers(), matching: find.text(kClaimCoversLink)),
-        findsOneWidget,
-      );
-      // Beside the headline: in the same widget, on the same line or the
-      // next one.
-      final h = tester.getRect(headline());
-      final l = tester.getRect(covers());
-      expect((l.center.dy - h.center.dy).abs(), lessThan(h.height + l.height));
-      expect(
-        find.ancestor(of: headline(), matching: find.byType(ClaimHeadlineBody)),
-        findsOneWidget,
-      );
-      expect(
-        find.ancestor(of: covers(), matching: find.byType(ClaimHeadlineBody)),
-        findsOneWidget,
-      );
-      await tester.tap(covers());
-      await tester.pumpAndSettle();
-      expect(rig.pushed, [AppRouter.encryptionAboutPath]);
-    });
-  }
-
-  testWidgets('always shown with its covers link at text scale 2', (
-    tester,
-  ) async {
-    await rigWith().open(tester, textScale: 2, body: const _Claim());
-    expect(tester.takeException(), isNull);
+  testWidgets('shown while everything the claim needs holds', (tester) async {
+    await rigWith().open(tester, body: const _Claim());
     expect(headline(), findsOneWidget);
-    expect(covers(), findsOneWidget);
   });
 
   testWidgets('the claim alone: no OnboardingBloc means hidden', (
@@ -315,7 +268,6 @@ void main() {
       now = now.add(kClaimFlagsCheckEvery);
       await tester.pump(kClaimFlagsCheckEvery);
       expect(headline(), findsNothing, reason: '31 minutes old');
-      expect(covers(), findsNothing);
       // An answer arrives (the bloc applied a GetMe).
       when(() => rig.onboarding.flagsGeneration).thenReturn(1);
       rig.setFlagOn(true);
@@ -323,7 +275,6 @@ void main() {
       now = now.add(kClaimFlagsCheckEvery);
       await tester.pump(kClaimFlagsCheckEvery);
       expect(headline(), findsOneWidget);
-      expect(covers(), findsOneWidget);
       await close(tester);
     });
 
@@ -344,13 +295,13 @@ void main() {
   });
 }
 
-/// The claim as Encryption settings draws it.
+/// Something that says the claim while it may be said.
 class _Claim extends StatelessWidget {
   const _Claim();
 
   @override
   Widget build(BuildContext context) => ClaimVisibilityBuilder(
     builder: (_, visible) =>
-        visible ? const ClaimHeadlineBody() : const SizedBox.shrink(),
+        visible ? const Text(kClaimHeadline) : const SizedBox.shrink(),
   );
 }

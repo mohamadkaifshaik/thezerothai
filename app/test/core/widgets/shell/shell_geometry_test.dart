@@ -33,7 +33,7 @@ void main() {
       (840.0, null),
       (1023.0, null),
       (1024.0, 600.0),
-      (1080.0, 610.0),
+      (1080.0, 656.0),
       (1150.0, 680.0),
       (1199.0, 680.0),
     ]) {
@@ -45,17 +45,15 @@ void main() {
     }
   });
 
-  group('ShellGeometry.listPaneWidthFor (band B, code LD, T4)', () {
-    // The list is clamp(0.4 * C, 320, 400) in whole dp, detail =
-    // the rest after the 1 dp hairline (840: 320 / 439; 1024: 377 / 566;
-    // 1199: 400 / 718).
-    final table = <double, (double, double)>{
-      840: (320, 439),
-      1024: (377, 566),
-      1133: (400, 652),
-      1199: (400, 718),
-    };
-    for (final MapEntry(key: w, value: (list, detail)) in table.entries) {
+  group('ShellGeometry.listPaneWidthFor (band B)', () {
+    // Two fifths of the content, 320 to 360; the detail is the rest after the
+    // 1 dp hairline.
+    for (final (w, list, detail) in const [
+      (840.0, 320.0, 439.0),
+      (900.0, 328.0, 491.0),
+      (1024.0, 360.0, 583.0),
+      (1199.0, 360.0, 758.0),
+    ]) {
       test('${w.toInt()} dp: list ${list.toInt()} / detail '
           '${detail.toInt()}', () {
         final c = w - AppSize.railCompact;
@@ -64,9 +62,13 @@ void main() {
       });
     }
 
-    test('clamped to 320..400 at the extremes', () {
-      expect(ShellGeometry.listPaneWidthFor(0), AppSize.listPaneMin);
-      expect(ShellGeometry.listPaneWidthFor(5000), AppSize.listPaneMax);
+    test('Settings: 320 at every width', () {
+      for (final c in [0.0, 760.0, 944.0, 5000.0]) {
+        expect(
+          ShellGeometry.listPaneWidthFor(c, pane: AppSize.settingsPane),
+          320,
+        );
+      }
     });
   });
 

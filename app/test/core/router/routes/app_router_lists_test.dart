@@ -199,7 +199,7 @@ void main() {
     }
   });
 
-  testWidgets('/lists/discover needs list_follows (and lists), is not a List '
+  testWidgets('/lists/discover needs list_follows (and lists), is not a list '
       'id', (tester) async {
     expect(AppRouter.discoverListsPath, '/lists/discover');
     var r = await openAt(tester, const {'lists'}, '/lists/discover');

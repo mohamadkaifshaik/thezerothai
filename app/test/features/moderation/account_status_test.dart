@@ -95,7 +95,7 @@ void main() {
     old.complete(pb.GetMyEnforcementsResponse(enforcements: mine));
     await stale;
     expect(c.state.loading, isTrue);
-    expect(c.state.hasActive, isFalse);
+    expect(c.state.active, isEmpty);
     fresh.complete(pb.GetMyEnforcementsResponse(enforcements: [updated]));
     await pending;
     expect(c.state.loading, isFalse);
@@ -199,18 +199,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the decision, appeals it, and shows the new state', (
+  testWidgets('one limit: what, why and until when; the appeal in place', (
     tester,
   ) async {
-    final repo = repository();
-    await pumpScreen(tester, repo);
-    expect(find.text('Posting restricted'), findsOneWidget);
-    expect(find.text('Rule: Spam links'), findsOneWidget);
-    expect(find.textContaining('Some features are limited'), findsOneWidget);
+    mine = [posting()..message = 'You posted the same link in 40 replies.'];
+    await pumpScreen(tester, repository());
+    expect(find.text('One feature is limited'), findsOneWidget);
+    expect(find.text('Active now'), findsOneWidget);
+    expect(find.text("You can't post"), findsOneWidget);
+    expect(find.text('Until Dec 8'), findsOneWidget);
+    expect(
+      find.text('You posted the same link in 40 replies.'),
+      findsOneWidget,
+    );
+    expect(find.text('Rule: Spam links. Decided Dec 1'), findsOneWidget);
+    expect(find.text('Read the rule'), findsOneWidget);
+    expect(find.text('Past decisions'), findsNothing);
+
     await tester.tap(find.text('Appeal'));
     await tester.pumpAndSettle();
+    // The decision stays in view above the box.
+    expect(find.text('Appeal this decision'), findsOneWidget);
+    expect(find.text('Rule: Spam links. Until Dec 8'), findsOneWidget);
+    expect(find.text('0 / 500'), findsOneWidget);
     await tester.enterText(
-      find.byKey(const ValueKey('appeal-text')),
+      find.byKey(const ValueKey('field-What did we get wrong?')),
       'These were my own links',
     );
     await tester.pump();
@@ -221,17 +234,75 @@ void main() {
     expect(find.text('Appeal sent'), findsOneWidget);
   });
 
+  testWidgets('two limits are counted; a suspension speaks for itself', (
+    tester,
+  ) async {
+    final messaging = posting()
+      ..enforcementId = 'e2'
+      ..kind = pb.EnforcementKind.ENFORCEMENT_KIND_RESTRICT_MESSAGING;
+    mine = [posting(), messaging];
+    await pumpScreen(tester, repository());
+    expect(find.text('2 features are limited'), findsOneWidget);
+    expect(find.text("You can't send messages"), findsOneWidget);
+
+    mine = [
+      posting()..kind = pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
+    ];
+    await tester.pumpWidget(const SizedBox());
+    await pumpScreen(tester, repository());
+    expect(find.text('Your account is suspended'), findsNWidgets(2));
+    expect(find.textContaining('delete your account'), findsWidgets);
+    expect(find.text('One feature is limited'), findsNothing);
+  });
+
   testWidgets('no decisions: good standing, nothing to appeal', (tester) async {
     mine = [];
     await pumpScreen(tester, repository());
-    expect(find.textContaining('good standing'), findsOneWidget);
+    expect(find.text('Your account is in good standing'), findsOneWidget);
     expect(find.text('Appeal'), findsNothing);
+    expect(find.text('Active now'), findsNothing);
+    expect(find.text('Past decisions'), findsNothing);
   });
 
-  testWidgets('an ended decision says so', (tester) async {
-    mine = [posting(active: false)];
+  testWidgets('a warning restricts nothing, opens from its row and can be '
+      'appealed there', (tester) async {
+    mine = [
+      posting(active: false)
+        ..kind = pb.EnforcementKind.ENFORCEMENT_KIND_WARN
+        ..targetType = pb.ReportTargetType.REPORT_TARGET_TYPE_POST
+        ..message = 'Please label photos made with AI.'
+        ..clearExpiresAt(),
+    ];
     await pumpScreen(tester, repository());
-    expect(find.text('Ended'), findsWidgets);
-    expect(find.textContaining('good standing'), findsOneWidget);
+    expect(find.text('Your account is in good standing'), findsOneWidget);
+    expect(find.text('Warning about a post'), findsOneWidget);
+    expect(find.text('Dec 1'), findsOneWidget);
+    expect(find.text('Please label photos made with AI.'), findsNothing);
+
+    await tester.tap(find.text('Warning about a post'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please label photos made with AI.'), findsOneWidget);
+    await tester.tap(find.text('Appeal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Appeal this decision'), findsOneWidget);
+  });
+
+  testWidgets('a past decision says how it ended', (tester) async {
+    final overturned = posting(active: false)
+      ..enforcementId = 'e2'
+      ..appealState = pb.AppealState.APPEAL_STATE_OVERTURNED
+      ..appealDecidedAt = Timestamp.fromDateTime(DateTime.utc(2026, 12, 2));
+    mine = [posting(active: false), overturned];
+    await pumpScreen(tester, repository());
+    expect(find.text('Posting was paused'), findsNWidgets(2));
+    expect(find.text('Ended Dec 8'), findsOneWidget);
+    expect(find.text('Your appeal was accepted, Dec 2'), findsOneWidget);
+
+    // Appealed once: nothing more to do with it.
+    await tester.tap(find.text('Your appeal was accepted, Dec 2'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("You can't"), findsNothing);
+    expect(find.text('Appeal'), findsNothing);
+    expect(find.text('Close'), findsOneWidget);
   });
 }

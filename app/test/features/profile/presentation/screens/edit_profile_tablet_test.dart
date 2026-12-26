@@ -1,3 +1,6 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+
 import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
@@ -16,9 +19,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/profile_tablet_rig.dart';
-import '../../../../support/rigs/tablet_modal_harness.dart'
-    show openDialogRect, tabletContentRect;
+import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
+import '../../../../support/helpers/geometry.dart';
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
@@ -67,7 +71,9 @@ void main() {
           expect(find.byType(EditProfileScreen), findsOneWidget);
           expect(
             _previewAction(),
-            w < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+            w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop
+                ? findsOneWidget
+                : findsNothing,
           );
           // Close and Save are there in every mode.
           expect(_close(), findsOneWidget);
@@ -89,18 +95,17 @@ void main() {
 
   group('Edit profile: "How others see you"', () {
     for (final w in <double>[600, 744, 839, 840, 1024, 1199]) {
-      testWidgets('at $w: a D 560 dialog on the content area, the saved '
+      testWidgets('at $w: a D 560 dialog in the middle, the saved '
           'profile, Close', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w, location: AppRouter.editProfilePath);
         await _openPreview(tester);
         expect(tester.takeException(), isNull);
 
-        final content = tabletContentRect(Size(w, 900));
         final dialog = openDialogRect(tester);
-        final max = (content.width - 48).clamp(0, AppSize.dialogMax);
+        final max = (w - 48).clamp(0, AppSize.dialogMax);
         expect(dialog.width, lessThanOrEqualTo(max + 0.5));
-        expect(dialog.center.dx, closeTo(content.center.dx, 1));
+        expect(dialog.center.dx, closeTo(w / 2, 0.5));
 
         expect(_inPreview(find.byType(ProfileHeader)), findsOneWidget);
         expect(_inPreview(find.text('@$kRigOwnHandle')), findsOneWidget);
@@ -143,6 +148,29 @@ void main() {
       // An empty optional field draws nothing.
       expect(_inPreview(find.text('Bio of Alice A.')), findsNothing);
       expect(_inPreview(find.textContaining('Pune')), findsOneWidget);
+    });
+
+    testWidgets('desktop: the profile stands under the form and follows it', (
+      tester,
+    ) async {
+      final rig = ProfileTabletRig();
+      await rig.pump(
+        tester,
+        width: 1440,
+        height: 1600,
+        location: AppRouter.editProfilePath,
+      );
+      expect(_previewAction(), findsNothing);
+      expect(find.text(kEditProfilePreviewTitle), findsOneWidget);
+      await tester.enterText(_field('Display name'), 'Alice B');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ProfileHeader>(_inPreview(find.byType(ProfileHeader)))
+            .profile
+            .displayName,
+        'Alice B',
+      );
     });
 
     testWidgets('an empty name cannot be saved: others keep the saved one', (
@@ -228,13 +256,10 @@ void main() {
 
       FocusNode nodeOf(Finder inside) => Focus.of(tester.element(inside.first));
       final close = nodeOf(
-        find.descendant(of: _close(), matching: find.byIcon(Icons.close)),
+        find.descendant(of: _close(), matching: find.byType(DzIcon)),
       );
       final preview = nodeOf(
-        find.descendant(
-          of: _previewAction(),
-          matching: find.byIcon(Icons.visibility_outlined),
-        ),
+        find.descendant(of: _previewAction(), matching: findDz(DzIcons.eye)),
       );
       final save = nodeOf(
         find.descendant(
@@ -280,10 +305,7 @@ void main() {
             location: AppRouter.editProfilePath,
           );
           expect(tester.takeException(), isNull);
-          expect(
-            tester.getSize(_previewAction()).height,
-            greaterThanOrEqualTo(48),
-          );
+          expectMinTarget(tester, _previewAction());
           await tester.tap(_previewAction());
           await tester.pumpAndSettle();
           expect(find.text(kEditProfilePreviewTitle), findsOneWidget);
@@ -297,9 +319,7 @@ void main() {
       }
     }
 
-    testWidgets('RTL at 1024: the dialog is centred on the content area', (
-      tester,
-    ) async {
+    testWidgets('RTL at 1024: the dialog is in the middle', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(
         tester,
@@ -308,11 +328,7 @@ void main() {
         location: AppRouter.editProfilePath,
       );
       await _openPreview(tester);
-      final content = tabletContentRect(
-        const Size(1024, 900),
-        textDirection: TextDirection.rtl,
-      );
-      expect(openDialogRect(tester).center.dx, closeTo(content.center.dx, 1));
+      expect(openDialogRect(tester).center.dx, closeTo(512, 0.5));
       // The avatar sits at the start (right) edge of the preview.
       final frame = tester.getRect(find.byType(EditProfilePreview));
       final avatar = tester.getRect(_inPreview(find.byType(AppAvatar)));
@@ -357,7 +373,7 @@ void main() {
 
   group('Edit profile: state across resizes', () {
     testWidgets('the same field and text across 839/840/1199/1200/599/600/'
-        '1024; Preview is available on wider screens', (tester) async {
+        '1024; Preview from the header on a tablet', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 839, location: AppRouter.editProfilePath);
       await tester.enterText(_field('Display name'), 'Alice B');
@@ -376,7 +392,9 @@ void main() {
         expect(field().textEditingValue.text, 'Alice B', reason: '$w');
         expect(
           _previewAction(),
-          w < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+          w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop
+              ? findsOneWidget
+              : findsNothing,
           reason: '$w',
         );
       }
@@ -393,10 +411,9 @@ void main() {
         await rig.resize(tester, w);
         expect(tester.takeException(), isNull, reason: '$w');
         expect(find.text(kEditProfilePreviewTitle), findsOneWidget);
-        final content = tabletContentRect(Size(w, 900));
         expect(
           openDialogRect(tester).center.dx,
-          closeTo(content.center.dx, 1),
+          closeTo(w / 2, 0.5),
           reason: '$w',
         );
         expect(
@@ -412,7 +429,7 @@ void main() {
 
   group('Edit profile: the discard confirm (D 280-400)', () {
     for (final w in <double>[700, 1024]) {
-      testWidgets('at $w: 280-400 wide on the content area; Escape keeps '
+      testWidgets('at $w: 280-400 wide in the middle; Escape keeps '
           'editing', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w, location: AppRouter.editProfilePath);
@@ -423,8 +440,7 @@ void main() {
         expect(find.text('Discard changes?'), findsOneWidget);
         final dialog = openDialogRect(tester);
         expect(dialog.width, inInclusiveRange(280, 400));
-        final content = tabletContentRect(Size(w, 900));
-        expect(dialog.center.dx, closeTo(content.center.dx, 1));
+        expect(dialog.center.dx, closeTo(w / 2, 0.5));
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();

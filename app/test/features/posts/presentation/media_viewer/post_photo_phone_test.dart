@@ -36,6 +36,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/photo_viewer_fakes.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class _Posts extends Mock implements PostsRepository {}
 
@@ -282,11 +283,11 @@ void main() {
     expect(tester.getSize(close), const Size.square(44));
     expect(tester.getSize(more), const Size.square(44));
     expect(
-      find.descendant(of: close, matching: find.byIcon(Icons.arrow_back)),
+      find.descendant(of: close, matching: findDz(DzIcons.left)),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: more, matching: find.byIcon(Icons.more_vert)),
+      find.descendant(of: more, matching: findDz(DzIcons.moreVertical)),
       findsOneWidget,
     );
     // Top start and top end, on one line.
@@ -995,7 +996,7 @@ void main() {
     expect(border.top.color, const Color(0xFF2F3336));
     expect(border.isUniform, isTrue);
     // Its buttons keep 48 dp tap areas.
-    expect(tester.getSize(find.byTooltip('Expand reply')).height, 48);
+    expectMinTarget(tester, find.byTooltip('Expand reply'));
   });
 
   testWidgets('320 dp at text x2 with five photos: no overflow', (

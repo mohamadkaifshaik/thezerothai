@@ -1254,6 +1254,50 @@ void main() {
       });
     });
 
+    // Signing out other devices drops what is registered under an older
+    // sign-in, so a confirmed one registers this device again at once.
+    group('registerAgain', () {
+      test('registers a second time, though already registered', () async {
+        messaging.currentPermission = PushPermission.granted;
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.start();
+        expect(cubit.state.registered, isTrue);
+
+        await cubit.registerAgain();
+
+        expect(cubit.state.registered, isTrue);
+        verify(
+          () => repo.registerDevice(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            deviceId: any(named: 'deviceId'),
+            fcmToken: any(named: 'fcmToken'),
+            platform: any(named: 'platform'),
+          ),
+        ).called(2);
+      });
+
+      test('sends nothing before start, without permission or after '
+          'sign-out', () async {
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.registerAgain();
+        messaging.currentPermission = PushPermission.denied;
+        await cubit.start();
+        await cubit.registerAgain();
+        await cubit.unregister();
+        await cubit.registerAgain();
+        verifyNever(
+          () => repo.registerDevice(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            deviceId: any(named: 'deviceId'),
+            fcmToken: any(named: 'fcmToken'),
+            platform: any(named: 'platform'),
+          ),
+        );
+      });
+    });
+
     test('enable() registers after a grant', () async {
       final cubit = build();
       addTearDown(cubit.close);

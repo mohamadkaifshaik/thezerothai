@@ -195,22 +195,19 @@ void main() {
   String path(GoRouter router) =>
       router.routerDelegate.currentConfiguration.uri.path;
 
-  /// Opens a header action: a pill from 600 dp, the "More" menu on a phone.
+  /// Opens Preview from the header, Focus mode too from 600 dp (a phone has
+  /// it under the text style).
   Future<void> press(
     WidgetTester tester,
     String label, {
     required bool phone,
   }) async {
-    if (phone) {
-      await tester.tap(find.byTooltip('More'));
+    if (phone && label == 'Focus mode') {
+      await tester.tap(find.byTooltip('Text style'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
     } else {
-      await tester.tap(
-        find.widgetWithText(AppPillButton, label).evaluate().isEmpty
-            ? find.byTooltip(label)
-            : find.widgetWithText(AppPillButton, label),
-      );
+      await tester.tap(find.byTooltip(label));
     }
     await tester.pumpAndSettle();
   }
@@ -221,21 +218,11 @@ void main() {
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('the look', (tester) async {
         await open(tester, size);
-        expect(find.text('ARTICLE · DRAFT'), findsOneWidget);
         expect(find.text('Add cover image'), findsOneWidget);
-        expect(find.text('Saved'), findsOneWidget);
-        // Phone: the count alone and Preview in the menu; wide: the title,
-        // its subtitle and a Preview pill.
-        expect(find.text('4 words'), phone ? findsOneWidget : findsNothing);
-        expect(
-          find.text('Draft · 4 words'),
-          phone ? findsNothing : findsOneWidget,
-        );
-        expect(find.text('Article'), phone ? findsNothing : findsOneWidget);
-        expect(
-          find.widgetWithText(AppPillButton, 'Preview'),
-          phone ? findsNothing : findsOneWidget,
-        );
+        expect(find.text('Draft'), findsOneWidget);
+        // The words where there is room for them.
+        expect(find.text(phone ? 'Saved' : 'Saved, 4 words'), findsOneWidget);
+        expect(find.byTooltip('Preview'), findsOneWidget);
         expect(find.widgetWithText(AppPillButton, 'Publish'), findsOneWidget);
         // The tools: under the page on a phone, above it otherwise.
         final bold = tester.getTopLeft(find.byTooltip('Bold')).dy;
@@ -276,13 +263,19 @@ void main() {
         verify(() => picker.pickImages(limit: 1)).called(1);
       });
 
-      testWidgets('Add paragraph adds a field', (tester) async {
+      testWidgets('a tap in the space under the text goes on writing', (
+        tester,
+      ) async {
         await open(tester, size);
-        final fields = find.byType(TextField).evaluate().length;
-        await tester.ensureVisible(find.text('Add paragraph'));
-        await tester.tap(find.text('Add paragraph'));
+        final space = find.byKey(const ValueKey('article-continue'));
+        await tester.ensureVisible(space);
         await tester.pumpAndSettle();
-        expect(find.byType(TextField).evaluate().length, fields + 1);
+        await tester.tapAt(tester.getTopLeft(space) + const Offset(20, 40));
+        await tester.pumpAndSettle();
+        final focused = tester
+            .widgetList<TextField>(find.byType(TextField))
+            .where((field) => field.focusNode?.hasFocus ?? false);
+        expect(focused, hasLength(1));
       });
     });
   }

@@ -194,6 +194,8 @@ class UserListItem extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   $0.AuthorSnapshot ensureUser() => $_ensure(0);
 
+  /// When the follow was made; on ListBlockedUsers / ListMutedUsers when the caller blocked or muted the person (unset for
+  /// one from before the date was kept).
   @$pb.TagNumber(2)
   $1.Timestamp get since => $_getN(1);
   @$pb.TagNumber(2)

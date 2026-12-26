@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
@@ -144,7 +145,7 @@ void main() {
   PostCard card(pb.PostView view, {bool focal = false}) =>
       PostCard(view: view, now: _now, engagementEnabled: true, focal: focal);
 
-  final eye = find.byIcon(kPostViewsIcon);
+  final eye = findDz(kPostViewsIcon);
   final on = {'engagement', 'post_views'};
 
   group('list card', () {

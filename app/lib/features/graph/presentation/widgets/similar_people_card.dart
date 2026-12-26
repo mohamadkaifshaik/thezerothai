@@ -4,11 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/telemetry/analytics_event.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../data/graph_repository.dart';
@@ -55,32 +55,35 @@ class _SimilarPeopleCardState extends State<SimilarPeopleCard> {
   Widget build(BuildContext context) {
     final people = _people;
     if (people == null) return const SizedBox.shrink();
-    if (people.isEmpty) return const WhoToFollowCard.beside();
-    final more = !_all && people.length > kWhoToFollowCollapsedRows;
+    if (people.isEmpty) return const WhoToFollowCard();
+    // Beside a page of 600 there is room for two, on a tablet for one.
+    final few = MediaQuery.sizeOf(context).width < AppBreakpoints.desktop
+        ? 1
+        : 2;
+    final more = !_all && people.length > few;
     return ContextPaneCard(
+      rows: 0,
       title: 'Similar people',
       actionLabel: more ? 'Show more' : null,
       onAction: more ? () => setState(() => _all = true) : null,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final person
-                in more ? people.take(kWhoToFollowCollapsedRows) : people)
-              UserListRow(
-                key: ValueKey(person.user.userId),
-                item: person,
-                followSource: FollowSource.suggestions,
-                homeSuggestion: true,
-                showDivider: false,
-                onGone: () =>
-                    setState(() => _people = [...people]..remove(person)),
-                onProfileTap: () =>
-                    context.push(AppRouter.profileByIdPath(person.user.userId)),
-              ),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 2,
+        children: [
+          for (final person
+              in more ? people.take(few) : people)
+            UserListRow(
+              key: ValueKey(person.user.userId),
+              item: person,
+              followSource: FollowSource.suggestions,
+              beside: true,
+              showDivider: false,
+              onGone: () =>
+                  setState(() => _people = [...people]..remove(person)),
+              onProfileTap: () =>
+                  context.push(AppRouter.profileByIdPath(person.user.userId)),
+            ),
+        ],
       ),
     );
   }

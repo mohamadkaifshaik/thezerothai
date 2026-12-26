@@ -35,24 +35,14 @@ TextStyle _labelStyle(WidgetTester tester, String text) =>
 
 void main() {
   group('size', () {
-    testWidgets('compact is 32dp and large 36dp, with a 48dp hit target', (
-      tester,
-    ) async {
+    testWidgets('36dp with a 48dp hit target', (tester) async {
       await tester.pumpWidget(
         _host(FollowPill(label: 'Follow', onPressed: () {})),
       );
-      expect(_pillSize(tester).height, 32);
-      expect(_pillSize(tester).width, greaterThanOrEqualTo(77));
+      expect(_pillSize(tester).height, 36);
       expect(tester.getSize(find.byType(FollowPill)).height, 48);
       expect(_labelStyle(tester, 'Follow').fontSize, 14);
       expect(_labelStyle(tester, 'Follow').fontWeight, FontWeight.w700);
-
-      await tester.pumpWidget(
-        _host(FollowPill(label: 'Follow', large: true, onPressed: () {})),
-      );
-      expect(_pillSize(tester).height, 36);
-      expect(tester.getSize(find.byType(FollowPill)).height, 48);
-      expect(_labelStyle(tester, 'Follow').fontSize, 15);
     });
 
     testWidgets('a tap in the 48dp box outside the pill presses it', (
@@ -227,8 +217,7 @@ void main() {
       await tester.pumpWidget(
         _host(FollowPill(label: 'Follow', busy: true, onPressed: null)),
       );
-      expect(_pillSize(tester).height, 32);
-      expect(_pillSize(tester).width, greaterThanOrEqualTo(77));
+      expect(_pillSize(tester).height, 36);
       final spinner = tester.widget<CircularProgressIndicator>(
         find.byType(CircularProgressIndicator),
       );
@@ -258,7 +247,6 @@ void main() {
             label: 'Follow',
             busy: true,
             photoViewer: true,
-            large: true,
             onPressed: null,
           ),
         ),

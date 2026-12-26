@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -8,7 +9,6 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
@@ -48,7 +48,7 @@ List<String> _tabs(WidgetTester tester) => [
 ];
 
 Future<void> _chip(WidgetTester tester, String label) async {
-  final chip = find.widgetWithText(ChoiceChip, label);
+  final chip = find.widgetWithText(AppFilterPill, label);
   await tester.ensureVisible(chip);
   await tester.pumpAndSettle();
   await tester.tap(chip);
@@ -72,7 +72,7 @@ void main() {
       );
       expect(_tabs(tester), [
         'Requests, 2',
-        'To review, 1',
+        'Pending, 1',
         'Hidden',
         'Members',
         'Log',
@@ -356,9 +356,9 @@ void main() {
 
     testWidgets('Ban asks why, sends it and takes the row out', (tester) async {
       final rig = await open(tester);
-      await act(tester, 'member1', 'Ban from Community');
+      await act(tester, 'member1', 'Ban from community');
       expect(find.text('Ban @member1?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Rule 1, Be kind'));
+      await tester.tap(find.widgetWithText(AppFilterPill, 'Rule 1, Be kind'));
       await tester.pump();
       await tester.tap(_pill('Ban'));
       await tester.pumpAndSettle();
@@ -373,7 +373,7 @@ void main() {
     ) async {
       final rig = await open(tester);
       rig.server.actError = const NetworkException('offline');
-      await act(tester, 'member1', 'Remove from Community');
+      await act(tester, 'member1', 'Remove from community');
       await tester.tap(_pill('Remove'));
       await tester.pumpAndSettle();
       expect(find.text('Member 1'), findsOneWidget);
@@ -382,7 +382,7 @@ void main() {
 
     testWidgets('Cancel sends nothing', (tester) async {
       final rig = await open(tester);
-      await act(tester, 'member1', 'Ban from Community');
+      await act(tester, 'member1', 'Ban from community');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(rig.server.count('role:'), 0);

@@ -3,15 +3,11 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/history/message_history.dart';
 import 'package:dzeroth/features/messages/presentation/history/message_history_sheet.dart';
-import 'package:dzeroth/features/settings/presentation/widgets/own_device_row.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/helpers/screen_golden.dart';
 
@@ -179,36 +175,6 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the row of a device offers it only when it can', (tester) async {
-    var opened = 0;
-    Future<void> row({VoidCallback? onHistory}) => tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: OwnDeviceRow(
-            device: OwnDevice(
-              ref: 'd2',
-              thisDevice: false,
-              addedAt: DateTime.now(),
-              inConversations: true,
-            ),
-            now: DateTime.now(),
-            onHistory: onHistory,
-          ),
-        ),
-      ),
-    );
-    await row();
-    expect(find.text(kHistoryTitle), findsNothing);
-    await row(onHistory: () => opened++);
-    expect(
-      tester.getSize(find.widgetWithText(AppPillButton, kHistoryTitle)).height,
-      greaterThanOrEqualTo(48),
-    );
-    await tester.tap(find.text(kHistoryTitle));
-    expect(opened, 1);
   });
 
   group('goldens', () {

@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon_data.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
@@ -202,7 +204,7 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
           ? _members(context, answer)
           : centered(
               AppEmptyView(
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: communitiesErrorMessage(
                   CommunityForbiddenException(
                     CommunityForbiddenReason.notModerator,
@@ -321,14 +323,12 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
         String counted(String label, String? count) =>
             count == null || count == '0' ? label : '$label, $count';
         return AppTabBar(
-          autoWidth: true,
-          style: AppTabBarStyle.zExplore,
           tabs: [
             for (final tab in tabs)
               AppTab(
                 label: switch (tab) {
                   ManageTab.requests => counted('Requests', requests),
-                  ManageTab.review => counted('To review', review),
+                  ManageTab.review => counted('Pending', review),
                   ManageTab.hidden => 'Hidden',
                   ManageTab.members => 'Members',
                   ManageTab.log => 'Log',
@@ -343,8 +343,9 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
 
   Widget _waiting() => ContextPaneCard(
     title: 'Waiting for you',
+    rows: 0,
     child: _counted((requests, review) {
-      Widget row(ManageTab tab, IconData icon, String title, String? count) =>
+      Widget row(ManageTab tab, DzIconData icon, String title, String? count) =>
           SettingsRow(
             icon: icon,
             title: title,
@@ -356,17 +357,12 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
           if (_requests != null)
             row(
               ManageTab.requests,
-              Icons.person_add_alt,
+              DzIcons.personAdd,
               'Join requests',
               requests,
             ),
           if (_review != null)
-            row(
-              ManageTab.review,
-              Icons.fact_check_outlined,
-              'Posts to review',
-              review,
-            ),
+            row(ManageTab.review, DzIcons.document, 'Posts to review', review),
         ],
       );
     }),

@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_transport.dart';
 import '../../../../support/fixtures/poll_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
@@ -110,7 +112,7 @@ void main() {
 
     expect(transport.calledProcedures, hasLength(1));
     expect(find.text('75%'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(findDz(DzIcons.checkCircle), findsOneWidget);
     expect(find.text('4 votes · 2 days left'), findsOneWidget);
   });
 
@@ -130,7 +132,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('poll-choice-0')));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(findDz(DzIcons.checkCircle), findsNothing);
     expect(
       find.text('No connection. Check your network and try again.'),
       findsOneWidget,
@@ -296,7 +298,7 @@ void main() {
           find.byKey(const ValueKey('poll-cancel-change')),
           findsOneWidget,
         );
-        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(findDz(DzIcons.checkCircle), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('poll-choice-1')));
         await tester.pumpAndSettle();
@@ -372,7 +374,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('poll-change-vote')), findsNothing);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
     });
 
     testWidgets('TARGET_BLOCKED: the blocked state appears', (tester) async {
@@ -405,7 +407,7 @@ void main() {
     ) async {
       await pumpVoted(tester, voted(blocked: true));
       expect(find.byKey(const ValueKey('poll-change-vote')), findsNothing);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(findDz(DzIcons.checkCircle), findsOneWidget);
       expect(find.text('42%'), findsOneWidget);
       expect(find.textContaining('Unblock to vote'), findsOneWidget);
     });

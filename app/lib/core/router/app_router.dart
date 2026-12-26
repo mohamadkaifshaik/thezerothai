@@ -299,6 +299,10 @@ class AppRouter {
   static const premiumPath = '/premium';
   static String profilePath(String handle) => '/profile/$handle';
 
+  /// The profile of [handle], on their reposts.
+  static String profileRepostsPath(String handle) =>
+      '${profilePath(handle)}?tab=reposts';
+
   /// The composer opened on the saved draft [draftId]:
   /// `/compose?draft=<id>`.
   static String composeDraftPath(String draftId) =>
@@ -681,21 +685,6 @@ class AppRouter {
         return null;
     }
   }
-
-  /// `/compose/reply/:id`, the reply composer (also mounted by the tablet
-  /// composer tests, so they drive this definition). Full screen below
-  /// 600dp on the tablet layout (700 elsewhere), the content-area dialog at
-  /// 600-1199dp on it, today's dialog from 700 elsewhere; one editor across
-  /// every switch.
-  static GoRoute composeReplyRoute() => buildComposeReplyRoute();
-
-  /// `/compose`, the post and quote composer (also mounted by the tablet
-  /// composer tests). Outside the shell: no nav chrome while writing. Full
-  /// screen on phones and desktop; on the tablet layout (600-1199dp) a
-  /// dialog over the page it was opened from, or full screen on a cold
-  /// start. The page is never opaque and is
-  /// the same type at every width (`ComposerPage`).
-  static GoRoute composeRoute() => buildComposeRoute();
 
   static final _graphOnlyRoutes = RegExp(r'^/settings/(?:blocked|muted)$');
 

@@ -2685,7 +2685,7 @@ void main() {
         'vault_messages.content',
       );
       expect(vaultSortKey(42, 'm1'), '00000000000000000042|m1');
-      expect(vaultSortKeyMicros('00000000000000000042|m1'), 42);
+      expect(vaultSortKeyMicrosOrNull('00000000000000000042|m1'), 42);
       expect(() => vaultSortKey(-1, 'm'), throwsArgumentError);
       expect(vaultDatabaseName('user-1'), startsWith('dzeroth_vault_'));
       expect(

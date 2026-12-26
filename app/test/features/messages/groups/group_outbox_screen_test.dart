@@ -1,3 +1,6 @@
+import '../../../support/helpers/dz_finders.dart';
+
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
     show SendProblem, SendProgress, UnsentDiscard;
@@ -188,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(field(), 'my own');
     expect(outbox.draftOf('grp:$kGroupId'), 'and more');
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findDz(DzIcons.close));
     await tester.pump();
     expect(field(), 'and more');
   });

@@ -1,11 +1,10 @@
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_text_action.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_section_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/helpers/contrast.dart';
-import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/geometry.dart';
 
 Widget _host(
   Widget child, {
@@ -21,20 +20,6 @@ Widget _host(
 
 void main() {
   group('AppSectionHeader', () {
-    testWidgets('shows title and subtitle in dark and light', (tester) async {
-      for (final brightness in Brightness.values) {
-        await tester.pumpWidget(
-          _host(
-            const AppSectionHeader(title: 'Your posts', subtitle: '27 posts'),
-            brightness: brightness,
-          ),
-        );
-        expect(find.text('Your posts'), findsOneWidget);
-        expect(find.text('27 posts'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
-    });
-
     testWidgets('announces the title as a header', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
@@ -62,20 +47,17 @@ void main() {
 
       await tester.tap(find.text('View all'));
       expect(taps, 1);
-      expect(
-        tester.getSize(find.byType(AppPillButton)).height,
-        greaterThanOrEqualTo(AppSpacing.minTapTarget),
-      );
+      expectMinTarget(tester, find.byType(AppTextAction));
     });
 
     testWidgets('has no action without one', (tester) async {
       await tester.pumpWidget(
         _host(const AppSectionHeader(title: 'Your posts')),
       );
-      expect(find.byType(AppPillButton), findsNothing);
+      expect(find.byType(AppTextAction), findsNothing);
     });
 
-    testWidgets('long title, subtitle and action at 2.0 scale and 320 dp '
+    testWidgets('a long title and action at 2.0 scale and 320 dp '
         'do not overflow', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -86,7 +68,6 @@ void main() {
           _host(
             AppSectionHeader(
               title: 'A rather long section title that needs to wrap',
-              subtitle: 'A subtitle that is also long enough to wrap lines',
               actionLabel: 'View everything',
               onAction: () {},
             ),
@@ -100,52 +81,9 @@ void main() {
 
     testWidgets('can be built with const', (tester) async {
       // Compiles only while the constructor stays const.
-      const header = AppSectionHeader(title: 'const', subtitle: 'too');
+      const header = AppSectionHeader(title: 'const');
       await tester.pumpWidget(_host(header));
       expect(find.text('const'), findsOneWidget);
     });
-  });
-
-  forEachThemeAndWidth(
-    'AppSectionHeader eyebrow: uppercase accent kicker, header title, fits',
-    (tester, env) async {
-      final handle = tester.ensureSemantics();
-      await pumpThemed(
-        tester,
-        const SingleChildScrollView(
-          child: AppSectionHeader(
-            eyebrow: 'Your lists',
-            title: 'Pinned lists and communities',
-            subtitle: '3 lists',
-          ),
-        ),
-        brightness: env.brightness,
-        size: env.size,
-        textScale: env.textScale,
-      );
-      expect(tester.takeException(), isNull);
-      final colors = env.isDark ? AppColors.dark : AppColors.light;
-      final kicker = tester.widget<Text>(find.text('YOUR LISTS'));
-      expect(kicker.style?.color, colors.accentText);
-      expect(kicker.style?.fontFamily, contains(AppFonts.display));
-      expect(
-        tester.getSemantics(find.text('Pinned lists and communities')),
-        matchesSemantics(label: 'Pinned lists and communities', isHeader: true),
-      );
-      final scheme = buildAppTheme(brightness: env.brightness).colorScheme;
-      expect(
-        contrast(colors.accentText, scheme.surface),
-        greaterThanOrEqualTo(4.5),
-      );
-      handle.dispose();
-    },
-    widths: kRedesignWidths,
-    textScales: kRedesignTextScales,
-  );
-
-  testWidgets('without an eyebrow nothing extra is drawn', (tester) async {
-    await pumpThemed(tester, const AppSectionHeader(title: 'Plain'));
-    expect(find.text('PLAIN'), findsNothing);
-    expect(find.text('Plain'), findsOneWidget);
   });
 }

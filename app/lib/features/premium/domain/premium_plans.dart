@@ -9,15 +9,6 @@ class PremiumPlan {
 
   /// Monthly price in paise (1 rupee = 100 paise), inclusive of GST.
   final int pricePaise;
-
-  /// The billing period. Only monthly exists; there is no annual price.
-  static const period = 'month';
-
-  /// "₹99/month" (no decimals for whole rupees).
-  String get priceLabel => '${formatRupees(pricePaise)}/$period';
-
-  /// "₹99 a month" for speech.
-  String get spokenPrice => '${formatRupees(pricePaise)} a $period';
 }
 
 /// The single paid launch plan in India.

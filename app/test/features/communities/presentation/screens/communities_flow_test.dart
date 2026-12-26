@@ -1,8 +1,9 @@
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -36,7 +37,6 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +45,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
+import '../../../../support/helpers/dz_finders.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -365,16 +366,16 @@ void main() {
       expect(joinedWith, [_id], reason: 'one JoinCommunity');
       expect(find.text('Joined'), findsOneWidget);
 
-      // 2. Open it: member, so Post is offered (no Join).
+      // 2. Open it: member, so the shell's button posts there (no Join).
       await tester.tap(find.text('Chess club').first);
       await tester.pumpAndSettle();
       expect(find.byType(CommunityScreen), findsOneWidget);
       expect(find.text('Join'), findsNothing);
-      final post = find.widgetWithText(AppPillButton, 'Post');
-      expect(post, findsOneWidget);
+      final post = tester.widget<ShellFab>(find.byType(ShellFab)).action;
+      expect(post?.tooltip, 'Post in Chess club');
 
       // 3. Post from the composer: this community is preselected.
-      await tester.tap(post);
+      post!.onPressed();
       await tester.pumpAndSettle();
       expect(find.byType(ComposerScreen), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'e4 is best');
@@ -433,9 +434,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Community options'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Report Community'));
+      await tester.tap(find.text('Report community'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(find.text('Send report'));
       await tester.pumpAndSettle();
@@ -634,15 +635,9 @@ void main() {
               final repo = await openAt(tester, flags, path);
               expect(tester.takeException(), isNull, reason: path);
               if (path == '/communities') {
-                // The wide-layout rail lists Communities only with the flag
-                // on (the page itself sits inside the shell).
+                // More, which holds Communities, is lit there.
                 expect(
-                  find.descendant(
-                    of: find.byType(AppNavRail),
-                    matching: find.byIcon(
-                      Icons.groups,
-                    ), // selected on /communities
-                  ),
+                  findNav(DzIcons.more, selected: true),
                   communitiesOn ? findsOneWidget : findsNothing,
                   reason: 'rail entry',
                 );

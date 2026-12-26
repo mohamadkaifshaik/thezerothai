@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/profile_reposts.dart';
 import '../../../../support/rigs/context_pane_rig.dart' show expectTabletPanes;
 import '../../../../support/rigs/profile_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -29,7 +30,7 @@ bool _tabletFlags(Set<String> flags) => true;
   return (labels, labels[bar.selectedIndex]);
 }
 
-const _allTabs = ['Posts', 'Reposts', 'Media', 'Articles'];
+const _allTabs = ['Posts', 'Media', 'Articles'];
 
 /// The narrowest window with room for the side column.
 const _besideMin = 1024.0;
@@ -91,9 +92,7 @@ void main() {
     });
 
     for (final w in <double>[744, 1024]) {
-      testWidgets('at $w: the Media feed is asked for once', (
-        tester,
-      ) async {
+      testWidgets('at $w: the Media feed is asked for once', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w);
         expect(rig.count('feed:$kRigOwnId:media'), w >= _besideMin ? 1 : 0);
@@ -114,8 +113,7 @@ void main() {
         '1024/839/840/1199/1200/599/600/1024', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester);
-      await tester.tap(inProfilePage(find.text('Reposts')));
-      await tester.pumpAndSettle();
+      await openReposts(tester);
       final page = tester.state<NestedScrollViewState>(
         find.byType(NestedScrollView),
       );
@@ -160,10 +158,9 @@ void main() {
         final page = tester.getRect(find.byType(ProfileScreen));
         final content = width - AppSize.railCompact;
         expect(page.left, AppSize.railCompact);
-        expect(
-          page.width,
-          ShellGeometry.tabletFeedWidthFor(content) ?? content,
-        );
+        final feed = ShellGeometry.tabletFeedWidthFor(content);
+        // With the column, a line between the two.
+        expect(page.width, feed == null ? content : feed - 1);
       },
       widths: kTabletMatrixWidths,
       textScales: kTabletTextScales,
@@ -203,9 +200,7 @@ void main() {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
         testWidgets('$mode at $w, pushed from the profile: people to follow '
-            'beside it where they fit', (
-          tester,
-        ) async {
+            'beside it where they fit', (tester) async {
           final rig = ProfileTabletRig();
           await rig.pump(tester, width: w, flags: flags);
           await tester.tap(

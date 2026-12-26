@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -28,6 +29,7 @@ import '../data/lists_repository.dart';
 import '../domain/list_follow_rules.dart';
 import '../domain/list_look.dart';
 import '../domain/lists_feature_flag.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/list_feed_cubit.dart';
 import 'bloc/list_feed_state.dart';
 import 'lists_error_messages.dart';
@@ -111,7 +113,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppBackHeader(
-                title: 'Discover Lists',
+                title: 'Discover lists',
                 onBack: _back,
                 showBack: isListsPhone(context),
               ),
@@ -119,13 +121,13 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
-                    AppSpacing.sm,
+                    AppSpacing.smd,
                     AppSpacing.md,
                     0,
                   ),
                   child: AppSearchBox(
                     key: const ValueKey('discover-lists-search'),
-                    hint: 'Search Lists',
+                    hint: 'Search lists',
                     onChanged: _onQuery,
                   ),
                 ),
@@ -162,7 +164,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
           child: SingleChildScrollView(
             child: error is FeatureDisabledException
                 ? const AppEmptyView(
-                    icon: Icons.explore_outlined,
+                    icon: DzIcons.search,
                     title: "Discover isn't available right now",
                     subtitle: 'Please try again in a little while.',
                   )
@@ -180,12 +182,12 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
           return Center(
             child: SingleChildScrollView(
               child: AppEmptyView(
-                icon: Icons.explore_outlined,
+                icon: DzIcons.search,
                 title: all
-                    ? 'No Lists to discover yet'
-                    : 'No Lists about ${listTopicLabel(_topic)} yet',
+                    ? 'No lists to discover yet'
+                    : 'No lists about ${listTopicLabel(_topic)} yet',
                 subtitle: all
-                    ? 'Public Lists that people follow will show up here.'
+                    ? 'Public lists that people follow will show up here.'
                     : 'Make one of your own public and give it this topic.',
               ),
             ),
@@ -257,26 +259,17 @@ class _Topics extends StatelessWidget {
   final ValueChanged<ListTopic> onChosen;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.xs,
-    ),
-    child: Row(
-      spacing: AppSpacing.sm,
-      children: [
-        for (final topic in [ListTopic.LIST_TOPIC_UNSPECIFIED, ...kListTopics])
-          ChoiceChip(
-            label: Text(
-              topic == ListTopic.LIST_TOPIC_UNSPECIFIED
-                  ? 'Popular'
-                  : listTopicLabel(topic),
-            ),
-            selected: topic == chosen,
-            onSelected: (_) => onChosen(topic),
-          ),
-      ],
-    ),
+  Widget build(BuildContext context) => AppFilterPillRow(
+    label: 'Topics',
+    pills: [
+      for (final topic in [ListTopic.LIST_TOPIC_UNSPECIFIED, ...kListTopics])
+        AppFilterPill(
+          label: topic == ListTopic.LIST_TOPIC_UNSPECIFIED
+              ? 'Popular'
+              : listTopicLabel(topic),
+          selected: topic == chosen,
+          onPressed: () => onChosen(topic),
+        ),
+    ],
   );
 }

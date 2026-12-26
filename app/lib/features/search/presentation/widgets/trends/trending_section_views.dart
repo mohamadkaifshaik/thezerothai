@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_error_view.dart';
@@ -54,7 +56,7 @@ class TrendingEmptyView extends StatelessWidget {
     required this.onClearFilter,
   });
 
-  final IconData icon;
+  final DzIconData icon;
 
   /// `posts` or `photos`.
   final String noun;
@@ -103,7 +105,7 @@ class TrendingStalledView extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: AppEmptyView(
-      icon: Icons.history_toggle_off,
+      icon: DzIcons.clock,
       title: 'Nothing to show yet',
       subtitle: 'There may be more $noun further back.',
       action: AppPillButton(

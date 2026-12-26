@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
 /// Above the field of a composer: what is being replied to or edited, with a
@@ -53,7 +54,7 @@ class ComposerBanner extends StatelessWidget {
             ),
           ),
           AppIconButton(
-            icon: Icons.close,
+            icon: DzIcons.close,
             tooltip: 'Cancel',
             onPressed: onClose,
           ),

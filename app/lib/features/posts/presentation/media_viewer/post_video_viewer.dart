@@ -10,6 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart' hide VideoScrubber;
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
@@ -177,14 +180,14 @@ class PostVideoViewer extends StatefulWidget {
 
 /// A choice of More options.
 enum _VideoMore {
-  autoAdvance('Auto-advance', Icons.playlist_play),
-  viewPost('View post', Icons.open_in_new),
-  save('Save video', Icons.download_outlined),
-  report('Report post', Icons.flag_outlined);
+  autoAdvance('Auto-advance', DzIcons.playNext),
+  viewPost('View post', DzIcons.open),
+  save('Save video', DzIcons.download),
+  report('Report post', DzIcons.flag);
 
   const _VideoMore(this.label, this.icon);
   final String label;
-  final IconData icon;
+  final DzIconData icon;
 }
 
 /// The next clip's player, loading ahead of its page.
@@ -619,7 +622,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
           for (final option in _moreFor(view))
             (
               label: option.label,
-              icon: Icon(option.icon),
+              icon: DzIcon(option.icon),
               state: option == _VideoMore.autoAdvance
                   ? (_autoAdvance ? 'On' : 'Off')
                   : null,
@@ -1028,7 +1031,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                             backgroundColor: AppPhotoPanel.pill,
                             foregroundColor: AppColors.onPhotoBackground,
                           ),
-                          icon: const Icon(Icons.more_vert),
+                          icon: const DzIcon(DzIcons.moreVertical),
                         ),
                 ),
               ),
@@ -1164,7 +1167,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
           children: [
             const SizedBox(width: AppSpacing.sm),
             AppIconButton(
-              icon: playing ? Icons.pause : Icons.play_arrow,
+              icon: playing ? DzIcons.pause : DzIcons.play,
               tooltip: playing ? 'Pause video' : 'Play video',
               onPressed: ready ? _playPause : null,
             ),
@@ -1190,7 +1193,14 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
               _timeLabel(value),
               ?retryButton,
             ] else ...[
-              Expanded(child: Row(children: [_timeLabel(value), ?retryButton])),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(child: _timeLabel(value)),
+                    ?retryButton,
+                  ],
+                ),
+              ),
               _speedButton(ready),
               _muteButton(),
               if (ready && value.aspectRatio > 1) _fullScreenButton(),
@@ -1216,13 +1226,13 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     ),
   );
 
-  /// The time left ("-0:30") or "0:46 / 1:54"; a tap switches. Hidden while
+  /// "0:46 / 1:54", or the time left ("-0:30"); a tap switches. Hidden while
   /// a phone's scrubber is dragged (the big readout shows the time then);
   /// [wide] shows where the drag would seek to.
   Widget _timeLabel(VideoPlayerValue? value, {bool wide = false}) {
     final ready = value != null && value.isInitialized;
     final total = value?.duration ?? Duration.zero;
-    final showsLeft = _timeLeft ?? !wide;
+    final showsLeft = _timeLeft ?? false;
     Widget label(Duration position) {
       final left = total - position;
       final time = !ready
@@ -1277,29 +1287,42 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       button: true,
       label: 'Playback speed ${_speedLabel(speed)}',
       excludeSemantics: true,
-      child: AppPillButton(
-        label: _speedLabel(speed),
-        variant: AppButtonVariant.text,
-        onDark: true,
-        onPressed: ready ? _nextSpeed : null,
+      onTap: ready ? _nextSpeed : null,
+      child: InkResponse(
+        onTap: ready ? _nextSpeed : null,
+        child: SizedBox.square(
+          dimension: AppSpacing.minTapTarget,
+          child: Center(
+            child: Text(
+              _speedLabel(speed),
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onPhotoBackground,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _muteButton() => AppIconButton(
-    icon: _muted ? Icons.volume_off : Icons.volume_up,
+    icon: _muted ? DzIcons.mute : DzIcons.sound,
     tooltip: _muted ? 'Unmute video' : 'Mute video',
     onPressed: _toggleMute,
   );
 
   Widget _fullScreenButton({bool exit = false}) => AppIconButton(
-    icon: exit ? Icons.close_fullscreen : Icons.open_in_full,
+    icon: exit ? DzIcons.shrink : DzIcons.expand,
     tooltip: exit ? 'Exit full screen' : 'Full screen',
     onPressed: exit ? _exitFullScreen : _enterFullScreen,
   );
 
   Widget _dockButton(bool ready) => AppIconButton(
-    icon: Icons.picture_in_picture_alt_outlined,
+    icon: DzIcons.pictureInPicture,
     tooltip: 'Mini player',
     onPressed: ready ? _dockClip : null,
   );
@@ -1324,7 +1347,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
               _fullScreenButton(exit: true),
               if (_dock != null) _dockButton(ready),
               AppIconButton(
-                icon: Icons.more_vert,
+                icon: DzIcons.moreVertical,
                 tooltip: 'More options',
                 onPressed: _openMore,
               ),
@@ -1668,7 +1691,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         child: Row(
           children: [
             AppIconButton(
-              icon: playing ? Icons.pause : Icons.play_arrow,
+              icon: playing ? DzIcons.pause : DzIcons.play,
               tooltip: playing ? 'Pause video' : 'Play video',
               onPressed: ready ? _playPause : null,
             ),

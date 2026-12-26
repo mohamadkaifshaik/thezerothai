@@ -1,7 +1,7 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
@@ -12,19 +12,17 @@ import '../../../support/rigs/context_pane_rig.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/theme_harness.dart';
 
-/// A page without the column.
-const _page = '/bookmarks';
+/// A page without the column: it has a side of its own.
+const _page = '/plans';
 
-/// On the tablet layout a page keeps the whole content beside the rail,
-/// except those that share a wide tablet with the side column (Home, Explore,
-/// Search and Notifications: `main_shell_tablet_side_column_test.dart`). Band B (840-1199 dp) draws
-/// exactly what band A (600-839 dp) draws, in the real `MainShell`.
-/// List-detail pages keep their list pane in band B; desktop (>= 1200 dp)
-/// has its side column everywhere.
+/// The pages that keep the whole content beside the rail at every tablet
+/// width: Plans and its forms, Creator Studio (each has a side of its own) and
+/// Messages. The others share a wide tablet with the side column
+/// (`main_shell_tablet_side_column_test.dart`). Settings keeps its list pane.
 void main() {
   /// The page's header (the stub page's top bar spans the page).
   Rect primaryRect(WidgetTester tester) =>
-      tester.getRect(find.byType(AppTopBar));
+      tester.getRect(find.byType(AppPageBar));
 
   /// Nothing of a side pane is drawn or fetched.
   void expectNoPane(WidgetTester tester, ContextPaneRig rig) {
@@ -49,7 +47,7 @@ void main() {
         expect(rail.width + header.width, width);
         expectNoPane(tester, rig);
         final geometry = ShellGeometry.maybeOf(
-          tester.element(find.byType(AppTopBar)),
+          tester.element(find.byType(AppPageBar)),
         )!;
         expect(geometry.content, Rect.fromLTWH(80, 0, width - 80, 834));
         expectNoOverflow(tester);
@@ -88,7 +86,7 @@ void main() {
         tester.getRect(find.byType(AppNavRail)),
         const Rect.fromLTWH(944, 0, 80, 768),
       );
-      expect(primaryRect(tester), const Rect.fromLTWH(0, 0, 944, 53));
+      expect(primaryRect(tester), const Rect.fromLTWH(0, 0, 944, 69));
       expectNoPane(tester, rig);
     });
   });
@@ -107,17 +105,24 @@ void main() {
     }
 
     for (final width in [1200.0, 1440.0]) {
-      testWidgets('desktop (${width.toInt()} dp): no pane, the side column '
-          'as before', (tester) async {
+      testWidgets('desktop (${width.toInt()} dp): the side column stands '
+          'beside other pages', (tester) async {
         final rig = ContextPaneRig();
-        await rig.pump(tester, location: _page, width: width, height: 900);
+        await rig.pump(
+          tester,
+          location: '/bookmarks',
+          width: width,
+          height: 900,
+        );
 
         expect(find.byType(AppSideColumn), findsOneWidget);
         Finder inColumn(Finder f) =>
             find.descendant(of: find.byType(AppSideColumn), matching: f);
-        expect(inColumn(find.text('You might like')), findsOneWidget);
-        expect(inColumn(find.text('Settings')), findsOneWidget);
-        expect(inColumn(find.text('Community rules')), findsNothing);
+        expect(inColumn(find.text('Talked about today')), findsOneWidget);
+        expect(inColumn(find.text('Who to follow')), findsNothing);
+        for (final link in ['Settings', 'Privacy Policy', 'Terms', 'Help']) {
+          expect(inColumn(find.text(link)), findsOneWidget, reason: link);
+        }
       });
     }
 
@@ -162,19 +167,20 @@ void main() {
             flags: {...base, ...modeFlags},
           );
 
-          // Off the tablet layout the tree around the page is today's: the
-          // legacy NavigationRail, the centred 600 dp column.
+          // Off the tablet layout: the desktop's rail, the centred 600 dp
+          // column.
           if (width < AppBreakpoints.mobile) {
             // Phones: the bar, no rail of either kind, nothing fetched.
             expect(find.byType(AppFloatingBottomBar), findsOneWidget);
-            expect(find.byType(NavigationRail), findsNothing);
             expect(find.byType(AppNavRail), findsNothing);
             expect(find.byType(AppSideColumn), findsNothing);
             expect(rig.trendCalls, 0);
             expect(rig.suggestionCalls, 0);
           } else if (!(tablet && tabletBand)) {
-            expect(find.byType(NavigationRail), findsOneWidget);
-            expect(find.byType(AppNavRail), findsNothing);
+            expect(
+              tester.widget<AppNavRail>(find.byType(AppNavRail)).extended,
+              isTrue,
+            );
             if (width < AppBreakpoints.desktop) {
               // No side column below 1200, and nothing fetched for one.
               expect(find.byType(AppSideColumn), findsNothing);
@@ -199,14 +205,9 @@ void main() {
 
   group('every route: no pane in band B, the page keeps the content', () {
     for (final location in [
-      '/bookmarks',
-      '/plans/b1/edit',
-      '/follow-requests',
-      '/profile/someone/followers',
       '/messages',
       '/plans',
       '/plans/b1',
-      '/plans/b1/people',
       '/creator-studio',
     ]) {
       testWidgets('$location: no pane, nothing fetched for one', (
@@ -230,8 +231,11 @@ void main() {
       await rig.pump(tester, location: '/settings');
 
       expect(find.byType(SettingsCategoriesPane), findsOneWidget);
-      final list = ShellGeometry.listPaneWidthFor(1024 - 80);
-      expect(primaryRect(tester).width, 1024 - 80 - list - 1);
+      final list = AppSize.settingsPane;
+      expect(
+        tester.getRect(find.byType(AppPageBar).last).width,
+        1024 - 80 - list - 1,
+      );
       expect(rig.trendCalls, 0);
       expect(rig.suggestionCalls, 0);
     });
@@ -243,7 +247,7 @@ void main() {
       await rig.pump(tester, location: _page);
       expectNoPane(tester, rig);
 
-      rig.router.go('/plans');
+      rig.router.go('/creator-studio');
       await tester.pumpAndSettle();
       expectNoPane(tester, rig);
       expect(primaryRect(tester).width, 1024 - 80);

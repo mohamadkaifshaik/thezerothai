@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -16,6 +17,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
@@ -89,7 +91,7 @@ void main() {
 
     expectNoOverflow(tester);
     expect(find.byType(ProtectedBadge), findsNothing);
-    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(findDz(DzIcons.lock), findsNothing);
     expect(
       find.textContaining(RegExp('public|protected', caseSensitive: false)),
       findsNothing,

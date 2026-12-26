@@ -170,7 +170,7 @@ void main() {
     );
 
     test(
-      'a full List keeps the row; NOT_FOUND and protected drop it',
+      'a full list keeps the row; NOT_FOUND and protected drop it',
       () async {
         stubSuggestions([_u(1), _u(2), _u(3)]);
         when(
@@ -318,7 +318,7 @@ void main() {
     expect(find.text('Suggested 2'), findsOneWidget);
   });
 
-  testWidgets('a full List says so and keeps the row', (tester) async {
+  testWidgets('a full list says so and keeps the row', (tester) async {
     stubSuggestions([_u(1)]);
     when(
       () => lists.addMember(
@@ -332,7 +332,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('This List is full'), findsOneWidget);
+    expect(find.textContaining('This list is full'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
   });
 }

@@ -1,5 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/session/user_ids.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/layout/app_section_header.dart';
@@ -8,7 +12,7 @@ import '../bloc/community_detail_state.dart';
 
 /// The muted line of a community with no rules (the About tab and the create
 /// preview).
-const kCommunityNoRulesText = "This Community hasn't set any rules yet.";
+const kCommunityNoRulesText = "This community hasn't set any rules yet.";
 
 /// The owner, then the moderators who are not the owner: the people the
 /// About tab and the header's avatars show.
@@ -62,11 +66,44 @@ List<Widget> communityAboutSlivers(
         itemBuilder: (context, i) => UserListRow(
           key: ValueKey('mod-${people[i].user.userId}'),
           item: people[i],
+          showDivider: false,
+          trailing: CommunityStaffBadge(
+            userId: people[i].user.userId,
+            owner: people[i].user.userId == state.owner?.user.userId,
+          ),
         ),
       ),
     ],
     const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
   ];
+}
+
+/// What someone who runs the community is: its owner, the viewer, else a
+/// moderator.
+class CommunityStaffBadge extends StatelessWidget {
+  const CommunityStaffBadge({
+    super.key,
+    required this.userId,
+    required this.owner,
+  });
+
+  final String userId;
+  final bool owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final you = context.select(
+      (OnboardingBloc bloc) => bloc.state.myUserId == userId,
+    );
+    return AppTintBadge(
+      label: owner
+          ? 'Owner'
+          : you
+          ? 'You'
+          : 'Moderator',
+      tone: owner ? AppTintTone.accent : AppTintTone.neutral,
+    );
+  }
 }
 
 /// [kCommunityNoRulesText], muted, padded like a rule.
@@ -113,38 +150,46 @@ class CommunityRuleRow extends StatelessWidget {
   /// preview dialog).
   final double inset;
 
+  /// The room above and below each rule.
+  static const double gap = 5;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final titled = title.isNotEmpty;
     return Semantics(
       label: titled ? 'Rule $number: $title. $text' : 'Rule $number: $text',
       excludeSemantics: true,
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: inset,
-          vertical: AppSpacing.sm,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: gap),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.smd,
           children: [
-            SizedBox(
-              width: AppSpacing.lg,
-              child: Text('$number.', style: theme.textTheme.titleSmall),
+            Container(
+              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                shape: const StadiumBorder(),
+                color: theme.colorScheme.surfaceContainerHigh,
+              ),
+              child: Text(
+                '$number',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontSize: 13,
+                  height: 18 / 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (titled) Text(title, style: theme.textTheme.titleSmall),
-                  if (text.isNotEmpty) ...[
-                    if (titled) const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      text,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                    ),
-                  ],
+                  if (titled)
+                    Text(title, style: AppTextStyles.dzRowTitleS(theme)),
+                  if (text.isNotEmpty)
+                    Text(text, style: AppTextStyles.dzMeta(theme)),
                 ],
               ),
             ),

@@ -424,7 +424,18 @@ Future<Widget> bootstrap(
     deleteSetting: database.deleteSetting,
     onUnexpectedError: reportUnexpectedError,
   );
-  authRepository.onPasswordChanged = passwordSessionEnd.afterPasswordChange;
+  // A confirmed sign-in and a changed password each give this device a new
+  // session on the server: its push registration moves to that one, and a
+  // confirmed sign-in continues the session the device already had.
+  authRepository.onPasswordChanged = (uid) => passwordSessionEnd
+      .afterPasswordChange(uid)
+      .whenComplete(() => unawaited(pushCubit.registerAgain()));
+  authRepository.onReauthenticated = (signedInAt) {
+    unawaited(pushCubit.registerAgain());
+    if (signedInAt != null) {
+      unawaited(accountRepository.continueSession(signedInAt));
+    }
+  };
   String? sessionEndRetriedFor;
   // The auth SDK has not reported yet while the status is unknown: that is no
   // sign-out, so the bootstrap decision stands.

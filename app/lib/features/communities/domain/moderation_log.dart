@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart' show IconData, Icons;
-
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 
@@ -48,25 +48,24 @@ ModerationLogTone moderationLogTone(pb.ModerationLogAction action) =>
       _ => ModerationLogTone.plain,
     };
 
-IconData moderationLogIcon(pb.ModerationLogAction action) => switch (action) {
-  _Action.MODERATION_LOG_ACTION_HIDE => Icons.visibility_off_outlined,
-  _Action.MODERATION_LOG_ACTION_RESTORE => Icons.visibility_outlined,
-  _Action.MODERATION_LOG_ACTION_BAN => Icons.block,
+DzIconData moderationLogIcon(pb.ModerationLogAction action) => switch (action) {
+  _Action.MODERATION_LOG_ACTION_HIDE => DzIcons.eyeOff,
+  _Action.MODERATION_LOG_ACTION_RESTORE => DzIcons.eye,
+  _Action.MODERATION_LOG_ACTION_BAN => DzIcons.ban,
   _Action.MODERATION_LOG_ACTION_UNBAN ||
-  _Action.MODERATION_LOG_ACTION_APPROVE_REQUEST => Icons.how_to_reg_outlined,
-  _Action.MODERATION_LOG_ACTION_MAKE_MODERATOR => Icons.shield_outlined,
-  _Action.MODERATION_LOG_ACTION_REMOVE_MODERATOR =>
-    Icons.remove_moderator_outlined,
-  _Action.MODERATION_LOG_ACTION_EDIT => Icons.edit_outlined,
-  _Action.MODERATION_LOG_ACTION_MODERATOR_LEFT => Icons.logout,
-  _Action.MODERATION_LOG_ACTION_OWNER_HANDOVER => Icons.swap_horiz,
+  _Action.MODERATION_LOG_ACTION_APPROVE_REQUEST => DzIcons.personAdd,
+  _Action.MODERATION_LOG_ACTION_MAKE_MODERATOR => DzIcons.shield,
+  _Action.MODERATION_LOG_ACTION_REMOVE_MODERATOR => DzIcons.shield,
+  _Action.MODERATION_LOG_ACTION_EDIT => DzIcons.compose,
+  _Action.MODERATION_LOG_ACTION_MODERATOR_LEFT => DzIcons.out,
+  _Action.MODERATION_LOG_ACTION_OWNER_HANDOVER => DzIcons.repost,
   _Action.MODERATION_LOG_ACTION_REMOVE_MEMBER ||
-  _Action.MODERATION_LOG_ACTION_DECLINE_REQUEST => Icons.person_remove_outlined,
+  _Action.MODERATION_LOG_ACTION_DECLINE_REQUEST => DzIcons.personRemove,
   _Action.MODERATION_LOG_ACTION_PIN ||
-  _Action.MODERATION_LOG_ACTION_UNPIN => Icons.push_pin_outlined,
-  _Action.MODERATION_LOG_ACTION_APPROVE_POST => Icons.check,
-  _Action.MODERATION_LOG_ACTION_DECLINE_POST => Icons.close,
-  _ => Icons.shield_outlined,
+  _Action.MODERATION_LOG_ACTION_UNPIN => DzIcons.pin,
+  _Action.MODERATION_LOG_ACTION_APPROVE_POST => DzIcons.check,
+  _Action.MODERATION_LOG_ACTION_DECLINE_POST => DzIcons.close,
+  _ => DzIcons.shield,
 };
 
 /// "Meera hid a post" in pieces: each is its text and whether it is a name.

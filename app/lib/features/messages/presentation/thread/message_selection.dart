@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -124,10 +126,8 @@ class SelectableMessage extends StatelessWidget {
                   width: active ? AppSpacing.minTapTarget : 0,
                   child: active && selectable
                       ? ExcludeSemantics(
-                          child: Icon(
-                            selected
-                                ? Icons.check_circle
-                                : Icons.circle_outlined,
+                          child: DzIcon(
+                            selected ? DzIcons.checkCircle : DzIcons.circle,
                             color: selected
                                 ? context.appColors.accentText
                                 : Theme.of(context)
@@ -248,7 +248,7 @@ class MessageSelectionBar extends StatelessWidget {
                     children: [
                       AppIconButton(
                         key: closeKey,
-                        icon: Icons.close,
+                        icon: DzIcons.close,
                         tooltip: kSelectMessagesCancelLabel,
                         onPressed: selection.clear,
                       ),
@@ -263,7 +263,7 @@ class MessageSelectionBar extends StatelessWidget {
                       ),
                       AppIconButton(
                         key: copyKey,
-                        icon: Icons.copy_outlined,
+                        icon: DzIcons.copy,
                         tooltip: kMessageCopyLabel,
                         onPressed:
                             messages.any((m) => m.can(MessageAction.copy))
@@ -273,13 +273,13 @@ class MessageSelectionBar extends StatelessWidget {
                       if (messages.any((m) => m.can(MessageAction.forward)))
                         AppIconButton(
                           key: forwardKey,
-                          icon: Icons.shortcut,
+                          icon: DzIcons.arrowRight,
                           tooltip: kForwardLabel,
                           onPressed: () => unawaited(_forward(context)),
                         ),
                       AppIconButton(
                         key: deleteKey,
-                        icon: Icons.delete_outline,
+                        icon: DzIcons.trash,
                         tooltip: 'Delete',
                         onPressed: canDelete
                             ? () => unawaited(_delete(context))

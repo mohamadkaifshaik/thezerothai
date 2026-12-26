@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_sheet.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -23,7 +25,7 @@ Widget _content(BuildContext context, {int rows = 3, String? long}) => ListView(
   children: [
     for (var i = 0; i < rows; i++)
       SheetOptionRow(
-        icon: Icons.public,
+        icon: DzIcons.globe,
         label: i == 0 && long != null ? long : 'Option ${i + 1}',
         selected: i == 0,
         onTap: () => Navigator.of(context).pop('option${i + 1}'),
@@ -146,7 +148,7 @@ void main() {
           (material.shape! as RoundedRectangleBorder).borderRadius,
           const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         );
-        // The handle is a 48 dp target around a 36 x 4 pill, 3:1 on the sheet.
+        // The handle is a 48 dp target around a 40 x 5 pill, 3:1 on the sheet.
         final handle = tester.getRect(find.byType(AppSheetHandle));
         expect(handle.height, greaterThanOrEqualTo(48));
         expect(handle.width, greaterThanOrEqualTo(48));
@@ -185,7 +187,7 @@ void main() {
     ) async {
       await _pump(tester);
       await _open(tester);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(findDz(DzIcons.check), findsOneWidget);
     });
 
     testWidgets('semantics: a named route with a close handle', (tester) async {
@@ -410,12 +412,7 @@ void main() {
     });
 
     testWidgets('a long menu scrolls within the room', (tester) async {
-      await _pump(
-        tester,
-        size: const Size(800, 300),
-        menu: true,
-        rows: 12,
-      );
+      await _pump(tester, size: const Size(800, 300), menu: true, rows: 12);
       await _open(tester);
       expect(tester.takeException(), isNull);
       expect(menuRect(tester).height, lessThanOrEqualTo(300));

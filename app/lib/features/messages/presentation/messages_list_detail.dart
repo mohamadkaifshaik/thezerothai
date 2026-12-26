@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -239,7 +240,7 @@ class ConversationsDetailPlaceholder extends StatelessWidget {
         child: Center(
           child: AppEmptyView(
             centered: true,
-            icon: Icons.mail_outline,
+            icon: DzIcons.mail,
             title: kSelectAConversation,
             subtitle: onNewMessage == null
                 ? null

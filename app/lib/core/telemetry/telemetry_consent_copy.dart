@@ -4,7 +4,7 @@ import 'telemetry_consent_store.dart';
 /// The founder approves this text together; keep each
 /// string here so the PR lists them verbatim.
 abstract final class TelemetryConsentCopy {
-  static const cardTitle = 'Help us fix and improve Dzeroth';
+  static const cardTitle = 'Help us fix and improve DZEROTH';
   static const cardIntro =
       'Both are off until you choose. You can change them any time in '
       'Settings.';

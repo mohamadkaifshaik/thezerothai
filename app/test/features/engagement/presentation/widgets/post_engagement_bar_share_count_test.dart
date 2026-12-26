@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -148,7 +149,7 @@ void main() {
   }
 
   Future<void> tapShare(WidgetTester tester, String row) async {
-    await tester.tap(byActionIcon(Icons.ios_share));
+    await tester.tap(findDz(DzIcons.share));
     await tester.pumpAndSettle();
     await tester.tap(find.text(row));
     await tester.pumpAndSettle();

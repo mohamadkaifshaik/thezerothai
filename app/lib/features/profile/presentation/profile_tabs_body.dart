@@ -4,6 +4,9 @@ part of 'profile_screen.dart';
 /// the Pinned row filters.
 const _postsTabId = 'posts';
 
+/// Their reposts: opened from a menu, never offered as a tab.
+const kProfileRepostsTab = 'reposts';
+
 /// The id of the Media tab, whose feed band B's media strip shows (T8c).
 const _mediaTabId = 'media';
 
@@ -72,11 +75,13 @@ class _ProfileTabSpec {
 }
 
 /// The tabs for the enabled sub-features, in display order: Posts,
-/// Plans (`beacons`), Reposts and Media (`profile_tabs`),
-/// then Articles (the base `posts` capability).
+/// Plans (`beacons`), Media (`profile_tabs`), then Articles (the base `posts`
+/// capability). Reposts (`profile_tabs`) come last, and only once they were
+/// asked for ([showReposts], from a menu).
 List<_ProfileTabSpec> _profileTabSpecs({
   required bool showProfileTabs,
   required bool showPlans,
+  bool showReposts = false,
 }) => [
   _ProfileTabSpec(
     id: _postsTabId,
@@ -89,18 +94,6 @@ List<_ProfileTabSpec> _profileTabSpecs({
   ),
   if (showPlans) const _ProfileTabSpec.plans(),
   if (showProfileTabs) ...[
-    _ProfileTabSpec(
-      id: 'reposts',
-      label: 'Reposts',
-      feedFor: (userId) => FeedKey.user(userId, tab: UserFeedTab.reposts),
-      emptyTitle: ({required own, required handle}) =>
-          own ? "You haven't reposted yet" : "@$handle hasn't reposted yet",
-      emptySubtitle: ({required own, required handle}) => own
-          ? 'Posts you repost will be listed here.'
-          : 'Posts they repost will be listed here.',
-      requiresProfileTabs: true,
-      fillViewport: true,
-    ),
     _ProfileTabSpec(
       id: _mediaTabId,
       label: 'Media',
@@ -127,9 +120,22 @@ List<_ProfileTabSpec> _profileTabSpecs({
         ? 'Articles you publish will be listed here.'
         : 'Articles they publish will be listed here.',
   ),
+  if (showProfileTabs && showReposts)
+    _ProfileTabSpec(
+      id: kProfileRepostsTab,
+      label: 'Reposts',
+      feedFor: (userId) => FeedKey.user(userId, tab: UserFeedTab.reposts),
+      emptyTitle: ({required own, required handle}) =>
+          own ? "You haven't reposted yet" : "@$handle hasn't reposted yet",
+      emptySubtitle: ({required own, required handle}) => own
+          ? 'Posts you repost will be listed here.'
+          : 'Posts they repost will be listed here.',
+      requiresProfileTabs: true,
+      fillViewport: true,
+    ),
 ];
 
-/// Header + Posts, Plans, Reposts, Media and Articles. Plans needs `beacons`,
+/// Header + Posts, Plans, Media and Articles, and Reposts once asked for. Plans needs `beacons`,
 /// Reposts and Media `profile_tabs`. Each tab of posts is its own cached
 /// feed (`FeedKey.user(uid, tab: ...)`) with its own cursor and tokens, so a
 /// token never travels to another tab. When the
@@ -152,6 +158,7 @@ class _ProfilePosts extends StatefulWidget {
     required this.outer,
     required this.nameKey,
     required this.location,
+    this.tab,
   });
 
   final ProfileState state;
@@ -160,6 +167,9 @@ class _ProfilePosts extends StatefulWidget {
 
   /// The page's route, for the context pane's lease.
   final String location;
+
+  /// The tab to open on, by id; null for the first.
+  final String? tab;
 
   @override
   State<_ProfilePosts> createState() => _ProfilePostsState();
@@ -210,7 +220,10 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   /// The selected tab, by [_ProfileTabSpec.id] and not by position: the tab
   /// list changes length with the flags, and a missing id falls back to the
   /// first tab (Posts).
-  String _tabId = _postsTabId;
+  late String _tabId = widget.tab ?? _postsTabId;
+
+  /// The reposts were asked for: they stay a tab of this visit.
+  late bool _repostsAsked = widget.tab == kProfileRepostsTab;
 
   /// The server refused a `profile_tabs` tab although `GetMe` listed the
   /// flag: Reposts and Media are left out for the rest of this screen.
@@ -258,7 +271,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   }
 
   /// What the side column shows of the profile: their next plan, their
-  /// photos and, on a desktop, people like them.
+  /// photos and people like them.
   Widget _pane(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
@@ -275,8 +288,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
         },
       ),
       _mediaStrip(context),
-      if (!_profileCubit.state.isOwnProfile &&
-          MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop)
+      if (!_profileCubit.state.isOwnProfile)
         SimilarPeopleCard(userId: _profileCubit.state.profile!.userId),
     ],
   );
@@ -325,8 +337,10 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   Widget _strip(identity.Profile profile) {
     final media = _cubitFor(
       context,
-      _profileTabSpecs(showProfileTabs: true, showPlans: false)
-          .firstWhere((spec) => spec.id == _mediaTabId),
+      _profileTabSpecs(
+        showProfileTabs: true,
+        showPlans: false,
+      ).firstWhere((spec) => spec.id == _mediaTabId),
       userId: profile.userId,
       viewerUserId: context.read<OnboardingBloc>().state.myUserId,
     );
@@ -349,7 +363,10 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   /// pane hears of it, since its See all follows the selection.
   void _selectTab(String id) {
     if (!mounted || id == _tabId) return;
-    setState(() => _tabId = id);
+    setState(() {
+      _tabId = id;
+      _repostsAsked |= id == kProfileRepostsTab;
+    });
     _paneGate.value++;
   }
 
@@ -467,12 +484,17 @@ class _ProfilePostsState extends State<_ProfilePosts> {
       state,
       nameKey: widget.nameKey,
       onPlansHosted: showPlans ? () => _selectTab(_plansTabId) : null,
+      onReposts:
+          isFeatureEnabled(context, kFeatureProfileTabs) && !_profileTabsRefused
+          ? () => _selectTab(kProfileRepostsTab)
+          : null,
     );
     final specs = _profileTabSpecs(
       showProfileTabs:
           isFeatureEnabled(context, kFeatureProfileTabs) &&
           !_profileTabsRefused,
       showPlans: showPlans,
+      showReposts: _repostsAsked,
     );
     final tab = math.max(0, specs.indexWhere((s) => s.id == _tabId));
     final spec = specs[tab];
@@ -594,7 +616,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                               : null
                         : null,
                     scrollViewKey: scrollKey,
-                    newPostsPillTop: AppSpacing.sm,
+                    newPostsPillTop: NewPostsPill.top,
                     endLabel: FeedEndMarker.profileEnd,
                     viewerUserId: viewerUserId,
                     headerSlivers: [

@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
@@ -10,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/fakes/lists_pinned_stub.dart';
@@ -76,7 +79,7 @@ void main() {
         _list(1, isPrivate: true, name: 'Mine'),
         _list(
           2,
-          name: 'A very long List name that could fill the row',
+          name: 'A very long list name that could fill the row',
           members: 1,
         ),
       ]);
@@ -85,11 +88,11 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Lists'), findsOneWidget);
-      expect(find.text('Your Lists'), findsOneWidget);
+      expect(find.text('Your lists'), findsOneWidget);
       await scrollListsPageTo(tester, find.text('3 people'));
-      expect(find.byIcon(Icons.lock_outline), findsWidgets);
+      expect(findDz(DzIcons.lock), findsWidgets);
       expect(find.bySemanticsLabel('Mine, private, 3 people'), findsOneWidget);
-      expect(find.byTooltip('Create a new List'), findsOneWidget);
+      expect(find.byTooltip('Create a new list'), findsOneWidget);
       expect(find.byTooltip('Options for Mine'), findsOneWidget);
       semantics.dispose();
     },
@@ -115,9 +118,9 @@ void main() {
     stubLists([]);
     await open(tester);
 
-    expect(find.text('No Lists yet'), findsOneWidget);
+    expect(find.text('No lists yet'), findsOneWidget);
     final create = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'New List'),
+      find.widgetWithText(AppPillButton, 'New list'),
     );
     expect(create.onPressed, isNotNull);
   });
@@ -127,7 +130,7 @@ void main() {
     await open(tester);
 
     final create = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'New List'),
+      find.widgetWithText(AppPillButton, 'New list'),
     );
     expect(create.onPressed, isNull);
     expect(find.byTooltip(RegExp('Delete one')), findsOneWidget);
@@ -151,7 +154,7 @@ void main() {
     expect(find.textContaining('No connection'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('Your Lists'), findsOneWidget);
+    expect(find.text('Your lists'), findsOneWidget);
     expect(calls, 2);
   });
 
@@ -196,10 +199,10 @@ void main() {
           ),
         );
 
-        await tester.tap(find.byTooltip('Create a new List'));
+        await tester.tap(find.byTooltip('Create a new list'));
         await tester.pumpAndSettle();
-        expect(find.text('Create a List'), findsOneWidget);
-        expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+        expect(find.text('Create a list'), findsOneWidget);
+        expect(tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value, isTrue);
         // No name: Save does nothing.
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
@@ -229,7 +232,7 @@ void main() {
           ),
         ).captured;
         expect(captured.single, isNotEmpty);
-        expect(find.text('Create a List'), findsNothing);
+        expect(find.text('Create a list'), findsNothing);
         expect(find.textContaining('Fresh'), findsOneWidget);
       });
     }
@@ -237,7 +240,7 @@ void main() {
     testWidgets('name is capped at 25 characters', (tester) async {
       stubLists([]);
       await open(tester);
-      await tester.tap(find.byTooltip('Create a new List'));
+      await tester.tap(find.byTooltip('Create a new list'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'x' * 40);
       await tester.pump();
@@ -260,15 +263,15 @@ void main() {
         ),
       ).thenThrow(const LimitReachedException('x', quota: 'lists_per_user'));
       await open(tester);
-      await tester.tap(find.byTooltip('Create a new List'));
+      await tester.tap(find.byTooltip('Create a new list'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'A');
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('up to 20 Lists'), findsOneWidget);
-      expect(find.text('Create a List'), findsOneWidget);
+      expect(find.textContaining('up to 20 lists'), findsOneWidget);
+      expect(find.text('Create a list'), findsOneWidget);
     });
 
     testWidgets('edit sends only the changed field, Delete confirms then '
@@ -293,7 +296,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Options for Old'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit List'));
+      await tester.tap(find.text('Edit list'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'New');
       await tester.pump();
@@ -312,12 +315,12 @@ void main() {
 
       await tester.tap(find.byTooltip('Options for New'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit List'));
+      await tester.tap(find.text('Edit list'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Delete List'));
-      await tester.tap(find.text('Delete List'));
+      await tester.ensureVisible(find.text('Delete list'));
+      await tester.tap(find.text('Delete list'));
       await tester.pumpAndSettle();
-      expect(find.text('Delete this List?'), findsOneWidget);
+      expect(find.text('Delete this list?'), findsOneWidget);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
@@ -327,7 +330,7 @@ void main() {
           listId: 'l1',
         ),
       ).called(1);
-      expect(find.text('No Lists yet'), findsOneWidget);
+      expect(find.text('No lists yet'), findsOneWidget);
     });
   });
 }

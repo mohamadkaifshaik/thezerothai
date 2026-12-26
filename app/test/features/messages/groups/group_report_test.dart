@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../support/fakes/fake_transport.dart';
+import '../../../support/helpers/report_sheet_finder.dart';
 import 'fake_group_chats.dart';
 
 void main() {
@@ -117,7 +118,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Report message'));
     await tester.pumpAndSettle();
-    expect(find.textContaining("Ada's message"), findsWidgets);
+    expect(findReportSheet("Ada's message"), findsOneWidget);
+    await tester.ensureVisible(find.text('Something else'));
+    await tester.tap(find.text('Something else'));
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('report-reason-11')));
     await tester.tap(find.byKey(const ValueKey('report-reason-11')));
     await tester.pump();
@@ -171,6 +175,9 @@ void main() {
     await tester.tap(find.text('Report message'));
     await tester.pumpAndSettle();
     expect(find.textContaining(kReportEncryptedDetail), findsOneWidget);
+    await tester.ensureVisible(find.text('Something else'));
+    await tester.tap(find.text('Something else'));
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('report-reason-11')));
     await tester.tap(find.byKey(const ValueKey('report-reason-11')));
     await tester.pump();

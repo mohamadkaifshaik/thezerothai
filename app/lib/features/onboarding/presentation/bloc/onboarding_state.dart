@@ -33,6 +33,8 @@ abstract class OnboardingState with _$OnboardingState {
     identity.Profile? profile,
     @Default('') String handle,
     @Default('') String displayName,
+    // CreateProfile has no field for it: it is saved right after.
+    @Default('') String bio,
     @Default(HandleCheckStatus.idle) HandleCheckStatus handleCheckStatus,
     @Default('') String handleCheckMessage,
     // Free handles near a taken one (SuggestHandles), at most 5; empty while
@@ -62,8 +64,8 @@ abstract class OnboardingState with _$OnboardingState {
     // only, capped at 1,000 and cached 30 s server-side. Drives the drawer
     // badge; an answered request lowers it locally (no GetMe refetch).
     @Default(0) int pendingFollowRequestCount,
-    // The caller's account is suspended or being deleted: every RPC but
-    // DeleteAccount answers ACCOUNT_RESTRICTED, including GetMe.
+    // The caller's account is suspended or being deleted: nearly every RPC
+    // answers ACCOUNT_RESTRICTED, including GetMe (AccountRestrictedView).
     // Cleared by the next successful GetMe.
     @Default(false) bool accountRestricted,
     // `GetMe.sign_in_methods_need_review`: true when this session's token

@@ -1,5 +1,6 @@
-// retire.go is the `profile_media_retired` job: when a profile's avatar, or a community's avatar (purpose
-// COMMUNITY_AVATAR, the message names the community and the fresh read is communities/{cid}), is replaced or removed, the old image's public objects (full and thumbnail) are scheduled for deletion after a grace of at least
+// retire.go is the `profile_media_retired` job: when a profile's avatar, a community's avatar (purpose
+// COMMUNITY_AVATAR, the message names the community and the fresh read is communities/{cid}) or a group chat's photo
+// (GROUP_AVATAR, groups/{gid}) is replaced or removed, the old image's public objects (full and thumbnail) are scheduled for deletion after a grace of at least
 // 24 h. It rides the shared `jobs` Pub/Sub topic like `post_delete` (no new topic, Scheduler job, collection or index):
 // identity.Lifecycle routes messages of this kind to RetireHandler.
 //
@@ -47,6 +48,9 @@ const JobKindProfileMediaRetired = "profile_media_retired"
 // path already uses). It is longer than the deletion lag of the lifecycle rule (24-48 h), so the objects are gone first.
 const RetiredDocTTL = 72 * time.Hour
 
+// groupIDPattern is a group chat's id (messaging's: 32 lower-case hex).
+var groupIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
 // maxImageURLLen bounds a URL in a message; a real one is about 100 characters.
 const maxImageURLLen = 512
 
@@ -64,6 +68,9 @@ type RetireMessage struct {
 	// CommunityID is set for a COMMUNITY_AVATAR (and only then): the community whose avatar was replaced or removed. UID
 	// is then the owner who changed it, not necessarily the uploader.
 	CommunityID string `json:"communityId,omitempty"`
+	// GroupID is set for a GROUP_AVATAR (and only then): the group whose photo was replaced or removed. UID is then the
+	// member who uploaded it.
+	GroupID string `json:"groupId,omitempty"`
 }
 
 // PublicTagger sets customTime on an object of the public bucket (1 Class A each; a missing object is success).
@@ -85,13 +92,19 @@ type CommunityImages interface {
 	CommunityImageURLs(ctx context.Context, communityID string) (urls []string, found bool, err error)
 }
 
+// GroupImages is CommunityImages for the photo groups/{gid} holds. *messaging.FirestoreRepo implements it.
+type GroupImages interface {
+	GroupImageURLs(ctx context.Context, groupID string) (urls []string, found bool, err error)
+}
+
 // RetireDeps is what the retire step needs on top of the post_delete job's. Mode is PROFILE_MEDIA_RETIRE; its zero value
-// is off, so a Jobs built without the step deletes nothing. Now nil means time.Now. Communities may be nil: a community
-// avatar message then fails (nacked) until it is wired.
+// is off, so a Jobs built without the step deletes nothing. Now nil means time.Now. Communities and Groups may be nil:
+// their messages then fail (nacked) until they are wired.
 type RetireDeps struct {
 	Mode        config.ProfileMediaRetire
 	Users       ProfileImages
 	Communities CommunityImages
+	Groups      GroupImages
 	Tagger      PublicTagger
 	Now         func() time.Time
 }
@@ -109,6 +122,12 @@ func (j *Jobs) WithProfileRetire(d RetireDeps) *Jobs {
 // communities repo exists; it is built after media). Call it at startup, before the job serves.
 func (j *Jobs) WithCommunityImages(c CommunityImages) *Jobs {
 	j.retire.Communities = c
+	return j
+}
+
+// WithGroupImages is WithCommunityImages for the GROUP_AVATAR retire step.
+func (j *Jobs) WithGroupImages(g GroupImages) *Jobs {
+	j.retire.Groups = g
 	return j
 }
 
@@ -161,9 +180,10 @@ func (h *RetireHandler) Handle(ctx context.Context, data []byte) (string, error)
 // the future is clamped to now, because Cloud Storage never lets customTime move back and a far-future value would
 // outlive the document's TTL and escape the account eraser.
 func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
-	community := m.Purpose == string(PurposeCommunityAvatar)
-	if !ids.ValidUID(m.UID) || (m.Purpose != string(PurposeAvatar) && !community) ||
-		community != mediaIDPattern.MatchString(m.CommunityID) ||
+	community, group := m.Purpose == string(PurposeCommunityAvatar), m.Purpose == string(PurposeGroupAvatar)
+	if !ids.ValidUID(m.UID) || !IsAvatarPurpose(Purpose(m.Purpose)) ||
+		community != mediaIDPattern.MatchString(m.CommunityID) || (!community && m.CommunityID != "") ||
+		group != groupIDPattern.MatchString(m.GroupID) || (!group && m.GroupID != "") ||
 		m.OldURL == "" || len(m.OldURL) > maxImageURLLen || len(m.OldThumbURL) > maxImageURLLen || m.ChangedAt.IsZero() {
 		return "dropped:invalid_message", nil
 	}
@@ -174,7 +194,7 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 	if !ok {
 		return "unparseable", nil // an object name media does not own: left to the account eraser
 	}
-	if j.retire.Users == nil || j.retire.Tagger == nil || (community && j.retire.Communities == nil) {
+	if j.retire.Users == nil || j.retire.Tagger == nil || (community && j.retire.Communities == nil) || (group && j.retire.Groups == nil) {
 		return "", errors.New("media: profile_media_retired: the step is not wired")
 	}
 	// Microseconds: Firestore timestamps carry no finer precision, and the same value goes on the objects and the document.
@@ -185,9 +205,12 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 
 	var urls []string
 	var err error
-	if community {
+	switch {
+	case community:
 		urls, _, err = j.retire.Communities.CommunityImageURLs(ctx, m.CommunityID)
-	} else {
+	case group:
+		urls, _, err = j.retire.Groups.GroupImageURLs(ctx, m.GroupID)
+	default:
 		urls, _, err = j.retire.Users.ProfileImageURLs(ctx, m.UID)
 	}
 	if err != nil {
@@ -195,7 +218,7 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 	}
 	for _, u := range urls {
 		if cur, ok := ParseImageURL(u); ok && cur.ID == id {
-			return "still_current", nil // a message never retires an image its profile or community shows
+			return "still_current", nil // a message never retires an image its profile, community or group shows
 		}
 	}
 
@@ -208,9 +231,10 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 	case !ok || d.RetiredAt != nil:
 		return "duplicate", nil // already retired, or gone with its account
 	case d.Purpose != m.Purpose || !d.Published(),
-		!community && d.OwnerID != m.UID,
-		community && d.CommunityID != m.CommunityID:
-		return "refused", nil // not this user's (or this community's) image of this purpose: never touched on a message's word
+		!community && !group && d.OwnerID != m.UID,
+		community && d.CommunityID != m.CommunityID,
+		group && d.GroupID != m.GroupID:
+		return "refused", nil // not this user's (or this community's or group's) image of this purpose: never touched on a message's word
 	}
 
 	// Objects first, from the document's own names (never from the message's URLs), document last.

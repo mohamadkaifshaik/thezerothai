@@ -200,7 +200,7 @@ void main() {
                   userId: 'u9',
                   handle: 'kaif',
                 ),
-                child: const Text('Add to Lists'),
+                child: const Text('Add to lists'),
               ),
             ),
           ),
@@ -247,8 +247,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Lists: empty, create one (private by default).
-    expect(find.text('No Lists yet'), findsOneWidget);
-    await tester.tap(find.byTooltip('Create a new List'));
+    expect(find.text('No lists yet'), findsOneWidget);
+    await tester.tap(find.byTooltip('Create a new list'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Reading');
     await tester.pump();
@@ -261,7 +261,7 @@ void main() {
     // 2. From the person's profile: Add to Lists, tap the row, Done.
     router.go('/profile-stub');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add to Lists'));
+    await tester.tap(find.text('Add to lists'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Reading'), findsOneWidget);
     await tester.tap(find.textContaining('Reading'));

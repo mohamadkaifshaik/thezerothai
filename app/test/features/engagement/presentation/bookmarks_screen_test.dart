@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -191,9 +192,8 @@ void main() {
     }
   }
 
-  Finder filledBookmark() => byActionIcon(Icons.bookmark);
-  Finder rows() =>
-      find.byType(PostCard);
+  Finder filledBookmark() => findDz(DzIcons.save, filled: true);
+  Finder rows() => find.byType(PostCard);
   Finder removedSnack() => find.text('Removed from Saved');
 
   group('behind the floating bar', () {
@@ -320,10 +320,7 @@ void main() {
       expect(filledBookmark(), findsNWidgets(3));
       expect(find.byType(AppTabBar), findsNothing, reason: 'likes_list off');
       expect(
-        find.descendant(
-          of: rows(),
-          matching: find.bySemanticsLabel('Saved'),
-        ),
+        find.descendant(of: rows(), matching: find.bySemanticsLabel('Saved')),
         findsNWidgets(3),
       );
       // Every row is in the local set (no flag on the row yet).
@@ -667,7 +664,7 @@ void main() {
 
       expect(rows(), findsNWidgets(2));
       expect(filledBookmark(), findsNothing);
-      expect(byActionIcon(Icons.favorite_border), findsNothing);
+      expect(findDz(DzIcons.like, filled: false), findsNothing);
     });
   });
 
@@ -731,9 +728,7 @@ void main() {
               expect(find.text('Saved'), findsWidgets);
               expect(filledBookmark(), findsWidgets);
               // The column is capped on wide screens.
-              final header = tester
-                  .getSize(find.byType(AppBackHeader))
-                  .width;
+              final header = tester.getSize(find.byType(AppBackHeader)).width;
               expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
             },
           );

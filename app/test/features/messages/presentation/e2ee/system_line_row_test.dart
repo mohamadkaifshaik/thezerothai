@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
@@ -7,6 +9,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 SystemLineEntry _line(SystemLineKind kind, [LineSide? side]) => SystemLineEntry(
@@ -69,7 +72,7 @@ void main() {
 
   testWidgets('the reset line carries the small lock icon', (tester) async {
     await pumpThemed(tester, _row(_line(SystemLineKind.encryptionReset)));
-    final icon = tester.widget<Icon>(find.byIcon(Icons.lock_outline));
+    final icon = tester.widget<DzIcon>(findDz(DzIcons.lock));
     expect(icon.size, AppMessagesLayout.lineIcon);
     final text = tester.widget<Text>(find.text(kLineEncryptionReset));
     final colors = Theme.of(tester.element(find.byType(Text))).colorScheme;
@@ -81,8 +84,8 @@ void main() {
       tester,
       _row(_line(SystemLineKind.deviceRemoved, LineSide.mine)),
     );
-    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
-    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(findDz(DzIcons.warning), findsNothing);
+    expect(findDz(DzIcons.lock), findsNothing);
   });
 
   testWidgets('the unknown-device line uses the error colour and an icon', (
@@ -90,7 +93,7 @@ void main() {
   ) async {
     await pumpThemed(tester, _row(_line(SystemLineKind.unknownDevice)));
     final colors = Theme.of(tester.element(find.byType(Text))).colorScheme;
-    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(findDz(DzIcons.warning), findsOneWidget);
     expect(
       tester.widget<Text>(find.text(kLineUnknownDevice)).style?.color,
       colors.error,

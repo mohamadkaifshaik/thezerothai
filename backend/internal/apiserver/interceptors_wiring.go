@@ -105,6 +105,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		rateLimit:            rlCfg,
 		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
+		suspended:      SuspendedAllowedProcedures(),
 		recheckMissing: recheckMissingProcedures(),
 		revocation:     revocation,
 		restrictions:   restrictionsInterceptorWith(restrictionCache, time.Now, cfg.RestrictedBlocksEngagement),

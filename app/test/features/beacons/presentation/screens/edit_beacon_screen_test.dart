@@ -10,6 +10,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/form/plan_form_fie
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/helpers/plan_form.dart';
@@ -92,13 +93,14 @@ void main() {
     expect(find.byUiTooltip('Pick a date'), findsOneWidget);
     expect(find.byUiTooltip('Pick a time'), findsOneWidget);
     expect(find.text(planEditNotice(2)), findsOneWidget);
+    // The plan has details, so "More options" is open.
     expect(planAnswer('Length', '1 hr'), findsOneWidget);
     expect(planAnswer('Cost', 'Free'), findsOneWidget);
     expect(find.text(kPlanSetAtCreation), findsOneWidget);
     expect(find.text('Coffee · Chat: Quiet'), findsOneWidget);
     expect(find.text('Who can see it: Public'), findsNothing);
     expect(planAnswer('Who can see it', 'Everyone'), findsOneWidget);
-    expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
+    expect(find.text(kPlanAudienceWidenNote), findsNothing);
     expect(find.textContaining("can't be changed"), findsNothing);
     expect(saveEnabled(tester), isFalse);
 
@@ -118,8 +120,11 @@ void main() {
     expect(saveEnabled(tester), isTrue);
     expect(
       tester
-          .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.remove_circle_outline),
+          .widget<AppIconButton>(
+            find.ancestor(
+              of: find.byUiTooltip('Fewer spots'),
+              matching: find.byType(AppIconButton),
+            ),
           )
           .onPressed,
       isNull,

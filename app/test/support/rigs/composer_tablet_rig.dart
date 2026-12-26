@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/router/routes/compose_routes.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
@@ -83,8 +84,8 @@ const kRigDraftId = '0123456789abcdef';
 
 /// The real `MainShell` in a real `ShellRoute` (Home: the real
 /// [HomeComposerEntry] and a real [PostEngagementBar] for the parent post),
-/// the app's own composer routes ([AppRouter.composeRoute],
-/// [AppRouter.composeReplyRoute]) and a full-screen root page with a Reply
+/// the app's own composer routes ([buildComposeRoute],
+/// [buildComposeReplyRoute]) and a full-screen root page with a Reply
 /// and a draft button. Only the server is faked ([MockComposerPosts]).
 class ComposerTabletRig {
   ComposerTabletRig() {
@@ -175,8 +176,8 @@ class ComposerTabletRig {
     router = GoRouter(
       initialLocation: location,
       routes: [
-        AppRouter.composeReplyRoute(),
-        AppRouter.composeRoute(),
+        buildComposeReplyRoute(),
+        buildComposeRoute(),
         GoRoute(
           path: kRigRootPagePath,
           builder: (context, state) => Scaffold(

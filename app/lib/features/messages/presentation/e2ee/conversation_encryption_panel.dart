@@ -399,7 +399,7 @@ class ConversationEncryptionPanel extends StatelessWidget {
               builder: (context, state) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const ConversationEncryptionNote(encrypted: true),
+                  const ConversationEncryptionNote(),
                   const SizedBox(height: AppSpacing.md),
                   if (!_pending(state)) ..._code(context, theme, state),
                   _header(theme, kEncryptionHowItWorksLabel),

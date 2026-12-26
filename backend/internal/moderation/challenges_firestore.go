@@ -108,11 +108,7 @@ func (r *FirestoreRepo) CreateChallenge(ctx context.Context, c Challenge) (Chall
 	if _, err := ref.Create(ctx, c); err != nil {
 		return Challenge{}, err
 	}
-	_ = r.AppendModLog(ctx, c.PostID, ModLogEntry{
-		Kind:      ModLogKindChallengeOpened,
-		Summary:   fmt.Sprintf("Classification challenged: %s -> %s", c.CurrentLabel, c.ProposedLabel),
-		CreatedAt: c.CreatedAt,
-	})
+	_ = r.AppendModLog(ctx, c.PostID, c.logOpened())
 	return c, nil
 }
 
@@ -155,12 +151,10 @@ func (r *FirestoreRepo) RespondToChallenge(ctx context.Context, challengeID, aut
 		_, _ = r.client.Collection("posts").Doc(updated.PostID).Update(ctx, []firestore.Update{
 			{Path: "contentLabel", Value: string(updated.ProposedLabel)},
 		})
-		_ = r.AppendModLog(ctx, updated.PostID, ModLogEntry{
-			Kind:      ModLogKindChallengeResolved,
-			Summary:   fmt.Sprintf("Author accepted label change to %s", updated.ProposedLabel),
-			CreatedAt: now.UTC(),
-		})
+		_ = r.AppendModLog(ctx, updated.PostID, updated.logResolved(ModLogByAuthor, now))
 		_ = r.UpdateReporterOutcome(ctx, updated.ChallengerID, true, now)
+	} else {
+		_ = r.AppendModLog(ctx, updated.PostID, updated.logReplied(now))
 	}
 	return updated, nil
 }
@@ -210,11 +204,7 @@ func (r *FirestoreRepo) VoteChallenge(ctx context.Context, challengeID, voterUID
 				{Path: "contentLabel", Value: string(updated.ProposedLabel)},
 			})
 		}
-		_ = r.AppendModLog(ctx, updated.PostID, ModLogEntry{
-			Kind:      ModLogKindChallengeResolved,
-			Summary:   fmt.Sprintf("Peer validation %s challenge (%s)", updated.Status, updated.ProposedLabel),
-			CreatedAt: now.UTC(),
-		})
+		_ = r.AppendModLog(ctx, updated.PostID, updated.logResolved(ModLogByReaders, now))
 		_ = r.UpdateReporterOutcome(ctx, updated.ChallengerID, upheld, now)
 		if st, err := r.GetReporterStats(ctx, updated.ChallengerID); err == nil {
 			_ = r.SyncReviewerPool(ctx, updated.ChallengerID, st.ReliabilityWeight, now)
@@ -223,7 +213,8 @@ func (r *FirestoreRepo) VoteChallenge(ctx context.Context, challengeID, voterUID
 	return updated, nil
 }
 
-// ResolveChallengeByOperator closes a challenge from opsctl.
+// ResolveChallengeByOperator closes a challenge from opsctl. note stays on the challenge: the public log only says that a
+// moderator decided.
 func (r *FirestoreRepo) ResolveChallengeByOperator(ctx context.Context, challengeID string, upheld bool, note string, now time.Time) (Challenge, error) {
 	ref := r.client.Collection(challengesCollection).Doc(challengeID)
 	var updated Challenge
@@ -238,6 +229,7 @@ func (r *FirestoreRepo) ResolveChallengeByOperator(ctx context.Context, challeng
 		}
 		c.ID = challengeID
 		c.ApplyOperatorResolution(upheld, now)
+		c.OperatorNote = note
 		updated = c
 		return tx.Set(ref, c)
 	})
@@ -249,11 +241,7 @@ func (r *FirestoreRepo) ResolveChallengeByOperator(ctx context.Context, challeng
 			{Path: "contentLabel", Value: string(updated.ProposedLabel)},
 		})
 	}
-	_ = r.AppendModLog(ctx, updated.PostID, ModLogEntry{
-		Kind:      ModLogKindChallengeResolved,
-		Summary:   fmt.Sprintf("Operator resolved challenge: %s (%s)", updated.Status, note),
-		CreatedAt: now.UTC(),
-	})
+	_ = r.AppendModLog(ctx, updated.PostID, updated.logResolved(ModLogByModerator, now))
 	_ = r.UpdateReporterOutcome(ctx, updated.ChallengerID, upheld, now)
 	return updated, nil
 }

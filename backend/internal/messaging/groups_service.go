@@ -137,12 +137,17 @@ func groupMemberIDs(uid string, raw []string, limit int) ([]string, error) {
 }
 
 // checkAddable is the "who can be added" rule, before the transaction: the adder could message each person today
-// (CanMessage) and each person has group chats on. The first refusal is CANNOT_MESSAGE.
+// (CanMessage), and each person lets people add them and has group chats on. The first refusal is CANNOT_MESSAGE.
 func (s *service) checkAddable(ctx context.Context, uid string, members []string) error {
-	if s.d.Profiles != nil && len(members) > 1 {
+	var profiles map[string]identity.Profile
+	if s.d.Profiles != nil {
 		// One batched read each fills the caches CanMessage asks person by person: the profiles, then, for the people who
-		// take messages only from accounts they follow, whether they follow the caller. A failure shows in CanMessage.
-		profiles, _ := s.profilesOf(ctx, members)
+		// take messages only from accounts they follow, whether they follow the caller. A failure of the second shows in
+		// CanMessage; without the profiles nobody is added (a person may have turned adding off).
+		var err error
+		if profiles, err = s.profilesOf(ctx, members); err != nil {
+			return permissionFailure("profiles", err, append([]string{uid}, members...)...)
+		}
 		var following []string
 		for _, m := range members {
 			if p, ok := profiles[m]; ok && s.recipientFollowingOnly(m, p) {
@@ -159,6 +164,9 @@ func (s *service) checkAddable(ctx context.Context, uid string, members []string
 			return s.refuse(ctx, "group_add")
 		case err != nil:
 			return err
+		}
+		if profiles[m].GroupAddsOff {
+			return s.refuse(ctx, "group_add_off")
 		}
 		if !s.enabledFor(m, GroupsFlagName) {
 			return s.refuse(ctx, "group_add_flag")
@@ -728,6 +736,9 @@ func (s *service) groupErr(ctx context.Context, uid, gid string, err error) erro
 	case errors.Is(err, errLastGroupAdmin):
 		logger.SetRequestField(ctx, "limit_name", limitGroupAdmins)
 		return limitReached(limitGroupAdmins)
+	case errors.Is(err, ErrGroupPhotoNotReady):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:media_not_ready")
+		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY, "the photo is not ready; upload it again")
 	case errors.Is(err, errEditWindow):
 		logger.SetRequestField(ctx, "limit_name", limitEditWindow)
 		return limitReached(limitEditWindow)

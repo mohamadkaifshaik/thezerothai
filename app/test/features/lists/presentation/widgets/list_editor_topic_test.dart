@@ -34,7 +34,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a new List is saved with the topic chosen', (tester) async {
+  testWidgets('a new list is saved with the topic chosen', (tester) async {
     when(
       () => repo.createList(
         idempotencyKey: any(named: 'idempotencyKey'),

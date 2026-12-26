@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -135,9 +136,9 @@ class _UserListsScreenState extends State<UserListsScreen> {
     if (state.status == ListFeedStatus.loading) return const ListRowSkeleton();
     if (state.lists.isEmpty) {
       return const AppEmptyView(
-        icon: Icons.list_alt_outlined,
-        title: 'No public Lists',
-        subtitle: "This person hasn't shared any Lists.",
+        icon: DzIcons.list,
+        title: 'No public lists',
+        subtitle: "This person hasn't shared any lists.",
       );
     }
     return RefreshIndicator(
@@ -185,7 +186,7 @@ class _UserListsScreenState extends State<UserListsScreen> {
   Widget _failure(AppException? error, {required bool people}) {
     if (error is FeatureDisabledException) {
       return const AppEmptyView(
-        icon: Icons.list_alt_outlined,
+        icon: DzIcons.list,
         title: "Lists aren't available right now",
         subtitle: 'Please try again in a little while.',
       );
@@ -193,17 +194,17 @@ class _UserListsScreenState extends State<UserListsScreen> {
     if (error is ProtectedAccountException) {
       final handle = widget.handle ?? '';
       return ProtectedPostsView(
-        title: 'These Lists are protected',
+        title: 'These lists are protected',
         message:
             'Only approved followers can see '
-            '${handle.isEmpty ? 'this account’s' : '@$handle’s'} Lists.',
+            '${handle.isEmpty ? 'this account’s' : '@$handle’s'} lists.',
         action: people ? _FollowOwner(userId: widget.userId) : null,
       );
     }
     if (error is NotFoundException) {
       return const AppEmptyView(
-        icon: Icons.list_alt_outlined,
-        title: 'These Lists are unavailable',
+        icon: DzIcons.list,
+        title: 'These lists are unavailable',
         subtitle: "They can't be shown right now.",
       );
     }
@@ -268,11 +269,7 @@ class _FollowOwnerState extends State<_FollowOwner> {
     null => const SizedBox.shrink(),
     final cubit => BlocProvider<RelationshipCubit>.value(
       value: cubit,
-      child: FollowButton(
-        followedBy: _followsViewer,
-        large: true,
-        primary: true,
-      ),
+      child: FollowButton(followedBy: _followsViewer, primary: true),
     ),
   };
 }

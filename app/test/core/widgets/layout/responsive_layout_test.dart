@@ -13,15 +13,9 @@ void main() {
       expect(ResponsiveGrid.mediaColumns(1200), 5);
       expect(ResponsiveGrid.mediaColumns(1600), 5);
     });
-
-    test('cardColumns keeps mobile at 1 and scales to 2 on wide screens', () {
-      expect(ResponsiveGrid.cardColumns(390), 1);
-      expect(ResponsiveGrid.cardColumns(600), 2);
-      expect(ResponsiveGrid.cardColumns(1200), 2);
-    });
   });
 
-  group('ResponsiveContext & ResponsiveBuilder', () {
+  group('ResponsiveBuilder', () {
     Future<void> pumpAt(WidgetTester tester, double width, Widget child) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 900);
@@ -33,28 +27,22 @@ void main() {
       tester,
     ) async {
       final widget = ResponsiveBuilder(
-        mobile: (context) => Text(
-          'mobile:${context.isMobile}:${context.isWide}',
-        ),
-        tablet: (context) => Text(
-          'tablet:${context.isTablet}:${context.isTabletExpanded}',
-        ),
-        desktop: (context) => Text(
-          'desktop:${context.isDesktop}:${context.isWide}',
-        ),
+        mobile: (context) => const Text('mobile'),
+        tablet: (context) => const Text('tablet'),
+        desktop: (context) => const Text('desktop'),
       );
 
       await pumpAt(tester, 390, widget);
-      expect(find.text('mobile:true:false'), findsOneWidget);
+      expect(find.text('mobile'), findsOneWidget);
 
       await pumpAt(tester, 744, widget);
-      expect(find.text('tablet:true:false'), findsOneWidget);
+      expect(find.text('tablet'), findsOneWidget);
 
       await pumpAt(tester, 1024, widget);
-      expect(find.text('tablet:true:true'), findsOneWidget);
+      expect(find.text('tablet'), findsOneWidget);
 
       await pumpAt(tester, 1280, widget);
-      expect(find.text('desktop:true:true'), findsOneWidget);
+      expect(find.text('desktop'), findsOneWidget);
     });
 
     testWidgets('falls back cleanly when tablet/desktop builders are omitted', (

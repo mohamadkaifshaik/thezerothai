@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
 import '../../domain/auth_failure.dart';
@@ -13,7 +14,7 @@ import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../bloc/verification_delivery_cubit.dart';
 import '../request_sign_out.dart';
-import 'auth_page_layout.dart';
+import 'entry_gate.dart';
 
 /// Shown instead of the app once the user has signed up with email/password
 /// but not yet verified their address (posting/following/uploading all require a verified email).
@@ -24,7 +25,8 @@ import 'auth_page_layout.dart';
 /// `OnboardingStatus.emailVerificationRequired` (passing [banner] and
 /// [onBack]), when `CreateProfile` finds the caller's ID token stale.
 ///
-/// Drawn in the sign-up pages' [AuthFrame], so it looks like the step it is.
+/// A wrong address has a way out: "Use a different email" signs out, back to
+/// where an account is made.
 ///
 /// "Resend email" confirms a resend that went through and then waits
 /// [kVerificationResendCooldown] before it can be pressed again (audit
@@ -50,8 +52,7 @@ class VerifyEmailView extends StatefulWidget {
 const kVerificationResendCooldown = Duration(seconds: 60);
 
 /// Shown once a resend went through.
-const kVerificationResentMessage =
-    'Email sent. It can take a few minutes, so check your spam folder too.';
+const kVerificationResentMessage = 'Email sent. It can take a few minutes.';
 
 class _VerifyEmailViewState extends State<VerifyEmailView> {
   /// True from the tap on "Resend email" until the bloc finishes that request.
@@ -134,10 +135,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       VerificationDelivery.throttled =>
         const AuthFailure.tooManyRequests().message,
     };
-    void signOut() => unawaited(requestSignOut(context));
     final failure = state.failure?.message ?? '';
-    // The same frame as the other sign-up pages (Create profile, Account
-    // deleted): it used to be a bare AppBar page with a full-width button.
     final coolingDown = _cooldownLeft > 0;
     final resendLabel = coolingDown
         ? 'Resend email in ${_cooldownLeft}s'
@@ -146,63 +144,63 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       listenWhen: (previous, current) =>
           previous.isSubmitting && !current.isSubmitting,
       listener: _onRequestFinished,
-      child: AuthFrame(
-        eyebrow: 'One more step',
-        headline: 'Check your ',
-        accent: 'inbox',
-        phoneAction: AppIconButton(
-          icon: Icons.logout,
-          tooltip: 'Sign out',
-          onPressed: signOut,
+      child: EntryGate(
+        icon: DzIcon(
+          DzIcons.mail,
+          size: 32,
+          color: context.appColors.accentText,
         ),
-        wideFooter: Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.sm),
-          child: Center(
-            child: AppPillButton(
-              label: 'Sign out',
-              variant: AppButtonVariant.text,
-              onPressed: signOut,
-            ),
+        title: 'Check your email',
+        message: 'Open the verification link we sent to',
+        actions: [
+          AppPillButton(
+            label: "I've verified",
+            size: AppButtonSize.large,
+            busy: busy,
+            onPressed: busy
+                ? null
+                : () => context.read<AuthBloc>().add(
+                    const AuthEmailVerificationCheckRequested(),
+                  ),
           ),
-        ),
-        actions: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+          AppPillButton(
+            label: resendLabel,
+            variant: AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            onPressed: busy || coolingDown ? null : _resend,
+          ),
+          if (onBack != null)
             AppPillButton(
-              label: "I've verified",
-              size: AppButtonSize.large,
-              busy: busy,
-              onPressed: busy
-                  ? null
-                  : () => context.read<AuthBloc>().add(
-                      const AuthEmailVerificationCheckRequested(),
-                    ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AppPillButton(
-              label: resendLabel,
+              label: 'Go back',
               variant: AppButtonVariant.text,
-              onPressed: busy || coolingDown ? null : _resend,
+              icon: DzIcons.back,
+              onPressed: onBack,
             ),
-            if (onBack != null)
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
               AppPillButton(
-                label: 'Go back',
+                label: 'Use a different email',
                 variant: AppButtonVariant.text,
-                icon: Icons.arrow_back,
-                onPressed: onBack,
+                onPressed: () => unawaited(requestSignOut(context)),
               ),
-            const DeleteAccountLink(),
-          ],
-        ),
+              const DeleteAccountLink(),
+            ],
+          ),
+        ],
         children: [
+          // On its own line, so that a typo is easy to see.
+          Text(
+            state.user?.email ?? 'your email',
+            style: AppTextStyles.dzHeading(theme)
+                .copyWith(height: 26 / 18, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            'It can take a few minutes, so check your spam folder too.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
           if (banner != null && banner.isNotEmpty)
             Text(banner, style: theme.textTheme.titleSmall),
-          Text(
-            'Open the verification link for '
-            '${state.user?.email ?? 'your email'}. Then come back and '
-            "choose \"I've verified\".",
-            style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-          ),
           if (failure.isNotEmpty || feedback.isNotEmpty)
             Semantics(
               liveRegion: true,

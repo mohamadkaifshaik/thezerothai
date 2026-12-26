@@ -1,6 +1,8 @@
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/error_message_mapper.dart';
+import '../../../../shared/format/relative_time.dart';
+import '../../domain/report_rules.dart';
 
 /// Title of the console page and its Settings row.
 const kModerationConsoleTitle = 'Moderation';
@@ -31,38 +33,13 @@ const kCaseSeverities = <pb.CaseSeverity>[
   pb.CaseSeverity.CASE_SEVERITY_NORMAL,
 ];
 
-/// What a moderator can enforce from the console (BAN is `opsctl`).
-const kConsoleEnforcements = <pb.EnforcementKind>[
-  pb.EnforcementKind.ENFORCEMENT_KIND_WARN,
-  pb.EnforcementKind.ENFORCEMENT_KIND_RESTRICT_POSTING,
-  pb.EnforcementKind.ENFORCEMENT_KIND_RESTRICT_MESSAGING,
-  pb.EnforcementKind.ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY,
-  pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
-];
-
-/// The durations the server accepts for [kind] (none for a warning).
-List<int> enforcementDurations(pb.EnforcementKind kind) => switch (kind) {
-  pb.EnforcementKind.ENFORCEMENT_KIND_WARN => const [],
-  pb.EnforcementKind.ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY => const [
-    1,
-    3,
-    7,
-    30,
-    90,
-  ],
-  _ => const [1, 3, 7, 30],
-};
-
-/// The server's rule-code shape: 1-64 of `[A-Z0-9_]`.
-final RegExp kRuleCodePattern = RegExp(r'^[A-Z0-9_]{1,64}$');
-
 /// Maximum staff note length in code points.
 const kMaxStaffNoteCodePoints = 500;
 
 String caseStateLabel(pb.CaseState s) => switch (s) {
-  pb.CaseState.CASE_STATE_PENDING => 'Pending',
+  pb.CaseState.CASE_STATE_PENDING => 'Open',
   pb.CaseState.CASE_STATE_IN_REVIEW => 'In review',
-  pb.CaseState.CASE_STATE_ACTIONED => 'Actioned',
+  pb.CaseState.CASE_STATE_ACTIONED => 'Acted on',
   pb.CaseState.CASE_STATE_DISMISSED => 'Dismissed',
   pb.CaseState.CASE_STATE_APPEALED => 'Appealed',
   pb.CaseState.CASE_STATE_APPEAL_RESOLVED => 'Appeal decided',
@@ -87,12 +64,32 @@ String targetTypeLabel(pb.ReportTargetType t) => switch (t) {
   _ => 'Unknown',
 };
 
-/// Short reason name for staff (the reporter-facing sentence is longer).
-String reasonShortLabel(pb.ReportReason r) {
-  final name = r.name.replaceFirst('REPORT_REASON_', '').toLowerCase();
-  final words = name.replaceAll('_', ' ');
-  return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
+/// What a case is about, in a word or two: the danger the server saw in its
+/// link, else the reason most people gave.
+String caseTitle(pb.ModerationCase c) {
+  for (final flag in const ['CREDENTIAL_BAIT', 'LOOKALIKE']) {
+    if (c.linkFlags.contains(flag)) return linkFlagLabel(flag);
+  }
+  final top = caseReasons(c).firstOrNull;
+  return top == null ? 'Report' : reportReasonLabel(top.reason);
 }
+
+/// The reasons of [c], most given first.
+List<pb.ReasonCount> caseReasons(pb.ModerationCase c) =>
+    [...c.reasons]..sort((a, b) => b.count.compareTo(a.count));
+
+/// "2h old", and past a week the day it came in.
+String caseAge(pb.ModerationCase c, DateTime now) {
+  if (!c.hasFirstReportedAt()) return '';
+  final at = c.firstReportedAt.toDateTime();
+  final age = formatRelativeTime(at, now);
+  if (age == 'now') return 'new';
+  return now.difference(at).inDays < 7 ? '$age old' : 'since $age';
+}
+
+/// "6 reports" (one per person).
+String caseReports(pb.ModerationCase c) =>
+    '${c.reporterCount} report${c.reporterCount == 1 ? '' : 's'}';
 
 String reporterAgeLabel(pb.ReporterAge a) => switch (a) {
   pb.ReporterAge.REPORTER_AGE_UNDER_1_DAY => 'Account under 1 day old',
@@ -132,8 +129,6 @@ String consoleErrorMessage(AppException error) => switch (error) {
     "This can't be done in the case's current state. It has been reloaded.",
   ModerationConflictException() =>
     'This case changed. It has been reloaded; try again.',
-  ValidationException(field: 'rule_code') =>
-    'Use a rule code of capital letters, digits and underscores.',
   ValidationException(field: 'action') =>
     'That action is not available for this kind of case.',
   ValidationException(field: 'kind') ||

@@ -5,6 +5,8 @@ import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
+import 'package:dzeroth/features/account/data/account_repository.dart';
+import 'package:dzeroth/features/settings/presentation/sign_in_methods_screen.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -22,7 +24,9 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
 import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
+import 'package:dzeroth/features/settings/presentation/encryption_about_screen.dart';
 import 'package:dzeroth/features/settings/presentation/encryption_settings_screen.dart';
+import 'package:dzeroth/features/settings/presentation/reset_encryption_screen.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
@@ -44,6 +48,7 @@ import 'package:dzeroth/features/settings/presentation/message_settings_screen.d
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_up.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
@@ -173,6 +178,16 @@ class SettingsTabletRig {
     NotificationsRepository? notifications,
     PostsRepository? posts,
     LocationRepository? locationRepo,
+    AccountRepository? accounts,
+
+    /// Real pages in place of [kStubLeaves] (or one with its own clock), with
+    /// what they read.
+    Map<String, Widget> leaves = const {},
+    List<RepositoryProvider<Object?>> providers = const [],
+    List<BlocProvider> blocs = const [],
+    identity.Profile? profile,
+    List<graph.UserListItem> blocked = const [],
+    List<graph.UserListItem> muted = const [],
     Widget? draftsPage,
 
     /// Encrypted messages (Task 11): all absent by default, which is the app
@@ -183,17 +198,22 @@ class SettingsTabletRig {
   }) async {
     UrlLauncherPlatform.instance = launcher;
     final onboarding = this.onboarding = _MockOnboardingBloc();
+    registerFallbackValue(OnboardingState());
+    when(() => onboarding.currentUid).thenReturn('u-alice');
+    when(() => onboarding.uidOf(any())).thenReturn('u-alice');
     whenListen(
       onboarding,
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         enabledFeatures: flags,
-        profile: identity.Profile(
-          userId: 'u-alice',
-          handle: 'alice',
-          displayName: 'Alice A',
-        ),
+        profile:
+            profile ??
+            identity.Profile(
+              userId: 'u-alice',
+              handle: 'alice',
+              displayName: 'Alice A',
+            ),
       ),
     );
     auth = _MockAuthBloc();
@@ -214,16 +234,19 @@ class SettingsTabletRig {
     addTearDown(unread.close);
     final messages = MessagesBadgeCubit();
     addTearDown(messages.close);
-    final graph = _MockGraph();
-    for (final list in [graph.listBlockedUsers, graph.listMutedUsers]) {
+    final graphs = _MockGraph();
+    for (final (list, people) in [
+      (graphs.listBlockedUsers, blocked),
+      (graphs.listMutedUsers, muted),
+    ]) {
       when(
         () => list(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
         ),
-      ).thenAnswer((_) async => const GraphPage(items: [], nextPageToken: ''));
+      ).thenAnswer((_) async => GraphPage(items: people, nextPageToken: ''));
     }
-    when(() => graph.followRequestsUnavailable).thenReturn(false);
+    when(() => graphs.followRequestsUnavailable).thenReturn(false);
     when(() => identityRepository.privateAccountsRefused).thenReturn(false);
     when(() => identityRepository.checkHandleAvailability(any())).thenAnswer(
       (_) async => identity.CheckHandleAvailabilityResponse(available: true),
@@ -302,7 +325,18 @@ class SettingsTabletRig {
               builder: (context, state) => const ChangeHandleScreen(),
             ),
             for (final path in kStubLeaves)
-              GoRoute(path: path, builder: (context, state) => stubLeaf(path)),
+              GoRoute(
+                path: path,
+                builder: (context, state) => leaves[path] ?? stubLeaf(path),
+              ),
+            for (final MapEntry(key: path, value: page) in leaves.entries)
+              if (path == AppRouter.accountStatusPath ||
+                  path.startsWith(AppRouter.moderationPath))
+                GoRoute(path: path, builder: (_, _) => page),
+            GoRoute(
+              path: AppRouter.signInMethodsPath,
+              builder: (context, state) => const SignInMethodsScreen(),
+            ),
             // R4: the real leaves.
             GoRoute(
               path: AppRouter.notificationSettingsPath,
@@ -314,7 +348,17 @@ class SettingsTabletRig {
             ),
             GoRoute(
               path: AppRouter.encryptionSettingsPath,
-              builder: (context, state) => const EncryptionSettingsScreen(),
+              builder: (context, state) =>
+                  leaves[AppRouter.encryptionSettingsPath] ??
+                  const EncryptionSettingsScreen(),
+            ),
+            GoRoute(
+              path: AppRouter.resetEncryptionPath,
+              builder: (context, state) => const ResetEncryptionScreen(),
+            ),
+            GoRoute(
+              path: AppRouter.encryptionAboutPath,
+              builder: (context, state) => const EncryptionAboutScreen(),
             ),
             GoRoute(
               path: AppRouter.dataUsagePath,
@@ -367,10 +411,11 @@ class SettingsTabletRig {
           BlocProvider<DataUsageCubit>.value(value: dataUsage),
         if (undoSend != null)
           BlocProvider<UndoSendCubit>.value(value: undoSend),
+        ...blocs,
       ],
       child: MultiRepositoryProvider(
         providers: [
-          RepositoryProvider<GraphRepository>.value(value: graph),
+          RepositoryProvider<GraphRepository>.value(value: graphs),
           RepositoryProvider<IdentityRepository>.value(
             value: identityRepository,
           ),
@@ -395,6 +440,9 @@ class SettingsTabletRig {
             RepositoryProvider<PostsRepository>.value(value: posts),
           if (locationRepo != null)
             RepositoryProvider<LocationRepository>.value(value: locationRepo),
+          if (accounts != null)
+            RepositoryProvider<AccountRepository>.value(value: accounts),
+          ...providers,
         ],
         child: MaterialApp.router(
           theme: buildAppTheme(brightness: brightness),
@@ -457,18 +505,24 @@ List<String> settingsRowTitles(WidgetTester tester, Finder scope) => [
     find.descendant(
       of: scope,
       matching: find.byWidgetPredicate(
-        (w) => w is SettingsRow || w is SettingsChoiceRow,
+        (w) =>
+            w is SettingsRow || w is SettingsPaneRow || w is SettingsChoiceRow,
       ),
     ),
   ))
-    row is SettingsRow ? row.title : (row as SettingsChoiceRow).title,
+    switch (row) {
+      SettingsRow(:final title) ||
+      SettingsPaneRow(:final title) ||
+      SettingsChoiceRow(:final title) => title,
+      _ => throw StateError('$row'),
+    },
 ];
 
 /// The title of the selected row of the categories pane (band B and the
 /// desktop master), or null.
 String? selectedInCategoriesPane(WidgetTester tester) {
-  for (final row in tester.widgetList<SettingsRow>(
-    inCategoriesPane(find.byType(SettingsRow)),
+  for (final row in tester.widgetList<SettingsPaneRow>(
+    inCategoriesPane(find.byType(SettingsPaneRow)),
   )) {
     if (row.selected) return row.title;
   }

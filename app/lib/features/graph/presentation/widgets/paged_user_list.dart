@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 
 import '../../../../core/network/app_exception.dart';
@@ -33,7 +35,7 @@ class PagedUserList extends StatefulWidget {
     super.key,
     required this.cubit,
     required this.emptyMessage,
-    this.emptyIcon = Icons.people_outline,
+    this.emptyIcon = DzIcons.people,
     this.rowBuilder,
     this.protectedMessage,
     this.itemFilter,
@@ -51,7 +53,7 @@ class PagedUserList extends StatefulWidget {
   final String? protectedMessage;
 
   /// The icon above [emptyMessage] in the empty state.
-  final IconData emptyIcon;
+  final DzIconData emptyIcon;
 
   /// Overrides the default [UserListRow] rendering (e.g. Settings' managed-
   /// accounts screens, which show an Unblock/Unmute action instead of a

@@ -71,7 +71,7 @@ ColorScheme _colorScheme(Brightness brightness) {
     surfaceBright: AppPalette.darkContainerHighest,
     surfaceContainerLowest: AppPalette.darkContainerLowest,
     surfaceContainerLow: AppPalette.darkContainerLow,
-    surfaceContainer: AppPalette.darkContainer,
+    surfaceContainer: AppPalette.darkContainerLow,
     surfaceContainerHigh: AppPalette.darkContainerHigh,
     surfaceContainerHighest: AppPalette.darkContainerHighest,
     outline: AppPalette.uiBorderOnDark,
@@ -225,39 +225,36 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     // selected-indicator colour at 2 dp on focus.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isDark
-          ? AppPalette.fieldFillDark
-          : colorScheme.surfaceContainer,
+      fillColor: colorScheme.surfaceContainer,
       isDense: false,
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
+        horizontal: AppSpacing.fieldHorizontal,
         vertical: AppSpacing.fieldVertical,
       ),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       border: fieldBorder(colorScheme.outline),
       enabledBorder: fieldBorder(colorScheme.outline),
-      focusedBorder: fieldBorder(appColors.selectedIndicator, width: 2),
+      focusedBorder: fieldBorder(appColors.accentText, width: 2),
       errorBorder: fieldBorder(colorScheme.error),
       focusedErrorBorder: fieldBorder(colorScheme.error, width: 2),
-      hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+      hintStyle: TextStyle(
+        color: colorScheme.onSurfaceVariant,
+        fontSize: 16,
+        fontWeight: AppTypeTokens.weightBody,
+      ),
       errorStyle: textTheme.bodySmall?.copyWith(color: colorScheme.error),
       helperStyle: textTheme.bodySmall?.copyWith(
         color: colorScheme.onSurfaceVariant,
       ),
     ),
-    // Pills with a >= 3:1 boundary; the selected one takes the indicator
-    // colour and keeps its check mark (never colour alone). The visual is
-    // 32 dp inside a 48 dp target (materialTapTargetSize above).
+    // The look of an `AppFilterPill`, for a chip that can be taken out or
+    // carries a picture.
     chipTheme: ChipThemeData(
-      shape: pillShape,
-      side: WidgetStateBorderSide.resolveWith(
-        (states) => boundary.copyWith(
-          color: selected(states) && !disabled(states)
-              ? appColors.selectedIndicator
-              : colorScheme.outline,
-        ),
-      ),
-      labelStyle: textTheme.labelSmall?.copyWith(
+      shape: const StadiumBorder(),
+      side: BorderSide(color: appColors.controlBorder),
+      backgroundColor: colorScheme.surfaceContainer,
+      labelStyle: textTheme.labelMedium?.copyWith(
+        color: colorScheme.onSurface,
         fontWeight: AppTypeTokens.weightUi,
       ),
       elevation: 0,
@@ -324,8 +321,8 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       width: AppSize.drawerWidth,
       shape: const RoundedRectangleBorder(),
     ),
-    // ThemeData cannot carry a BoxShadow list: the dialog primitive (PR 2.6)
-    // paints AppShadows.brand.
+    // ThemeData cannot carry a BoxShadow list: AppDialogFrame paints
+    // AppShadows.dialog.
     dialogTheme: DialogThemeData(
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
@@ -361,9 +358,9 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       elevation: 0,
       modalElevation: 0,
       showDragHandle: true,
-      // One handle on every sheet: the 36 x 4 pill of `AppSheetHandle`.
+      // One handle on every sheet: the 40 x 5 pill of `AppSheetHandle`.
       dragHandleColor: appColors.uiBorder,
-      dragHandleSize: const Size(36, 4),
+      dragHandleSize: const Size(40, 5),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.card),
@@ -399,10 +396,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     // AppTabBar is restyled in phase 2; this covers Material's TabBar.
     tabBarTheme: TabBarThemeData(
       indicator: UnderlineTabIndicator(
-        borderSide: BorderSide(
-          color: appColors.selectedIndicator,
-          width: AppSize.tabIndicator,
-        ),
+        borderSide: BorderSide(color: appColors.selectedIndicator, width: 3),
       ),
       labelColor: colorScheme.onSurface,
       unselectedLabelColor: colorScheme.onSurfaceVariant,

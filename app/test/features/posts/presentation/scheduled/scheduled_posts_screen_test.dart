@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+
 import 'dart:async';
 
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -27,6 +29,7 @@ import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -188,7 +191,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.byType(Icon),
+          find.byType(DzIcon),
           findsOneWidget,
           reason: 'only the back arrow',
         );
@@ -342,9 +345,7 @@ void main() {
       final label =
           'hello there. ${willSendOnText(item.publishAt.toDateTime())}';
       expect(find.bySemanticsLabel(label), findsOneWidget);
-      final button = tester.getSize(find.byTooltip('More options'));
-      expect(button.height, greaterThanOrEqualTo(48));
-      expect(button.width, greaterThanOrEqualTo(48));
+      expectMinTarget(tester, find.byTooltip('More options'));
       handle.dispose();
     });
   });
@@ -650,7 +651,7 @@ void main() {
         find.widgetWithText(AppPillButton, 'Dismiss'),
       ]) {
         final rect = tester.getRect(action);
-        expect(rect.height, greaterThanOrEqualTo(48));
+        expectMinTarget(tester, action);
         expect(rect.right, lessThanOrEqualTo(320));
       }
     });

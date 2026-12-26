@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -237,7 +238,7 @@ class _ForwardPickerState extends State<ForwardPicker> {
         Flexible(
           child: widget.targets.isEmpty
               ? const AppEmptyView(
-                  icon: Icons.forum_outlined,
+                  icon: DzIcons.mail,
                   title: 'No chats to forward to',
                   subtitle: 'Messages can be forwarded to encrypted chats.',
                 )

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../domain/saved_view.dart';
@@ -15,7 +16,7 @@ import 'widgets/saved_rows.dart';
 /// the list stays on this device and how many posts it keeps.
 const kOpenedPostsEmptyTitle = 'No history yet';
 const kOpenedPostsEmptyBody =
-    'Posts you open are listed here, on this device only. Dzeroth keeps your '
+    'Posts you open are listed here, on this device only. DZEROTH keeps your '
     '100 most recent.';
 
 /// History on `/bookmarks` (`bookmark_history`): the posts this
@@ -42,7 +43,7 @@ class OpenedPostsTab extends StatelessWidget {
       bloc: cubit,
       builder: (context, state) {
         const empty = AppEmptyView(
-          icon: Icons.history,
+          icon: DzIcons.clock,
           title: kOpenedPostsEmptyTitle,
           subtitle: kOpenedPostsEmptyBody,
         );

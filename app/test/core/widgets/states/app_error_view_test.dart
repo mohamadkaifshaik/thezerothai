@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/widgets/states/app_error_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -138,7 +139,7 @@ void main() {
   const cases = <(AppException, String, bool)>[
     (
       DegradedModeException('x'),
-      'Dzeroth is in a limited mode right now. Some actions are paused '
+      'DZEROTH is in a limited mode right now. Some actions are paused '
           'to keep the service healthy. Please try again shortly.',
       false,
     ),
@@ -229,7 +230,7 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       final node = tester.getSemantics(find.byType(AppErrorView));
       expect(node.flagsCollection.isLiveRegion, isTrue);
-      final icon = tester.widget<Icon>(find.byType(Icon).first);
+      final icon = tester.widget<DzIcon>(find.byType(DzIcon).first);
       final theme = Theme.of(tester.element(find.byType(AppErrorView)));
       expect(icon.color, theme.colorScheme.error);
       // Danger icon contrast on the page surface (ADR-0033 amendment 1).

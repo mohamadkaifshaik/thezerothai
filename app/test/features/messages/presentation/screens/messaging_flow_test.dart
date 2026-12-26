@@ -46,7 +46,7 @@ void main() {
 
     // Inbox -> Message requests -> the request.
     await openRequestThread(tester, rig);
-    expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+    expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
     expect(find.byKey(RequestBanner.acceptKey), findsOneWidget);
     expect(find.byKey(MessageComposer.fieldKey), findsNothing);
     expect(find.text('m2'), findsOneWidget);
@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(kReportMessageLabel));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     final send = find.widgetWithText(AppPillButton, 'Send report');
     await tester.ensureVisible(send);

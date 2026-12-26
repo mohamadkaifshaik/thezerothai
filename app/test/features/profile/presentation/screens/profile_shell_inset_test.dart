@@ -6,17 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/profile_rig.dart';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 const _destinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// The profile's tabbed feed (a `TimelineFeedView` per tab, inside the
@@ -60,9 +54,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the last row of a tab ends above the pill', (
-    tester,
-  ) async {
+  testWidgets('the last row of a tab ends above the pill', (tester) async {
     await open(tester, floating: true);
     await jumpToEnd(tester);
 
@@ -79,9 +71,8 @@ void main() {
         matching: find.byType(Material),
       ),
     );
-    expect(pill.top, 800 - 78);
+    expect(pill.top, 800 - 76);
     final last = tester.getRect(find.byType(FeedPostRow).last);
     expect(last.bottom, lessThanOrEqualTo(pill.top));
   });
-
 }

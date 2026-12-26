@@ -1,11 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/composer/composer_extras_buttons.dart';
 import 'package:dzeroth/features/timeline/presentation/widgets/feed_post_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as media_pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
+import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
+    show ReplyPolicy;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/post/media/gif_badge.dart';
 import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
@@ -17,6 +17,7 @@ import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/composer_rig.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class _MockPosts extends Mock implements PostsRepository {}
 
@@ -91,13 +92,7 @@ void main() {
     stubHappyUpload(rig.media, onPut: (t) async => uploaded.add(t));
 
     rig.gifSource.next = imageBytes('a');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(ComposerGifButton),
-        matching: find.byType(IconButton),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await addMedia(tester, 'GIF');
     await tester.enterText(find.byType(TextField), 'moving picture');
     await tester.pump();
     await tester.tap(find.widgetWithText(AppPillButton, 'Post'));

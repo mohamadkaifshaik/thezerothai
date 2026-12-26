@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -125,9 +126,9 @@ void main() {
         width: width,
         needingUpdate: const {'messaging'},
       );
-      expect(byNavIcon(Icons.mail_outline), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: false), findsOneWidget);
 
-      await tester.tap(byNavIcon(Icons.mail_outline));
+      await tester.tap(findNav(DzIcons.mail, selected: false));
       await tester.pumpAndSettle();
 
       expect(router.routeInformationProvider.value.uri.path, '/messages');
@@ -137,8 +138,8 @@ void main() {
       tester,
     ) async {
       await pump(tester, width: width);
-      expect(byNavIcon(Icons.mail_outline), findsNothing);
-      expect(byNavIcon(Icons.mail), findsNothing);
+      expect(findNav(DzIcons.mail, selected: false), findsNothing);
+      expect(findNav(DzIcons.mail, selected: true), findsNothing);
     });
 
     testWidgets('${width.toInt()} dp: an update list with messaging on is '
@@ -149,7 +150,7 @@ void main() {
         needingUpdate: const {'messaging'},
         flags: const {'posts', 'notifications', 'messaging'},
       );
-      expect(byNavIcon(Icons.mail_outline), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: false), findsOneWidget);
     });
   }
 }
