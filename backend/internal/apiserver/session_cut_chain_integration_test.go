@@ -109,7 +109,8 @@ func signInPassword(t *testing.T, email string) authSession {
 // sequence of real sign-ins.
 func signInAfter(t *testing.T, email string, after int64) authSession {
 	t.Helper()
-	for range 2000 {
+	// auth_time has whole seconds, so wait on the clock: a count of attempts runs out within one second on a fast machine.
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(25 * time.Millisecond) {
 		if s := signInPassword(t, email); s.authTime > after {
 			return s
 		}
