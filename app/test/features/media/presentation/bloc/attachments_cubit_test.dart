@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
 import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,6 +146,50 @@ void main() {
         images: any(named: 'images'),
       ),
     );
+  });
+
+  test('a batch the checks could not take leaves the finished ones done, and '
+      'the next upload sends only the rest', () async {
+    await cubit.close();
+    cubit = AttachmentsCubit(
+      picker: picker,
+      processor: processor,
+      uploader: MediaUploader(repository: repo, screeningRetries: 0),
+    );
+    stubHappyUpload(repo);
+    var paused = true;
+    when(
+      () => repo.finalizeUpload(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        items: any(named: 'items'),
+      ),
+    ).thenAnswer((invocation) async {
+      final items =
+          invocation.namedArguments[#items] as List<FinalizeRequestItem>;
+      if (paused && items.length < 4) {
+        throw const ScreeningUnavailableException('later');
+      }
+      return [for (final i in items) readyResult(i.mediaId)];
+    });
+    picker.next = [for (final t in 'abcdef'.split('')) imageBytes(t)];
+    await cubit.pick();
+
+    await expectLater(
+      cubit.uploadAll(),
+      throwsA(isA<ScreeningUnavailableException>()),
+    );
+    expect(statuses(), [
+      for (var i = 0; i < 4; i++) AttachmentStatus.uploaded,
+      for (var i = 0; i < 2; i++) AttachmentStatus.unchecked,
+    ]);
+
+    paused = false;
+    final seen = <AttachmentStatus>{};
+    final sub = cubit.stream.listen((s) => seen.add(s.items.last.status));
+    final done = await cubit.uploadAll();
+    await sub.cancel();
+    expect(done.mediaIds, hasLength(6));
+    expect(seen, contains(AttachmentStatus.uploading));
   });
 
   test('markNotUploaded sends the bytes again with fresh media ids', () async {

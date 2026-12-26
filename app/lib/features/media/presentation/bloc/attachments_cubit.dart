@@ -770,6 +770,23 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     _update(id, (a) => a.copyWith(altText: clipped));
   }
 
+  /// Shows how one upload ended on its tile.
+  void _settle(UploadOutcome outcome) => _update(
+    outcome.id,
+    (a) => switch (outcome.status) {
+      UploadOutcomeStatus.ready => a.copyWith(
+        status: AttachmentStatus.uploaded,
+        mediaId: outcome.mediaId,
+        progress: 1,
+      ),
+      UploadOutcomeStatus.rejected => a.copyWith(
+        status: AttachmentStatus.rejected,
+        rejectionReason: outcome.reason,
+      ),
+      UploadOutcomeStatus.failed => a.copyWith(status: AttachmentStatus.failed),
+    },
+  );
+
   /// Uploads every image that is not published yet and returns the media ids
   /// in picture order. Safe to call again after a failure: finished work is
   /// not repeated.
@@ -800,13 +817,21 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     ];
     for (final a in items) {
       if (a.status == AttachmentStatus.ready ||
-          a.status == AttachmentStatus.failed) {
+          a.status == AttachmentStatus.failed ||
+          a.status == AttachmentStatus.unchecked) {
         _update(
           a.id,
           (x) => x.copyWith(status: AttachmentStatus.uploading, progress: 0),
         );
       }
     }
+    // The batches that went through before another one failed.
+    void settleDone() {
+      for (final job in jobs) {
+        if (_uploader.outcomeOf(job.id) case final outcome?) _settle(outcome);
+      }
+    }
+
     final List<UploadOutcome> outcomes;
     try {
       outcomes = jobs.isEmpty
@@ -823,8 +848,9 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
               ),
             );
     } on AppException catch (error) {
+      settleDone();
       if (error is ScreeningUnavailableException) {
-        // Every tile in flight was uploaded and none could be checked. Keep
+        // Every tile still in flight was uploaded and not checked. Keep
         // the uploads and offer the manual Retry on each.
         for (final a in state.items) {
           if (a.status == AttachmentStatus.uploading) {
@@ -855,6 +881,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
       }
       rethrow;
     } on Object {
+      settleDone();
       for (final a in state.items) {
         if (a.status == AttachmentStatus.uploading) {
           _update(a.id, (x) => x.copyWith(status: AttachmentStatus.ready));
@@ -866,31 +893,11 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     AppException? firstError;
     String? rejection;
     for (final outcome in outcomes) {
-      switch (outcome.status) {
-        case UploadOutcomeStatus.ready:
-          _update(
-            outcome.id,
-            (a) => a.copyWith(
-              status: AttachmentStatus.uploaded,
-              mediaId: outcome.mediaId,
-              progress: 1,
-            ),
-          );
-        case UploadOutcomeStatus.rejected:
-          rejection ??= outcome.reason;
-          _update(
-            outcome.id,
-            (a) => a.copyWith(
-              status: AttachmentStatus.rejected,
-              rejectionReason: outcome.reason,
-            ),
-          );
-        case UploadOutcomeStatus.failed:
-          firstError ??= outcome.error;
-          _update(
-            outcome.id,
-            (a) => a.copyWith(status: AttachmentStatus.failed),
-          );
+      _settle(outcome);
+      if (outcome.status == UploadOutcomeStatus.rejected) {
+        rejection ??= outcome.reason;
+      } else if (outcome.status == UploadOutcomeStatus.failed) {
+        firstError ??= outcome.error;
       }
     }
     if (rejection != null) {
@@ -1023,24 +1030,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         jobs: [UploadJob(id: id, image: image)],
         stillWanted: stillWanted ?? _stillWanted,
       );
-      final outcome = outcomes.single;
-      _update(
-        id,
-        (a) => switch (outcome.status) {
-          UploadOutcomeStatus.ready => a.copyWith(
-            status: AttachmentStatus.uploaded,
-            mediaId: outcome.mediaId,
-            progress: 1,
-          ),
-          UploadOutcomeStatus.rejected => a.copyWith(
-            status: AttachmentStatus.rejected,
-            rejectionReason: outcome.reason,
-          ),
-          UploadOutcomeStatus.failed => a.copyWith(
-            status: AttachmentStatus.failed,
-          ),
-        },
-      );
+      _settle(outcomes.single);
     } on ScreeningUnavailableException {
       _update(id, (a) => a.copyWith(status: AttachmentStatus.unchecked));
     } on AppException {
