@@ -1,5 +1,4 @@
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
@@ -69,7 +68,7 @@ void main() {
           await reveal(tester, field(label));
           expect(tester.takeException(), isNull, reason: label);
           expect(tester.widget<TextField>(field(label)).readOnly, isTrue);
-          expect(find.text(value), findsOneWidget, reason: label);
+          expect(textOf(tester, label), value, reason: label);
           final target = tester.getSize(
             find.ancestor(of: remove, matching: find.byType(IconButton)).first,
           );
@@ -83,10 +82,7 @@ void main() {
         }
         // No "Shows as ..." helper: there is nothing to type.
         expect(find.textContaining('Shows as'), findsNothing);
-        expect(
-          tester.widget<AppPillButton>(save()).onPressed,
-          env.size.width < AppBreakpoints.mobile ? isNotNull : isNull,
-        );
+        expect(tester.widget<AppPillButton>(save()).onPressed, isNull);
       },
       textScales: const [1.0, 2.0],
       height: 900,

@@ -24,7 +24,7 @@ class EditCommunityArgs {
 
 /// Shown when the caller is not the owner, or the community is archived.
 const kEditCommunityNotAllowed =
-    'Only the owner can edit this Community, and only while it is active.';
+    'Only the owner can edit this community, and only while it is active.';
 
 /// `/communities/:id/edit`: the owner's Edit community form as a real route,
 /// so the web URL, a refresh and the browser Back button all work.

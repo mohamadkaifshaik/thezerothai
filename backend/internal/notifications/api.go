@@ -292,6 +292,9 @@ type Event struct {
 	// PreviousStartAt and StartAt say that a TypeBeaconUpdated moved the plan's start, and from when to when; both zero
 	// for a change of duration or cost and for every other type (additive, wire v stays 1). Never in a push.
 	PreviousStartAt, StartAt time.Time
+	// ActorGone (TypeBeaconCancelled only; additive, wire v stays 1): the actor's account is being deleted. The row is
+	// written without naming them, so it outlives the account; ActorID only decides blocks and mutes.
+	ActorGone bool
 	// At is when the action committed (informational: createdAt is the handler's commit time).
 	At time.Time
 }
@@ -316,7 +319,8 @@ type Actor struct {
 type Notification struct {
 	ID   string
 	Type Type
-	// Actor is the most recent actor; ActorIDs are the last MaxActorIDs distinct actors folded into the row (>= 1).
+	// Actor is the most recent actor; ActorIDs are the last MaxActorIDs distinct actors folded into the row (>= 1, but
+	// none on a row whose actor was already gone: Actor is then goneHost, without an id).
 	Actor    Actor
 	ActorIDs []string
 	// ActorCount is every distinct actor folded in (>= len(ActorIDs); 0 on rows written before the field).
@@ -353,6 +357,8 @@ type Device struct {
 	Platform  Platform
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// SignedInAt is the auth_time (whole seconds) of the sign-in that registered it; zero = not known.
+	SignedInAt time.Time
 }
 
 // Push is the FCM payload: no post text, no handle.

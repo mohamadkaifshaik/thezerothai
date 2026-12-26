@@ -30,15 +30,17 @@ import (
 type fakePush struct {
 	repo     *fakeRepo
 	uids     []string
+	cuts     []time.Time
 	n        int
 	err      error
 	block    bool
 	deadline time.Duration
 }
 
-func (p *fakePush) DropPushRegistrations(ctx context.Context, uid string) (int, error) {
+func (p *fakePush) DropPushRegistrationsBefore(ctx context.Context, uid string, cut time.Time) (int, error) {
 	p.repo.ops = append(p.repo.ops, "DropPush")
 	p.uids = append(p.uids, uid)
+	p.cuts = append(p.cuts, cut)
 	if d, ok := ctx.Deadline(); ok {
 		p.deadline = time.Until(d)
 	}
@@ -117,6 +119,8 @@ func TestRemoveDevice_DropsPushOnCut(t *testing.T) {
 			if tc.wantDrop {
 				if len(push.uids) != 1 || push.uids[0] != uidA {
 					t.Errorf("drops for %v, want exactly one for the caller", push.uids)
+				} else if !push.cuts[0].Equal(recent) {
+					t.Errorf("dropped before %v, want the caller's own sign-in %v (its registration stays)", push.cuts[0], recent)
 				}
 				if !set || fmt.Sprint(v) != "2" {
 					t.Errorf("%s = %v (set %v), want 2", fieldPushDropped, v, set)

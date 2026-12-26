@@ -74,9 +74,11 @@ type Doc struct {
 	PostID          string `firestore:"postId,omitempty"`
 	// CommunityID is the community a COMMUNITY_AVATAR is attached to (UpdateCommunity, in its transaction). Set once,
 	// never cleared: a replaced avatar keeps it, so the retire step can tell it belonged to that community.
-	CommunityID string     `firestore:"communityId,omitempty"`
-	CreatedAt   time.Time  `firestore:"createdAt"`
-	ExpireAt    *time.Time `firestore:"expireAt,omitempty"`
+	CommunityID string `firestore:"communityId,omitempty"`
+	// GroupID is the group chat a GROUP_AVATAR is attached to (UpdateGroupSettings), as CommunityID.
+	GroupID   string     `firestore:"groupId,omitempty"`
+	CreatedAt time.Time  `firestore:"createdAt"`
+	ExpireAt  *time.Time `firestore:"expireAt,omitempty"`
 	// ScreeningUntil is the screening claim (M-3): while it is in the future, one FinalizeUpload owns the
 	// SafeSearch spend for this PENDING document and every other call answers MEDIA_NOT_READY. Set by ClaimScreening,
 	// cleared by ReleaseScreening and by Resolve. A claim a crashed call left behind simply expires.

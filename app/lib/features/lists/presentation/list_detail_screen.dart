@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/share/share_links.dart';
@@ -13,7 +14,6 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -48,6 +48,7 @@ import 'widgets/list_editor_sheet.dart';
 import 'widgets/list_side_boxes.dart';
 import 'widgets/list_unavailable_view.dart';
 import '../../../core/session/user_ids.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
 
 /// `/lists/:id`: the List's header and its timeline.
 ///
@@ -159,7 +160,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         url: links.listUrl(widget.listId),
         nativeShare: links.nativeShare,
         anchor: targetRectOf(anchor),
-        title: 'Share List',
+        title: 'Share list',
       ),
     );
   }
@@ -206,7 +207,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       context,
       targetType: ReportTargetType.REPORT_TARGET_TYPE_LIST,
       targetId: widget.listId,
-      subject: 'this List',
+      subject: 'this list',
     );
     thankForReport(messenger, outcome);
   }
@@ -297,15 +298,16 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     header != null &&
                     canFollowList(header, viewerUserId);
                 final menu = showReport
-                    ? AppRoundMenu(
+                    ? AppMoreButton(
+                        onCover: true,
                         tooltip: 'More options',
                         onSelected: (_) => unawaited(_report()),
                         itemBuilder: (context) => const [
                           PopupMenuItem(
                             value: 'report',
                             child: AppMenuItemRow(
-                              icon: Icons.flag_outlined,
-                              label: 'Report List',
+                              icon: DzIcons.flag,
+                              label: 'Report list',
                             ),
                           ),
                         ],
@@ -322,17 +324,17 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                   child: TimelineFeedView(
                     viewerUserId: viewerUserId,
                     emptyTitle: nobody
-                        ? 'No one is on this List yet'
+                        ? 'No one is on this list yet'
                         : 'No posts yet',
                     emptySubtitle: nobody
                         ? isOwner
                               ? 'Add people and their posts show up here.'
                               : 'Posts show up here once someone is added.'
-                        : 'Posts from people on this List will show up here.',
+                        : 'Posts from people on this list will show up here.',
                     emptyAction: nobody && isOwner
                         ? AppPillButton(
                             label: 'Add people',
-                            icon: Icons.person_add_alt,
+                            icon: DzIcons.personAdd,
                             onPressed: () => unawaited(_addPeople()),
                           )
                         : null,

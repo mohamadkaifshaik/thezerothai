@@ -6,8 +6,7 @@ import '../../data/suggestions_repository.dart';
 import 'suggestions_state.dart';
 
 /// The one "Who to follow" list of the session, above every surface that shows
-/// it (the Home card and the desktop right column), so a dismissal or a follow
-/// in one is gone from the other and the two never fetch twice. Provided once
+/// it (the Home card and the side column), so a follow in one is gone from the other and the two never fetch twice. Provided once
 /// by `AppWidget`; reset on sign-out.
 ///
 /// It owns no cache: [SuggestionsRepository] holds the answer (48 h; 6 h when
@@ -61,14 +60,6 @@ class SuggestionsCubit extends Cubit<SuggestionsState> {
       _expiry = null;
       if (!isClosed && _uid == uid) unawaited(ensureLoaded(uid));
     });
-  }
-
-  /// Hides [userId] for the session (the row's x). Never asks for a new list.
-  void hide(String userId) {
-    final uid = _uid;
-    if (uid == null) return;
-    _repository.hide(uid, userId);
-    emit(SuggestionsState(items: _repository.current(uid)));
   }
 
   /// A follow of [userId] from the card was confirmed by the server: the row

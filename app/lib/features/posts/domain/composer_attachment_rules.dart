@@ -59,6 +59,11 @@ enum ComposerBlock {
     _ => 'Add photos',
   };
 
+  String get videoTooltip => switch (this) {
+    hasPoll => "Polls can't have a video",
+    _ => 'One video per post, without photos',
+  };
+
   String get scheduleTooltip => switch (this) {
     hasPoll => "Polls can't be scheduled",
     hasGif => "GIFs can't be scheduled",
@@ -160,6 +165,15 @@ class ComposerAttachmentRules {
     if (hasVideo) return ComposerBlock.hasVideo;
     if (hasPoll) return ComposerBlock.hasPoll;
     if (hasGif) return ComposerBlock.hasGif;
+    return ComposerBlock.none;
+  }
+
+  /// A video stands alone: no poll, and nothing else attached.
+  ComposerBlock get video {
+    if (hasPoll) return ComposerBlock.hasPoll;
+    if (hasVideo) return ComposerBlock.hasVideo;
+    if (hasGif) return ComposerBlock.hasGif;
+    if (hasPhotos) return ComposerBlock.hasPhotos;
     return ComposerBlock.none;
   }
 

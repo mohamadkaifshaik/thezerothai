@@ -18,6 +18,9 @@ type Lists struct {
 	// Blocked and Muted are in insertion order (ArrayUnion appends), oldest first.
 	Blocked []string
 	Muted   []string
+	// BlockedSince and MutedSince are the dates of those entries, by uid; none for an entry older than the dates.
+	BlockedSince map[string]time.Time
+	MutedSince   map[string]time.Time
 	// Following is in follow order (ArrayUnion appends), oldest first: ListMutuals' scan order.
 	Following []string
 }
@@ -28,7 +31,7 @@ func (r *FirestoreRepo) GetLists(ctx context.Context, uid string) (Lists, error)
 	if err != nil {
 		return Lists{}, err
 	}
-	return Lists{Snapshot: d.toSnapshot(), Blocked: d.Blocked, Muted: d.Muted, Following: d.Following}, nil
+	return Lists{Snapshot: d.toSnapshot(), Blocked: d.Blocked, Muted: d.Muted, BlockedSince: d.BlockedSince, MutedSince: d.MutedSince, Following: d.Following}, nil
 }
 
 // Edge is one follows/{followerId}_{followeeId} document.

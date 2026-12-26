@@ -3,7 +3,6 @@ import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dar
 import 'package:dzeroth/features/settings/presentation/bloc/undo_send_cubit.dart';
 import 'package:dzeroth/features/settings/presentation/undo_send_messages.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_phone_style.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/settings_tablet_rig.dart';
@@ -58,27 +57,29 @@ void main() {
   group('the Settings row', () {
     testWidgets('no cubit, no row', (tester) async {
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600);
+      await rig.pump(tester, width: 390, location: '/settings?c=display');
       expect(find.text(kUndoSendTitle), findsNothing);
     });
 
-    testWidgets('a toggle in the App group that changes the setting', (
+    testWidgets('a toggle of Display and data that changes the setting', (
       tester,
     ) async {
       final cubit = UndoSendCubit(_Store());
       addTearDown(cubit.close);
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600, undoSend: cubit);
+      await rig.pump(
+        tester,
+        width: 390,
+        location: '/settings?c=display',
+        undoSend: cubit,
+      );
 
       final row = find.widgetWithText(SettingsRow, kUndoSendTitle);
       expect(row, findsOneWidget);
       expect(
         tester
-            .widget<SettingsPhoneSwitch>(
-              find.descendant(
-                of: row,
-                matching: find.byType(SettingsPhoneSwitch),
-              ),
+            .widget<SettingsSwitch>(
+              find.descendant(of: row, matching: find.byType(SettingsSwitch)),
             )
             .value,
         isTrue,

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
@@ -58,6 +60,7 @@ class ListRow extends StatelessWidget {
     required this.list,
     required this.among,
     this.followers = false,
+    this.describe = true,
     this.onTap,
     this.action,
     this.menu,
@@ -71,6 +74,9 @@ class ListRow extends StatelessWidget {
 
   /// Names the followers; only with the `list_follows` flag.
   final bool followers;
+
+  /// Says what the list is about; a side box has room for its people only.
+  final bool describe;
   final VoidCallback? onTap;
   final Widget? action;
   final Widget? menu;
@@ -90,7 +96,7 @@ class ListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final about = list.description.trim();
+    final about = describe ? list.description.trim() : '';
     final line = listRowLine(list, among, followers: followers);
     final stacked = MediaQuery.textScalerOf(context).scale(1) > _stackFrom;
     final row = Semantics(
@@ -121,7 +127,7 @@ class ListRow extends StatelessWidget {
                   child: AppScene(listScene(list)),
                 ),
               ),
-              const SizedBox(width: AppSpacing.smd),
+              const SizedBox(width: AppListsLayout.rowGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,11 +141,11 @@ class ListRow extends StatelessWidget {
                               alignment: PlaceholderAlignment.middle,
                               child: Padding(
                                 padding: const EdgeInsetsDirectional.only(
-                                  start: AppSpacing.xs,
+                                  start: 6,
                                 ),
-                                child: Icon(
-                                  Icons.lock_outline,
-                                  size: AppIconSize.sm,
+                                child: DzIcon(
+                                  DzIcons.lock,
+                                  size: 14,
                                   color: muted,
                                 ),
                               ),
@@ -151,9 +157,10 @@ class ListRow extends StatelessWidget {
                     if (about.isNotEmpty)
                       Text(
                         about,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium,
+                        style: AppTextStyles.dzBody(theme)
+                            .copyWith(color: context.appColors.text2),
                       ),
                     Text(
                       line,
@@ -179,7 +186,10 @@ class ListRow extends StatelessWidget {
           row,
           Padding(
             padding: const EdgeInsetsDirectional.only(
-              start: AppSpacing.md + AppListsLayout.tileSize + AppSpacing.smd,
+              start:
+                  AppSpacing.md +
+                  AppListsLayout.tileSize +
+                  AppListsLayout.rowGap,
               bottom: AppSpacing.sm,
             ),
             child: action,
@@ -197,8 +207,11 @@ class ListRow extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
             child: action,
           )
-        else
-          ?menu,
+        else if (menu != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+            child: menu,
+          ),
       ],
     );
   }

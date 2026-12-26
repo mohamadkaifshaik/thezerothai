@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -759,10 +761,7 @@ class _SensitivePlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.visibility_off_outlined,
-                color: AppColors.onPhotoBackground,
-              ),
+              const DzIcon(DzIcons.eyeOff, color: AppColors.onPhotoBackground),
               const SizedBox(height: AppSpacing.sm),
               const Text(
                 'Sensitive video',

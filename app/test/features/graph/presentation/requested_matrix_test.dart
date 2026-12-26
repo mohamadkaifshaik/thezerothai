@@ -196,7 +196,7 @@ void main() {
         expect(find.text('Follow requests'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
         expect(
-          find.bySemanticsLabel('Follow requests, 2 pending'),
+          find.bySemanticsLabel('Follow requests, 2 waiting'),
           findsOneWidget,
         );
         final item = find.ancestor(

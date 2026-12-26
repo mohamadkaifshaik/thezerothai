@@ -172,3 +172,44 @@ func TestResolveAppeal_Validation(t *testing.T) {
 		t.Fatalf("non-staff list = %v", err)
 	}
 }
+
+// The two texts of a decision never mix: the note stays with the staff, the message is what the person reads, and one
+// missing is not filled from the other.
+func TestEnforceAccount_MessageToAuthorIsApartFromTheNote(t *testing.T) {
+	f := &fakeEnforcements{}
+	s := adminWithEnforcements(f)
+	req := func(note, message string) *connect.Request[moderationv1.EnforceAccountRequest] {
+		return connect.NewRequest(&moderationv1.EnforceAccountRequest{CaseId: CaseID(TargetPost, "1000000000000000001"),
+			Kind: moderationv1.EnforcementKind_ENFORCEMENT_KIND_WARN, RuleCode: "SPAM", IdempotencyKey: "enforce-key-0123456789",
+			Note: note, MessageToAuthor: message})
+	}
+	for _, tt := range []struct{ note, message, wantNote, wantMessage string }{
+		{"third time", "  Please don't repost it.\r\nThanks ", "third time", "Please don't repost it.\nThanks"},
+		{"only for us", "", "only for us", ""},
+		{"", "only for you", "", "only for you"},
+	} {
+		if _, err := s.EnforceAccount(as("mod"), req(tt.note, tt.message)); err != nil {
+			t.Fatal(err)
+		}
+		got := f.enforced[len(f.enforced)-1]
+		if got.Note != tt.wantNote || got.Message != tt.wantMessage {
+			t.Errorf("stored note %q message %q, want %q and %q", got.Note, got.Message, tt.wantNote, tt.wantMessage)
+		}
+	}
+	n := len(f.enforced)
+	for name, message := range map[string]string{"too long": strings.Repeat("a", MaxNoteRunes+1), "control": "a\x07b", "bidi": "a\u202eb"} {
+		if _, err := s.EnforceAccount(as("mod"), req("", message)); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "message_to_author") {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
+	if len(f.enforced) != n {
+		t.Fatal("an invalid message reached the store")
+	}
+	mine := enforcementToProto(Enforcement{ID: enfID, Note: "internal", Message: "for you", Kind: EnforceWarn}, enfT0)
+	if mine.GetMessage() != "for you" || strings.Contains(mine.String(), "internal") {
+		t.Fatalf("the subject sees %v", mine)
+	}
+	if e := enforcementToProto(Enforcement{ID: enfID, Note: "internal", Kind: EnforceWarn}, enfT0); e.GetMessage() != "" {
+		t.Fatalf("the note became the message: %v", e)
+	}
+}

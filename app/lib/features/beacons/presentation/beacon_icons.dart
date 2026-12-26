@@ -1,18 +1,18 @@
-import 'package:material_ui/material_ui.dart';
-
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/display/app_scene.dart';
 
 /// The icon for a plan's activity. An unknown or UNSPECIFIED value reads as
 /// the generic event icon.
-IconData activityIcon(pb.BeaconActivity a) => switch (a) {
-  pb.BeaconActivity.BEACON_ACTIVITY_COFFEE => Icons.local_cafe_outlined,
-  pb.BeaconActivity.BEACON_ACTIVITY_MEAL => Icons.restaurant_outlined,
-  pb.BeaconActivity.BEACON_ACTIVITY_STUDY => Icons.menu_book_outlined,
-  pb.BeaconActivity.BEACON_ACTIVITY_SPORTS => Icons.sports_basketball_outlined,
-  pb.BeaconActivity.BEACON_ACTIVITY_WALK => Icons.directions_walk,
-  pb.BeaconActivity.BEACON_ACTIVITY_SHOPPING => Icons.shopping_bag_outlined,
-  _ => Icons.event_outlined,
+DzIconData activityIcon(pb.BeaconActivity a) => switch (a) {
+  pb.BeaconActivity.BEACON_ACTIVITY_COFFEE => DzIcons.cup,
+  pb.BeaconActivity.BEACON_ACTIVITY_MEAL => DzIcons.fork,
+  pb.BeaconActivity.BEACON_ACTIVITY_STUDY => DzIcons.book,
+  pb.BeaconActivity.BEACON_ACTIVITY_SPORTS => DzIcons.ball,
+  pb.BeaconActivity.BEACON_ACTIVITY_WALK => DzIcons.walk,
+  pb.BeaconActivity.BEACON_ACTIVITY_SHOPPING => DzIcons.bag,
+  _ => DzIcons.plans,
 };
 
 /// The drawing for a plan's activity.

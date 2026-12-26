@@ -442,11 +442,10 @@ void main() {
     });
   }
 
-  // Three widths: phone, tablet (beside the rail) and desktop (the feed
-  // column), the alert width, never wider than 400.
+  // Phone, tablet and desktop: the alert width, never wider than 400.
   for (final width in [390.0, 834.0, 1440.0]) {
-    testWidgets('${width.toInt()} dp: the warning is at the alert width and '
-        'centred where the drafts dialog is', (tester) async {
+    testWidgets('${width.toInt()} dp: the warning is at the alert width, in '
+        'the middle of the window', (tester) async {
       await pumpTabletModalHost(
         tester,
         width: width,
@@ -459,15 +458,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final box = openDialogRect(tester);
       expect(box.width, lessThanOrEqualTo(AppSize.alertDialogMax + 0.5));
-      if (width == 834) {
-        final content = tabletContentRect(Size(width, 1194));
-        expect(box.center.dx, closeTo(content.center.dx, 1));
-      } else if (width == 1440) {
-        final column = desktopColumnRect(tester, Size(width, 1194));
-        expect(box.center.dx, closeTo(column.center.dx, 1));
-      } else {
-        expect(box.center.dx, closeTo(width / 2, 1));
-      }
+      expect(box.center.dx, closeTo(width / 2, 0.5));
     });
   }
 }

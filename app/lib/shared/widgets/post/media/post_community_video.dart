@@ -40,7 +40,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
             child: IconButton(
               tooltip: failed ? 'Retry video' : 'Pause video',
               onPressed: onPlay,
-              icon: Icon(failed ? Icons.refresh : Icons.pause),
+              icon: DzIcon(failed ? DzIcons.undo : DzIcons.pause, size: 26),
               iconSize: 26,
               style: IconButton.styleFrom(
                 fixedSize: const Size.square(64),
@@ -95,7 +95,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
               foregroundColor: AppPalette.white,
             ),
             icon: AppIconDisc(
-              icon: muted ? Icons.volume_off : Icons.volume_up,
+              icon: muted ? DzIcons.mute : DzIcons.sound,
               size: 30,
               iconSize: 16,
               fill: scrim,

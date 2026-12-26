@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 
 /// The middle of a thread's header: the avatar, the name and one line under it.
-/// With [encrypted] the line has a lock and the accent. One button where
+/// With [encrypted] the line has a lock. One button where
 /// [onTap] is set (the profile, the group's info).
 class ThreadTitle extends StatelessWidget {
   const ThreadTitle({
@@ -39,12 +41,16 @@ class ThreadTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // The name's style, which its verified tick follows.
-    final nameStyle = encrypted
-        ? theme.textTheme.titleMedium?.copyWith(
-            fontSize: AppFontSize.row,
-            fontWeight: FontWeight.w700,
-          )
-        : theme.textTheme.titleMedium;
+    final nameStyle = theme.textTheme.titleMedium?.copyWith(
+      fontSize: AppFontSize.row,
+      height: 21 / AppFontSize.row,
+      fontWeight: FontWeight.w700,
+    );
+    final lineStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: AppFontSize.caption,
+      height: 18 / AppFontSize.caption,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final verified = this.verified;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
@@ -53,12 +59,10 @@ class ThreadTitle extends StatelessWidget {
           picture ??
               AppAvatar(
                 url: avatarUrl,
-                radius: encrypted ? 20 : AppMessagesLayout.headerAvatar / 2,
-                fallbackTint: encrypted ? AppPalette.communityAvatarBlue : null,
-                fallbackFontSize: encrypted ? 14 : null,
+                radius: AppMessagesLayout.headerAvatar(context) / 2,
                 name: name,
               ),
-          SizedBox(width: encrypted ? 8 : AppSpacing.smd),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,22 +88,18 @@ class ThreadTitle extends StatelessWidget {
                 if (encrypted)
                   Row(
                     children: [
-                      Icon(
-                        Icons.lock_outline,
-                        size: 12,
+                      DzIcon(
+                        DzIcons.lock,
+                        size: 13,
                         color: context.appColors.accentText,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           line,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: AppFontSize.caption,
-                            fontWeight: FontWeight.w600,
-                            color: context.appColors.accentText,
-                          ),
+                          style: lineStyle,
                         ),
                       ),
                     ],
@@ -107,11 +107,9 @@ class ThreadTitle extends StatelessWidget {
                 else if (line.isNotEmpty)
                   Text(
                     line,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                    style: lineStyle,
                   ),
               ],
             ),

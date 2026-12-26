@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -22,7 +26,7 @@ import 'create_beacon_screen.dart'
     show platformPickPlanDate, platformPickPlanTime;
 import 'widgets/shared/area_label.dart';
 import 'widgets/form/discard_plan_dialog.dart';
-import 'widgets/form/plan_choice_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'widgets/form/plan_form.dart';
 import 'widgets/form/plan_form_fields.dart';
 import 'widgets/form/plan_form_page.dart';
@@ -378,6 +382,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
   }
 
   Future<void> _cancelPlan() async {
+    if (_cubit.state.busy) return;
     if (!await confirmCancelPlan(context) || !mounted) return;
     await _cubit.cancelPlan();
   }
@@ -425,7 +430,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
           busyLabel: 'Saving plan',
           draft: _draft,
           form: b == null ? _unready(state) : _form(context, state, b),
-          side: [PlanCancelCard(onCancel: busy ? null : _cancelPlan)],
+          onCancelPlan: _cancelPlan,
         ),
       );
     },
@@ -439,7 +444,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
           Expanded(
             child: Center(
               child: AppEmptyView(
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: title,
                 action: AppPillButton(
                   label: 'Back',
@@ -458,7 +463,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       ? const UserListSkeleton(rows: 2, semanticsLabel: 'Loading plan')
       : Center(
           child: AppEmptyView(
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             title: beaconsErrorMessage(state.error!),
             action: AppPillButton(
               label: 'Retry',
@@ -507,9 +512,9 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       choices: [
         // F28b: only the plan's audience and wider ones.
         if (_audienceOpen)
-          ({required row}) => PlanChoiceField<bool>(
+          ({required row}) => AppChoiceField<bool>(
             label: 'Who can see it',
-            icon: Icons.visibility_outlined,
+            icon: DzIcons.eye,
             values: community ? const [false, true] : const [true],
             selected: !community || _makePublic,
             text: (public) =>
@@ -521,9 +526,9 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
             note: kPlanAudienceWidenNote,
           ),
         if (schedule)
-          ({required row}) => PlanChoiceField<pb.BeaconCost>(
+          ({required row}) => AppChoiceField<pb.BeaconCost>(
             label: 'Cost',
-            icon: Icons.payments_outlined,
+            icon: DzIcons.card,
             values: kPlanCosts,
             selected: _cost!,
             text: costLabel,
@@ -534,17 +539,16 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       ],
       lead: [
         if (schedule && b.acceptedCount > 0)
-          PlanFormNotice(planEditNotice(b.acceptedCount)),
+          AppNote(planEditNotice(b.acceptedCount)),
       ],
-      trail: [
-        _ReadOnly(
-          beacon: b,
-          started: !schedule,
-          showAudience: !_audienceOpen,
-          communityName: _communityName,
-        ),
-        if (state.saveError case final error?) PlanFormError(error),
-      ],
+      preview: () => unawaited(showPlanPreview(context, _draft)),
+      moreTrail: _ReadOnly(
+        beacon: b,
+        started: !schedule,
+        showAudience: !_audienceOpen,
+        communityName: _communityName,
+      ),
+      trail: [if (state.saveError case final error?) PlanFormError(error)],
     );
   }
 }

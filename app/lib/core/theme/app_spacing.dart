@@ -1,19 +1,6 @@
 part of 'app_theme.dart';
 
-abstract final class AppFollowRequests {
-  static const noticeLight = Color(0xFFDCF4EF);
-  static const noticeInkLight = Color(0xFF2A3446);
-  static const declineBorderLight = Color(0xFF7A8392);
-}
-
 abstract final class AppPostDetail {
-  static const ruleLight = Color(0xFFE6EAEE);
-  static const controlBorderLight = Color(0xFFCBD5E1);
-  static const inkLight = Color(0xFF0D1528);
-  static const mutedLight = Color(0xFF5B6475);
-  static const authorFillLight = Color(0xFFCCFBF1);
-  static const authorInkLight = Color(0xFF115E59);
-
   /// [AppColors.rule] of the current theme.
   static Color rule(BuildContext context) => context.appColors.rule;
 
@@ -22,8 +9,7 @@ abstract final class AppPostDetail {
       context.appColors.controlBorder;
 
   /// The phone "Post your reply" bar (the photo viewer's, in the app's
-  /// theme) and the composer's pills: white in light, a raised surface in
-  /// dark.
+  /// theme): white in light, a raised surface in dark.
   static Color replyBarFill(BuildContext context) {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.light
@@ -34,13 +20,10 @@ abstract final class AppPostDetail {
 
 /// Colours and dimensions of a conversation's rows.
 abstract final class AppThread {
-  static const highlight = Color(0xFFDCF4EF);
-
   /// The rail between a reply and its answer.
-  static Color railOf(BuildContext context) => Theme.of(context)
-      .colorScheme
-      .primary
-      .withValues(alpha: AppOpacity.threadRail);
+  static Color railOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primary
+          .withValues(alpha: AppOpacity.threadRail);
 
   /// A reply the viewer just sent.
   static const ownReply = Color(0xFFF0FAF8);
@@ -86,7 +69,10 @@ abstract final class AppSpacing {
   static const double minButtonWidth = 72;
 
   /// Vertical content padding of a text field (dz.css `.field`: 16 x 13).
-  static const double fieldVertical = 13;
+  static const double fieldVertical = 14;
+
+  /// Beside the text of a field, where Material adds 4 more: 16 in all.
+  static const double fieldHorizontal = 12;
 }
 
 /// Icon sizes (dp). Visuals sit inside a 48dp tap target.
@@ -188,6 +174,9 @@ abstract final class AppRadius {
   /// Cards, groups of settings, dialogs and sheets.
   static const double card = 24;
 
+  /// The boxes of the side column.
+  static const double box = 20;
+
   /// Buttons, chips, people and search.
   static const double pill = 999;
 }
@@ -210,12 +199,9 @@ abstract final class AppBreakpoints {
 /// the colours of every other action inside a row (navy on light, pearl on
 /// dark). Its danger red is its own.
 abstract final class AppFollowButton {
-  static const double heightCompact = 32;
-  static const double heightLarge = 36;
+  static const double height = 36;
   static const double paddingH = 16;
-  static const double minWidth = 77;
-  static const double fontCompact = 14;
-  static const double fontLarge = 15;
+  static const double font = 14;
   static const double borderWidth = 1;
   static const double spinner = 16;
   static const double disabledOpacity = 0.5;
@@ -230,11 +216,6 @@ abstract final class AppFollowButton {
   /// Follow, light theme.
   static const Color lightFill = AppPalette.navy;
   static const Color lightFillText = AppPalette.pearl;
-
-  /// Following / Requested outline.
-  static const Color darkBorder = AppPalette.uiBorderOnDark;
-
-  static const Color lightBorder = AppPalette.uiBorderOnLight;
 
   /// Unfollow / Cancel on hover or press, and the Unblock fill.
   static const Color danger = Color(0xFFF4212E);
@@ -305,32 +286,11 @@ abstract final class AppSize {
   /// One row of a header: the top bar row, and the tab row below it.
   static const double headerRow = 53;
 
-  /// The hairline under a Dz header, outside its row (content-box border).
-  static const double dzHeaderBorder = 1;
-
-  /// The Dz feed tab row (DzHome, DzMedia: `height: 46px`, no vertical
-  /// padding) and the DzProfile one (50).
-  static const double dzTabRow = 46;
-  static const double dzTabRowProfile = 50;
-  static const double dzHeaderAction = 44;
-
-  /// Thickness of the active-tab bar (it is as wide as the label).
-  static const double tabIndicator = 4;
-
-  /// Horizontal padding on each side of a content-sized tab label: the label
-  /// gap is 2x this (X: about 43dp on phones, 61dp on wide screens).
-  static const double tabPaddingNarrow = 22;
-  static const double tabPaddingWide = 30;
-
   /// Bottom navigation bar height (X: 54; ours keeps the 56dp M3 height).
   static const double bottomNav = 56;
 
-  /// Rows of the avatar drawer and of the Settings list.
+  /// Rows of the avatar drawer.
   static const double drawerRow = 56;
-  static const double settingsRow = 48;
-
-  /// Chat / Lists style rows (48dp avatar or thumbnail).
-  static const double listRow = 72;
 
   /// The feed column never grows wider than this on wide screens.
   static const double contentMax = 600;
@@ -342,10 +302,12 @@ abstract final class AppSize {
   /// and the side column.
   static const double widePage = contentMax + AppSpacing.lg + sideColumn;
 
-  /// The side column of a tablet on its side: the least room it takes beside
-  /// a page, and the space on each side of it.
-  static const double tabletSideMin = 344;
-  static const double tabletSideGutter = 20;
+  /// The side column of a tablet on its side: the room it takes beside a
+  /// page, the space on each side of its boxes included.
+  static const double tabletSide = 344;
+
+  /// Between the boxes of a side column.
+  static const double sideGap = 14;
 
   /// Width of the avatar drawer (capped at 85 % of the screen).
   static const double drawerWidth = 320;
@@ -365,63 +327,57 @@ abstract final class AppSize {
   /// Visual heights of compact pills (the 48dp tap target stays around them).
   static const double pillCompact = 36;
 
-  /// The wide-layout "Post" pill in the navigation rail (X: 233 x 52).
-  static const double railPostWidth = 233;
-  static const double railPostHeight = 52;
-
-  /// The floating bar as the Dz artboards draw it: 64 tall (radius 32), 16
-  /// from the sides, 14 above the bottom, five 50 round items (was 66 / 20 /
-  /// 24 before the Dz redesign).
+  /// The phone's floating bar: 64 high, 12 from the sides and the bottom.
   static const double floatingNavHeight = 64;
-  static const double floatingNavInset = 16;
-  static const double floatingNavBottom = 14;
+  static const double floatingNavInset = 12;
   static const double floatingNavIcon = 23;
 
-  /// The compose button's gap above the floating bar (artboards: FAB
-  /// `bottom: 96px` = 64 + 14 + 18).
-  static const double floatingFabGap = 18;
-  static const double fabRedesign = 58;
-  static const double avatarRow = 40;
+  /// The floating button, and its gap above the bar.
+  static const double floatingFabGap = 14;
+  static const double fab = 56;
+  static const double avatarRow = 44;
   static const double avatarPost = 42;
   static const double avatarLg = 56;
   static const double avatarXl = 120;
 
   /// Boundary width of outline buttons and chips (component themes).
-  static const double componentBorder = 1.5;
+  static const double componentBorder = 1;
 
   // The tablet layout, 600-1199 dp.
 
   /// Width of the pinned `AppNavRail` (plus the leading safe-area inset).
   static const double railCompact = 80;
 
-  /// Width of the extended `NavigationRail` of the desktop layout (>= 1200
-  /// dp): Material's `minExtendedWidth`, which the app's theme keeps.
-  static const double railExtended = 256;
+  /// Width of the desktop rail and its gap before the page.
+  static const double railExtended = 240;
+  static const double railExtendedGap = 16;
 
   /// Widest a reading column (posts, forms, settings rows) grows inside a
   /// tablet pane; the pane and its header span the full width.
   static const double readableMax = 680;
 
   /// Band B list pane of a list-detail screen: `clamp(0.4 * C, min, max)`.
-  static const double listPaneMin = 320;
-  static const double listPaneMax = 400;
+  static const double listPane = 360;
 
-  /// Max width of a dialog, and of the composer dialogs.
+  /// The categories of Settings beside the open one: on a tablet, and on a
+  /// desktop.
+  static const double settingsPane = 320;
+  static const double settingsPaneDesktop = 330;
+
+  /// Max width of a dialog.
   static const double dialogMax = 560;
 
-  /// A form dialog whose fields scroll inside it (Edit links): its height
-  /// before the window and the keyboard shorten it.
-  static const double formDialogHeight = 640;
-  static const double composerDialogMax = 600;
+  /// A dialog that asks one thing (Report, Appeal).
+  static const double sheetDialog = 480;
 
-  /// Tallest the composer dialogs grow: `min(85 % of H, this)`.
-  static const double composerDialogMaxHeight = 720;
+  /// The plans side by side (Subscriptions).
+  static const double plansDialog = 680;
 
-  /// The desktop reply dialog (desktop ReplyComposer mock, dz.css `.scrim`
-  /// and `.modal`): hung 64 dp under the top of the window, at most this
-  /// tall (the mock's card: the bar, the post, four lines and the footer).
-  static const double desktopModalTop = 64;
-  static const double replyDialogDesktopHeight = 440;
+  /// The post editor over a page: a new post and a reply. What does not fit
+  /// scrolls inside.
+  static const double composerDialogMax = 620;
+  static const double composerDialogHeight = 560;
+  static const double replyDialogHeight = 470;
 
   /// The ring that counts down what is left of a post's length.
   static const double counterRing = 24;
@@ -443,68 +399,22 @@ abstract final class AppSize {
 }
 
 /// Redesign motion tokens.
-/// The one top header of every primary screen (Home, Explore, Plans,
-/// Rankings, Messages, Notifications): [AppTopBarStyle.primary]. Every
-/// dimension of that header comes from here; screens never override them.
+/// The header of every page (`AppHeaderRow`), and the search field that can
+/// stand in it.
 abstract final class AppHeaderTokens {
-  /// The header row (the hairline, when drawn, is under it).
-  static const double row = 64;
+  /// The row's least height on a phone and on wider windows.
+  static const double rowPhone = 60;
+  static const double rowWide = 68;
 
-  /// The hairline under the header when no tab bar follows it.
-  static const double divider = 1;
+  /// Over and under a row of 48 dp buttons: they fit the phone's 60.
+  static const double paddingV = 6;
 
-  /// Visual inset of the leading and trailing controls from the screen edge
-  /// (the content gutter of the pills, search field and rows below).
-  static const double visualInset = 16;
+  /// Between Back, the title and each action.
+  static const double gap = 4;
 
-  /// Row padding at the start: the 48 dp avatar target adds 4 dp of slack
-  /// around the 40 dp avatar, so the avatar is drawn [visualInset] in.
-  static const double paddingStart = visualInset - (target - avatar) / 2;
-
-  /// Row padding at the end: the 44 dp disc's 48 dp tap ring hangs outside
-  /// its layout box (into this padding), so the disc is drawn [visualInset]
-  /// in.
-  static const double paddingEnd = visualInset;
-
-  /// The account avatar (opens the drawer) and its tap target.
-  static const double avatar = 40;
-  static const double target = 48;
-
-  /// Visual gap between the avatar and the title (or search field).
-  static const double titleGap = 12;
-
-  /// The round action disc, its icon, and the gap between two actions.
-  static const double action = 44;
-  static const double actionIcon = 20;
-  static const double actionGap = 8;
-
-  /// The search field in the Search variant (Explore) and the inbox search
-  /// (Messages): one 44 dp pill.
   static const double searchHeight = 44;
-  static const double searchIcon = 18;
+  static const double searchIcon = 20;
   static const double searchFont = 15;
-}
-
-/// The one underline tab bar of the primary screens
-/// ([AppTabBarStyle.primary]).
-abstract final class AppTabTokens {
-  /// The tab row (the 1 dp hairline is under it).
-  static const double row = 46;
-
-  /// Underline thickness (top corners rounded by the same amount), and the
-  /// gap between the label and the underline.
-  static const double indicator = 4;
-  static const double indicatorGap = 10;
-
-  /// Side padding of a content-sized tab, and the inset at each end of the
-  /// row.
-  static const double tabPadding = 12;
-  static const double rowPadding = 12;
-
-  /// Alignment rule: the tabs share the width equally when there are at most
-  /// this many and every label fits its share; otherwise they are
-  /// content-sized, start-aligned and scroll.
-  static const int maxSpreadTabs = 4;
 }
 
 /// The one filter pill of the primary screens ([AppFilterPill]) and its row
@@ -513,8 +423,7 @@ abstract final class AppPillTokens {
   /// Minimum visual height (it grows with the text scale), inside a 48 dp
   /// tap target.
   static const double height = 36;
-  static const double paddingH = 16;
-  static const double border = 1.5;
+  static const double paddingH = 15;
 
   /// Between two pills, and the row's side padding (the content gutter).
   static const double gap = 8;

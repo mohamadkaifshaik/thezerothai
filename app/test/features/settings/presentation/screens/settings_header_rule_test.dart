@@ -39,7 +39,7 @@ void main() {
     if (width < AppBreakpoints.expanded) {
       return Rect.fromLTWH(rtl ? 0 : 80, 0, c, 900);
     }
-    final list = ShellGeometry.listPaneWidthFor(c);
+    final list = ShellGeometry.listPaneWidthFor(c, pane: AppSize.settingsPane);
     final detail = c - list - 1;
     return Rect.fromLTWH(rtl ? 0 : 80 + list + 1, 0, detail, 900);
   }
@@ -82,7 +82,7 @@ void main() {
               reason: '${entry.key} leads at ${entry.value}, not $reference',
             );
           }
-          expect(reference, moreOrLessEquals(AppSpacing.xs));
+          expect(reference, moreOrLessEquals(8));
         },
       );
     }

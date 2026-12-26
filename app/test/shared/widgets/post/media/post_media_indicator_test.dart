@@ -117,7 +117,7 @@ void main() {
     expect(_others, findsNWidgets(4));
   });
 
-  testWidgets('pinned Community shows one full-width photo and pages it', (
+  testWidgets('pinned community shows one full-width photo and pages it', (
     tester,
   ) async {
     await pumpThemed(

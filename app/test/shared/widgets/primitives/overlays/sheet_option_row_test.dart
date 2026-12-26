@@ -1,11 +1,14 @@
 import 'dart:ui' show Tristate;
 
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -16,22 +19,18 @@ const _long =
 Widget _rows({void Function()? onTap}) => Column(
   children: [
     SheetOptionRow(
-      icon: Icons.public,
+      icon: DzIcons.globe,
       label: _long,
       selected: true,
       onTap: onTap ?? () {},
     ),
     SheetOptionRow(
-      icon: Icons.group_outlined,
+      icon: DzIcons.people,
       label: 'Followers',
       selected: false,
       onTap: () {},
     ),
-    const SheetOptionRow(
-      icon: Icons.lock_outline,
-      label: 'Disabled',
-      onTap: null,
-    ),
+    const SheetOptionRow(icon: DzIcons.lock, label: 'Disabled', onTap: null),
   ],
 );
 
@@ -68,9 +67,9 @@ void main() {
         await pumpThemed(tester, _rows(), brightness: brightness);
         final element = tester.element(find.byType(SheetOptionRow).first);
         final colors = element.appColors;
-        expect(find.byIcon(Icons.check), findsOneWidget);
+        expect(findDz(DzIcons.check), findsOneWidget);
         expect(
-          tester.widget<Icon>(find.byIcon(Icons.check)).color,
+          tester.widget<DzIcon>(findDz(DzIcons.check)).color,
           colors.accentText,
         );
         expect(
@@ -97,14 +96,14 @@ void main() {
       await pumpThemed(
         tester,
         SheetOptionRow(
-          icon: Icons.public,
+          icon: DzIcons.globe,
           label: 'Everyone',
           selected: true,
           trailing: const Icon(Icons.radio_button_checked),
           onTap: () {},
         ),
       );
-      expect(find.byIcon(Icons.check), findsNothing);
+      expect(findDz(DzIcons.check), findsNothing);
       expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
     });
 

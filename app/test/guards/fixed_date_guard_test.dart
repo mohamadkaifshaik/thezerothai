@@ -35,15 +35,36 @@ const Map<String, String> _allowlist = {
       'stubs',
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
+  'looks/encryption_look_test.dart':
+      'the page is given its own clock; the days of the devices are printed',
+  'features/graph/presentation/managed_accounts_screen_test.dart':
+      'the day someone was blocked or muted, printed without its year',
+  'looks/settings_look_test.dart':
+      'printed days: a block or a mute, and when a notice was agreed to',
   'looks/explore_look_test.dart':
       'the page names the whole date, years from any real day',
   'looks/search_look_test.dart':
       'a plan far ahead, so its card names the whole date',
+  'looks/studio_plus_look_test.dart':
+      'printed days of a chart; nothing compares them with the real clock',
+  'looks/articles_look_test.dart':
+      'an article years old and a plan far ahead, so both print the whole date',
+  'looks/moderation_console_look_test.dart':
+      'the pages and the fake server get their clock; pictures only',
+  'looks/moderation_look_test.dart':
+      'the page and the log sheet get their clock; pictures only',
+  'shared/widgets/post/card/post_card_log_menu_test.dart':
+      'the card gets its clock; nothing is compared with it',
+  'features/moderation/post_mod_log_sheet_test.dart':
+      'the sheet gets its clock beside the dates of the log',
   'looks/messages_look_test.dart':
       'the rows show the whole date, years from any real day',
   'support/rigs/not_found_rig.dart':
       'the plans start in 2099, so they are ahead of the real clock; the '
       'cards only print the date',
+  'looks/entry_look_test.dart':
+      'a suspension until 2099, so it is in force on any day; only the date '
+      'is printed',
   'looks/group_look_test.dart':
       'the chat is given its own clock; its plan starts in 2099 and only its '
       'day and time are printed',

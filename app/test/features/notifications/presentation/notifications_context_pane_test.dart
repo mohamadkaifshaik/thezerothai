@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
@@ -117,7 +117,7 @@ void main() {
       page: (path) => path == '/notifications'
           ? const NotificationsScreen()
           : Scaffold(
-              appBar: const AppTopBar(title: 'Page'),
+              appBar: const AppPageBar(title: 'Page'),
               body: Text('$path body'),
             ),
       wrap: (app) => MultiRepositoryProvider(
@@ -216,16 +216,14 @@ void main() {
     isProtected: isProtected,
   );
 
-  testWidgets('the card speaks its heading once, with the count', (
+  testWidgets('the card speaks its heading once, with no count', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
     await openDesktop(tester);
 
-    expect(
-      find.bySemanticsLabel('Follow requests, 12 pending'),
-      findsOneWidget,
-    );
+    expect(inSide(find.bySemanticsLabel('Follow requests')), findsOneWidget);
+    expect(inSide(find.text('12')), findsNothing);
     expect(
       find.bySemanticsLabel('Accept follow request from @user1'),
       findsOneWidget,
@@ -291,7 +289,7 @@ void main() {
     expect(find.text('/follow-requests body'), findsOneWidget);
   });
 
-  testWidgets('loading: the same card (title, count, link) over skeleton '
+  testWidgets('loading: the same card (title, link) over skeleton '
       'rows, never the footer alone', (tester) async {
     final later = Completer<GraphPage>();
     answer = () => later.future;
@@ -325,9 +323,7 @@ void main() {
     expect(inCard(find.text('User 2')), findsOneWidget);
   });
 
-  testWidgets('empty list against a stale count: the card keeps its link', (
-    tester,
-  ) async {
+  testWidgets('empty list: the card keeps its link', (tester) async {
     answer = () async => const GraphPage(items: [], nextPageToken: '');
     await openDesktop(tester);
 
@@ -491,7 +487,8 @@ void main() {
       );
       if (feed != null) {
         final page = tester.getSize(find.byType(NotificationsScreen));
-        expect(page.width, feed);
+        // With the column, a line between the two.
+        expect(page.width, feed - 1);
         expect(inSide(card), findsOneWidget);
         expect(inScreen(inlineRow), findsNothing);
         return;
@@ -516,12 +513,12 @@ void main() {
     heights: {...kTabletHeights, 840: 1194},
   );
 
-  // T8e: the readable column. The tabs sit in the 680 column. The bar is
-  // the Notifications-style (Dz) bar: its hairline is its own bottom border,
-  // under the column, with no bleed across the rest of the page.
+  // T8e: the readable column. The tabs sit in the 680 column; the hairline
+  // under them spans the page.
   for (final width in [600.0, 834.0, 839.0, 1024.0]) {
-    testWidgets('${width.toInt()} dp: the tab bar in the column, its '
-        'hairline under it', (tester) async {
+    testWidgets('${width.toInt()} dp: the tab bar in the column', (
+      tester,
+    ) async {
       await open(tester, width: width);
       final primary = tester.getRect(
         find.byKey(const ValueKey('tablet-primary')),
@@ -530,19 +527,6 @@ void main() {
       final bar = tester.getRect(inScreen(find.byType(AppTabBar)));
       expect(bar.width, moreOrLessEquals(column));
       expect(bar.center.dx, moreOrLessEquals(primary.center.dx));
-      final hairline = find.descendant(
-        of: inScreen(find.byType(AppTabBar)),
-        matching: find.byWidgetPredicate((w) {
-          final decoration = w is DecoratedBox ? w.decoration : null;
-          final border = decoration is BoxDecoration ? decoration.border : null;
-          return border is Border && border.bottom.style != BorderStyle.none;
-        }),
-      );
-      final line = tester.getRect(hairline.first);
-      expect(line.left, moreOrLessEquals(bar.left));
-      expect(line.right, moreOrLessEquals(bar.right));
-      expect(line.bottom, moreOrLessEquals(bar.bottom));
-      expect(inScreen(find.byKey(AppTabBar.hairlineKey)), findsNothing);
     });
   }
 }

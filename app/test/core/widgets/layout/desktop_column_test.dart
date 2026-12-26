@@ -1,5 +1,8 @@
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,19 +59,15 @@ Future<void> _pump(
       home: ResponsiveScaffold(
         selectedIndex: 0,
         onDestinationSelected: (_) {},
-        onCompose: () {},
-        // The account chip is as wide as the Post pill.
-        accountChipBuilder: (extended) => const SizedBox(
-          width: AppSize.railPostWidth,
-          height: AppSize.avatarRow,
+        create: ShellFabAction(
+          tooltip: 'New post',
+          icon: DzIcons.compose,
+          onPressed: () {},
         ),
+        accountChipBuilder: (extended) => const SizedBox(height: 56),
         destinations: [
           for (final label in _labels)
-            AppNavDestination(
-              icon: Icons.circle_outlined,
-              selectedIcon: Icons.circle,
-              label: label,
-            ),
+            AppNavDestination(icon: DzIcons.hash, label: label),
         ],
         masterPane: master ? const SizedBox.expand() : null,
         sideColumn: side ? const SizedBox.expand() : null,
@@ -90,11 +89,16 @@ Rect _formula(
 }) => ShellGeometry.desktopColumnFor(
   Size(width, height),
   padding,
-  master: master,
+  master: master ? AppSize.listPane : null,
   side: side,
-  railWidth: tester.getSize(find.byType(NavigationRail)).width,
   textDirection: textDirection,
 );
+
+/// The page's column: the page and the line on each side of it.
+Rect _columnOf(WidgetTester tester) {
+  final page = tester.getRect(find.byKey(_bodyKey));
+  return Rect.fromLTRB(page.left - 1, page.top, page.right + 1, page.bottom);
+}
 
 void _expectRect(Rect actual, Rect expected) {
   expect(actual.left, closeTo(expected.left, 0.01), reason: '$actual');
@@ -125,14 +129,12 @@ void main() {
               side: slot.side,
               textDirection: direction,
             );
-            // At least Material's 256; wider when a label needs it (270
-            // here: "Notifications" in the test font).
             expect(
-              tester.getSize(find.byType(NavigationRail)).width,
-              greaterThanOrEqualTo(AppSize.railExtended),
+              tester.getSize(find.byType(AppNavRail)).width,
+              AppSize.railExtended,
             );
             _expectRect(
-              tester.getRect(find.byKey(_bodyKey)),
+              _columnOf(tester),
               _formula(
                 tester,
                 width: width,
@@ -160,7 +162,7 @@ void main() {
             textDirection: direction,
           );
           _expectRect(
-            tester.getRect(find.byKey(_bodyKey)),
+            _columnOf(tester),
             _formula(
               tester,
               width: 1440,
@@ -179,7 +181,7 @@ void main() {
           'with its labels and the formula follows it', (tester) async {
         await _pump(tester, width: width, textScale: 2);
         _expectRect(
-          tester.getRect(find.byKey(_bodyKey)),
+          _columnOf(tester),
           _formula(tester, width: width),
         );
       });
@@ -191,7 +193,6 @@ void main() {
       final rect = ShellGeometry.desktopColumnFor(
         const Size(1440, 900),
         EdgeInsets.zero,
-        master: false,
         side: true,
       );
       // Row: 256 + 600 + 374 = 1230, so 105 free on each end.
@@ -199,21 +200,30 @@ void main() {
       expect(720 - rect.center.dx, 59);
     });
 
-    test('1200, master pane: the column is squeezed to 594', () {
+    test('1200, master pane: the column is squeezed to 584', () {
       final rect = ShellGeometry.desktopColumnFor(
         const Size(1200, 900),
         EdgeInsets.zero,
-        master: true,
+        master: AppSize.listPane,
         side: true,
       );
-      expect(rect, const Rect.fromLTWH(606, 0, 594, 900));
+      expect(rect, const Rect.fromLTWH(616, 0, 584, 900));
+    });
+
+    test('1440, master pane: list and detail take 974 together', () {
+      final rect = ShellGeometry.desktopColumnFor(
+        const Size(1440, 900),
+        EdgeInsets.zero,
+        master: AppSize.listPane,
+        side: true,
+      );
+      expect(rect.width, 974 - 360);
     });
 
     test('right to left mirrors the row', () {
       final rect = ShellGeometry.desktopColumnFor(
         const Size(1440, 900),
         EdgeInsets.zero,
-        master: false,
         side: true,
         textDirection: TextDirection.rtl,
       );

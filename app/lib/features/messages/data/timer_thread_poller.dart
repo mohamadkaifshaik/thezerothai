@@ -20,7 +20,6 @@ const Duration kThreadCoolWindow = Duration(seconds: 90);
 const Duration kThreadWarmFallbackInterval = Duration(seconds: 30);
 const Duration kThreadWarmFallbackWindow = Duration(seconds: 180);
 const Duration kThreadIdleTailInterval = Duration(seconds: 60);
-const Duration kThreadHotInterval = kThreadBurstInterval;
 const Duration kThreadHotIntervalWithPush = Duration(seconds: 30);
 const Duration kThreadWarmInterval = Duration(seconds: 45);
 const Duration kThreadHotWindow = Duration(minutes: 2);

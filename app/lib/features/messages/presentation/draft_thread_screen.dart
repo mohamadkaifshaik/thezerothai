@@ -1,3 +1,5 @@
+import 'messages_list_detail.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -15,7 +17,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../graph/presentation/bloc/common_ground_cubit.dart';
 import '../../graph/presentation/widgets/common_ground_line.dart';
-import '../../graph/presentation/widgets/shared_with_line.dart'
+import '../../graph/presentation/widgets/shared_line_builder.dart'
     show commonGroundOf;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../domain/first_message_openers.dart';
@@ -31,6 +33,7 @@ import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../domain/e2ee/device/encryption_access.dart';
 import '../domain/e2ee/device/encryption_device.dart';
 import '../domain/messaging_feature_flag.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/message_composer_cubit.dart';
 import 'e2ee/encrypted_thread_items.dart';
 import 'e2ee/encryption_access_builder.dart';
@@ -83,7 +86,7 @@ class DraftThreadScreen extends StatelessWidget {
         appBar: const AppPageBar(title: 'Messages'),
         body: const Center(
           child: AppEmptyView(
-            icon: Icons.mail_outline,
+            icon: DzIcons.mail,
             title: "Messages aren't available yet",
           ),
         ),
@@ -276,7 +279,7 @@ class _DraftViewState extends State<_DraftView> {
   Widget build(BuildContext context) {
     _sideColumn.set(
       context,
-      active: shellSideColumnBeside(context),
+      active: true,
       builder: (context) => ThreadSideBoxes(
         peer: peer,
         onViewProfile: peer.handle.isEmpty
@@ -295,6 +298,7 @@ class _DraftViewState extends State<_DraftView> {
               AppBackHeader(
                 title: name,
                 onBack: () => _back(context),
+                showBack: !ConversationsMasterScope.shownOf(context),
                 titleContent: ThreadPeerHeader(peer: peer),
               ),
               Expanded(
@@ -464,9 +468,8 @@ class _FirstMessageHero extends StatelessWidget {
     final name = peer.displayName.isEmpty
         ? '@${peer.handle}'
         : peer.displayName;
-    final body = theme.textTheme.bodyLarge?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final body = AppTextStyles.dzBody(theme)
+        .copyWith(color: theme.colorScheme.onSurfaceVariant);
     // Centred while it fits; scrolls on a short window or at a large text
     // scale instead of overflowing.
     return LayoutBuilder(
@@ -494,27 +497,23 @@ class _FirstMessageHero extends StatelessWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        'Say hello to $name',
+                        'Say hello to ${name.split(' ').first}',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.titleLarge,
+                        style: AppTextStyles.dzTitle(theme),
                       ),
                     ),
                     CommonGroundLine(
                       cubit: ground,
                       userId: peer.userId,
-                      builder: (context, line) => line == null
-                          ? const SizedBox.shrink()
-                          : Text(
-                              line,
-                              textAlign: TextAlign.center,
-                              style: body,
-                            ),
-                    ),
-                    Text(
-                      'Unless you follow each other, your first message '
-                      'arrives as a request.',
-                      textAlign: TextAlign.center,
-                      style: body,
+                      builder: (context, line) => Text(
+                        [
+                          if (line != null) '$line.',
+                          'Unless you follow each other, your first message '
+                              'arrives as a request.',
+                        ].join(' '),
+                        textAlign: TextAlign.center,
+                        style: body,
+                      ),
                     ),
                   ],
                 ),
@@ -567,9 +566,11 @@ class _Openers extends StatelessWidget {
                       runSpacing: AppSpacing.xs,
                       children: [
                         for (final opener in openers)
-                          ActionChip(
+                          AppFilterPill(
                             // A long title stays whole, over two lines.
-                            label: Text(opener, maxLines: 3),
+                            label: opener,
+                            maxLines: 3,
+                            selected: false,
                             onPressed: () => context
                                 .read<MessageComposerCubit>()
                                 .textChanged(opener),

@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../gen/dzeroth/location/v1/location.pb.dart' as loc;
-import '../../../../../gen/dzeroth/location/v1/location.pbenum.dart' show AreaKind;
+import '../../../../../gen/dzeroth/location/v1/location.pbenum.dart'
+    show AreaKind;
 import '../../../../location/domain/location_feature_flag.dart';
 
 /// Whether `location` is on for the caller (false when no session is above,
@@ -61,7 +64,7 @@ class AreaLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.place_outlined, size: AppIconSize.sm, color: color),
+        DzIcon(DzIcons.mapPin, size: AppIconSize.sm, color: color),
         const SizedBox(width: AppSpacing.xs),
         Flexible(
           child: Text(

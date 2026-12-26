@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image/image_picker_service.dart';
 import '../../domain/photo_edit.dart';
@@ -47,7 +47,7 @@ Future<PhotoEditResult?> showPhotoEditor(
     onSaveToGallery: onSaveToGallery,
     picker: picker ?? PlatformImagePickerService(),
   );
-  if (TabletModalHost.of(context) != null) {
+  if (opensAsDialog(context)) {
     return showEditorWindow(context, semanticLabel: label, builder: editor);
   }
   return showAppSheet<PhotoEditResult>(

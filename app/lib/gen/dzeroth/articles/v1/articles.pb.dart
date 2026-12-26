@@ -482,10 +482,16 @@ class ListArticlesResponse extends $pb.GeneratedMessage {
   factory ListArticlesResponse({
     $core.Iterable<Article>? articles,
     $core.String? nextPageToken,
+    $core.Iterable<$2.PostView>? posts,
+    $core.int? draftCount,
+    $core.int? publishedCount,
   }) {
     final result = ListArticlesResponse._();
     if (articles != null) result.articles.addAll(articles);
     if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    if (posts != null) result.posts.addAll(posts);
+    if (draftCount != null) result.draftCount = draftCount;
+    if (publishedCount != null) result.publishedCount = publishedCount;
     return result;
   }
 
@@ -506,6 +512,10 @@ class ListArticlesResponse extends $pb.GeneratedMessage {
     ..pPM<Article>(1, _omitFieldNames ? '' : 'articles',
         subBuilder: Article.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..pPM<$2.PostView>(3, _omitFieldNames ? '' : 'posts',
+        subBuilder: $2.PostView.$_createMessage)
+    ..aI(4, _omitFieldNames ? '' : 'draftCount')
+    ..aI(5, _omitFieldNames ? '' : 'publishedCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -542,6 +552,31 @@ class ListArticlesResponse extends $pb.GeneratedMessage {
   $core.bool hasNextPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearNextPageToken() => $_clearField(2);
+
+  /// The root posts of the listed published articles, for their cover, day and numbers (the caller is their author, so
+  /// view_count is always set where view counts are on). Match one to its article by post_id; an article whose post
+  /// could not be read has none. Empty for drafts, whose cover_url is on the article itself.
+  @$pb.TagNumber(3)
+  $pb.PbList<$2.PostView> get posts => $_getList(2);
+
+  /// How many drafts and published articles the caller has. On the first page only, and absent when not known.
+  @$pb.TagNumber(4)
+  $core.int get draftCount => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set draftCount($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDraftCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDraftCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get publishedCount => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set publishedCount($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPublishedCount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPublishedCount() => $_clearField(5);
 }
 
 class SaveArticleRequest extends $pb.GeneratedMessage {

@@ -3,34 +3,26 @@ part of 'app_theme.dart';
 /// Redesign typography tokens (ADR-0033 §2). [buildAppTextTheme] and
 /// [AppTextStyles] are built from them.
 abstract final class AppTypeTokens {
-  static const List<double> displaySizes = [28, 32, 36, 40, 48, 52];
   static const double displayTracking = -0.035;
   static const double displayLineHeight = 1.02;
   static const double eyebrowSize = 12;
-
-  /// Tablet and desktop scale (dz.css, `--type-scale` 1): captions 12-13,
-  /// secondary 14, body and row titles 15, buttons and the Post pill 17, the
-  /// desktop rail labels 17 (one step with the Post pill under them), card
-  /// and section titles 19, bar titles 20.
-  static const double railLabelSize = 17;
 
   /// Inter optical sizes: text 14, display 32 from 20 sp up.
   static const double opszText = 14;
   static const double opszDisplay = 32;
   static const double displayOpszFrom = 20;
-  static const double cardTitleSize = 19;
   static const FontWeight eyebrowWeight = FontWeight.w700;
   static const double eyebrowTracking = 0.24;
   static const double wordmarkSize = 15;
   static const FontWeight wordmarkWeight = FontWeight.w700;
   static const double wordmarkTracking = 0.13;
   static const double bodySize = 15;
-  static const double bodyLineHeight = 1.42;
+  static const double bodyLineHeight = 22 / 15;
 
   static const FontWeight weightDisplay = FontWeight.w800;
   static const FontWeight weightUi = FontWeight.w700;
   static const FontWeight weightLabel = FontWeight.w600;
-  static const FontWeight weightBody = FontWeight.w500;
+  static const FontWeight weightBody = FontWeight.w400;
 }
 
 /// The text sizes (sp) of a style written out in a widget. Prefer a role of
@@ -122,30 +114,32 @@ TextTheme buildAppTextTheme() {
   const w800 = AppTypeTokens.weightDisplay;
   const w700 = AppTypeTokens.weightUi;
   const w600 = AppTypeTokens.weightLabel;
-  const w500 = AppTypeTokens.weightBody;
+  const w400 = AppTypeTokens.weightBody;
   const display = AppFonts.display;
   const body = AppFonts.body;
   return TextTheme(
     displayLarge: _display(52),
     displayMedium: _display(40),
-    displaySmall: _display(28),
+    // The title of a page that says one thing.
+    displaySmall: _type(display, 28, w800, height: 33 / 28, tracking: -0.03),
     headlineLarge: _type(display, 24, w800, height: 1.25),
     headlineMedium: _type(display, 22, w800, height: 1.25),
     headlineSmall: _type(display, 20, w800, height: 1.25),
     // Top bar and screen titles.
     titleLarge: _type(display, 20, w800, height: 1.25),
-    titleMedium: _type(body, 17, w700, height: 1.3),
+    // The head of a section or a card.
+    titleMedium: _type(body, 17, w700, height: 24 / 17, tracking: -0.01),
     // Display names, section titles: 15 sp on a 20 dp line.
     titleSmall: _type(body, 15, w700, height: 1.33),
     // Post body and composer text.
     bodyLarge: _type(
       body,
       AppTypeTokens.bodySize,
-      w500,
+      w400,
       height: AppTypeTokens.bodyLineHeight,
     ),
-    bodyMedium: _type(body, 14, w500, height: 1.4),
-    bodySmall: _type(body, 13, w500, height: 1.35),
+    bodyMedium: _type(body, 14, w400, height: 20 / 14),
+    bodySmall: _type(body, 13, w400, height: 18 / 13),
     // Buttons.
     labelLarge: _type(body, 15, w700, height: 1.33),
     labelMedium: _type(body, 14, w600, height: 1.33),
@@ -166,24 +160,6 @@ abstract final class AppTextStyles {
     height: 1.33,
     tracking: AppTypeTokens.eyebrowTracking,
   ).copyWith(color: theme.colorScheme.onSurfaceVariant);
-
-  /// The title of a side-column card ("Talked about today", "You might like",
-  /// "Follow requests"; dz.css `.box h3`): Inter Display 19 sp w800.
-  static TextStyle cardTitle(ThemeData theme) => _type(
-    AppFonts.display,
-    AppTypeTokens.cardTitleSize,
-    AppTypeTokens.weightDisplay,
-    height: 1.25,
-    tracking: -0.01,
-  ).copyWith(color: theme.colorScheme.onSurface);
-
-  /// [cardTitle] from 600 dp up; the phone keeps its 17 sp w700 title.
-  static TextStyle? cardTitleFor(BuildContext context) {
-    final theme = Theme.of(context);
-    return MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile
-        ? cardTitle(theme)
-        : theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
-  }
 
   /// Size of a security code group by width: desktop, tablet, phone.
   static const double securityCodeFigureDesktop = 20;
@@ -246,22 +222,11 @@ abstract final class AppTextStyles {
         fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
       );
 
-  static const _h = AppFonts.heading;
   static const _b = AppFonts.body;
-
-
-  /// Page headline (ZArea, ZCreateProfile, ZSignIn): Inter 30/800, -0.8, 36.
-  static TextStyle dzHeadlineL(ThemeData t) =>
-      _dz(t, _b, 30, FontWeight.w800, line: 36, spacing: -0.8);
 
   /// Hero title of a detail page (ZPlanDetail): Inter 26/800, -0.6, 31.
   static TextStyle dzHeroTitle(ThemeData t) =>
       _dz(t, _b, 26, FontWeight.w800, line: 31, spacing: -0.6);
-
-  /// Screen title in a Dz header (DzPlans, DzMessages) and the Settings back
-  /// header (DzSettings): Inter Display 24/800.
-  static TextStyle dzScreenTitle(ThemeData t) =>
-      _dz(t, _h, 24, FontWeight.w800, line: 30);
 
   /// Screen title in a Z header (ZNotifications): Inter 24/800, -0.5.
   static TextStyle dzScreenTitleZ(ThemeData t) =>
@@ -272,11 +237,7 @@ abstract final class AppTextStyles {
   /// Back-header title of the Z screens (ZBookmarks, ZLists, ZSignIn...):
   /// Inter 22/800, -0.4.
   static TextStyle dzTitle(ThemeData t) =>
-      _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.4);
-
-  /// The composer's header title (DzCompose): Inter Display 18/800.
-  static TextStyle dzComposeTitle(ThemeData t) =>
-      _dz(t, _h, 18, FontWeight.w800, line: 24);
+      _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.44);
 
   /// Card and section heading (ZCommunities, ZExplore, ZDataUsage): Inter
   /// 18/800.
@@ -285,7 +246,7 @@ abstract final class AppTextStyles {
 
   /// Smaller section heading (DzHome): Inter 17/700.
   static TextStyle dzHeadingS(ThemeData t) =>
-      _dz(t, _b, 17, FontWeight.w700, line: 22);
+      _dz(t, _b, 17, FontWeight.w700, line: 24, spacing: -0.17);
 
   /// Card title (ZLists, ZPlanDetail, ZStudio, ZPlus): Inter 16/800.
   static TextStyle dzCardTitle(ThemeData t) =>
@@ -294,7 +255,7 @@ abstract final class AppTextStyles {
   /// The wordmark in the Home bar (DzHome, DzMedia): Inter Display 17/800, 5 px
   /// spacing.
   static TextStyle dzWordmark(ThemeData t) =>
-      _dz(t, _h, 17, FontWeight.w800, line: 22, spacing: 5);
+      _dz(t, _b, 16, FontWeight.w800, line: 22, spacing: 1.28);
 
   /// The italic "D0" monogram inside an avatar: 14/800 italic (12 for a 36 dp
   /// avatar, 22-26 for hero avatars via [size]). [family] is [AppFonts.heading] (Inter Display) on
@@ -305,23 +266,31 @@ abstract final class AppTextStyles {
     String family = AppFonts.heading,
   }) => _dz(t, family, size, FontWeight.w800, italic: true, line: size * 1.2);
 
-  /// Section caps (DzSettings, ZEncryption, ZNotifSettings): Inter 12/700
-  /// with 2.5 px spacing (uppercase at the call site).
-  static TextStyle dzSectionCaps(ThemeData t) =>
-      _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 2.5, muted: true);
-
-  /// Eyebrow over a headline (ZWelcome, ZPlus, ZCreateProfile): Inter
-  /// 13/700, 2 px spacing.
-  static TextStyle dzEyebrow(ThemeData t) =>
-      _dz(t, _b, 13, FontWeight.w700, line: 18, spacing: 2, muted: true);
-
   /// Row title: Inter 16/700.
   static TextStyle dzRowTitle(ThemeData t) =>
       _dz(t, _b, 16, FontWeight.w700, line: 22);
 
   /// Compact row title and author name: Inter 15/700.
   static TextStyle dzRowTitleS(ThemeData t) =>
-      _dz(t, _b, 15, FontWeight.w700, line: 21);
+      _dz(t, _b, 15, FontWeight.w700, line: 20);
+
+  /// The title of a page that says one thing (signing in, the first steps):
+  /// 28 on a phone, 30 beside the panel and in a card.
+  static TextStyle dzEntryTitle(BuildContext context) {
+    final style = Theme.of(context).textTheme.displaySmall!;
+    return MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+        ? style
+        : style.copyWith(fontSize: 30, height: 36 / 30, letterSpacing: -.9);
+  }
+
+  /// The sentence under it: Inter 16 on a 24 line, muted.
+  static TextStyle dzLead(ThemeData t) => _dz(
+    t,
+    _b,
+    16,
+    FontWeight.w400,
+    line: 24,
+  ).copyWith(color: t.colorScheme.onSurfaceVariant);
 
   /// Body text: Inter 15 on a 22 line.
   static TextStyle dzBody(ThemeData t) =>
@@ -341,7 +310,7 @@ abstract final class AppTextStyles {
 
   /// Meta line: Inter 13, muted.
   static TextStyle dzMeta(ThemeData t) =>
-      _dz(t, _b, 13, FontWeight.w400, line: 19, muted: true);
+      _dz(t, _b, 13, FontWeight.w400, line: 18, muted: true);
 
   /// Footnote: Inter 12, muted.
   static TextStyle dzFootnote(ThemeData t) =>
@@ -356,24 +325,11 @@ abstract final class AppTextStyles {
   static TextStyle dzTab(ThemeData t, {bool selected = false}) =>
       _dz(t, _b, 15, selected ? FontWeight.w700 : FontWeight.w600, line: 20);
 
-  /// Chip label: Inter 15/600.
+  /// Chip label: Inter 14/600.
   static TextStyle dzChip(ThemeData t) =>
-      _dz(t, _b, 15, FontWeight.w600, line: 20);
+      _dz(t, _b, 14, FontWeight.w600, line: 20);
 
   /// Small pill button label (Follow): Inter 14/700.
   static TextStyle dzButtonS(ThemeData t) =>
       _dz(t, _b, 14, FontWeight.w700, line: 20);
-
-  /// The accented part of a display headline, in the accent text colour
-  /// (tealText on light, tealElectric on dark; AA at any size). [size] is one
-  /// of [AppTypeTokens.displaySizes].
-  static TextStyle displayAccent(ThemeData theme, {double size = 28}) {
-    assert(AppTypeTokens.displaySizes.contains(size), 'not a display size');
-    final colors =
-        theme.extension<AppColors>() ??
-        (theme.brightness == Brightness.dark
-            ? AppColors.dark
-            : AppColors.light);
-    return _display(size).copyWith(color: colors.accentText);
-  }
 }

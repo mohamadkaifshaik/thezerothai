@@ -8,6 +8,7 @@ import 'package:dzeroth/features/notifications/presentation/widgets/notification
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
@@ -252,6 +253,35 @@ void main() {
       expect(find.byType(AppAvatar), findsOneWidget);
       handle.dispose();
     });
+  });
+
+  testWidgets('a plan gone with its host names a role, not a person', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final n = notif(
+      'gone',
+      type: NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED,
+      beaconId: '1234567890123456789',
+    )..actor = common.AuthorSnapshot(displayName: 'The host');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NotificationRow(
+            notification: n,
+            unread: false,
+            now: kNotifBase,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(NotificationRow)).label,
+      startsWith('The host cancelled a plan you joined'),
+    );
+    expect(tester.takeException(), isNull);
+    handle.dispose();
   });
 
   testWidgets('a plan update reads "changed a plan you joined"', (

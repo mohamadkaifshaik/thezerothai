@@ -20,7 +20,7 @@ List<common.AuthorSnapshot> groupFaces(
           if (m.user.userId != ownUserId && m.user.handle.isNotEmpty) m.user,
       ].take(_kFaces).toList();
 
-/// A group's picture: two of its members, one over the other, in a square of
+/// A group's picture: its photo, else two of its members, one over the other, in a square of
 /// [size]. With one other member the second place is the group's initials, and
 /// with nobody known the initials stand alone.
 class GroupPicture extends StatelessWidget {
@@ -44,6 +44,17 @@ class GroupPicture extends StatelessWidget {
       name: group.name,
       fallbackTint: InboxChatRow.avatarTint(context, group.name),
     );
+    final photo = size > 60 ? group.avatarUrl : group.avatarThumbUrl;
+    if (photo.isNotEmpty) {
+      return ExcludeSemantics(
+        child: AppAvatar(
+          url: photo,
+          radius: size / 2,
+          name: group.name,
+          fallbackTint: InboxChatRow.avatarTint(context, group.name),
+        ),
+      );
+    }
     if (faces.isEmpty) return ExcludeSemantics(child: initials(size));
     // Each face is two thirds of the square; the front one has a ring of the
     // page's colour.

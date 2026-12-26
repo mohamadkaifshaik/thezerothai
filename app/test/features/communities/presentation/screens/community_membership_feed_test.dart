@@ -184,7 +184,7 @@ void main() {
     verifyNever(() => timeline.forgetFeed(feed));
   });
 
-  testWidgets('empty feed, outsider: Join Community joins', (tester) async {
+  testWidgets('empty feed, outsider: Join community joins', (tester) async {
     stubRole(pb.CommunityRole.COMMUNITY_ROLE_NONE);
     stubFeed(snapshotOf([]));
     when(
@@ -197,10 +197,10 @@ void main() {
     );
     await open(tester);
     expect(
-      find.text('Join this Community to start the conversation.'),
+      find.text('Join this community to start the conversation.'),
       findsOneWidget,
     );
-    final cta = find.widgetWithText(AppPillButton, 'Join Community');
+    final cta = find.widgetWithText(AppPillButton, 'Join community');
     expect(cta, findsOneWidget);
     expect(tester.getSize(cta).height, greaterThanOrEqualTo(48));
 
@@ -220,7 +220,7 @@ void main() {
     stubFeed(snapshotOf([]));
     await open(tester);
     expect(find.text('Write the first post'), findsOneWidget);
-    expect(find.text('Join Community'), findsNothing);
+    expect(find.text('Join community'), findsNothing);
   });
 
   testWidgets('empty feed, member with posts off: no call to action', (
@@ -230,7 +230,7 @@ void main() {
     stubFeed(snapshotOf([]));
     await open(tester, features: const {'communities'});
     expect(find.text('Write the first post'), findsNothing);
-    expect(find.text('Join Community'), findsNothing);
+    expect(find.text('Join community'), findsNothing);
   });
 
   testWidgets('empty feed, banned: no call to action', (tester) async {
@@ -238,7 +238,7 @@ void main() {
     stubFeed(snapshotOf([]));
     await open(tester);
     expect(find.text('Write the first post'), findsNothing);
-    expect(find.text('Join Community'), findsNothing);
+    expect(find.text('Join community'), findsNothing);
     expect(find.text('No posts yet'), findsOneWidget);
   });
 }

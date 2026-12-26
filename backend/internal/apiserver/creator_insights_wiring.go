@@ -32,9 +32,13 @@ func (a topPostsAdapter) TopPostsByViews(ctx context.Context, uid string, limit 
 	}
 	out := make([]identity.TopPost, 0, len(ps))
 	for _, p := range ps {
+		thumb := ""
+		if len(p.Media) > 0 {
+			thumb = p.Media[0].ThumbURL
+		}
 		out = append(out, identity.TopPost{
 			ID: p.ID, Text: cutText(p.Text, topPostTextMax), CreatedAt: p.CreatedAt, ViewCount: p.ViewCount,
-			LikeCount: p.LikeCount, RepostCount: p.RepostCount, ReplyCount: p.ReplyCount, QuoteCount: p.QuoteCount,
+			LikeCount: p.LikeCount, RepostCount: p.RepostCount, ReplyCount: p.ReplyCount, QuoteCount: p.QuoteCount, ThumbURL: thumb,
 		})
 	}
 	return out, nil

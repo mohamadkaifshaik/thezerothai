@@ -92,12 +92,15 @@ void main() {
     });
   });
 
-  test('planCounts: the plans of each area, "a few" without a number', () async {
-    final counts = await build().planCounts();
-    expect(counts.keys, ['in.x', 'in.x.one']);
-    expect(counts['in.x'], const AreaPlans(plans: 40));
-    expect(counts['in.x.one'], const AreaPlans.few());
-  });
+  test(
+    'planCounts: the plans of each area, "a few" without a number',
+    () async {
+      final counts = await build().planCounts();
+      expect(counts.keys, ['in.x', 'in.x.one']);
+      expect(counts['in.x'], const AreaPlans(plans: 40));
+      expect(counts['in.x.one'], const AreaPlans.few());
+    },
+  );
 
   test('planCounts: nothing is sent with location off', () async {
     enabled = false;

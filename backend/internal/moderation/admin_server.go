@@ -32,6 +32,7 @@ type CaseStore interface {
 	ClaimCase(ctx context.Context, actor Actor, id string, expected int64, now time.Time) (Case, error)
 	ReleaseCase(ctx context.Context, actor Actor, id string, expected int64, now time.Time) (Case, error)
 	ResolveCase(ctx context.Context, actor Actor, p ResolveCaseParams) (ResolveCaseResult, error)
+	AccountHistory(ctx context.Context, c Case) ([]HistoryEntry, error)
 }
 
 var _ CaseStore = (*FirestoreRepo)(nil)
@@ -264,6 +265,11 @@ func (s *AdminServer) GetCase(ctx context.Context, req *connect.Request[moderati
 				ActorId: e.Actor.UID, PriorState: e.PriorState, NewState: e.NewState, ReasonCode: e.ReasonCode, Note: e.Note, At: ts(e.At)})
 		}
 	}
+	history, err := s.d.Cases.AccountHistory(ctx, d.Case)
+	if err != nil {
+		return nil, mapCaseErr(err, a.UID)
+	}
+	out.AccountHistory = historyToProto(history, a.UID)
 	return connect.NewResponse(out), nil
 }
 
@@ -377,7 +383,7 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 		if updater, ok := s.d.Cases.(interface {
 			UpdateReporterOutcome(context.Context, string, bool, time.Time) error
 		}); ok {
-			upheld := action == CaseActionTakedown
+			upheld := action.Upheld()
 			for _, rep := range d.Reports {
 				if rep.ReporterID != "" {
 					_ = updater.UpdateReporterOutcome(ctx, rep.ReporterID, upheld, now)
@@ -575,6 +581,8 @@ func caseActionFromProto(a moderationv1.CaseAction) CaseAction {
 		return CaseActionDismiss
 	case moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT:
 		return CaseActionTakedown
+	case moderationv1.CaseAction_CASE_ACTION_ACCOUNT_ENFORCED:
+		return CaseActionEnforced
 	}
 	return ""
 }
@@ -585,6 +593,8 @@ func caseActionToProto(a CaseAction) moderationv1.CaseAction {
 		return moderationv1.CaseAction_CASE_ACTION_DISMISS
 	case CaseActionTakedown:
 		return moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT
+	case CaseActionEnforced:
+		return moderationv1.CaseAction_CASE_ACTION_ACCOUNT_ENFORCED
 	}
 	return moderationv1.CaseAction_CASE_ACTION_UNSPECIFIED
 }

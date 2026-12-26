@@ -68,7 +68,7 @@ void main() {
     expect(find.byTooltip('Play video'), findsOneWidget);
   });
 
-  testWidgets('pinned Community shows inline video controls on its poster', (
+  testWidgets('pinned community shows inline video controls on its poster', (
     tester,
   ) async {
     await pumpThemed(

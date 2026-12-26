@@ -7,9 +7,13 @@ class ThreadPeerHeader extends StatelessWidget {
     super.key,
     required this.peer,
     this.encrypted = false,
+    this.shared,
   });
 
   final bool encrypted;
+
+  /// What the viewer shares with them, after the handle.
+  final String? shared;
 
   final common.AuthorSnapshot peer;
 
@@ -30,6 +34,7 @@ class ThreadPeerHeader extends StatelessWidget {
         'End-to-end encrypted'
       else if (hasName && peer.handle.isNotEmpty)
         '@${peer.handle}',
+      ?shared,
       if (canOpen) 'View profile',
     ].join(', ');
     return ThreadTitle(
@@ -37,9 +42,11 @@ class ThreadPeerHeader extends StatelessWidget {
       avatarUrl: peer.avatarUrl,
       line: encrypted
           ? 'End-to-end encrypted'
-          : hasName && peer.handle.isNotEmpty
-          ? '@${peer.handle}'
-          : '',
+          : [
+              if (hasName && peer.handle.isNotEmpty) '@${peer.handle}',
+              if (shared case final shared?)
+                '${shared[0].toLowerCase()}${shared.substring(1)}',
+            ].join(', '),
       encrypted: encrypted,
       verified: verified,
       semanticLabel: label,
@@ -85,14 +92,14 @@ class _InfoMenu extends StatelessWidget {
     return PopupMenuButton<_MenuAction>(
       tooltip: 'Conversation info',
       enabled: enabled,
-      icon: const Icon(Icons.info_outline, size: 22),
+      icon: const DzIcon(DzIcons.info, size: AppIconButton.iconSize),
       onSelected: onSelected,
       itemBuilder: (context) => [
         if (showEncryption)
           const PopupMenuItem(
             value: _MenuAction.encryption,
             child: AppMenuItemRow(
-              icon: Icons.lock_outline,
+              icon: DzIcons.lock,
               label: kEncryptionEntryLabel,
             ),
           ),
@@ -100,7 +107,7 @@ class _InfoMenu extends StatelessWidget {
           const PopupMenuItem(
             value: _MenuAction.timer,
             child: AppMenuItemRow(
-              icon: Icons.timer_outlined,
+              icon: DzIcons.clock,
               label: kMessageTimerTitle,
             ),
           ),
@@ -112,21 +119,18 @@ class _InfoMenu extends StatelessWidget {
         if (canBlock)
           PopupMenuItem(
             value: _MenuAction.block,
-            child: AppMenuItemRow(icon: Icons.block, label: 'Block$handle'),
+            child: AppMenuItemRow(icon: DzIcons.ban, label: 'Block$handle'),
           ),
         if (showReport)
           PopupMenuItem(
             value: _MenuAction.report,
             enabled: canReport,
-            child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
-              label: 'Report$handle',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.flag, label: 'Report$handle'),
           ),
         const PopupMenuItem(
           value: _MenuAction.delete,
           child: AppMenuItemRow(
-            icon: Icons.delete_outline,
+            icon: DzIcons.trash,
             label: 'Delete conversation',
             destructive: true,
           ),
@@ -188,7 +192,7 @@ class _InfoSheetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppIconButton(
-      icon: Icons.info_outline,
+      icon: DzIcons.info,
       tooltip: kConversationInfoLabel,
       onPressed: enabled ? () => unawaited(_open(context)) : null,
     );
@@ -284,12 +288,9 @@ class _EncryptedEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Center(
       child: AppEmptyView(
-        icon: Icons.chat_bubble_outline,
+        icon: DzIcons.reply,
         title: 'No messages yet',
-        action: ConversationEncryptionNote(
-          encrypted: true,
-          textAlign: TextAlign.center,
-        ),
+        action: ConversationEncryptionNote(textAlign: TextAlign.center),
       ),
     );
   }

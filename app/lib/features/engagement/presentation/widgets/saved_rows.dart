@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -11,7 +12,7 @@ class SavedNoMatches extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const AppEmptyView(
-    icon: Icons.search_off,
+    icon: DzIcons.search,
     title: 'No matches',
     subtitle: 'Try a name, or a word from the post.',
   );
@@ -54,7 +55,7 @@ class OpenedPostLine extends StatelessWidget {
             ),
           ),
           AppIconButton(
-            icon: Icons.close,
+            icon: DzIcons.close,
             tooltip: 'Remove from history',
             onPressed: onRemove,
           ),

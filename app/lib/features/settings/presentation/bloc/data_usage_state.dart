@@ -10,12 +10,15 @@ part 'data_usage_state.freezed.dart';
 abstract class DataUsageState with _$DataUsageState {
   const factory DataUsageState({
     @Default(false) bool dataSaver,
-    @Default(HighQualityImages.mobileAndWifi) HighQualityImages images,
-    @Default(HighQualityUploads.mobileAndWifi) HighQualityUploads uploads,
-    @Default(AutoplayMedia.mobileAndWifi) AutoplayMedia autoplay,
+    @Default(DataUse.always) DataUse images,
+    @Default(DataUse.always) DataUse uploads,
+    @Default(DataUse.always) DataUse autoplay,
 
     /// The connection is metered (mobile data).
     @Default(false) bool metered,
+
+    /// Wi-Fi and mobile data can be told apart (not on the web).
+    @Default(true) bool networkKnown,
 
     /// The saved choices have been read.
     @Default(false) bool loaded,
@@ -23,22 +26,22 @@ abstract class DataUsageState with _$DataUsageState {
 
   const DataUsageState._();
 
-  /// See [feedMayLoadFullImage].
-  bool get feedMayLoadFull => feedMayLoadFullImage(
-    dataSaver: dataSaver,
-    images: images,
-    metered: metered,
-  );
+  /// [choice] as it holds now: Data saver turns Always into On Wi-Fi. Where the
+  /// connection is not known, Data saver counts it as mobile data.
+  bool _allowed(DataUse choice) => choice
+      .saving(on: dataSaver)
+      .allows(metered: metered || (dataSaver && !networkKnown));
 
-  /// Whether feed videos and GIFs may start by themselves (see
-  /// [feedMayAutoplay] in the domain).
-  bool get mayAutoplay => feedMayAutoplay(
-    dataSaver: dataSaver,
-    autoplay: autoplay,
-    metered: metered,
-  );
+  /// Whether the feed may load a photo's full `url` when its thumbnail is too
+  /// small for the frame. False means the thumbnail only (the detail view and
+  /// the photo viewer still load the full image on open).
+  bool get feedMayLoadFull => _allowed(images);
 
-  /// See [uploadQualityFor].
+  /// Whether videos and GIFs in feeds may start by themselves while on screen:
+  /// videos muted, one at a time.
+  bool get mayAutoplay => _allowed(autoplay);
+
+  /// The size a post photo is processed at on the current connection.
   ImageQuality get uploadQuality =>
-      uploadQualityFor(uploads: uploads, metered: metered);
+      _allowed(uploads) ? ImageQuality.high : ImageQuality.standard;
 }

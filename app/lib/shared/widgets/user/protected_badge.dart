@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// The small lock after the name of a protected account: the profile
@@ -20,8 +22,8 @@ class ProtectedBadge extends StatelessWidget {
     return Semantics(
       label: 'Protected account',
       child: ExcludeSemantics(
-        child: Icon(
-          Icons.lock_outline,
+        child: DzIcon(
+          DzIcons.lock,
           size: AppIconSize.sm,
           color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
         ),

@@ -64,10 +64,3 @@ class ThemeModeCubit extends Cubit<ThemeMode> {
     orElse: () => ThemeMode.system,
   );
 }
-
-/// The label of a [ThemeMode] in Settings.
-String themeModeLabel(ThemeMode mode) => switch (mode) {
-  ThemeMode.system => 'System default',
-  ThemeMode.light => 'Light',
-  ThemeMode.dark => 'Dark',
-};

@@ -197,7 +197,7 @@ void main() {
     });
   });
 
-  test('another feed (a List) ignores follows', () {
+  test('another feed (a list) ignores follows', () {
     fakeAsync((async) {
       final feed = FeedKey.list('l1');
       final cubit = build(feed);

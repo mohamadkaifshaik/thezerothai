@@ -1,3 +1,4 @@
+import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/thread_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
 import 'package:dzeroth/features/messages/presentation/messages_list_detail.dart';
@@ -137,3 +138,16 @@ ThreadCubit threadCubitOf(WidgetTester tester) => BlocProvider.of<ThreadCubit>(
 
 /// The rect of [finder]'s first widget.
 Rect rectOf(WidgetTester tester, Finder finder) => tester.getRect(finder.first);
+
+/// Scrolls the open people picker to [name].
+Future<void> scrollPickerTo(WidgetTester tester, String name) async {
+  final picker = find.byType(RecipientPicker);
+  await tester.scrollUntilVisible(
+    find.descendant(of: picker, matching: find.text(name)),
+    80,
+    scrollable: find
+        .descendant(of: picker, matching: find.byType(Scrollable))
+        .last,
+  );
+  await tester.pumpAndSettle();
+}

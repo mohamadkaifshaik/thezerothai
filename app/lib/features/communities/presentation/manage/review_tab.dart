@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -72,7 +73,7 @@ class _ReviewTabState extends State<ReviewTab> {
         loadingLabel: 'Loading posts to review',
         error: state.status == PendingPostsStatus.error ? state.error : null,
         empty: const AppEmptyView(
-          icon: Icons.fact_check_outlined,
+          icon: DzIcons.document,
           title: 'Nothing to review',
           subtitle: 'Posts waiting for approval show up here, oldest first.',
         ),

@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/alt_text_chip.dart';
@@ -7,6 +8,7 @@ import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 /// X-style post media: a frame is as wide as the body column (never a fixed
@@ -357,7 +359,7 @@ void main() {
         final play = tester.getRect(
           find
               .ancestor(
-                of: find.byIcon(Icons.play_arrow_rounded),
+                of: findDz(DzIcons.play),
                 matching: find.byType(SizedBox),
               )
               .first,
@@ -385,9 +387,9 @@ void main() {
         'full file and back', (tester) async {
       await _pump(tester, [_gif(320, 240)], window: 390, column: 306);
       final still = _frames(tester);
-      await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+      await tester.tap(findDz(DzIcons.play));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      expect(findDz(DzIcons.play), findsNothing);
       expect(_frames(tester), still);
     });
   });

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../app/session_wiring.dart'
@@ -12,15 +11,11 @@ import '../../../../../app/session_wiring.dart'
         kResumeFlagsMaxAge;
 import '../../../../../core/app_build.dart';
 import '../../../../../core/feature_flags/device_sign_out_feature_flag.dart';
-import '../../../../../core/router/app_router.dart';
-import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/vault/vault_status.dart';
-import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../domain/e2ee/device/encryption_claim.dart';
 import '../../../domain/e2ee/device/encryption_device.dart';
 import '../../../domain/messaging_feature_flag.dart';
-import '../encryption_copy.dart';
 import '../encryption_status.dart';
 
 /// The flags the claim reads, from the caller's `enabled_features`:
@@ -201,51 +196,5 @@ class _ClaimFlagsKeeperState extends State<ClaimFlagsKeeper> {
   Widget build(BuildContext context) {
     final stale = _refresh?.answerOlderThan(kClaimFlagsMaxAge) ?? false;
     return widget.builder(context, widget.visible && !stale);
-  }
-}
-
-/// [kClaimHeadline] and its [kClaimCoversLink], ungated: only inside a
-/// [ClaimVisibilityBuilder] that says the claim is visible (the Settings About
-/// group). The two are one widget so the headline never appears without its
-/// link (Plan 6 §4.2). Wraps at any text scale and keeps the link beside the
-/// text.
-class ClaimHeadlineBody extends StatelessWidget {
-  const ClaimHeadlineBody({super.key});
-
-  /// Key of the "What this covers" link.
-  static const coversKey = ValueKey('claim-covers-link');
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.xs,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: Icon(
-                Icons.lock_outline,
-                size: AppIconSize.sm,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Flexible(
-              child: Text(kClaimHeadline, style: theme.textTheme.titleSmall),
-            ),
-          ],
-        ),
-        AppPillButton(
-          key: coversKey,
-          label: kClaimCoversLink,
-          variant: AppButtonVariant.text,
-          onPressed: () =>
-              unawaited(context.push<void>(AppRouter.encryptionAboutPath)),
-        ),
-      ],
-    );
   }
 }

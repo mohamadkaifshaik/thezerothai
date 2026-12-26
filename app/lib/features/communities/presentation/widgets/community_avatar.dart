@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
@@ -110,7 +111,7 @@ class _CommunityPictureState extends State<CommunityPicture> {
 
   Widget _drawing(double side) => switch (widget.scene) {
     final scene? => AppScene(scene),
-    null => AppTileIcon(icon: Icons.groups_outlined, size: side),
+    null => AppTileIcon(icon: DzIcons.people, size: side),
   };
 
   @override
@@ -133,8 +134,7 @@ class _CommunityPictureState extends State<CommunityPicture> {
             );
       return ExcludeSemantics(
         child: ColoredBox(
-          color: AppTileIcon.glyphColor(context)
-              .withValues(alpha: AppTileIcon.tintAlpha),
+          color: context.appColors.tealTint,
           child: Image(
             image: ResizeImage(
               provider,

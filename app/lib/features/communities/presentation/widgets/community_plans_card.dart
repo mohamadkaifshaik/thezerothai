@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -83,6 +82,7 @@ class _CommunityPlansCardState extends State<CommunityPlansCard> {
   Widget build(BuildContext context) => _plans.isEmpty
       ? const SizedBox.shrink()
       : ContextPaneCard(
+          rows: PlanLine.gap,
           key: const ValueKey('community-plans'),
           title: 'Plans in your communities',
           child: Column(
@@ -95,7 +95,6 @@ class _CommunityPlansCardState extends State<CommunityPlansCard> {
                   onTap: () =>
                       context.push(AppRouter.planPath(view.beacon.beaconId)),
                 ),
-              const SizedBox(height: AppSpacing.sm),
             ],
           ),
         );

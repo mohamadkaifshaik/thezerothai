@@ -73,7 +73,10 @@ void main() {
     tester,
   ) async {
     final env = await pumpSheet(tester, metered: false);
-    expect(find.byKey(const ValueKey('mobile-data-warning-sheet')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mobile-data-warning-sheet')),
+      findsNothing,
+    );
 
     env.network.setMetered(true);
     await tester.pumpAndSettle();
@@ -95,7 +98,10 @@ void main() {
 
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile-data-warning-sheet')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mobile-data-warning-sheet')),
+      findsNothing,
+    );
 
     env.network.setMetered(false);
     await tester.pumpAndSettle();
@@ -120,21 +126,33 @@ void main() {
     await tester.tap(find.text('Data settings'));
     await tester.pumpAndSettle();
     expect(opened, isTrue);
-    expect(find.byKey(const ValueKey('mobile-data-warning-sheet')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mobile-data-warning-sheet')),
+      findsNothing,
+    );
   });
 
   testWidgets('hidden when Data saver is enabled', (tester) async {
     await pumpSheet(tester, metered: true, dataSaver: true);
-    expect(find.byKey(const ValueKey('mobile-data-warning-sheet')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mobile-data-warning-sheet')),
+      findsNothing,
+    );
   });
 
   testWidgets('hidden when offline or platform cannot distinguish network', (
     tester,
   ) async {
     await pumpSheet(tester, metered: true, online: false);
-    expect(find.byKey(const ValueKey('mobile-data-warning-sheet')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mobile-data-warning-sheet')),
+      findsNothing,
+    );
 
     await pumpSheet(tester, metered: true, canDistinguish: false);
-    expect(find.byKey(const ValueKey('mobile-data-warning-sheet')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mobile-data-warning-sheet')),
+      findsNothing,
+    );
   });
 }

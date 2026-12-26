@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/features/posts/presentation/composer/reply_audience_sheet.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
@@ -47,9 +48,9 @@ void main() {
     expect(find.text('Who can reply?'), findsOneWidget);
     expect(find.byType(SheetOptionRow), findsNWidgets(3));
     for (final label in const [
-      'Everyone',
-      'Accounts you follow',
-      'Only accounts you mention',
+      'Anyone',
+      'People you follow',
+      'People you mention',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
@@ -72,12 +73,13 @@ void main() {
       final handle = tester.ensureSemantics();
       await openSheet(tester, env, selected: ReplyAudience.following);
 
-      expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
-      expect(find.byIcon(Icons.radio_button_unchecked), findsNWidgets(2));
+      final rings = tester.widgetList<SettingsRing>(find.byType(SettingsRing));
+      expect(rings.map((r) => r.chosen).where((c) => c), hasLength(1));
+      expect(rings, hasLength(3));
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Accounts you follow')),
+        tester.getSemantics(find.bySemanticsLabel('People you follow')),
         isSemantics(
-          label: 'Accounts you follow',
+          label: 'People you follow',
           isButton: true,
           isSelected: true,
           isInMutuallyExclusiveGroup: true,
@@ -86,9 +88,9 @@ void main() {
         ),
       );
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Everyone')),
+        tester.getSemantics(find.bySemanticsLabel('Anyone')),
         isSemantics(
-          label: 'Everyone',
+          label: 'Anyone',
           isButton: true,
           isSelected: false,
           isInMutuallyExclusiveGroup: true,
@@ -117,7 +119,7 @@ void main() {
         result = value;
       },
     );
-    await tester.tap(find.text('Only accounts you mention'));
+    await tester.tap(find.text('People you mention'));
     await tester.pumpAndSettle();
 
     expect(called, isTrue);

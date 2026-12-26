@@ -22,7 +22,8 @@ class AccountStatusState {
   /// The last failed read; the list stays as it was.
   final AppException? error;
 
-  bool get hasActive => enforcements.any((e) => e.active);
+  Iterable<pb.Enforcement> get active => enforcements.where((e) => e.active);
+  Iterable<pb.Enforcement> get past => enforcements.where((e) => !e.active);
 }
 
 /// The caller's own enforcements: one read per [load].

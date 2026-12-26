@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../support/rigs/messaging_flow_rig.dart';
@@ -181,7 +183,7 @@ void main() {
         await open(tester, size);
         expect(find.text('Groups'), findsOneWidget); // the filter pill only
         expect(find.text(kNewGroupTitle), findsNothing);
-        expect(find.byIcon(Icons.lock_outline), findsNothing);
+        expect(findDz(DzIcons.lock), findsNothing);
         final group = tester.getRect(groupRow('Trip'));
         final peer = tester.getRect(
           find.descendant(of: peerRow(0), matching: find.byType(InboxChatRow)),

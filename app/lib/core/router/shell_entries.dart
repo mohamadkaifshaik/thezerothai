@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../icons/dz_icon_data.dart';
+import '../icons/dz_icons.dart';
 import '../feature_flags/feature_flags.dart';
 import 'app_router.dart';
 import '../feature_flags/shells_feature_flag.dart';
@@ -51,7 +53,7 @@ class ShellEntry {
   });
 
   final ShellKind kind;
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final String path;
 
@@ -66,13 +68,13 @@ class ShellEntry {
 const List<ShellEntry> kShellEntries = [
   ShellEntry(
     kind: ShellKind.creatorStudio,
-    icon: Icons.insights_outlined,
+    icon: DzIcons.studio,
     label: 'Creator Studio',
     path: AppRouter.creatorStudioPath,
   ),
   ShellEntry(
     kind: ShellKind.premium,
-    icon: Icons.workspace_premium_outlined,
+    icon: DzIcons.trophy,
     label: 'Subscriptions',
     path: AppRouter.premiumPath,
     opensAsDialog: true,

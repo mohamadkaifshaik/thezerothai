@@ -1,15 +1,15 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_menu.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_more_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
-import 'package:dzeroth/shared/format/joined_date.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
@@ -17,6 +17,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
+import '../../../../support/helpers/profile_reposts.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -82,14 +84,10 @@ void main() {
 
       expect(tester.takeException(), isNull);
       // The header's data, each one inside the screen.
-      // Phones show the short month, wider layouts the long one.
-      final createdAt = w3Profile(W3ProfileRig.target).createdAt;
-      final joined = joinedText(createdAt)!;
       for (final text in [
         'Mumbai, India',
         'Follows you',
         'Follow back',
-        joined,
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
         expectInsideHorizontally(tester, find.text(text), env.size.width);
@@ -113,7 +111,10 @@ void main() {
       );
       // Drawn at 44, its target is 48.
       expect(
-        tester.getSemantics(find.byType(AppRoundMenu)).rect.size,
+        tester
+            .getSemantics(find.byWidgetPredicate((w) => w is AppMoreButton))
+            .rect
+            .size,
         const Size.square(AppSpacing.minTapTarget),
         reason: 'profile menu',
       );
@@ -137,11 +138,7 @@ void main() {
       await openCell(tester, env, pin: true);
 
       expect(tester.takeException(), isNull);
-      expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
-      expect(
-        tester.widget<AppTabBar>(find.byType(AppTabBar)).equalWidth,
-        isFalse,
-      );
+      expect(tabLabels(tester), ['Posts', 'Media', 'Articles']);
       final scroller = find.descendant(
         of: find.byType(AppTabBar),
         matching: find.byType(Scrollable),
@@ -149,10 +146,6 @@ void main() {
       // The Notifications-style bar at every width: equal tabs with no
       // scroller; where the labels do not fit their share (a large text
       // scale) the scrolling bar takes over.
-      expect(
-        tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
-        AppTabBarStyle.zNotifications,
-      );
       final equalTabs = scroller.evaluate().isEmpty;
       if (env.size.width >= 600 && env.textScale == 1.0) {
         expect(equalTabs, isTrue);
@@ -200,9 +193,14 @@ void main() {
         'Articles': 'post 404',
         'Posts': 'post 4',
       }.entries) {
-        await rig.revealTab(tester, entry.key);
-        await tester.tap(tab(entry.key));
-        await tester.pumpAndSettle();
+        if (entry.key == 'Reposts') {
+          await openReposts(tester);
+          await rig.pinTabBar(tester);
+        } else {
+          await rig.revealTab(tester, entry.key);
+          await tester.tap(tab(entry.key));
+          await tester.pumpAndSettle();
+        }
         expect(tester.takeException(), isNull, reason: entry.key);
         expect(find.text(entry.value), findsOneWidget, reason: entry.key);
         expect(find.byType(PostCard), findsWidgets, reason: entry.key);
@@ -228,9 +226,14 @@ void main() {
           'Articles they publish will be listed here.',
         ],
       }.entries) {
-        await rig.revealTab(tester, entry.key);
-        await tester.tap(tab(entry.key));
-        await tester.pumpAndSettle();
+        if (entry.key == 'Reposts') {
+          await openReposts(tester);
+          await rig.pinTabBar(tester);
+        } else {
+          await rig.revealTab(tester, entry.key);
+          await tester.tap(tab(entry.key));
+          await tester.pumpAndSettle();
+        }
         expect(tester.takeException(), isNull, reason: entry.key);
         for (final text in entry.value) {
           expect(
@@ -458,12 +461,10 @@ void main() {
       await openCell(tester, env);
 
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.location_on_outlined), findsNothing);
+      expect(findDz(DzIcons.mapPin), findsNothing);
       expect(find.bySemanticsLabel('Website · example.com'), findsNothing);
-      final createdAt = w3Profile(W3ProfileRig.target).createdAt;
-      expect(find.text(joinedText(createdAt)!), findsOneWidget);
       await rig.pinTabBar(tester);
-      expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
+      expect(tabLabels(tester), ['Posts', 'Media', 'Articles']);
     }, textScales: kMatrixTextScalesLarge);
   });
 
@@ -483,21 +484,11 @@ void main() {
       expect(_editProfile(), findsOneWidget);
       expect(find.text('Follows you'), findsNothing);
       expect(find.widgetWithText(FollowPill, 'Follow'), findsNothing);
-      expectMinTarget(
-        tester,
-        _editProfile(),
-        reason: 'Edit profile',
-      );
-      expectInsideHorizontally(
-        tester,
-        _editProfile(),
-        env.size.width,
-      );
+      expectMinTarget(tester, _editProfile(), reason: 'Edit profile');
+      expectInsideHorizontally(tester, _editProfile(), env.size.width);
       if (!isD1Cell(env)) {
         expect(
-          tester
-              .getRect(_editProfile())
-              .overlaps(tester.getRect(headerName())),
+          tester.getRect(_editProfile()).overlaps(tester.getRect(headerName())),
           isFalse,
           reason: 'Edit profile over the display name',
         );
@@ -686,11 +677,11 @@ void main() {
     final cases = <String, (Set<String>, List<String>)>{
       'replies + profile_tabs': (
         {'posts', 'replies', 'graph', 'profile_tabs'},
-        ['Posts', 'Reposts', 'Media', 'Articles'],
+        ['Posts', 'Media', 'Articles'],
       ),
       'profile_tabs, no replies': (
         {'posts', 'graph', 'profile_tabs'},
-        ['Posts', 'Reposts', 'Media', 'Articles'],
+        ['Posts', 'Media', 'Articles'],
       ),
       'replies, profile_tabs off': (
         {'posts', 'replies', 'graph'},
@@ -711,7 +702,7 @@ void main() {
             await rig.revealTab(tester, label);
             expectInsideHorizontally(tester, tab(label), 360);
           }
-          if (!entry.value.$2.contains('Reposts')) {
+          if (!entry.value.$2.contains('Media')) {
             verifyNever(
               () => rig.timeline.refresh(
                 rig.feed(W3ProfileRig.target, 'reposts'),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -27,8 +28,6 @@ import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 
 class MockMessagingRepository extends Mock implements MessagingRepository {}
 
@@ -469,7 +468,7 @@ void main() {
 
       expect(
         find.byWidgetPredicate(
-          (w) => w is AppRoundAction && w.tooltip == 'New message',
+          (w) => w is AppIconButton && w.tooltip == 'New message',
         ),
         findsOneWidget,
       );

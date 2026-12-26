@@ -1,27 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// The opacity of a teal tint (dz.css `.badge`: teal at 14 %).
-const double _tintAlpha = 0.14;
-
-/// The tone of an [AppTintBadge].
+/// The tone of an [AppTintBadge]: a quiet fill and its ink.
 enum AppTintTone {
-  /// Accent label on a 14 % teal tint (4.99:1 on light, higher on dark).
+  /// Teal: what is so ("You're going", "Confirmed").
   accent,
 
-  /// Muted label on a raised surface step (a neutral status).
+  /// Grey: a neutral status ("Requested").
   neutral,
 
-  /// Error label on a 14 % error tint (the theme's error colour: 5.98:1 on
-  /// light, 6.5:1 on dark).
+  /// Red: lost or refused.
   danger,
 
-  /// Amber label on a 14 % amber tint (something needs a look, not lost).
+  /// Amber: something needs a look, not lost.
   warning,
+
+  /// Blue: new.
+  info,
 }
 
-/// A small full-round tinted label (dz.css `.badge`): 12 sp w700, tokens only.
+/// A small tinted label with slightly rounded corners: 12 sp w700.
 ///
 /// It is a minimum-height box ([minHeight]) that grows with the text scale,
 /// never a fixed box. By default it carries its [label] as semantics; pass
@@ -40,7 +41,7 @@ class AppTintBadge extends StatelessWidget {
   final AppTintTone tone;
 
   /// A small glyph before the label; decoration, the label says it.
-  final IconData? icon;
+  final DzIconData? icon;
 
   /// Leave the badge out of the semantics tree (the parent announces it).
   final bool excludeSemantics;
@@ -50,44 +51,31 @@ class AppTintBadge extends StatelessWidget {
 
   /// Minimum badge height (dp); it grows with the text.
   static const double minHeight = 24;
-  static const double _iconSize = 12;
-
-  /// The accent fill composited over [surface] (opaque), so a contrast check
-  /// can read it.
-  static Color accentFill(Color surface) =>
-      Color.alphaBlend(AppPalette.teal.withValues(alpha: _tintAlpha), surface);
+  static const double _iconSize = 14;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final (fill, labelColor) = switch (tone) {
-      AppTintTone.accent => (
-        AppPalette.teal.withValues(alpha: _tintAlpha),
-        colors.accentText,
-      ),
-      AppTintTone.danger => (
-        theme.colorScheme.error.withValues(alpha: _tintAlpha),
-        theme.colorScheme.error,
-      ),
-      AppTintTone.warning => (
-        colors.warning.withValues(alpha: _tintAlpha),
-        colors.warning,
-      ),
+      AppTintTone.accent => (colors.tealTint, colors.accentText),
+      AppTintTone.danger => (colors.dangerTint, theme.colorScheme.error),
+      AppTintTone.warning => (colors.warningTint, colors.warning),
+      AppTintTone.info => (colors.infoTint, colors.infoText),
       AppTintTone.neutral => (
         theme.colorScheme.surfaceContainerHigh,
-        colors.secondaryOnRaised,
+        theme.colorScheme.onSurface,
       ),
     };
     final badge = Container(
       constraints: const BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
+        horizontal: 9,
         vertical: AppSpacing.xs / 2,
       ),
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.tag),
       ),
       // Centred but as large as the label: a plain `alignment` would fill a
       // Wrap's loose width, or the height of a ListTile's trailing slot.
@@ -96,9 +84,10 @@ class AppTintBadge extends StatelessWidget {
         heightFactor: 1,
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: AppSpacing.xs,
+          spacing: 5,
           children: [
-            if (icon != null) Icon(icon, size: _iconSize, color: labelColor),
+            if (icon case final icon?)
+              DzIcon(icon, size: _iconSize, color: labelColor),
             Flexible(
               child: Text(
                 label,
@@ -123,25 +112,87 @@ class AppTintBadge extends StatelessWidget {
   }
 }
 
+/// How many wait ("3", "99+"): white on rose. What it stands beside speaks it.
+class AppCount extends StatelessWidget {
+  const AppCount(this.count, {super.key});
+
+  final String count;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: const ShapeDecoration(
+        color: AppPalette.rose,
+        shape: StadiumBorder(),
+      ),
+      child: Text(
+        count,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppPalette.white,
+          fontWeight: FontWeight.w700,
+          height: 1,
+        ),
+      ),
+    ),
+  );
+}
+
+/// [child], a navigation icon, with a small rose dot on its corner when
+/// [shown]. The item speaks what is new.
+class AppNewsDot extends StatelessWidget {
+  const AppNewsDot({
+    super.key,
+    required this.shown,
+    required this.ringColor,
+    required this.child,
+  });
+
+  final bool shown;
+
+  /// The colour behind the icon.
+  final Color ringColor;
+  final Widget child;
+
+  static const double _size = 9;
+  static const double _ring = 2;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      if (shown)
+        Positioned(
+          top: -2 - _ring,
+          right: -3 - _ring,
+          child: Container(
+            width: _size + 2 * _ring,
+            height: _size + 2 * _ring,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppPalette.newsDot,
+              border: Border.all(color: ringColor, width: _ring),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 /// The unread dot (dz.css `.dot`): 8 dp teal with a 2 dp ring in the page
 /// colour so it separates from the glyph it sits on. [semanticsLabel] is
 /// required ("Unread"); the dot is never the only carrier of the state, the
 /// row text or a count also says it.
 class AppUnreadDot extends StatelessWidget {
-  const AppUnreadDot({
-    super.key,
-    required this.semanticsLabel,
-    this.ringColor,
-    this.color,
-  });
+  const AppUnreadDot({super.key, required this.semanticsLabel, this.ringColor});
 
   final String semanticsLabel;
 
   /// The colour behind the dot; the theme surface when null.
   final Color? ringColor;
-
-  /// The dot; the theme's teal when null.
-  final Color? color;
 
   /// Diameter of the teal core (dp).
   static const double size = 8;
@@ -156,7 +207,7 @@ class AppUnreadDot extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color ?? context.appColors.accentText,
+        color: context.appColors.accentText,
         shape: BoxShape.circle,
       ),
     );

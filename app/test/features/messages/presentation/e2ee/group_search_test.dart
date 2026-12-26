@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../groups/group_menu.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/encrypted_search_rig.dart';
 import '../../groups/fake_group_chats.dart';
@@ -90,6 +91,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await openGroupMenu(tester);
       expect(
         find.byKey(GroupInfoScreen.searchMessagesKey),
         encrypted ? findsOneWidget : findsNothing,

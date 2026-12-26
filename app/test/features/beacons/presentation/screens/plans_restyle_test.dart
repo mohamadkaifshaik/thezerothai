@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
@@ -18,10 +21,11 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
@@ -75,35 +79,31 @@ void main() {
         },
       );
 
-      // The shared primary header: the 64 dp row over its 1 dp hairline.
+      // The header of every page: the 60 dp row over its 1 dp hairline.
       final header = find.byType(AppBar);
+      expect(tester.getSize(header).height, AppHeaderTokens.rowPhone + 1);
+      // The account picture is on Home alone.
       expect(
-        tester.getSize(header).height,
-        AppHeaderTokens.row + AppHeaderTokens.divider,
+        find.descendant(of: header, matching: find.byType(AppAvatar)),
+        findsNothing,
       );
-      final account = find.descendant(
-        of: header,
-        matching: find.byType(AppAvatar),
-      );
-      expect(tester.getSize(account), const Size.square(40));
-      // The account button is the person's own avatar (no photo here, no
-      // profile: no initials), never the brand's "D0" mark.
-      expect(find.text('D0'), findsNothing);
       expect(
-        tester.getSize(find.byType(AppRoundAction)),
+        tester.getSize(
+          find.descendant(of: header, matching: find.byType(AppIconButton)),
+        ),
         const Size.square(44),
       );
       // New plan is in the header: nothing floats over Ask to join.
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppFab), findsNothing);
       expect(
         tester.getRect(find.widgetWithText(AppPillButton, 'New plan')).right,
-        374,
+        390 - 8,
       );
       final bar = find.byType(AppFloatingBottomBar);
       final nav = find
           .descendant(of: bar, matching: find.byType(Material))
           .first;
-      expect(tester.getRect(nav), const Rect.fromLTWH(16, 766, 358, 64));
+      expect(tester.getRect(nav), const Rect.fromLTWH(12, 768, 366, 64));
       expect(
         tester.widget<AppFloatingBottomBar>(bar).destinations,
         hasLength(5),
@@ -155,7 +155,7 @@ void main() {
       expect(tester.getRect(nav).top, greaterThanOrEqualTo(830));
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 100));
       await tester.pumpAndSettle();
-      expect(tester.getRect(nav), const Rect.fromLTWH(16, 766, 358, 64));
+      expect(tester.getRect(nav), const Rect.fromLTWH(12, 768, 366, 64));
     });
 
     for (final w in _widths) {
@@ -335,7 +335,7 @@ void main() {
     }
 
     testWidgets('a visitor: Ask to join in the footer; the '
-        'People card only counts, with who may see the list', (tester) async {
+        'People card only counts', (tester) async {
       final rig = PlansTabletRig();
       rig.server.public.first.viewer = pb.ViewerState(canRequest: true);
       await rig.pump(
@@ -345,12 +345,11 @@ void main() {
         height: 1400,
       );
       expect(find.widgetWithText(AppPillButton, 'Ask to join'), findsOne);
-      expect(find.text(kPeopleListNote), findsOneWidget);
       // Not a way into the list: no chevron, no button.
       expect(
         find.descendant(
           of: _peopleCard,
-          matching: find.byIcon(Icons.chevron_right),
+          matching: findDz(DzIcons.chevronRight),
         ),
         findsNothing,
       );
@@ -402,8 +401,7 @@ void main() {
         height: 1100,
         realForms: true,
       );
-      // No side column on the tablet layout: the preview is the header's
-      // Preview dialog.
+      await openPlanOptions(tester);
       await tester.tap(find.widgetWithText(AppPillButton, kPlanPreviewTitle));
       await tester.pumpAndSettle();
       expect(

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
@@ -56,7 +57,7 @@ class _PlanRequestsBadgeState extends State<PlanRequestsBadge> {
               borderRadius: BorderRadius.circular(AppRadius.thumb),
               child: AppTintBadge(
                 label: planRequestsText(page),
-                icon: Icons.person_outline,
+                icon: DzIcons.person,
               ),
             ),
           );
@@ -124,31 +125,23 @@ class _WaitingRequestsCardState extends State<WaitingRequestsCard> {
           if (waiting.isEmpty) return const SizedBox.shrink();
           return ContextPaneCard(
             title: 'Waiting for your answer',
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                children: [
-                  for (final (plan, person) in waiting.take(
-                    WaitingRequestsCard._people,
-                  ))
-                    ParticipantRow(
-                      key: ValueKey((plan.beaconId, person.user.userId)),
-                      participant: person,
-                      detail: plan.title,
-                      trailing: AppPillButton(
-                        label: 'Review',
-                        variant: AppButtonVariant.navy,
-                        compact: true,
-                        onPressed: () => widget.onReview(plan.beaconId),
-                      ),
+            child: Column(
+              children: [
+                for (final (plan, person) in waiting.take(
+                  WaitingRequestsCard._people,
+                ))
+                  ParticipantRow(
+                    key: ValueKey((plan.beaconId, person.user.userId)),
+                    participant: person,
+                    detail: plan.title,
+                    trailing: AppPillButton(
+                      label: 'Review',
+                      variant: AppButtonVariant.navy,
+                      compact: true,
+                      onPressed: () => widget.onReview(plan.beaconId),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           );
         },

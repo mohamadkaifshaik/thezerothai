@@ -133,7 +133,7 @@ void main() {
       rig.router.pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'New plan'));
+      await tester.tap(find.byTooltip('New plan'));
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.planNewPath);
       rig.router.pop();

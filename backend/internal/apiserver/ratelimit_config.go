@@ -609,6 +609,16 @@ func RestrictedAllowedProcedures() []string {
 	return enforcementReachable()
 }
 
+// SuspendedAllowedProcedures is what a SUSPENDED or temporarily suspended caller may reach besides
+// RestrictedAllowedProcedures: the export of their own data (the owner's decision, 2026-12-25). Both calls keep their
+// recent sign-in, one-export-at-a-time and daily-cap rules. A DELETING caller is refused: its data is being erased.
+func SuspendedAllowedProcedures() []string {
+	return []string{
+		identityv1connect.IdentityServiceRequestAccountExportProcedure,
+		identityv1connect.IdentityServiceGetAccountExportProcedure,
+	}
+}
+
 // profileExemptProcedures is the set of procedures allowed before a profile exists. Build and the
 // guard test share it, so the ratelimit IP sets cannot drift from it.
 func profileExemptProcedures() map[string]struct{} {

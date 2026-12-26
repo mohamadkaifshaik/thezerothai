@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +14,7 @@ void main() {
       await pumpThemed(
         tester,
         AppEmptyView(
-          icon: Icons.inbox_outlined,
+          icon: DzIcons.mail,
           title: 'Nothing here yet',
           subtitle: "When there's something to show, it will appear here.",
           action: AppPillButton(label: 'Refresh', onPressed: () {}),
@@ -49,7 +51,7 @@ void main() {
       tester,
       const AppEmptyView(title: 'Nothing', centered: true),
     );
-    expect(find.byType(Icon), findsNothing);
+    expect(find.byType(DzIcon), findsNothing);
     expect(tester.getCenter(find.text('Nothing')).dx, closeTo(200, 1));
   });
 

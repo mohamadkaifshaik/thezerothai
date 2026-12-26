@@ -11,6 +11,11 @@ import '../../../../support/fixtures/profile_edit_fixtures.dart';
 
 /// What the server can answer to the extras and what Edit profile does
 /// with each answer.
+extension on EditProfileCubit {
+  void websiteChanged(String value) =>
+      linksChanged(website: value, socialLinks: state.socialLinks);
+}
+
 void main() {
   setUpAll(registerMediaFallbacks);
 

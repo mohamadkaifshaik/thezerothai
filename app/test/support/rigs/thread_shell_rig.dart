@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
@@ -351,7 +353,7 @@ class ThreadShellRig {
                     IconButton(
                       tooltip: 'Close',
                       onPressed: () => context.pop(),
-                      icon: const Icon(Icons.close),
+                      icon: const DzIcon(DzIcons.close),
                     ),
                     if (replyResult case final result?)
                       TextButton(

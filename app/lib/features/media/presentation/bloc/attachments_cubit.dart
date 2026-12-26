@@ -623,9 +623,6 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     }
   }
 
-  /// The picked bytes of photo [id], or null (a GIF, or removed).
-  Uint8List? sourceOf(String id) => _sources[id];
-
   /// What the editor shows of photo [id]: the unedited, oriented photo (see
   /// [_previews]), or null while it is first being prepared and for a GIF.
   Uint8List? previewOf(String id) => _previews[id];

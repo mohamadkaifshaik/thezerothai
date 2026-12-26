@@ -73,25 +73,18 @@ void main() {
     ('tablet detail', 1000.0),
     ('desktop', 1300.0),
   ]) {
-    testWidgets('$name: content, no overflow, the button before Cancel', (
-      tester,
-    ) async {
+    testWidgets('$name: content, no overflow, the button', (tester) async {
       await pump(tester, width: width);
       expect(tester.takeException(), isNull);
       expect(find.text(kResetLead), findsOneWidget);
-      final action = find.widgetWithText(AppPillButton, kResetAction);
-      final cancel = find.widgetWithText(AppPillButton, 'Cancel');
-      expect(action, findsOneWidget);
-      expect(cancel, findsOneWidget);
-      final a = tester.getRect(action);
-      final c = tester.getRect(cancel);
+      final action = tester.getRect(
+        find.widgetWithText(AppPillButton, kResetAction),
+      );
       if (width < 600) {
-        expect(a.width, greaterThan(300), reason: 'full width on the phone');
-        expect(c.top, greaterThan(a.top));
+        expect(action.width, width - 32, reason: 'pinned, full width');
+        expect(action.bottom, greaterThan(850));
       } else {
-        // The button at the start of the row, Cancel after it.
-        expect(c.left, greaterThan(a.left));
-        expect(a.width, lessThan(width));
+        expect(action.width, lessThan(300));
       }
     });
   }
@@ -100,11 +93,7 @@ void main() {
     await pump(tester, width: 390, textScale: 2, flag: E2eeFlag.off);
     expect(tester.takeException(), isNull);
     final action = find.widgetWithText(AppPillButton, kResetAction);
-    await tester.scrollUntilVisible(
-      action,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.ensureVisible(action);
     expect(action, findsOneWidget);
     expect(tester.takeException(), isNull);
   });

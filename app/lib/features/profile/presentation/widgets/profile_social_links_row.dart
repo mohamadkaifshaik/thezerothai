@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 
@@ -149,8 +151,8 @@ class _SocialIconButton extends StatelessWidget {
     final borderColor = colors.outlineVariant;
 
     final glyph = switch (platform) {
-      ProfileSocialPlatform.personal => Icon(
-        Icons.link_rounded,
+      ProfileSocialPlatform.personal => DzIcon(
+        DzIcons.link,
         size: 18,
         color: context.appColors.accentText,
       ),

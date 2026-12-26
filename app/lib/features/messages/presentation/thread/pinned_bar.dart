@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/message_pins.dart';
 
@@ -71,8 +73,8 @@ class _PinnedBarState extends State<PinnedBar> {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.push_pin_outlined,
+                    DzIcon(
+                      DzIcons.pin,
                       size: 20,
                       color: context.appColors.accentText,
                     ),

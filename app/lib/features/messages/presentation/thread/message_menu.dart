@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -117,44 +118,44 @@ class _ActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (action) {
     MessageAction.reply => const AppMenuItemRow(
-      icon: Icons.reply,
+      icon: DzIcons.reply,
       label: kReplyLabel,
     ),
     MessageAction.copy => const AppMenuItemRow(
-      icon: Icons.copy_outlined,
+      icon: DzIcons.copy,
       label: kMessageCopyLabel,
     ),
     MessageAction.forward => const AppMenuItemRow(
-      icon: Icons.shortcut,
+      icon: DzIcons.arrowRight,
       label: kForwardLabel,
     ),
     MessageAction.pin => const AppMenuItemRow(
-      icon: Icons.push_pin_outlined,
+      icon: DzIcons.pin,
       label: kPinLabel,
     ),
     MessageAction.unpin => const AppMenuItemRow(
-      icon: Icons.push_pin,
+      icon: DzIcons.pin,
       label: kUnpinLabel,
     ),
     MessageAction.edit => const AppMenuItemRow(
-      icon: Icons.edit_outlined,
+      icon: DzIcons.compose,
       label: kMessageEditLabel,
     ),
     MessageAction.select => const AppMenuItemRow(
-      icon: Icons.check_circle_outline,
+      icon: DzIcons.checkCircle,
       label: 'Select',
     ),
     MessageAction.deleteForEveryone => const AppMenuItemRow(
-      icon: Icons.delete_sweep_outlined,
+      icon: DzIcons.trash,
       label: kMessageDeleteForEveryoneLabel,
       destructive: true,
     ),
     MessageAction.deleteForMe => const AppMenuItemRow(
-      icon: Icons.delete_outline,
+      icon: DzIcons.trash,
       label: kMessageDeleteForMeLabel,
     ),
     MessageAction.report => const AppMenuItemRow(
-      icon: Icons.flag_outlined,
+      icon: DzIcons.flag,
       label: kReportMessageLabel,
     ),
   };

@@ -7,6 +7,7 @@ import 'package:dzeroth/features/notifications/data/message_preview_setting.dart
 import 'package:dzeroth/features/settings/presentation/message_settings_messages.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -115,11 +116,18 @@ void main() {
     ) async {
       final (store, setting) = await open(tester);
       expect(find.text(kMessagePreviewsTitle), findsOneWidget);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(find.text(messagePreviewsSubtitle(on: false)), findsOneWidget);
+      expect(
+        tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value,
+        isFalse,
+      );
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(setting.on.value, isTrue);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(
+        tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value,
+        isTrue,
+      );
       store.refuse = true;
       await tester.tap(row);
       await tester.pumpAndSettle();

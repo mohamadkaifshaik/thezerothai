@@ -26,7 +26,6 @@ void main() {
         EncryptedMessageItem() ||
         SystemLineItem() ||
         OwnDeviceAlertItem() ||
-        EncryptionNoteItem() ||
         UnreadableUnsentItem() ||
         PlaintextBoundaryItem() => throw StateError('unused'),
       },

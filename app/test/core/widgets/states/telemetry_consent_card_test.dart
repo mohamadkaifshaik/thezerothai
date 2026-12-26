@@ -2,6 +2,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/telemetry/telemetry_adapters.dart';
 import 'package:dzeroth/core/telemetry/telemetry_consent_copy.dart';
@@ -115,7 +116,7 @@ void main() {
 
   Finder switchOf(String label) => find.descendant(
     of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
-    matching: find.byType(Switch),
+    matching: find.byType(SettingsSwitch),
   );
 
   group('when it shows', () {
@@ -126,7 +127,7 @@ void main() {
       expect(find.text(TelemetryConsentCopy.cardTitle), findsOneWidget);
       for (final label in [crashRow, usageRow]) {
         expect(find.text(label), findsOneWidget);
-        expect(tester.widget<Switch>(switchOf(label)).value, isFalse);
+        expect(tester.widget<SettingsSwitch>(switchOf(label)).value, isFalse);
       }
       expect(
         find.textContaining('Not linked to your account'),
@@ -195,7 +196,7 @@ void main() {
       await open(tester);
       await tester.tap(find.text(crashRow));
       await tester.pump();
-      expect(tester.widget<Switch>(switchOf(crashRow)).value, isTrue);
+      expect(tester.widget<SettingsSwitch>(switchOf(crashRow)).value, isTrue);
 
       await tester.tap(find.text('Save'));
       await settle(tester);
@@ -329,7 +330,7 @@ void main() {
         expect(node.flagsCollection.isToggled, isNot(Tristate.none));
         expect(node.flagsCollection.isToggled, Tristate.isFalse);
       }
-      // No second node repeats a label (the inner Switch is excluded).
+      // No second node repeats a label (the inner switch is excluded).
       expect(find.bySemanticsLabel(RegExp('^$crashRow')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^$usageRow')), findsOneWidget);
 

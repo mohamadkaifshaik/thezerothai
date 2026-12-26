@@ -178,7 +178,7 @@ void main() {
     await c.load();
     final error = await c.toggleFollow('a');
     expect(error, isA<LimitReachedException>());
-    expect(listsErrorMessage(error!), contains('follow up to 100 Lists'));
+    expect(listsErrorMessage(error!), contains('follow up to 100 lists'));
     expect(c.state.lists.single.followedByViewer, isFalse);
     expect(c.state.lists.single.followerCount, 5);
     expect(c.state.busyIds, isEmpty);
@@ -198,7 +198,7 @@ void main() {
     final c = make();
     await c.load();
     final error = await c.toggleFollow('a');
-    expect(listsErrorMessage(error!), 'This List is unavailable.');
+    expect(listsErrorMessage(error!), 'This list is unavailable.');
     expect(c.state.lists.map((l) => l.listId), ['b']);
     await c.close();
   });

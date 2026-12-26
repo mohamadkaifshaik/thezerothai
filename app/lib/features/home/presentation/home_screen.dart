@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/network_type_service.dart';
 import '../../../core/router/app_router.dart';
@@ -192,14 +194,14 @@ class _FollowingFeed extends StatelessWidget {
             const SliverToBoxAdapter(child: TelemetryConsentCard()),
             // "Who to follow": draws nothing unless `follow_suggestions` +
             // `graph` are on and the shared list has rows. The desktop side
-            // column carries it ("You might like"), so it is not repeated
+            // column carries it, so it is not repeated
             // there. The sliver stays so the ones after it keep their place.
             SliverToBoxAdapter(
               child: sideColumnHasIt
                   ? const SizedBox.shrink()
                   : WhoToFollowCard(
                       margin: EdgeInsets.fromLTRB(16, 14, 16, 6),
-                      homeReferenceStyle: true,
+                      single: true,
                     ),
             ),
           ],
@@ -228,8 +230,8 @@ class _HomePlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.dynamic_feed_outlined,
+              DzIcon(
+                DzIcons.document,
                 size: 40,
                 color: Theme.of(context).colorScheme.primary,
               ),

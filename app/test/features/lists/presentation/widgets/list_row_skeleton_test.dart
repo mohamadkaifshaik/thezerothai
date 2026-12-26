@@ -19,6 +19,6 @@ void main() {
         .widgetList<AppSkeletonBlock>(find.byType(AppSkeletonBlock))
         .where((b) => b.width != null);
     expect(leading.every((b) => !b.circle), isTrue);
-    expect(find.bySemanticsLabel('Loading Lists'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading lists'), findsOneWidget);
   });
 }

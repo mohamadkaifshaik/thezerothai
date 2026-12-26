@@ -3,6 +3,12 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'group_photo_upload.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -19,7 +25,7 @@ import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/person_row.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../domain/message_controls.dart'
-    show kFeatureTimerChoices, kMessageTimerTitle, messageTimerLabel;
+    show kFeatureTimerChoices, kMessageTimerTitle;
 import '../../domain/messaging_feature_flag.dart' show kFeatureInboxOrganize;
 import '../../presentation/widgets/chat_row_actions.dart';
 import '../../presentation/widgets/message_timer_sheet.dart';
@@ -62,6 +68,7 @@ class GroupInfoScreen extends StatefulWidget {
     required this.onLeft,
     required this.pickPeople,
     this.pickPlan,
+    this.photo,
     this.onFound,
   });
 
@@ -77,13 +84,20 @@ class GroupInfoScreen extends StatefulWidget {
   /// Asks which plan the group is about; null while plans are off.
   final PickPlan? pickPlan;
 
+  /// Picks and uploads the group's photo; null while uploads are off.
+  final GroupPhotoUpload? photo;
+
   /// Goes to a message the search of this group found. Null: no search.
   final ValueChanged<String>? onFound;
 
   /// Keys for tests.
   static const muteKey = ValueKey('group-info-mute');
   static const adminsOnlyKey = ValueKey('group-info-admins-only');
-  static const planMenuKey = ValueKey('group-info-plan-menu');
+  static const menuKey = ValueKey('group-info-menu');
+  static const photoKey = ValueKey('group-info-photo');
+  static const photoOffKey = ValueKey('group-info-photo-off');
+  static const planKey = ValueKey('group-info-plan');
+  static const planOffKey = ValueKey('group-info-plan-off');
   static const descriptionKey = ValueKey('group-info-description');
   static const securityKey = ValueKey('group-info-security');
   static const searchKey = ValueKey('group-info-search');
@@ -141,6 +155,29 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     }
   }
 
+  /// The photo is on its way.
+  bool _sendingPhoto = false;
+
+  Future<void> _setPhoto(GroupThreadCubit cubit) async {
+    final photo = widget.photo!;
+    try {
+      if (!await photo.pick() || !mounted) return;
+    } on Object {
+      if (mounted) showAppSnack(context, kGroupPhotoUnusable);
+      return;
+    }
+    setState(() => _sendingPhoto = true);
+    try {
+      final id = await photo.upload();
+      if (id != null) await cubit.updateSettings(avatarMediaId: id);
+    } on Object catch (e) {
+      if (mounted) showAppSnack(context, groupErrorMessage(e));
+    } finally {
+      photo.discard();
+      if (mounted) setState(() => _sendingPhoto = false);
+    }
+  }
+
   Future<void> _choosePlan(GroupThreadCubit cubit, pb.Group group) async {
     final plan = await widget.pickPlan!(context);
     if (plan == null || plan.beacon.beaconId == group.beaconId) return;
@@ -182,16 +219,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(
-                m.admin
-                    ? Icons.remove_moderator_outlined
-                    : Icons.add_moderator_outlined,
-              ),
+              leading: DzIcon(m.admin ? DzIcons.shield : DzIcons.shield),
               title: Text(m.admin ? 'Remove as admin' : 'Make admin'),
               onTap: () => Navigator.pop(context, 'admin'),
             ),
             ListTile(
-              leading: const Icon(Icons.person_remove_outlined),
+              leading: const DzIcon(DzIcons.personRemove),
               title: Text('Remove ${groupMemberName(m)}'),
               onTap: () => Navigator.pop(context, 'remove'),
             ),
@@ -230,6 +263,26 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     if (picked != null && picked.isNotEmpty) await cubit.addMembers(picked);
   }
 
+  Future<void> _timer(GroupThreadCubit cubit) async {
+    final more =
+        context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
+          kFeatureTimerChoices,
+        ) ??
+        false;
+    final current = await cubit.disappearingTimer();
+    if (!mounted) return;
+    final chosen = await showAppSheet<int>(
+      context: context,
+      builder: (context) => MessageTimerSheet(
+        current: current,
+        note: kGroupTimerNote,
+        more: more,
+      ),
+    );
+    if (chosen == null || chosen == current || !mounted) return;
+    await cubit.setDisappearingTimer(chosen);
+  }
+
   void _security(GroupThread thread) {
     showAppSheet<void>(
       context: context,
@@ -258,7 +311,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         final cubit = context.read<GroupThreadCubit>();
         final thread = state.thread;
         return Scaffold(
-          appBar: AppPageBar(title: kGroupInfoTitle, onBack: widget.onBack),
+          appBar: AppPageBar(
+            title: kGroupInfoTitle,
+            onBack: widget.onBack,
+            actions: [if (thread != null) ?_menu(cubit, state, thread)],
+          ),
           body: thread == null
               ? const UserListSkeleton(semanticsLabel: 'Loading the group')
               : _body(context, cubit, state, thread),
@@ -281,7 +338,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       for (final m in group.members)
         if (_matches(m)) m,
     ];
-    final muted = theme.textTheme.bodyMedium?.copyWith(
+    final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     final without = thread.encrypted
@@ -294,7 +351,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return Center(
       child: ConstrainedBox(
         // Tablet and desktop: a readable column, as the thread's side box.
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           children: [
@@ -302,17 +359,27 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: Row(
                 children: [
-                  GroupPicture(
-                    group: group,
-                    ownUserId: widget.ownUserId,
-                    size: 72,
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      GroupPicture(
+                        group: group,
+                        ownUserId: widget.ownUserId,
+                        size: 72,
+                      ),
+                      if (_sendingPhoto)
+                        const AppSpinner(
+                          size: AppIconSize.lg,
+                          semanticsLabel: 'Sending the photo',
+                        ),
+                    ],
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(group.name, style: theme.textTheme.titleLarge),
+                        Text(group.name, style: AppTextStyles.dzTitle(theme)),
                         Text(
                           '${groupPeople(group.memberCount)}'
                           '${thread.encrypted ? ', end-to-end encrypted' : ''}',
@@ -323,16 +390,37 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                   ),
                   if (canEdit)
                     AppIconButton(
-                      icon: Icons.edit_outlined,
+                      icon: DzIcons.compose,
                       tooltip: 'Rename group',
                       onPressed: busy ? null : () => _rename(cubit, group),
                     ),
                 ],
               ),
             ),
-            if (group.description.isNotEmpty || canEdit)
-              _description(context, cubit, group, enabled: canEdit && !busy),
-            _plan(cubit, group, enabled: canEdit && !busy),
+            if (group.description.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: SelectableText(
+                  group.description,
+                  style: AppTextStyles.dzBody(theme),
+                ),
+              ),
+            if (!thread.encrypted)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Text(kGroupPlainNote, style: muted),
+              ),
+            _plan(group),
             _PeopleHeader(
               count: group.members.length,
               onAdd: !canAdd || busy ? null : () => _add(cubit, group),
@@ -381,25 +469,15 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             const SizedBox(height: AppSpacing.md),
             SettingsGroup(
               rows: [
-                if (widget.onFound != null && thread.encrypted && thread.joined)
-                  SettingsRow(
-                    key: GroupInfoScreen.searchMessagesKey,
-                    icon: Icons.search,
-                    title: kMessageSearchHint,
-                    onTap: () => unawaited(_searchMessages(group.id)),
-                  ),
                 SettingsRow(
                   key: GroupInfoScreen.muteKey,
-                  icon: group.callerMuted
-                      ? Icons.notifications_off_outlined
-                      : Icons.notifications_none_outlined,
+                  icon: group.callerMuted ? DzIcons.bellOff : DzIcons.bell,
                   title: kGroupMuteTitle,
                   // What a switch does is said once it is on.
                   subtitle: group.callerMuted
                       ? chatMutedUntilText(context, group.settings) ??
                             kGroupMuteSubtitle
                       : null,
-                  subtitleMaxLines: null,
                   toggled: group.callerMuted,
                   onTap: busy
                       ? null
@@ -408,12 +486,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 if (group.callerIsAdmin)
                   SettingsRow(
                     key: GroupInfoScreen.adminsOnlyKey,
-                    icon: Icons.admin_panel_settings_outlined,
+                    icon: DzIcons.lock,
                     title: kGroupInfoAdminsOnlyTitle,
                     subtitle: group.infoAdminsOnly
                         ? kGroupInfoAdminsOnlySubtitle
                         : null,
-                    subtitleMaxLines: null,
                     toggled: group.infoAdminsOnly,
                     onTap: busy
                         ? null
@@ -421,33 +498,14 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                             infoAdminsOnly: !group.infoAdminsOnly,
                           ),
                   ),
-                if (thread.encrypted && thread.joined)
-                  _TimerTile(
-                    key: GroupInfoScreen.timerKey,
-                    cubit: cubit,
-                    enabled: !busy,
-                  ),
-                SettingsRow(
-                  key: GroupInfoScreen.securityKey,
-                  icon: thread.encrypted
-                      ? Icons.lock_outline
-                      : Icons.lock_open_outlined,
-                  title: thread.encrypted
-                      ? kGroupSecurityTitle
-                      : kGroupPlainNote,
-                  subtitle: thread.encrypted ? kGroupEncryptedNote : null,
-                  subtitleMaxLines: null,
-                  onTap: thread.encrypted ? () => _security(thread) : null,
-                ),
               ],
             ),
             SettingsGroup(
               rows: [
                 SettingsRow(
-                  icon: Icons.logout,
+                  icon: DzIcons.out,
                   title: 'Leave group',
                   destructive: true,
-                  showChevron: false,
                   onTap: busy ? null : () => _leave(cubit),
                 ),
               ],
@@ -458,103 +516,127 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     );
   }
 
-  Widget _description(
-    BuildContext context,
+  /// What the page has no row for: finding a message, the words and the plan
+  /// of the group, and how its messages are kept.
+  Widget? _menu(
     GroupThreadCubit cubit,
-    pb.Group group, {
-    required bool enabled,
-  }) => ListTile(
-    key: GroupInfoScreen.descriptionKey,
-    title: group.description.isEmpty
-        ? Text(
-            kGroupAddDescription,
-            style: TextStyle(
-              color: context.appColors.accentText,
-              fontWeight: FontWeight.w600,
-            ),
-          )
-        : SelectableText(group.description),
-    trailing: group.description.isNotEmpty && groupCanEditInfo(group)
-        ? const Icon(Icons.edit_outlined, size: 20)
-        : null,
-    onTap: enabled ? () => _describe(cubit, group) : null,
-  );
+    GroupThreadState state,
+    GroupThread thread,
+  ) {
+    final group = thread.group;
+    final canEdit = groupCanEditInfo(group);
+    final mine = thread.encrypted && thread.joined;
+    final hasPlan = group.beaconId.isNotEmpty;
+    final rows = [
+      if (widget.onFound != null && mine)
+        (
+          key: GroupInfoScreen.searchMessagesKey,
+          icon: DzIcons.search,
+          label: kMessageSearchHint,
+          run: () => unawaited(_searchMessages(group.id)),
+        ),
+      if (canEdit && widget.photo != null)
+        (
+          key: GroupInfoScreen.photoKey,
+          icon: DzIcons.camera,
+          label: group.avatarUrl.isEmpty ? kGroupAddPhoto : kGroupChangePhoto,
+          run: () => unawaited(_setPhoto(cubit)),
+        ),
+      if (canEdit && group.avatarUrl.isNotEmpty)
+        (
+          key: GroupInfoScreen.photoOffKey,
+          icon: DzIcons.trash,
+          label: kGroupRemovePhoto,
+          run: () => unawaited(cubit.updateSettings(avatarMediaId: '')),
+        ),
+      if (canEdit)
+        (
+          key: GroupInfoScreen.descriptionKey,
+          icon: DzIcons.document,
+          label: group.description.isEmpty
+              ? kGroupAddDescription
+              : kGroupEditDescription,
+          run: () => unawaited(_describe(cubit, group)),
+        ),
+      if (canEdit && widget.pickPlan != null) ...[
+        (
+          key: GroupInfoScreen.planKey,
+          icon: DzIcons.calendar,
+          label: hasPlan ? kGroupChangePlan : kGroupChoosePlan,
+          run: () => unawaited(_choosePlan(cubit, group)),
+        ),
+        if (hasPlan)
+          (
+            key: GroupInfoScreen.planOffKey,
+            icon: DzIcons.close,
+            label: kGroupPlanOff,
+            run: () => unawaited(cubit.updateSettings(beaconId: '')),
+          ),
+      ],
+      if (mine)
+        (
+          key: GroupInfoScreen.timerKey,
+          icon: DzIcons.clock,
+          label: kMessageTimerTitle,
+          run: () => unawaited(_timer(cubit)),
+        ),
+      if (thread.encrypted)
+        (
+          key: GroupInfoScreen.securityKey,
+          icon: DzIcons.lock,
+          label: kGroupSecurityTitle,
+          run: () => _security(thread),
+        ),
+    ];
+    if (rows.isEmpty) return null;
+    return AppMoreButton<VoidCallback>(
+      key: GroupInfoScreen.menuKey,
+      tooltip: 'Group options',
+      enabled: !state.sending && !_sendingPhoto,
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        for (final row in rows)
+          PopupMenuItem(
+            key: row.key,
+            value: row.run,
+            child: AppMenuItemRow(icon: row.icon, label: row.label),
+          ),
+      ],
+    );
+  }
 
-  /// The plan the group is about, or the way to add it.
-  Widget _plan(
-    GroupThreadCubit cubit,
-    pb.Group group, {
-    required bool enabled,
-  }) {
-    final choose = widget.pickPlan != null && groupCanEditInfo(group);
-    void change() => unawaited(_choosePlan(cubit, group));
-    if (group.beaconId.isEmpty) {
-      return !choose
-          ? const SizedBox.shrink()
-          : Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: AppPillButton(
-                  label: kGroupChoosePlan,
-                  icon: Icons.event_outlined,
-                  variant: AppButtonVariant.text,
-                  compact: true,
-                  onPressed: enabled ? change : null,
-                ),
-              ),
-            );
-    }
+  /// The plan the group is about.
+  Widget _plan(pb.Group group) {
+    if (group.beaconId.isEmpty) return const SizedBox.shrink();
     return PlanViewBuilder(
       beaconId: group.beaconId,
       // A plan this member may not see says nothing, and can still be changed
       // by who may edit the group.
       builder: (context, plan, {required loading}) =>
-          plan == null && (loading || !choose)
+          plan == null && (loading || !groupCanEditInfo(group))
           ? const SizedBox.shrink()
           : AppSurface(
               margin: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                AppSpacing.sm,
+                AppSpacing.md,
                 AppSpacing.md,
                 0,
               ),
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: plan == null
-                        ? const Padding(
-                            padding: EdgeInsets.all(AppSpacing.md),
-                            child: Text(kGroupPlanUnseen),
-                          )
-                        : PlanLine(
-                            view: plan,
-                            onTap: () => openPlan(context, group.beaconId),
-                          ),
-                  ),
-                  if (choose)
-                    PopupMenuButton<String>(
-                      key: GroupInfoScreen.planMenuKey,
-                      tooltip: 'Plan options',
-                      enabled: enabled,
-                      icon: const Icon(Icons.more_horiz),
-                      onSelected: (choice) => choice == 'change'
-                          ? change()
-                          : unawaited(cubit.updateSettings(beaconId: '')),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'change',
-                          child: Text('Choose another plan'),
-                        ),
-                        PopupMenuItem(
-                          value: 'remove',
-                          child: Text('Take the plan off'),
-                        ),
-                      ],
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: plan == null
+                  ? const Padding(
+                      padding: EdgeInsets.all(AppSpacing.md),
+                      child: Text(kGroupPlanUnseen),
+                    )
+                  : PlanLine(
+                      view: plan,
+                      trailing: DzIcon(
+                        DzIcons.chevronRight,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () => openPlan(context, group.beaconId),
                     ),
-                ],
-              ),
             ),
     );
   }
@@ -576,6 +658,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       avatarUrl: m.user.avatarUrl,
       avatarTint: groupSenderColor(context, m.user.userId),
       detail: [if (handle.isNotEmpty) '@$handle', if (own) 'you'].join(', '),
+      avatarSize: 40,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
@@ -588,7 +671,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 if (m.admin) const AppTintBadge(label: 'Admin'),
                 if (canAct)
                   AppIconButton(
-                    icon: Icons.more_horiz,
+                    icon: DzIcons.more,
+                    dimension: 40,
+                    glyphSize: 20,
                     tooltip: 'Actions for $name',
                     onPressed: busy
                         ? null
@@ -630,13 +715,13 @@ class _PeopleHeader extends StatelessWidget {
             header: true,
             child: Text(
               groupPeople(count),
-              style: Theme.of(context).textTheme.titleMedium,
+              style: AppTextStyles.dzHeadingS(Theme.of(context)),
             ),
           ),
           if (showAdd)
             AppPillButton(
               label: 'Add people',
-              icon: Icons.person_add_alt,
+              icon: DzIcons.personAdd,
               variant: AppButtonVariant.text,
               compact: true,
               onPressed: onAdd,
@@ -645,63 +730,6 @@ class _PeopleHeader extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// The Disappearing messages row of an encrypted group: the timer this
-/// device holds, and the chooser.
-class _TimerTile extends StatefulWidget {
-  const _TimerTile({super.key, required this.cubit, required this.enabled});
-
-  final GroupThreadCubit cubit;
-  final bool enabled;
-
-  @override
-  State<_TimerTile> createState() => _TimerTileState();
-}
-
-class _TimerTileState extends State<_TimerTile> {
-  int? _ttl;
-
-  @override
-  void initState() {
-    super.initState();
-    _read();
-  }
-
-  Future<void> _read() async {
-    final ttl = await widget.cubit.disappearingTimer();
-    if (mounted) setState(() => _ttl = ttl);
-  }
-
-  Future<void> _choose() async {
-    final current = _ttl ?? 0;
-    final more =
-        context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
-          kFeatureTimerChoices,
-        ) ??
-        false;
-    final chosen = await showAppSheet<int>(
-      context: context,
-      builder: (context) => MessageTimerSheet(
-        current: current,
-        note: kGroupTimerNote,
-        more: more,
-      ),
-    );
-    if (chosen == null || chosen == current || !mounted) return;
-    if (await widget.cubit.setDisappearingTimer(chosen)) await _read();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ttl = _ttl;
-    return SettingsRow(
-      icon: Icons.timer_outlined,
-      title: kMessageTimerTitle,
-      subtitle: ttl == null ? '…' : messageTimerLabel(ttl),
-      onTap: widget.enabled && ttl != null ? _choose : null,
-    );
-  }
 }
 
 /// The encryption view of an encrypted group: each member's devices in the
@@ -740,10 +768,10 @@ class _SecuritySheet extends StatelessWidget {
           shrinkWrap: true,
           children: [
             ListTile(
-              leading: Icon(
+              leading: DzIcon(
                 trust == null || trust.trusted
-                    ? Icons.verified_user_outlined
-                    : Icons.gpp_maybe_outlined,
+                    ? DzIcons.shield
+                    : DzIcons.shield,
                 color: trust == null || trust.trusted
                     ? theme.colorScheme.primary
                     : theme.colorScheme.error,
@@ -757,7 +785,7 @@ class _SecuritySheet extends StatelessWidget {
             ),
             if (!thread.joined)
               const ListTile(
-                leading: Icon(Icons.hourglass_empty),
+                leading: DzIcon(DzIcons.clock),
                 title: Text(kGroupWaitingForWelcome),
               ),
             const Divider(),

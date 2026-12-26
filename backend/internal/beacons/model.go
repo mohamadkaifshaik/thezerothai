@@ -719,12 +719,15 @@ type CancelEvent struct {
 	BeaconID, OrganiserUID string
 	ParticipantUIDs        []string
 	At                     time.Time
+	// HostGone: the plan goes with its organiser's account, so whoever is told must not need that account.
+	HostGone bool
 }
 
 // Events is the module's outbound seam (docs/beacons-plan.md PR 5, R23): called after a commit whose Outcome is
-// Written, never on a replay or a no-op, never inside a transaction, and never by the eraser. The one exception is
+// Written, never on a replay or a no-op, never inside a transaction. The one exception is
 // Cancelled, which the cancellation outbox may also re-run (the sweep, or a replayed or no-op CancelBeacon whose item
-// is still present): it must be safe to repeat. A decline, a withdraw, a leave, a remove and an update of title, details, venue or open_spots fire nothing; an update that changes start, duration or cost fires Updated. The composition root adapts it to notifications.Emitter.
+// is still present) and the eraser fires for the plans still to come of an account being deleted: it must be safe to
+// repeat. A decline, a withdraw, a leave, a remove and an update of title, details, venue or open_spots fire nothing; an update that changes start, duration or cost fires Updated. The composition root adapts it to notifications.Emitter.
 type Events interface {
 	// JoinRequested: ParticipantUID asked to join; the organiser is told.
 	JoinRequested(ctx context.Context, e ParticipationEvent)

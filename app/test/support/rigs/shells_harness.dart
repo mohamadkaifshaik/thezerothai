@@ -77,9 +77,9 @@ Future<ShellsApp> pumpShellsApp(
   bool signedIn = true,
   TextDirection textDirection = TextDirection.ltr,
   EdgeInsets padding = EdgeInsets.zero,
-  // Changes the text scale while the app is up (the value wins over
-  // [textScale]).
-  ValueNotifier<double>? textScaleNotifier,
+  identity.Profile? profile,
+  // Goes around the app, so a test can add what a page reads.
+  Widget Function(Widget app)? wrap,
 }) async {
   final auth = _MockAuthBloc();
   final onboarding = _MockOnboardingBloc();
@@ -97,11 +97,13 @@ Future<ShellsApp> pumpShellsApp(
     const Stream<OnboardingState>.empty(),
     initialState: OnboardingState(
       status: OnboardingStatus.ready,
-      profile: identity.Profile(
-        userId: 'uid-1',
-        handle: 'alice',
-        displayName: 'Alice A',
-      ),
+      profile:
+          profile ??
+          identity.Profile(
+            userId: 'uid-1',
+            handle: 'alice',
+            displayName: 'Alice A',
+          ),
       enabledFeatures: flags,
     ),
   );
@@ -129,18 +131,15 @@ Future<ShellsApp> pumpShellsApp(
           create: (_) => ThemeModeCubit(_NoThemeStore()),
         ),
       ],
-      child: MaterialApp.router(
-        theme: buildAppTheme(brightness: brightness),
-        routerConfig: appRouter.router,
-        builder: (context, child) => Directionality(
-          textDirection: textDirection,
-          child: ValueListenableBuilder<double>(
-            valueListenable:
-                textScaleNotifier ?? ValueNotifier<double>(textScale),
-            child: child,
-            builder: (context, scale, child) => MediaQuery(
+      child: (wrap ?? (app) => app)(
+        MaterialApp.router(
+          theme: buildAppTheme(brightness: brightness),
+          routerConfig: appRouter.router,
+          builder: (context, child) => Directionality(
+            textDirection: textDirection,
+            child: MediaQuery(
               data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
           ),

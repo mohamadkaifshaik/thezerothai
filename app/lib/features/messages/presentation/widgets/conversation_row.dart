@@ -133,12 +133,6 @@ class ConversationRow extends StatelessWidget {
   /// The conversation open beside the list (band B).
   final bool selected;
 
-  /// Key of the unread count pill of an unread row.
-  static const unreadDotKey = InboxChatRow.unreadBadgeKey;
-
-  /// Key of the muted marker of a `silent` row.
-  static const silentMarkerKey = InboxChatRow.mutedMarkerKey;
-
   @override
   Widget build(BuildContext context) {
     final peer = applyUserSummaryOverlay(

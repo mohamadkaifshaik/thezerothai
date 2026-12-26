@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -14,6 +14,8 @@ import '../../domain/list_text_rules.dart';
 import '../../domain/lists_feature_flag.dart';
 import '../bloc/list_editor_cubit.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 
 /// Opens the create / edit form of a List: a full-screen page below
 /// 600dp, a dialog from 600dp. Resolves with the [ListEditorOutcome] (saved or
@@ -108,7 +110,7 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
   Future<void> _confirmDelete() async {
     final yes = await showAppAlertConfirm(
       context,
-      title: 'Delete this List?',
+      title: 'Delete this list?',
       message:
           'Its members are removed and it leaves your Home timelines. '
           "This can't be undone.",
@@ -133,13 +135,19 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppFormHeader(
-              title: editing ? 'Edit List' : 'Create a List',
-              actionLabel: 'Save',
-              busy: busy,
-              busySemanticsLabel: 'Saving',
-              onCancel: () => Navigator.of(context).pop(),
-              onAction: _canSave && !busy ? _save : null,
+            AppBackHeader(
+              title: editing ? 'Edit list' : 'Create a list',
+              close: true,
+              onBack: busy ? null : () => Navigator.of(context).pop(),
+              actions: [
+                AppPillButton(
+                  label: 'Save',
+                  compact: true,
+                  busy: busy,
+                  busySemanticsLabel: 'Saving',
+                  onPressed: _canSave && !busy ? _save : null,
+                ),
+              ],
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -183,15 +191,15 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         for (final topic in kListTopics)
-                          ChoiceChip(
-                            label: Text(listTopicLabel(topic)),
+                          AppFilterPill(
+                            label: listTopicLabel(topic),
                             selected: topic == _topic,
-                            onSelected: busy
+                            onPressed: busy
                                 ? null
-                                : (on) => setState(
-                                    () => _topic = on
-                                        ? topic
-                                        : pb.ListTopic.LIST_TOPIC_UNSPECIFIED,
+                                : () => setState(
+                                    () => _topic = topic == _topic
+                                        ? pb.ListTopic.LIST_TOPIC_UNSPECIFIED
+                                        : topic,
                                   ),
                           ),
                       ],
@@ -201,14 +209,13 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.xs,
                       ),
-                      icon: Icons.lock_outline,
+                      icon: DzIcons.lock,
                       title: 'Private',
                       subtitle: goingPrivate
-                          ? 'Only you will see this List. Its followers are removed and won\'t come back if you make it public again.'
+                          ? 'Only you will see this list. Its followers are removed and won\'t come back if you make it public again.'
                           : _private
-                          ? 'Only you can see this List.'
-                          : 'Anyone can see this List and who is in it.',
-                      subtitleMaxLines: null,
+                          ? 'Only you can see this list.'
+                          : 'Anyone can see this list and who is in it.',
                       toggled: _private,
                       onTap: busy
                           ? null
@@ -229,7 +236,7 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                     if (editing) ...[
                       const SizedBox(height: AppSpacing.lg),
                       AppPillButton(
-                        label: 'Delete List',
+                        label: 'Delete list',
                         variant: AppButtonVariant.dangerText,
                         stretch: true,
                         onPressed: busy ? null : _confirmDelete,

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -187,8 +189,8 @@ class ProtectedPostBox extends StatelessWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpacing.xs),
-                          child: Icon(
-                            Icons.lock_outline,
+                          child: DzIcon(
+                            DzIcons.lock,
                             size: AppIconSize.sm,
                             color: muted,
                           ),

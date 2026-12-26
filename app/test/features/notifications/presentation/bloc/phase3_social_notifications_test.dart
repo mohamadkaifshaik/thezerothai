@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/foreground_message_banner.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_store.dart';
@@ -23,19 +24,22 @@ class _MemPreviewsStore implements SocialPreviewsStore {
 
 void main() {
   group('SocialPreviewsCubit', () {
-    test('defaults to true, loads persisted value, and saves toggles', () async {
-      final store = _MemPreviewsStore()..value = false;
-      final cubit = SocialPreviewsCubit(store);
-      addTearDown(cubit.close);
+    test(
+      'defaults to true, loads persisted value, and saves toggles',
+      () async {
+        final store = _MemPreviewsStore()..value = false;
+        final cubit = SocialPreviewsCubit(store);
+        addTearDown(cubit.close);
 
-      expect(cubit.state, isTrue);
-      await cubit.load();
-      expect(cubit.state, isFalse);
+        expect(cubit.state, isTrue);
+        await cubit.load();
+        expect(cubit.state, isFalse);
 
-      await cubit.setEnabled(true);
-      expect(cubit.state, isTrue);
-      expect(store.value, isTrue);
-    });
+        await cubit.setEnabled(true);
+        expect(cubit.state, isTrue);
+        expect(store.value, isTrue);
+      },
+    );
   });
 
   group('NotificationsCubit.refreshOnPush', () {
@@ -44,10 +48,10 @@ void main() {
         final repo = _MockNotificationsRepo();
         final badge = UnreadBadgeCubit();
         when(() => repo.rateLimitedFor()).thenReturn(null);
-        when(() => repo.sinceRefreshAttempt).thenReturn(const Duration(seconds: 5));
-        when(() => repo.refresh()).thenAnswer(
-          (_) async => const NotificationsSnapshot(),
-        );
+        when(() => repo.sinceRefreshAttempt)
+            .thenReturn(const Duration(seconds: 5));
+        when(() => repo.refresh())
+            .thenAnswer((_) async => const NotificationsSnapshot());
         when(() => repo.markSeen(any())).thenAnswer((_) async => null);
 
         final cubit = NotificationsCubit(repository: repo, badge: badge);
@@ -69,51 +73,54 @@ void main() {
   });
 
   group('ForegroundMessageBanner social alerts', () {
-    testWidgets('renders custom social title/subtitle and invokes onOpenRoute', (
-      tester,
-    ) async {
-      final alert = ValueNotifier<ForegroundMessageAlert?>(
-        const ForegroundMessageAlert(
-          id: 1,
-          title: 'Alice',
-          subtitle: 'Replied to your post',
-          route: '/post/p123',
-          icon: Icons.chat_bubble_outline_rounded,
-        ),
-      );
-      addTearDown(alert.dispose);
+    testWidgets(
+      'renders custom social title/subtitle and invokes onOpenRoute',
+      (tester) async {
+        final alert = ValueNotifier<ForegroundMessageAlert?>(
+          const ForegroundMessageAlert(
+            id: 1,
+            title: 'Alice',
+            subtitle: 'Replied to your post',
+            route: '/post/p123',
+            icon: DzIcons.reply,
+          ),
+        );
+        addTearDown(alert.dispose);
 
-      String? openedRoute;
-      var dismissed = false;
+        String? openedRoute;
+        var dismissed = false;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Stack(
-              children: [
-                ForegroundMessageBanner(
-                  alert: alert,
-                  onOpen: (_) {},
-                  onOpenRoute: (route) => openedRoute = route,
-                  onDismiss: () {
-                    dismissed = true;
-                    alert.value = null;
-                  },
-                ),
-              ],
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  ForegroundMessageBanner(
+                    alert: alert,
+                    onOpen: (_) {},
+                    onOpenRoute: (route) => openedRoute = route,
+                    onDismiss: () {
+                      dismissed = true;
+                      alert.value = null;
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Alice'), findsOneWidget);
-      expect(find.text('Replied to your post'), findsOneWidget);
+        expect(find.text('Alice'), findsOneWidget);
+        expect(find.text('Replied to your post'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('foreground-message-banner')));
-      await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey('foreground-message-banner')),
+        );
+        await tester.pump();
 
-      expect(dismissed, isTrue);
-      expect(openedRoute, '/post/p123');
-    });
+        expect(dismissed, isTrue);
+        expect(openedRoute, '/post/p123');
+      },
+    );
   });
 }

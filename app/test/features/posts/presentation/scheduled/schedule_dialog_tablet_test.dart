@@ -31,20 +31,11 @@ void main() {
         (360.0, true),
         (1024.0, true),
         (1024.0, false),
-        // D1: the desktop layout, on the shell's feed column.
         (1440.0, true),
         (1440.0, false),
       ]) {
-        final tablet = width >= 600 && width < 1200;
-        final onContent = tablet && inShell;
-        final onColumn = width >= 1200 && inShell;
         testWidgets('${width.toInt()}${inShell ? '' : ', full-screen page'}'
-            ': centred on the '
-            '${onContent
-                ? 'content area'
-                : onColumn
-                ? 'desktop column'
-                : 'window'}', (tester) async {
+            ': in the middle of the window', (tester) async {
           await pumpTabletModalHost(
             tester,
             width: width,
@@ -66,17 +57,7 @@ void main() {
                 )
                 .first,
           );
-          final content = onColumn
-              ? desktopColumnRect(tester, Size(width, 1000))
-              : tabletContentRect(Size(width, 1000));
-          expect(
-            picker.center.dx,
-            closeTo(onContent || onColumn ? content.center.dx : width / 2, 1),
-          );
-          if (onContent || onColumn) {
-            // Never over the rail; the barrier covers it.
-            expect(picker.left, greaterThanOrEqualTo(content.left));
-          }
+          expect(picker.center.dx, closeTo(width / 2, 0.5));
           // OK applies the pick and returns to the Schedule dialog.
           await tester.tap(find.text('OK'));
           await tester.pumpAndSettle();

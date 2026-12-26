@@ -3,18 +3,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/format/coarse_wait.dart';
-import '../../../shared/widgets/primitives/display/app_accent_headline.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
-import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
+import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/domain/handle_rules.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -25,16 +28,12 @@ import 'bloc/change_handle_cubit.dart';
 import 'profile_edit_error_messages.dart';
 import 'widgets/profile_edit_unavailable.dart';
 
-part 'widgets/change_handle_phone.dart';
-
 /// Settings -> Change handle (`/settings/handle`, only reachable with the
 /// `profile_snapshot` flag on). Live availability check, a confirmation that
 /// states the 7-day cooldown, then ChangeHandle; success lands on the
 /// caller's profile under the new handle (the old one is free for others).
 class ChangeHandleScreen extends StatelessWidget {
-  const ChangeHandleScreen({super.key, this.returnToEditProfile = false});
-
-  final bool returnToEditProfile;
+  const ChangeHandleScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -54,22 +53,15 @@ class ChangeHandleScreen extends StatelessWidget {
             .enabledFeatures
             .contains(kFeatureHandleSuggestions),
       ),
-      child: _ChangeHandleView(
-        currentHandle: handle,
-        returnToEditProfile: returnToEditProfile,
-      ),
+      child: _ChangeHandleView(currentHandle: handle),
     );
   }
 }
 
 class _ChangeHandleView extends StatefulWidget {
-  const _ChangeHandleView({
-    required this.currentHandle,
-    required this.returnToEditProfile,
-  });
+  const _ChangeHandleView({required this.currentHandle});
 
   final String currentHandle;
-  final bool returnToEditProfile;
 
   @override
   State<_ChangeHandleView> createState() => _ChangeHandleViewState();
@@ -103,7 +95,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
       context.pop();
     } else {
       // Settings, or its Your account category on the tablet layout.
-      context.go(settingsLeafExitLocation(context, AppRouter.changeHandlePath));
+      context.go(settingsUpLocation(AppRouter.changeHandlePath));
     }
   }
 
@@ -111,10 +103,6 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     final saved = state.saved;
     if (state.status == ChangeHandleStatus.saved && saved != null) {
       context.read<OnboardingBloc>().add(OnboardingProfileUpdated(saved));
-      if (widget.returnToEditProfile && context.canPop()) {
-        context.pop(saved);
-        return;
-      }
       // The old /profile/<handle> URL may be stale now: land on the new one.
       context.go(AppRouter.profilePath(saved.handle));
       return;
@@ -131,159 +119,212 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ChangeHandleCubit>();
-    final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return BlocConsumer<ChangeHandleCubit, ChangeHandleState>(
       listener: _onState,
       builder: (context, state) {
-        final unavailable = state.checkStatus == HandleCheckStatus.unavailable;
-        final cooldown = cubit.cooldownLeft;
-        final cooldownNote = cooldown == null
-            ? null
-            : 'You can change your handle again in ${coarseWait(cooldown)}.';
-        final helper = state.checkMessage.isEmpty
-            ? kHandleFormatMessage
-            : state.checkMessage;
-        final note = cooldownNote ?? helper;
-        final isProblem = cooldownNote != null || unavailable;
-        final onLeave = state.isSaving ? null : () => _leave(context);
         final onSave = state.canSave
             ? () => _confirmAndSave(context, state.handle)
             : null;
-        final suggestions = HandleSuggestionChips(
-          handles: unavailable ? state.suggestions : const [],
-          onChosen: (handle) {
-            _controller.value = TextEditingValue(
-              text: handle,
-              selection: TextSelection.collapsed(offset: handle.length),
-            );
-            cubit.handleChanged(handle);
-          },
-        );
         return PopScope(
           // A save in flight cannot be abandoned: leaving now would drop the
           // answer (and the profile update it carries) unseen.
           canPop: !state.isSaving,
-          child: phone
-              ? _ChangeHandlePhone(
-                  currentHandle: widget.currentHandle,
-                  controller: _controller,
-                  state: state,
-                  cooldownNote: cooldownNote,
-                  onChanged: cubit.handleChanged,
-                  onLeave: onLeave,
-                  onSave: onSave,
-                  suggestions: suggestions,
-                )
-              : AppFormPage(
-                  title: 'Change handle',
-                  onBack: onLeave,
-                  eyebrow: 'CURRENT · @${widget.currentHandle}',
-                  headlineLead: 'Pick a new ',
-                  headlineAccent: 'handle',
-                  primary: AppFormAction(
-                    label: 'Change handle',
-                    busy: state.isSaving,
-                    busySemanticsLabel: 'Saving',
-                    onPressed: onSave,
-                  ),
-                  secondary: AppFormAction(
-                    label: 'Cancel',
-                    variant: AppButtonVariant.outline,
-                    onPressed: onLeave,
-                  ),
-                  children: [
-                    Text(
-                      'You can change your handle once every 7 days. Your old '
-                      'handle is kept for you for 14 days, then becomes '
-                      'available to other people.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    TextField(
-                      controller: _controller,
-                      enabled: !state.isSaving,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                        labelText: 'New handle',
-                        prefixText: '@',
-                        helper: isProblem ? null : _FieldNote(text: note),
-                        helperMaxLines: 2,
-                        error: isProblem
-                            ? _FieldNote(text: note, isError: true)
-                            : null,
-                        errorMaxLines: 2,
-                        suffixIcon: _StatusIcon(status: state.checkStatus),
-                      ),
-                      onChanged: cubit.handleChanged,
-                      onSubmitted: (_) => onSave?.call(),
-                    ),
-                    suggestions,
-                  ],
+          child: AppFormPage(
+            title: 'Change handle',
+            busy: state.isSaving,
+            onBack: () => _leave(context),
+            primary: AppFormAction(
+              label: onSave == null
+                  ? 'Change handle'
+                  : 'Change to @${state.handle}',
+              busy: state.isSaving,
+              busySemanticsLabel: 'Saving',
+              onPressed: onSave,
+            ),
+            wideSecondary: AppFormAction(
+              label: 'Cancel',
+              onPressed: state.isSaving ? null : () => _leave(context),
+            ),
+            children: [
+              AppFormInset(
+                child: _field(cubit, state, cubit.cooldownLeft, onSave),
+              ),
+              AppFormInset(
+                bottom: 18,
+                child: HandleSuggestionChips(
+                  handles: state.checkStatus == HandleCheckStatus.unavailable
+                      ? state.suggestions
+                      : const [],
+                  onChosen: (handle) {
+                    _controller.value = TextEditingValue(
+                      text: handle,
+                      selection: TextSelection.collapsed(offset: handle.length),
+                    );
+                    cubit.handleChanged(handle);
+                  },
                 ),
+              ),
+              SettingsGroup(
+                rows: [
+                  _Swap(
+                    current: widget.currentHandle,
+                    next: state.canSave || state.isSaving ? state.handle : null,
+                  ),
+                ],
+              ),
+              SettingsGroup(
+                rows: [
+                  const SettingsRow(
+                    icon: DzIcons.clock,
+                    title: 'You can change it again in 7 days',
+                  ),
+                  SettingsRow(
+                    icon: DzIcons.lock,
+                    title:
+                        '@${widget.currentHandle} is kept for you for 14 days',
+                    subtitle: 'After that, other people can take it',
+                  ),
+                  const SettingsRow(
+                    icon: DzIcons.link,
+                    title: 'Links to your old handle stop working',
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
   }
-}
 
-/// The helper / error line under the handle field, a live region so the
-/// availability answer is announced without moving focus.
-class _FieldNote extends StatelessWidget {
-  const _FieldNote({required this.text, this.isError = false});
-
-  final String text;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: isError
-              ? theme.colorScheme.error
-              : theme.colorScheme.onSurfaceVariant,
+  Widget _field(
+    ChangeHandleCubit cubit,
+    ChangeHandleState state,
+    Duration? cooldown,
+    VoidCallback? onSave,
+  ) {
+    final said = state.checkMessage;
+    // The lockout is the only thing to say while it lasts.
+    final check = cooldown == null ? state.checkStatus : HandleCheckStatus.idle;
+    final available = check == HandleCheckStatus.available;
+    // Half a handle is not a mistake yet: the rule stays a hint.
+    final refused =
+        check == HandleCheckStatus.unavailable && said != kHandleFormatMessage;
+    return AppLabeledField(
+      label: 'New handle',
+      controller: _controller,
+      enabled: !state.isSaving,
+      prefixText: '@',
+      // A handle is not prose.
+      plainText: true,
+      textInputAction: TextInputAction.done,
+      inputFormatters: [
+        const LowerCaseTextFormatter(),
+        FilteringTextInputFormatter.deny(RegExp('^@')),
+        LengthLimitingTextInputFormatter(kMaxHandleLength),
+      ],
+      limit: kMaxHandleLength,
+      remaining: kMaxHandleLength - _controller.text.length,
+      error: cooldown != null
+          ? 'You can change your handle again in ${coarseWait(cooldown)}.'
+          : refused
+          ? said
+          : null,
+      helper: switch (check) {
+        HandleCheckStatus.checking => 'Checking availability…',
+        HandleCheckStatus.available => 'Handle is available',
+        HandleCheckStatus.unknown => said,
+        _ => kHandleFormatHint,
+      },
+      helperColor: available ? context.appColors.accentText : null,
+      suffixIcon: switch (check) {
+        HandleCheckStatus.checking => const ExcludeSemantics(
+          child: Padding(
+            padding: EdgeInsets.all(14),
+            child: AppSpinner(size: AppIconSize.sm),
+          ),
         ),
-      ),
+        HandleCheckStatus.available => DzIcon(
+          DzIcons.check,
+          color: context.appColors.accentText,
+        ),
+        _ => null,
+      },
+      onChanged: cubit.handleChanged,
+      onSubmitted: (_) => onSave?.call(),
     );
   }
 }
 
-class _StatusIcon extends StatelessWidget {
-  const _StatusIcon({required this.status});
+/// The person with the old handle and the one it becomes, as others will see
+/// them.
+class _Swap extends StatelessWidget {
+  const _Swap({required this.current, required this.next});
 
-  final HandleCheckStatus status;
+  final String current;
+
+  /// Null while there is none that can be taken.
+  final String? next;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return switch (status) {
-      HandleCheckStatus.checking => Semantics(
-        label: 'Checking availability',
-        child: const Padding(
-          padding: EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-          child: AppSpinner(size: AppIconSize.sm),
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final next = this.next;
+    final profile = context.select((OnboardingBloc bloc) => bloc.state.profile);
+    final name = profile == null || profile.displayName.isEmpty
+        ? '@$current'
+        : profile.displayName;
+    return Semantics(
+      container: true,
+      label: next == null
+          ? '$name, @$current'
+          : '$name, @$current becomes @$next',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          spacing: 14,
+          children: [
+            AppAvatar(
+              url: profile?.avatarThumbUrl ?? '',
+              name: name,
+              radius: 24,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: theme.textTheme.titleSmall),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      Text(
+                        '@$current',
+                        style: next == null
+                            ? muted
+                            : muted?.copyWith(
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                      ),
+                      if (next != null)
+                        Text(
+                          '@$next',
+                          style: muted?.copyWith(
+                            color: context.appColors.accentText,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      HandleCheckStatus.available => Semantics(
-        label: 'Handle is available',
-        child: Icon(Icons.check_circle_outline, color: colors.primary),
-      ),
-      HandleCheckStatus.unavailable => Semantics(
-        label: 'Handle is not available',
-        child: Icon(Icons.error_outline, color: colors.error),
-      ),
-      HandleCheckStatus.unknown => Semantics(
-        label: 'Availability unknown',
-        child: Icon(Icons.help_outline, color: colors.onSurfaceVariant),
-      ),
-      HandleCheckStatus.idle => const SizedBox.shrink(),
-    };
+    );
   }
 }

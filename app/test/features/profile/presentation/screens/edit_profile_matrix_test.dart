@@ -3,6 +3,7 @@ import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -77,7 +78,7 @@ void main() {
             reason: '$label field height',
           );
         }
-        final linksRow = find.byKey(const ValueKey('edit-links-row'));
+        final linksRow = find.byKey(const ValueKey('edit-links-add'));
         await reveal(tester, linksRow);
         expect(tester.takeException(), isNull, reason: 'Links');
         expectInsideHorizontally(tester, linksRow, env.size.width);
@@ -86,9 +87,11 @@ void main() {
           greaterThanOrEqualTo(AppSpacing.minTapTarget),
           reason: 'Links row height',
         );
-        // The saved location and links summary are shown.
-        expect(find.text(location), findsOneWidget);
-        expect(find.text('1 added'), findsOneWidget);
+        // The saved website is shown whole.
+        expect(
+          find.text(website.replaceFirst('https://', '')),
+          findsOneWidget,
+        );
       },
       textScales: kMatrixTextScalesLarge,
       height: 900,
@@ -118,26 +121,20 @@ void main() {
         expectMinTarget(tester, save(), reason: 'Save (disabled)');
 
         await type(tester, 'Location', 'Pune');
-        final linksRow = find.byKey(const ValueKey('edit-links-row'));
+        final linksRow = find.byKey(const ValueKey('edit-links-add'));
         await reveal(tester, linksRow);
         await tester.tap(linksRow);
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('edit-links-website')),
-          'example',
-        );
+        await tester.tap(find.widgetWithText(AppFilterPill, 'Website'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field('Website'), 'example');
         await tester.pump();
         final websiteErr = find.text(
           'Enter a web address that starts with https:// or http://.',
         );
         expect(websiteErr, findsOneWidget);
         expectInsideHorizontally(tester, websiteErr, env.size.width);
-        await tester.enterText(
-          find.byKey(const ValueKey('edit-links-website')),
-          'https://Example.com/about',
-        );
-        await tester.pump();
-        await tester.tap(find.byKey(const ValueKey('edit-links-save')));
+        await tester.enterText(field('Website'), 'https://Example.com/about');
         await tester.pumpAndSettle();
         expect(tester.widget<AppPillButton>(save()).onPressed, isNotNull);
         expect(tester.takeException(), isNull);
@@ -165,6 +162,11 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
+        for (final label in ['Display name', 'Bio']) {
+          await reveal(tester, field(label));
+          expectInsideHorizontally(tester, field(label), env.size.width);
+          expect(tester.widget<TextField>(field(label)).readOnly, isFalse);
+        }
         // Location and website: the saved value, read-only, with Remove.
         for (final (label, noun) in [
           ('Location', 'location'),
@@ -189,11 +191,6 @@ void main() {
         }
         // Nothing to type a website with: no "Shows as host" helper.
         expect(find.textContaining('Shows as'), findsNothing);
-        for (final label in ['Display name', 'Bio']) {
-          await reveal(tester, field(label));
-          expectInsideHorizontally(tester, field(label), env.size.width);
-          expect(tester.widget<TextField>(field(label)).readOnly, isFalse);
-        }
       },
       textScales: const [1.0, 2.0],
       height: 900,

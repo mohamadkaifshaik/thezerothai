@@ -42,11 +42,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 import '../../../../support/fakes/mock_graph.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class MockMessagingRepository extends Mock implements MessagingRepository {
   @override
@@ -266,6 +268,12 @@ void main() {
       expect(find.text('This message was removed'), findsOneWidget);
       await openMenu(tester);
       expect(tester.takeException(), isNull);
+      // At large text the last row can be under the fold.
+      await tester.scrollUntilVisible(
+        find.text('Delete conversation'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Delete conversation'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
@@ -981,10 +989,10 @@ void main() {
         RequestBanner.blockKey,
       ]) {
         final box = tester.getRect(find.byKey(key));
-        expect(box.height, greaterThanOrEqualTo(48));
+        expectMinTarget(tester, find.byKey(key));
         expect(box.right, lessThanOrEqualTo(env.size.width));
       }
-      expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+      expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
       // The disclosure is in the banner, inside the same container.
       expect(find.text(kMessagesNotEncryptedText), findsOneWidget);
       expect(
@@ -998,11 +1006,28 @@ void main() {
     ) async {
       await openRequest(tester);
 
-      expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+      expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
       expect(find.widgetWithText(AppPillButton, 'Accept'), findsOneWidget);
       expect(find.widgetWithText(AppPillButton, 'Delete'), findsOneWidget);
       expect(find.widgetWithText(AppPillButton, 'Block'), findsOneWidget);
       expect(composer(), findsNothing);
+    });
+
+    testWidgets('block and report stand behind one button', (tester) async {
+      pb.Conversation? reported;
+      current = snap(run(1, 3), conversation: received());
+      await open(
+        tester,
+        composerBuilder: composerStub,
+        bannerBuilder: buildRequestBanner,
+        onReport: (_, c) => reported = c,
+      );
+      await tester.tap(find.text('Block or report'));
+      await tester.pumpAndSettle();
+      expect(find.text('Block Sam Rivera'), findsOneWidget);
+      await tester.tap(find.text('Report Sam Rivera'));
+      await tester.pumpAndSettle();
+      expect(reported?.peer.handle, 'sam');
     });
 
     testWidgets('the banner names a peer without a display name by handle', (
@@ -1011,7 +1036,7 @@ void main() {
       final c = received()..peer.displayName = '';
       await openRequest(tester, conversation: c);
 
-      expect(find.text('@sam wants to message you'), findsOneWidget);
+      expect(find.textContaining('@sam won’t see'), findsOneWidget);
     });
 
     testWidgets('W7-35 L-9: a stranger\'s link in a received request is plain '
@@ -1229,7 +1254,7 @@ void main() {
         (
           'degraded',
           const DegradedModeException('raw-degraded-detail'),
-          'Dzeroth is in a limited mode right now. You can read your '
+          'DZEROTH is in a limited mode right now. You can read your '
               'messages, but sending and changes are paused. Try again '
               'shortly.',
         ),
@@ -1254,7 +1279,7 @@ void main() {
           if (!text.contains(error.message)) {
             expect(find.textContaining(error.message), findsNothing);
           }
-          expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+          expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
           expect(composer(), findsNothing);
           expect(
             tester
@@ -1333,7 +1358,7 @@ void main() {
             conversationId: any(named: 'conversationId'),
           ),
         );
-        expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+        expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
       });
 
       testWidgets('a failure says why and stays on the request', (
@@ -1352,7 +1377,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('inbox page'), findsNothing);
-        expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+        expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
         expect(
           tester
               .widget<AppPillButton>(find.byKey(RequestBanner.deleteKey))
@@ -1375,7 +1400,7 @@ void main() {
         (
           'degraded',
           const DegradedModeException('raw-degraded-detail'),
-          'Dzeroth is in a limited mode right now. You can read your '
+          'DZEROTH is in a limited mode right now. You can read your '
               'messages, but sending and changes are paused. Try again '
               'shortly.',
         ),
@@ -1399,7 +1424,7 @@ void main() {
           expect(find.text(text), findsOneWidget);
           expect(find.textContaining(error.message), findsNothing);
           expect(find.text('inbox page'), findsNothing);
-          expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+          expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
         });
       }
 
@@ -1420,17 +1445,6 @@ void main() {
           findsOneWidget,
         );
         expect(kDeleteRequestDetail, isNot(contains('can show up again')));
-      });
-
-      testWidgets("the info menu's Delete on a received request asks about "
-          'the request', (tester) async {
-        await openRequest(tester);
-
-        await openMenu(tester);
-        await tester.tap(find.text('Delete conversation'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Delete this request?'), findsOneWidget);
       });
 
       testWidgets("the info menu's Delete on an accepted conversation asks "
@@ -1599,7 +1613,7 @@ void main() {
             idempotencyKey: any(named: 'idempotencyKey'),
           ),
         );
-        expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+        expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
       });
 
       testWidgets('a failure says why; the banner stays', (tester) async {
@@ -1615,7 +1629,7 @@ void main() {
           find.text('No connection. Check your network and try again.'),
           findsOneWidget,
         );
-        expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+        expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
         expect(find.text(kThreadReadOnlyText), findsNothing);
       });
 
@@ -1648,7 +1662,7 @@ void main() {
       expect(
         find.bySemanticsLabel(
           RegExp(
-            'Sam Rivera wants to message you\\n'
+            'until you do\\.\\n'
             '${RegExp.escape(kMessagesNotEncryptedText)}',
           ),
         ),
@@ -1727,12 +1741,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text("Report @sam's message"), findsOneWidget);
+      expect(findReportSheet("@sam's message"), findsOneWidget);
       expect(
         find.textContaining('Only this message is shared'),
         findsOneWidget,
       );
-      expect(find.text("It's spam"), findsOneWidget);
+      expect(find.text('Spam'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     testWidgets('a long press on the peer\'s message reports it: type '
@@ -1744,7 +1758,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -1889,7 +1903,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tapAt(const Offset(2, 2));
       await tester.pumpAndSettle();
-      expect(find.text("Report @sam's message"), findsNothing);
+      expect(findReportSheet("@sam's message"), findsNothing);
 
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
@@ -1918,7 +1932,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -1960,8 +1974,8 @@ void main() {
       await openMenu(tester);
       await tester.tap(find.text('Report @sam'));
       await tester.pumpAndSettle();
-      expect(find.text('Report @sam'), findsOneWidget);
-      await tester.tap(find.text("It's spam"));
+      expect(findReportSheet('@sam'), findsOneWidget);
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -2020,7 +2034,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -2110,7 +2124,7 @@ void main() {
 
           await tester.tap(find.text(kReportMessageLabel));
           await tester.pumpAndSettle();
-          expect(find.text("Report @sam's message"), findsOneWidget);
+          expect(findReportSheet("@sam's message"), findsOneWidget);
         });
       }
 

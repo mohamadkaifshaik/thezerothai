@@ -42,7 +42,8 @@ type SessionEnder interface {
 var _ SessionEnder = (*service)(nil)
 
 // EndOtherSessions implements SessionEnder: one EndSessionsBefore transaction, then one NOTICE audit line
-// (auth_event=sessions_ended, uid_hash, reason, wrote). No refresh-token revoke (see the RPC's contract). A missing
+// (auth_event=sessions_ended, uid_hash, reason, wrote), then the ended sessions' push registrations are dropped (again on
+// a repeat: a failed drop answers an error the app sends again). No refresh-token revoke (see the RPC's contract). A missing
 // profile is NOT_FOUND: there is no session cut to write and no API session to end.
 func (s *service) EndOtherSessions(ctx context.Context, uid string, authTime time.Time, reason string) (time.Time, error) {
 	if authTime.IsZero() {
@@ -61,6 +62,9 @@ func (s *service) EndOtherSessions(ctx context.Context, uid string, authTime tim
 	s.auditLog().Log(ctx, logger.LevelNotice, "auth_event", append([]any{
 		"auth_event", AuditEventSessionsEnded, "uid_hash", logger.HashUID(uid), "reason", reason, "wrote", wrote,
 	}, logger.TraceAttrs(ctx)...)...)
+	if err := s.dropPushBefore(ctx, uid, p.SessionsValidAfter); err != nil {
+		return time.Time{}, err
+	}
 	return p.SessionsValidAfter, nil
 }
 

@@ -1,5 +1,8 @@
+import '../../../support/helpers/dz_finders.dart';
+
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -341,7 +344,7 @@ void main() {
           );
           expect(find.text(empty), findsOneWidget);
           expect(find.byType(AppEmptyView), findsOneWidget);
-          expect(find.byIcon(Icons.people_outline), findsOneWidget);
+          expect(findDz(DzIcons.people), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
 
@@ -420,9 +423,7 @@ void main() {
       // Tapping it asks to cancel the request, so it is live.
       expect(requested.onPressed, isNotNull);
       for (final b in tester.widgetList<Widget>(
-        find.byWidgetPredicate(
-          (w) => w is ButtonStyleButton || w is FollowPill,
-        ),
+        find.byWidgetPredicate((w) => w is FollowPill),
       )) {
         expect(
           tester.getSize(find.byWidget(b)).height,

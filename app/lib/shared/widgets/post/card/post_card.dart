@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../format/view_count.dart';
 import '../../primitives/feedback/app_snack.dart';
 import '../link_preview/open_link.dart';
@@ -39,6 +42,8 @@ import '../../../../features/engagement/presentation/widgets/post_poll.dart';
 import '../../../../features/graph/data/graph_repository.dart';
 import '../../../../features/graph/presentation/bloc/relationship_cubit.dart';
 import '../../../../features/graph/presentation/graph_error_messages.dart';
+import '../../../../features/moderation/domain/content_challenges_feature_flag.dart';
+import '../../../../features/moderation/presentation/post_mod_log_sheet.dart';
 import '../../../../features/moderation/presentation/report_sheet.dart';
 import '../../../../features/posts/domain/post_text_parser.dart';
 import '../../../../features/profile/presentation/pin_error_messages.dart';
@@ -60,7 +65,8 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as st;
-import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
+import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
+    show ContentLabel, PostKind;
 import '../../../format/relative_time.dart';
 import '../../primitives/display/app_avatar.dart';
 import '../../primitives/display/app_badge.dart';

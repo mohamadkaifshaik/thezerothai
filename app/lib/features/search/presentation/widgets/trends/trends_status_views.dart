@@ -25,7 +25,7 @@ String trendsErrorMessage(Object? error) {
         : "You're doing that a bit too fast. Give it a moment and try again.";
   }
   if (error is DegradedModeException) {
-    return 'Dzeroth is in a limited mode right now. Trends are paused. '
+    return 'DZEROTH is in a limited mode right now. Trends are paused. '
         'Please try again shortly.';
   }
   if (error is NetworkException) {

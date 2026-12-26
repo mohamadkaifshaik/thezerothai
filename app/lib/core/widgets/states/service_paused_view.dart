@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../network/app_exception.dart';
@@ -16,7 +17,7 @@ class ServicePausedView extends StatelessWidget {
     this.checking = false,
   });
 
-  static const title = 'Dzeroth is taking a break';
+  static const title = 'DZEROTH is taking a break';
 
   /// Re-checks the service.
   final VoidCallback onRetry;
@@ -37,7 +38,7 @@ class ServicePausedView extends StatelessWidget {
           child: StatusViewport(
             child: AppEmptyView(
               centered: true,
-              icon: Icons.pause_circle_outline,
+              icon: DzIcons.pause,
               title: title,
               subtitle: ServicePausedException.userMessage,
               action: FocusScope(

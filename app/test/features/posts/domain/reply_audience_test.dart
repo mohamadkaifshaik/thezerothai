@@ -16,14 +16,14 @@ void main() {
 
   test('copy of the options and of the link', () {
     expect(ReplyAudience.values.map((a) => a.optionLabel), [
-      'Everyone',
-      'Accounts you follow',
-      'Only accounts you mention',
+      'Anyone',
+      'People you follow',
+      'People you mention',
     ]);
     expect(ReplyAudience.values.map((a) => a.linkLabel), [
-      'Everyone can reply',
-      'Accounts you follow can reply',
-      'Only accounts you mention can reply',
+      'Anyone can reply',
+      'People you follow can reply',
+      'People you mention can reply',
     ]);
   });
 

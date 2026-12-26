@@ -17,7 +17,9 @@ import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../app_router.dart';
 import '../shell_framed_page.dart';
 
-/// The reply composer route; see [AppRouter.composeReplyRoute].
+/// `/compose/reply/:id`, the reply composer. Full screen on phones, a dialog
+/// over the page it was opened from on wider windows; one editor across every
+/// switch.
 GoRoute buildComposeReplyRoute() => GoRoute(
   path: '/compose/reply/:id',
   pageBuilder: (context, state) => CustomTransitionPage<pb.PostView>(
@@ -84,7 +86,9 @@ GoRoute exploreViewerRoute() => GoRoute(
   },
 );
 
-/// The post and quote composer route; see [AppRouter.composeRoute].
+/// `/compose`, the post and quote composer. Outside the shell: no nav chrome
+/// while writing. The page is never opaque and is the same type at every
+/// width (`ComposerPage`).
 GoRoute buildComposeRoute() => GoRoute(
   path: AppRouter.composePath,
   pageBuilder: (context, state) {

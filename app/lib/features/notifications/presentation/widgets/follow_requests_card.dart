@@ -8,12 +8,10 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell/app_drawer.dart'
-    show followRequestBadgeSpoken, followRequestBadgeText;
 import '../../../../core/widgets/shell/context_pane.dart' show ContextPaneCard;
 import '../../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/user/person_row.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../graph/data/graph_repository.dart';
@@ -64,7 +62,7 @@ bool followRequestsCardAllowed(BuildContext context) {
 bool followRequestsCardBeside(BuildContext context) =>
     shellSideColumnBeside(context) && followRequestsCardAllowed(context);
 
-/// The card while its requests load: the same title, count, skeleton rows
+/// The card while its requests load: the same title, skeleton rows
 /// (as many as will show) and link, so the column does not jump when the
 /// rows arrive.
 class FollowRequestsCardPlaceholder extends StatelessWidget {
@@ -77,7 +75,6 @@ class FollowRequestsCardPlaceholder extends StatelessWidget {
     );
     if (count <= 0) return const SizedBox.shrink();
     return _CardFrame(
-      count: count,
       children: [
         _SkeletonRows(rows: math.min(count, kFollowRequestsPreviewLimit)),
       ],
@@ -86,9 +83,9 @@ class FollowRequestsCardPlaceholder extends StatelessWidget {
 }
 
 /// F16, the Notifications follow-requests card (dz.css `.box`, desktop and
-/// tablet Notifications): "Follow requests" with the pending count of
-/// `GetMe`, the first [kFollowRequestsPreviewLimit] requests, each with
-/// Accept, and "See all requests" to `/follow-requests`.
+/// tablet Notifications): "Follow requests" with
+/// the first [kFollowRequestsPreviewLimit] requests, each with
+/// Accept, and "See all" to `/follow-requests`.
 ///
 /// Presentational over a [FollowRequestsPreviewCubit] state
 /// ([FollowRequestsSideCard] owns it). Draws nothing without pending requests or when the
@@ -123,14 +120,7 @@ class FollowRequestsCard extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final failed = state.status == FollowRequestsPreviewStatus.failed;
-    // The list is known to be empty: the stale GetMe count is not repeated
-    // over "No follow requests".
-    final settledEmpty =
-        state.status == FollowRequestsPreviewStatus.ready &&
-        items.isEmpty &&
-        !state.hasMore;
     return _CardFrame(
-      count: settledEmpty ? null : count,
       children: [
         for (final (i, item) in items.indexed)
           UserListRow(
@@ -141,6 +131,7 @@ class FollowRequestsCard extends StatelessWidget {
             ),
             item: item,
             showDivider: false,
+            beside: true,
             onProfileTap: item.user.userId.isEmpty
                 ? null
                 : () =>
@@ -185,38 +176,23 @@ class FollowRequestsCard extends StatelessWidget {
   }
 }
 
-/// The card's surface and heading ("Follow requests" and the count badge,
-/// spoken once as "Follow requests, N pending").
+/// The card's surface and heading.
 class _CardFrame extends StatelessWidget {
-  const _CardFrame({required this.count, required this.children});
+  const _CardFrame({required this.children});
 
-  /// Null draws no badge (the list is known to be empty).
-  final int? count;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final count = this.count;
     return ContextPaneCard(
+      rows: 0,
       key: const ValueKey('follow-requests-card'),
       title: kFollowRequestsTitle,
       actionLabel: 'See all',
       onAction: () => context.go(AppRouter.followRequestsPath),
-      titleSemanticsLabel: count == null
-          ? null
-          : '$kFollowRequestsTitle, ${followRequestBadgeSpoken(count)}',
-      titleTrailing: count == null
-          ? null
-          : AppTintBadge(
-              label: followRequestBadgeText(count),
-              excludeSemantics: true,
-            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...children,
-          const SizedBox(height: AppSpacing.sm),
-        ],
+        children: [...children],
       ),
     );
   }
@@ -240,14 +216,14 @@ class _SkeletonRows extends StatelessWidget {
             children: [
               const Expanded(
                 child: AppSkeletonRow(
-                  avatarSize: AppSize.avatarMd,
+                  avatarSize: PersonRow.sideAvatar,
                   barWidths: [0.6, 0.4],
                 ),
               ),
               const Padding(
                 padding: EdgeInsetsDirectional.only(end: AppSpacing.md),
                 child: SizedBox(
-                  height: AppSpacing.minTapTarget + 2 * AppSpacing.smd,
+                  height: AppSpacing.minTapTarget + 2 * 7,
                   child: Center(
                     child: AppSkeletonBlock(
                       width: AppSpacing.minButtonWidth,

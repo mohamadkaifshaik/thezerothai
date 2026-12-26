@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../domain/community_role.dart';
@@ -127,34 +129,30 @@ class CommunityMemberActionsMenu extends StatelessWidget {
   final bool busy;
 
   static String _label(CommunityMemberAction a) => switch (a) {
-    CommunityMemberAction.ban => 'Ban from Community',
+    CommunityMemberAction.ban => 'Ban from community',
     CommunityMemberAction.unban => 'Unban',
     CommunityMemberAction.makeModerator => 'Make moderator',
     CommunityMemberAction.removeModerator => 'Remove as moderator',
-    CommunityMemberAction.remove => 'Remove from Community',
+    CommunityMemberAction.remove => 'Remove from community',
     CommunityMemberAction.makeOwner => 'Make owner',
   };
 
-  static IconData _icon(CommunityMemberAction a) => switch (a) {
-    CommunityMemberAction.ban => Icons.block,
-    CommunityMemberAction.unban => Icons.lock_open_outlined,
-    CommunityMemberAction.makeModerator => Icons.shield_outlined,
-    CommunityMemberAction.removeModerator => Icons.remove_moderator_outlined,
-    CommunityMemberAction.remove => Icons.person_remove_outlined,
-    CommunityMemberAction.makeOwner => Icons.swap_horiz,
+  static DzIconData _icon(CommunityMemberAction a) => switch (a) {
+    CommunityMemberAction.ban => DzIcons.ban,
+    CommunityMemberAction.unban => DzIcons.unlock,
+    CommunityMemberAction.makeModerator => DzIcons.shield,
+    CommunityMemberAction.removeModerator => DzIcons.shield,
+    CommunityMemberAction.remove => DzIcons.personRemove,
+    CommunityMemberAction.makeOwner => DzIcons.repost,
   };
 
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
-    return PopupMenuButton<CommunityMemberAction>(
+    return AppMoreButton<CommunityMemberAction>(
       tooltip: 'Actions for @$handle',
       enabled: !busy,
-      icon: Icon(
-        Icons.more_horiz,
-        size: AppIconSize.lg,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
+      muted: true,
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (final a in actions)

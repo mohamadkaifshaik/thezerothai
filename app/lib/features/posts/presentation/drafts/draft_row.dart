@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/pending/pending_post_status_row.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -41,7 +42,7 @@ class DraftRow extends StatelessWidget {
         : '';
     return UnsentRow(
       text: text.isEmpty ? 'No text' : text,
-      icon: Icons.edit_outlined,
+      icon: DzIcons.compose,
       when: 'Edited $on${_displayAge(age, fullAge)}$extra',
       spokenWhen: 'Edited $on$fullAge$extra',
       selected: editing ? selected : null,
@@ -53,7 +54,7 @@ class DraftRow extends StatelessWidget {
   String _displayAge(Duration age, String fullAge) {
     if (age.inDays == 1) return 'yesterday';
     if (age.inDays >= 2 || age.inMinutes < 1) return fullAge;
-    return '${formatRelativeTime(draft.updatedAt, now)} ago';
+    return age.inHours < 1 ? '${age.inMinutes} min ago' : fullAge;
   }
 }
 
@@ -97,7 +98,7 @@ class PendingUnsentRow extends StatelessWidget {
     ];
     return UnsentRow(
       text: PendingPostStatusRow.preview(post),
-      icon: failed ? Icons.error_outline : Icons.schedule_outlined,
+      icon: failed ? DzIcons.warning : DzIcons.clock,
       when: PendingPostStatusRow.statusText(post),
       failed: failed,
       thumbnail: picture == null ? null : _Picture(picture),

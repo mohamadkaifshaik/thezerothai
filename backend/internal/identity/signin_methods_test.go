@@ -826,7 +826,9 @@ func TestConfirmSignInMethods_BoundsMethodRefs(t *testing.T) {
 
 func TestRemoveSignInMethod_ReplaySkipsUnlinkWriteAndRevoke(t *testing.T) {
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
-	srv, _, repo, auth, st, _ := newSignInMethodsTestHarness(t, true, now)
+	srv, svc, repo, auth, st, _ := newSignInMethodsTestHarness(t, true, now)
+	push := &fakePushDrops{err: errors.New("push store down")}
+	svc.push = push
 	uid := "uid-replay-1"
 	googleSub := "gsub-replay-1"
 	confirmedAt := now.Add(-time.Hour)
@@ -868,6 +870,17 @@ func TestRemoveSignInMethod_ReplaySkipsUnlinkWriteAndRevoke(t *testing.T) {
 
 	// Second attempt (state == "applied"): must NOT unlink or re-run ApplyRemove; only retries RevokeSessionsAt and marks "done".
 	auth.revokeErr = nil
+	if len(push.calls) != 0 {
+		t.Fatalf("push dropped %v before the revoke succeeded", push.calls)
+	}
+	// The ended sessions' push registrations go too; a failed drop fails the attempt and leaves it "applied".
+	if _, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+		IdempotencyKey: key, MethodRef: "password",
+	})); err == nil {
+		t.Fatal("expected error when the push drop fails")
+	}
+	push.err = nil
+	auth.revokeCalls = 1 // the attempts below are counted from the first one
 	if _, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
 		IdempotencyKey: key, MethodRef: "password",
 	})); err != nil {
@@ -885,5 +898,9 @@ func TestRemoveSignInMethod_ReplaySkipsUnlinkWriteAndRevoke(t *testing.T) {
 	}
 	if auth.updateCalls != 1 || st.applyCalls != 1 || auth.revokeCalls != 2 {
 		t.Fatalf("after done replay: update=%d apply=%d revoke=%d, want 1,1,2", auth.updateCalls, st.applyCalls, auth.revokeCalls)
+	}
+	want := fmt.Sprintf("%s before %d", uid, now.Add(-time.Minute).Unix())
+	if !slices.Equal(push.calls, []string{want, want}) {
+		t.Fatalf("push drops = %v, want %q twice", push.calls, want)
 	}
 }

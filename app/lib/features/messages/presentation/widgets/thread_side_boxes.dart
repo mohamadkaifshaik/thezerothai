@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -113,7 +114,7 @@ class ThreadSideAction {
     this.destructive = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
 
   /// Null: shown, disabled.
@@ -335,6 +336,7 @@ class _SharedPlansState extends State<_SharedPlans> {
   Widget build(BuildContext context) {
     if (_views.isEmpty) return const SizedBox.shrink();
     return ContextPaneCard(
+      rows: PlanLine.gap,
       title: _views.length == 1 ? 'Shared plan' : 'Shared plans',
       child: Column(
         children: [

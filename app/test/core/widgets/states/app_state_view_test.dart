@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/widgets/states/app_state_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,7 @@ void main() {
         tester,
         const AppStateView(
           title: 'Plans are paused',
-          icon: Icons.pause_circle_outline,
+          icon: DzIcons.pause,
           body: 'Your plans and requests are safe.',
         ),
         brightness: env.brightness,

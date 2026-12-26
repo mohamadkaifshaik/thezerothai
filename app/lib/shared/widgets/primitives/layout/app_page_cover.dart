@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../buttons/app_round_action.dart';
 import '../display/app_scene.dart';
+import '../buttons/app_icon_button.dart';
+import '../../../../core/icons/dz_icons.dart';
 
 /// The drawing on top of a List's or a community's page, with Back and
 /// [actions] on it. It runs behind the status bar.
@@ -25,37 +26,35 @@ class AppPageCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        height:
-            topInset +
-            (constraints.maxWidth < AppBreakpoints.mobile
-                ? AppCoverLayout.phone
-                : AppCoverLayout.wide),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AppScene(scene),
-            Positioned(
-              top: topInset + AppProfileLayout.buttonInset,
-              left: AppProfileLayout.buttonInset,
-              right: AppProfileLayout.buttonInset,
-              child: Row(
-                spacing: AppSpacing.sm,
-                children: [
-                  AppRoundAction.material(
-                    icon: Icons.arrow_back,
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    onPressed: onBack,
-                  ),
-                  const Spacer(),
-                  ...actions,
-                ],
-              ),
+    return SizedBox(
+      height:
+          topInset +
+          (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+              ? AppCoverLayout.phone
+              : AppCoverLayout.wide),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AppScene(scene),
+          Positioned(
+            top: topInset + AppProfileLayout.buttonInset,
+            left: AppProfileLayout.buttonInset,
+            right: AppProfileLayout.buttonInset,
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                AppIconButton(
+                  onCover: true,
+                  icon: DzIcons.back,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: onBack,
+                ),
+                const Spacer(),
+                ...actions,
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

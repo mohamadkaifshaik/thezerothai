@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/follow_requests_row.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/theme_harness.dart';
 
@@ -107,7 +109,7 @@ void main() {
       expect(find.text('Follow requests'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Follow requests, 7 pending'),
+        find.bySemanticsLabel('Follow requests, 7 waiting'),
         findsOneWidget,
       );
       expectMinTarget(tester, row);
@@ -129,7 +131,7 @@ void main() {
     await pump(tester, env, pending: 1000);
     expect(find.text('1000+'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Follow requests, 1000 or more pending'),
+      find.bySemanticsLabel('Follow requests, 1000 or more waiting'),
       findsOneWidget,
     );
   });
@@ -157,7 +159,7 @@ void main() {
     await pump(tester, env, pending: 2, rtl: true);
     final row = find.byKey(const ValueKey('notifications-follow-requests'));
     final title = tester.getRect(find.text('Follow requests'));
-    final chevron = tester.getRect(find.byIcon(Icons.chevron_right));
+    final chevron = tester.getRect(findDz(DzIcons.chevronRight));
     expect(chevron.right, lessThan(title.left));
     expect(tester.getRect(row).right - title.right, greaterThan(40));
     expectNoOverflow(tester);

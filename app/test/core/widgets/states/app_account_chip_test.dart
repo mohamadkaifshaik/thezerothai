@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/helpers/verified_ticks.dart';
 
@@ -156,7 +158,7 @@ void main() {
         );
         expect(
           tester.getRect(find.byType(VerifiedBadge)).right,
-          lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.more_horiz)).left),
+          lessThanOrEqualTo(tester.getRect(findDz(DzIcons.more)).left),
         );
       });
     }

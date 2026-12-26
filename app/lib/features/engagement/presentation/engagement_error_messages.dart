@@ -41,7 +41,7 @@ String engagementErrorMessage(
           : 'likes',
       emailNotVerifiedMessage: 'Please verify your email address to continue.',
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so this is paused. '
+          'DZEROTH is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
       fallback: bookmarking
           ? "Couldn't update your saved posts. Please try again."
@@ -78,7 +78,7 @@ String pollErrorMessage(
       error,
       quotaNoun: 'votes',
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so voting is paused. '
+          'DZEROTH is in a limited mode right now, so voting is paused. '
           'Please try again shortly.',
       fallback: switch (action) {
         PollAction.refresh => "Couldn't load the results. Please try again.",

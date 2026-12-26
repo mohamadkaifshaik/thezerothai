@@ -1,114 +1,70 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_badge.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
-import '../../../support/helpers/ui_tooltip_finder.dart';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/helpers/app_fonts.dart';
-import '../../../support/helpers/contrast.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/theme_harness.dart';
 
-// The new shell's destinations: the primary five, then the secondaries and
-// More (the item with `onActivate`).
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
+// The shell's destinations: five on every rail, four that a tablet opens from
+// More, and More (the item with `onActivate`).
 List<AppNavDestination> _shell({
   void Function(BuildContext anchor)? onMore,
   String notificationsBadge = '',
 }) => [
-  const AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  const AppNavDestination(
-    icon: Icons.search,
-    selectedIcon: Icons.manage_search,
-    label: 'Explore',
-  ),
-  const AppNavDestination(
-    icon: Icons.track_changes,
-    selectedIcon: Icons.adjust,
-    label: 'Plans',
-  ),
+  const AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  const AppNavDestination(icon: DzIcons.search, label: 'Explore'),
+  const AppNavDestination(icon: DzIcons.plans, label: 'Plans'),
   AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
+    icon: DzIcons.bell,
     label: 'Notifications',
+    shortLabel: 'Alerts',
+    fillWhenSelected: true,
     badgeLabel: notificationsBadge,
     badgeSemanticLabel: notificationsBadge.isEmpty
         ? null
         : '$notificationsBadge unread',
   ),
+  const AppNavDestination(icon: DzIcons.mail, label: 'Messages'),
   const AppNavDestination(
-    icon: Icons.mail_outline,
-    selectedIcon: Icons.mail,
-    label: 'Messages',
-  ),
-  const AppNavDestination(
-    icon: Icons.list_alt_outlined,
-    selectedIcon: Icons.list_alt,
+    icon: DzIcons.list,
     label: 'Lists',
-    group: AppNavGroup.secondary,
+    group: AppNavGroup.more,
   ),
   const AppNavDestination(
-    icon: Icons.groups_outlined,
-    selectedIcon: Icons.groups,
+    icon: DzIcons.people,
     label: 'Communities',
-    group: AppNavGroup.secondary,
+    group: AppNavGroup.more,
   ),
   const AppNavDestination(
-    icon: Icons.bookmark_border,
-    selectedIcon: Icons.bookmark,
+    icon: DzIcons.save,
     label: 'History',
-    group: AppNavGroup.secondary,
+    group: AppNavGroup.more,
   ),
   const AppNavDestination(
-    icon: Icons.person_outline,
-    selectedIcon: Icons.person,
+    icon: DzIcons.person,
     label: 'Profile',
-    group: AppNavGroup.secondary,
+    group: AppNavGroup.more,
   ),
   AppNavDestination(
-    icon: Icons.more_horiz,
-    selectedIcon: Icons.more_horiz,
+    icon: DzIcons.more,
     label: 'More',
     semanticsLabel: 'More, menu',
-    group: AppNavGroup.secondary,
+    group: AppNavGroup.rail,
     onActivate: onMore ?? (_) {},
   ),
 ];
 
-const _labels = [
-  'Home',
-  'Explore',
-  'Plans',
-  'Notifications',
-  'Messages',
-  'Lists',
-  'Communities',
-  'History',
-  'Profile',
-  'More',
-];
-
-// Primaries with short labels (test-only names), so labels fit at 1.3.
-const _shortLabels = ['Home', 'Feed', 'Plans', 'Inbox', 'Chat'];
-
-List<AppNavDestination> _short() => [
-  for (final (i, d) in _shell().indexed)
-    i < 5
-        ? AppNavDestination(
-            icon: d.icon,
-            selectedIcon: d.selectedIcon,
-            label: _shortLabels[i],
-          )
-        : d,
-];
-
-const _composeKey = Key('compose');
 const _accountKey = Key('account');
 const _bodyKey = Key('body-button');
 
@@ -127,7 +83,7 @@ Future<void> _pump(
   bool moreHasOwnRows = true,
   void Function(BuildContext anchor, List<int> folded)? onMoreFolded,
   EdgeInsets padding = EdgeInsets.zero,
-  bool compose = true,
+  bool extended = false,
   bool account = true,
   bool before = false,
   bool accountMenu = false,
@@ -142,22 +98,22 @@ Future<void> _pump(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: AppSize.railCompact + padding.left,
+              width: extended
+                  ? AppSize.railExtended
+                  : AppSize.railCompact + padding.left,
               child: FocusTraversalGroup(
                 child: AppNavRail(
+                  extended: extended,
                   destinations: destinations ?? _shell(),
                   selectedIndex: selected,
                   onDestinationSelected: onSelected ?? (_) {},
                   moreHasOwnRows: moreHasOwnRows,
                   onMoreFolded: onMoreFolded,
-                  compose: compose
-                      ? IconButton(
-                          key: _composeKey,
-                          tooltip: 'New post',
-                          onPressed: () {},
-                          icon: const Icon(Icons.edit_outlined),
-                        )
-                      : null,
+                  create: ShellFabAction(
+                    tooltip: 'New post',
+                    icon: DzIcons.compose,
+                    onPressed: () {},
+                  ),
                   account: !account
                       ? null
                       : accountMenu
@@ -222,613 +178,245 @@ Widget _withBefore(bool before, Widget child) => before
       )
     : child;
 
-/// The rail items that are drawn, top to bottom, by their glyph.
-List<String> _visible(WidgetTester tester, List<AppNavDestination> all) {
-  final shown = <(double, String)>[];
-  for (final d in all) {
-    for (final icon in {d.icon, d.selectedIcon}) {
-      final f = _inRail(find.byIcon(icon));
-      if (f.evaluate().isNotEmpty) {
-        shown.add((tester.getCenter(f.first).dy, d.label));
-        break;
-      }
-    }
-  }
-  shown.sort((a, b) => a.$1.compareTo(b.$1));
-  return [for (final s in shown) s.$2];
-}
+/// The names under the icons, top to bottom.
+List<String> _names(WidgetTester tester) => [
+  for (final text in tester.widgetList<Text>(_inRail(find.byType(Text))))
+    text.data!,
+];
+
+const _onTablet = ['Home', 'Explore', 'Plans', 'Alerts', 'Messages', 'More'];
 
 void main() {
-  // Label visibility depends on measured widths: use the bundled Inter
+  // Whether a name shows depends on measured widths: use the bundled Inter
   // (the default test font draws every glyph 1 em wide).
   setUpAll(loadAppFonts);
 
-  test('density thresholds: R1 from 700, R2 from 500, R3 below', () {
-    expect(AppNavRailDensity.of(1366), AppNavRailDensity.full);
-    expect(AppNavRailDensity.of(700), AppNavRailDensity.full);
-    expect(AppNavRailDensity.of(699), AppNavRailDensity.folded);
-    expect(AppNavRailDensity.of(500), AppNavRailDensity.folded);
-    expect(AppNavRailDensity.of(499), AppNavRailDensity.compact);
-    expect(AppNavRailDensity.of(390), AppNavRailDensity.compact);
-    // The stacks the thresholds were derived from.
-    const full = 8 + 5 * 56 + 17 + 5 * 48 + 68 + 64;
-    const folded = 8 + 5 * 56 + 17 + 48 + 68 + 64;
-    expect(full, 677);
-    expect(folded, 485);
-  });
-
-  group('R1 (1024 x 768)', () {
-    testWidgets('every item in order: labelled primaries, a divider, then '
-        'icon-only secondaries with tooltips', (tester) async {
-      await _pump(tester, selected: null);
-
-      expect(_visible(tester, _shell()), _labels);
-      for (final label in _labels.take(5)) {
-        expect(_inRail(find.text(label)), findsOneWidget, reason: label);
-      }
-      for (final label in _labels.skip(5)) {
-        expect(_inRail(find.text(label)), findsNothing, reason: label);
-        expect(_inRail(find.byUiTooltip(label)), findsOneWidget, reason: label);
-      }
-      // The group divider sits between Messages and Lists.
-      final divider = tester.getCenter(_inRail(find.byType(Divider))).dy;
-      expect(
-        divider,
-        greaterThan(
-          tester.getCenter(_inRail(find.byIcon(Icons.mail_outline))).dy,
-        ),
-      );
-      expect(
-        divider,
-        lessThan(
-          tester.getCenter(_inRail(find.byIcon(Icons.list_alt_outlined))).dy,
-        ),
-      );
-      expect(
-        tester.widget<Divider>(_inRail(find.byType(Divider))).color,
-        AppColors.light.hairline,
-      );
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
-    });
-
-    testWidgets('pinned at x = 0, 80 dp wide, on the rail surface with a '
-        'trailing hairline; compose after the items, account at the '
-        'bottom', (tester) async {
+  group('a tablet', () {
+    testWidgets('80 dp: the logo, each item an icon over its short name, the '
+        'create button under them, the account at the foot', (tester) async {
       await _pump(tester);
-
       expect(
         tester.getRect(find.byType(AppNavRail)),
         const Rect.fromLTWH(0, 0, 80, 768),
       );
-      final box = tester.widget<DecoratedBox>(
-        find
-            .descendant(
-              of: find.byType(AppNavRail),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      final decoration = box.decoration as BoxDecoration;
-      // The surface is a Material (the items' ink paints on it).
-      final surface = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byType(AppNavRail),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(surface.color, appLightTheme.navigationRailTheme.backgroundColor);
-      expect(decoration.color, isNull);
       expect(
-        (decoration.border! as BorderDirectional).end.color,
-        AppColors.light.hairline,
+        tester.getRect(find.byType(DzLogo)),
+        const Rect.fromLTWH(20, 14, 40, 40),
       );
-      final more = tester.getRect(_inRail(find.byIcon(Icons.more_horiz)));
-      final compose = tester.getRect(find.byKey(_composeKey));
+      expect(_names(tester), _onTablet);
+      final items = [
+        for (final name in _onTablet)
+          tester.getRect(
+            find.ancestor(of: find.text(name), matching: find.byType(InkWell)),
+          ),
+      ];
+      expect(items.first, const Rect.fromLTWH(4, 66, 72, 56));
+      for (var i = 1; i < items.length; i++) {
+        expect(items[i].top - items[i - 1].bottom, 2);
+      }
+      final create = tester.getRect(find.byTooltip('New post'));
+      expect(create.size, const Size.square(52));
+      expect(create.top - items.last.bottom, 12);
       final account = tester.getRect(find.byKey(_accountKey));
-      expect(compose.top, greaterThan(more.bottom));
-      expect(account.top, greaterThan(compose.bottom + 100));
-      expect(account.bottom, lessThanOrEqualTo(768));
-      expect(768 - account.bottom, lessThan(AppNavRail.accountSlot));
+      expect(account.bottom, 768 - 14);
     });
 
-    testWidgets('More is left out when it has no rows and nothing is '
-        'folded', (tester) async {
-      await _pump(tester, moreHasOwnRows: false);
+    testWidgets('the selected item: the tinted pill, the accent, a solid '
+        'glyph', (tester) async {
+      await _pump(tester, selected: 3);
+      final theme = buildAppTheme(brightness: Brightness.light);
+      final colors = theme.extension<AppColors>()!;
+      Color? pillOf(Finder glyph) {
+        final ink = tester.widget<Ink>(
+          find.ancestor(of: glyph, matching: find.byType(Ink)).first,
+        );
+        return (ink.decoration! as ShapeDecoration).color;
+      }
 
-      expect(_inRail(find.byIcon(Icons.more_horiz)), findsNothing);
-      expect(_visible(tester, _shell()), _labels.take(9));
-    });
-
-    testWidgets('a tap selects; More activates with no folded rows', (
-      tester,
-    ) async {
-      final picked = <int>[];
-      final activated = <BuildContext>[];
-      final folded = <List<int>>[];
-      await _pump(
-        tester,
-        destinations: _shell(onMore: activated.add),
-        onSelected: picked.add,
-        onMoreFolded: (anchor, rows) => folded.add(rows),
+      expect(pillOf(findDz(DzIcons.bell)), colors.tealTint);
+      expect(pillOf(findDz(DzIcons.home)), Colors.transparent);
+      expect(
+        tester.widget<Text>(find.text('Alerts')).style!.color,
+        colors.accentText,
       );
-
-      await tester.tap(_inRail(find.byIcon(Icons.groups_outlined)));
-      await tester.tap(_inRail(find.byIcon(Icons.notifications_none)));
-      expect(picked, [6, 3]);
-      await tester.tap(_inRail(find.byIcon(Icons.more_horiz)));
-      expect(activated, hasLength(1));
-      expect(folded, isEmpty);
-      expect(picked, [6, 3]);
-    });
-  });
-
-  group('R2 (1024 x 640)', () {
-    testWidgets('the secondaries fold into More, which lists them first', (
-      tester,
-    ) async {
-      final folded = <List<int>>[];
-      final activated = <BuildContext>[];
-      await _pump(
-        tester,
-        height: 640,
-        destinations: _shell(onMore: activated.add),
-        onMoreFolded: (anchor, rows) {
-          folded.add(rows);
-          expect(anchor.mounted, isTrue);
-        },
+      expect(
+        tester.widget<Text>(find.text('Home')).style!.color,
+        theme.colorScheme.onSurfaceVariant,
       );
-
-      expect(_visible(tester, _shell()), [..._labels.take(5), 'More']);
-      expect(_inRail(find.byType(Divider)), findsOneWidget);
-      await tester.tap(_inRail(find.byIcon(Icons.more_horiz)));
-      expect(folded, [
-        [5, 6, 7, 8],
-      ]);
-      expect(activated, isEmpty);
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
+      final style = tester.widget<Text>(find.text('Alerts')).style!;
+      expect((style.fontSize, style.fontWeight), (11, FontWeight.w600));
     });
 
-    testWidgets('without a More destination nothing folds: the secondaries '
-        'stay on the rail', (tester) async {
-      final noMore = _shell().where((d) => d.onActivate == null).toList();
-      await _pump(tester, height: 640, destinations: noMore);
-
-      expect(_visible(tester, noMore), _labels.take(9));
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
-    });
-
-    testWidgets('More shows even without rows of its own', (tester) async {
-      await _pump(tester, height: 640, moreHasOwnRows: false);
-
-      expect(_inRail(find.byIcon(Icons.more_horiz)), findsOneWidget);
-    });
-
-    testWidgets('a folded selection selects More', (tester) async {
+    testWidgets('news on another page is a dot, spoken with the full name; '
+        'the open page has none', (tester) async {
       final handle = tester.ensureSemantics();
-      await _pump(tester, height: 640, selected: 6);
-
-      expect(
-        tester.getSemantics(_inRail(find.byIcon(Icons.more_horiz))),
-        isSemantics(label: 'More, menu', isSelected: true, isButton: true),
-      );
-      expect(
-        tester.getSemantics(_inRail(find.byIcon(Icons.home_outlined))),
-        isSemantics(isSelected: false, hasSelectedState: true),
-      );
+      final all = _shell(notificationsBadge: '7');
+      await _pump(tester, destinations: all);
+      bool dot() => tester
+          .widget<AppNewsDot>(
+            find.ancestor(
+              of: findDz(DzIcons.bell),
+              matching: find.byType(AppNewsDot),
+            ),
+          )
+          .shown;
+      expect(dot(), isTrue);
+      expect(find.bySemanticsLabel('Notifications, 7 unread'), findsOneWidget);
+      await _pump(tester, destinations: all, selected: 3);
+      expect(dot(), isFalse);
+      expect(find.bySemanticsLabel('Notifications, 7 unread'), findsOneWidget);
       handle.dispose();
     });
-  });
 
-  group('R3 (844 x 390, a phone in landscape)', () {
-    testWidgets('icon-only items in a scrolling region; compose and account '
-        'pinned', (tester) async {
-      await _pump(tester, width: 844, height: 390);
-
-      for (final label in _labels) {
-        expect(_inRail(find.text(label)), findsNothing, reason: label);
-      }
-      expect(_inRail(find.byUiTooltip('Home')), findsOneWidget);
-      final scrollable = tester.state<ScrollableState>(
-        _inRail(find.byType(Scrollable)),
-      );
-      expect(scrollable.position.maxScrollExtent, greaterThan(0));
-      final compose = tester.getRect(find.byKey(_composeKey));
-      final account = tester.getRect(find.byKey(_accountKey));
-      expect(account.bottom, lessThanOrEqualTo(390));
-      expect(compose.bottom, lessThanOrEqualTo(account.top));
-      // The region ends above the pinned compose button.
-      final region = tester.getRect(_inRail(find.byType(Scrollable)));
-      expect(region.bottom, lessThanOrEqualTo(compose.top));
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
-
-      // Scrolling the region leaves the pinned controls where they are.
-      await tester.drag(
-        _inRail(find.byType(Scrollable)),
-        const Offset(0, -200),
-      );
-      await tester.pumpAndSettle();
-      expect(scrollable.position.pixels, greaterThan(0));
-      expect(tester.getRect(find.byKey(_composeKey)), compose);
-      expect(tester.getRect(find.byKey(_accountKey)), account);
-    });
-
-    testWidgets('the arrow keys scroll the focused item into view', (
-      tester,
-    ) async {
-      await _pump(tester, width: 844, height: 390);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      for (var i = 0; i < 5; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pump();
-      }
-      final more = _inRail(find.byIcon(Icons.more_horiz));
-      expect(Focus.of(tester.element(more)).hasPrimaryFocus, isTrue);
-      final region = tester.getRect(_inRail(find.byType(Scrollable)));
-      final item = tester.getRect(more);
-      expect(item.top, greaterThanOrEqualTo(region.top - 0.5));
-      expect(item.bottom, lessThanOrEqualTo(region.bottom + 0.5));
-    });
-  });
-
-  group('labels and text scale', () {
-    testWidgets('at 1.0 the labels show at their own size, never through a '
-        'FittedBox', (tester) async {
-      await _pump(tester, selected: 3);
-
-      for (final label in _labels.take(5)) {
-        final text = _inRail(find.text(label));
-        expect(text, findsOneWidget, reason: label);
-        expect(
-          find.ancestor(of: text, matching: find.byType(FittedBox)),
-          findsNothing,
-          reason: label,
-        );
-        expect(tester.getSize(text).height, 16, reason: label);
-      }
-    });
-
-    // Owner decision 2026-11-10: rail labels may wrap to two lines.
-    for (final scale in [1.1, 1.3]) {
-      testWidgets('at $scale "Notifications" wraps to two balanced lines and '
-          'the labels show; semantics and tooltips are unchanged', (
+    testWidgets('More opens the pages it holds, and is the selected item on '
+        'one of them', (tester) async {
+      final handle = tester.ensureSemantics();
+      List<int>? folded;
+      final picked = <int>[];
+      await _pump(
         tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await _pump(tester, textScale: scale, selected: 3);
+        selected: 6,
+        onSelected: picked.add,
+        onMoreFolded: (_, rows) => folded = rows,
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('More, menu')),
+        isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      await tester.tap(find.text('More'));
+      expect(folded, [5, 6, 7, 8]);
+      await tester.tap(find.text('Plans'));
+      expect(picked, [2]);
+      handle.dispose();
+    });
 
-        final text = _inRail(find.text('Notifications'));
-        expect(text, findsOneWidget);
-        // Two lines of 12 sp x scale x 1.33, never shrunk.
-        final line = (12 * scale * 1.33).roundToDouble();
-        final size = tester.getSize(text);
-        expect(size.height, greaterThanOrEqualTo(2 * line - 1));
-        expect(size.height, lessThan(3 * line - 1));
-        // Balanced halves: well inside the 78 dp item, not "Notification / s".
-        expect(size.width, lessThanOrEqualTo(60));
-        expect(
-          find.ancestor(of: text, matching: find.byType(FittedBox)),
-          findsNothing,
-        );
-        final paragraph = tester.renderObject<RenderParagraph>(text);
-        expect(paragraph.textAlign, TextAlign.center);
-        expect(paragraph.maxLines, 2);
-        // The other labels are one line, at the same scale.
-        // ("Messages" also wraps from 1.3: Inter is wider than the old font.)
-        for (final label in [
-          'Home',
-          'Explore',
-          'Plans',
-          if (scale < 1.3) 'Messages',
-        ]) {
-          expect(
-            tester.getSize(_inRail(find.text(label))).height,
-            line,
-            reason: label,
-          );
-        }
-        // Spoken as one word; the secondaries keep their tooltips.
-        expect(
-          tester.getSemantics(_inRail(find.byIcon(Icons.notifications))),
-          isSemantics(label: 'Notifications', isSelected: true),
-        );
-        for (final label in _labels.skip(5)) {
-          expect(_inRail(find.byUiTooltip(label)), findsOneWidget);
-        }
-        expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
-        expectNoOverflow(tester);
-        _expectUnclipped(tester);
-        handle.dispose();
-      });
+    testWidgets('More is left out when it has nothing to open', (tester) async {
+      final rail = [
+        for (final d in _shell())
+          if (d.group != AppNavGroup.more) d,
+      ];
+      await _pump(tester, destinations: rail, moreHasOwnRows: false);
+      expect(find.text('More'), findsNothing);
+      // The pages it holds are enough to keep it.
+      await _pump(tester, moreHasOwnRows: false);
+      expect(find.text('More'), findsOneWidget);
+    });
+
+    testWidgets('a shorter window loses the logo, then the names; then the '
+        'items scroll over a create button that stays', (tester) async {
+      await _pump(tester, height: 500);
+      expect(find.byType(DzLogo), findsNothing);
+      expect(_names(tester), _onTablet);
+      await _pump(tester, height: 440);
+      expect(_names(tester), isEmpty);
+      expect(_inRail(find.byType(SingleChildScrollView)), findsNothing);
+      await _pump(tester, width: 844, height: 390);
+      expect(_inRail(find.byType(SingleChildScrollView)), findsOneWidget);
+      final create = tester.getRect(find.byTooltip('New post'));
+      final account = tester.getRect(find.byKey(_accountKey));
+      expect(create.bottom, lessThanOrEqualTo(account.top));
+      expect(account.bottom, lessThanOrEqualTo(390));
+    });
+
+    for (final (scale, shown) in [(1.3, true), (1.5, false), (2.0, false)]) {
+      testWidgets(
+        'at $scale the names ${shown ? 'show whole' : 'move to '
+                  'tooltips'}; the spoken name stays',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          await _pump(tester, height: 1024, textScale: scale);
+          expect(_names(tester), shown ? _onTablet : isEmpty);
+          expect(find.byUiTooltip('Notifications').evaluate().isEmpty, shown);
+          expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          handle.dispose();
+        },
+      );
     }
 
-    testWidgets('the Notifications item grows with its two lines; the item '
-        'height does not change with the selection', (tester) async {
-      await _pump(tester, textScale: 1.3, selected: 3);
-      Rect item(IconData icon) => tester.getRect(
-        find
-            .ancestor(
-              of: _inRail(find.byIcon(icon)),
-              matching: find.byType(InkWell),
-            )
-            .first,
+    testWidgets('the surface fills the safe areas, the items stay clear of '
+        'them', (tester) async {
+      const padding = EdgeInsets.fromLTRB(44, 24, 0, 20);
+      await _pump(tester, padding: padding);
+      expect(
+        tester.getRect(find.byType(AppNavRail)),
+        const Rect.fromLTWH(0, 0, 124, 768),
       );
-      final tall = item(Icons.notifications).height;
-      final one = item(Icons.home_outlined).height;
-      expect(tall, greaterThan(one + 15));
+      final home = tester.getRect(
+        find.ancestor(of: find.text('Home'), matching: find.byType(InkWell)),
+      );
+      expect(home.left, 44 + 4);
+      expect(tester.getRect(find.byKey(_accountKey)).bottom, 768 - 20 - 14);
+    });
+  });
 
-      await _pump(tester, textScale: 1.3, selected: 0);
-      expect(item(Icons.notifications_none).height, tall);
-      expect(item(Icons.home).height, one);
+  group('a desktop', () {
+    testWidgets('240 dp: the logo and the wordmark, every page on a row of '
+        'its own, a wide create button', (tester) async {
+      await _pump(tester, width: 1440, height: 900, extended: true);
+      expect(tester.getSize(find.byType(DzLogo)), const Size.square(36));
+      expect(_names(tester), [
+        'DZEROTH',
+        for (final d in _shell()) d.label,
+        'New post',
+      ]);
+      Rect row(String label) => tester.getRect(
+        find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+      );
+      expect(row('Home').size, const Size(240, 48));
+      expect(row('Explore').top - row('Home').bottom, 2);
+      final create = tester.getRect(find.text('New post'));
+      expect(create.center.dx, closeTo(120, 20));
     });
 
-    testWidgets('at 1.3 labels that fit are drawn at the full scale', (
-      tester,
-    ) async {
-      await _pump(tester, textScale: 1.3, destinations: _short());
-
-      for (final label in _shortLabels) {
-        final text = _inRail(find.text(label));
-        expect(text, findsOneWidget, reason: label);
-        // 12 sp x 1.3 x 1.33 line height: the user's scale, unshrunk.
-        expect(tester.getSize(text).height, 21, reason: label);
-        expect(
-          find.ancestor(of: text, matching: find.byType(FittedBox)),
-          findsNothing,
-          reason: label,
-        );
-      }
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
+    testWidgets('the selected row is tinted and bold; a count stands at the '
+        'end of a row, not on the open page', (tester) async {
+      final all = _shell(notificationsBadge: '7');
+      await _pump(
+        tester,
+        width: 1440,
+        height: 900,
+        extended: true,
+        destinations: all,
+      );
+      expect(
+        tester.widget<Text>(find.text('Home')).style!.fontWeight,
+        FontWeight.w700,
+      );
+      expect(
+        tester.widget<Text>(find.text('Plans')).style!.fontWeight,
+        FontWeight.w500,
+      );
+      expect(find.byType(AppCount), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(AppCount)).right,
+        closeTo(240 - 16, .5),
+      );
+      await _pump(
+        tester,
+        width: 1440,
+        height: 900,
+        extended: true,
+        destinations: all,
+        selected: 3,
+      );
+      expect(find.byType(AppCount), findsNothing);
     });
 
-    // R2's floor is 500, but with labels at 1.3 the folded stack is
-    // 531 dp (Notifications on two lines) or 510 dp (short labels): the rail
-    // steps down to R3 instead of overlapping or scrolling away.
-    for (final short in [false, true]) {
-      final set = short ? 'short labels' : 'with Notifications';
-      testWidgets('1024 x 500 at 1.3 ($set): the measured stack does not fit '
-          'R2, so R3: icon-only, compose pinned, nothing overlaps', (
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('a short window at $scale scrolls; nothing overflows', (
         tester,
       ) async {
         await _pump(
           tester,
-          height: 500,
-          textScale: 1.3,
-          destinations: short ? _short() : null,
+          width: 1280,
+          height: 480,
+          extended: true,
+          textScale: scale,
         );
-
-        for (final label in short ? _shortLabels : _labels.take(5)) {
-          expect(_inRail(find.text(label)), findsNothing, reason: label);
-          expect(_inRail(find.byUiTooltip(label)), findsOneWidget);
-        }
-        final compose = tester.getRect(find.byKey(_composeKey));
-        final account = tester.getRect(find.byKey(_accountKey));
-        final region = tester.getRect(_inRail(find.byType(Scrollable)));
-        final more = tester.getRect(_inRail(find.byIcon(Icons.more_horiz)));
-        expect(compose.top, greaterThanOrEqualTo(region.bottom));
-        expect(compose.bottom, lessThanOrEqualTo(account.top));
-        expect(account.bottom, lessThanOrEqualTo(500));
-        // Every item is in view: nothing scrolled away.
-        expect(more.bottom, lessThanOrEqualTo(region.bottom));
-        expectNoOverflow(tester);
-        _expectUnclipped(tester);
+        expect(tester.takeException(), isNull);
       });
     }
-
-    testWidgets('1024 x 520 at 1.3 with short labels: the folded stack '
-        '(510 dp) fits, so R2 with labels and compose after the items', (
-      tester,
-    ) async {
-      await _pump(tester, height: 520, textScale: 1.3, destinations: _short());
-
-      expect(_inRail(find.text('Inbox')), findsOneWidget);
-      expect(_inRail(find.byIcon(Icons.list_alt_outlined)), findsNothing);
-      final more = tester.getRect(
-        find
-            .ancestor(
-              of: _inRail(find.byIcon(Icons.more_horiz)),
-              matching: find.byType(InkWell),
-            )
-            .first,
-      );
-      final compose = tester.getRect(find.byKey(_composeKey));
-      final account = tester.getRect(find.byKey(_accountKey));
-      expect(compose.top - more.bottom, closeTo(AppNavRail.composeGap, 0.5));
-      expect(compose.bottom, lessThanOrEqualTo(account.top));
-      expect(
-        tester
-            .state<ScrollableState>(_inRail(find.byType(Scrollable)))
-            .position
-            .maxScrollExtent,
-        0,
-      );
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
-    });
-
-    testWidgets('1024 x 700 at 1.3: the full stack with two-line '
-        'Notifications (723 dp) does not fit R1, so R2; 768 is R1', (
-      tester,
-    ) async {
-      await _pump(tester, height: 700, textScale: 1.3);
-
-      expect(_inRail(find.text('Notifications')), findsOneWidget);
-      expect(_inRail(find.byIcon(Icons.list_alt_outlined)), findsNothing);
-      await _pump(tester, height: 768, textScale: 1.3);
-      expect(_inRail(find.byIcon(Icons.list_alt_outlined)), findsOneWidget);
-      expectNoOverflow(tester);
-      _expectUnclipped(tester);
-    });
-
-    testWidgets('R1 where everything fits: compose follows the items', (
-      tester,
-    ) async {
-      await _pump(tester, height: 768, destinations: _short());
-
-      final more = tester.getRect(
-        find
-            .ancestor(
-              of: _inRail(find.byIcon(Icons.more_horiz)),
-              matching: find.byType(InkWell),
-            )
-            .first,
-      );
-      final compose = tester.getRect(find.byKey(_composeKey));
-      expect(compose.top - more.bottom, closeTo(AppNavRail.composeGap, 0.5));
-      // Inside the destination region, right after the items.
-      expect(
-        compose.bottom,
-        lessThanOrEqualTo(
-          tester.getRect(_inRail(find.byType(Scrollable))).bottom,
-        ),
-      );
-    });
-
-    for (final scale in [1.31, 2.0]) {
-      testWidgets('above 1.3 ($scale) every item is icon-only with a tooltip '
-          'and keeps its spoken label', (tester) async {
-        final handle = tester.ensureSemantics();
-        await _pump(tester, textScale: scale, selected: 3);
-
-        for (final label in _labels) {
-          expect(_inRail(find.text(label)), findsNothing, reason: label);
-          expect(_inRail(find.byUiTooltip(label)), findsOneWidget, reason: label);
-        }
-        expect(
-          tester.getSemantics(_inRail(find.byIcon(Icons.notifications))),
-          isSemantics(label: 'Notifications', isSelected: true),
-        );
-        expectNoOverflow(tester);
-        _expectUnclipped(tester);
-        handle.dispose();
-      });
-    }
-
-    testWidgets('the label is spoken once: tooltips stay out of the '
-        'semantics tree', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester);
-
-      expect(find.bySemanticsLabel('Lists'), findsOneWidget);
-      expect(find.bySemanticsLabel('Home'), findsOneWidget);
-      handle.dispose();
-    });
-  });
-
-  group('selection and badges', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('${brightness.name}: the selected item has the pill, the '
-          'filled glyph in onPrimary and a w800 label', (tester) async {
-        await _pump(tester, selected: 3, brightness: brightness);
-        final colors = brightness == Brightness.dark
-            ? AppColors.dark
-            : AppColors.light;
-        final scheme = buildAppTheme(brightness: brightness).colorScheme;
-
-        expect(_inRail(find.byIcon(Icons.notifications)), findsOneWidget);
-        expect(_inRail(find.byIcon(Icons.notifications_none)), findsNothing);
-        final pill = tester.widget<Container>(
-          find
-              .ancestor(
-                of: _inRail(find.byIcon(Icons.notifications)),
-                matching: find.byType(Container),
-              )
-              .first,
-        );
-        final shape = pill.decoration! as ShapeDecoration;
-        expect(shape.color, colors.selectedIndicator);
-        expect(shape.shape, const StadiumBorder());
-        TextStyle painted(Finder f) => tester
-            .widget<RichText>(
-              find.descendant(of: f, matching: find.byType(RichText)).first,
-            )
-            .text
-            .style!;
-        expect(
-          painted(_inRail(find.byIcon(Icons.notifications))).color,
-          scheme.onPrimary,
-        );
-        expect(
-          painted(_inRail(find.byIcon(Icons.home_outlined))).color,
-          colors.text2,
-        );
-        final selected = painted(_inRail(find.text('Notifications')));
-        expect(selected.fontWeight, FontWeight.w800);
-        expect(
-          selected.fontVariations?.where((v) => v.axis == 'wght'),
-          anyOf(isNull, isEmpty),
-        );
-        expect(selected.fontSize, 12);
-        expect(selected.color, scheme.onSurface);
-        final other = painted(_inRail(find.text('Home')));
-        expect(other.fontWeight, FontWeight.w600);
-        expect(other.color, colors.text2);
-        expect(
-          contrast(scheme.onPrimary, colors.selectedIndicator),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          contrast(colors.text2, scheme.surface),
-          greaterThanOrEqualTo(4.5),
-        );
-      });
-    }
-
-    testWidgets('a badge is drawn and spoken with the label', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester, destinations: _shell(notificationsBadge: '7'));
-
-      expect(_inRail(find.text('7')), findsOneWidget);
-      expect(find.bySemanticsLabel('Notifications, 7 unread'), findsOneWidget);
-      handle.dispose();
-    });
-  });
-
-  testWidgets('the brand mark only from 900 dp, outside the semantics', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester, height: 1366);
-    expect(_inRail(find.byType(DzMark)), findsOneWidget);
-    expect(
-      find.ancestor(
-        of: _inRail(find.byType(DzMark)),
-        matching: find.byType(ExcludeSemantics),
-      ),
-      findsWidgets,
-    );
-
-    await _pump(tester, height: 899);
-    expect(_inRail(find.byType(DzMark)), findsNothing);
-    handle.dispose();
-  });
-
-  testWidgets('safe areas: the surface fills the insets, the items are '
-      'padded by them', (tester) async {
-    const padding = EdgeInsets.fromLTRB(44, 24, 0, 20);
-    await _pump(tester, width: 932, height: 430, padding: padding);
-
-    expect(
-      tester.getRect(find.byType(AppNavRail)),
-      const Rect.fromLTWH(0, 0, 124, 430),
-    );
-    final home = tester.getRect(_inRail(find.byIcon(Icons.home)));
-    expect(home.left, greaterThanOrEqualTo(44));
-    expect(home.center.dx, closeTo(44 + 40, 0.5));
-    expect(home.top, greaterThanOrEqualTo(24 + AppNavRail.topGap));
-    expect(
-      tester.getRect(find.byKey(_accountKey)).bottom,
-      lessThanOrEqualTo(430 - 20),
-    );
-    expectNoOverflow(tester);
-    _expectUnclipped(tester);
   });
 
   group('keyboard: roving focus', () {
@@ -841,7 +429,7 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      expect(focused(tester, _inRail(find.byIcon(Icons.adjust))), isTrue);
+      expect(focused(tester, _inRail(findDz(DzIcons.plans))), isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
@@ -854,7 +442,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pump();
-      expect(focused(tester, _inRail(find.byIcon(Icons.adjust))), isTrue);
+      expect(focused(tester, _inRail(findDz(DzIcons.plans))), isTrue);
     });
 
     testWidgets('no selection: the first item is the Tab stop', (tester) async {
@@ -862,10 +450,7 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      expect(
-        focused(tester, _inRail(find.byIcon(Icons.home_outlined))),
-        isTrue,
-      );
+      expect(focused(tester, _inRail(findDz(DzIcons.home))), isTrue);
     });
 
     Future<void> shiftTab(WidgetTester tester) async {
@@ -877,9 +462,9 @@ void main() {
 
     // Arrowed-to stops: a non-selected item, compose, the account chip.
     final stops = <String, (int, Finder Function())>{
-      'an item (Explore)': (1, () => _inRail(find.byIcon(Icons.search))),
-      'compose': (10, () => find.byIcon(Icons.edit_outlined)),
-      'the account': (11, () => find.byIcon(Icons.account_circle)),
+      'an item (Explore)': (1, () => _inRail(findDz(DzIcons.search))),
+      'the create button': (6, () => findDz(DzIcons.compose)),
+      'the account': (7, () => find.byIcon(Icons.account_circle)),
     };
     for (final MapEntry(key: name, value: (downs, finder)) in stops.entries) {
       Future<void> arrowTo(WidgetTester tester) async {
@@ -893,7 +478,7 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(focused(tester, _inRail(find.byIcon(Icons.home))), isTrue);
+        expect(focused(tester, _inRail(findDz(DzIcons.home))), isTrue);
         for (var i = 0; i < downs; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
           await tester.pump();
@@ -923,14 +508,14 @@ void main() {
         // Coming back in lands on the selected item again.
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(focused(tester, _inRail(find.byIcon(Icons.home))), isTrue);
+        expect(focused(tester, _inRail(findDz(DzIcons.home))), isTrue);
       });
     }
 
     // A menu opened from the rail takes the focus out of it; when the menu
     // closes the focus comes back to the stop that opened it, which must be
     // the Tab stop again.
-    final menuStops = <String, int>{'the account chip': 11, 'More': 9};
+    final menuStops = <String, int>{'the account chip': 7, 'More': 5};
     for (final MapEntry(key: name, value: downs) in menuStops.entries) {
       testWidgets('$name: Enter opens its menu, Escape returns the focus, and '
           'Shift+Tab then leaves the rail', (tester) async {
@@ -948,7 +533,7 @@ void main() {
           ),
         );
         final stop = name == 'More'
-            ? _inRail(find.byIcon(Icons.more_horiz))
+            ? _inRail(findDz(DzIcons.more))
             : find.byIcon(Icons.account_circle);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -975,85 +560,50 @@ void main() {
       });
     }
 
-    testWidgets('the arrows walk the items, then compose and the account; '
-        'Enter activates', (tester) async {
-      final picked = <int>[];
-      await _pump(tester, selected: 0, onSelected: picked.add);
+    testWidgets(
+      'the arrows walk the items, then the create button and the account; '
+      'Enter activates',
+      (tester) async {
+        final picked = <int>[];
+        await _pump(tester, selected: 0, onSelected: picked.add);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      final order = [
-        for (final d in _shell().skip(1)) _inRail(find.byIcon(d.icon)),
-        find.byIcon(Icons.edit_outlined),
-        find.byIcon(Icons.account_circle),
-      ];
-      for (final f in order) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final order = [
+          for (final d in _shell().skip(1))
+            if (d.group != AppNavGroup.more) _inRail(findDz(d.icon)),
+          findDz(DzIcons.compose),
+          find.byIcon(Icons.account_circle),
+        ];
+        for (final f in order) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pump();
+          expect(focused(tester, f), isTrue, reason: '$f');
+        }
+        // The ring ends at the account.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();
-        expect(focused(tester, f), isTrue, reason: '$f');
-      }
-      // The ring ends at the account.
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
-      expect(focused(tester, find.byIcon(Icons.account_circle)), isTrue);
+        expect(focused(tester, find.byIcon(Icons.account_circle)), isTrue);
 
-      for (var i = 0; i < 4; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        for (var i = 0; i < 4; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pump();
+        }
+        // Account -> create -> More -> Messages -> Notifications.
+        expect(focused(tester, _inRail(findDz(DzIcons.bell))), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pump();
-      }
-      // Account -> compose -> More -> Profile -> History.
-      expect(
-        focused(tester, _inRail(find.byIcon(Icons.bookmark_border))),
-        isTrue,
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(picked, [7]);
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(picked, [7, 7]);
-    });
+        expect(picked, [3]);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(picked, [3, 3]);
+      },
+    );
   });
 
-  // Two-line labels (owner decision 2026-11-10): no overflow at the band
-  // edges, at 1.0 and 1.3, on tall and short windows.
+  // No overflow and 48 dp targets in every cell.
   forEachThemeAndWidth(
-    'two-line labels: no overflow, nothing past the rail',
-    (tester, env) async {
-      for (final height in [1194.0, 768.0, 640.0, 500.0, 390.0]) {
-        await _pump(
-          tester,
-          width: env.size.width,
-          height: height,
-          brightness: env.brightness,
-          textScale: env.textScale,
-          selected: 3,
-        );
-        expectNoOverflow(tester);
-        _expectUnclipped(tester);
-        final compose = tester.getRect(find.byKey(_composeKey));
-        final account = tester.getRect(find.byKey(_accountKey));
-        expect(
-          compose.bottom,
-          lessThanOrEqualTo(account.top),
-          reason: '$height',
-        );
-        expect(account.bottom, lessThanOrEqualTo(height), reason: '$height');
-        final text = _inRail(find.text('Notifications'));
-        if (text.evaluate().isNotEmpty) {
-          final r = tester.getRect(text);
-          expect(r.left, greaterThanOrEqualTo(0), reason: '$height');
-          expect(r.right, lessThanOrEqualTo(80), reason: '$height');
-        }
-      }
-    },
-    widths: const [600, 834, 1199],
-    textScales: kMatrixTextScales,
-  );
-
-  // The tablet matrix: no overflow and 48 dp targets in every cell.
-  forEachThemeAndWidth(
-    'no overflow, pinned 80 dp, 48 dp targets',
+    'a tablet: no overflow, 80 dp, 48 dp targets',
     (tester, env) async {
       for (final height in {env.size.height, ...kTabletLandscapeHeights}) {
         await _pump(
@@ -1063,24 +613,14 @@ void main() {
           brightness: env.brightness,
           textScale: env.textScale,
         );
-
         expectNoOverflow(tester);
-        _expectUnclipped(tester);
-        expect(
-          tester.getRect(find.byType(AppNavRail)),
-          Rect.fromLTWH(0, 0, 80, height),
-        );
         final rail = tester.getRect(find.byType(AppNavRail));
-        for (final d in _shell()) {
-          final f = _inRail(find.byIcon(d.icon));
-          if (f.evaluate().isEmpty) continue;
-          final target = find
-              .ancestor(of: f, matching: find.byType(InkWell))
-              .first;
-          final r = tester.getRect(target);
-          // Scrolled-off items (R3) are clipped, not drawn outside.
-          if (r.bottom > rail.bottom || r.top < rail.top) continue;
-          expectMinTarget(tester, target, reason: '${d.label} at $height');
+        expect(rail, Rect.fromLTWH(0, 0, 80, height));
+        for (final target in _inRail(find.byType(InkWell)).evaluate()) {
+          expect(
+            (target.renderObject! as RenderBox).size.shortestSide,
+            greaterThanOrEqualTo(48),
+          );
         }
       }
     },
@@ -1088,22 +628,4 @@ void main() {
     textScales: kTabletTextScales,
     heights: kTabletHeights,
   );
-}
-
-/// Every text the rail draws is drawn in full: no label needs more lines
-/// than it may show (a clipped label would pass the size and overflow
-/// checks).
-void _expectUnclipped(WidgetTester tester) {
-  final paragraphs = find.descendant(
-    of: find.byType(AppNavRail),
-    matching: find.byType(RichText),
-  );
-  for (final element in paragraphs.evaluate()) {
-    final paragraph = element.renderObject! as RenderParagraph;
-    expect(
-      paragraph.didExceedMaxLines,
-      isFalse,
-      reason: paragraph.text.toPlainText(),
-    );
-  }
 }

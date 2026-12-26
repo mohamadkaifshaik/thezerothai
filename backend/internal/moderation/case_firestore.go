@@ -384,6 +384,11 @@ func (r *FirestoreRepo) ResolveCase(ctx context.Context, actor Actor, p ResolveC
 				res.Replay = true
 				return errReplay
 			}
+			if p.Action == CaseActionEnforced {
+				if err := r.requireEnforcedTx(tx, c); err != nil {
+					return err
+				}
+			}
 			var err error
 			open, err = tx.Documents(r.client.Collection(reportsCollection).Where("caseId", "==", c.ID).
 				Where("status", "==", string(StatusOpen)).Limit(reportsPerTx(c.TargetType))).GetAll()
@@ -415,6 +420,25 @@ func (r *FirestoreRepo) ResolveCase(ctx context.Context, actor Actor, p ResolveC
 		}
 	}
 	return res, nil
+}
+
+// requireEnforcedTx refuses (ErrCaseState) to close c as enforced when no enforcement issued under it stands: the
+// record must not say the account was acted on when it was not.
+func (r *FirestoreRepo) requireEnforcedTx(tx *firestore.Transaction, c Case) error {
+	uid := c.subject()
+	if uid == "" {
+		return ErrCaseState
+	}
+	es, err := r.readAccountEnforcementsTx(tx, uid)
+	if err != nil {
+		return err
+	}
+	for _, e := range es {
+		if e.CaseID == c.ID && e.LiftedAt.IsZero() {
+			return nil
+		}
+	}
+	return ErrCaseState
 }
 
 // maxLeftoverBatches bounds resolveLeftovers per call (up to 8,000 reports); a retry of ResolveCase continues.

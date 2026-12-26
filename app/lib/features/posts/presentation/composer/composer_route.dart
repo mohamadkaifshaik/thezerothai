@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -7,55 +5,35 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/page_below.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/tablet_snack_bars.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// How a composer route (`/compose`, `/compose/reply/:id`) draws its editor
 /// now.
 enum ComposerPresentation {
-  /// The editor fills the window: phones, a cold start (a deep link) on the
-  /// tablet and desktop layouts, and desktop `/compose` with nothing below.
+  /// The editor fills the window: phones, and a cold start (a deep link).
   fullScreen,
 
-  /// The tablet layout (600-1199 dp) with a page
-  /// under the route: D 600, centred on the content area beside the rail
-  /// (or on the window over a full-screen page), scrim over everything.
-  tabletDialog,
-
-  /// The reply route's dialog on the desktop layout (>= 1200 dp): 600 wide,
-  /// hung under the top of the window (ruling R-1).
-  legacyDialog,
-
-  /// New-post compose on the desktop (>= 1200 dp) with a page under the
-  /// route: the reply's desktop dialog pattern (600 dp wide, hung under the
-  /// top of the window), taller for the media and poll builders, over the
-  /// page it was opened from with a scrim. A cold start (a deep link) is
-  /// full screen, as on the tablet.
-  desktopDialog,
+  /// A card in the middle of the window over the page it was opened from, the
+  /// backdrop over everything (from 600 dp).
+  dialog,
 }
 
 /// The presentation for a window [width] wide (a pure rule).
 ///
 /// [hasPageBelow]: the route is not the first page (the cold-start rule: a
 /// typed URL, a reload, a restored history or a deep link has nothing under
-/// it, so it is full screen even on the tablet layout). [reply]: the reply
+/// it, so it is full screen even on a wide window). [reply]: the reply
 /// route, which keeps its dialog on the desktop even on a cold start.
 ComposerPresentation composerPresentationFor({
   required double width,
   required bool hasPageBelow,
   required bool reply,
 }) {
-  if (ShellBand.of(width).isTablet) {
-    return hasPageBelow
-        ? ComposerPresentation.tabletDialog
-        : ComposerPresentation.fullScreen;
-  }
-  if (reply && width >= AppBreakpoints.desktop) {
-    return ComposerPresentation.legacyDialog;
-  }
-  if (!reply && hasPageBelow && width >= AppBreakpoints.desktop) {
-    return ComposerPresentation.desktopDialog;
-  }
-  return ComposerPresentation.fullScreen;
+  final over = hasPageBelow || reply && width >= AppBreakpoints.desktop;
+  return over && width >= AppBreakpoints.mobile
+      ? ComposerPresentation.dialog
+      : ComposerPresentation.fullScreen;
 }
 
 /// The page of `/compose`: the same type at every width, so a resize across
@@ -99,13 +77,12 @@ class _ComposerPageRoute<T> extends PageRoute<T>
   bool _dialog = false;
 
   bool _dialogIn(BuildContext context) {
-    final presentation = composerPresentationFor(
-      width: MediaQuery.sizeOf(context).width,
-      hasPageBelow: !isFirst,
-      reply: false,
-    );
-    return presentation == ComposerPresentation.tabletDialog ||
-        presentation == ComposerPresentation.desktopDialog;
+    return composerPresentationFor(
+          width: MediaQuery.sizeOf(context).width,
+          hasPageBelow: !isFirst,
+          reply: false,
+        ) ==
+        ComposerPresentation.dialog;
   }
 
   @override
@@ -168,8 +145,7 @@ class _ComposerPageRoute<T> extends PageRoute<T>
 }
 
 /// The child of the composer routes: the [editor] full screen, in the
-/// tablet dialog or (the reply only) in today's dialog, per
-/// [composerPresentationFor].
+/// dialog, per [composerPresentationFor].
 ///
 /// It owns one `GlobalKey` and puts it on the [editor] in every branch, so a
 /// resize or a rotation across 600 or 1200 dp re-parents the editor: its
@@ -187,15 +163,15 @@ class ComposerRouteFrame extends StatefulWidget {
 
   final LocalKey pageKey;
 
-  /// The reply route ([ComposerPresentation.legacyDialog] on the desktop).
+  /// The reply route.
   final bool reply;
 
-  /// Names the tablet dialog ("New post", "Reply").
+  /// Names the dialog ("New post", "Reply").
   final String semanticLabel;
 
   final Widget editor;
 
-  /// The tablet dialog draws its own scrim. Off for a route that has a
+  /// The dialog draws its own scrim. Off for a route that has a
   /// barrier of its own (the reply's `CustomTransitionPage`).
   final bool drawScrim;
 
@@ -222,41 +198,16 @@ class _ComposerRouteFrameState extends State<ComposerRouteFrame> {
         child: widget.editor,
       ),
     );
-    final inDialog = _InsideDialog(editor: editor);
-    switch (presentation) {
-      case ComposerPresentation.fullScreen:
-        return editor;
-      case ComposerPresentation.legacyDialog
-          when MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop:
-        return _DesktopComposerDialog(editor: inDialog);
-      case ComposerPresentation.legacyDialog:
-        return LayoutBuilder(
-          builder: (context, constraints) => Dialog(
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              width: 600,
-              height: constraints.maxHeight * .85,
-              child: inDialog,
-            ),
-          ),
-        );
-      case ComposerPresentation.desktopDialog:
-        return _DesktopComposerDialog(
-          editor: inDialog,
-          semanticLabel: widget.semanticLabel,
-          drawScrim: widget.drawScrim,
-          maxHeight: AppSize.composerDialogMaxHeight,
-        );
-      case ComposerPresentation.tabletDialog:
-        return _TabletComposerDialog(
-          host: TabletModalHost(
-            overShell: composerOverRail(context, widget.pageKey),
-          ),
-          semanticLabel: widget.semanticLabel,
-          drawScrim: widget.drawScrim,
-          editor: inDialog,
-        );
-    }
+    if (presentation == ComposerPresentation.fullScreen) return editor;
+    return _ComposerDialog(
+      height: widget.reply
+          ? AppSize.replyDialogHeight
+          : AppSize.composerDialogHeight,
+      overRail: pageBelowDrawsRail(context, widget.pageKey),
+      semanticLabel: widget.semanticLabel,
+      drawScrim: widget.drawScrim,
+      editor: _InsideDialog(editor: editor),
+    );
   }
 }
 
@@ -304,32 +255,24 @@ class ComposerPresentationScope extends InheritedWidget {
       oldWidget.presentation != presentation;
 }
 
-/// Whether the page right under the route with [pageKey] draws the tablet
-/// rail ([pageBelowDrawsRail]): the dialog then centres on the content area
-/// beside it; over a full-screen root page it centres on the window (T2
-/// ruling 2).
-bool composerOverRail(BuildContext context, LocalKey pageKey) =>
-    pageBelowDrawsRail(context, pageKey);
-
-/// The composer dialog of the tablet layout (code D 600): at most
-/// `min(600, C - 48)` wide and `min(85 % of H, 720)` tall, within
-/// `H - keyboard - 48`, centred on the content area of [host]. The scrim
-/// covers the whole window, the rail included. Escape closes it the way
-/// Close does (asking first when something was typed).
+/// The composer's card, [height] tall where the window has the room. Escape
+/// closes it the way Close does (asking first when something was typed).
 ///
-/// It sits in a transparent full-window `Scaffold`, so the editor's own
-/// `Scaffold` is nested: a snack bar shown while it is open floats over the
-/// scrim at the bottom of the same content area as the shell's, not inside the
-/// dialog.
-class _TabletComposerDialog extends StatelessWidget {
-  const _TabletComposerDialog({
-    required this.host,
+/// [drawScrim] draws the backdrop for a route with no barrier of its own (the
+/// post composer's [ComposerPage]); the reply's page has one.
+class _ComposerDialog extends StatelessWidget {
+  const _ComposerDialog({
+    required this.height,
+    required this.overRail,
     required this.semanticLabel,
     required this.drawScrim,
     required this.editor,
   });
 
-  final TabletModalHost host;
+  final double height;
+
+  /// The page under it draws the tablet rail.
+  final bool overRail;
   final String semanticLabel;
   final bool drawScrim;
   final Widget editor;
@@ -337,112 +280,48 @@ class _TabletComposerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final height = math.min(size.height * .85, AppSize.composerDialogMaxHeight);
-    final insets = host.dialogInsets(context);
-    return TabletModalScope(
-      host: host,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).maybePop(),
-        },
-        child: TabletSnackBarTheme(
-          content: host.contentIn(context),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (drawScrim)
-                  ModalBarrier(
-                    color: context.appColors.scrim,
-                    dismissible: false,
-                  ),
-                Semantics(
-                  label: semanticLabel,
-                  namesRoute: true,
-                  scopesRoute: true,
-                  explicitChildNodes: true,
-                  child: Dialog(
-                    insetPadding: insets,
-                    clipBehavior: Clip.antiAlias,
-                    child: SizedBox(
-                      width: AppSize.composerDialogMax,
-                      height: height,
-                      child: editor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    final dialog = Stack(
+      fit: StackFit.expand,
+      children: [
+        if (drawScrim)
+          ModalBarrier(color: context.appColors.scrim, dismissible: false),
+        Semantics(
+          label: semanticLabel,
+          namesRoute: true,
+          scopesRoute: true,
+          explicitChildNodes: true,
+          child: AppDialogFrame(
+            maxWidth: AppSize.composerDialogMax,
+            height: height,
+            child: editor,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The composer dialog on desktop (>= 1200 dp; the desktop ReplyComposer and
-/// Composer mocks): 600 dp wide, hung [AppSize.desktopModalTop] under the top
-/// of the window and at most [maxHeight] tall (the reply: the short
-/// [AppSize.replyDialogDesktopHeight]; a new post: the taller
-/// [AppSize.composerDialogMaxHeight] for media and polls); the body scrolls
-/// past that. Escape closes it the way Close does, asking first when
-/// something was typed. Under 1200 dp off the tablet layout the reply keeps
-/// the centred 600 x 85 % dialog.
-///
-/// [drawScrim] draws the scrim for a route with no barrier of its own (the
-/// post composer's `ComposerPage`); the reply's page has one.
-class _DesktopComposerDialog extends StatelessWidget {
-  const _DesktopComposerDialog({
-    required this.editor,
-    this.semanticLabel,
-    this.drawScrim = false,
-    this.maxHeight = AppSize.replyDialogDesktopHeight,
-  });
-
-  final Widget editor;
-  final String? semanticLabel;
-  final bool drawScrim;
-  final double maxHeight;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    const inset = EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSize.desktopModalTop,
-      AppSpacing.lg,
-      AppSpacing.lg,
+      ],
     );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             Navigator.of(context).maybePop(),
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (drawScrim)
-            ModalBarrier(color: context.appColors.scrim, dismissible: false),
-          Semantics(
-            label: semanticLabel,
-            namesRoute: semanticLabel != null,
-            scopesRoute: semanticLabel != null,
-            explicitChildNodes: true,
-            child: Dialog(
-              alignment: Alignment.topCenter,
-              insetPadding: inset,
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: AppSize.composerDialogMax,
-                height: math.min(maxHeight, size.height - inset.vertical),
-                child: editor,
+      // On a tablet the dialog sits in a transparent `Scaffold` as large as the
+      // window, so the editor's own is nested: a snack bar shown while it is
+      // open floats over the backdrop, not inside the dialog. The shell under
+      // it shows the same bar, so this one stands in the same place: over the
+      // content beside the rail.
+      child: !ShellBand.of(size.width).isTablet
+          ? dialog
+          : TabletSnackBarTheme(
+              content: ShellGeometry.contentRectFor(
+                size,
+                MediaQuery.paddingOf(context),
+                overRail ? ShellLayout.tablet : ShellLayout.window,
+                textDirection: Directionality.of(context),
+              ).content,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: dialog,
               ),
             ),
-          ),
-        ],
-      ),
     );
   }
 }

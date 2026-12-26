@@ -147,7 +147,7 @@ void main() {
         } else {
           expectFullScreen();
         }
-        expect(find.text('Rex Request wants to message you'), findsOneWidget);
+        expect(find.textContaining('Rex Request won’t see'), findsOneWidget);
         await tester.tap(find.byTooltip('Back').last);
         await tester.pumpAndSettle();
         expect(rig.stack.last, AppRouter.messageRequestsPath);
@@ -402,6 +402,7 @@ void main() {
       final rig = await open(tester);
       await tester.tap(find.widgetWithText(AppPillButton, kNewMessageLabel));
       await tester.pumpAndSettle();
+      await scrollPickerTo(tester, 'Sam Rivera');
       await tester.tap(find.text('Sam Rivera'));
       await tester.pumpAndSettle();
       expect(rig.stack, [AppRouter.messagesPath, AppRouter.messageDraftPath]);
@@ -444,6 +445,7 @@ void main() {
         await rig.pump(tester, size: Size(width, 900), hoisted: true);
         rig.appRouter.router.push(AppRouter.messageNewPath);
         await tester.pumpAndSettle();
+        await scrollPickerTo(tester, 'Sam Rivera');
         await tester.tap(
           find.descendant(
             of: find.byType(RecipientPicker),
@@ -474,13 +476,10 @@ void main() {
     await done(tester);
   });
 
-  // T7: the composer dialog over a thread. The split page draws the rail
-  // (band B), so the dialog centres on the content area beside it; the
-  // full-screen thread (band A) has none, so it centres on the window.
+  // The composer dialog over a thread, beside the inbox or full screen.
   group('the composer over a thread (T7)', () {
     for (final width in [1024.0, 700.0]) {
-      testWidgets('${width.toInt()}: centred on the '
-          '${width >= 840 ? 'content area beside the rail' : 'window'}', (
+      testWidgets('${width.toInt()}: in the middle of the window', (
         tester,
       ) async {
         final posts = _MockPosts();
@@ -514,10 +513,7 @@ void main() {
           findsOneWidget,
         );
         final centre = tester.getRect(composer).center.dx;
-        expect(
-          centre,
-          moreOrLessEquals(width >= 840 ? 80 + (width - 80) / 2 : width / 2),
-        );
+        expect(centre, moreOrLessEquals(width / 2));
         expect(rig.shellPages, 1);
         await done(tester);
       });

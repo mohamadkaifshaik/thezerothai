@@ -8,7 +8,7 @@ void main() {
       listsErrorMessage(
         const QuotaExceededException('x', quota: 'listFollows'),
       ),
-      'You can follow up to 30 new Lists a day. Try again tomorrow.',
+      'You can follow up to 30 new lists a day. Try again tomorrow.',
     );
   });
 

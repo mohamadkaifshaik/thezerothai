@@ -11,6 +11,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart' show VideoPlayerController;
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -346,7 +348,7 @@ class PhotoCloseButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       // X's back arrow on phones (the app has no Dz left arrow).
-      icon: phone ? Icons.arrow_back : Icons.close,
+      icon: phone ? DzIcons.left : DzIcons.close,
       iconSize: phone ? AppIconSize.actionViewer : null,
     ),
   );
@@ -863,7 +865,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         ? ViewerRoundButton(
             tooltip: 'Next image',
             onPressed: () => _move(1),
-            icon: rtl ? Icons.chevron_left : Icons.chevron_right,
+            icon: rtl ? DzIcons.back : DzIcons.chevronRight,
             size: AppPostsLayout.viewerArrow,
           )
         : null;
@@ -890,7 +892,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
               ViewerRoundButton(
                 tooltip: 'Previous image',
                 onPressed: () => _move(-1),
-                icon: rtl ? Icons.chevron_right : Icons.chevron_left,
+                icon: rtl ? DzIcons.chevronRight : DzIcons.back,
                 size: AppPostsLayout.viewerArrow,
               ),
             ),
@@ -1069,10 +1071,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final rawPicture = url.isEmpty
         ? const Center(
-            child: Icon(
-              Icons.broken_image_outlined,
-              color: AppColors.onPhotoBackground,
-            ),
+            child: DzIcon(DzIcons.image, color: AppColors.onPhotoBackground),
           )
         : AppNetworkImage(
             url,
@@ -1085,10 +1084,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
             ),
             placeholder: const Center(child: AppSpinner(size: AppIconSize.xl)),
             errorBuilder: (_) => const Center(
-              child: Icon(
-                Icons.broken_image_outlined,
-                color: AppColors.onPhotoBackground,
-              ),
+              child: DzIcon(DzIcons.image, color: AppColors.onPhotoBackground),
             ),
           );
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;

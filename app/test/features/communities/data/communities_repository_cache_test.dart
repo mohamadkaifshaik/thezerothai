@@ -79,7 +79,7 @@ void main() {
   });
 
   test(
-    'the Communities screen read fills the cache for the composer',
+    'the communities screen read fills the cache for the composer',
     () async {
       await repo.listMyCommunities(pageSize: 50);
       await repo.myCommunities();

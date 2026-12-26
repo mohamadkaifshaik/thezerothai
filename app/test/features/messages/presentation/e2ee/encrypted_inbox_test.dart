@@ -798,15 +798,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the picker follows the same rule', (tester) async {
+    testWidgets('the picker says nothing where chats can be encrypted', (tester) async {
       await openPicker(tester, flag: E2eeFlag.on, vault: true);
-      expect(find.text(kEncryptionMixedNoteText), findsOneWidget);
+      expect(find.text(kEncryptionMixedNoteText), findsNothing);
       expect(find.byType(NotEncryptedNote), findsNothing);
     });
 
-    testWidgets('manage: the mixed note', (tester) async {
+    testWidgets('manage: nothing either', (tester) async {
       await openPicker(tester, flag: E2eeFlag.off, vault: true);
-      expect(find.text(kEncryptionMixedNoteText), findsOneWidget);
+      expect(find.text(kEncryptionMixedNoteText), findsNothing);
       expect(find.byType(NotEncryptedNote), findsNothing);
     });
 

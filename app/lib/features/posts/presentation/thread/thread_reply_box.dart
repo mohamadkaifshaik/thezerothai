@@ -99,15 +99,14 @@ class _ReplyBoxState extends State<_ReplyBox> {
                 mediaSub: posts.subFeatureEnabled(kPostsSubFeatureMedia),
                 gifSub: posts.subFeatureEnabled(kFeatureGif),
               ).photo;
-          Widget tool(IconData icon, String label, ReplyStart start) =>
-              AppIconButton(
+          Widget tool(DzIconData icon, String label, ReplyStart start) =>
+              ComposerToolButton(
                 icon: icon,
                 tooltip: label,
-                color: theme.colorScheme.primary,
                 onPressed: state.isSubmitting ? null : () => _openPage(start),
               );
           final addPhoto = photos
-              ? tool(Icons.image_outlined, 'Add photo', ReplyStart.photo)
+              ? tool(DzIcons.image, 'Add photo', ReplyStart.photo)
               : null;
           final reply = AppPillButton(
             label: 'Reply',
@@ -121,11 +120,11 @@ class _ReplyBoxState extends State<_ReplyBox> {
               ExcludeSemantics(
                 child: AppAvatar(
                   url: viewer.avatarUrl,
-                  radius: kFeedPostAvatar / 2,
+                  radius: widget.floating ? 19 : 20,
                   name: viewer.displayName,
                 ),
               ),
-              const SizedBox(width: AppSpacing.smd),
+              SizedBox(width: widget.floating ? 10 : 12),
               Expanded(child: _field(theme, cubit, state)),
               if (!open) ...[
                 ?addPhoto,
@@ -160,17 +159,9 @@ class _ReplyBoxState extends State<_ReplyBox> {
                       children: [
                         ?addPhoto,
                         if (canOpenPage && widget.floating)
-                          tool(
-                            Icons.emoji_emotions_outlined,
-                            'Add emoji',
-                            ReplyStart.emoji,
-                          ),
+                          tool(DzIcons.smile, 'Add emoji', ReplyStart.emoji),
                         if (canOpenPage)
-                          tool(
-                            Icons.open_in_full,
-                            'Expand reply',
-                            ReplyStart.text,
-                          ),
+                          tool(DzIcons.expand, 'Expand reply', ReplyStart.text),
                       ],
                     ),
                     Row(
@@ -209,7 +200,7 @@ class _ReplyBoxState extends State<_ReplyBox> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: kFeedPostGutter,
-                        vertical: AppSpacing.smd,
+                        vertical: 14,
                       ),
                       child: content,
                     ),
@@ -223,7 +214,11 @@ class _ReplyBoxState extends State<_ReplyBox> {
   Widget _card(BuildContext context, Widget content) => DecoratedBox(
     decoration: BoxDecoration(
       color: AppPostDetail.replyBarFill(context),
-      border: Border.all(color: AppPostDetail.controlBorder(context)),
+      border: Border.all(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppPalette.controlBorderDark
+            : AppPalette.controlBorderLight,
+      ),
       // Round at one line; opened it keeps the corners.
       borderRadius: BorderRadius.circular(_barHeight / 2),
       boxShadow: AppShadows.navBar,
@@ -241,7 +236,7 @@ class _ReplyBoxState extends State<_ReplyBox> {
 
   Widget _field(ThemeData theme, ComposerCubit cubit, ComposerState state) {
     final style = AppTextStyles.dzBody(theme)
-        .copyWith(fontSize: AppFontSize.row, height: 22 / 16);
+        .copyWith(fontSize: widget.floating ? 16 : 17, height: 22 / 16);
     return TextField(
       controller: _controller,
       focusNode: widget.focusNode,

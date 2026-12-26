@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
@@ -31,11 +30,9 @@ class _Repo implements ArticlesRepository {
     required int expectedRevision,
   }) => throw UnimplementedError();
 
-  _Repo({this.pending = false, this.stored, this.canChoose = true});
+  _Repo({this.stored});
 
-  final bool pending;
   final ReplyPolicy? stored;
-  final bool canChoose;
 
   late ArticleRecord record = ArticleRecord(
     draft: ArticleDraft(
@@ -50,7 +47,6 @@ class _Repo implements ArticlesRepository {
       ],
     ),
     updatedAt: DateTime.now().toUtc(),
-    publicationPending: pending,
     publicationReplyPolicy: stored ?? ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
   );
   int gets = 0;
@@ -58,7 +54,7 @@ class _Repo implements ArticlesRepository {
   final published = <ReplyAudience>[];
 
   @override
-  bool get canChooseReplyAudience => canChoose;
+  bool get canChooseReplyAudience => true;
 
   @override
   Future<ArticleRecord> create() async => record;
@@ -202,15 +198,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The library beside the page (its "Create article" button; the page's
-  /// own header has none in the editor).
-  Finder library() => find.byTooltip('Create article');
+  /// The library beside the page, by its New article button.
+  Finder library() => find.byTooltip('New article');
 
   /// The library's width: where the divider beside it starts.
   double libraryWidth(WidgetTester tester) =>
       tester.getTopLeft(find.byType(VerticalDivider)).dx;
-
-  Finder paneSettings() => find.text('Publish settings');
 
   Finder dialog() => find.byType(AppDialog);
 
@@ -235,11 +228,8 @@ void main() {
         1200,
         1440,
       ]) {
-        final tablet = width < 1200;
-        final shown = tablet ? width >= 840 : width >= 1200;
-        final paneWidth = tablet
-            ? ShellGeometry.listPaneWidthFor(width)
-            : AppSize.sideColumn;
+        final shown = width >= 840;
+        final paneWidth = width < 1200 ? 320.0 : 330.0;
         testWidgets('$mode at ${width.toInt()}: '
             '${shown ? 'library ${paneWidth.toInt()}' : 'no library'}', (
           tester,
@@ -249,11 +239,6 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(library(), shown ? findsOneWidget : findsNothing);
           if (shown) expect(libraryWidth(tester), paneWidth);
-          // Publish settings in the pane only in band B on the tablet layout.
-          expect(
-            paneSettings(),
-            tablet && width >= 840 ? findsOneWidget : findsNothing,
-          );
         });
       }
     }
@@ -277,23 +262,21 @@ void main() {
           width: width,
         );
         expect(
-          find.widgetWithText(AppPillButton, 'Write'),
+          find.text('Pick up where you left off'),
           shown ? findsOneWidget : findsNothing,
         );
         if (shown) {
-          expect(
-            libraryWidth(tester),
-            width < 1200
-                ? ShellGeometry.listPaneWidthFor(width)
-                : AppSize.sideColumn,
-          );
+          expect(libraryWidth(tester), width < 1200 ? 320 : 330);
         }
       });
     }
 
     for (final (name, control) in [
-      ('Write', find.widgetWithText(AppPillButton, 'Write')),
-      ('Create article', find.byTooltip('Create article').first),
+      (
+        'New article beside the list',
+        find.widgetWithText(AppPillButton, 'New article'),
+      ),
+      ('The plus over the list', find.byTooltip('New article')),
     ]) {
       testWidgets('$name opens a new article beside the library (band B)', (
         tester,
@@ -304,7 +287,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(router.state.uri.path, _editPath);
         expect(library(), findsOneWidget);
-        expect(paneSettings(), findsOneWidget);
       });
     }
 
@@ -316,7 +298,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.state.uri.path, _editPath);
       expect(library(), findsOneWidget);
-      expect(paneSettings(), findsOneWidget);
     });
   });
 
@@ -324,7 +305,6 @@ void main() {
     testWidgets('reader at 1024', (tester) async {
       await open(tester, _Repo(), location: '/articles/draft');
       expect(library(), findsNothing);
-      expect(paneSettings(), findsNothing);
     });
 
     testWidgets('focus at 1024: the dialog keeps the settings', (tester) async {
@@ -336,124 +316,34 @@ void main() {
     });
   });
 
-  group('publish settings placement', () {
-    testWidgets('band B: in the pane, not in the dialog; the pane choice is '
-        'published', (tester) async {
-      final repo = _Repo();
-      await open(tester, repo);
-      expect(paneSettings(), findsOneWidget);
-      expect(find.text('Choose your audience'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButtonFormField<ReplyAudience>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(ReplyAudience.following.optionLabel).last);
-      await tester.pumpAndSettle();
-
-      await openPublish(tester);
-      expect(inDialog(find.text('Who can reply?')), findsNothing);
-      expect(inDialog(find.text('Choose your audience')), findsNothing);
-      expect(
-        inDialog(find.text('Add a caption to your article')),
-        findsOneWidget,
-      );
-      await tester.tap(inDialog(find.widgetWithText(AppPillButton, 'Publish')));
-      await tester.pumpAndSettle();
-      expect(repo.published, [ReplyAudience.following]);
-    });
-
-    for (final (name, width, flags) in [
-      ('band A', 834.0, _tabletFlags),
-      ('desktop', 1440.0, _tabletFlags),
-      ('a phone', 390.0, _tabletFlags),
-    ]) {
-      testWidgets('$name: in the dialog, not in a pane', (tester) async {
+  group('the publish dialog holds the audience and who can reply', () {
+    for (final width in [390.0, 834.0, 1024.0, 1440.0]) {
+      testWidgets('${width.toInt()}: and the choice is published', (
+        tester,
+      ) async {
         final repo = _Repo();
-        await open(tester, repo, width: width, height: 900, flags: flags);
-        expect(paneSettings(), findsNothing);
+        await open(tester, repo, width: width, height: 900);
         await openPublish(tester);
         expect(tester.takeException(), isNull);
         expect(inDialog(find.text('Who can reply?')), findsOneWidget);
         expect(inDialog(find.text('Choose your audience')), findsOneWidget);
+        await tester.tap(find.byType(DropdownButtonFormField<ReplyAudience>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(ReplyAudience.following.optionLabel).last);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          inDialog(find.widgetWithText(AppPillButton, 'Publish')),
+        );
+        await tester.pumpAndSettle();
+        expect(repo.published, [ReplyAudience.following]);
       });
     }
-
-    testWidgets('the pane choice carries into the band A dialog', (
-      tester,
-    ) async {
-      final repo = _Repo();
-      await open(tester, repo);
-      await tester.tap(find.byType(DropdownButtonFormField<ReplyAudience>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(ReplyAudience.mentionedOnly.optionLabel).last);
-      await tester.pumpAndSettle();
-      await resize(tester, 834);
-      expect(paneSettings(), findsNothing);
-      await openPublish(tester);
-      expect(
-        inDialog(find.text(ReplyAudience.mentionedOnly.optionLabel)),
-        findsOneWidget,
-      );
-      await tester.tap(inDialog(find.widgetWithText(AppPillButton, 'Publish')));
-      await tester.pumpAndSettle();
-      expect(repo.published, [ReplyAudience.mentionedOnly]);
-    });
-
-    testWidgets('the open dialog follows the window across 840', (
-      tester,
-    ) async {
-      await open(tester, _Repo(), width: 834);
-      await openPublish(tester);
-      expect(inDialog(find.text('Who can reply?')), findsOneWidget);
-      await resize(tester, 1024);
-      expect(inDialog(find.text('Who can reply?')), findsNothing);
-      expect(paneSettings(), findsOneWidget);
-      await resize(tester, 839);
-      expect(inDialog(find.text('Who can reply?')), findsOneWidget);
-    });
-
-    testWidgets('a pending publication: the stored choice, read-only', (
-      tester,
-    ) async {
-      final repo = _Repo(
-        pending: true,
-        stored: ReplyPolicy.REPLY_POLICY_FOLLOWING,
-        canChoose: false,
-      );
-      await open(tester, repo);
-      expect(paneSettings(), findsOneWidget);
-      final field = tester.widget<DropdownButtonFormField<ReplyAudience>>(
-        find.byType(DropdownButtonFormField<ReplyAudience>),
-      );
-      expect(field.onChanged, isNull);
-      expect(find.text(ReplyAudience.following.optionLabel), findsOneWidget);
-    });
-
-    testWidgets('without reply_audience: Everyone only, no reply control', (
-      tester,
-    ) async {
-      await open(tester, _Repo(canChoose: false));
-      expect(paneSettings(), findsOneWidget);
-      expect(find.text('Everyone'), findsOneWidget);
-      expect(find.byType(DropdownButtonFormField<ReplyAudience>), findsNothing);
-    });
-
-    testWidgets('a published article has no publish settings', (tester) async {
-      final repo = _Repo();
-      repo.record = ArticleRecord(
-        draft: repo.record.draft,
-        updatedAt: repo.record.updatedAt,
-        postId: 'post',
-      );
-      await open(tester, repo);
-      expect(paneSettings(), findsNothing);
-    });
   });
 
   // "Who can reply?" fits its width at every size: the closed field shows
   // the chosen option whole or ellipsized on one line, never cut through a
   // glyph, and the open menu shows every option whole (wrapping if it must).
-  // The longest option is chosen. Where the reply control is depends on the
-  // width and flags: the publish dialog everywhere except band B of the
-  // tablet layout (840 with both flags), where it is the library pane's.
+  // The longest option is chosen.
   group('"Who can reply?" fits its width', () {
     final field = find.byType(DropdownButtonFormField<ReplyAudience>);
     const longest = ReplyAudience.mentionedOnly;
@@ -514,8 +404,7 @@ void main() {
       expect(box.left, greaterThanOrEqualTo(0));
       expect(box.right, lessThanOrEqualTo(width));
 
-      // The open menu: every option whole. (The pane's settings scroll
-      // beyond a third of its height: bring the field into view first.)
+      // The open menu: every option whole.
       await tester.ensureVisible(control);
       await tester.pumpAndSettle();
       await tester.tap(control);
@@ -541,11 +430,10 @@ void main() {
 
     for (final MapEntry(key: mode, value: flags) in _modes.entries) {
       for (final width in <double>[320, 360, 390, 599, 600, 840, 1440]) {
-        final inPane = width >= 840 && width < 1200;
         for (final scale in <double>[1.0, 2.0]) {
           for (final direction in TextDirection.values) {
-            testWidgets('$mode at ${width.toInt()} x$scale ${direction.name}: '
-                '${inPane ? 'the pane' : 'the dialog'}', (tester) async {
+            testWidgets('$mode at ${width.toInt()} x$scale '
+                '${direction.name}', (tester) async {
               await open(
                 tester,
                 _Repo(stored: ReplyPolicy.REPLY_POLICY_MENTIONED_ONLY),
@@ -556,19 +444,10 @@ void main() {
                 textDirection: direction,
               );
               expect(tester.takeException(), isNull, reason: 'the editor');
-              if (inPane) {
-                // The only reply control before the dialog opens.
-                expect(paneSettings(), findsOneWidget);
-                await expectFieldFits(tester, field, width);
-              }
               await openPublish(tester);
               expect(tester.takeException(), isNull, reason: 'the dialog');
-              if (inPane) {
-                expect(inDialog(field), findsNothing);
-              } else {
-                expect(inDialog(find.text('Who can reply?')), findsOneWidget);
-                await expectFieldFits(tester, inDialog(field), width);
-              }
+              expect(inDialog(find.text('Who can reply?')), findsOneWidget);
+              await expectFieldFits(tester, inDialog(field), width);
             });
           }
         }
@@ -626,7 +505,7 @@ void main() {
     ) async {
       await open(tester, _Repo(), width: 932, height: 430, textScale: 2);
       expect(tester.takeException(), isNull);
-      expect(paneSettings(), findsOneWidget);
+      expect(library(), findsOneWidget);
     });
 
     // A landscape phone has a notch on one side (47 dp): the library at the
@@ -645,22 +524,25 @@ void main() {
             textDirection: direction,
           );
           expect(tester.takeException(), isNull);
-          final row = tester.getRect(find.text('Harbour notes').first);
+          final row = tester.getRect(
+            find.descendant(
+              of: find.byKey(const ValueKey('article-row-draft')),
+              matching: find.text('Harbour notes'),
+            ),
+          );
           final ltr = direction == TextDirection.ltr;
           // The library's row text clears the leading inset ...
           ltr
               ? expect(row.left, greaterThanOrEqualTo(47))
               : expect(row.right, lessThanOrEqualTo(932 - 47));
-          // ... and the library is the plan's list pane of C = W - insets.
           final divider = tester.getRect(find.byType(VerticalDivider));
-          final pane = ShellGeometry.listPaneWidthFor(932 - 94);
           ltr
-              ? expect(divider.left, 47 + pane)
-              : expect(divider.right, 932 - 47 - pane);
+              ? expect(divider.left, 47 + 320)
+              : expect(divider.right, 932 - 47 - 320);
           // The page beside it clears the trailing inset.
           final write = location == _editPath
               ? find.byType(EditableText).first
-              : find.widgetWithText(AppPillButton, 'Write');
+              : find.widgetWithText(AppPillButton, 'New article');
           final page = tester.getRect(write);
           ltr
               ? expect(page.right, lessThanOrEqualTo(932 - 47))
@@ -670,10 +552,6 @@ void main() {
     }
   });
 
-  // T8e and the UX review: the reader's column is the readable 680, but its
-  // prose stops at about 600 dp a line (`kArticleProseMax`), start-aligned
-  // under the title. Phones and desktop (a 600 column, so 552 of text) are
-  // unchanged.
   group('the reader: prose line length', () {
     _Repo longRead() {
       final repo = _Repo();
@@ -700,12 +578,14 @@ void main() {
         tester.getRect(find.textContaining('The tide came in', findRichText: true).first);
 
     for (final (width, rtl) in [
-      (1024.0, false),
+      (360.0, false),
       (839.0, false),
+      (1024.0, false),
       (1024.0, true),
+      (1440.0, false),
     ]) {
-      testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: the column 680, the '
-          'prose at most 600 under the title', (tester) async {
+      testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: one column of at '
+          'most 640, the prose under the title', (tester) async {
         await open(
           tester,
           longRead(),
@@ -713,34 +593,18 @@ void main() {
           width: width,
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
         );
-        // The column (680) less its 24 dp padding on each side.
-        expect(title(tester).width, moreOrLessEquals(680 - 48));
-        expect(title(tester).center.dx, moreOrLessEquals(width / 2));
-        expect(prose(tester).width, lessThanOrEqualTo(kArticleProseMax));
-        expect(prose(tester).width, greaterThan(kArticleProseMax - 40));
+        final phone = width < 600;
+        expect(
+          title(tester).width,
+          lessThanOrEqualTo(phone ? width - 40 : 640),
+        );
+        expect(prose(tester).width, greaterThan(phone ? 260 : 560));
         if (rtl) {
           expect(prose(tester).right, moreOrLessEquals(title(tester).right));
         } else {
           expect(prose(tester).left, moreOrLessEquals(title(tester).left));
         }
         expect(tester.takeException(), isNull);
-      });
-    }
-
-    for (final width in [360.0, 1440.0]) {
-      testWidgets('${width.toInt()}: the prose as wide as the title, as '
-          'before', (tester) async {
-        await open(
-          tester,
-          longRead(),
-          location: '/articles/draft',
-          width: width,
-        );
-        expect(
-          prose(tester).width,
-          moreOrLessEquals(title(tester).width, epsilon: 40),
-        );
-        expect(prose(tester).left, moreOrLessEquals(title(tester).left));
       });
     }
   });

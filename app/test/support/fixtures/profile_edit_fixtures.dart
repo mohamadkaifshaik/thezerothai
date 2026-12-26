@@ -78,6 +78,7 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
     bool? isPrivate,
     bool? readReceipts,
     identity.DmPolicy? dmPolicy,
+    bool? groupAdds,
   }) async {
     calls.add(
       UpdateProfileCall(

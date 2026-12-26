@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_more_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_menu_item_row.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -23,6 +25,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/profile_reposts.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 import '../../../../support/fakes/mock_graph.dart';
@@ -167,6 +170,7 @@ void main() {
       find.descendant(of: find.byType(AppTabBar), matching: find.text(label));
 
   Future<void> selectTab(WidgetTester tester, String label) async {
+    if (label == 'Reposts') return openReposts(tester);
     // The phone bar has equal tabs and no scroller.
     await Scrollable.maybeOf(
       tester.element(tab(label)),
@@ -198,7 +202,7 @@ void main() {
     feature: 'profile_tabs',
   );
 
-  testWidgets('body swipes traverse all four tabs and restore cached feeds', (
+  testWidgets('body swipes traverse all three tabs and restore cached feeds', (
     tester,
   ) async {
     arrange(
@@ -213,22 +217,22 @@ void main() {
     await scrollUp(tester, 1000);
     expect(
       tester.widget<TabBarView>(find.byType(TabBarView)).controller!.length,
-      4,
+      3,
     );
-    for (var index = 1; index < 4; index++) {
+    for (var index = 1; index < 3; index++) {
       await tester.drag(find.byType(TabBarView), const Offset(-320, 0));
       await tester.pumpAndSettle();
       expect(
         tester.widget<AppTabBar>(find.byType(AppTabBar)).selectedIndex,
         index,
       );
-      expect(find.text('post ${index + 1}'), findsOneWidget);
+      expect(find.text('post ${index + 2}'), findsOneWidget);
       expect(
-        tab(['Posts', 'Reposts', 'Media', 'Articles'][index]).hitTestable(),
+        tab(['Posts', 'Media', 'Articles'][index]).hitTestable(),
         findsOneWidget,
       );
     }
-    for (var index = 2; index >= 0; index--) {
+    for (var index = 1; index >= 0; index--) {
       await tester.drag(find.byType(TabBarView), const Offset(320, 0));
       await tester.pumpAndSettle();
       expect(
@@ -238,7 +242,6 @@ void main() {
     }
     for (final feed in [
       postsOf[viewer]!,
-      repostsOf(viewer),
       mediaOf(viewer),
       articlesOf(viewer),
     ]) {
@@ -287,10 +290,6 @@ void main() {
         );
         expect(find.text('Reposts'), findsNothing);
         expect(find.text('Media'), findsNothing);
-        expect(
-          tester.widget<AppTabBar>(find.byType(AppTabBar)).equalWidth,
-          isFalse,
-        );
         expect(tester.takeException(), isNull);
         // Without the flag no Reposts or Media request is ever made.
         verifyNever(() => timeline.refresh(repostsOf(viewer)));
@@ -299,7 +298,7 @@ void main() {
     );
 
     forEachThemeAndWidth(
-      'all four tabs fit the row without overflow (phone: equal tabs; '
+      'all three tabs fit the row without overflow (phone: equal tabs; '
       'wider: a scrollable row)',
       (tester, env) async {
         arrange();
@@ -310,11 +309,7 @@ void main() {
           textScale: env.textScale,
         );
 
-        expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
-        expect(
-          tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
-          AppTabBarStyle.zNotifications,
-        );
+        expect(tabLabels(tester), ['Posts', 'Media', 'Articles']);
         final scrolls = find
             .descendant(
               of: find.byType(AppTabBar),
@@ -323,7 +318,7 @@ void main() {
             .evaluate()
             .isNotEmpty;
         if (!scrolls) {
-          for (final label in ['Posts', 'Reposts', 'Media', 'Articles']) {
+          for (final label in ['Posts', 'Media', 'Articles']) {
             expect(tab(label).hitTestable(), findsOneWidget);
           }
         }
@@ -331,23 +326,46 @@ void main() {
       },
     );
 
-    testWidgets('360dp at text scale 2.0: four tabs do not overflow', (
+    testWidgets('360dp at text scale 2.0: three tabs do not overflow', (
       tester,
     ) async {
       arrange();
       await open(tester, size: const Size(360, 800), textScale: 2);
 
-      expect(tabLabels(tester), hasLength(4));
+      expect(tabLabels(tester), hasLength(3));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('without the replies sub-feature: Posts, Reposts, Media', (
+    testWidgets('without the replies sub-feature: Posts, Media', (
       tester,
     ) async {
       arrange(features: const {'posts', 'graph', 'profile_tabs'});
       await open(tester);
 
-      expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
+      expect(tabLabels(tester), ['Posts', 'Media', 'Articles']);
+    });
+
+    testWidgets("someone's menu opens their reposts, a tab from then on", (tester) async {
+      arrange(
+        own: false,
+        rows: {
+          'posts': [1],
+          'reposts': [2],
+        },
+      );
+      await open(tester);
+      await tester.tap(
+        find.byWidgetPredicate((w) => w is AppMoreButton && w.onCover),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppMenuItemRow, 'Reposts'));
+      await tester.pumpAndSettle();
+      expect(tabLabels(tester), ['Posts', 'Media', 'Articles', 'Reposts']);
+      expect(find.text('post 2'), findsOneWidget);
+      await selectTab(tester, 'Posts');
+      await tester.pumpAndSettle();
+      expect(find.text('post 1'), findsOneWidget);
+      expect(tabLabels(tester), hasLength(4));
     });
 
     testWidgets('a tab nobody opens costs no request', (tester) async {
@@ -361,19 +379,11 @@ void main() {
       verifyNever(() => timeline.refresh(articlesOf(viewer)));
     });
 
-    testWidgets('swipe reveals Articles and loads its own server feed once', (
+    testWidgets('Articles loads its own server feed once', (
       tester,
     ) async {
       arrange();
       await open(tester, size: const Size(360, 800));
-      // The test font is wide: the labels do not fit their share, so the
-      // scrolling bar is in use (see profile_phone_test for the equal tabs).
-      final strip = find.descendant(
-        of: find.byType(AppTabBar),
-        matching: find.byType(SingleChildScrollView),
-      );
-      await tester.drag(strip, const Offset(-600, 0));
-      await tester.pumpAndSettle();
       expect(tab('Articles').hitTestable(), findsOneWidget);
       await tester.tap(tab('Articles'));
       await tester.pumpAndSettle();
@@ -528,7 +538,7 @@ void main() {
       when(() => timeline.refresh(mediaOf(viewer)))
           .thenAnswer((_) => Future.error(disabled));
       await open(tester);
-      expect(tabLabels(tester), hasLength(4));
+      expect(tabLabels(tester), hasLength(3));
 
       await selectTab(tester, 'Media');
       await tester.pumpAndSettle();
@@ -581,7 +591,7 @@ void main() {
       await selectTab(tester, 'Media');
       await tester.pumpAndSettle();
 
-      expect(tabLabels(tester), hasLength(4));
+      expect(tabLabels(tester), hasLength(3));
     });
 
     testWidgets('another failure shows the error with Retry and keeps the '
@@ -596,7 +606,7 @@ void main() {
       await selectTab(tester, 'Media');
       await tester.pumpAndSettle();
 
-      expect(tabLabels(tester), hasLength(4));
+      expect(tabLabels(tester), hasLength(3));
       expect(find.text('Retry'), findsOneWidget);
       verify(() => timeline.refresh(mediaOf(viewer))).called(1);
     });

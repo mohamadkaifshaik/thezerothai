@@ -33,15 +33,22 @@ class MediaPurpose extends $pb.ProtobufEnum {
   static const MediaPurpose MEDIA_PURPOSE_COMMUNITY_AVATAR =
       MediaPurpose._(4, _omitEnumNames ? '' : 'MEDIA_PURPOSE_COMMUNITY_AVATAR');
 
+  /// A group chat's photo (exactly 1; same sizes and stricter Racy rule as AVATAR). UpdateGroupSettings attaches it to
+  /// one group; replaced, removed and unattached ones are treated as a community's avatar. Like every image here it is
+  /// public to whoever has its unguessable URL, and it is not end-to-end encrypted.
+  static const MediaPurpose MEDIA_PURPOSE_GROUP_AVATAR =
+      MediaPurpose._(5, _omitEnumNames ? '' : 'MEDIA_PURPOSE_GROUP_AVATAR');
+
   static const $core.List<MediaPurpose> values = <MediaPurpose>[
     MEDIA_PURPOSE_UNSPECIFIED,
     MEDIA_PURPOSE_POST,
     MEDIA_PURPOSE_AVATAR,
     MEDIA_PURPOSE_COMMUNITY_AVATAR,
+    MEDIA_PURPOSE_GROUP_AVATAR,
   ];
 
   static final $core.List<MediaPurpose?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
   static MediaPurpose? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

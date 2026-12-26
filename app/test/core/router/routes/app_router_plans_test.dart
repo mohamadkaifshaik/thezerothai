@@ -397,10 +397,9 @@ void main() {
       });
     }
 
-    // A cold or typed form link draws no context pane (the tablet layout
-    // has none): the form keeps its own preview inline.
+    // A cold or typed form link has the finished card beside it.
     for (final location in ['/plans/new', '/plans/$kBeaconIdA/edit']) {
-      testWidgets('$location (cold): the preview inline', (tester) async {
+      testWidgets('$location (cold): the card beside the form', (tester) async {
         final (path, _) = await openAt(
           tester,
           tablet,
@@ -409,7 +408,7 @@ void main() {
           hoisted: true,
         );
         expect(path, location);
-        expect(find.text('Preview'), findsOneWidget);
+        expect(find.text('How people will see it'), findsOneWidget);
       });
     }
   });

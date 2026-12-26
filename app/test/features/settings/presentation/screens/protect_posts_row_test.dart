@@ -12,7 +12,7 @@ import 'package:dzeroth/features/settings/domain/private_accounts_feature_flag.d
 import 'package:dzeroth/features/settings/presentation/protect_posts_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_phone_style.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,7 +117,7 @@ void main() {
               create: (_) => ThemeModeCubit(_MemoryThemeStore()),
             ),
           ],
-          child: const SettingsList(),
+          child: const SettingsScreen(categoryId: 'privacy'),
         ),
       ),
       brightness: env?.brightness ?? Brightness.light,
@@ -132,14 +132,10 @@ void main() {
   );
   final rowSwitch = find.descendant(
     of: row,
-    matching: find.byWidgetPredicate(
-      (widget) => widget is Switch || widget is SettingsPhoneSwitch,
-    ),
+    matching: find.byType(SettingsSwitch),
   );
-  bool switchValue(WidgetTester tester) => switch (tester.widget(rowSwitch)) {
-    SettingsPhoneSwitch(:final value) || Switch(:final value) => value,
-    _ => throw StateError('Expected a protect-posts switch'),
-  };
+  bool switchValue(WidgetTester tester) =>
+      tester.widget<SettingsSwitch>(rowSwitch).value;
 
   Future<void> reveal(WidgetTester tester) async {
     await tester.ensureVisible(find.text(kProtectPostsTitle));
