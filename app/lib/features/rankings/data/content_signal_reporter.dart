@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/network/app_exception.dart';
+import '../../auth/presentation/bloc/auth_bloc.dart';
 import 'rankings_repository.dart';
 
 /// Sends the two engagement signals only the client can observe: a video
@@ -12,12 +13,15 @@ import 'rankings_repository.dart';
 /// deduplicates again and ignores self-engagement. Fire and forget: a failure
 /// never reaches the user, and a disabled feature stops further calls.
 class ContentSignalReporter {
-  ContentSignalReporter(this._repository);
+  ContentSignalReporter(this._repository, {String? uid}) : _uid = uid;
 
   static const double videoWatchFraction = 0.85;
   static const Duration articleDwell = Duration(seconds: 20);
 
   final RankingsRepository _repository;
+
+  /// Whose session it is: another account has reported nothing yet.
+  final String? _uid;
   final Set<String> _sent = <String>{};
   bool _off = false;
 
@@ -32,7 +36,13 @@ class ContentSignalReporter {
     } on ProviderNotFoundException {
       return null;
     }
-    return _byRepository[repository] ??= ContentSignalReporter(repository);
+    final uid = context.read<AuthBloc?>()?.state.user?.uid;
+    final current = _byRepository[repository];
+    if (current != null && current._uid == uid) return current;
+    return _byRepository[repository] = ContentSignalReporter(
+      repository,
+      uid: uid,
+    );
   }
 
   /// Whether [position] of a clip [duration] long counts as a watch.
