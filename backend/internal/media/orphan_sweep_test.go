@@ -263,6 +263,22 @@ func TestOrphanSweep_Verdicts(t *testing.T) {
 				t.Fatalf("res=%+v doc=%+v", res, e.doc(id))
 			}
 		}},
+		{"an unattached group photo is marked, with no holder read", config.ProfileMediaRetireOff, func(e *orphanEnv) string {
+			return e.seed(uidA, PurposeGroupAvatar, due)
+		}, func(t *testing.T, e *orphanEnv, id string, res OrphanSweepResult) {
+			if e.doc(id).OrphanedAt == nil || e.profiles.reads != 0 || len(e.drafts.calls) != 0 {
+				t.Fatalf("res=%+v doc=%+v", res, e.doc(id))
+			}
+		}},
+		{"a group photo attached since the query is cleared", config.ProfileMediaRetireAll, func(e *orphanEnv) string {
+			id := e.seed(uidA, PurposeGroupAvatar, due)
+			e.doc(id).GroupID = retireGID
+			return id
+		}, func(t *testing.T, e *orphanEnv, id string, res OrphanSweepResult) {
+			if res.Attached != 1 || e.doc(id).OrphanCheckAt != nil || e.doc(id).OrphanedAt != nil || e.publicCount(id) != 2 {
+				t.Fatalf("res=%+v doc=%+v", res, e.doc(id))
+			}
+		}},
 		{"an unknown purpose is kept", config.ProfileMediaRetireAll, func(e *orphanEnv) string {
 			id := e.seed(uidA, PurposePost, due)
 			e.doc(id).Purpose = "FUTURE"

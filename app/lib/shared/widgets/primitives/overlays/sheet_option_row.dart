@@ -2,6 +2,9 @@ import 'dart:ui' show SemanticsRole;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// One row of a bottom sheet, the app's one sheet row (the video viewer's
@@ -33,9 +36,9 @@ class SheetOptionRow extends StatelessWidget {
          'Give icon or leading, not both',
        );
 
-  /// The leading glyph; or [leading] for one that is not an [IconData]
-  /// (a `DzIcon`), drawn at the same size and colour.
-  final IconData? icon;
+  /// The leading glyph; or [leading] for another picture (a ring), drawn at
+  /// the same size and colour.
+  final DzIconData? icon;
   final Widget? leading;
   final String label;
   final VoidCallback? onTap;
@@ -58,7 +61,11 @@ class SheetOptionRow extends StatelessWidget {
         trailing ??
         (isSelected
             ? ExcludeSemantics(
-                child: Icon(Icons.check, size: AppIconSize.lg, color: accent),
+                child: DzIcon(
+                  DzIcons.check,
+                  size: AppIconSize.lg,
+                  color: accent,
+                ),
               )
             : null);
     return Semantics(
@@ -88,7 +95,7 @@ class SheetOptionRow extends StatelessWidget {
                     size: AppIconSize.lg,
                     color: enabled && isSelected ? accent : tint,
                   ),
-                  child: leading ?? Icon(icon),
+                  child: leading ?? DzIcon(icon!),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(

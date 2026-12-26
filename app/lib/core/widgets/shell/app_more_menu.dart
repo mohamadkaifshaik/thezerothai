@@ -1,16 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../icons/dz_icons.dart';
 import '../../router/app_router.dart';
 import '../../feature_flags/feature_flags.dart';
 import '../../../features/posts/domain/posts_feature_flag.dart';
 
 import '../../router/shell_entries.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../icons/dz_icon_data.dart';
 
-/// A rail destination folded into the More menu (the tablet rail at a short
-/// height, `AppNavRail` R2/R3): its glyph and label, and what a tap does
-/// (the same as tapping it on the rail).
+/// A destination that the tablet's rail opens from More: its glyph and label,
+/// and what a tap does.
 class AppMoreMenuFoldedRow {
   const AppMoreMenuFoldedRow({
     required this.icon,
@@ -19,7 +20,7 @@ class AppMoreMenuFoldedRow {
     this.selected = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final VoidCallback onSelected;
 
@@ -39,8 +40,7 @@ abstract final class AppMoreMenu {
   static const semanticLabel = 'More';
 
   /// Opens the menu anchored at [anchor] (a context at the More icon).
-  /// [folded] destinations (the tablet rail at a short height) are listed
-  /// first, above Articles and the [entries].
+  /// [folded] destinations (of the tablet's rail) are listed first, above Articles and the [entries].
   static Future<void> show(
     BuildContext anchor, {
     required List<ShellEntry> entries,
@@ -76,10 +76,7 @@ abstract final class AppMoreMenu {
         if (articles)
           const PopupMenuItem<Object>(
             value: 'articles',
-            child: AppMenuItemRow(
-              icon: Icons.article_outlined,
-              label: 'Articles',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.document, label: 'Articles'),
           ),
         for (final entry in entries)
           PopupMenuItem<ShellEntry>(

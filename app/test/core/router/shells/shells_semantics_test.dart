@@ -1,6 +1,5 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +42,8 @@ _Reading _read(WidgetTester tester, Finder page) {
     if (data.flagsCollection.isHeader) out.headers.add(label);
     if (data.flagsCollection.isButton) out.buttons.add(label);
     if (data.hasAction(SemanticsAction.tap)) out.tappable.add(label);
+    // What is merged into this node is not read on its own.
+    if (n.mergeAllDescendantsIntoThisNode) return;
     n.visitChildren((c) {
       walk(c);
       return true;
@@ -74,20 +75,12 @@ void main() {
       );
       final r = _read(tester, find.byType(CreatorStudioScreen));
 
-      expect(
-        r.headers,
-        // From 600 dp the back header's subtitle is part of its label.
-        containsAll([
-          size.width >= AppBreakpoints.mobile
-              ? 'Creator Studio Your account'
-              : 'Creator Studio',
-        ]),
-      );
-      expect(r.buttons, ['Back']);
-      expect(r.tappable, ['Back']);
+      expect(r.headers, containsAll(['Creator Studio', 'Your account']));
+      // Back is a phone's.
+      final back = [if (width < 600) 'Back'];
+      expect(r.buttons, back);
+      expect(r.tappable, back);
       // No placeholder rows: nothing announces "coming soon".
-      // (On the desktop the Settings categories beside the page list every
-      // shell this test turns on, so look inside the page.)
       expect(
         find.descendant(
           of: find.byType(CreatorStudioScreen),
@@ -107,18 +100,10 @@ void main() {
       await tester.pumpAndSettle();
       final r = _read(tester, find.byType(PremiumDialog));
 
-      expect(
-        r.headers.first,
-        width < AppBreakpoints.mobile
-            ? 'Write more. Publish articles.'
-            : 'Subscriptions',
-      );
+      expect(r.headers.first, PremiumDialog.title);
       expect(r.buttons, ['Close']);
       expect(r.tappable, ['Close']);
-      for (final benefit
-          in width < AppBreakpoints.mobile
-              ? ['280 characters', 'Article publishing']
-              : ['280 characters', 'article publishing']) {
+      for (final benefit in ['280 characters', 'publish articles']) {
         expect(find.bySemanticsLabel(RegExp(benefit)), findsOneWidget);
       }
     });

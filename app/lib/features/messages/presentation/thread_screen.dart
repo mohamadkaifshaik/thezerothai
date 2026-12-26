@@ -1,3 +1,8 @@
+import 'messages_list_detail.dart';
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
+import '../../graph/presentation/widgets/shared_line_builder.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -240,7 +245,7 @@ class ThreadScreen extends StatelessWidget {
               appBar: const AppPageBar(title: 'Messages'),
               body: const Center(
                 child: AppEmptyView(
-                  icon: Icons.mail_outline,
+                  icon: DzIcons.mail,
                   title: "Messages aren't available yet",
                 ),
               ),
@@ -533,7 +538,7 @@ class _ThreadViewState extends State<_ThreadView>
         : null;
     _sideColumn.set(
       context,
-      active: shellSideColumnBeside(context),
+      active: true,
       builder: (_) => BlocBuilder<ThreadCubit, ThreadState>(
         bloc: cubit,
         buildWhen: (a, b) =>
@@ -567,13 +572,13 @@ class _ThreadViewState extends State<_ThreadView>
             actions: [
               if (_showEncryptionEntry(state))
                 ThreadSideAction(
-                  icon: Icons.lock_outline,
+                  icon: DzIcons.lock,
                   label: kEncryptionEntryLabel,
                   onTap: enabled ? () => run(_MenuAction.encryption) : null,
                 ),
               if (_showTimerEntry(cubit, state))
                 ThreadSideAction(
-                  icon: Icons.timer_outlined,
+                  icon: DzIcons.clock,
                   label: kMessageTimerTitle,
                   onTap: enabled ? () => run(_MenuAction.timer) : null,
                 ),
@@ -585,13 +590,13 @@ class _ThreadViewState extends State<_ThreadView>
                 ),
               if (graphEnabled && peer.userId.isNotEmpty && !state.peerBlocked)
                 ThreadSideAction(
-                  icon: Icons.block,
+                  icon: DzIcons.ban,
                   label: 'Block$handle',
                   onTap: enabled ? () => run(_MenuAction.block) : null,
                 ),
               if (reportsEnabled)
                 ThreadSideAction(
-                  icon: Icons.flag_outlined,
+                  icon: DzIcons.flag,
                   label: 'Report$handle',
                   onTap:
                       enabled &&
@@ -601,7 +606,7 @@ class _ThreadViewState extends State<_ThreadView>
                       : null,
                 ),
               ThreadSideAction(
-                icon: Icons.delete_outline,
+                icon: DzIcons.trash,
                 label: 'Delete conversation',
                 destructive: true,
                 onTap: enabled ? () => run(_MenuAction.delete) : null,
@@ -832,7 +837,7 @@ class _ThreadViewState extends State<_ThreadView>
       case _MenuAction.report:
         widget.onReport?.call(context, conversation);
       case _MenuAction.delete:
-        await _delete(cubit, request: isReceivedRequest(conversation));
+        await _delete(cubit, request: false);
     }
   }
 
@@ -1081,6 +1086,7 @@ class _ThreadViewState extends State<_ThreadView>
                       cubit,
                       state,
                       graphEnabled,
+                      reportsEnabled,
                       canAccept,
                       status: status,
                       encryption: encryption,

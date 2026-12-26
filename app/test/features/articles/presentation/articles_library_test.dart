@@ -38,6 +38,9 @@ class _Repository implements ArticlesRepository {
 
   /// Pages by token; '' is the first.
   Map<String, ArticlePage> pages = {};
+
+  /// The published list; empty unless a test fills it.
+  Map<String, ArticlePage> published = {};
   Object? listError;
 
   /// When set, list() of a next page waits for it.
@@ -65,7 +68,8 @@ class _Repository implements ArticlesRepository {
     lists++;
     if (listError case final error?) throw error;
     if (pageToken.isNotEmpty) await moreGate?.future;
-    return pages[pageToken] ?? const ArticlePage([]);
+    return (published ? this.published : pages)[pageToken] ??
+        const ArticlePage([]);
   }
 
   @override
@@ -259,14 +263,14 @@ void main() {
     testWidgets('deleting a published article says what goes with it and '
         'shows progress', (tester) async {
       final repository = _Repository()
-        ..pages = {
+        ..published = {
           '': ArticlePage([_row('abcdefghijklmnop0001', published: true)]),
         }
         ..deleteGate = Completer<void>();
       await _pump(tester, repository);
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
-      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('Edit article'), findsOneWidget);
       expect(find.text('Copy link'), findsOneWidget);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
@@ -299,7 +303,7 @@ void main() {
         ),
       );
       final repository = _Repository()
-        ..pages = {
+        ..published = {
           '': ArticlePage([_row('abcdefghijklmnop0001', published: true)]),
         };
       await _pump(tester, repository);
@@ -311,7 +315,7 @@ void main() {
       expect(find.text('Link copied'), findsOneWidget);
     });
 
-    testWidgets('a draft has Edit and no Copy link', (tester) async {
+    testWidgets('a draft can only be deleted from its menu', (tester) async {
       final repository = _Repository()
         ..pages = {
           '': ArticlePage([_row('abcdefghijklmnop0001')]),
@@ -319,11 +323,47 @@ void main() {
       await _pump(tester, repository);
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Edit article'), findsNothing);
       expect(find.text('Copy link'), findsNothing);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(find.text('Delete draft?'), findsOneWidget);
+    });
+
+    testWidgets('the tabs carry their numbers, and a page of its own shows '
+        'the published articles under the drafts', (tester) async {
+      final day = DateTime.now().subtract(const Duration(days: 1));
+      final repository = _Repository()
+        ..pages = {
+          '': ArticlePage(
+            [_row('A draft')],
+            draftCount: 1,
+            publishedCount: 12,
+          ),
+        }
+        ..published = {
+          '': ArticlePage([
+            ArticleRecord(
+              draft: ArticleDraft(id: 'live', authorId: 'owner', title: 'Live'),
+              updatedAt: day,
+              publishedAt: day,
+              postId: 'post',
+              viewCount: 1200,
+              replyCount: 1,
+            ),
+          ]),
+        };
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await _pump(tester, repository);
+      expect(find.text('Drafts, 1'), findsOneWidget);
+      expect(find.text('Draft, edited just now'), findsOneWidget);
+      expect(find.textContaining('1.2K views, 1 reply'), findsOneWidget);
+      await tester.tap(find.text('Published, 12'));
+      await tester.pumpAndSettle();
+      expect(find.text('A draft'), findsNothing);
+      expect(find.text('Live'), findsOneWidget);
     });
   });
 }

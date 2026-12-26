@@ -19,10 +19,10 @@ import 'list_row.dart';
 import '../../../../core/session/user_ids.dart';
 
 /// How many Lists the card shows.
-const kDiscoverListsRows = 3;
+const kDiscoverListsRows = 2;
 
 /// The card's title (the desktop Lists mock).
-const kDiscoverListsTitle = 'Discover new Lists';
+const kDiscoverListsTitle = 'Discover new lists';
 
 /// The desktop side column's "Discover new Lists" card (the Lists mock): the
 /// first Lists of `DiscoverLists` (most followed first) with a Follow toggle,
@@ -34,7 +34,7 @@ const kDiscoverListsTitle = 'Discover new Lists';
 class DiscoverListsCard extends StatefulWidget {
   const DiscoverListsCard({
     super.key,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
+    this.margin = const EdgeInsets.only(bottom: AppSize.sideGap),
   });
 
   final EdgeInsetsGeometry margin;
@@ -94,6 +94,7 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
         return ContextPaneCard(
           key: const ValueKey('discover-lists'),
           title: kDiscoverListsTitle,
+          rows: AppSpacing.sm,
           actionLabel: 'See all',
           onAction: () => context.push(AppRouter.discoverListsPath),
           margin: widget.margin,
@@ -105,8 +106,9 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
                   key: ValueKey(list.listId),
                   list: list,
                   onTap: () => context.push(AppRouter.listPath(list.listId)),
-                  among: ListRowAmong.everyones,
+                  among: ListRowAmong.theirs,
                   followers: true,
+                  describe: false,
                   action: canFollowList(list, viewer)
                       ? ListFollowButton(
                           listName: list.name,

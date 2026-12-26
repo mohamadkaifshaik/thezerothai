@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/network_type_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/settings/presentation/bloc/data_usage_cubit.dart';
@@ -185,8 +187,8 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                               AppRadius.thumb,
                                             ),
                                           ),
-                                          child: Icon(
-                                            Icons.signal_cellular_alt,
+                                          child: DzIcon(
+                                            DzIcons.poll,
                                             size: 20,
                                             color: colors.onSecondaryContainer,
                                           ),
@@ -224,8 +226,8 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                           tooltip: 'Dismiss',
                                           onPressed: _dismiss,
                                           visualDensity: VisualDensity.compact,
-                                          icon: Icon(
-                                            Icons.close,
+                                          icon: DzIcon(
+                                            DzIcons.close,
                                             size: 18,
                                             color: colors.onSurfaceVariant,
                                           ),

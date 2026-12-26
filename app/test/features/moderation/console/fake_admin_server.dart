@@ -67,6 +67,15 @@ class FakeAdminServer {
   /// The disclosed edits of every case's message.
   List<pb.CaseMessageEdit> messageEdits = const [];
 
+  /// The evidence of every case.
+  Map<String, String> fields = const {'text': 'win bit.ly/x'};
+
+  /// What was decided about every case's account before.
+  List<pb.AccountHistoryEntry> history = const [];
+
+  /// The server's clock, for a claim's end.
+  DateTime Function() now = DateTime.now;
+
   /// The uid the fake treats as the caller.
   String me = 'me';
 
@@ -105,9 +114,13 @@ class FakeAdminServer {
             ),
           ],
           evidence: pb.CaseEvidence(
-            fields: [pb.EvidenceField(label: 'text', value: 'win bit.ly/x')],
+            fields: [
+              for (final MapEntry(:key, :value) in fields.entries)
+                pb.EvidenceField(label: key, value: value),
+            ],
             messageEdits: messageEdits,
           ),
+          accountHistory: history,
         );
       case pb.ClaimCaseRequest(:final caseId):
         final c = cases[caseId]!;
@@ -115,7 +128,7 @@ class FakeAdminServer {
           ..state = pb.CaseState.CASE_STATE_IN_REVIEW
           ..claimedBy = me
           ..claimExpiresAt = Timestamp.fromDateTime(
-            DateTime.now().toUtc().add(const Duration(minutes: 15)),
+            now().toUtc().add(const Duration(minutes: 15)),
           )
           ..version = c.version + 1;
         return pb.ClaimCaseResponse(case_1: cases[caseId]);

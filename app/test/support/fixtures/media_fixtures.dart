@@ -18,6 +18,8 @@ import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import '../helpers/composer_tools.dart';
+
 /// A real 1x1 PNG so previews decode in widget tests.
 final Uint8List _tinyPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -197,7 +199,7 @@ Future<void> closeAutoOpenedEditor(WidgetTester tester) async {
   expect(find.text('Edit image'), findsNothing);
 }
 
-/// Picks [tags] through a composer's `Add photos`. A single photo picked
+/// Picks [tags] through a composer's photo tool. A single photo picked
 /// into an empty composer opens the editor, closed here with Next; any other
 /// pick must not open it. Needs [stubPhotoGallery].
 Future<void> pickPhotos(
@@ -207,8 +209,7 @@ Future<void> pickPhotos(
 ) async {
   final wasEmpty = find.byType(AttachmentTile).evaluate().isEmpty;
   picker.next = [for (final t in tags) imageBytes(t)];
-  await tester.tap(find.byTooltip('Add photos'));
-  await tester.pumpAndSettle();
+  await addMedia(tester, 'Photos');
   if (wasEmpty && tags.length == 1) {
     await closeAutoOpenedEditor(tester);
   } else {

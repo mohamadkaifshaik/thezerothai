@@ -1,5 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -16,7 +24,7 @@ import '../../../domain/beacon_text_rules.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../../domain/plan_quick_start.dart';
 import '../../../domain/plan_title_suggestions.dart';
-import 'plan_choice_field.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'plan_form_fields.dart';
 
 /// The day, time and length of a [PlanForm]; none once a plan has started.
@@ -54,7 +62,7 @@ typedef PlanFormChoice = Widget Function({required bool row});
 /// The fields of a plan, in one order at every size and on both forms: what,
 /// when, where, seats, who and cost, and what else to know. New plan and
 /// Edit plan own the values; this draws them.
-class PlanForm extends StatelessWidget {
+class PlanForm extends StatefulWidget {
   const PlanForm({
     super.key,
     required this.enabled,
@@ -73,6 +81,9 @@ class PlanForm extends StatelessWidget {
     this.area,
     this.lead = const [],
     this.trail = const [],
+    this.more = const [],
+    this.preview,
+    this.moreTrail,
   });
 
   final bool enabled;
@@ -92,18 +103,51 @@ class PlanForm extends StatelessWidget {
   final pb.BeaconActivity? activity;
   final ValueChanged<pb.BeaconActivity>? onActivity;
 
-  /// Who can see it, the cost, the chat: rows on a phone, fields elsewhere.
+  /// Who can see it and the cost: rows on a phone, fields elsewhere.
   final List<PlanFormChoice> choices;
+
+  /// The chat: under "More options".
+  final List<PlanFormChoice> more;
+
+  /// Shows the plan's page as it will read; under "More options" too.
+  final VoidCallback? preview;
+
+  /// Last under "More options": what cannot be changed.
+  final Widget? moreTrail;
   final Widget? area;
 
   /// Over the first field, and after the last.
   final List<Widget> lead;
   final List<Widget> trail;
 
-  static const EdgeInsets _gutter = EdgeInsets.symmetric(
-    horizontal: AppSpacing.md,
-  );
+  @override
+  State<PlanForm> createState() => _PlanFormState();
+}
+
+class _PlanFormState extends State<PlanForm> {
   static const double _gap = 10;
+
+  /// "More options" is open: at once for a plan that has something there.
+  late bool _more = widget.details.text.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.details.addListener(_detailsWritten);
+  }
+
+  /// The details of a draft or of a plan being edited come after the form.
+  void _detailsWritten() {
+    if (!_more && widget.details.text.isNotEmpty) {
+      setState(() => _more = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.details.removeListener(_detailsWritten);
+    super.dispose();
+  }
 
   static int _left(TextEditingController c, int max) =>
       max - beaconTextLength(c.text);
@@ -112,187 +156,267 @@ class PlanForm extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-      Widget pad(Widget child, {double top = 14}) => Padding(
-        padding: _gutter + EdgeInsets.only(top: top),
+      final gutter = phone ? AppSpacing.md : 20.0;
+      final when = widget.when;
+      final gap = phone ? 14.0 : 16.0;
+      Widget pad(Widget child) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: gutter),
         child: child,
       );
-      final when = this.when;
-      final rows = [
+      Widget answers(List<Widget> rows) =>
+          phone ? _group(rows) : _pairs(context, rows);
+      final more = [
         if (phone && when != null) _length(when, row: true),
-        for (final choice in choices) choice(row: phone),
+        for (final choice in widget.more) choice(row: phone),
       ];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final widget in lead) pad(widget),
-          pad(
-            AppLabeledField(
-              label: 'What’s the plan?',
-              fieldName: 'Title',
-              hint: 'Filter coffee and sketching',
-              controller: title,
-              enabled: enabled,
-              textInputAction: TextInputAction.next,
-              inlineCounterLimit: kBeaconTitleMaxLength,
-              remaining: _left(title, kBeaconTitleMaxLength),
-              error: beaconFieldError(
-                beaconTitleIssue(title.text),
-                max: kBeaconTitleMaxLength,
-              ),
-            ),
-            top: 0,
-          ),
-          if (activity case final activity?) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppFilterPillRow(
-              label: 'Activity',
-              pills: [
-                for (final a in pb.BeaconActivity.values.skip(1))
-                  AppFilterPill(
-                    label: activityLabel(a),
-                    selected: a == activity,
-                    onPressed: enabled ? () => onActivity?.call(a) : null,
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: phone ? 14 : 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
+          children: [
+            for (final widget in widget.lead) pad(widget),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                pad(_title()),
+                // The row brings 8 above and below its pills.
+                if (widget.activity case final activity?)
+                  AppFilterPillRow(
+                    label: 'Activity',
+                    pills: [
+                      for (final a in _activities)
+                        AppFilterPill(
+                          label: activityLabel(a),
+                          selected: a == activity,
+                          onPressed: widget.enabled
+                              ? () => widget.onActivity?.call(a)
+                              : null,
+                        ),
+                    ],
                   ),
+                if (when != null) ...[
+                  SizedBox(height: widget.activity == null ? gap : gap - 8),
+                  pad(_when(context, when, phone: phone)),
+                ],
               ],
             ),
-            if (title.text.isEmpty) _suggestions(activity),
-          ],
-          if (when != null) ...[
-            if (when.quickChoices.isNotEmpty)
-              AppFilterPillRow(
-                label: 'When',
-                pills: [
-                  for (final q in when.quickChoices)
-                    AppFilterPill(
-                      label: q.label,
-                      selected: q == when.quick,
-                      onPressed: enabled ? () => when.onQuick?.call(q) : null,
-                    ),
-                ],
-              ),
             pad(
-              _when(context, when, phone: phone),
-              top: when.quickChoices.isEmpty ? 14 : AppSpacing.xs,
-            ),
-          ],
-          pad(
-            AppLabeledField(
-              label: 'Meeting point',
-              controller: venue,
-              enabled: enabled,
-              textInputAction: TextInputAction.done,
-              prefixIcon: Icons.place_outlined,
-              hint: 'A public, named place',
-              inlineCounterLimit: kBeaconVenueMaxLength,
-              remaining: _left(venue, kBeaconVenueMaxLength),
-              helper: kMeetingPointNote,
-              error: beaconFieldError(
-                beaconVenueIssue(venue.text),
-                max: kBeaconVenueMaxLength,
+              AppLabeledField(
+                label: 'Meeting point',
+                gapAbove: 0,
+                controller: widget.venue,
+                enabled: widget.enabled,
+                textInputAction: TextInputAction.done,
+                prefixIcon: DzIcons.mapPin,
+                hint: 'A public, named place',
+                // The count comes when it starts to matter.
+                limit:
+                    _left(widget.venue, kBeaconVenueMaxLength) <=
+                        CharacterCounter.warnAt
+                    ? kBeaconVenueMaxLength
+                    : null,
+                remaining: _left(widget.venue, kBeaconVenueMaxLength),
+                helper: kMeetingPointNote,
+                error: beaconFieldError(
+                  beaconVenueIssue(widget.venue.text),
+                  max: kBeaconVenueMaxLength,
+                ),
               ),
             ),
-            top: 0,
-          ),
-          if (area case final area?) pad(area, top: 0),
-          pad(
-            PlanSpotsCard(
-              value: spots,
-              min: minSpots,
-              enabled: enabled,
-              onChanged: onSpots,
-              going: going,
-              host: host,
+            if (widget.area case final area?) pad(area),
+            pad(
+              PlanSpotsCard(
+                value: widget.spots,
+                min: widget.minSpots,
+                enabled: widget.enabled,
+                onChanged: widget.onSpots,
+                going: widget.going,
+                host: widget.host,
+              ),
             ),
-          ),
-          pad(
-            phone
-                ? AppSurface(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, row) in rows.indexed) ...[
-                          if (i > 0) const Divider(height: 1, indent: 52),
-                          row,
-                        ],
-                      ],
+            if (widget.choices.isNotEmpty)
+              pad(
+                answers([
+                  for (final choice in widget.choices) choice(row: phone),
+                ]),
+              ),
+            pad(_moreButton(context)),
+            if (_more) ...[
+              if (more.isNotEmpty) pad(answers(more)),
+              pad(
+                AppLabeledField(
+                  label: 'Details',
+                  gapAbove: 0,
+                  hint: 'Anything people should know? Cost, what to bring…',
+                  controller: widget.details,
+                  enabled: widget.enabled,
+                  minLines: 2,
+                  maxLines: 4,
+                  limit: kBeaconDetailsMaxLength,
+                  remaining: _left(widget.details, kBeaconDetailsMaxLength),
+                  error: beaconFieldError(
+                    beaconDetailsIssue(widget.details.text),
+                    max: kBeaconDetailsMaxLength,
+                  ),
+                ),
+              ),
+              if (widget.preview case final preview?)
+                pad(
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppPillButton(
+                      label: 'Preview',
+                      variant: AppButtonVariant.outline,
+                      compact: true,
+                      onPressed: preview,
                     ),
-                  )
-                : _pairs(context, rows, box.maxWidth),
-          ),
-          pad(
-            AppLabeledField(
-              label: 'Details',
-              hint: 'Anything people should know? Cost, what to bring…',
-              controller: details,
-              enabled: enabled,
-              minLines: 2,
-              maxLines: 4,
-              inlineCounterLimit: kBeaconDetailsMaxLength,
-              remaining: _left(details, kBeaconDetailsMaxLength),
-              error: beaconFieldError(
-                beaconDetailsIssue(details.text),
-                max: kBeaconDetailsMaxLength,
-              ),
-            ),
-            top: 0,
-          ),
-          for (final widget in trail) pad(widget),
-          const SizedBox(height: AppSpacing.lg),
-        ],
+                  ),
+                ),
+              if (widget.moreTrail case final trail?) pad(trail),
+            ],
+            for (final widget in widget.trail) pad(widget),
+          ],
+        ),
       );
     },
   );
 
-  /// Titles to start from while there is none.
-  Widget _suggestions(pb.BeaconActivity activity) {
-    final titles = planTitleSuggestions(activity);
-    if (titles.isEmpty) return const SizedBox.shrink();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: _gutter,
-      child: Row(
-        spacing: AppSpacing.sm,
-        children: [
-          for (final suggestion in titles)
-            ActionChip(
-              key: ValueKey('title-suggestion-$suggestion'),
-              visualDensity: VisualDensity.compact,
-              label: Text(suggestion),
-              onPressed: enabled ? () => title.text = suggestion : null,
-            ),
-        ],
+  /// The activities as the designs have them; Shopping comes last.
+  static final List<pb.BeaconActivity> _activities = [
+    for (final a in pb.BeaconActivity.values.skip(1))
+      if (a != pb.BeaconActivity.BEACON_ACTIVITY_SHOPPING) a,
+    pb.BeaconActivity.BEACON_ACTIVITY_SHOPPING,
+  ];
+
+  Widget _title() {
+    final activity = widget.activity;
+    final ideas = activity == null
+        ? const <String>[]
+        : planTitleSuggestions(activity);
+    return AppLabeledField(
+      label: 'What’s the plan?',
+      fieldName: 'Title',
+      gapAbove: 0,
+      hint: 'Filter coffee and sketching',
+      controller: widget.title,
+      enabled: widget.enabled,
+      textInputAction: TextInputAction.next,
+      limit: kBeaconTitleMaxLength,
+      remaining: _left(widget.title, kBeaconTitleMaxLength),
+      error: beaconFieldError(
+        beaconTitleIssue(widget.title.text),
+        max: kBeaconTitleMaxLength,
       ),
+      // Titles to start from while there is none.
+      suffixIcon: widget.title.text.isNotEmpty || ideas.isEmpty
+          ? null
+          : AppMoreButton(
+              tooltip: 'Ideas for a title',
+              enabled: widget.enabled,
+              onSelected: (idea) => widget.title.text = idea,
+              itemBuilder: (_) => [
+                for (final idea in ideas)
+                  PopupMenuItem(
+                    value: idea,
+                    child: AppMenuItemRow(icon: DzIcons.compose, label: idea),
+                  ),
+              ],
+            ),
     );
   }
 
-  Widget _length(PlanFormWhen when, {required bool row}) =>
-      PlanChoiceField<int>(
-        label: 'Length',
-        icon: Icons.timelapse_outlined,
-        values: when.lengths,
-        selected: when.minutes,
-        text: planLengthText,
-        enabled: enabled,
-        onSelected: when.onLength,
-        row: row,
-      );
+  Widget _moreButton(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Semantics(
+      expanded: _more,
+      child: AppPillButton(
+        label: _more ? 'Fewer options' : 'More options',
+        variant: AppButtonVariant.text,
+        compact: true,
+        trailingIcon: _more ? DzIcons.chevronUp : DzIcons.chevronDown,
+        onPressed: () => setState(() => _more = !_more),
+      ),
+    ),
+  );
+
+  Widget _group(List<Widget> rows) => AppSurface(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const Divider(height: 1, indent: 56),
+          row,
+        ],
+      ],
+    ),
+  );
+
+  Widget _length(PlanFormWhen when, {required bool row}) => AppChoiceField<int>(
+    label: 'Length',
+    icon: DzIcons.clock,
+    values: when.lengths,
+    selected: when.minutes,
+    text: planLengthText,
+    enabled: widget.enabled,
+    onSelected: when.onLength,
+    row: row,
+  );
+
+  /// The day: the ready ones ("Tonight") first, then the calendar.
+  Future<void> _pickDay(BuildContext anchor, PlanFormWhen when) async {
+    if (when.quickChoices.isEmpty) return when.onPickDate();
+    final overlay =
+        Navigator.of(anchor).overlay!.context.findRenderObject()! as RenderBox;
+    final box = anchor.findRenderObject()! as RenderBox;
+    final picked = await showMenu<VoidCallback>(
+      context: anchor,
+      position: RelativeRect.fromRect(
+        box.localToGlobal(Offset(0, box.size.height), ancestor: overlay) &
+            Size(box.size.width, 0),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final q in when.quickChoices)
+          PopupMenuItem(
+            value: () => when.onQuick?.call(q),
+            child: AppMenuItemRow(
+              icon: DzIcons.clock,
+              label: q.label,
+              selected: q == when.quick,
+            ),
+          ),
+        PopupMenuItem(
+          value: when.onPickDate,
+          child: const AppMenuItemRow(
+            icon: DzIcons.calendar,
+            label: 'Pick a date',
+          ),
+        ),
+      ],
+    );
+    picked?.call();
+  }
 
   Widget _when(BuildContext context, PlanFormWhen when, {required bool phone}) {
     final theme = Theme.of(context);
+    final enabled = widget.enabled;
     final fields = [
-      PlanWhenField(
-        label: 'Day',
-        value: formatScheduledDate(when.start),
-        tooltip: 'Pick a date',
-        icon: Icons.calendar_today_outlined,
-        onTap: enabled ? when.onPickDate : null,
+      Builder(
+        builder: (anchor) => PlanWhenField(
+          label: 'Day',
+          value: formatScheduledDate(when.start),
+          tooltip: 'Pick a date',
+          icon: DzIcons.calendar,
+          onTap: enabled ? () => unawaited(_pickDay(anchor, when)) : null,
+        ),
       ),
       PlanWhenField(
         label: 'Time',
         value: formatScheduledClock(when.start),
         tooltip: 'Pick a time',
-        icon: Icons.schedule_outlined,
+        icon: DzIcons.clock,
         onTap: enabled ? when.onPickTime : null,
       ),
       if (!phone) _length(when, row: false),
@@ -306,10 +430,7 @@ class PlanForm extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: _gap,
-            children: [
-              for (final (i, field) in fields.indexed)
-                Expanded(flex: i == 0 ? 4 : 3, child: field),
-            ],
+            children: [for (final field in fields) Expanded(child: field)],
           )
         else ...[
           for (final (i, field) in fields.indexed) ...[
@@ -335,7 +456,7 @@ class PlanForm extends StatelessWidget {
   }
 
   /// Two answers beside each other, one under the other at large text.
-  Widget _pairs(BuildContext context, List<Widget> fields, double width) {
+  Widget _pairs(BuildContext context, List<Widget> fields) {
     final columns = MediaQuery.textScalerOf(context).scale(1) < 1.5 ? 2 : 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -391,13 +512,15 @@ class PlanSpotsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    Widget step(IconData icon, String tooltip, int next, bool allowed) =>
+    Widget step(DzIconData icon, String tooltip, int next, bool allowed) =>
         AppIconButton(
           icon: icon,
+          outlined: true,
           tooltip: tooltip,
           onPressed: enabled && allowed ? () => onChanged(next) : null,
         );
     return AppSurface(
+      radius: AppRadius.box,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -432,16 +555,11 @@ class PlanSpotsCard extends StatelessWidget {
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: AppSpacing.sm,
+                spacing: 6,
                 children: [
-                  step(
-                    Icons.remove_circle_outline,
-                    'Fewer spots',
-                    value - 1,
-                    value > min,
-                  ),
+                  step(DzIcons.minus, 'Fewer spots', value - 1, value > min),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 28),
+                    constraints: const BoxConstraints(minWidth: 34),
                     child: Semantics(
                       liveRegion: true,
                       label: '$value open spots',
@@ -450,13 +568,14 @@ class PlanSpotsCard extends StatelessWidget {
                         '$value',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                   ),
                   step(
-                    Icons.add_circle_outline,
+                    DzIcons.plus,
                     'More spots',
                     value + 1,
                     value < kBeaconMaxSpots,
@@ -468,7 +587,9 @@ class PlanSpotsCard extends StatelessWidget {
           AppSeats(
             total: value + 1,
             taken: going + 1,
-            size: 34,
+            size: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                ? 34
+                : 36,
             faces: [
               if (host case final host?)
                 AppFacepileItem(

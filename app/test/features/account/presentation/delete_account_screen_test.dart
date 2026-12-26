@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/icons/dz_icon.dart';
-import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/telemetry/telemetry_adapters.dart';
@@ -14,8 +12,6 @@ import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/routes/auth_routes.dart'
     show accountDeletedRoute;
-import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/features/account/data/account_repository.dart';
@@ -26,12 +22,16 @@ import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/notifications/data/push_opt_in_store.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
+import '../../../support/helpers/form_column.dart';
 import '../../../support/fakes/fake_drafts_repository.dart';
 import '../../../support/fakes/free_upsell_repository.dart';
 
@@ -41,6 +41,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:material_ui/material_ui.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,8 @@ import 'package:mocktail/mocktail.dart';
 import '../../../core/telemetry/fake_telemetry.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 class _MockAccounts extends Mock implements AccountRepository {}
 
 class _MockAuth extends Mock implements AuthRepository {}
@@ -57,20 +60,14 @@ class _MockAuth extends Mock implements AuthRepository {}
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
 
+class _MockPlans extends Mock implements BeaconsRepository {}
+
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 const _shellDestinations = [
-  AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
-    label: 'Home',
-  ),
-  AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
-    label: 'Notifications',
-  ),
+  AppNavDestination(icon: DzIcons.home, label: 'Home'),
+  AppNavDestination(icon: DzIcons.bell, label: 'Notifications'),
 ];
 
 /// [screen] inside the shell's phone chrome: the floating bar (`ui_shell` on)
@@ -193,8 +190,12 @@ void main() {
           builder: (_, _) => const Scaffold(body: Text('export stub')),
         ),
         GoRoute(
-          path: AppRouter.signInPath,
-          builder: (_, _) => const Scaffold(body: Text('sign in stub')),
+          path: AppRouter.onboardingPath,
+          builder: (_, _) => const Scaffold(body: Text('setup stub')),
+        ),
+        GoRoute(
+          path: AppRouter.welcomePath,
+          builder: (_, _) => const Scaffold(body: Text('welcome stub')),
         ),
       ],
     );
@@ -234,6 +235,13 @@ void main() {
 
   // R4: the action is the danger pill (DeleteAccount.dc.html).
   Finder button() => find.widgetWithText(AppPillButton, 'Delete my account');
+
+  Future<void> tapDelete(WidgetTester tester) async {
+    await tester.ensureVisible(button());
+    await tester.pump();
+    await tester.tap(button());
+  }
+
   bool enabled(WidgetTester tester) {
     final pill = tester.widget<AppPillButton>(button());
     return pill.onPressed != null && !pill.busy;
@@ -253,7 +261,17 @@ void main() {
     await pump(tester);
 
     expect(find.textContaining('permanent'), findsOneWidget);
-    expect(find.textContaining('What remains'), findsOneWidget);
+    expect(find.text(kDeleteRetainedNote), findsOneWidget);
+    for (final goes in [
+      '@Kaif',
+      'With their photos and replies',
+      'People going will be told',
+      'The messages you sent',
+    ]) {
+      expect(find.text(goes), findsOneWidget, reason: goes);
+    }
+    await tester.ensureVisible(find.text('Download my data first'));
+    await tester.pump();
     await tester.tap(find.text('Download my data first'));
     await tester.pumpAndSettle();
     expect(find.text('export stub'), findsOneWidget);
@@ -275,7 +293,7 @@ void main() {
         child: screen,
       ),
     );
-    expect(find.textContaining(kDeleteKeepsSubscriptionNote), findsOneWidget);
+    expect(find.text(kDeleteKeepsSubscriptionNote), findsOneWidget);
   });
 
   testWidgets('builds without billing say nothing about Plus', (tester) async {
@@ -304,7 +322,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     verify(
@@ -319,11 +337,11 @@ void main() {
         ),
       ),
     ).called(1);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
 
-    await tester.tap(find.text('Back to log in'));
+    await tester.tap(find.text('Back to the start'));
     await tester.pumpAndSettle();
-    expect(find.text('sign in stub'), findsOneWidget);
+    expect(find.text('welcome stub'), findsOneWidget);
     // The confirmation page got the deleted uid from the flow: its own
     // sign-out (still authenticated in this rig) is the deletion's again.
     verify(
@@ -351,7 +369,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(drafts.wiped, ['uid-1']);
@@ -364,12 +382,12 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(optIn.forgotten, ['uid-1']);
     expect(optIn.records.keys, ['uid-2']);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('success forgets the device telemetry of the deleted uid before '
@@ -407,14 +425,14 @@ void main() {
     );
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(await database.readSetting('telemetry_consent:crash:uid-1'), isNull);
     expect(await database.readSetting('telemetry_consent:usage:uid-1'), isNull);
     expect(await database.readSetting('telemetry_consent:crash:uid-2'), 'on');
     expect(log.calls, containsAll(['crash.deleteUnsent', 'usage.reset']));
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('a failed delete leaves the device telemetry alone', (
@@ -431,7 +449,7 @@ void main() {
     );
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(forgotten, isEmpty);
@@ -447,7 +465,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(optIn.forgotten, isEmpty);
@@ -471,7 +489,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(drafts.wiped, isEmpty);
@@ -484,12 +502,12 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(reported, hasLength(1));
     expect(optIn.forgotten, ['uid-1']);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
     verify(
       () => authBloc.add(
         const AuthSignOutRequested(
@@ -507,11 +525,11 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(reported, hasLength(1));
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
     verify(
       () => authBloc.add(
         const AuthSignOutRequested(
@@ -547,14 +565,14 @@ void main() {
     ).thenAnswer((_) => gate.future);
     await pump(tester);
     await typeHandle(tester, 'kaif');
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pump();
 
     signedOut.add(const AuthState(status: AuthStatus.unauthenticated));
     await tester.pumpAndSettle();
 
     expect(optIn.forgotten, ['uid-1']);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('cancelled re-auth sends nothing and says so', (tester) async {
@@ -564,7 +582,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     verifyNever(
@@ -586,7 +604,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(find.textContaining("couldn't confirm it's you"), findsOneWidget);
@@ -607,7 +625,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No connection'), findsOneWidget);
@@ -625,7 +643,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -666,7 +684,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('deletion is in progress'), findsOneWidget);
@@ -735,14 +753,14 @@ void main() {
       await typeHandle(tester, 'kaif');
       expect(enabled(tester), isTrue);
 
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       verify(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
       ).called(1);
       verifyDeletes(1);
-      expect(find.text('A fresh start.'), findsOneWidget);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
     });
   });
 
@@ -760,14 +778,14 @@ void main() {
       await typePassword(tester, 's3cret');
       expect(enabled(tester), isTrue);
 
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       expect(find.byType(AppDialog), findsNothing);
       expect(passwordSeen, 's3cret');
       verifyDeletes(1);
       verifyNever(() => auth.canSkipDeleteReauth);
-      expect(find.text('A fresh start.'), findsOneWidget);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
     });
 
     testWidgets('a wrong password shows the error under the field and '
@@ -786,7 +804,7 @@ void main() {
       await typeHandle(tester, 'kaif');
       await typePassword(tester, 'bad');
 
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       expect(find.text('Incorrect password. Try again.'), findsOneWidget);
@@ -797,10 +815,10 @@ void main() {
 
       await typePassword(tester, 'good');
       expect(find.text('Incorrect password. Try again.'), findsNothing);
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       expect(keys, hasLength(1));
-      expect(find.text('A fresh start.'), findsOneWidget);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
     });
   });
 
@@ -831,7 +849,7 @@ void main() {
     ) async {
       await pump(tester);
       await typeHandle(tester, '@kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       verify(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
@@ -843,7 +861,7 @@ void main() {
       when(() => auth.canSkipDeleteReauth).thenReturn(true);
       await pump(tester);
       await typeHandle(tester, 'kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       verifyNever(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
@@ -861,7 +879,7 @@ void main() {
       when(() => auth.revokeAppleToken(any())).thenAnswer((_) async {});
       await pump(tester);
       await typeHandle(tester, 'kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       verifyInOrder([
         () => accounts.deleteAccount(
@@ -877,7 +895,7 @@ void main() {
       ).thenThrow(const AuthFailure.cancelled());
       await pump(tester);
       await typeHandle(tester, 'kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       expect(find.textContaining('Nothing was changed'), findsOneWidget);
       verifyNever(
@@ -897,7 +915,7 @@ void main() {
     );
     await pump(tester);
     await typeHandle(tester, 'kaif');
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
     verify(() => authBloc.add(const AuthSignOutRequested(arm: false)))
         .called(1);
@@ -910,12 +928,12 @@ void main() {
     );
   });
 
-  testWidgets('Back to log in signs out again while still authenticated', (
+  testWidgets('Back to the start signs out again while still authenticated', (
     tester,
   ) async {
     await pump(tester, initial: AppRouter.accountDeletedPath);
 
-    await tester.tap(find.text('Back to log in'));
+    await tester.tap(find.text('Back to the start'));
     await tester.pumpAndSettle();
 
     // N3: reached without the deleted uid (a reload or a typed URL): the
@@ -930,11 +948,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('sign in stub'), findsOneWidget);
+    expect(find.text('welcome stub'), findsOneWidget);
   });
 
   testWidgets(
-    'Back to log in does not sign out again when already unauthenticated',
+    'Back to the start does not sign out again when already unauthenticated',
     (tester) async {
       whenListen(
         authBloc,
@@ -943,46 +961,107 @@ void main() {
       );
       await pump(tester, initial: AppRouter.accountDeletedPath);
 
-      await tester.tap(find.text('Back to log in'));
+      await tester.tap(find.text('Back to the start'));
       await tester.pumpAndSettle();
 
       verifyNever(() => authBloc.add(any()));
-      expect(find.text('sign in stub'), findsOneWidget);
+      expect(find.text('welcome stub'), findsOneWidget);
     },
   );
 
-  testWidgets('without a profile: confirm word, no export link, client delete '
-      'after PROFILE_REQUIRED', (tester) async {
+  group('during setup (no profile yet)', () {
+    setUp(() {
+      whenListen(
+        onboardingBloc,
+        const Stream<OnboardingState>.empty(),
+        initialState: const OnboardingState(
+          status: OnboardingStatus.profileRequired,
+        ),
+      );
+      when(() => auth.linkedSignInProviders).thenReturn(['google.com']);
+      when(() => auth.deleteCurrentUser()).thenAnswer((_) async {});
+      when(
+        () => accounts.deleteAccount(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenThrow(const ProfileRequiredException('x', fromServerReason: true));
+    });
+
+    testWidgets('lists the email and the sign-in method, no export and '
+        'nothing to type; client delete after PROFILE_REQUIRED', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text('Delete this account?'), findsOneWidget);
+      expect(find.text('a@example.com'), findsOneWidget);
+      expect(find.text('Google'), findsOneWidget);
+      expect(find.text('Download my data first'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+
+      await tapDelete(tester);
+      await tester.pumpAndSettle();
+      verify(() => auth.deleteCurrentUser()).called(1);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
+    });
+
+    testWidgets('a password account still types it first', (tester) async {
+      when(() => auth.reauthUsesPassword).thenReturn(true);
+      await pump(tester);
+      expect(enabled(tester), isFalse);
+      await tester.enterText(
+        find.byKey(const ValueKey('delete-account-password')),
+        's3cret',
+      );
+      await tester.pump();
+      expect(enabled(tester), isTrue);
+    });
+
+    for (final size in const [Size(390, 844), Size(1024, 768)]) {
+      testWidgets('${size.width.toInt()}: Keep setting up goes back to the '
+          'steps', (tester) async {
+        await pump(tester, size: size);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.widgetWithText(AppPillButton, 'Keep setting up'));
+        await tester.pumpAndSettle();
+        expect(find.text('setup stub'), findsOneWidget);
+        verifyNever(() => auth.deleteCurrentUser());
+      });
+    }
+  });
+
+  testWidgets('says how many posts and plans go', (tester) async {
+    final plans = _MockPlans();
+    when(() => plans.listHosted('uid-1'))
+        .thenAnswer((_) async => const HostedPlans(views: [], hosted: 9));
     whenListen(
       onboardingBloc,
       const Stream<OnboardingState>.empty(),
-      initialState: const OnboardingState(
-        status: OnboardingStatus.profileRequired,
+      initialState: OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: const {kFeatureBeacons},
+        profile: identity.Profile(
+          userId: 'u1',
+          handle: 'Kaif',
+          postsCount: Int64(1284),
+        ),
       ),
     );
-    when(
-      () =>
-          accounts.deleteAccount(idempotencyKey: any(named: 'idempotencyKey')),
-    ).thenThrow(const ProfileRequiredException('x', fromServerReason: true));
-    when(() => auth.deleteCurrentUser()).thenAnswer((_) async {});
-    await pump(tester);
+    Widget withPlans(Widget screen) =>
+        RepositoryProvider<BeaconsRepository>.value(
+          value: plans,
+          child: screen,
+        );
+    await pump(tester, wrapScreen: withPlans);
+    expect(find.text('1,284 posts and your articles'), findsOneWidget);
+    expect(find.text('9 plans you hosted'), findsOneWidget);
 
-    expect(find.text('Download my data first'), findsNothing);
-    expect(find.text('Type DELETE to confirm'), findsOneWidget);
-    expect(enabled(tester), isFalse);
-    await typeHandle(tester, 'delete');
-    expect(enabled(tester), isTrue);
-
-    await tester.tap(button());
-    await tester.pumpAndSettle();
-
-    verify(() => auth.deleteCurrentUser()).called(1);
-    expect(find.text('A fresh start.'), findsOneWidget);
-  });
-
-  test('confirmWordMatches ignores case and spaces', () {
-    expect(confirmWordMatches(' delete '), isTrue);
-    expect(confirmWordMatches('del'), isFalse);
+    // Without an answer the line stands without the number.
+    when(() => plans.listHosted('uid-1'))
+        .thenThrow(const NetworkException('offline'));
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, wrapScreen: withPlans);
+    expect(find.text('The plans you host'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('handleMatches ignores case, @ and spaces', () {
@@ -992,8 +1071,8 @@ void main() {
     expect(handleMatches('kai', 'kaif'), isFalse);
   });
 
-  testWidgets('the onboarding route (outside the shell) keeps the 16 dp '
-      'padding over a 34 dp home indicator', (tester) async {
+  testWidgets('the onboarding route (outside the shell) ends above a 34 dp '
+      'home indicator', (tester) async {
     // A caller with no profile yet reaches the page from onboarding, through
     // the real router: a root route, no bottom bar.
     final noProfile = _MockOnboardingBloc();
@@ -1004,6 +1083,7 @@ void main() {
         status: OnboardingStatus.profileRequired,
       ),
     );
+    when(() => auth.linkedSignInProviders).thenReturn(['google.com']);
     final appRouter = AppRouter(authBloc: authBloc, onboardingBloc: noProfile);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
@@ -1037,160 +1117,74 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(DeleteAccountScreen), findsOneWidget);
-    final list = tester.widget<SingleChildScrollView>(
-      find.descendant(
-        of: find.byType(DeleteAccountScreen),
-        matching: find.byType(SingleChildScrollView),
-      ),
+    expect(
+      tester
+          .getRect(find.widgetWithText(AppPillButton, 'Keep setting up'))
+          .bottom,
+      lessThanOrEqualTo(800 - 34),
     );
-    // The page's own padding, without the floating bar's inset: the
-    // home-indicator inset is not added outside the shell.
-    expect(list.padding, const EdgeInsets.fromLTRB(24, 20, 24, 32));
   });
 
   group('under the shell bar (bottom inset)', () {
     const size = Size(360, 640);
 
-    testWidgets('"Delete my account" ends above the pill', (
-      tester,
-    ) async {
+    testWidgets('"Delete my account" ends above the pill', (tester) async {
       await pump(tester, size: size, floatingBar: true);
 
       expect(_barOpacity(tester), 1);
       final pill = _pillRect(tester);
-      expect(pill.top, size.height - 78);
+      expect(pill.top, size.height - 76);
       expect(tester.getRect(button()).bottom, lessThanOrEqualTo(pill.top));
     });
-
   });
-  // T8e and the UX review: the readable column. As a Settings leaf on the
-  // tablet layout (in the shell, `ShellGeometry` above it) the page is at most
-  // 680; at `/onboarding/delete-account` (AU, no shell) it keeps 600, as it
-  // does on phones and desktop.
-  group('the readable column', () {
-    void tabletFlags() => whenListen(
-      onboardingBloc,
-      const Stream<OnboardingState>.empty(),
-      initialState: OnboardingState(
-        status: OnboardingStatus.ready,
-        profile: identity.Profile(userId: 'u1', handle: 'Kaif'),
-        enabledFeatures: const <String>{},
-      ),
-    );
-    double listWidth(WidgetTester tester) => tester
-        .getSize(
-          find.descendant(
-            of: find.byType(DeleteAccountScreen),
-            matching: find.byType(SingleChildScrollView),
-          ),
-        )
-        .width;
-
-    testWidgets('a Settings leaf on the tablet layout (1024): 680', (
-      tester,
-    ) async {
-      tabletFlags();
-      const window = Size(1024, 900);
-      await pump(
-        tester,
-        size: window,
-        wrapScreen: (screen) => ShellGeometry(
-          data: ShellGeometry.contentRectFor(
-            window,
-            EdgeInsets.zero,
-            ShellLayout.tablet,
-          ),
-          child: screen,
-        ),
-      );
-      expect(listWidth(tester), AppSize.readableMax);
-    });
-
-    for (final width in [600.0, 839.0, 1024.0, 1199.0]) {
-      testWidgets('the AU route at ${width.toInt()} (both flags, no shell): '
-          '600', (tester) async {
-        tabletFlags();
+  group('the column', () {
+    for (final width in [360.0, 600.0, 1024.0, 1440.0]) {
+      testWidgets('${width.toInt()}: at most 640, centred', (tester) async {
         await pump(tester, size: Size(width, 900));
-        expect(listWidth(tester), 600);
-      });
-    }
-
-    for (final width in [360.0, 1440.0]) {
-      testWidgets('${width.toInt()}: the width as before', (tester) async {
-        tabletFlags();
-        await pump(tester, size: Size(width, 900));
-        expect(listWidth(tester), width < 600 ? width : 600);
+        final column = tester.getRect(findFormColumn());
+        expect(column.width, width < 640 ? width : 640);
+        expect(column.center.dx, width / 2);
       });
     }
   });
 
-  group('R4 design fidelity', () {
-    testWidgets('screen 32 matches the phone form and fixed footer', (
+  group('the page', () {
+    testWidgets('a phone pins the actions; the rest scrolls behind them', (
       tester,
     ) async {
       signInAs(password: true);
       await pump(tester, size: const Size(390, 844));
-      final icons = tester.widgetList<DzIcon>(find.byType(DzIcon));
-      expect(
-        icons.map((icon) => icon.data),
-        containsAll([
-          DzIcons.trash,
-          DzIcons.download,
-          DzIcons.chevronRight,
-        ]),
-      );
-      expect(find.text('Leaving DZEROTH?'), findsOneWidget);
-      expect(find.text('Profile, posts, replies and articles'), findsOneWidget);
-      expect(find.text('Lists, saved posts and followers'), findsOneWidget);
-      expect(find.text('Keep a copy before you go.'), findsOneWidget);
-      final handle = find.byKey(const ValueKey('delete-account-handle'));
-      final password = find.byKey(const ValueKey('delete-account-password'));
-      expect(tester.getSize(handle), const Size(350, 52));
-      expect(tester.getSize(password), const Size(350, 52));
-      expect(tester.getTopLeft(handle).dx, 20);
-      expect(
-        tester
-            .getBottomLeft(find.text('Type your handle (Kaif) to confirm'))
-            .dy,
-        tester.getTopLeft(handle).dy - 6,
-      );
       final pill = tester.widget<AppPillButton>(button());
       expect(pill.variant, AppButtonVariant.danger);
       expect(enabled(tester), isFalse);
-      expect(tester.getRect(button()), const Rect.fromLTWH(20, 716, 350, 52));
-      expect(
-        tester.getRect(find.widgetWithText(AppPillButton, 'Cancel')),
-        const Rect.fromLTWH(20, 776, 350, 48),
-      );
-      tester.view.physicalSize = const Size(390, 640);
-      await tester.pumpAndSettle();
-      final footer = tester.getRect(button());
-      final headingY = tester.getTopLeft(find.text('Leaving DZEROTH?')).dy;
+      expect(tester.getSize(button()), const Size(358, 52));
+      final pinned = tester.getRect(button());
       await tester.drag(
         find.byType(SingleChildScrollView),
-        const Offset(0, -300),
+        const Offset(0, -900),
       );
       await tester.pumpAndSettle();
+      expect(tester.getRect(button()), pinned);
       expect(
-        tester.getTopLeft(find.text('Leaving DZEROTH?')).dy,
-        lessThan(headingY),
+        tester
+            .getRect(find.byKey(const ValueKey('delete-account-password')))
+            .bottom,
+        lessThan(pinned.top),
       );
-      expect(tester.getRect(button()), footer);
     });
 
     testWidgets(
-      'AccountDeleted.dc.html: eyebrow, headline, Back to log in pill',
+      'then the deleted page: what happens next and Back to the start',
       (tester) async {
         await pump(tester);
         await typeHandle(tester, 'kaif');
-        await tester.tap(button());
+        await tapDelete(tester);
         await tester.pumpAndSettle();
-        expect(find.text('ACCOUNT STATUS'), findsOneWidget);
-        expect(find.text('A fresh start.'), findsOneWidget);
+        expect(find.text('Your account is being deleted'), findsOneWidget);
         expect(
           tester
               .widget<AppPillButton>(
-                find.widgetWithText(AppPillButton, 'Back to log in'),
+                find.widgetWithText(AppPillButton, 'Back to the start'),
               )
               .variant,
           AppButtonVariant.primary,

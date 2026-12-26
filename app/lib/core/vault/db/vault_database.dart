@@ -568,10 +568,7 @@ String vaultSortKey(int createdAtMicros, String id) {
   return '${createdAtMicros.toString().padLeft(20, '0')}|$id';
 }
 
-/// The creation time inside a [vaultSortKey].
-int vaultSortKeyMicros(String sortKey) => int.parse(sortKey.substring(0, 20));
-
-/// [vaultSortKeyMicros], or null when the stored key is damaged (too short,
+/// The creation time inside a [vaultSortKey], or null when the stored key is damaged (too short,
 /// not 20 digits followed by `|`, or out of range).
 int? vaultSortKeyMicrosOrNull(String sortKey) {
   if (sortKey.length < 21 || sortKey[20] != '|') return null;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -93,8 +94,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(rig.path, AppRouter.homePath, reason: '$location redirects');
         }
-        expect(find.byIcon(Icons.mail), findsNothing);
-        expect(find.byIcon(Icons.mail_outline), findsNothing);
+        expect(findDz(DzIcons.mail), findsNothing);
+        expect(findDz(DzIcons.mail), findsNothing);
         expect(
           server.calls.where((c) => c.startsWith(messagingRpcs)),
           isEmpty,
@@ -108,7 +109,7 @@ void main() {
       expect(find.text('hello from sam'), findsOneWidget);
       // The Messages destination, selected (filled).
       expect(
-        byNavIcon(Icons.mail),
+        findNav(DzIcons.mail, selected: true),
         findsOneWidget,
         reason: 'the Messages destination needs messaging',
       );
@@ -118,7 +119,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey('conversation-$kThreadId')));
       await tester.pumpAndSettle();
       expect(find.byType(ThreadScreen), findsOneWidget);
-      expect(find.byIcon(Icons.mail), findsNothing);
+      expect(findDz(DzIcons.mail), findsNothing);
 
       await tester.longPress(find.byKey(peerBubble));
       await tester.pumpAndSettle();
@@ -321,23 +322,18 @@ void main() {
   // flag still decides the report actions; nothing adds the bar entry.
   for (final reports in [false, true]) {
     {
-      testWidgets("messaging=readOnly reports=$reports", (
-        tester,
-      ) async {
+      testWidgets("messaging=readOnly reports=$reports", (tester) async {
         final server = MessagingFlowRig.serverWithConversation();
         final rig = MessagingFlowRig(
           server: server,
-          flags: {
-            "graph",
-            if (reports) kFeatureReports,
-          },
+          flags: {"graph", if (reports) kFeatureReports},
         );
         await rig.primeReadOnly(tester);
         await rig.pump(tester);
 
         expect(rig.path, AppRouter.messagesPath);
         expect(find.byType(ConversationsScreen), findsOneWidget);
-        expect(find.byIcon(Icons.mail), findsNothing, reason: "no bar entry");
+        expect(findDz(DzIcons.mail), findsNothing, reason: "no bar entry");
         expect(find.byTooltip("New message"), findsNothing);
 
         rig.appRouter.router.go(AppRouter.messageNewPath);

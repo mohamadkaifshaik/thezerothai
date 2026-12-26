@@ -1,4 +1,7 @@
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../composer/composer_tool_button.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -18,7 +21,6 @@ import '../../../../core/storage/app_database.dart';
 import '../../../../core/telemetry/usage_reporter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
-import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../engagement/presentation/post_open_recorder.dart';
@@ -127,17 +129,15 @@ void navigateBackToRootPost(BuildContext context, String rootId) {
   context.pushReplacement(targetPath);
 }
 
-/// Phone header shared by the conversation and the single-post fallback.
+/// The header of the conversation and of the single-post fallback.
 class PostPageHeader extends StatelessWidget {
   const PostPageHeader({
     super.key,
     this.threadLength = 0,
-    this.authorHandle,
     this.backToRootPostId,
   });
 
   final int threadLength;
-  final String? authorHandle;
 
   /// When viewing a nested reply/sub-thread, set to the root post id so a
   /// sticky 1-tap "Back to Post" pill jumps straight back to the main post.
@@ -159,7 +159,7 @@ class PostPageHeader extends StatelessWidget {
             child: AppPillButton(
               key: const ValueKey('back-to-root-post'),
               label: 'Back to Post',
-              icon: Icons.turn_left_rounded,
+              icon: DzIcons.left,
               variant: AppButtonVariant.text,
               compact: true,
               singleLine: true,

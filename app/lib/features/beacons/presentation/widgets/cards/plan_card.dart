@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/display/app_scene.dart';
-import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../beacon_icons.dart';
 import '../detail/plan_overview.dart' show PlanCover;
@@ -66,28 +67,8 @@ class PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = PlanCardFrame(
       onTap: onOpen,
-      child: _withCover(
-        Padding(
-          padding: PlanCardFrame.padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ExcludeSemantics(child: _facts(context)),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ExcludeSemantics(child: _seats(context)),
-                  ?_action(),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      radius: coverHeight == null ? AppRadius.card : AppRadius.field,
+      child: coverHeight == null ? _body(context) : _next(context),
     );
     return Padding(
       padding: margin,
@@ -100,19 +81,99 @@ class PlanCard extends StatelessWidget {
     );
   }
 
-  Widget _withCover(Widget body) => switch (coverHeight) {
-    final height? => ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.card),
+  Widget _body(BuildContext context) => Padding(
+    padding: PlanCardFrame.padding,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(child: _facts(context)),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ExcludeSemantics(child: _seats(context)),
+            ?_action(),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  /// The plan that matters most: its drawing across the card, and under it
+  /// the facts in three lines with the action beside them.
+  Widget _next(BuildContext context) {
+    final theme = Theme.of(context);
+    final plan = view.beacon;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(
+          planWhenText(
+            plan.startAt.toDateTime().toLocal(),
+            use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+          ),
+          style: AppTextStyles.dzMeta(theme).copyWith(
+            color: context.appColors.accentText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          plan.title,
+          style: AppTextStyles.dzRowTitle(theme).copyWith(height: 21 / 16),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: 3,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              PlanSeats(view: view, size: 18),
+              if (plan.status == pb.BeaconStatus.BEACON_STATUS_OPEN)
+                Text(planSpotsText(plan), style: AppTextStyles.dzMeta(theme))
+              else
+                BeaconStatusPill(status: plan.status),
+            ],
+          ),
+        ),
+      ],
+    );
+    // At large text the action goes under the facts.
+    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final action = _action();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.field),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PlanCover(activity: view.beacon.activity, height: height),
-          body,
+          PlanCover(activity: plan.activity, height: coverHeight!),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: large
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [
+                      ExcludeSemantics(child: words),
+                      ?action,
+                    ],
+                  )
+                : Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(child: ExcludeSemantics(child: words)),
+                      ?action,
+                    ],
+                  ),
+          ),
         ],
       ),
-    ),
-    null => body,
-  };
+    );
+  }
 
   Widget _facts(BuildContext context) {
     final theme = Theme.of(context);
@@ -120,16 +181,14 @@ class PlanCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (coverHeight == null) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.field),
-            child: SizedBox.square(
-              dimension: _scene,
-              child: AppScene(activityScene(plan.activity)),
-            ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          child: SizedBox.square(
+            dimension: _scene,
+            child: AppScene(activityScene(plan.activity)),
           ),
-          const SizedBox(width: 14),
-        ],
+        ),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,8 +212,7 @@ class PlanCard extends StatelessWidget {
                     ? 4
                     : 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.dzCardTitle(theme)
-                    .copyWith(fontSize: AppFontSize.heading),
+                style: theme.textTheme.titleMedium?.copyWith(height: 22 / 17),
               ),
               if (plan.venue.isNotEmpty)
                 Text(
@@ -199,7 +257,17 @@ class PlanCard extends StatelessWidget {
   Widget? _action() {
     if (action != null) return action;
     if (badge case final label?) {
-      return AppStatusPill(label: label, tone: AppStatusTone.info);
+      final part = view.viewer.participantState;
+      return AppTintBadge(
+        label: label,
+        tone: part == pb.ParticipantState.PARTICIPANT_STATE_REQUESTED
+            ? AppTintTone.neutral
+            : AppTintTone.accent,
+        icon: part == pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED
+            ? DzIcons.check
+            : null,
+        excludeSemantics: true,
+      );
     }
     if (!view.viewer.canRequest) return null;
     return PlanQuickJoinPill(

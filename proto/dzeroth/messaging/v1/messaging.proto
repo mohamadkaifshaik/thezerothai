@@ -843,7 +843,10 @@ service MessagingService {
   // own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
   // who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
   // "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
-  // PLAN_CHANGED. A field already at its value writes nothing. Members
+  // PLAN_CHANGED. avatar_media_id: the group's photo, under description's rule for who may change it; any id the caller
+  // may not set is FAILED_PRECONDITION + MEDIA_NOT_READY (one answer for every cause). A new photo adds one read and one
+  // write of media/{id}; a replaced or removed one is handed to the profile_media_retired job. Adds the system line
+  // PHOTO_CHANGED. A field already at its value writes nothing. Members
   // only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
   // limit: "messages_mutation_daily".
   rpc UpdateGroupSettings(UpdateGroupSettingsRequest) returns (UpdateGroupSettingsResponse);
@@ -1685,6 +1688,8 @@ enum GroupEventKind {
   GROUP_EVENT_KIND_ENCRYPTION_RESET = 12;
   // The group's plan was chosen, changed or taken off (Group.beacon_id says which it is now).
   GROUP_EVENT_KIND_PLAN_CHANGED = 13;
+  // The group's photo was set, changed or removed (Group.avatar_url says which it is now).
+  GROUP_EVENT_KIND_PHOTO_CHANGED = 14;
 }
 
 enum GroupEncryption {
@@ -1765,6 +1770,11 @@ message Group {
   // ListGroups only: up to 2 other members in join order, for the group's picture (live profiles, 60 s). A member who
   // deleted the account is left out.
   repeated dzeroth.common.v1.AuthorSnapshot faces = 22;
+  // The group's photo (400 px, and 96 px for rows); both empty when it has none, and the members' faces stand for it.
+  // Like the name it is stored by the server (not end-to-end encrypted). The image goes with its uploader's account,
+  // so a client must have something to show when it no longer loads.
+  string avatar_url = 23;
+  string avatar_thumb_url = 24;
 }
 
 message GroupMessage {
@@ -1879,6 +1889,9 @@ message UpdateGroupSettingsRequest {
   optional bool info_admins_only = 4;
   optional bool muted = 5;
   optional string beacon_id = 6;
+  // Set => the group's photo: a READY media id with purpose GROUP_AVATAR that the caller uploaded and that belongs to no
+  // group yet; "" removes the photo.
+  optional string avatar_media_id = 7;
 }
 
 message UpdateGroupSettingsResponse {

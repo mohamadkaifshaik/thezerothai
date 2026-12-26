@@ -144,8 +144,6 @@ class ViewerRank {
     this.optedIn = false,
     this.rank = 0,
     this.totalPoints = 0,
-    this.pointsToNext = 0,
-    this.nextRank = 0,
     this.geoCode = '',
     this.regionLabel = '',
     this.suggestedCityId = '',
@@ -158,9 +156,6 @@ class ViewerRank {
   final int rank;
   final int totalPoints;
 
-  /// How many points reach [nextRank], the place above; both 0 at the top.
-  final int pointsToNext;
-  final int nextRank;
   final String geoCode;
   final String regionLabel;
   final String suggestedCityId;
@@ -182,8 +177,6 @@ class ViewerRank {
     'optedIn': optedIn,
     'rank': rank,
     'points': totalPoints,
-    'toNext': pointsToNext,
-    'next': nextRank,
     'geo': geoCode,
     'region': regionLabel,
     'sugId': suggestedCityId,
@@ -197,8 +190,6 @@ class ViewerRank {
     optedIn: j['optedIn'] == true,
     rank: _int(j['rank']),
     totalPoints: _int(j['points']),
-    pointsToNext: _int(j['toNext']),
-    nextRank: _int(j['next']),
     geoCode: _str(j['geo']),
     regionLabel: _str(j['region']),
     suggestedCityId: _str(j['sugId']),

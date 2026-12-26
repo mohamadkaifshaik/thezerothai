@@ -84,6 +84,8 @@ const (
 	ResolutionDismissed Resolution = "DISMISSED"
 	ResolutionTakedown  Resolution = "TAKEDOWN"
 	ResolutionSuspended Resolution = "SUSPENDED"
+	// ResolutionEnforced: the account was warned or restricted under the case (CaseActionEnforced).
+	ResolutionEnforced Resolution = "ENFORCED"
 	// ResolutionProfileCleared closes a report about an account whose profile fields an operator cleared with `opsctl
 	// clear-profile-fields --report`. A Go and Firestore string only; no proto carries it.
 	ResolutionProfileCleared Resolution = "PROFILE_CLEARED"
@@ -92,7 +94,7 @@ const (
 // Valid reports whether r is one of the five resolutions.
 func (r Resolution) Valid() bool {
 	switch r {
-	case ResolutionNoAction, ResolutionDismissed, ResolutionTakedown, ResolutionSuspended, ResolutionProfileCleared:
+	case ResolutionNoAction, ResolutionDismissed, ResolutionTakedown, ResolutionSuspended, ResolutionEnforced, ResolutionProfileCleared:
 		return true
 	}
 	return false

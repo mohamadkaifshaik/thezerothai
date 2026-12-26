@@ -38,7 +38,7 @@ void main() {
   });
 
   group('flags', () {
-    testWidgets('off: no Lists, Communities tabs or filter', (tester) async {
+    testWidgets('off: no lists, communities tabs or filter', (tester) async {
       await rig.pump(tester, flags: const {'search', 'posts'});
       expect(_tabLabel('Lists'), findsNothing);
       expect(_tabLabel('Communities'), findsNothing);
@@ -171,7 +171,7 @@ void main() {
 
     testWidgets('empty', (tester) async {
       await rig.pump(tester, tab: SearchResultsTab.lists);
-      expect(find.text('No Lists found for "coffee"'), findsOneWidget);
+      expect(find.text('No lists found for "coffee"'), findsOneWidget);
     });
 
     testWidgets('error: Try again asks again', (tester) async {
@@ -221,7 +221,7 @@ void main() {
 
     testWidgets('empty', (tester) async {
       await rig.pump(tester, tab: SearchResultsTab.communities);
-      expect(find.text('No Communities found for "coffee"'), findsOneWidget);
+      expect(find.text('No communities found for "coffee"'), findsOneWidget);
     });
 
     testWidgets('error shows retry', (tester) async {

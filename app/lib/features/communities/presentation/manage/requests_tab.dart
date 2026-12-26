@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -13,7 +14,7 @@ import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/user/person_row.dart';
 import '../../../graph/presentation/bloc/common_ground_cubit.dart';
 import '../../../graph/presentation/widgets/common_ground_line.dart';
-import '../../../graph/presentation/widgets/shared_with_line.dart';
+import '../../../graph/presentation/widgets/shared_line_builder.dart';
 import '../bloc/community_requests_cubit.dart';
 import '../communities_error_messages.dart';
 import 'manage_list.dart';
@@ -85,7 +86,7 @@ class _RequestsTabState extends State<RequestsTab> {
                 ? state.error
                 : null,
             empty: const AppEmptyView(
-              icon: Icons.how_to_reg_outlined,
+              icon: DzIcons.personAdd,
               title: 'No requests',
               subtitle:
                   'When someone asks to join this private community, they '
@@ -136,10 +137,14 @@ class _RequestsTabState extends State<RequestsTab> {
           PersonRow(
             name: name,
             avatarUrl: user.avatarUrl,
-            detail: [
-              '@${user.handle}',
-              if (at != null) 'asked ${formatRelativeTime(at, now)}',
-            ].join(', '),
+            avatarSize: 48,
+            detail: '@${user.handle}',
+            trailing: at == null
+                ? null
+                : Text(
+                    formatRelativeTime(at, now),
+                    style: AppTextStyles.dzMeta(Theme.of(context)),
+                  ),
             below: [
               if (line != null)
                 Text(line, style: PersonRow.detailStyle(Theme.of(context))),

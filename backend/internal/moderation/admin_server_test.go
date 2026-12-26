@@ -3,6 +3,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +34,13 @@ type fakeCases struct {
 	resolved []ResolveCaseParams
 	listed   []CaseFilter
 	err      error
+
+	history    []HistoryEntry
+	historyErr error
+}
+
+func (f *fakeCases) AccountHistory(context.Context, Case) ([]HistoryEntry, error) {
+	return f.history, f.historyErr
 }
 
 func (f *fakeCases) ListCases(_ context.Context, fl CaseFilter, _ int, _ string) (CasePage, error) {
@@ -350,5 +358,35 @@ func TestAdmin_ReleaseByAdminAndConflictMapping(t *testing.T) {
 	}
 	if _, err := s.GetCase(as("mod"), connect.NewRequest(&moderationv1.GetCaseRequest{CaseId: CaseID(TargetPost, "nope")})); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing case = %v", err)
+	}
+}
+
+// The account's earlier decisions come with the case. The caller learns which are their own; another moderator is never
+// named, and a dismissed report has no enforcement kind and no appeal.
+func TestAdmin_GetCaseTellsTheAccountsHistory(t *testing.T) {
+	s, cs, _, _ := newAdminFixture()
+	cs.history = []HistoryEntry{
+		{Kind: EnforceWarn, RuleCode: "HARASSMENT", DecidedAt: adminNow.Add(-time.Hour), DecidedBy: "mod-b", Appeal: AppealUpheld, CaseID: "c1"},
+		{RuleCode: "NONE", DecidedAt: adminNow.Add(-2 * time.Hour), DecidedBy: "mod", CaseID: "c2"},
+	}
+	res, err := s.GetCase(as("mod"), connect.NewRequest(&moderationv1.GetCaseRequest{CaseId: cs.c.ID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := res.Msg.GetAccountHistory()
+	if len(h) != 2 || h[0].GetEnforcementKind() != moderationv1.EnforcementKind_ENFORCEMENT_KIND_WARN || h[0].GetDecidedByYou() ||
+		h[0].GetAppealState() != moderationv1.AppealState_APPEAL_STATE_UPHELD || h[0].GetRuleCode() != "HARASSMENT" {
+		t.Fatalf("history = %v", h)
+	}
+	if h[1].GetEnforcementKind() != moderationv1.EnforcementKind_ENFORCEMENT_KIND_UNSPECIFIED || !h[1].GetDecidedByYou() ||
+		h[1].GetAppealState() != moderationv1.AppealState_APPEAL_STATE_UNSPECIFIED {
+		t.Fatalf("dismissed = %v", h[1])
+	}
+	if strings.Contains(res.Msg.String(), "mod-b") {
+		t.Fatalf("another moderator is named: %v", res.Msg)
+	}
+	cs.historyErr = errors.New("unavailable")
+	if _, err := s.GetCase(as("mod"), connect.NewRequest(&moderationv1.GetCaseRequest{CaseId: cs.c.ID})); err == nil {
+		t.Fatal("a failed history read looked like a clean account")
 	}
 }

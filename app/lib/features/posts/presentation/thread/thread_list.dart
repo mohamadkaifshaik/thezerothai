@@ -355,7 +355,7 @@ class _ThreadListState extends State<_ThreadList> {
                           ),
                           child: AppPillButton(
                             label: 'Add to thread',
-                            icon: Icons.add,
+                            icon: DzIcons.plus,
                             variant: AppButtonVariant.outline,
                             onPressed: () => unawaited(replyTo(last)),
                           ),
@@ -589,14 +589,13 @@ class _RepliesHeading extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(label, style: AppTextStyles.dzCardTitle(theme)),
+              child: Text(label, style: AppTextStyles.dzHeadingS(theme)),
             ),
             if (showSort)
-              AppPillButton(
+              AppFilterPill(
                 label: top ? 'Top' : 'Newest',
-                variant: AppButtonVariant.outline,
-                compact: true,
-                trailingIcon: Icons.keyboard_arrow_down,
+                selected: false,
+                opens: true,
                 onPressed: onToggle,
               ),
           ],

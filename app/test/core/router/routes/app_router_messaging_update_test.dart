@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/feature_flags/feature_flags.dart';
 import 'package:dzeroth/core/network/rate_limit_hold.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -163,10 +164,10 @@ void main() {
       expect(find.byType(MessagingUpdateRequired), findsOneWidget);
       expect(find.text(kUpdateToMessageTitle), findsOneWidget);
       // The inbox's own header, not a plain AppBar.
-      expect(find.byType(AppTopBar), findsOneWidget);
+      expect(find.widgetWithText(AppPageBar, 'Messages'), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
       // The destination is still there (selected on its own page).
-      expect(byNavIcon(Icons.mail), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: true), findsOneWidget);
       verifyNever(() => repo.cachedConversations(any()));
       verifyNever(() => repo.refreshConversations(any()));
     },
@@ -206,7 +207,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text(kUpdateToMessageTitle), findsOneWidget);
-      expect(byNavIcon(Icons.mail), findsOneWidget);
+      expect(findNav(DzIcons.mail, selected: true), findsOneWidget);
     });
   }
 
@@ -221,8 +222,8 @@ void main() {
 
     expect(path, AppRouter.homePath);
     expect(find.byType(MessagingUpdateRequired), findsNothing);
-    expect(byNavIcon(Icons.mail_outline), findsNothing);
-    expect(byNavIcon(Icons.mail), findsNothing);
+    expect(findNav(DzIcons.mail, selected: false), findsNothing);
+    expect(findNav(DzIcons.mail, selected: true), findsNothing);
   });
 
   testWidgets('the floor arriving mid-session: a thread open with messaging on '

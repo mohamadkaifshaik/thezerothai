@@ -50,15 +50,15 @@ func (s *service) GetRelationships(ctx context.Context, callerUID string, target
 // cached). It writes only when the page holds a uid whose profile no longer exists (lazy clean-up: one
 // ArrayRemove on the caller's own graph doc, once per stale entry, ever).
 func (s *service) ListBlockedUsers(ctx context.Context, callerUID string, pageSize int32, pageToken string) (Page, error) {
-	return s.listOwnArray(ctx, callerUID, "blocked", pageSize, pageToken, func(l Lists) []string { return l.Blocked })
+	return s.listOwnArray(ctx, callerUID, "blocked", pageSize, pageToken, func(l Lists) ([]string, map[string]time.Time) { return l.Blocked, l.BlockedSince })
 }
 
 // ListMutedUsers: as ListBlockedUsers, over muted[]. It reads and writes the same way.
 func (s *service) ListMutedUsers(ctx context.Context, callerUID string, pageSize int32, pageToken string) (Page, error) {
-	return s.listOwnArray(ctx, callerUID, "muted", pageSize, pageToken, func(l Lists) []string { return l.Muted })
+	return s.listOwnArray(ctx, callerUID, "muted", pageSize, pageToken, func(l Lists) ([]string, map[string]time.Time) { return l.Muted, l.MutedSince })
 }
 
-func (s *service) listOwnArray(ctx context.Context, callerUID, kind string, pageSize int32, pageToken string, pick func(Lists) []string) (_ Page, err error) {
+func (s *service) listOwnArray(ctx context.Context, callerUID, kind string, pageSize int32, pageToken string, pick func(Lists) ([]string, map[string]time.Time)) (_ Page, err error) {
 	defer begin(ctx, "list_"+kind)(&err)
 	if err := s.checkFlag(callerUID); err != nil {
 		return Page{}, err
@@ -75,7 +75,7 @@ func (s *service) listOwnArray(ctx context.Context, callerUID, kind string, page
 		return Page{}, logger.RedactErr(fmt.Errorf("graph: list own array: %w", err), callerUID)
 	}
 	s.cache.Set(callerUID, lists.Snapshot)
-	arr := pick(lists)
+	arr, since := pick(lists)
 
 	uids, hasMore, lastIdx := pageNewestFirst(arr, cur, limits.ClampPageSize(pageSize))
 	page := Page{}
@@ -110,10 +110,10 @@ func (s *service) listOwnArray(ctx context.Context, callerUID, kind string, page
 		}
 		if lists.Snapshot.isBlockedBy(uid) || blockers[uid] {
 			unavailable++
-			page.Items = append(page.Items, ListItem{User: identity.Profile{UserID: uid}, Relationship: relationshipFor(lists.Snapshot, uid), Unavailable: true})
+			page.Items = append(page.Items, ListItem{User: identity.Profile{UserID: uid}, Since: since[uid], Relationship: relationshipFor(lists.Snapshot, uid), Unavailable: true})
 			continue
 		}
-		page.Items = append(page.Items, ListItem{User: p, Relationship: relationshipFor(lists.Snapshot, uid)})
+		page.Items = append(page.Items, ListItem{User: p, Since: since[uid], Relationship: relationshipFor(lists.Snapshot, uid)})
 	}
 	logger.SetRequestField(ctx, fieldUnavailableRows, unavailable)
 	s.lazyCleanup(ctx, callerUID, kind, missing)

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/media/domain/video_edit.dart';
 import 'package:dzeroth/shared/widgets/post/media/picture_in_picture.dart';
 import 'package:dzeroth/shared/widgets/post/media/video_dock.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/helpers/dz_finders.dart';
 import '../support/fakes/drawn_pictures.dart';
 import '../support/fakes/drawn_video.dart';
 import '../support/helpers/screen_golden.dart';
@@ -74,7 +76,7 @@ void main() {
       rig,
       find
           .ancestor(
-            of: find.byIcon(Icons.more_vert),
+            of: findDz(DzIcons.moreVertical),
             matching: find.byType(IconButton),
           )
           .first,

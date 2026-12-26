@@ -80,7 +80,7 @@ void main() {
 
   for (final width in [600.0, 834.0, 1199.0]) {
     testWidgets('${width.toInt()} dp, tablet layout, from a shell page: '
-        'centred on the content area, at most 400 wide', (tester) async {
+        'in the middle of the window, at most 400 wide', (tester) async {
       await pumpTabletModalHost(
         tester,
         width: width,
@@ -91,15 +91,13 @@ void main() {
       await open(tester);
 
       final box = openDialogRect(tester);
-      final content = tabletContentRect(Size(width, 1194));
-      expect(box.center.dx, closeTo(content.center.dx, 1));
-      expect(box.left, greaterThanOrEqualTo(content.left + 24 - 0.5));
+      expect(box.center.dx, closeTo(width / 2, 0.5));
       expect(box.width, lessThanOrEqualTo(AppSize.alertDialogMax + 0.5));
     });
   }
 
-  testWidgets('tablet layout, from the rail (the account chip): centred on '
-      'the content area, and "Keep" signs out', (tester) async {
+  testWidgets('tablet layout, from the rail (the account chip): in the '
+      'middle of the window, and "Keep" signs out', (tester) async {
     await pumpTabletModalHost(
       tester,
       width: 1024,
@@ -110,8 +108,7 @@ void main() {
 
     await open(tester);
 
-    final content = tabletContentRect(const Size(1024, 1194));
-    expect(openDialogRect(tester).center.dx, closeTo(content.center.dx, 1));
+    expect(openDialogRect(tester).center.dx, closeTo(512, 0.5));
 
     await tester.tap(find.text('Keep'));
     await tester.pumpAndSettle();
@@ -152,12 +149,10 @@ void main() {
     expect(openDialogRect(tester).center.dx, closeTo(599 / 2, 1));
   });
 
-  // D1: the desktop layout centres it on the shell's feed column, from a
-  // page and from the rail (the account chip), the host still resolved at
-  // the button.
+  // From a page and from the rail (the account chip).
   for (final width in [1200.0, 1440.0]) {
     testWidgets('${width.toInt()} dp with both flags, from a shell page: '
-        'centred on the desktop column, at most 400 wide', (tester) async {
+        'in the middle of the window, at most 400 wide', (tester) async {
       await pumpTabletModalHost(
         tester,
         width: width,
@@ -168,14 +163,13 @@ void main() {
       await open(tester);
 
       final box = openDialogRect(tester);
-      final column = desktopColumnRect(tester, Size(width, 1194));
-      expect(box.center.dx, closeTo(column.center.dx, 1));
+      expect(box.center.dx, closeTo(width / 2, 0.5));
       expect(box.width, lessThanOrEqualTo(AppSize.alertDialogMax + 0.5));
     });
   }
 
-  testWidgets('1440 dp with both flags, from the rail: centred on the '
-      'desktop column', (tester) async {
+  testWidgets('1440 dp with both flags, from the rail: in the '
+      'middle of the window', (tester) async {
     await pumpTabletModalHost(
       tester,
       width: 1440,
@@ -186,8 +180,6 @@ void main() {
 
     await open(tester);
 
-    final column = desktopColumnRect(tester, const Size(1440, 1194));
-    expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 1));
+    expect(openDialogRect(tester).center.dx, closeTo(720, 0.5));
   });
-
 }

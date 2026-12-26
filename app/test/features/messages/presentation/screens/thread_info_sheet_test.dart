@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -300,7 +301,7 @@ void main() {
       final button = find.byTooltip(kConversationInfoLabel);
       Focus.of(
         tester.element(
-          find.descendant(of: button, matching: find.byType(Icon)),
+          find.descendant(of: button, matching: find.byType(DzIcon)),
         ),
       ).requestFocus();
       await tester.pump();

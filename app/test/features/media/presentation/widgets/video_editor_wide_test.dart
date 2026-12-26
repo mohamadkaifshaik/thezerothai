@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/video_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart';
 import 'photo_editor/editor_harness.dart' show pillEnabled;
@@ -264,7 +266,7 @@ void main() {
     await _tool(tester, 'Settings');
     expect(pillEnabled(tester, 'Next'), isFalse);
     await _press(tester, 'Violence');
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findDz(DzIcons.close));
     await tester.pumpAndSettle();
     expect(find.text('Discard edits?'), findsOneWidget);
     await _press(tester, 'Keep editing');

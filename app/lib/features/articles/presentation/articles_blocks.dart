@@ -1,22 +1,5 @@
 part of 'articles_screen.dart';
 
-TextStyle? _blockStyle(BuildContext context, ArticleBlockKind kind) {
-  final text = Theme.of(context).textTheme;
-  return switch (kind) {
-    ArticleBlockKind.heading1 => text.headlineMedium?.copyWith(
-      fontWeight: FontWeight.bold,
-    ),
-    ArticleBlockKind.heading2 => text.titleLarge?.copyWith(
-      fontWeight: FontWeight.bold,
-    ),
-    ArticleBlockKind.code => text.bodyLarge?.copyWith(fontFamily: 'monospace'),
-    ArticleBlockKind.quote => text.bodyLarge?.copyWith(
-      fontStyle: FontStyle.italic,
-    ),
-    _ => text.bodyLarge,
-  };
-}
-
 class _EditableBlock {
   _EditableBlock(ArticleBlock block, VoidCallback changed)
     : kind = block.kind,
@@ -85,5 +68,5 @@ String _kindLabel(ArticleBlockKind kind) => switch (kind) {
   ArticleBlockKind.code => 'Code',
   ArticleBlockKind.image => 'Image',
   ArticleBlockKind.divider => 'Divider',
-  _ => 'Body',
+  _ => 'Body text',
 };

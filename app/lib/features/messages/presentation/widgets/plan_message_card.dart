@@ -13,6 +13,7 @@ BubbleAttachment planAttachment(BuildContext context, String beaconId) =>
     BubbleAttachment(
       said: 'a plan',
       framed: true,
+      bare: true,
       actionLabel: 'View plan',
       onAction: () => openPlan(context, beaconId),
       child: PlanMessageCard(
@@ -28,27 +29,26 @@ class PlanMessageCard extends StatelessWidget {
 
   final String beaconId;
 
-  static const double _width = 260;
-
   @override
   Widget build(BuildContext context) => PlanViewBuilder(
     beaconId: beaconId,
     builder: (context, plan, {required loading}) => plan != null
         ? SmallPlanCard(
             view: plan,
-            width: _width,
+            width: _width(context),
             fixedHeight: false,
             onTap: () => openPlan(context, beaconId),
           )
         : Container(
-            width: _width,
+            width: _width(context),
             constraints: const BoxConstraints(
               minHeight: AppSpacing.minTapTarget,
             ),
             alignment: AlignmentDirectional.centerStart,
             padding: const EdgeInsets.all(AppSpacing.smd),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              border: Border.all(color: context.appColors.controlBorder),
               borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: Text(
@@ -59,4 +59,7 @@ class PlanMessageCard extends StatelessWidget {
             ),
           ),
   );
+
+  static double _width(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ? 270 : 320;
 }

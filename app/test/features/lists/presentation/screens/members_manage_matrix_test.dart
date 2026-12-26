@@ -93,7 +93,7 @@ void main() {
       membersCall().thenAnswer((_) async => const ListMembersPage(users: []));
       await openMembers(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('No one is on this List yet'), findsOneWidget);
+      expect(find.text('No one is on this list yet'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('NOT_FOUND: the unavailable state, no cause', (
@@ -103,7 +103,7 @@ void main() {
       membersCall().thenThrow(const NotFoundException('private'));
       await openMembers(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('This List is unavailable'), findsOneWidget);
+      expect(find.text('This list is unavailable'), findsOneWidget);
       expect(find.text('Unpin from Home'), findsNothing);
       expect(find.textContaining('private'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);

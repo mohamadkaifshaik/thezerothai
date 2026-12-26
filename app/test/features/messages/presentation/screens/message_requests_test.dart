@@ -95,13 +95,14 @@ void main() {
     expect(find.text('Accept'), findsNothing);
   });
 
-  testWidgets('the request itself says it above its answers', (tester) async {
+  testWidgets('the request itself says it under the name', (tester) async {
     await open(
       tester,
       location: AppRouter.messagePath(kRequestId),
       share: [inReaders('u-rex')],
     );
-    expect(find.text('In Quiet Readers with you'), findsOneWidget);
+    expect(find.textContaining(', in Quiet Readers with you'), findsOneWidget);
+    expect(find.text('View profile'), findsOneWidget);
     expect(find.text('Accept'), findsOneWidget);
   });
 
@@ -122,11 +123,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Say hello to Ananya Rao'), findsOneWidget);
-    expect(find.text('In Quiet Readers with you'), findsOneWidget);
+    expect(find.text('Say hello to Ananya'), findsOneWidget);
     expect(
       find.text(
-        'Unless you follow each other, your first message arrives as a '
+        'In Quiet Readers with you. Unless you follow each other, your first message arrives as a '
         'request.',
       ),
       findsOneWidget,

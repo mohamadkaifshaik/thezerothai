@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -110,9 +111,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('beacons off, phone shell: the header leads with the account '
-      'avatar, so the drawer stays reachable', (tester) async {
-    var opened = 0;
+  testWidgets('beacons off, phone shell: the title alone, no Back', (
+    tester,
+  ) async {
     await pumpPlansRouter(
       tester,
       beacons: server,
@@ -120,19 +121,15 @@ void main() {
       routes: [
         GoRoute(
           path: '/plans',
-          builder: (_, _) => AppShellScope(
-            openDrawer: () => opened++,
-            child: const BeaconsScreen(),
-          ),
+          builder: (_, _) =>
+              AppShellScope(openDrawer: () {}, child: const BeaconsScreen()),
         ),
       ],
     );
 
     expectPaused();
     expect(find.byTooltip('Back'), findsNothing);
-    expectMinTarget(tester, find.bySemanticsLabel('Open account menu'));
-    await tester.tap(find.bySemanticsLabel('Open account menu'));
-    expect(opened, 1);
+    expect(find.byType(AppAvatarButton), findsNothing);
     expect(server.calls, isEmpty);
   });
 

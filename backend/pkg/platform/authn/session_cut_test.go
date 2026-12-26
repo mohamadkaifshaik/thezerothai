@@ -31,6 +31,44 @@ func (p *fakeCutProvider) SessionsValidAfter(_ context.Context, uid string) (tim
 	return p.cut, p.err
 }
 
+// endedProvider also knows one ended session.
+type endedProvider struct {
+	fakeCutProvider
+	ended time.Time
+	err   error
+}
+
+func (p *endedProvider) SessionEnded(_ context.Context, _ string, authTime time.Time) (bool, error) {
+	return authTime.Equal(p.ended), p.err
+}
+
+// TestSessionCutInterceptor_EndedSession: a session ended on its own is refused although it is after the cut; the others
+// pass, and a failed read is never a pass.
+func TestSessionCutInterceptor_EndedSession(t *testing.T) {
+	ended := sessionCut.Add(time.Hour)
+	for name, tc := range map[string]struct {
+		at   time.Time
+		err  error
+		pass bool
+	}{
+		"ended":   {at: ended},
+		"another": {at: ended.Add(time.Second), pass: true},
+		"error":   {at: ended.Add(time.Second), err: errors.New("down")},
+	} {
+		var info *logger.RequestInfo
+		verifier := fakeIDTokenVerifier{tokens: map[string]authn.Claims{"tok": {UID: "u1", SignInProvider: authn.SignInProviderGoogle, AuthTime: tc.at}}}
+		srv := newServer(t, seedRequestInfo(&info), authn.IDTokenInterceptor(verifier), authn.SessionCutInterceptor(
+			&endedProvider{fakeCutProvider: fakeCutProvider{cut: sessionCut}, ended: ended, err: tc.err}, func() bool { return true }))
+		err := call(t, srv, map[string]string{"Authorization": "Bearer tok"})
+		if (err == nil) != tc.pass {
+			t.Errorf("%s: err = %v, want pass %v", name, err, tc.pass)
+		}
+		if name == "ended" && reasonOf(t, err) != commonv1.ErrorReason_ERROR_REASON_SESSION_ENDED {
+			t.Errorf("ended: reason = %v, want SESSION_ENDED", reasonOf(t, err))
+		}
+	}
+}
+
 var sessionCut = time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 
 // TestSessionCutInterceptor: removal-server design 3.3. No cut or auth_time >= cut passes; an older auth_time, or a zero

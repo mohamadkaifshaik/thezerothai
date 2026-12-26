@@ -114,6 +114,10 @@ class ModLogKind extends $pb.ProtobufEnum {
   static const ModLogKind MOD_LOG_KIND_RESTORED =
       ModLogKind._(6, _omitEnumNames ? '' : 'MOD_LOG_KIND_RESTORED');
 
+  /// The author answered a challenge without accepting it.
+  static const ModLogKind MOD_LOG_KIND_AUTHOR_REPLIED =
+      ModLogKind._(7, _omitEnumNames ? '' : 'MOD_LOG_KIND_AUTHOR_REPLIED');
+
   static const $core.List<ModLogKind> values = <ModLogKind>[
     MOD_LOG_KIND_UNSPECIFIED,
     MOD_LOG_KIND_LABEL_SET,
@@ -122,14 +126,41 @@ class ModLogKind extends $pb.ProtobufEnum {
     MOD_LOG_KIND_LOCKDOWN,
     MOD_LOG_KIND_TAKEDOWN,
     MOD_LOG_KIND_RESTORED,
+    MOD_LOG_KIND_AUTHOR_REPLIED,
   ];
 
   static final $core.List<ModLogKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static ModLogKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ModLogKind._(super.value, super.name);
+}
+
+/// Who settled a challenge. A role, never a person.
+class ModLogDecider extends $pb.ProtobufEnum {
+  static const ModLogDecider MOD_LOG_DECIDER_UNSPECIFIED =
+      ModLogDecider._(0, _omitEnumNames ? '' : 'MOD_LOG_DECIDER_UNSPECIFIED');
+  static const ModLogDecider MOD_LOG_DECIDER_AUTHOR =
+      ModLogDecider._(1, _omitEnumNames ? '' : 'MOD_LOG_DECIDER_AUTHOR');
+  static const ModLogDecider MOD_LOG_DECIDER_READERS =
+      ModLogDecider._(2, _omitEnumNames ? '' : 'MOD_LOG_DECIDER_READERS');
+  static const ModLogDecider MOD_LOG_DECIDER_MODERATOR =
+      ModLogDecider._(3, _omitEnumNames ? '' : 'MOD_LOG_DECIDER_MODERATOR');
+
+  static const $core.List<ModLogDecider> values = <ModLogDecider>[
+    MOD_LOG_DECIDER_UNSPECIFIED,
+    MOD_LOG_DECIDER_AUTHOR,
+    MOD_LOG_DECIDER_READERS,
+    MOD_LOG_DECIDER_MODERATOR,
+  ];
+
+  static final $core.List<ModLogDecider?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static ModLogDecider? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ModLogDecider._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

@@ -4,6 +4,9 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../presentation/messages_list_detail.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_side_column.dart';
@@ -564,7 +567,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   void _lendSideColumn(GroupThreadCubit cubit) {
     _sideColumn.set(
       context,
-      active: shellSideColumnBeside(context),
+      active: true,
       builder: (_) => BlocBuilder<GroupThreadCubit, GroupThreadState>(
         bloc: cubit,
         builder: (context, state) {
@@ -639,7 +642,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                         if (thread == null) {
                           return Center(
                             child: AppEmptyView(
-                              icon: Icons.error_outline,
+                              icon: DzIcons.warning,
                               title:
                                   state.error ?? 'This group isn\'t available.',
                               action: AppPillButton(
@@ -660,8 +663,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                           queue: thread.queue,
                           unreadFromId: _unreadFrom,
                           unreadCount: _unreadCount,
-                          historyComplete: thread.nextPageToken.isEmpty,
-                          encrypted: thread.encrypted,
+                          plainNote:
+                              !thread.encrypted && thread.nextPageToken.isEmpty,
                         );
                         final byId = {for (final i in shown) i.id: i};
                         return Column(
@@ -786,7 +789,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                         ? kSaveEditLabel
                                         : null,
                                     sendIcon: _editing != null
-                                        ? Icons.check
+                                        ? DzIcons.check
                                         : null,
                                     onAttach:
                                         thread.encrypted &&
@@ -868,11 +871,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         return ThreadPill(text: formatDaySeparator(row.day, widget.now()));
       case GroupFeedUnread():
         return _UnreadDivider(count: row.count);
-      case GroupFeedEncryptionNote():
-        return ThreadEncryptionNote(
-          text: row.encrypted ? kGroupEncryptedNote : kGroupPlainNote,
-          encrypted: row.encrypted,
-        );
+      case GroupFeedPlainNote():
+        return const ThreadPlainNote(text: kGroupPlainNote);
       case GroupFeedSystem():
         return ThreadPill(
           text: groupItemLine(
@@ -1128,16 +1128,23 @@ class _GroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final thread = this.thread;
-    if (thread == null) return AppBackHeader(title: 'Group', onBack: onBack);
+    final showBack = !ConversationsMasterScope.shownOf(context);
+    if (thread == null) {
+      return AppBackHeader(title: 'Group', onBack: onBack, showBack: showBack);
+    }
     final group = thread.group;
     final people = groupPeople(group.memberCount);
     return AppBackHeader(
       title: group.name,
       onBack: onBack,
-      verticalPadding: thread.encrypted ? 5.5 : AppSpacing.sm,
+      showBack: showBack,
       titleContent: ThreadTitle(
         name: group.name,
-        picture: GroupPicture(group: group, ownUserId: ownUserId, size: 40),
+        picture: GroupPicture(
+          group: group,
+          ownUserId: ownUserId,
+          size: AppMessagesLayout.headerAvatar(context),
+        ),
         line: thread.encrypted ? '$people, encrypted' : people,
         encrypted: thread.encrypted,
         semanticLabel: [
@@ -1151,12 +1158,12 @@ class _GroupHeader extends StatelessWidget {
       actions: [
         if (onSearch != null && thread.encrypted && thread.joined)
           AppIconButton(
-            icon: Icons.search,
+            icon: DzIcons.search,
             tooltip: kGroupSearchTooltip,
             onPressed: onSearch,
           ),
         AppIconButton(
-          icon: Icons.info_outline,
+          icon: DzIcons.info,
           tooltip: kGroupInfoTitle,
           onPressed: onOpenInfo,
         ),
@@ -1218,8 +1225,8 @@ class _RepairNotice extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.lock_reset,
+              DzIcon(
+                DzIcons.key,
                 size: 20,
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -223,7 +223,8 @@ func (s *service) ConfirmSignInMethods(ctx context.Context, uid, idempotencyKey 
 }
 
 // RemoveSignInMethod unlinks one method from Firebase Auth, advances users/{uid}.sessionsValidAfter to max(stored,
-// auth_time), prunes the method from authBaseline with confirmedAt, and revokes refresh tokens. Retry-safe when the
+// auth_time), prunes the method from authBaseline with confirmedAt, revokes refresh tokens, and drops the push
+// registrations of the sessions that ended. Retry-safe when the
 // method is already gone: skips unlink, still cuts and revokes.
 func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, methodRef string, reauthMaxAge time.Duration) ([]SignInMethodView, bool, error) {
 	if idempotencyKeyIssue(idempotencyKey) {
@@ -286,6 +287,9 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 		defer cancel()
 		if err := s.RevokeSessionsAt(revokeCtx, uid, cut); err != nil && !errors.Is(err, ErrNoSessionCut) {
 			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method removal is temporarily unavailable, please retry").WithCause(err)
+		}
+		if err := s.dropPushBefore(ctx, uid, cut); err != nil {
+			return nil, false, err
 		}
 		_ = s.signInMethodsStore.MarkRemoveDone(ctx, uid, idempotencyKey)
 		rec, err := s.signup.listMethods(ctx, newSignInMethodsTarget(uid))
@@ -365,6 +369,9 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 		defer cancel()
 		if err := s.RevokeSessionsAt(revokeCtx, uid, cut); err != nil && !errors.Is(err, ErrNoSessionCut) {
 			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method removal is temporarily unavailable, please retry").WithCause(err)
+		}
+		if err := s.dropPushBefore(ctx, uid, cut); err != nil {
+			return nil, false, err
 		}
 		_ = s.signInMethodsStore.MarkRemoveDone(ctx, uid, idempotencyKey)
 	}

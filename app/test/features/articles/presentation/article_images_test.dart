@@ -229,12 +229,7 @@ void main() {
   });
 
   group('editor', () {
-    Future<void> openInsert(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Insert'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('Insert offers Image only when article_images is on', (
+    testWidgets('Add image shows only when article_images is on', (
       tester,
     ) async {
       await _open(
@@ -244,12 +239,10 @@ void main() {
         reader: false,
         size: const Size(1440, 900),
       );
-      await openInsert(tester);
-      expect(find.text('Image'), findsOneWidget);
-      expect(find.text('Divider'), findsOneWidget);
+      expect(find.byTooltip('Add image'), findsOneWidget);
     });
 
-    testWidgets('Insert hides Image when the flag is off', (tester) async {
+    testWidgets('no Add image when the flag is off', (tester) async {
       await _open(
         tester,
         repo: _Repo(),
@@ -257,9 +250,7 @@ void main() {
         reader: false,
         size: const Size(1440, 900),
       );
-      await openInsert(tester);
-      expect(find.text('Image'), findsNothing);
-      expect(find.text('Divider'), findsOneWidget);
+      expect(find.byTooltip('Add image'), findsNothing);
     });
 
     for (final flag in [true, false]) {

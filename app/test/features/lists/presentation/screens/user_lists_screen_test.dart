@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/mock_graph.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -89,7 +91,7 @@ void main() {
       (_) async => ListsPage(
         lists: [
           _list(1, name: 'Mine'),
-          _list(2, name: 'A very long List name that could fill the row'),
+          _list(2, name: 'A very long list name that could fill the row'),
         ],
       ),
     );
@@ -108,8 +110,8 @@ void main() {
       160,
     );
     // Someone else's lists: no Create, no Edit.
-    expect(find.byTooltip('Create a new List'), findsNothing);
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.byTooltip('Create a new list'), findsNothing);
+    expect(findDz(DzIcons.compose), findsNothing);
     semantics.dispose();
   }, textScales: kMatrixTextScalesLarge);
 
@@ -151,13 +153,13 @@ void main() {
   testWidgets('empty: public-lists sentence', (tester) async {
     listCall().thenAnswer((_) async => const ListsPage(lists: []));
     await open(tester);
-    expect(find.text('No public Lists'), findsOneWidget);
+    expect(find.text('No public lists'), findsOneWidget);
   });
 
   testWidgets('NOT_FOUND: one fixed text, no cause', (tester) async {
     listCall().thenThrow(const NotFoundException('profile not found'));
     await open(tester);
-    expect(find.text('These Lists are unavailable'), findsOneWidget);
+    expect(find.text('These lists are unavailable'), findsOneWidget);
     expect(find.textContaining('profile not found'), findsNothing);
   });
 
@@ -173,16 +175,16 @@ void main() {
     );
     final semantics = tester.ensureSemantics();
     await open(tester);
-    expect(find.text('These Lists are protected'), findsOneWidget);
+    expect(find.text('These lists are protected'), findsOneWidget);
     expect(find.textContaining('@kaif'), findsWidgets);
-    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    expect(findDz(DzIcons.lock), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
     // The way in: the same Follow as on the profile.
     expect(find.text('Follow'), findsOneWidget);
     expect(find.text("@kaif's lists"), findsOneWidget);
     // The generic repost/quote text of the exception never leaks in.
     expect(find.textContaining('repost'), findsNothing);
-    expect(find.text('These Lists are unavailable'), findsNothing);
+    expect(find.text('These lists are unavailable'), findsNothing);
     semantics.dispose();
   });
 

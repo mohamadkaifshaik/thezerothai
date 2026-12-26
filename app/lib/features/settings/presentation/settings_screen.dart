@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon_data.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -34,12 +38,13 @@ import '../../../core/theme/theme_mode_cubit.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/telemetry_consent_card.dart';
+import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
-import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../account/presentation/account_feature_flags.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../auth/presentation/request_sign_out.dart';
-import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../messages/domain/e2ee/device/encryption_access.dart';
@@ -50,13 +55,13 @@ import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../messages/presentation/e2ee/encryption_status.dart';
 import '../../messages/presentation/e2ee/encryption_status_card.dart';
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
-import '../../notifications/presentation/notification_settings_messages.dart';
 import '../../notifications/presentation/notification_settings_screen.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../../posts/domain/posts_feature_flag.dart';
 import '../../posts/presentation/drafts/unsent_posts_cubit.dart';
+import '../../premium/domain/subscription_models.dart';
 import '../../premium/presentation/bloc/subscription_cubit.dart';
 import '../../profile/domain/profile_edit_feature_flag.dart';
 import '../domain/private_accounts_feature_flag.dart';
@@ -73,7 +78,6 @@ import 'protect_posts_messages.dart';
 import 'sign_in_methods_screen.dart' show kSignInMethodsTitle;
 import 'widgets/message_privacy_rows.dart';
 import 'widgets/protect_posts_row.dart';
-import 'widgets/scheduled_posts_row.dart';
 import 'widgets/settings_choice_row.dart';
 import 'widgets/sign_in_methods_review_banner.dart';
 import 'widgets/telemetry_consent_row.dart';
@@ -82,161 +86,30 @@ import 'widgets/unsent_posts_row.dart';
 part 'settings_categories_pane.dart';
 part 'settings_rows_builder.dart';
 
-/// Phase 0 settings: account info + sign out. Notification, privacy and
-/// data-export settings (RequestAccountExport, DeleteAccount) land with the
-/// account-settings feature. "Blocked accounts"/"Muted accounts" (graph
-/// plan) only appear when the graph feature flag is on —
-/// "Protect your posts" shows with `private_accounts` on,
-/// and for an already protected account whatever the flag (the undo rule).
+/// Settings: five categories, the same at every size, each with its own page
+/// ([categoryId], the `c` query parameter of `/settings`):
+/// - on phones and narrow tablets this route is the list of categories, and a
+///   category's page is pushed over it;
+/// - from [AppBreakpoints.expanded] up the shell shows the list
+///   ([SettingsCategoriesPane]) and this route is the page beside it, a
+///   placeholder while no category is chosen (Your account on the desktop,
+///   [SettingsDesktopDetail]).
 ///
-/// The rows are grouped into sections; a section whose rows are all gated
-/// off is not shown at all.
-///
-/// On the tablet layout (600-1199dp) the same rows are sorted into
-/// [SettingsCategory]s instead, and [categoryId] (the `c` query parameter) is
-/// the open one:
-/// - band A (600-839): no category = the categories list; a category = its
-///   page, pushed over the list;
-/// - band B (840-1199): this route is the detail beside the shell's
-///   [SettingsCategoriesPane]: no category = the placeholder; a category =
-///   its page.
 /// An unknown `c`, or a category with no visible rows, is the same as none.
-/// Phones, desktop and the legacy layout ignore [categoryId].
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, this.categoryId});
 
-  /// The `c` query parameter of `/settings` (tablet layout only).
   final String? categoryId;
 
   @override
   Widget build(BuildContext context) {
-    // Published by the tablet shell only, so every other layout keeps the
-    // page below exactly as before.
     final geometry = ShellGeometry.maybeOf(context);
-    if (geometry != null && geometry.tablet) {
-      return _SettingsTabletPage(
-        category: settingsCategoryFromId(categoryId),
-        split: geometry.band == ShellBand.expanded,
-      );
-    }
-    return Scaffold(
-      backgroundColor: SettingsPhoneStyle.background(context),
-      appBar: AppPageBar(
-        title: 'Settings',
-        onBack: () => (ModalRoute.of(context)?.canPop ?? false)
-            ? unawaited(Navigator.of(context).maybePop())
-            : context.go(AppRouter.homePath),
-      ),
-      // The same ~600 dp column as the Home feed on wide screens.
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
-          child: const SettingsList(),
-        ),
-      ),
-    );
-  }
-}
-
-/// The grouped Settings rows. On phones and tablets a row pushes its page; at
-/// [AppBreakpoints.desktop] and up it replaces the current page instead. (The
-/// tablet layout sorts the same rows into categories, and the desktop shell
-/// shows [SettingsCategoriesPane]; see [SettingsScreen].)
-class SettingsList extends StatelessWidget {
-  const SettingsList({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return _SettingsRowsScope(builder: _buildList);
-  }
-
-  Widget _buildList(
-    BuildContext context, {
-    required bool showProtect,
-    required MessagingAccess messaging,
-  }) {
-    final masterDetail =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
-    void open(String path) =>
-        masterDetail ? context.go(path) : context.push(path);
-
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final rows = _rowsFor(
-      context,
-      showProtect: showProtect,
-      messaging: messaging,
-      open: open,
-      phone: phone,
-    );
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        (phone ? 24 : AppSpacing.lg) + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        if (rows.signInMethodsReviewBanner != null)
-          rows.signInMethodsReviewBanner!,
-        for (final (title, rows) in rows.landingGroups(phone: phone))
-          if (rows.isNotEmpty)
-            SettingsGroup(
-              title: title,
-              rows: rows,
-              style: SettingsGroupStyle.phone,
-            ),
-        if (phone) _SettingsPhoneFooter(onLogout: rows.signOut.onTap!),
-      ],
-    );
-  }
-}
-
-class _SettingsPhoneFooter extends StatefulWidget {
-  const _SettingsPhoneFooter({required this.onLogout});
-
-  final VoidCallback onLogout;
-
-  @override
-  State<_SettingsPhoneFooter> createState() => _SettingsPhoneFooterState();
-}
-
-class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
-  late final _package = PackageInfo.fromPlatform();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppPillButton(
-            label: 'Sign out',
-            variant: AppButtonVariant.dangerText,
-            size: AppButtonSize.large,
-            onPressed: widget.onLogout,
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<PackageInfo>(
-            future: _package,
-            builder: (context, snapshot) {
-              final version = snapshot.data?.version;
-              return Text(
-                version == null || version.isEmpty
-                    ? 'dzeroth'
-                    : 'dzeroth · version $version',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: AppFontSize.caption,
-                  color: SettingsPhoneStyle.muted(context),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+    return _SettingsPage(
+      category: settingsCategoryFromId(categoryId),
+      split:
+          geometry != null &&
+          geometry.tablet &&
+          geometry.band == ShellBand.expanded,
     );
   }
 }

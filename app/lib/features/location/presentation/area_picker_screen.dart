@@ -4,10 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
-import '../../../core/router/page_below.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/layout/tablet_modal.dart';
+import '../../../core/widgets/layout/dialog_layout.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -20,7 +21,8 @@ import '../domain/area_search.dart';
 import '../domain/location_copy.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
-import 'widgets/area_picture.dart';
+import 'widgets/area_map.dart';
+import 'widgets/area_row.dart';
 
 /// `/area-picker` (a modal on the root navigator): full screen on a phone, a
 /// card in the middle from 600 dp. It pops the chosen [AreaRef], null when
@@ -45,28 +47,23 @@ class AreaPickerPage extends Page<AreaRef> {
     settings: this,
     barrierDismissible: true,
     barrierLabel: 'Close',
-    // [DialogPageFrame] adds the safe area (but on the tablet layout).
+    barrierColor: context.appColors.scrim,
+    // The picker keeps clear of the safe area itself.
     useSafeArea: false,
-    builder: (context) => DialogPageFrame(
-      builder: (context, host) => AuthGate(
-        child: _PickerDialog(chosen: chosen, host: host),
-      ),
-    ),
+    builder: (_) => AuthGate(child: _PickerDialog(chosen: chosen)),
   );
 }
 
 class _PickerDialog extends StatelessWidget {
-  const _PickerDialog({required this.chosen, required this.host});
+  const _PickerDialog({required this.chosen});
 
   final AreaRef? chosen;
-  final TabletModalHost? host;
 
   static const _card = Size(760, 600);
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final wide = size.width >= AppBreakpoints.mobile;
+    final wide = opensAsDialog(context);
     final repository = context.read<LocationRepository?>();
     final picker = repository == null
         ? Column(
@@ -84,26 +81,20 @@ class _PickerDialog extends StatelessWidget {
                   ..loadCounts(),
             child: _Picker(wide: wide),
           );
-    if (!wide) return Dialog.fullscreen(child: SafeArea(child: picker));
-    return Dialog(
-      insetPadding:
-          host?.dialogInsets(context, maxWidth: _card.width) ??
-          const EdgeInsets.all(AppSpacing.lg),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: _card.width,
-        height: math.min(size.height - 2 * AppSpacing.lg, _card.height),
-        child: picker,
-      ),
-    );
+    return wide
+        ? AppDialogFrame(
+            maxWidth: _card.width,
+            height: _card.height,
+            child: picker,
+          )
+        : Dialog.fullscreen(child: SafeArea(child: picker));
   }
 }
 
 Widget _header(BuildContext context, {required bool wide}) => AppBackHeader(
   title: kLocationPickerTitle,
   namesRoute: true,
-  backTooltip: wide ? 'Close' : 'Back',
-  backIcon: wide ? Icons.close : null,
+  close: wide,
   onBack: () => context.pop(),
 );
 
@@ -155,7 +146,7 @@ class _Picker extends StatelessWidget {
                               ),
                               child: SizedBox(
                                 width: math.min(324, box.maxWidth * .42),
-                                child: AreaPicture(
+                                child: AreaMap(
                                   name: chosen.name,
                                   height: double.infinity,
                                 ),
@@ -187,7 +178,7 @@ class _Picker extends StatelessWidget {
         final groups = groupByCity(state.results, state.areas);
         if (groups.isEmpty) {
           return const AppEmptyView(
-            icon: Icons.search_off,
+            icon: DzIcons.search,
             title: kLocationPickerEmptyTitle,
             subtitle: kLocationPickerEmptyBody,
           );
@@ -251,7 +242,7 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget row(AreaRef area, String label) => _AreaRow(
+    Widget row(AreaRef area, String label) => AreaRow(
       label: label,
       plans: state.counts[area.id]?.label,
       chosen: state.chosen?.id == area.id,
@@ -280,89 +271,6 @@ class _Group extends StatelessWidget {
           row(city, locationAllOf(group.cityName)),
         for (final area in group.areas) row(area, area.name),
       ],
-    );
-  }
-}
-
-class _AreaRow extends StatelessWidget {
-  const _AreaRow({
-    required this.label,
-    required this.plans,
-    required this.chosen,
-    required this.onTap,
-  });
-
-  final String label;
-  final String? plans;
-  final bool chosen;
-  final VoidCallback onTap;
-
-  /// Two lines, also before the second is known: a number that arrives late
-  /// moves nothing.
-  static const double _height = 58;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      selected: chosen,
-      label: plans == null ? label : '$label, $plans',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Ink(
-        color: chosen ? colors.tealTint : null,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _height),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                spacing: AppSpacing.smd,
-                children: [
-                  Icon(
-                    Icons.place_outlined,
-                    size: AppIconSize.md,
-                    color: chosen ? colors.accentText : muted,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (plans case final plans?)
-                          Text(
-                            plans,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (chosen)
-                    Icon(
-                      Icons.check,
-                      size: AppIconSize.md,
-                      color: colors.accentText,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

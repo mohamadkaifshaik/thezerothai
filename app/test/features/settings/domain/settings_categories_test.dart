@@ -8,10 +8,10 @@ void main() {
       [for (final c in SettingsCategory.values) (c.id, c.label)],
       [
         ('account', 'Your account'),
-        ('privacy', 'Privacy & safety'),
+        ('privacy', 'Privacy and safety'),
         ('notifications', 'Notifications'),
-        ('display', 'Display'),
-        ('about', 'About'),
+        ('display', 'Display and data'),
+        ('about', 'About and support'),
       ],
     );
   });

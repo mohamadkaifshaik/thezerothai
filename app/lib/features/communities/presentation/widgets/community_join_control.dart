@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// What [CommunityJoinControl] shows. The caller maps the server's
@@ -18,7 +19,7 @@ enum CommunityJoinState {
 }
 
 /// The spoken and shown text for a banned viewer (the plan's wording).
-const kCommunityBannedText = "You can't join this Community";
+const kCommunityBannedText = "You can't join this community";
 
 /// The one Join / Joined / Banned control of a community, shared by the
 /// directory rows and the community header.
@@ -68,7 +69,7 @@ class CommunityJoinControl extends StatelessWidget {
           // dz.css `.btn.navy.sm` (R10).
           child: AppPillButton(
             label: request ? 'Request' : 'Join',
-            icon: request ? Icons.lock_outline : null,
+            icon: request ? DzIcons.lock : null,
             compact: true,
             variant: AppButtonVariant.navy,
             onPressed: enabled ? onJoin : null,

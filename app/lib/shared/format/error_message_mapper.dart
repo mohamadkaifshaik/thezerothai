@@ -8,7 +8,7 @@ String cachedFeedNoticeMessage(
   AppException error, {
   required String noun,
   required String featureDisabledMessage,
-  String brandName = 'Dzeroth',
+  String brandName = 'DZEROTH',
 }) {
   return switch (error) {
     final RateLimitedException e when e.isDaily =>
@@ -35,7 +35,7 @@ String commonActionErrorMessage(
   String? quotaNoun,
   String networkMessage = kNetworkFailureMessage,
   String degradedMessage =
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
+      'DZEROTH is in a limited mode right now. Please try again shortly.',
   String? emailNotVerifiedMessage,
   String? accountRestrictedMessage,
   String? unauthenticatedMessage,

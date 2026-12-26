@@ -1,3 +1,6 @@
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -33,6 +36,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fakes/fake_recent_photos.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -157,8 +161,7 @@ void main() {
   }
 
   Future<void> openPhotos(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
+    await addMedia(tester, 'Photos');
   }
 
   group('one row of tools', () {
@@ -170,9 +173,7 @@ void main() {
       expect(field.focusNode?.hasFocus, isTrue);
       final row = [
         for (final tip in [
-          'Add photos',
-          'Add video',
-          'Add a GIF',
+          'Add photos or video',
           'Add poll',
           'Add emoji',
           'Schedule post',
@@ -236,17 +237,23 @@ void main() {
     ) async {
       await open(tester);
       expect(
-        tester.getRect(find.text('Everyone can reply')).bottom,
+        tester.getRect(composerPill(DzIcons.reply)).bottom,
         lessThan(tester.getRect(find.byType(TextField)).top),
       );
     });
   });
 
-  group('label pill', () {
-    testWidgets('picks a label from the sheet and shows it', (tester) async {
+  group('label', () {
+    testWidgets('is at the foot of who can reply; once chosen it has a pill', (
+      tester,
+    ) async {
       await open(tester);
-      await tester.tap(find.bySemanticsLabel('Add a label'));
+      expect(composerPill(DzIcons.tag), findsNothing);
+      await tester.tap(composerPill(DzIcons.reply));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Label this post'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who can reply?'), findsNothing);
       expect(find.text('Label this post'), findsOneWidget);
       await tester.tap(find.text('Opinion').last);
       await tester.pumpAndSettle();
@@ -353,16 +360,16 @@ void main() {
       expect(recent.manages, 1);
     });
 
-    testWidgets('with a photo in, the video tool says why it is off', (
+    testWidgets('the panel leads to a video and a GIF, until a photo is in', (
       tester,
     ) async {
       await open(tester, recent: FakeRecentPhotos());
       await openPhotos(tester);
+      expect(find.widgetWithText(AppPillButton, 'Video'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'GIF'), findsOneWidget);
       await tapRecent(tester, 1);
-      // Photos and a video cannot share a post: the tool says so.
-      await tester.tap(find.byTooltip('Add video'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Video'), findsNothing);
+      expect(find.widgetWithText(AppPillButton, 'GIF'), findsNothing);
     });
   });
 

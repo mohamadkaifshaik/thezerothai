@@ -429,9 +429,12 @@ func mediaIDs(m []posts.MediaRef) []string {
 
 // normalizeNote is the note rule from the proto: CRLF/CR -> LF, NFC, trim, <= MaxNoteRunes code points, no
 // control characters other than LF, no bidi formatting controls. An empty note is allowed.
-func normalizeNote(raw string) (string, error) {
+func normalizeNote(raw string) (string, error) { return normalizeText("note", raw) }
+
+// normalizeText is normalizeNote's rule for the request field named field.
+func normalizeText(field, raw string) (string, error) {
 	if !utf8.ValidString(raw) {
-		return "", apierr.Validation("note", "note must be valid UTF-8")
+		return "", apierr.Validation(field, field+" must be valid UTF-8")
 	}
 	s := strings.ReplaceAll(raw, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
@@ -439,11 +442,11 @@ func normalizeNote(raw string) (string, error) {
 	s = strings.TrimSpace(norm.NFC.String(s))
 	for _, r := range s {
 		if r != '\n' && (unicode.Is(unicode.Cc, r) || isBidiControl(r)) {
-			return "", apierr.Validation("note", "note contains a disallowed control character")
+			return "", apierr.Validation(field, field+" contains a disallowed control character")
 		}
 	}
 	if utf8.RuneCountInString(s) > MaxNoteRunes {
-		return "", apierr.Validation("note", "note must be at most 500 characters")
+		return "", apierr.Validation(field, field+" must be at most 500 characters")
 	}
 	return s, nil
 }

@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
@@ -41,7 +43,7 @@ void main() {
               actions: [
                 IconButton(
                   tooltip: 'More',
-                  icon: const Icon(Icons.info_outline),
+                  icon: const DzIcon(DzIcons.info),
                   onPressed: () => tapped++,
                 ),
               ],

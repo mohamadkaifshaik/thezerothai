@@ -1,4 +1,5 @@
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
@@ -67,7 +69,7 @@ void main() {
     expect(find.text('hello from sam'), findsOneWidget);
     expect(find.byUiTooltip('New message'), findsNothing);
     // The bar destination stays for people who can send.
-    expect(find.byIcon(Icons.mail), findsNothing);
+    expect(findDz(DzIcons.mail), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -141,7 +143,7 @@ void main() {
       location: AppRouter.messagePath(kThreadId),
     );
 
-    expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
+    expect(find.textContaining('Sam Rivera won’t see'), findsOneWidget);
     expect(find.byKey(RequestBanner.acceptKey), findsNothing);
     expect(find.byKey(RequestBanner.deleteKey), findsOneWidget);
     expect(find.byKey(RequestBanner.blockKey), findsOneWidget);

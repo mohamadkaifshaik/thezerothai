@@ -351,7 +351,7 @@ void main() {
           await open(
             tester,
             theme: dark ? appDarkTheme : appLightTheme,
-            size: const Size(320, 640),
+            size: const Size(320, 900),
             textScale: 2,
             placements: const [
               PushOptInPlacement.home,

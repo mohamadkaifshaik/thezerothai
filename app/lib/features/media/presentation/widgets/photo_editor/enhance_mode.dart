@@ -55,7 +55,6 @@ class _EnhanceModeState extends State<EnhanceMode> {
           icon: null,
           title: 'Auto-enhance',
           subtitle: 'Automatically adjust brightness, contrast, and colour.',
-          subtitleMaxLines: null,
           toggled: _enhance,
           onTap: () => setState(() => _enhance = !_enhance),
         ),

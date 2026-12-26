@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
@@ -114,7 +115,7 @@ class ExploreTrendingScreen extends StatelessWidget {
           if (empty)
             const SliverToBoxAdapter(
               child: AppEmptyView(
-                icon: Icons.trending_up,
+                icon: DzIcons.studio,
                 title: 'Nothing is trending yet',
                 subtitle:
                     'Hashtags show up here as people use them. '

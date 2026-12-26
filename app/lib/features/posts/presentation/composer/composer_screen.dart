@@ -1,6 +1,6 @@
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
@@ -8,11 +8,8 @@ import '../post_subscription_policy.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
-import '../../../media/presentation/widgets/video_editor.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -27,6 +24,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/router/close_routes_above.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pbenum.dart' as beacons;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -64,11 +62,12 @@ import '../drafts/pending_posts_cubit.dart';
 import 'post_sender.dart';
 import '../post_error_messages.dart';
 import '../quote_gate.dart';
-import 'audience_pill.dart';
 import 'audience_sheet.dart';
-import 'composer_extras_buttons.dart';
 import 'composer_frame.dart';
+import 'composer_media_button.dart';
 import 'composer_panel.dart';
+import 'composer_pill.dart';
+import 'composer_tool_button.dart';
 import '../../../beacons/presentation/widgets/plan_picker.dart';
 import 'draft_plan.dart';
 import 'composer_poll_builder.dart';
@@ -811,7 +810,7 @@ class _ComposerViewState extends State<_ComposerView>
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 6),
+        contentPadding: EdgeInsets.zero,
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -844,14 +843,16 @@ class _ComposerViewState extends State<_ComposerView>
   Future<void> _chooseAudience(
     BuildContext context,
     ComposerState state,
-    BuildContext anchor,
-  ) async {
+    BuildContext anchor, {
+    required VoidCallback? onLabel,
+  }) async {
     final cubit = context.read<ComposerCubit>();
     final picked = await showAudienceSheet(
       context,
       selected: state.audience,
       communities: state.communityChoices,
       anchor: anchor,
+      onLabel: onLabel,
     );
     if (picked == null || cubit.isClosed) return;
     final plan = cubit.state.plan;
@@ -862,6 +863,12 @@ class _ComposerViewState extends State<_ComposerView>
         'The plan was taken off: it belongs to another community.',
       );
     }
+  }
+
+  Future<void> _chooseLabel(BuildContext context) async {
+    final cubit = context.read<ComposerCubit>();
+    final picked = await _chooseContentLabel(context, cubit.state.contentLabel);
+    if (picked != null && !cubit.isClosed) cubit.contentLabelChanged(picked);
   }
 
   /// The viewer's own plans; picking one shares it on the post.
@@ -1029,7 +1036,6 @@ class _ComposerViewState extends State<_ComposerView>
             child: Scaffold(
               body: SafeArea(
                 child: AppMainColumn(
-                  showVerticalBorders: false,
                   child: ComposerFrame(
                     title: isQuote ? 'Quote' : 'New post',
                     onClose: submitting ? null : () => _requestClose(context),
@@ -1062,6 +1068,8 @@ class _ComposerViewState extends State<_ComposerView>
                         source: context.read<RecentPhotosSource>(),
                         camera: context.read<CameraPhotoService?>(),
                         block: rules.photo,
+                        video: rules.video,
+                        gif: rules.showGif ? rules.gif : null,
                         submitting: submitting,
                       ),
                     },
@@ -1084,29 +1092,50 @@ class _ComposerViewState extends State<_ComposerView>
   ) {
     final cubit = context.read<ComposerCubit>();
     final submitting = state.isSubmitting;
+    // The label has no pill of its own until one is chosen: the way to it is
+    // at the foot of the sheet that is always there.
+    final onLabel = cubit.canChooseContentLabel && !submitting
+        ? () => unawaited(_chooseLabel(context))
+        : null;
+    final asksReply = cubit.canChooseReplyAudience;
     final pills = <Widget>[
       if (cubit.canChooseCommunity)
         Builder(
-          builder: (pill) => AudiencePill(
-            audience: state.audience,
-            onTap: submitting
+          builder: (pill) => ComposerPill(
+            icon: DzIcons.people,
+            label: state.audience.label,
+            semanticsLabel: 'Choose audience, ${state.audience.label}',
+            onPressed: submitting
                 ? null
-                : () => _chooseAudience(context, state, pill),
+                : () => _chooseAudience(
+                    context,
+                    state,
+                    pill,
+                    onLabel: asksReply ? null : onLabel,
+                  ),
           ),
         ),
       // A community post takes no reply policy: the cubit hides this one
       // while a community is chosen.
-      if (cubit.canChooseReplyAudience)
+      if (asksReply)
         _ReplyAudiencePill(
           audience: state.replyAudience,
-          enabled: !submitting,
-          onChanged: cubit.replyAudienceChanged,
+          onChanged: submitting ? null : cubit.replyAudienceChanged,
+          onLabel: onLabel,
         ),
-      if (cubit.canChooseContentLabel)
-        _ContentLabelPill(
-          selected: state.contentLabel,
-          enabled: !submitting,
-          onChanged: cubit.contentLabelChanged,
+      if (cubit.canChooseContentLabel &&
+          (state.contentLabel != PostContentLabel.none ||
+              !(asksReply || cubit.canChooseCommunity)))
+        ComposerPill(
+          icon: DzIcons.tag,
+          label: state.contentLabel == PostContentLabel.none
+              ? 'Label'
+              : state.contentLabel.displayLabel,
+          semanticsLabel: state.contentLabel == PostContentLabel.none
+              ? 'Add a label'
+              : 'Label: ${state.contentLabel.displayLabel}',
+          hint: 'Choose a label for this post',
+          onPressed: onLabel,
         ),
     ];
     return [
@@ -1127,27 +1156,26 @@ class _ComposerViewState extends State<_ComposerView>
         avatarUrl: widget.avatarUrl,
         avatarName: widget.avatarName,
         children: [
-          if (pills.isNotEmpty) Wrap(spacing: AppSpacing.sm, children: pills),
+          if (pills.isNotEmpty)
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.smd,
+              children: pills,
+            ),
           _field(context, state, isQuote),
           if (widget.mediaEnabled && state.hasAttachments)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: AttachmentGrid(enabled: !submitting),
-            ),
+            AttachmentGrid(enabled: !submitting),
           if (isQuote) _QuotePreview(preview: widget.quotePreview),
           if (state.poll case final poll?)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: ComposerPollBuilder(
-                poll: poll,
-                durationClamped: state.pollDurationClamped,
-                enabled: !submitting,
-                onChoiceChanged: cubit.pollChoiceChanged,
-                onChoiceAdded: cubit.pollChoiceAdded,
-                onChoiceRemoved: cubit.pollChoiceRemoved,
-                onLengthChanged: cubit.pollDurationChanged,
-                onRemove: cubit.pollRemoved,
-              ),
+            ComposerPollBuilder(
+              poll: poll,
+              durationClamped: state.pollDurationClamped,
+              enabled: !submitting,
+              onChoiceChanged: cubit.pollChoiceChanged,
+              onChoiceAdded: cubit.pollChoiceAdded,
+              onChoiceRemoved: cubit.pollChoiceRemoved,
+              onLengthChanged: cubit.pollDurationChanged,
+              onRemove: cubit.pollRemoved,
             ),
           if (state.hasPlan)
             _PlanPreview(
@@ -1171,8 +1199,6 @@ class _ComposerViewState extends State<_ComposerView>
     final cubit = context.read<ComposerCubit>();
     final submitting = state.isSubmitting;
     final media = widget.mediaEnabled;
-    final attachBusy =
-        media && context.select<AttachmentsCubit, bool>((c) => c.state.isBusy);
     // A phone that lends its photo library shows the recent photos (and the
     // camera) under the tools; elsewhere the button opens the picker.
     final recent = media && context.read<RecentPhotosSource?>() != null;
@@ -1184,83 +1210,62 @@ class _ComposerViewState extends State<_ComposerView>
         );
     return [
       if (media)
-        tool(
-          rules.photo,
-          rules.photo.photoTooltip,
-          AddPhotoButton(
-            block: rules.photo,
-            onPressed: recent ? () => togglePanel(ComposerPanel.photos) : null,
-          ),
+        ComposerMediaButton(
+          photo: rules.photo,
+          video: rules.video,
+          gif: rules.showGif ? rules.gif : null,
+          onPhotos: recent ? () => togglePanel(ComposerPanel.photos) : null,
+          selected: panel == ComposerPanel.photos,
         ),
       if (rules.showPlan)
         tool(
           rules.plan,
           rules.plan.planTooltip,
           Builder(
-            builder: (anchor) => IconButton(
+            builder: (anchor) => ComposerToolButton(
+              icon: DzIcons.plans,
               tooltip: state.hasPlan
                   ? 'Change the plan'
                   : rules.plan.planTooltip,
-              isSelected: state.hasPlan,
-              icon: const Icon(Icons.track_changes),
-              selectedIcon: const Icon(Icons.adjust),
+              selected: state.hasPlan,
               onPressed: !submitting && rules.plan == ComposerBlock.none
                   ? () => _choosePlan(context, anchor)
                   : null,
             ),
           ),
         ),
-      if (media)
-        ComposerTool(
-          blockedReason: state.hasPoll
-              ? "Polls can't have a video"
-              : state.hasAttachments
-              ? 'One video per post, without photos'
-              : null,
-          onBlocked: (reason) => _showBlockedReason(context, reason),
-          child: _AddVideoButton(
-            enabled:
-                !submitting &&
-                !attachBusy &&
-                !state.hasAttachments &&
-                !state.hasPoll,
-          ),
-        ),
-      if (rules.showGif)
-        tool(
-          rules.gif,
-          rules.gif.gifTooltip,
-          ComposerGifButton(
-            block: rules.gif,
-            enabled: !submitting && !attachBusy,
-            onPressed: () => context.read<AttachmentsCubit>().pickGif(),
-          ),
-        ),
       if (rules.showPoll)
         tool(
           rules.poll,
           rules.poll.pollTooltip,
-          ComposerPollButton(
-            block: rules.poll,
-            enabled: !submitting,
+          ComposerToolButton(
+            icon: DzIcons.poll,
+            tooltip: rules.poll.pollTooltip,
             selected: state.hasPoll,
-            onPressed: state.hasPoll
+            onPressed: submitting || rules.poll != ComposerBlock.none
+                ? null
+                : state.hasPoll
                 ? _questionFocus.requestFocus
                 : cubit.pollAdded,
           ),
         ),
       emojiTool(enabled: !submitting),
       if (snapshot.canSchedule)
-        ScheduleButton(
-          scheduled: snapshot.scheduling,
-          enabled: !submitting && rules.schedule == ComposerBlock.none,
+        ComposerToolButton(
+          icon: DzIcons.clock,
           tooltip: rules.schedule.scheduleTooltip,
-          onPressed: () => _openSchedule(context),
+          selected: snapshot.scheduling,
+          onPressed: !submitting && rules.schedule == ComposerBlock.none
+              ? () => _openSchedule(context)
+              : null,
         ),
       if (!isQuote && isFeatureEnabled(context, kFeaturePosts))
-        ComposerArticleButton(
-          enabled: !submitting,
-          onPressed: () => context.push(AppRouter.articlesPath),
+        ComposerToolButton(
+          icon: DzIcons.document,
+          tooltip: 'Write an article',
+          onPressed: submitting
+              ? null
+              : () => context.push(AppRouter.articlesPath),
         ),
     ];
   }

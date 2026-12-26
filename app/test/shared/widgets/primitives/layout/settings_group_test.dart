@@ -1,16 +1,18 @@
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_surface.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 void main() {
   forEachThemeAndWidth(
-    'SettingsGroup look: card radius, tile, muted chevron, 48 dp rows, '
+    'SettingsGroup look: card radius, muted icon and chevron, 48 dp rows, '
     'button semantics',
     (tester, env) async {
       final handle = tester.ensureSemantics();
@@ -22,13 +24,13 @@ void main() {
             title: 'Account',
             rows: [
               SettingsRow(
-                icon: Icons.person_outline,
+                icon: DzIcons.person,
                 title: 'Account information and a long second clause',
                 subtitle: 'Email, phone and birthday',
                 onTap: () => taps++,
               ),
               SettingsRow(
-                icon: Icons.logout,
+                icon: DzIcons.out,
                 title: 'Sign out',
                 showChevron: false,
                 destructive: true,
@@ -46,19 +48,31 @@ void main() {
       final colors = env.isDark ? AppColors.dark : AppColors.light;
       final scheme = buildAppTheme(brightness: env.brightness).colorScheme;
 
-      // The card is the .box surface with the cardSmall radius.
-      final clip = tester.widget<ClipRRect>(
-        find.descendant(
-          of: find.byType(AppSurface),
-          matching: find.byType(ClipRRect),
-        ),
+      // The card, with a hairline around it.
+      final card = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(SettingsGroup),
+              matching: find.byType(Material),
+            )
+            .first,
       );
-      expect(clip.borderRadius, BorderRadius.circular(AppRadius.card));
+      final shape = card.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(AppRadius.card));
+      expect(shape.side.color, colors.hairline);
 
-      // Leading tile and muted chevron.
-      expect(find.byType(AppTileIcon), findsNWidgets(2));
+      // Muted icon and chevron; what is destructive is red.
+      Color? icon(DzIconData data) => dzIconOf(tester, data).color;
+      expect(icon(DzIcons.person), scheme.onSurfaceVariant);
+      expect(icon(DzIcons.out), scheme.error);
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.chevron_right)).color,
+        tester
+            .widget<DzIcon>(
+              find.byWidgetPredicate(
+                (w) => w is DzIcon && w.data == DzIcons.chevronRight,
+              ),
+            )
+            .color,
         scheme.onSurfaceVariant,
       );
       expect(
@@ -77,11 +91,65 @@ void main() {
         tester.getSemantics(find.text('Sign out')),
         matchesSemantics(label: 'Sign out', isButton: true, hasTapAction: true),
       );
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(findDz(DzIcons.person));
       expect(taps, 1);
       handle.dispose();
     },
     widths: kRedesignWidths,
     textScales: kRedesignTextScales,
   );
+
+  testWidgets('one choice of several: a ring, spoken as chosen or not; while '
+      'it is saved it cannot be tapped', (tester) async {
+    final handle = tester.ensureSemantics();
+    final chosen = <String>[];
+    Widget group({bool saving = false}) => MaterialApp(
+      home: Scaffold(
+        body: SettingsGroup(
+          title: 'Who can message you',
+          icons: false,
+          rows: [
+            for (final (title, on) in [('Everyone', true), ('Nobody', false)])
+              SettingsRow(
+                icon: null,
+                title: title,
+                chosen: on,
+                busy: saving && !on,
+                onTap: saving ? null : () => chosen.add(title),
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(group());
+    expect(find.byType(SettingsRing), findsNWidgets(2));
+    expect(
+      tester.getSemantics(find.text('Everyone')),
+      isSemantics(
+        label: 'Everyone',
+        hasCheckedState: true,
+        isChecked: true,
+        isInMutuallyExclusiveGroup: true,
+        isButton: false,
+        hasTapAction: true,
+      ),
+    );
+    await tester.tap(find.text('Nobody'));
+    expect(chosen, ['Nobody']);
+
+    // The spinner never settles.
+    await tester.pumpWidget(group(saving: true));
+    expect(find.byType(SettingsRing), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Nobody')),
+      isSemantics(
+        value: 'Saving',
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+    );
+    handle.dispose();
+  });
 }

@@ -119,6 +119,23 @@ func TestWrap_PreflightAllowsTheInsightsRefreshHeader(t *testing.T) {
 	}
 }
 
+// TestWrap_PreflightAllowsTheSessionWasHeader: after the person confirmed it is them the web app sends X-Dz-Session-Was
+// with GetMe; a local cross-origin call must not be refused at the preflight.
+func TestWrap_PreflightAllowsTheSessionWasHeader(t *testing.T) {
+	h := httpcors.Wrap([]string{"https://app.example.com"}, okHandler())
+	req := httptest.NewRequest(http.MethodOptions, "/dzeroth.identity.v1.IdentityService/GetMe", nil)
+	req.Header.Set("Origin", "https://app.example.com")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "x-dz-session-was")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	allowed := strings.ToLower(strings.Join(rec.Header().Values("Access-Control-Allow-Headers"), ","))
+	if !slices.Contains(strings.Split(strings.ReplaceAll(allowed, " ", ""), ","), "x-dz-session-was") {
+		t.Errorf("Access-Control-Allow-Headers = %q, want it to contain x-dz-session-was", allowed)
+	}
+}
+
 // TestWrap_PreflightAllowsTheDeviceProofHeader: the web app signs its key uploads and sign-outs in X-Dz-Device-Proof
 // (Keys audit K-2); a local cross-origin call must not be refused at the preflight.
 func TestWrap_PreflightAllowsTheDeviceProofHeader(t *testing.T) {

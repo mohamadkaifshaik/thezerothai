@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/core/icons/dz_icon_data.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
@@ -119,9 +121,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder inBar(IconData icon) => find.descendant(
+  Finder inBar(DzIconData icon) => find.descendant(
     of: find.byType(PostEngagementBar),
-    matching: byActionIcon(icon),
+    matching: findDz(icon),
   );
 
   String location() =>
@@ -198,10 +200,10 @@ void main() {
 
   testWidgets('the post actions are under the photo and work', (tester) async {
     await open(tester);
-    expect(inBar(Icons.chat_bubble_outline), findsOneWidget);
-    expect(inBar(Icons.repeat), findsOneWidget);
-    expect(inBar(Icons.favorite_border), findsOneWidget);
-    await tester.tap(inBar(Icons.favorite_border));
+    expect(inBar(DzIcons.reply), findsOneWidget);
+    expect(inBar(DzIcons.repost), findsOneWidget);
+    expect(inBar(DzIcons.like), findsOneWidget);
+    await tester.tap(inBar(DzIcons.like));
     await tester.pumpAndSettle();
     verify(
       () => engagement.like(
@@ -209,8 +211,8 @@ void main() {
         idempotencyKey: any(named: 'idempotencyKey'),
       ),
     ).called(1);
-    expect(inBar(Icons.favorite), findsOneWidget);
-    await tester.tap(inBar(Icons.chat_bubble_outline));
+    expect(inBar(DzIcons.like), findsOneWidget);
+    await tester.tap(inBar(DzIcons.reply));
     await tester.pumpAndSettle();
     expect(lastPushed, AppRouter.composeReplyPath(postId(1)));
   });
@@ -219,6 +221,6 @@ void main() {
     tester,
   ) async {
     await open(tester, flags: const {'posts'});
-    expect(inBar(Icons.favorite_border), findsNothing);
+    expect(inBar(DzIcons.like), findsNothing);
   });
 }

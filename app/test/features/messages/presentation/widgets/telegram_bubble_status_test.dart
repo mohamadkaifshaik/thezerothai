@@ -1,3 +1,6 @@
+import '../../../../support/helpers/dz_finders.dart';
+
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -36,8 +39,8 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+      expect(findDz(DzIcons.check), findsOneWidget);
+      expect(findDz(DzIcons.clock), findsOneWidget);
 
       // 2. Delivered (double check)
       await tester.pumpWidget(
@@ -58,9 +61,9 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(findDz(DzIcons.checkTwice), findsOneWidget);
 
-      // 3. Seen (accent double check + Seen timestamp)
+      // 3. Seen: in words, no ticks
       await tester.pumpWidget(
         wrap(
           MessageBubble.encrypted(
@@ -80,7 +83,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(findDz(DzIcons.checkTwice), findsNothing);
       expect(find.textContaining('Seen '), findsOneWidget);
     },
   );
@@ -115,21 +118,21 @@ void main() {
           '(${mine ? 'own' : 'peer'})', (tester) async {
         await tester.pumpWidget(entry(mine: mine, edited: true, expires: true));
         expect(find.byKey(MessageBubble.editedKey), findsOneWidget);
-        expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+        expect(findDz(DzIcons.clock), findsOneWidget);
         expect(find.byKey(MessageBubble.timeKey), findsNothing);
-        expect(find.byIcon(Icons.check), findsNothing);
-        expect(find.byIcon(Icons.done_all), findsNothing);
+        expect(findDz(DzIcons.check), findsNothing);
+        expect(findDz(DzIcons.checkTwice), findsNothing);
       });
     }
 
     testWidgets('each mark shows by itself', (tester) async {
       await tester.pumpWidget(entry(edited: true));
       expect(find.byKey(MessageBubble.editedKey), findsOneWidget);
-      expect(find.byIcon(Icons.timer_outlined), findsNothing);
+      expect(findDz(DzIcons.clock), findsNothing);
 
       await tester.pumpWidget(entry(expires: true));
       expect(find.byKey(MessageBubble.editedKey), findsNothing);
-      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+      expect(findDz(DzIcons.clock), findsOneWidget);
     });
 
     testWidgets('a plain bubble adds no line', (tester) async {

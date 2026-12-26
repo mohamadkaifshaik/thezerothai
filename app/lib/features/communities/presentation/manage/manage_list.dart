@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
@@ -11,6 +12,7 @@ import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../communities_error_messages.dart';
 import '../widgets/community_unavailable_view.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
 
 /// The list of one tab of Manage: its rows a page at a time, with the same
 /// loading, empty, refused and failed states on every tab.
@@ -92,7 +94,7 @@ class ManageList extends StatelessWidget {
           NotFoundException() => const CommunityUnavailableView(),
           CommunityForbiddenException() ||
           FeatureDisabledException() => AppEmptyView(
-            icon: Icons.lock_outline,
+            icon: DzIcons.lock,
             title: communitiesErrorMessage(error),
           ),
           _ => AppErrorView(error: error, onRetry: onLoad),
@@ -238,22 +240,16 @@ class ManageChips<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.sm,
-      AppSpacing.md,
-      0,
-    ),
-    child: Row(
-      spacing: AppSpacing.sm,
-      children: [
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.sm),
+    child: AppFilterPillRow(
+      label: 'Show',
+      pills: [
         for (final value in values)
-          ChoiceChip(
-            label: Text(label(value)),
+          AppFilterPill(
+            label: label(value),
             selected: value == selected,
-            onSelected: (_) => onSelected(value),
+            onPressed: () => onSelected(value),
           ),
       ],
     ),

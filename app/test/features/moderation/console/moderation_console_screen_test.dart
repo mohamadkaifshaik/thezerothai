@@ -15,8 +15,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
 import 'fake_admin_server.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
@@ -85,54 +83,137 @@ void main() {
     expect(server.procedures, ['GetStaffRole']);
   });
 
-  testWidgets('wide: queue beside the case; claim, then resolve', (
-    tester,
-  ) async {
-    server.messageEdits = [
-      pb.CaseMessageEdit(text: 'a threat', verified: true),
-      pb.CaseMessageEdit(text: 'never mind'),
-    ];
+  Finder tile(int n) => find.byKey(ValueKey('case-${caseIdOf(n)}'));
+  Future<void> tap(WidgetTester tester, String key) async {
+    await tester.ensureVisible(find.byKey(ValueKey(key)));
+    await tester.tap(find.byKey(ValueKey(key)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('wide: the summary, then the case with its evidence and what was '
+      'decided before', (tester) async {
+    server
+      ..messageEdits = [
+        pb.CaseMessageEdit(text: 'a threat', verified: true),
+        pb.CaseMessageEdit(text: 'never mind'),
+      ]
+      ..history = [
+        pb.AccountHistoryEntry(
+          enforcementKind: pb.EnforcementKind.ENFORCEMENT_KIND_WARN,
+          ruleCode: 'SPAM',
+          decidedByYou: true,
+        ),
+        pb.AccountHistoryEntry(ruleCode: 'NONE'),
+      ];
     await pump(tester);
-    expect(find.text('Moderator'), findsOneWidget);
-    expect(find.text('Pick a case to review it.'), findsOneWidget);
-    await tester.tap(find.byKey(ValueKey('case-${caseIdOf(1)}')));
+    expect(find.text('Your queue'), findsOneWidget);
+    expect(find.text('Cases, 1'), findsOneWidget);
+    expect(find.text('Next up'), findsOneWidget);
+
+    await tester.tap(tile(1));
     await tester.pumpAndSettle();
     expect(find.text('Link shortener'), findsOneWidget);
     expect(find.text('win bit.ly/x'), findsOneWidget);
     // Each edit of the message with its own verdict.
-    expect(find.text('edit 1 (verified)'), findsOneWidget);
+    expect(find.text('Edit 1 (verified)'), findsOneWidget);
     expect(find.text('a threat'), findsOneWidget);
-    expect(find.text('edit 2 (NOT verified)'), findsOneWidget);
-    // Not claimed: only Claim.
-    expect(find.byKey(const ValueKey('case-resolve')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('case-claim')));
-    await tester.pumpAndSettle();
-    expect(find.text('Case claimed for 15 minutes'), findsOneWidget);
-    // The claimed case left the Pending list.
-    expect(find.byKey(ValueKey('case-${caseIdOf(1)}')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('case-resolve')));
-    await tester.pumpAndSettle();
-    final confirm = find.byKey(const ValueKey('resolve-confirm'));
-    expect(tester.widget<AppPillButton>(confirm).onPressed, isNull);
+    expect(find.text('Edit 2 (NOT verified)'), findsOneWidget);
+    expect(find.text('Warning, spam'), findsOneWidget);
+    expect(find.text('by you'), findsOneWidget);
+    expect(find.text('Report dismissed'), findsOneWidget);
+    // Nobody holds it: it can only be claimed.
+    expect(find.text('Decision'), findsNothing);
+    expect(find.byKey(const ValueKey('case-claim')), findsOneWidget);
+  });
+
+  testWidgets('claim the next case, decide, and each text goes where it says', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'next-claim');
+    expect(find.text('Claimed by you, 15 min left'), findsOneWidget);
+    // It is open while it is worked on: the row stays.
+    expect(tile(1), findsOneWidget);
+
+    // Removing alone tells nobody, so there is no field that says it does.
+    expect(find.text('Note for the author'), findsNothing);
+    await tap(tester, 'decision-Remove and pause posting, 7 days');
     await tester.enterText(
-      find.byKey(const ValueKey('console-rule-code')),
-      'bad code',
+      find.byKey(const ValueKey('field-Note for the author')),
+      'Please stop posting these links.',
     );
-    await tester.pump();
-    expect(tester.widget<AppPillButton>(confirm).onPressed, isNull);
     await tester.enterText(
-      find.byKey(const ValueKey('console-rule-code')),
-      'SCAM_LINKS',
+      find.byKey(const ValueKey('field-Note for moderators')),
+      'Same link as last week',
     );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('resolve-takedown')));
-    await tester.tap(confirm);
-    await tester.pumpAndSettle();
+    await tap(tester, 'case-apply');
+    final e = server.requests.whereType<pb.EnforceAccountRequest>().single;
+    expect(e.messageToAuthor, 'Please stop posting these links.');
+    expect(e.note, 'Same link as last week');
+    expect((e.durationDays, e.ruleCode), (7, 'FRAUD'));
     final r = server.requests.whereType<pb.ResolveCaseRequest>().single;
     expect(r.action, pb.CaseAction.CASE_ACTION_TAKEDOWN_CONTENT);
-    expect(r.ruleCode, 'SCAM_LINKS');
+    expect(r.note, 'Same link as last week');
     expect(r.expectedVersion.toInt(), 2);
-    expect(find.text('Case resolved'), findsOneWidget);
+    expect(find.text('Decision applied'), findsOneWidget);
+    expect(tile(1), findsNothing);
+  });
+
+  testWidgets('a message written for a decision that reaches nobody is not '
+      'sent', (tester) async {
+    await pump(tester);
+    await tap(tester, 'next-claim');
+    await tap(tester, 'decision-Remove and warn');
+    await tester.enterText(
+      find.byKey(const ValueKey('field-Note for the author')),
+      'You are warned.',
+    );
+    await tap(tester, 'decision-No rule broken');
+    expect(find.text('Rule'), findsNothing);
+    await tap(tester, 'case-apply');
+    expect(server.requests.whereType<pb.EnforceAccountRequest>(), isEmpty);
+    expect(
+      server.requests.whereType<pb.ResolveCaseRequest>().single.action,
+      pb.CaseAction.CASE_ACTION_DISMISS,
+    );
+  });
+
+  testWidgets('another measure: every kind and length the server takes', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'next-claim');
+    await tap(tester, 'decision-other');
+    await tap(tester, 'decision-measure');
+    expect(find.text('Suspend the account'), findsOneWidget);
+    await tester.tap(find.text('Take off the leaderboards'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'decision-days-90');
+    await tester.ensureVisible(find.text('Remove the post too'));
+    await tester.tap(find.text('Remove the post too'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'case-apply');
+    final e = server.requests.whereType<pb.EnforceAccountRequest>().single;
+    expect(e.kind, pb.EnforcementKind.ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY);
+    expect(e.durationDays, 90);
+    // The post stays: the record says the account was acted on.
+    expect(
+      server.requests.whereType<pb.ResolveCaseRequest>().single.action,
+      pb.CaseAction.CASE_ACTION_ACCOUNT_ENFORCED,
+    );
+  });
+
+  testWidgets('a message case offers no removal', (tester) async {
+    server.cases[caseIdOf(1)] = sampleCase(
+      1,
+      type: pb.ReportTargetType.REPORT_TARGET_TYPE_MESSAGE,
+    );
+    await pump(tester);
+    await tap(tester, 'next-claim');
+    expect(find.textContaining('Remove'), findsNothing);
+    expect(find.text('Pause messages, 7 days'), findsOneWidget);
+    await tap(tester, 'decision-other');
+    expect(find.text('Remove the post too'), findsNothing);
   });
 
   testWidgets('another moderator\'s live claim offers no action', (
@@ -145,16 +226,35 @@ void main() {
       claimUntil: DateTime.now().add(const Duration(minutes: 10)),
     );
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('case-state-2')));
+    await tap(tester, 'case-filter-state');
+    await tester.tap(find.text('In review').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('case-${caseIdOf(1)}')));
+    await tester.tap(tile(1));
     await tester.pumpAndSettle();
     expect(find.textContaining('Claimed by another moderator'), findsOneWidget);
     expect(find.byKey(const ValueKey('case-claim')), findsNothing);
-    expect(find.byKey(const ValueKey('case-resolve')), findsNothing);
+    expect(find.byKey(const ValueKey('case-apply')), findsNothing);
   });
 
-  testWidgets('appeals: overturn removes the row', (tester) async {
+  testWidgets('the case menu keeps the reports and the audit trail', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(tile(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Case options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('\u201Cthey asked for my password\u201D'), findsOneWidget);
+    expect(find.text('Established account'), findsOneWidget);
+    expect(
+      find.text('3 reports, weighted 2.5 by account age.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('appeals: lifting one removes the row', (tester) async {
     server.appeals.add(
       pb.StaffEnforcement(
         enforcement: pb.Enforcement(
@@ -167,15 +267,14 @@ void main() {
       ),
     );
     await pump(tester, width: 500);
-    await tester.tap(find.text('Appeals'));
+    await tester.tap(find.text('Appeals, 1'));
     await tester.pumpAndSettle();
-    expect(find.text('I was quoting them'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('appeal-overturn')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('appeal-decision-confirm')));
-    await tester.pumpAndSettle();
+    expect(find.textContaining('I was quoting them'), findsOneWidget);
+    await tap(tester, 'appeal-overturn');
+    await tap(tester, 'appeal-decision-confirm');
     final r = server.requests.whereType<pb.ResolveAppealRequest>().single;
     expect(r.decision, pb.AppealDecision.APPEAL_DECISION_OVERTURN);
     expect(find.text('No appeals waiting.'), findsOneWidget);
+    expect(find.text('Appeals, 0'), findsOneWidget);
   });
 }

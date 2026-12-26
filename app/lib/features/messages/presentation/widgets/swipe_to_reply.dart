@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 
 /// How far a bubble must be dragged toward the end side to reply.
@@ -85,7 +86,7 @@ class _SwipeToReplyState extends State<SwipeToReply>
                 child: Transform.scale(
                   scale: 0.6 + 0.4 * progress,
                   child: AppIconDisc(
-                    icon: Icons.reply,
+                    icon: DzIcons.reply,
                     size: 32,
                     iconSize: 18,
                     fill: theme.colorScheme.surfaceContainerHigh,

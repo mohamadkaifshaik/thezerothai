@@ -1,4 +1,7 @@
+import '../../../../support/helpers/dz_finders.dart';
+
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -111,7 +114,7 @@ void main() {
           theme: dark ? appDarkTheme : appLightTheme,
         );
         expect(find.text('Gardeners'), findsOneWidget);
-        expect(find.byIcon(Icons.people_outline), findsOneWidget);
+        expect(findDz(DzIcons.people), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -153,6 +156,6 @@ void main() {
 
   testWidgets('no community: no label', (tester) async {
     await pump(tester, view: _view(community: false));
-    expect(find.byIcon(Icons.people_outline), findsNothing);
+    expect(findDz(DzIcons.people), findsNothing);
   });
 }

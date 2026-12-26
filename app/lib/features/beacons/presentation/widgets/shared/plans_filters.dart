@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsRole;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -73,10 +74,10 @@ class PlansFilters extends StatelessWidget {
                     'Whose plans: ${plansPlaceName(place)}'
                     '${choice ? '. Change' : ''}',
                 icon: place.isNearby
-                    ? Icons.place_outlined
+                    ? DzIcons.mapPin
                     : place.isPublic
-                    ? Icons.public
-                    : Icons.groups_outlined,
+                    ? DzIcons.globe
+                    : DzIcons.people,
                 opens: choice,
                 selected: true,
                 onPressed: choice
@@ -147,10 +148,10 @@ class _PlaceSheet extends StatelessWidget {
               for (final a in state.audiences)
                 SheetOptionRow(
                   icon: a.isNearby
-                      ? Icons.place_outlined
+                      ? DzIcons.mapPin
                       : a.isPublic
-                      ? Icons.public
-                      : Icons.groups_outlined,
+                      ? DzIcons.globe
+                      : DzIcons.people,
                   label: plansPlaceName(a),
                   selected: a == state.selected,
                   role: SemanticsRole.menuItem,
@@ -158,7 +159,7 @@ class _PlaceSheet extends StatelessWidget {
                 ),
               if (area)
                 SheetOptionRow(
-                  icon: Icons.edit_location_alt_outlined,
+                  icon: DzIcons.mapPin,
                   label: near ? 'Change your area' : 'Choose an area',
                   role: SemanticsRole.menuItem,
                   onTap: () => Navigator.of(context).pop(const _Place()),

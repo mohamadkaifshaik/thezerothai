@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/format/calendar_day.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -18,6 +21,8 @@ import '../domain/location_feature_flag.dart';
 import '../domain/location_models.dart';
 import 'bloc/location_settings_cubit.dart';
 import 'location_error_messages.dart';
+import 'widgets/area_map.dart';
+import 'widgets/location_notice.dart';
 import 'widgets/location_settings_scope.dart';
 
 /// Settings > Location (`/settings/location`).
@@ -25,8 +30,9 @@ import 'widgets/location_settings_scope.dart';
 /// - `location` on, no area: the explainer and "Choose your area" (the
 ///   rationale first when no valid consent is stored, then the picker, then
 ///   SetArea with the consent).
-/// - `location` on, area set: the area, "Change area" and "Clear my area"
-///   (one tap, no dialog, then the "Location cleared" snackbar).
+/// - `location` on, area set: the area on a map, who sees it, what was agreed
+///   to, and "Clear my area" (one tap, no dialog, then the "Location cleared"
+///   snackbar).
 /// - `location` off with an area stored: only the clear action. Off with
 ///   none: a short "nothing stored" line. A user can always withdraw.
 ///
@@ -45,24 +51,18 @@ class LocationSettingsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
-            child: LocationSettingsScope(
-              child: Builder(
-                builder: (context) =>
-                    context.select<LocationSettingsCubit?, bool>(
-                      (cubit) => cubit != null,
-                    )
-                    ? const _Body()
-                    : const HeadlineMessage(
-                        title: kLocationOffTitle,
-                        body: kLocationOffBody,
-                      ),
-              ),
+        child: AppFormColumn(
+          child: LocationSettingsScope(
+            child: Builder(
+              builder: (context) =>
+                  context.select<LocationSettingsCubit?, bool>(
+                    (cubit) => cubit != null,
+                  )
+                  ? const _Body()
+                  : const HeadlineMessage(
+                      title: kLocationOffTitle,
+                      body: kLocationOffBody,
+                    ),
             ),
           ),
         ),
@@ -90,10 +90,7 @@ class _Body extends StatelessWidget {
       },
       builder: (context, state) {
         final bottom = MediaQuery.paddingOf(context).bottom;
-        final padding = EdgeInsets.only(
-          top: AppSpacing.md,
-          bottom: AppSpacing.lg + bottom,
-        );
+        final padding = EdgeInsets.only(top: AppSpacing.md, bottom: bottom);
         if (state.load == LocationLoad.failed) {
           return ListView(
             padding: padding,
@@ -126,114 +123,94 @@ class _Body extends StatelessWidget {
             ],
           );
         }
+        Widget inset(Widget child) => Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            18,
+          ),
+          child: child,
+        );
+        final note = inset(
+          AppNote(
+            flagOn ? kLocationExplainer : kLocationOffStoredNote,
+            icon: flagOn ? DzIcons.lock : null,
+          ),
+        );
+        if (area == null) {
+          return ListView(
+            padding: padding,
+            children: [
+              note,
+              inset(
+                AppPillButton(
+                  label: kLocationChooseArea,
+                  stretch: true,
+                  onPressed: state.busy ? null : () => chooseArea(context),
+                ),
+              ),
+            ],
+          );
+        }
+        final agreed = state.data?.consent?.at;
         return ListView(
           padding: padding,
           children: [
-            if (!flagOn)
-              _Note(kLocationOffStoredNote)
-            else if (area == null)
-              ..._chooseArea(context, state)
-            else
-              _Note(kLocationExplainer),
-            if (area != null)
-              SettingsGroup(
-                rows: [
-                  SettingsRow(
-                    icon: Icons.place_outlined,
-                    title: 'Your area',
-                    subtitle: area.label,
-                    showChevron: false,
-                  ),
-                  if (flagOn)
-                    SettingsRow(
-                      icon: Icons.edit_location_alt_outlined,
-                      title: kLocationChangeArea,
-                      busy: state.busy,
-                      onTap: state.busy ? null : () => chooseArea(context),
-                    ),
-                  SettingsRow(
-                    icon: Icons.location_off_outlined,
-                    title: kLocationClearArea,
-                    destructive: true,
-                    showChevron: false,
-                    busy: state.busy,
-                    onTap: state.busy
-                        ? null
-                        : () => context.read<LocationSettingsCubit>().clear(),
-                  ),
-                ],
+            inset(
+              AreaMap(
+                name: area.name,
+                height: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                    ? 170
+                    : 200,
               ),
-            if (area != null) _ConsentDate(state.data?.consent?.at),
+            ),
+            SettingsGroup(
+              title: kLocationAreaTitle,
+              rows: [
+                SettingsRow(
+                  icon: DzIcons.mapPin,
+                  title: area.label,
+                  subtitle: flagOn ? kLocationAreaUse : null,
+                  value: flagOn ? const Text(kLocationChangeArea) : null,
+                  onTap: flagOn && !state.busy
+                      ? () => chooseArea(context)
+                      : null,
+                ),
+                const SettingsRow(
+                  icon: DzIcons.eye,
+                  title: kLocationWhoTitle,
+                  value: Text(kLocationWhoValue),
+                ),
+              ],
+            ),
+            note,
+            SettingsGroup(
+              rows: [
+                SettingsRow(
+                  icon: DzIcons.document,
+                  title: kLocationAgreedTitle,
+                  subtitle: agreed == null ? null : formatFullDay(agreed),
+                  onTap: () => showLocationNotice(
+                    context,
+                    agreedVersion: state.data?.consent?.copyVersion,
+                  ),
+                ),
+                SettingsRow(
+                  icon: DzIcons.trash,
+                  title: kLocationClearArea,
+                  subtitle: kLocationClearNote,
+                  destructive: true,
+                  busy: state.busy,
+                  onTap: state.busy
+                      ? null
+                      : () => context.read<LocationSettingsCubit>().clear(),
+                ),
+              ],
+            ),
           ],
         );
       },
-    );
-  }
-
-  List<Widget> _chooseArea(BuildContext context, LocationSettingsState state) =>
-      [
-        _Note(kLocationExplainer),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: AppPillButton(
-            label: kLocationChooseArea,
-            stretch: true,
-            onPressed: state.busy ? null : () => chooseArea(context),
-          ),
-        ),
-      ];
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      0,
-      AppSpacing.md,
-      AppSpacing.md,
-    ),
-    child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
-  );
-}
-
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-class _ConsentDate extends StatelessWidget {
-  const _ConsentDate(this.at);
-
-  final DateTime? at;
-
-  @override
-  Widget build(BuildContext context) {
-    final at = this.at?.toLocal();
-    if (at == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Text(
-        'You agreed on ${at.day} ${_months[at.month - 1]} ${at.year}.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
     );
   }
 }

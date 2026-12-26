@@ -205,7 +205,7 @@ void main() {
         expect(shellAroundDrafts(), findsOneWidget);
         // The tablet rail or the desktop one.
         expect(
-          find.byWidgetPredicate((w) => w is AppNavRail || w is NavigationRail),
+          find.byWidgetPredicate((w) => w is AppNavRail || w is AppNavRail),
           findsOneWidget,
         );
         // No destination is selected: Drafts is none of them.

@@ -80,7 +80,10 @@ void main() {
         final c = cubit();
         await c.load();
         expect(c.state.items.map((v) => v.post.postId), ['kept']);
-        expect(await history.recentPostIds(_uid), ['kept']);
+        expect(
+          [for (final row in await history.recentOpens(_uid)) row.postId],
+          ['kept'],
+        );
         await c.close();
       },
     );
@@ -96,7 +99,9 @@ void main() {
         await c.load();
         expect(c.state.items, isEmpty);
         expect(c.state.status, PostHistoryStatus.ready);
-        expect(await history.recentPostIds(_uid), isEmpty);
+        expect([
+          for (final row in await history.recentOpens(_uid)) row.postId,
+        ], isEmpty);
         await c.close();
       },
     );
@@ -112,7 +117,10 @@ void main() {
         await c.load();
         expect(c.state.status, PostHistoryStatus.error);
         expect(c.state.error, isA<NetworkException>());
-        expect(await history.recentPostIds(_uid), ['a']);
+        expect(
+          [for (final row in await history.recentOpens(_uid)) row.postId],
+          ['a'],
+        );
         await c.close();
       },
     );
@@ -125,7 +133,9 @@ void main() {
       await c.clear();
       expect(c.state.items, isEmpty);
       expect(c.state.status, PostHistoryStatus.ready);
-      expect(await history.recentPostIds(_uid), isEmpty);
+      expect([
+        for (final row in await history.recentOpens(_uid)) row.postId,
+      ], isEmpty);
       await c.close();
     });
   });

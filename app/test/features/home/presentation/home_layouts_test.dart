@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart'
+    show AppAvatarButton;
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/home/presentation/widgets/home_list_tab.dart';
@@ -154,7 +156,7 @@ void main() {
       page: (path) => path == '/home'
           ? const HomeScreen()
           : Scaffold(
-              appBar: const AppTopBar(title: 'Page'),
+              appBar: const AppPageBar(title: 'Page'),
               body: Text('$path body'),
             ),
       wrap: (app) => MultiRepositoryProvider(
@@ -237,7 +239,7 @@ void main() {
       expect(
         videoRect.height,
         greaterThan(videoRect.width),
-        reason: 'portrait videos in pinned Community tabs keep portrait scale',
+        reason: 'portrait videos in pinned community tabs keep portrait scale',
       );
       final bar = find.byType(AppFloatingBottomBar);
       final bounds = tester.getRect(bar);
@@ -265,7 +267,7 @@ void main() {
   );
 
   for (final name in ['tablet', 'desktop']) {
-    testWidgets('$name: a pinned Community tab shows its membership card', (
+    testWidgets('$name: a pinned community tab shows its membership card', (
       tester,
     ) async {
       const community = HomeTabEntry(
@@ -325,7 +327,7 @@ void main() {
       expect(name.left, greaterThan(mark.right));
       expect(avatar.left, greaterThan(name.left));
       // The avatar itself ends 16 in; its tap target is wider.
-      expect(avatar.right - (48 - 36) / 2, 390 - 16);
+      expect(avatar.right - (48 - 34) / 2, 390 - 16);
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
       expect(find.text("What's your plan?"), findsNothing);
@@ -351,7 +353,7 @@ void main() {
       expect(find.text("What's your plan?"), findsNothing);
       expect(inHome(find.widgetWithText(AppPillButton, 'Post')), findsNothing);
       expect(inHome(find.byType(WhoToFollowCard)), findsNothing);
-      expect(find.text('You might like'), findsOneWidget);
+      expect(find.text('Who to follow'), findsOneWidget);
     });
 
     for (final MapEntry(key: name, value: size) in _sizes.entries) {

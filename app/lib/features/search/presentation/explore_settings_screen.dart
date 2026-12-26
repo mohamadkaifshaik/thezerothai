@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -66,9 +67,10 @@ class ExploreSettingsScreen extends StatelessWidget {
         SettingsGroup(
           rows: [
             SettingsRow(
-              icon: Icons.place_outlined,
+              icon: DzIcons.mapPin,
               title: kExploreSettingsAreaRow,
-              subtitle: area?.label ?? kLocationNotSet,
+              subtitle: 'Used for plans in Explore and Plans',
+              value: Text(area?.name ?? kLocationNotSet),
               onTap: () => context.push(AppRouter.locationSettingsPath),
             ),
           ],
@@ -76,17 +78,16 @@ class ExploreSettingsScreen extends StatelessWidget {
         SettingsGroup(
           rows: const [
             SettingsRow(
-              icon: Icons.check,
-              title: 'Plans near you follow your area',
-              subtitle: 'In Explore and in Plans',
+              icon: DzIcons.check,
+              title: 'Plans near you follow this area',
             ),
             SettingsRow(
-              icon: Icons.close,
+              icon: DzIcons.close,
               title: "Trends and photos don't",
               subtitle: 'They are not picked by place',
             ),
             SettingsRow(
-              icon: Icons.close,
+              icon: DzIcons.close,
               title: "Rankings don't",
               subtitle: 'You choose a city there',
             ),
@@ -95,7 +96,7 @@ class ExploreSettingsScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            kLocationExplainer,
+            'We only use the area you pick, never your exact location.',
             style: theme.textTheme.bodySmall?.copyWith(
               fontSize: 13,
               height: 18 / 13,

@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_form_column.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart'
@@ -7,12 +8,13 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/settings/presentation/encryption_settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart'
-    show SettingsDesktopDetail;
+    show SettingsDesktopDetail, SettingsPaneRow;
 import 'package:dzeroth/features/settings/presentation/widgets/own_device_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/form_column.dart';
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
@@ -76,45 +78,27 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(find.text(kEncryptionSettingsTitle), findsWidgets);
-        if (width < 600) {
-          final devices = find.text('YOUR DEVICES \u00b7 3');
-          final troubleshooting = find.text('TROUBLESHOOTING');
-          expect(devices, findsOneWidget);
-          expect(troubleshooting, findsOneWidget);
-          expect(find.text(kResetTitle), findsOneWidget);
-          expect(find.text(kDevicesOthersHeader), findsNothing);
-          expect(tester.getTopLeft(devices).dx, 24);
-          expect(
-            tester.getTopLeft(troubleshooting).dy,
-            greaterThan(
-              tester.getBottomLeft(find.byType(OwnDeviceRow).last).dy,
-            ),
-          );
-        } else {
-          expect(find.text(kDevicesOthersHeader), findsOneWidget);
-        }
-        // The leaf belongs to Privacy & safety: beside its list from 840 dp,
+        expect(find.text(kEncryptionManageTitle), findsOneWidget);
+        final devices = find.text(kDevicesHeader);
+        expect(devices, findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text(kResetTitle)).dy,
+          greaterThan(tester.getBottomLeft(find.byType(OwnDeviceRow).last).dy),
+        );
+        // The leaf belongs to Privacy and safety: beside its list from 840 dp,
         // a full page below it.
         if (width >= 840) {
           expect(findCategoriesPane(), findsOneWidget);
-          expect(selectedInCategoriesPane(tester), 'Privacy & safety');
+          expect(selectedInCategoriesPane(tester), 'Privacy and safety');
         } else {
           expect(findCategoriesPane(), findsNothing);
         }
-        // The readable column per band: the whole phone width, 680 on the
-        // tablet bands, 600 beside the list on the desktop.
-        final column = tester.getSize(
-          find
-              .descendant(
-                of: find.byType(EncryptionSettingsScreen),
-                matching: find.byType(ListView),
-              )
-              .first,
-        );
+        // The readable column: the page, up to 640.
+        final column = tester.getSize(findFormColumn());
         // The column is the page's width up to its cap: so it equals the
         // page below the cap and equals the cap above it.
         final page = tester.getSize(find.byType(EncryptionSettingsScreen));
-        final cap = width >= 1200 ? 600.0 : (width >= 600 ? 680.0 : 600.0);
+        const cap = AppFormColumn.maxWidth;
         expect(
           column.width,
           moreOrLessEquals(page.width < cap ? page.width : cap),
@@ -160,7 +144,7 @@ void main() {
         tester,
         width: width,
         height: 1800,
-        location: width < 600 ? AppRouter.settingsPath : '/settings?c=privacy',
+        location: '/settings?c=privacy',
         flags: flags,
         encryptionDevice: withDevice ? device : null,
         encryptedMessaging: port,
@@ -293,12 +277,12 @@ void main() {
       Finder privacy() => find.descendant(
         of: findCategoriesPane(),
         matching: find.byWidgetPredicate(
-          (w) => w is SettingsRow && w.title == 'Privacy & safety',
+          (w) => w is SettingsPaneRow && w.title == 'Privacy and safety',
         ),
       );
       expect(
-        tester.widget<SettingsRow>(privacy()).subtitle,
-        contains('encrypted messages'),
+        tester.widget<SettingsPaneRow>(privacy()).subtitle,
+        contains('encryption'),
       );
     });
 
@@ -312,12 +296,12 @@ void main() {
       final privacy = find.descendant(
         of: findCategoriesPane(),
         matching: find.byWidgetPredicate(
-          (w) => w is SettingsRow && w.title == 'Privacy & safety',
+          (w) => w is SettingsPaneRow && w.title == 'Privacy and safety',
         ),
       );
       expect(
-        tester.widget<SettingsRow>(privacy).subtitle,
-        isNot(contains('encrypted messages')),
+        tester.widget<SettingsPaneRow>(privacy).subtitle,
+        isNot(contains('encryption')),
       );
     });
 
@@ -333,6 +317,7 @@ void main() {
         tester,
         width: 390,
         height: 1800,
+        location: '/settings?c=privacy',
         flags: flagsOn,
         encryptionDevice: device,
         encryptedMessaging: port,
@@ -340,7 +325,7 @@ void main() {
       await tester.tap(row());
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.encryptionSettingsPath);
-      expect(find.text('YOUR DEVICES \u00b7 3'), findsOneWidget);
+      expect(find.text(kDevicesHeader), findsOneWidget);
     });
   });
 }

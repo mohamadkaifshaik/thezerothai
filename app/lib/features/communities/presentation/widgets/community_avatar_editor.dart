@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -69,7 +70,7 @@ class CommunityAvatarEditor extends StatelessWidget {
                 children: [
                   AppPillButton(
                     label: hasPicture ? 'Change photo' : 'Choose photo',
-                    icon: Icons.image_outlined,
+                    icon: DzIcons.image,
                     variant: AppButtonVariant.outline,
                     compact: true,
                     onPressed: locked ? null : onPick,

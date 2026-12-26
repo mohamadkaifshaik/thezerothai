@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
@@ -91,7 +93,7 @@ void main() {
       stubDirectory([
         _community(
           2,
-          name: 'A very long Community name that could fill the whole row',
+          name: 'A very long community name that could fill the whole row',
         ),
         _community(3, role: pb.CommunityRole.COMMUNITY_ROLE_BANNED),
       ]);
@@ -109,7 +111,7 @@ void main() {
       expect(find.text('Banned'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          'Join A very long Community name that could fill the whole row',
+          'Join A very long community name that could fill the whole row',
         ),
         findsOneWidget,
       );
@@ -221,7 +223,7 @@ void main() {
     await open(tester);
     expect(find.text(kNoCommunitiesJoined), findsOneWidget);
     await showDirectory(tester);
-    expect(find.text('No Communities to explore yet.'), findsOneWidget);
+    expect(find.text('No communities to explore yet.'), findsOneWidget);
   });
 
   testWidgets('loading shows skeletons before the answers', (tester) async {
@@ -250,9 +252,9 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.bySemanticsLabel('Loading your Communities'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading your communities'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Loading Communities to explore'),
+      find.bySemanticsLabel('Loading communities to explore'),
       findsOneWidget,
     );
     mine.complete(const MyCommunities(communities: [], canCreate: false));
@@ -261,7 +263,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('directory error: Retry reloads, My Communities stays', (
+  testWidgets('directory error: Retry reloads, My communities stays', (
     tester,
   ) async {
     stubMine([_community(1, name: 'Mine')]);
@@ -414,7 +416,7 @@ void main() {
 
           expect(find.text('Chess club'), findsOneWidget);
           expect(find.text('Chess masters'), findsOneWidget);
-          expect(find.text('2 Communities match "ches"'), findsOneWidget);
+          expect(find.text('2 communities match "ches"'), findsOneWidget);
           expectNoOverflow(tester);
         },
       );
@@ -430,7 +432,7 @@ void main() {
       await type(tester, 'zz');
       // The server searched every Community, so this is not "among the
       // Communities shown".
-      expect(find.text('No Communities match.'), findsWidgets);
+      expect(find.text('No communities match.'), findsWidgets);
     });
 
     testWidgets('one character, or search_lists off, asks nothing', (
@@ -475,7 +477,7 @@ void main() {
     });
   });
 
-  testWidgets('the sort menu switches the directory order', (tester) async {
+  testWidgets('the last pill switches the directory order', (tester) async {
     stubMine(const []);
     stubDirectory([_community(1, name: 'Biggest')]);
     when(
@@ -490,15 +492,20 @@ void main() {
     );
     await open(tester);
     expect(find.text('Biggest'), findsOneWidget);
-    await tester.tap(find.byTooltip('Sort Communities'));
+    final byMembers = find.widgetWithText(AppFilterPill, 'Most members first');
+    await tester.ensureVisible(byMembers);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Newest first'));
+    await tester.tap(byMembers);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SheetOptionRow, 'Newest first'));
     await tester.pumpAndSettle();
     expect(find.text('Newest'), findsOneWidget);
     expect(find.text('Biggest'), findsNothing);
-    await tester.tap(find.byTooltip('Sort Communities'));
+    await tester.tap(find.widgetWithText(AppFilterPill, 'Newest first'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Most members first'));
+    await tester.tap(
+      find.widgetWithText(SheetOptionRow, 'Most members first'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Biggest'), findsOneWidget);
   });

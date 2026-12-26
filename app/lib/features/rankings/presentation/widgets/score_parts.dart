@@ -15,7 +15,7 @@ class ScoreParts extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = breakdown;
     final parts = [
-      ('Plans hosted', b.plansPoints, b.plansCount, 'check-in'),
+      ('Plans hosted and joined', b.plansPoints, b.plansCount, 'check-in'),
       ('Posts and photos', b.postsPoints, b.postsCount, 'response'),
       ('Videos', b.videosPoints, b.videosCount, 'response'),
       ('Articles', b.articlesPoints, b.articlesCount, 'response'),
@@ -95,7 +95,14 @@ class _Part extends StatelessWidget {
                 widthFactor: share,
                 child: SizedBox(
                   height: 10,
-                  child: ColoredBox(color: context.appColors.accentText),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: context.appColors.accentText,
+                      borderRadius: const BorderRadiusDirectional.horizontal(
+                        end: Radius.circular(5),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

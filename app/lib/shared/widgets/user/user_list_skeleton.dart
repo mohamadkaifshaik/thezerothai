@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+
 import '../primitives/feedback/app_skeleton.dart';
 
 /// Placeholder rows shaped like user rows (avatar, name, handle), shown while
@@ -16,9 +17,6 @@ class UserListSkeleton extends StatelessWidget {
   final int rows;
   final String semanticsLabel;
 
-  /// Same footprint as the real row's avatar (`AppAvatar` radius 20).
-  static const double _avatarSize = AppSpacing.xl + AppSpacing.sm;
-
   @override
   Widget build(BuildContext context) {
     return AppSkeletonScope(
@@ -27,7 +25,7 @@ class UserListSkeleton extends StatelessWidget {
         children: [
           for (var i = 0; i < rows; i++) ...[
             const AppSkeletonRow(
-              avatarSize: _avatarSize,
+              avatarSize: AppSize.avatarRow,
               barWidths: [0.5, 0.3],
             ),
             const Divider(height: 1),

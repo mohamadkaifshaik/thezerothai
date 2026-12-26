@@ -1,18 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../feedback/app_spinner.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 
 /// How an [AppPillButton] is filled (dz.css `.btn.*`).
 enum AppButtonVariant {
-  /// The main call to action: flat teal, navy label, static glow.
+  /// The main call to action: flat teal, navy label.
   primary,
 
   /// The inverse pill: navy on light, pearl on dark.
   navy,
 
-  /// Transparent with a 1.5dp boundary (>= 3:1) and a themed label.
+  /// Transparent with a boundary (>= 3:1) and a themed label.
   outline,
 
   /// No fill and no boundary: an accent-coloured label.
@@ -21,23 +25,34 @@ enum AppButtonVariant {
   /// Destructive: `#B42318` fill with a white label in both themes.
   danger,
 
+  /// Destructive with a red boundary and label (Cancel plan).
+  dangerOutline,
+
   /// Destructive without a fill: a red label (Remove, Block).
   dangerText,
 
-  /// A white pill with a soft shadow, for use on photos and dark surfaces.
+  /// A white pill, for use on photos and dark surfaces.
   white,
 
   /// The photo and video viewers' near-black pill, on their black stage.
   dark,
 }
 
-/// The height of an [AppPillButton] (dz.css `.btn` and `.btn.lg`).
+/// The size of an [AppPillButton]: its height, its label, its icon and the
+/// room at its sides. [_small] is what [AppPillButton.compact] draws.
 enum AppButtonSize {
-  regular(AppSpacing.minTapTarget),
-  large(52);
+  _small(36, AppFontSize.label, 17, 16),
 
-  const AppButtonSize(this.height);
+  /// The answers to a request.
+  answer(40, AppFontSize.label, 17, 18),
+  regular(44, AppFontSize.body, AppIconSize.md, 20),
+  large(52, AppFontSize.row, AppIconSize.md, 24);
+
+  const AppButtonSize(this.height, this.font, this.icon, this.side);
   final double height;
+  final double font;
+  final double icon;
+  final double side;
 }
 
 /// The button primitive of a screen (Post, Save, Continue, Delete).
@@ -49,13 +64,12 @@ enum AppButtonSize {
 /// disabled pill (outline and text keep their shape). It announces [label]
 /// exactly once, as an enabled or disabled button.
 ///
-/// [compact] draws a 36dp pill (header and composer buttons) inside the same
-/// 48dp tap target, and a tap anywhere in that box presses the pill; the
-/// default is a [size] tall pill (forms). The label wraps
-/// and the button grows at large text scales; it is never ellipsised.
+/// [compact] draws a 36dp pill (headers, rows and cards); the default is a
+/// [size] tall pill (forms). Either sits in a 48dp tap target, and a tap
+/// anywhere in that box presses the pill. The label wraps and the button grows
+/// at large text scales; it is never ellipsised.
 class AppPillButton extends StatelessWidget {
-  /// The outline variant's boundary (dz.css `1.5px`).
-  static const double _borderWidth = 1.5;
+  static const double _borderWidth = AppSize.componentBorder;
 
   const AppPillButton({
     super.key,
@@ -80,7 +94,8 @@ class AppPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
+  final DzIconData? icon;
+
   final bool busy;
   final bool compact;
 
@@ -113,7 +128,7 @@ class AppPillButton extends StatelessWidget {
   final bool onDark;
 
   /// A glyph after the label (the chevron of a menu button).
-  final IconData? trailingIcon;
+  final DzIconData? trailingIcon;
 
   /// Announced instead of [label] when the label alone does not say what it
   /// acts on ("Remove @alice").
@@ -131,36 +146,38 @@ class AppPillButton extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.pill);
     final look = _resolve(theme, colors, enabled);
     final labelColor = look.label;
-    final pillHeight = compact ? AppSize.pillCompact : size.height;
+    final size = compact ? AppButtonSize._small : this.size;
     // A text button has no edge to keep in proportion: only the tap target.
     final bare =
         variant == AppButtonVariant.text ||
         variant == AppButtonVariant.dangerText;
-    final minWidth = bare ? AppSpacing.minTapTarget : AppSpacing.minButtonWidth;
+    const minWidth = AppSpacing.minTapTarget;
     final borderInset = look.border == null ? 0.0 : 2 * _borderWidth;
     final textStyle = theme.textTheme.labelLarge?.copyWith(
       color: labelColor,
-      fontSize: size == AppButtonSize.large && !compact
-          ? AppFontSize.row
-          : null,
+      fontSize: size.font,
     );
-    // A compact pill is centred (and shrinks) inside its 48dp tap box, and a
-    // tap anywhere in the box is the pill's (only while it is enabled); the
-    // regular pill fills the width its parent gives it (forms).
-    Widget wrap({required Widget child}) => compact
-        ? _BoxTapsToPill(
-            enabled: enabled,
-            child: Center(
+    // The pill stands in the middle of its 48dp tap box, and a tap anywhere in
+    // the box is the pill's (only while it is enabled). A compact pill hugs its
+    // label there; the others fill the width their parent gives them (forms).
+    final room = math.max(0.0, AppSpacing.minTapTarget - size.height) / 2;
+    Widget wrap({required Widget child}) => _BoxTapsToPill(
+      enabled: enabled,
+      child: compact
+          ? Center(
               widthFactor: stretch ? null : 1,
               heightFactor: 1,
               child: stretch
                   ? SizedBox(width: double.infinity, child: child)
                   : child,
+            )
+          : Padding(
+              padding: EdgeInsets.symmetric(vertical: room),
+              child: stretch
+                  ? SizedBox(width: double.infinity, child: child)
+                  : child,
             ),
-          )
-        : stretch
-        ? SizedBox(width: double.infinity, child: child)
-        : child;
+    );
     // The visual subtree is excluded from semantics and replaced by this one
     // node, so the label is spoken once (not once here and once from the Text).
     return Semantics(
@@ -185,7 +202,6 @@ class AppPillButton extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: radius,
                 color: enabled ? fill ?? look.fill : disabledFill ?? look.fill,
-                boxShadow: look.shadow,
                 border: look.border == null
                     ? null
                     : Border.all(color: look.border!, width: _borderWidth),
@@ -199,16 +215,12 @@ class AppPillButton extends StatelessWidget {
                   constraints: BoxConstraints(
                     // The Ink pads its child by the border, so a bordered
                     // pill is as tall as a filled one.
-                    minHeight: pillHeight - borderInset,
+                    minHeight: size.height - borderInset,
                     minWidth: minWidth - borderInset,
                   ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: bare
-                          ? AppSpacing.sm
-                          : compact
-                          ? AppSpacing.md
-                          : AppSpacing.lg,
+                      horizontal: bare ? 6 : size.side,
                       vertical: AppSpacing.xs,
                     ),
                     child: Row(
@@ -218,8 +230,8 @@ class AppPillButton extends StatelessWidget {
                         if (busy) ...[
                           AppSpinner(color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
-                        ] else if (icon != null) ...[
-                          Icon(icon, size: AppIconSize.md, color: labelColor),
+                        ] else if (icon case final icon?) ...[
+                          DzIcon(icon, size: size.icon, color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
                         ],
                         Flexible(
@@ -231,13 +243,9 @@ class AppPillButton extends StatelessWidget {
                             style: textStyle,
                           ),
                         ),
-                        if (trailingIcon != null) ...[
+                        if (trailingIcon case final icon?) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          Icon(
-                            trailingIcon,
-                            size: AppIconSize.sm,
-                            color: labelColor,
-                          ),
+                          DzIcon(icon, size: AppIconSize.sm, color: labelColor),
                         ],
                       ],
                     ),
@@ -262,7 +270,6 @@ class AppPillButton extends StatelessWidget {
         return _ButtonLook(
           fill: colors.primaryFill,
           label: colors.primaryFillLabel,
-          shadow: AppShadows.primaryGlow,
         );
       case AppButtonVariant.navy:
         if (!enabled) return disabled;
@@ -281,6 +288,11 @@ class AppPillButton extends StatelessWidget {
         return _ButtonLook(
           label: enabled ? colors.accentText : colors.disabledPillLabel,
         );
+      case AppButtonVariant.dangerOutline:
+        final line = enabled
+            ? theme.colorScheme.error
+            : colors.disabledPillLabel;
+        return _ButtonLook(label: line, border: line);
       case AppButtonVariant.dangerText:
         return _ButtonLook(
           label: enabled ? theme.colorScheme.error : colors.disabledPillLabel,
@@ -293,7 +305,6 @@ class AppPillButton extends StatelessWidget {
         return const _ButtonLook(
           fill: AppPalette.white,
           label: AppPalette.navy,
-          shadow: AppShadows.card,
         );
       case AppButtonVariant.dark:
         if (!enabled) return disabled;
@@ -305,15 +316,15 @@ class AppPillButton extends StatelessWidget {
   }
 }
 
-/// Gives a tap anywhere in the compact pill's 48dp box to the 36dp pill, so
-/// the pointer target matches the tap target (and the semantics rect).
+/// Gives a tap anywhere in the pill's 48dp box to the pill, so the pointer
+/// target matches the tap target (and the semantics rect).
 ///
 /// A hit inside the box that misses the pill is moved to the pill's centre,
 /// as Material's padded buttons do (`_RenderInputPadding`): the pill's own
 /// [InkWell] takes the press, so its highlight, ripple, hover and focus stay
 /// clipped to the pill. It paints nothing, adds no semantics and claims
 /// nothing outside its own box, so siblings in a Row, Column or Wrap keep
-/// their taps. A disabled pill keeps the 36dp target it always had.
+/// their taps. A disabled pill keeps its own size.
 class _BoxTapsToPill extends SingleChildRenderObjectWidget {
   const _BoxTapsToPill({required this.enabled, required super.child});
 
@@ -354,10 +365,9 @@ class _RenderBoxTapsToPill extends RenderProxyBox {
 }
 
 class _ButtonLook {
-  const _ButtonLook({required this.label, this.fill, this.border, this.shadow});
+  const _ButtonLook({required this.label, this.fill, this.border});
 
   final Color label;
   final Color? fill;
   final Color? border;
-  final List<BoxShadow>? shadow;
 }

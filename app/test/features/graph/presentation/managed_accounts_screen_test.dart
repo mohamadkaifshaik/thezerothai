@@ -2,16 +2,19 @@ import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 class MockGraphRepository extends Mock implements GraphRepository {}
 
-graph.UserListItem _item(String id, String handle) {
+graph.UserListItem _item(String id, String handle, {DateTime? since}) {
   return graph.UserListItem(
+    since: since == null ? null : Timestamp.fromDateTime(since),
     user: common.AuthorSnapshot(
       userId: id,
       handle: handle,
@@ -110,6 +113,52 @@ void main() {
       ).called(1);
       expect(find.text('@one'), findsOneWidget);
     });
+  });
+
+  testWidgets('says since when, where the server knows; no bio', (
+    tester,
+  ) async {
+    final at = DateTime(2026, 12, 12, 12);
+    final known = _item('u1', 'one', since: at)..bio = 'Runs a bakery';
+    for (final (screen, verb) in const [
+      (BlockedAccountsScreen(), 'blocked'),
+      (MutedAccountsScreen(), 'muted'),
+    ]) {
+      final page = GraphPage(
+        items: [
+          known,
+          _item('u2', 'two'),
+          graph.UserListItem(
+            user: common.AuthorSnapshot(userId: 'u3'),
+            since: Timestamp.fromDateTime(at),
+            unavailable: true,
+          ),
+        ],
+        nextPageToken: '',
+      );
+      for (final list in [
+        graphRepository.listBlockedUsers,
+        graphRepository.listMutedUsers,
+      ]) {
+        when(
+          () => list(
+            pageSize: any(named: 'pageSize'),
+            pageToken: any(named: 'pageToken'),
+          ),
+        ).thenAnswer((_) async => page);
+      }
+      await tester.pumpWidget(wrap(screen));
+      await tester.pumpAndSettle();
+      expect(find.text('Blocked and muted'), findsOneWidget);
+      expect(find.text('@one, $verb ${formatDay(at)}'), findsOneWidget);
+      expect(find.text('@two'), findsOneWidget);
+      expect(
+        find.text('${verb == 'muted' ? 'Muted' : 'Blocked'} ${formatDay(at)}'),
+        findsOneWidget,
+      );
+      expect(find.text('Runs a bakery'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   group('MutedAccountsScreen', () {

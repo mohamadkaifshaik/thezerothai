@@ -97,8 +97,20 @@ void main() {
 
   testWidgets('the words with it stay', (tester) async {
     await pump(tester, ['Join us? $link'], own: true);
-    expect(find.text('Join us?', findRichText: true), findsOneWidget);
+    final words = find.text('Join us?', findRichText: true);
+    final card = find.byType(PlanMessageCard);
+    expect(words, findsOneWidget);
     expect(find.text('Doubles, all levels'), findsOneWidget);
+    // The card stands under the bubble of the words, not in it.
+    final bubble = find.byWidgetPredicate(
+      (w) => '${w.key}'.contains('bubble-'),
+    );
+    expect(find.descendant(of: bubble, matching: words), findsOneWidget);
+    expect(find.descendant(of: bubble, matching: card), findsNothing);
+    expect(
+      tester.getTopLeft(card).dy,
+      greaterThan(tester.getBottomLeft(words).dy),
+    );
   });
 
   testWidgets('one plan in several messages is asked for once', (tester) async {

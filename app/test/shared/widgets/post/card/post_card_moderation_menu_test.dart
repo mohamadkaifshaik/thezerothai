@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -139,7 +140,7 @@ void main() {
       await tester.tap(find.text('Remove from community'));
       await tester.pumpAndSettle();
       if (reason.startsWith('Rule')) {
-        await tester.tap(find.widgetWithText(ChoiceChip, reason));
+        await tester.tap(find.widgetWithText(AppFilterPill, reason));
         await tester.pump();
         expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -240,7 +241,7 @@ void main() {
       await tester.tap(find.text('Pin to community'));
       await tester.pumpAndSettle();
       expect(
-        find.text('A Community can pin up to 3 posts. Unpin one first.'),
+        find.text('A community can pin up to 3 posts. Unpin one first.'),
         findsOneWidget,
       );
       expect(find.text('Retry'), findsNothing);

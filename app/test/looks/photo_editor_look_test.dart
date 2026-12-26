@@ -6,6 +6,7 @@ import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_frame.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,7 +130,7 @@ void main() {
     'Redact',
     then: (t) => drag(t, const Offset(0.2, 0.4), const Offset(0.4, 0.3)),
   );
-  tool('enhance', 'Enhance', then: (t) => t.tap(find.byType(Switch)));
+  tool('enhance', 'Enhance', then: (t) => t.tap(find.byType(SettingsSwitch)));
   tool('filters', 'Filters', then: (t) => t.tap(find.text('Warm')));
   tool('alt', 'Alt text');
   tool('collage', 'Collage');

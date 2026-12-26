@@ -6,8 +6,7 @@ import '../domain/private_accounts_feature_flag.dart';
 const kProtectPostsTitle = 'Protect your posts';
 
 /// The Settings row subtitle: what the switch does, before the confirm.
-const kProtectPostsSubtitle =
-    'Only people you approve can see your posts. Current followers stay.';
+const kProtectPostsSubtitle = 'Only people you approve can see them';
 
 /// The confirm dialog for turning protection ON (founder answer B1
 /// 2026-10-28: images already shared may still open from their link).
@@ -40,7 +39,7 @@ String protectPostsErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so this is paused. '
+          'DZEROTH is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
       fallback: "Couldn't change this setting. Please try again.",
     ),

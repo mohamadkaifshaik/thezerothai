@@ -6,14 +6,14 @@ import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_destination.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
 import 'package:dzeroth/core/widgets/states/app_tap_area.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_list_row.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,37 +48,18 @@ class _Piece {
 
 final _bars = [
   const AppNavDestination(
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
     label: 'Home',
-    dzIcon: DzIcons.home,
-    dzFilledWhenSelected: true,
+    icon: DzIcons.home,
+    fillWhenSelected: true,
   ),
+  const AppNavDestination(label: 'Explore', icon: DzIcons.search),
+  const AppNavDestination(label: 'Plans', icon: DzIcons.plans),
   const AppNavDestination(
-    icon: Icons.search,
-    selectedIcon: Icons.manage_search,
-    label: 'Explore',
-    dzIcon: DzIcons.search,
-  ),
-  const AppNavDestination(
-    icon: Icons.track_changes,
-    selectedIcon: Icons.adjust,
-    label: 'Plans',
-    dzIcon: DzIcons.plans,
-  ),
-  const AppNavDestination(
-    icon: Icons.notifications_none,
-    selectedIcon: Icons.notifications,
     label: 'Notifications',
-    dzIcon: DzIcons.bell,
+    icon: DzIcons.bell,
     badgeLabel: '1',
   ),
-  const AppNavDestination(
-    icon: Icons.mail_outline,
-    selectedIcon: Icons.mail,
-    label: 'Messages',
-    dzIcon: DzIcons.mail,
-  ),
+  const AppNavDestination(label: 'Messages', icon: DzIcons.mail),
 ];
 
 PostActions _actions() => PostActions(
@@ -144,8 +125,8 @@ final _pieces = <_Piece>[
     () => AppListRow(
       title: 'Bengaluru builders with a rather long list name',
       subtitle: 'People shipping apps in the city, 24 members',
-      leading: const AppTileIcon(icon: Icons.list, size: 40),
-      trailing: AppRoundAction(
+      leading: const AppTileIcon(icon: DzIcons.list, size: 40),
+      trailing: AppIconButton(
         icon: DzIcons.plus,
         tooltip: 'Add',
         onPressed: () {},
@@ -155,19 +136,16 @@ final _pieces = <_Piece>[
     ),
     minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
   ),
+  _Piece('AppTileIcon', () => _page(const AppTileIcon(icon: DzIcons.gear))),
   _Piece(
-    'AppTileIcon',
-    () => _page(const AppTileIcon(icon: Icons.settings)),
-  ),
-  _Piece(
-    'AppGradientFab',
+    'AppFab',
     () => Align(
       alignment: Alignment.bottomRight,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: AppGradientFab(
+        child: AppFab(
           tooltip: 'New post',
-          dzIcon: DzIcons.compose,
+          icon: DzIcons.compose,
           onPressed: () {},
         ),
       ),
@@ -176,9 +154,9 @@ final _pieces = <_Piece>[
     contrastPairs: (_) => [(AppPalette.navy, AppPalette.tealElectric)],
   ),
   _Piece(
-    'AppRoundAction',
+    'AppIconButton',
     () => _page(
-      AppRoundAction(icon: DzIcons.gear, tooltip: 'Settings', onPressed: () {}),
+      AppIconButton(icon: DzIcons.gear, tooltip: 'Settings', onPressed: () {}),
     ),
     minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
   ),
@@ -264,7 +242,7 @@ void main() {
   forEachThemeAndWidth(
     'Dz headers lay out without overflow',
     (tester, env) async {
-      for (final style in [AppTopBarStyle.primary]) {
+      {
         await pumpThemed(
           tester,
           BlocProvider<OnboardingBloc>.value(
@@ -273,12 +251,10 @@ void main() {
               openDrawer: () {},
               child: Builder(
                 builder: (context) => Scaffold(
-                  appBar: AppTopBar.of(
-                    context,
-                    style: style,
+                  appBar: AppPageBar(
                     title: 'A rather long screen title that must not overflow',
                     actions: [
-                      AppRoundAction(
+                      AppIconButton(
                         icon: DzIcons.gear,
                         tooltip: 'Settings',
                         onPressed: () {},
@@ -294,16 +270,16 @@ void main() {
           textScale: env.textScale,
           useScaffold: false,
         );
-        expect(tester.takeException(), isNull, reason: '$style');
+        expect(tester.takeException(), isNull, reason: 'header');
         // Drawn at the artboards' 44, tapped at 48.
-        final action = tester.getSize(find.byType(AppRoundAction));
+        final action = tester.getSize(find.byType(AppIconButton));
         expect(action, const Size.square(44));
         expect(
           tapAreaOf(
             tester,
             find.descendant(
-              of: find.byType(AppRoundAction),
-              matching: find.byType(InkResponse),
+              of: find.byType(AppIconButton),
+              matching: find.byType(IconButton),
             ),
           ).size,
           const Size.square(AppSpacing.minTapTarget),

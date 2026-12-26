@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../messages/groups/groups_feature_flag.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_event.dart';
@@ -14,7 +16,6 @@ import '../../data/own_privacy_store.dart';
 import '../../domain/message_privacy.dart';
 import '../bloc/message_privacy_cubit.dart';
 import '../message_settings_messages.dart';
-import 'settings_choice_row.dart';
 
 /// Provides a [MessagePrivacyCubit] under [child] and shows its save
 /// failures (a snackbar; a FEATURE_DISABLED answer also refreshes the flag
@@ -74,17 +75,20 @@ class MessagePrivacyVisibility {
   const MessagePrivacyVisibility({
     required this.readReceipts,
     required this.whoCanMessage,
+    required this.groupAdds,
   });
 
   static const none = MessagePrivacyVisibility(
     readReceipts: false,
     whoCanMessage: false,
+    groupAdds: false,
   );
 
   final bool readReceipts;
   final bool whoCanMessage;
+  final bool groupAdds;
 
-  bool get any => readReceipts || whoCanMessage;
+  bool get any => readReceipts || whoCanMessage || groupAdds;
 
   /// [messagingOn]: Messages fully usable for the caller (turning a setting
   /// on is pointless without it; turning one off always shows).
@@ -94,6 +98,7 @@ class MessagePrivacyVisibility {
   }) {
     final receiptsFlag = isFeatureEnabled(context, kFeatureReadReceipts);
     final policyFlag = isFeatureEnabled(context, kFeatureDmPolicy);
+    final groupsFlag = isFeatureEnabled(context, kFeatureGroups);
     final state = context.select<MessagePrivacyCubit?, MessagePrivacyState?>(
       (cubit) => cubit?.state,
     );
@@ -112,6 +117,11 @@ class MessagePrivacyVisibility {
         value: confirmed.whoCanMessage,
         refused: state.followingRefused,
       ),
+      groupAdds: groupAddsRowVisible(
+        flagOn: groupsFlag,
+        messagingOn: messagingOn,
+        value: confirmed.groupAdds,
+      ),
     );
   }
 }
@@ -128,11 +138,9 @@ class ReadReceiptsRow extends StatelessWidget {
     final confirmed = state.confirmed;
     if (confirmed == null) return const SizedBox.shrink();
     return SettingsRow(
-      icon: Icons.done_all,
+      icon: DzIcons.eye,
       title: kReadReceiptsTitle,
       subtitle: kReadReceiptsSubtitle,
-      // The explanation is the point of the row: never cut at large text.
-      subtitleMaxLines: null,
       toggled: confirmed.readReceipts,
       busy: state.savingReceipts != null,
       onTap: state.busy
@@ -144,12 +152,37 @@ class ReadReceiptsRow extends StatelessWidget {
   }
 }
 
-/// "Who can message you" (F9): Everyone or People you follow, inline. Shows
-/// the server's value; disabled while a save runs. With the flag off (or
-/// refused) only Everyone is offered, so a "People you follow" account can
-/// always go back (the undo rule).
-class WhoCanMessageRow extends StatelessWidget {
-  const WhoCanMessageRow({super.key, required this.followingAllowed});
+/// "Let people add you to groups": the people who can message the caller, or
+/// nobody. Like [ReadReceiptsRow] it shows the server's value.
+class GroupAddsRow extends StatelessWidget {
+  const GroupAddsRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<MessagePrivacyCubit>().state;
+    final confirmed = state.confirmed;
+    if (confirmed == null) return const SizedBox.shrink();
+    return SettingsRow(
+      icon: DzIcons.people,
+      title: kGroupAddsTitle,
+      subtitle: groupAddsSubtitle(confirmed.whoCanMessage),
+      toggled: confirmed.groupAdds,
+      busy: state.savingGroupAdds != null,
+      onTap: state.busy
+          ? null
+          : () => context.read<MessagePrivacyCubit>().setGroupAdds(
+              on: !confirmed.groupAdds,
+            ),
+    );
+  }
+}
+
+/// "Who can message you" (F9): Everyone or People you follow, one of them
+/// chosen. Shows the server's value; disabled while a save runs. With the flag
+/// off (or refused) only Everyone is offered, so a "People you follow" account
+/// can always go back (the undo rule).
+class WhoCanMessageGroup extends StatelessWidget {
+  const WhoCanMessageGroup({super.key, required this.followingAllowed});
 
   /// Whether "People you follow" may be chosen (the flag is on).
   final bool followingAllowed;
@@ -161,20 +194,25 @@ class WhoCanMessageRow extends StatelessWidget {
     if (confirmed == null) return const SizedBox.shrink();
     final current = confirmed.whoCanMessage;
     final offerFollowing = followingAllowed && !state.followingRefused;
-    return SettingsChoiceRow<WhoCanMessage>(
-      icon: Icons.forum_outlined,
+    return SettingsGroup(
       title: kWhoCanMessageTitle,
-      selected: current,
-      choices: [
+      icons: false,
+      rows: [
         for (final who in WhoCanMessage.values)
           if (who == WhoCanMessage.everyone || who == current || offerFollowing)
-            SettingsChoice(who, who.label),
+            SettingsRow(
+              icon: null,
+              title: who.label,
+              subtitle: who.meaning,
+              chosen: who == current,
+              busy: state.savingWho == who,
+              onTap: state.busy
+                  ? null
+                  : () => context.read<MessagePrivacyCubit>().setWhoCanMessage(
+                      who,
+                    ),
+            ),
       ],
-      note: kWhoCanMessageNote,
-      busy: state.savingWho != null,
-      onSelected: state.busy
-          ? null
-          : (who) => context.read<MessagePrivacyCubit>().setWhoCanMessage(who),
     );
   }
 }

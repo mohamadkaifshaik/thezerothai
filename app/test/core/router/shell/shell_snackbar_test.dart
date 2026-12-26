@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
@@ -64,7 +65,7 @@ void main() {
       expect(snack.overlaps(bar), isTrue);
       final fab = find.descendant(
         of: find.byType(ResponsiveScaffold),
-        matching: find.byType(FloatingActionButton),
+        matching: find.byType(AppFab),
       );
       expect(fab.evaluate().isNotEmpty, hasFab);
 

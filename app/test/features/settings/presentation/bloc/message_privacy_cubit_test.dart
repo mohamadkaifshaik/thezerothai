@@ -106,6 +106,32 @@ void main() {
     });
   });
 
+  test('being added to groups: off is saved, on is the default, the same '
+      'value sends nothing', () async {
+    when(
+      () => repo.updateProfile(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        groupAdds: any(named: 'groupAdds'),
+      ),
+    ).thenAnswer((_) async => _profile()..groupAddsOff = true);
+    store.record(_profile());
+    final cubit = build();
+    expect(cubit.state.confirmed?.groupAdds, isTrue);
+    await cubit.setGroupAdds(on: true);
+    final saving = cubit.setGroupAdds(on: false);
+    expect(cubit.state.savingGroupAdds, isFalse);
+    expect(cubit.state.busy, isTrue);
+    await saving;
+    expect(cubit.state.confirmed?.groupAdds, isFalse);
+    expect(cubit.state.busy, isFalse);
+    verify(
+      () => repo.updateProfile(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        groupAdds: false,
+      ),
+    ).called(1);
+  });
+
   group('read receipts', () {
     blocTest<MessagePrivacyCubit, MessagePrivacyState>(
       'on: shows the server value while saving, then the server answer',

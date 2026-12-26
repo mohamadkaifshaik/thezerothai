@@ -1,45 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../shared/format/scheduled_time.dart';
-
-/// The "Schedule post" action in the composer's tool row: a
-/// schedule-send icon that is filled and accent-coloured while a schedule is
-/// set. Disabled while the post is being sent.
-class ScheduleButton extends StatelessWidget {
-  const ScheduleButton({
-    super.key,
-    required this.scheduled,
-    required this.enabled,
-    required this.onPressed,
-    this.tooltip = 'Schedule post',
-  });
-
-  /// A schedule is set.
-  final bool scheduled;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  /// The tooltip; the reason when the button is off for a rule (a poll).
-  final String tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      isSelected: scheduled,
-      icon: const Icon(Icons.schedule_outlined),
-      selectedIcon: Icon(
-        Icons.schedule_send,
-        color: context.appColors.accentText,
-      ),
-      onPressed: enabled ? onPressed : null,
-    );
-  }
-}
 
 /// "Will send on Sun, Oct 25, 2026 at 9:37 PM" above the text of the composer
 /// once a schedule is set (X shows it above the audience pill; this app has
@@ -89,11 +56,7 @@ class ScheduleLine extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.schedule_outlined,
-                    size: AppIconSize.md,
-                    color: color,
-                  ),
+                  DzIcon(DzIcons.clock, size: AppIconSize.md, color: color),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(
                     child: Text(

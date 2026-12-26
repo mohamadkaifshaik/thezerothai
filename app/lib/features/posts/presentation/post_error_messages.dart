@@ -74,7 +74,7 @@ String createPostErrorMessage(AppException error, {bool video = false}) {
       error,
       emailNotVerifiedMessage: 'Please verify your email address to post.',
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so posting is paused. '
+          'DZEROTH is in a limited mode right now, so posting is paused. '
           'Please try again shortly.',
       networkMessage:
           'No connection. Your post was not sent; check your network and try '
@@ -110,7 +110,7 @@ String replyErrorMessage(AppException error, {String communityName = ''}) {
       'No connection. Your reply was not sent; check your network and try '
           'again.',
     DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so replying is paused. '
+      'DZEROTH is in a limited mode right now, so replying is paused. '
           'Please try again shortly.',
     ValidationException() =>
       "This reply can't be sent. Check the text and try again.",
@@ -146,7 +146,7 @@ String quoteErrorMessage(AppException error) {
       'No connection. Your quote was not sent; check your network and try '
           'again.',
     DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so quoting is paused. '
+      'DZEROTH is in a limited mode right now, so quoting is paused. '
           'Please try again shortly.',
     ValidationException() =>
       "This quote can't be sent. Check the text and try again.",
@@ -195,7 +195,7 @@ String scheduleErrorMessage(AppException error) {
       "Couldn't confirm your post was scheduled. Tap Schedule to try again, "
           'or check Scheduled posts.',
     DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so scheduling is paused. '
+      'DZEROTH is in a limited mode right now, so scheduling is paused. '
           'Please try again shortly.',
     ValidationException() =>
       "This post can't be scheduled. Check the text and try again.",

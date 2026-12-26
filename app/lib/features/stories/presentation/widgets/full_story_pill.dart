@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../domain/story_labels.dart';
@@ -8,18 +10,11 @@ import '../../domain/story_labels.dart';
 /// teal for an outcome added, amber for developing, violet for disputed, red
 /// for a scam warning.
 ({Color fg, Color bg}) storyToneColors(BuildContext context, StoryPillTone t) {
+  final colors = context.appColors;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (t) {
-    StoryPillTone.verified => (
-      fg: dark ? AppPalette.tealElectric : AppPalette.tealText,
-      bg: AppPalette.teal.withValues(alpha: dark ? 0.18 : 0.12),
-    ),
-    StoryPillTone.developing => (
-      fg: dark ? AppPalette.amberOnDark : AppPalette.amberOnLight,
-      bg: dark
-          ? AppPalette.amberOnDark.withValues(alpha: 0.16)
-          : AppPalette.warningSurfaceLight,
-    ),
+    StoryPillTone.verified => (fg: colors.accentText, bg: colors.tealTint),
+    StoryPillTone.developing => (fg: colors.warning, bg: colors.warningTint),
     StoryPillTone.disputed => (
       fg: dark ? AppPalette.disputedOnDark : AppPalette.disputedOnLight,
       bg: dark
@@ -27,10 +22,8 @@ import '../../domain/story_labels.dart';
           : AppPalette.disputedSurfaceLight,
     ),
     StoryPillTone.scam => (
-      fg: dark ? AppPalette.dangerOnDark : AppPalette.danger,
-      bg: dark
-          ? AppPalette.dangerOnDark.withValues(alpha: 0.16)
-          : AppPalette.dangerSurfaceLight,
+      fg: Theme.of(context).colorScheme.error,
+      bg: colors.dangerTint,
     ),
   };
 }
@@ -59,9 +52,9 @@ class FullStoryPill extends StatelessWidget {
     final label = storyPillLabel(summary);
     final icon = switch (tone) {
       // No check mark: it would read as the account verification badge.
-      StoryPillTone.verified => Icons.timeline,
-      StoryPillTone.developing => Icons.timelapse,
-      StoryPillTone.disputed => Icons.forum_outlined,
+      StoryPillTone.verified => DzIcons.studio,
+      StoryPillTone.developing => DzIcons.clock,
+      StoryPillTone.disputed => DzIcons.mail,
       StoryPillTone.scam => null,
     };
     return Align(
@@ -98,7 +91,7 @@ class FullStoryPill extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (icon != null) ...[
-                          Icon(icon, size: 16, color: c.fg),
+                          DzIcon(icon, size: 16, color: c.fg),
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         Flexible(
@@ -114,7 +107,7 @@ class FullStoryPill extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        Icon(Icons.chevron_right, size: 16, color: c.fg),
+                        DzIcon(DzIcons.chevronRight, size: 16, color: c.fg),
                       ],
                     ),
                   ),

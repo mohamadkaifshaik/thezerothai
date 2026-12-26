@@ -3,6 +3,8 @@ package ratelimit
 import (
 	"net/http"
 	"strconv"
+
+	"connectrpc.com/connect"
 )
 
 // PreAuthIPMiddleware is plain net/http middleware (not a Connect interceptor) that rate-limits by client
@@ -29,6 +31,7 @@ func PreAuthIPMiddleware(limiter *Limiter, trustedProxyHops int, exemptPaths map
 		if limiter == nil {
 			return next
 		}
+		errs := connect.NewErrorWriter()
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if _, exempt := exemptPaths[r.URL.Path]; exempt {
 				next.ServeHTTP(w, r)
@@ -39,6 +42,12 @@ func PreAuthIPMiddleware(limiter *Limiter, trustedProxyHops int, exemptPaths map
 			if ip, ok := IPBudgetKey(ResolveClientIP(r.Header, trustedProxyHops).IP); ok {
 				if allowed, wait := limiter.Allow(ip); !allowed {
 					w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+					// An RPC gets the RATE_LIMITED error every other limit answers. A plain 429 reads as UNAVAILABLE to a Connect
+					// client, which the app retries at once and shows as a connection failure.
+					if r.Method == http.MethodPost && errs.IsSupported(r) {
+						_ = errs.Write(w, r, rateLimited(wait))
+						return
+					}
 					http.Error(w, "too many requests, please slow down", http.StatusTooManyRequests)
 					return
 				}

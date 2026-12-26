@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -153,9 +155,7 @@ class ArticleCoverFallback extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(gradient: AppGradients.communityCover),
     child: showIcon
-        ? const Center(
-            child: Icon(Icons.article_outlined, color: AppPalette.white),
-          )
+        ? const Center(child: DzIcon(DzIcons.document, color: AppPalette.white))
         : null,
   );
 }

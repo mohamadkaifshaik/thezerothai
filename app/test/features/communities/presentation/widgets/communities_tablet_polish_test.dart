@@ -33,7 +33,7 @@ void main() {
         'no pane', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _communityPath, width: 1024);
-      expect(find.text('About this Community'), findsNothing);
+      expect(find.text('About this community'), findsNothing);
       expect(
         inCommunitiesPage(find.text('Openings, endgames and puzzles')),
         findsOneWidget,
@@ -46,7 +46,7 @@ void main() {
       final rig = CommunitiesTabletRig();
       rig.server.description = '';
       await rig.pump(tester, location: _communityPath, width: 1024);
-      expect(find.text('About this Community'), findsNothing);
+      expect(find.text('About this community'), findsNothing);
       await tester.tap(find.text('About'));
       await tester.pumpAndSettle();
       expect(inCommunitiesPage(find.text('Rules')), findsOneWidget);
@@ -57,7 +57,7 @@ void main() {
     ) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _communityPath, width: 744);
-      expect(find.text('About this Community'), findsNothing);
+      expect(find.text('About this community'), findsNothing);
     });
   });
 

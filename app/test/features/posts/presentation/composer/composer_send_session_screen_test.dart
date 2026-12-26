@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
+
 import 'dart:async';
 
 import 'package:drift/native.dart';
@@ -18,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/rigs/composer_rig.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fakes/fake_posts_server.dart';
+import '../../../../support/helpers/composer_tools.dart';
 
 /// Ends [epoch] as it commits a post, before it answers: the account
 /// switched while the post was landing.
@@ -242,7 +245,7 @@ void main() {
       );
       await tester.enterText(find.byType(TextField), 'from the old account');
       await tester.pump();
-      await tester.tap(find.text('Everyone can reply'));
+      await tester.tap(composerPill(DzIcons.reply));
       await tester.pumpAndSettle();
       expect(find.text('Who can reply?'), findsOneWidget);
 

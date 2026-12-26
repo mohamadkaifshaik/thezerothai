@@ -6,7 +6,7 @@ import '../../support/helpers/app_fonts.dart';
 import '../../support/helpers/contrast.dart';
 import '../../support/rigs/theme_harness.dart';
 
-const _sample = 'Dzeroth weight axis ₹235 · Hamburgefonstiv';
+const _sample = 'DZEROTH weight axis ₹235 · Hamburgefonstiv';
 
 double _width(TextStyle style) {
   final painter = TextPainter(
@@ -40,16 +40,16 @@ Map<String, TextStyle> _styles(TextTheme t) => {
 const _scale = <String, (String, double, FontWeight, double)>{
   'displayLarge': ('Inter', 52, FontWeight.w800, 1.02),
   'displayMedium': ('Inter', 40, FontWeight.w800, 1.02),
-  'displaySmall': ('Inter', 28, FontWeight.w800, 1.02),
+  'displaySmall': ('Inter', 28, FontWeight.w800, 33 / 28),
   'headlineLarge': ('Inter', 24, FontWeight.w800, 1.25),
   'headlineMedium': ('Inter', 22, FontWeight.w800, 1.25),
   'headlineSmall': ('Inter', 20, FontWeight.w800, 1.25),
   'titleLarge': ('Inter', 20, FontWeight.w800, 1.25),
-  'titleMedium': ('Inter', 17, FontWeight.w700, 1.3),
+  'titleMedium': ('Inter', 17, FontWeight.w700, 24 / 17),
   'titleSmall': ('Inter', 15, FontWeight.w700, 1.33),
-  'bodyLarge': ('Inter', 15, FontWeight.w500, 1.42),
-  'bodyMedium': ('Inter', 14, FontWeight.w500, 1.4),
-  'bodySmall': ('Inter', 13, FontWeight.w500, 1.35),
+  'bodyLarge': ('Inter', 15, FontWeight.w400, 22 / 15),
+  'bodyMedium': ('Inter', 14, FontWeight.w400, 20 / 14),
+  'bodySmall': ('Inter', 13, FontWeight.w400, 18 / 13),
   'labelLarge': ('Inter', 15, FontWeight.w700, 1.33),
   'labelMedium': ('Inter', 14, FontWeight.w600, 1.33),
   'labelSmall': ('Inter', 12, FontWeight.w600, 1.33),
@@ -67,18 +67,6 @@ class _Specimen extends StatelessWidget {
       children: [
         Text('PLANS NEAR YOU', style: AppTextStyles.eyebrow(theme)),
         Text('DZEROTH', style: AppTextStyles.wordmark(theme)),
-        Text.rich(
-          TextSpan(
-            text: 'Say it ',
-            style: styles['displaySmall'],
-            children: [
-              TextSpan(
-                text: 'first.',
-                style: AppTextStyles.displayAccent(theme),
-              ),
-            ],
-          ),
-        ),
         for (final entry in styles.entries)
           Text('${entry.key} ₹235 · it’s …', style: entry.value),
         Text(
@@ -177,10 +165,16 @@ void main() {
 
       test('$name: tracking is relative to size', () {
         for (final MapEntry(:key, :value) in styles.entries) {
-          final expected = key.startsWith('display')
-              ? AppTypeTokens.displayTracking * value.fontSize!
-              : 0.0;
-          expect(value.letterSpacing, closeTo(expected, 1e-9), reason: key);
+          final em = switch (key) {
+            'displaySmall' => -0.03,
+            'titleMedium' => -0.01,
+            _ => key.startsWith('display') ? AppTypeTokens.displayTracking : 0,
+          };
+          expect(
+            value.letterSpacing,
+            closeTo(em * value.fontSize!, 1e-9),
+            reason: key,
+          );
         }
       });
 
@@ -190,7 +184,6 @@ void main() {
           AppTextStyles.eyebrow(theme),
           AppTextStyles.wordmark(theme),
           AppTextStyles.dzBodyDetail(theme),
-          AppTextStyles.displayAccent(theme),
         ];
         for (final style in all) {
           expect(style.fontSize, greaterThanOrEqualTo(12));
@@ -206,7 +199,6 @@ void main() {
       });
 
       test('$name: AppTextStyles', () {
-        final colors = theme.extension<AppColors>()!;
         final eyebrow = AppTextStyles.eyebrow(theme);
         expect(eyebrow.fontFamily, AppFonts.display);
         expect(eyebrow.fontSize, 12);
@@ -220,24 +212,12 @@ void main() {
         final focal = AppTextStyles.dzBodyDetail(theme);
         expect(focal.fontFamily, AppFonts.body);
         expect(focal.fontSize, 19);
+        expect(focal.fontSize! * focal.height!, closeTo(27, 1e-9));
+        // The eyebrow's colour stays AA on the page.
         expect(
-          focal.fontSize! * focal.height!,
-          closeTo(27, 1e-9),
+          contrast(eyebrow.color!, theme.colorScheme.surface),
+          greaterThanOrEqualTo(4.5),
         );
-        for (final size in AppTypeTokens.displaySizes) {
-          final accent = AppTextStyles.displayAccent(theme, size: size);
-          expect(accent.fontFamily, AppFonts.display);
-          expect(accent.fontWeight, FontWeight.w800);
-          expect(accent.letterSpacing, closeTo(-0.035 * size, 1e-9));
-          expect(accent.color, colors.accentText);
-        }
-        // Accent and eyebrow colours stay AA on the page.
-        for (final style in [eyebrow, AppTextStyles.displayAccent(theme)]) {
-          expect(
-            contrast(style.color!, theme.colorScheme.surface),
-            greaterThanOrEqualTo(4.5),
-          );
-        }
       });
     }
   });

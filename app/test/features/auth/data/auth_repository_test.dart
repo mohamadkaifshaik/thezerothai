@@ -29,6 +29,8 @@ class _MockUserCredential extends Mock implements fb.UserCredential {}
 
 class _MockUser extends Mock implements fb.User {}
 
+class _MockIdTokenResult extends Mock implements fb.IdTokenResult {}
+
 class _MockUserInfo extends Mock implements fb.UserInfo {}
 
 class _MockUserMetadata extends Mock implements fb.UserMetadata {}
@@ -993,6 +995,47 @@ void main() {
         verifyNever(() => user.getIdToken(true));
       },
     );
+
+    group('onReauthenticated', () {
+      final before = DateTime.now().subtract(const Duration(days: 20));
+
+      Future<List<DateTime?>> confirm() async {
+        final told = <DateTime?>[];
+        final auth = repo()..onReauthenticated = told.add;
+        await auth.reauthenticate(promptPassword: () async => 'pw');
+        await pumpEventQueue();
+        return told;
+      }
+
+      setUp(() {
+        stubProviders('password');
+        when(() => user.reauthenticateWithCredential(any()))
+            .thenAnswer((_) async => _MockUserCredential());
+      });
+
+      test('gets the sign-in time from before the new sign-in', () async {
+        final token = _MockIdTokenResult();
+        when(() => token.authTime).thenReturn(before);
+        when(() => user.getIdTokenResult()).thenAnswer((_) async => token);
+
+        expect(await confirm(), [before]);
+        verifyInOrder([
+          () => user.getIdTokenResult(),
+          () => user.reauthenticateWithCredential(any()),
+        ]);
+      });
+
+      test('gets null when the token cannot be read', () async {
+        when(() => user.getIdTokenResult()).thenThrow(StateError('no token'));
+        expect(await confirm(), [null]);
+      });
+
+      test('is not told of a refused password', () async {
+        when(() => user.reauthenticateWithCredential(any()))
+            .thenThrow(fb.FirebaseAuthException(code: 'wrong-password'));
+        await expectLater(confirm(), throwsA(isA<AuthFailure>()));
+      });
+    });
 
     test('google on web uses the popup', () async {
       stubProviders('google.com');

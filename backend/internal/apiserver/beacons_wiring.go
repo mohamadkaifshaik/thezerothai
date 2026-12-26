@@ -44,7 +44,7 @@ func (n beaconNotifier) RequestAccepted(ctx context.Context, e beacons.Participa
 // no second push).
 func (n beaconNotifier) Cancelled(ctx context.Context, e beacons.CancelEvent) error {
 	return n.chunked(ctx, notifications.Event{
-		Type: notifications.TypeBeaconCancelled, ActorID: e.OrganiserUID, BeaconID: e.BeaconID, At: e.At,
+		Type: notifications.TypeBeaconCancelled, ActorID: e.OrganiserUID, ActorGone: e.HostGone, BeaconID: e.BeaconID, At: e.At,
 	}, e.ParticipantUIDs)
 }
 

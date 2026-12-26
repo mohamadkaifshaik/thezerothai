@@ -1,4 +1,3 @@
-import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -15,6 +14,8 @@ import 'package:dzeroth/features/location/presentation/location_rationale_screen
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -153,11 +154,12 @@ void main() {
 
     // The catalogue's cities with neighbourhoods, the most first: no city is
     // built into the app, and nothing is chosen for the user.
-    final chips = find.byType(AppFilterPill);
+    final rows = find.byType(AreaRow);
     expect(
-      tester.widgetList<AppFilterPill>(chips).map((b) => b.label),
+      tester.widgetList<AreaRow>(rows).map((r) => r.label),
       orderedEquals(['Bengaluru', 'Testville', 'Otherton']),
     );
+    expect(tester.widgetList<AreaRow>(rows).any((r) => r.chosen), isFalse);
     expect(find.text('Choose an area'), findsOneWidget);
     expect(find.text('See plans'), findsOneWidget);
     expect(
@@ -168,15 +170,18 @@ void main() {
           .onPressed,
       isNull,
     );
-    expect(tester.getSize(chips.first).height, 48);
-    expect(tester.getTopLeft(chips.first).dy, closeTo(443, 1));
+    // The map, the search, the list; the button at the bottom.
     expect(
-      tester.getRect(find.byType(TextField)),
-      const Rect.fromLTWH(20, 383, 350, 48),
+      tester.getRect(find.byType(AreaMap)).bottom,
+      lessThan(tester.getRect(find.byType(TextField)).top),
     );
     expect(
-      tester.getRect(find.widgetWithText(AppPillButton, 'See plans')),
-      const Rect.fromLTWH(20, 716, 350, 52),
+      tester.getRect(find.byType(TextField)).bottom,
+      lessThan(tester.getRect(rows.first).top),
+    );
+    expect(
+      tester.getRect(find.widgetWithText(AppPillButton, 'See plans')).bottom,
+      844 - 20,
     );
 
     await tester.tap(find.text('Testville'));
@@ -186,6 +191,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Kora');
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Koramangala'));
     await tester.tap(find.text('Koramangala'));
     await tester.pumpAndSettle();
     expect(find.text('See plans in Koramangala'), findsOneWidget);
@@ -218,11 +224,11 @@ void main() {
     expect(find.byType(LocationRationaleScreen), findsOneWidget);
 
     final adult = find.text(kLocationAdultTick);
-    await tester.scrollUntilVisible(adult, 200);
+    await tester.ensureVisible(adult);
     await tester.tap(adult);
     await tester.pumpAndSettle();
     final continueButton = find.text(kLocationContinue);
-    await tester.scrollUntilVisible(continueButton, 100);
+    await tester.ensureVisible(continueButton);
     await tester.tap(continueButton);
     await tester.pumpAndSettle();
     expect(repo.settings.area, fakeAreaTwo);
@@ -262,7 +268,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Skip for now'));
+    await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRouter.homePath);
     expect(repo.settings.area, isNull);
@@ -276,7 +282,7 @@ void main() {
       _OnboardingRepository(),
       onboarding: _onboardingWith({'location'}),
     );
-    expect(find.text('2 of 2'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 2 of 2'), findsOneWidget);
   });
 
   testWidgets('with the photo step on, the area step is 3 of 3', (
@@ -287,6 +293,6 @@ void main() {
       _OnboardingRepository(),
       onboarding: _onboardingWith({'media', 'location'}),
     );
-    expect(find.text('3 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 3 of 3'), findsOneWidget);
   });
 }

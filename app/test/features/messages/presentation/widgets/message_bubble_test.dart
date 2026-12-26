@@ -119,7 +119,7 @@ void main() {
 
   group('look', () {
     testWidgets(
-      'light chat has navy outgoing bubbles and white incoming bubbles',
+      'light chat has navy outgoing bubbles and grey incoming bubbles',
       (tester) async {
         await pumpThemed(
           tester,
@@ -139,7 +139,7 @@ void main() {
                     .decoration
                 as BoxDecoration;
         expect(look(1).color, AppPalette.navy);
-        expect(look(2).color, AppPalette.white);
+        expect(look(2).color, AppPalette.lightContainerHigh);
         final mine = tester.widget<Text>(
           find.descendant(
             of: find.byKey(ValueKey('bubble-${hexId(1)}')),

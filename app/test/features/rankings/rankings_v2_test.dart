@@ -377,7 +377,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final bar = tester.getRect(find.text("You're 2nd in Hyderabad"));
+      final bar = tester.getRect(find.text('2nd in Hyderabad'));
       expect(bar.bottom, lessThanOrEqualTo(844 - 96));
       await cubit.close();
     });

@@ -1,6 +1,8 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/helpers/dz_finders.dart';
 import '../support/fakes/drawn_pictures.dart';
 import '../support/fakes/photo_viewer_fakes.dart';
 import '../support/helpers/screen_golden.dart';
@@ -59,7 +61,7 @@ void main() {
       rig,
       find
           .ancestor(
-            of: find.byIcon(Icons.more_vert),
+            of: findDz(DzIcons.moreVertical),
             matching: find.byType(IconButton),
           )
           .first,

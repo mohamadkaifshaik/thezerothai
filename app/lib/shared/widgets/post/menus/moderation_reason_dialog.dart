@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../primitives/buttons/app_pill_button.dart';
 import '../../primitives/inputs/app_text_field.dart';
 import '../../primitives/overlays/app_dialog.dart';
+import '../../primitives/display/app_chip.dart';
 
 /// The most code points a moderator's reason has (the server's limit).
 const kModerationReasonMaxLength = 160;
@@ -80,10 +81,11 @@ class _ReasonDialogState extends State<_ReasonDialog> {
               children: [
                 for (final (i, rule) in widget.rules.indexed)
                   if ('Rule ${i + 1}, $rule' case final text)
-                    ChoiceChip(
-                      label: Text(text),
+                    AppFilterPill(
+                      label: text,
+                      maxLines: null,
                       selected: _text == text,
-                      onSelected: (on) => _reason.text = on ? text : '',
+                      onPressed: () => _reason.text = _text == text ? '' : text,
                     ),
               ],
             ),

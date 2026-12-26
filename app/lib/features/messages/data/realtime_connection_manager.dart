@@ -114,28 +114,6 @@ class RealtimeConnectionManager {
     unawaited(_connect());
   }
 
-  /// Sends an ephemeral typing indicator (never persisted on the server).
-  void sendTyping({
-    required String conversationId,
-    required String peerUid,
-    required bool typing,
-  }) {
-    final sock = _socket;
-    if (sock == null || !_connected.value) return;
-    try {
-      sock.send(
-        jsonEncode({
-          'type': 'typing',
-          'conversation_id': conversationId,
-          'peer_uid': peerUid,
-          'typing': typing,
-        }),
-      );
-    } on Object {
-      _handleDisconnect(_connectEpoch);
-    }
-  }
-
   Future<void> _connect() async {
     if (!_running || _disposed) return;
     final epoch = ++_connectEpoch;

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/widgets/states/app_tap_area.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,9 +93,23 @@ void expectNoOverflow(WidgetTester tester) {
 /// [finder] is at least 48 x 48 dp (`AppSpacing.minTapTarget`), the target
 /// the `ui-catalog` demands of every control. Pass the widget that owns the
 /// target (a button, an `IconButton`, the semantics node of a link), not its
-/// visual (a 36dp pill sits in a 48dp padded button).
+/// visual (a 36dp pill sits in a 48dp padded button). A control inside an
+/// `AppTapArea` (or that is one) is measured by what a tap reaches.
 void expectMinTarget(WidgetTester tester, Finder finder, {String? reason}) {
-  final size = tester.getSize(finder.first);
+  final drawn = tester.getSize(finder.first);
+  final areas = find.byWidgetPredicate(
+    (w) => w is AppTapArea && w.mergeSemantics,
+  );
+  final around =
+      [
+            ...find.descendant(of: finder.first, matching: areas).evaluate(),
+            ...find
+                .ancestor(of: finder.first, matching: areas, matchRoot: true)
+                .evaluate(),
+          ]
+          .map((e) => e.renderObject! as RenderAppTapArea)
+          .where((area) => area.size == drawn);
+  final size = around.isEmpty ? drawn : around.first.hitRect.size;
   final why = reason ?? finder.describeMatch(Plurality.one);
   expect(
     size.width,

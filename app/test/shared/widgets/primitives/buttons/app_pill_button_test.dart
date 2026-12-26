@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -269,7 +270,12 @@ void main() {
       );
 
       expect(tester.getSize(find.byType(Ink)).width, 300);
-      expect(tester.getSize(find.byType(Ink)).height, AppSpacing.minTapTarget);
+      // 44 dp of pill in a 48 dp tap target.
+      expect(tester.getSize(find.byType(Ink)).height, 44);
+      expect(
+        tester.getSize(find.byType(AppPillButton)).height,
+        AppSpacing.minTapTarget,
+      );
     });
 
     testWidgets('long label with icon at 2.0 scale and 320 dp does not '
@@ -286,7 +292,7 @@ void main() {
                 width: 280,
                 child: AppPillButton(
                   label: 'Post to everyone who follows you',
-                  icon: Icons.send,
+                  icon: DzIcons.send,
                   busy: busy,
                   onPressed: () {},
                 ),
@@ -304,26 +310,11 @@ void main() {
       // Compiles only while the constructor stays const.
       const button = AppPillButton(
         label: 'const',
-        icon: Icons.send,
+        icon: DzIcons.send,
         onPressed: null,
       );
       await tester.pumpWidget(_host(button));
       expect(find.text('const'), findsOneWidget);
-    });
-
-    testWidgets('the glow is static: it stays under reduced motion', (
-      tester,
-    ) async {
-      await pumpThemed(
-        tester,
-        AppPillButton(label: 'Post', onPressed: () {}),
-        disableAnimations: true,
-      );
-      final d =
-          tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
-      expect(d.boxShadow, AppShadows.primaryGlow);
-      expect(d.color, AppPalette.tealElectric);
-      expect(d.gradient, isNull);
     });
 
     testWidgets('singleLine ellipsizes (the form header caps the width)', (
@@ -354,16 +345,14 @@ void main() {
       expect(b.size, AppButtonSize.regular);
     });
 
-    testWidgets('primary is flat teal with a glow; disabled has no glow', (
-      tester,
-    ) async {
+    testWidgets('primary is flat teal; disabled is not', (tester) async {
       await tester.pumpWidget(
         _host(AppPillButton(label: 'Post', onPressed: () {})),
       );
       var d = tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
       expect(d.color, AppPalette.tealElectric);
       expect(d.gradient, isNull);
-      expect(d.boxShadow, AppShadows.primaryGlow);
+      expect(d.boxShadow, isNull);
 
       await tester.pumpWidget(
         _host(const AppPillButton(label: 'Post', onPressed: null)),
@@ -463,7 +452,7 @@ void main() {
                     Expanded(
                       child: AppPillButton(
                         label: 'Post to everyone who follows you',
-                        icon: Icons.send,
+                        icon: DzIcons.send,
                         variant: variant,
                         onPressed: () {},
                       ),

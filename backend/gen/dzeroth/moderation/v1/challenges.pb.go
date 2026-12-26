@@ -198,6 +198,8 @@ const (
 	ModLogKind_MOD_LOG_KIND_LOCKDOWN           ModLogKind = 4
 	ModLogKind_MOD_LOG_KIND_TAKEDOWN           ModLogKind = 5
 	ModLogKind_MOD_LOG_KIND_RESTORED           ModLogKind = 6
+	// The author answered a challenge without accepting it.
+	ModLogKind_MOD_LOG_KIND_AUTHOR_REPLIED ModLogKind = 7
 )
 
 // Enum value maps for ModLogKind.
@@ -210,6 +212,7 @@ var (
 		4: "MOD_LOG_KIND_LOCKDOWN",
 		5: "MOD_LOG_KIND_TAKEDOWN",
 		6: "MOD_LOG_KIND_RESTORED",
+		7: "MOD_LOG_KIND_AUTHOR_REPLIED",
 	}
 	ModLogKind_value = map[string]int32{
 		"MOD_LOG_KIND_UNSPECIFIED":        0,
@@ -219,6 +222,7 @@ var (
 		"MOD_LOG_KIND_LOCKDOWN":           4,
 		"MOD_LOG_KIND_TAKEDOWN":           5,
 		"MOD_LOG_KIND_RESTORED":           6,
+		"MOD_LOG_KIND_AUTHOR_REPLIED":     7,
 	}
 )
 
@@ -247,6 +251,59 @@ func (x ModLogKind) Number() protoreflect.EnumNumber {
 // Deprecated: Use ModLogKind.Descriptor instead.
 func (ModLogKind) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_moderation_v1_challenges_proto_rawDescGZIP(), []int{3}
+}
+
+// Who settled a challenge. A role, never a person.
+type ModLogDecider int32
+
+const (
+	ModLogDecider_MOD_LOG_DECIDER_UNSPECIFIED ModLogDecider = 0
+	ModLogDecider_MOD_LOG_DECIDER_AUTHOR      ModLogDecider = 1
+	ModLogDecider_MOD_LOG_DECIDER_READERS     ModLogDecider = 2
+	ModLogDecider_MOD_LOG_DECIDER_MODERATOR   ModLogDecider = 3
+)
+
+// Enum value maps for ModLogDecider.
+var (
+	ModLogDecider_name = map[int32]string{
+		0: "MOD_LOG_DECIDER_UNSPECIFIED",
+		1: "MOD_LOG_DECIDER_AUTHOR",
+		2: "MOD_LOG_DECIDER_READERS",
+		3: "MOD_LOG_DECIDER_MODERATOR",
+	}
+	ModLogDecider_value = map[string]int32{
+		"MOD_LOG_DECIDER_UNSPECIFIED": 0,
+		"MOD_LOG_DECIDER_AUTHOR":      1,
+		"MOD_LOG_DECIDER_READERS":     2,
+		"MOD_LOG_DECIDER_MODERATOR":   3,
+	}
+)
+
+func (x ModLogDecider) Enum() *ModLogDecider {
+	p := new(ModLogDecider)
+	*p = x
+	return p
+}
+
+func (x ModLogDecider) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ModLogDecider) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_moderation_v1_challenges_proto_enumTypes[4].Descriptor()
+}
+
+func (ModLogDecider) Type() protoreflect.EnumType {
+	return &file_dzeroth_moderation_v1_challenges_proto_enumTypes[4]
+}
+
+func (x ModLogDecider) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ModLogDecider.Descriptor instead.
+func (ModLogDecider) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_challenges_proto_rawDescGZIP(), []int{4}
 }
 
 type Challenge struct {
@@ -382,11 +439,22 @@ func (x *Challenge) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 type ModLogEntry struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	Kind          ModLogKind             `protobuf:"varint,2,opt,name=kind,proto3,enum=dzeroth.moderation.v1.ModLogKind" json:"kind,omitempty"`
-	Summary       string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	EntryId string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	Kind    ModLogKind             `protobuf:"varint,2,opt,name=kind,proto3,enum=dzeroth.moderation.v1.ModLogKind" json:"kind,omitempty"`
+	// The entry in one English line, for a client that does not read the fields below.
+	Summary   string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// CHALLENGE_OPENED: the label asked for. CHALLENGE_RESOLVED: the label the post has now. UNSPECIFIED on an entry
+	// written before these fields: only summary says what happened.
+	Label v1.ContentLabel `protobuf:"varint,5,opt,name=label,proto3,enum=dzeroth.posts.v1.ContentLabel" json:"label,omitempty"`
+	// CHALLENGE_RESOLVED: whether the label changed, who decided, and the readers' votes when they did.
+	LabelChanged bool          `protobuf:"varint,6,opt,name=label_changed,json=labelChanged,proto3" json:"label_changed,omitempty"`
+	DecidedBy    ModLogDecider `protobuf:"varint,7,opt,name=decided_by,json=decidedBy,proto3,enum=dzeroth.moderation.v1.ModLogDecider" json:"decided_by,omitempty"`
+	UpholdVotes  int32         `protobuf:"varint,8,opt,name=uphold_votes,json=upholdVotes,proto3" json:"uphold_votes,omitempty"`
+	RejectVotes  int32         `protobuf:"varint,9,opt,name=reject_votes,json=rejectVotes,proto3" json:"reject_votes,omitempty"`
+	// AUTHOR_REPLIED: the author's own public words. "" when they added none.
+	Text          string `protobuf:"bytes,10,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -447,6 +515,48 @@ func (x *ModLogEntry) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *ModLogEntry) GetLabel() v1.ContentLabel {
+	if x != nil {
+		return x.Label
+	}
+	return v1.ContentLabel(0)
+}
+
+func (x *ModLogEntry) GetLabelChanged() bool {
+	if x != nil {
+		return x.LabelChanged
+	}
+	return false
+}
+
+func (x *ModLogEntry) GetDecidedBy() ModLogDecider {
+	if x != nil {
+		return x.DecidedBy
+	}
+	return ModLogDecider_MOD_LOG_DECIDER_UNSPECIFIED
+}
+
+func (x *ModLogEntry) GetUpholdVotes() int32 {
+	if x != nil {
+		return x.UpholdVotes
+	}
+	return 0
+}
+
+func (x *ModLogEntry) GetRejectVotes() int32 {
+	if x != nil {
+		return x.RejectVotes
+	}
+	return 0
+}
+
+func (x *ModLogEntry) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
 }
 
 type CreateChallengeRequest struct {
@@ -1006,13 +1116,21 @@ const file_dzeroth_moderation_v1_challenges_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xb4\x01\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xae\x03\n" +
 	"\vModLogEntry\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x125\n" +
 	"\x04kind\x18\x02 \x01(\x0e2!.dzeroth.moderation.v1.ModLogKindR\x04kind\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xc8\x01\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x124\n" +
+	"\x05label\x18\x05 \x01(\x0e2\x1e.dzeroth.posts.v1.ContentLabelR\x05label\x12#\n" +
+	"\rlabel_changed\x18\x06 \x01(\bR\flabelChanged\x12C\n" +
+	"\n" +
+	"decided_by\x18\a \x01(\x0e2$.dzeroth.moderation.v1.ModLogDeciderR\tdecidedBy\x12!\n" +
+	"\fuphold_votes\x18\b \x01(\x05R\vupholdVotes\x12!\n" +
+	"\freject_votes\x18\t \x01(\x05R\vrejectVotes\x12\x12\n" +
+	"\x04text\x18\n" +
+	" \x01(\tR\x04text\"\xc8\x01\n" +
 	"\x16CreateChallengeRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x17\n" +
 	"\apost_id\x18\x02 \x01(\tR\x06postId\x12E\n" +
@@ -1063,7 +1181,7 @@ const file_dzeroth_moderation_v1_challenges_proto_rawDesc = "" +
 	"\x12ChallengeVoteValue\x12$\n" +
 	" CHALLENGE_VOTE_VALUE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bCHALLENGE_VOTE_VALUE_UPHOLD\x10\x01\x12\x1f\n" +
-	"\x1bCHALLENGE_VOTE_VALUE_REJECT\x10\x02*\xdf\x01\n" +
+	"\x1bCHALLENGE_VOTE_VALUE_REJECT\x10\x02*\x80\x02\n" +
 	"\n" +
 	"ModLogKind\x12\x1c\n" +
 	"\x18MOD_LOG_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
@@ -1072,7 +1190,13 @@ const file_dzeroth_moderation_v1_challenges_proto_rawDesc = "" +
 	"\x1fMOD_LOG_KIND_CHALLENGE_RESOLVED\x10\x03\x12\x19\n" +
 	"\x15MOD_LOG_KIND_LOCKDOWN\x10\x04\x12\x19\n" +
 	"\x15MOD_LOG_KIND_TAKEDOWN\x10\x05\x12\x19\n" +
-	"\x15MOD_LOG_KIND_RESTORED\x10\x062\xe6\x04\n" +
+	"\x15MOD_LOG_KIND_RESTORED\x10\x06\x12\x1f\n" +
+	"\x1bMOD_LOG_KIND_AUTHOR_REPLIED\x10\a*\x88\x01\n" +
+	"\rModLogDecider\x12\x1f\n" +
+	"\x1bMOD_LOG_DECIDER_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16MOD_LOG_DECIDER_AUTHOR\x10\x01\x12\x1b\n" +
+	"\x17MOD_LOG_DECIDER_READERS\x10\x02\x12\x1d\n" +
+	"\x19MOD_LOG_DECIDER_MODERATOR\x10\x032\xe6\x04\n" +
 	"\x10ChallengeService\x12p\n" +
 	"\x0fCreateChallenge\x12-.dzeroth.moderation.v1.CreateChallengeRequest\x1a..dzeroth.moderation.v1.CreateChallengeResponse\x12y\n" +
 	"\x12RespondToChallenge\x120.dzeroth.moderation.v1.RespondToChallengeRequest\x1a1.dzeroth.moderation.v1.RespondToChallengeResponse\x12j\n" +
@@ -1092,60 +1216,63 @@ func file_dzeroth_moderation_v1_challenges_proto_rawDescGZIP() []byte {
 	return file_dzeroth_moderation_v1_challenges_proto_rawDescData
 }
 
-var file_dzeroth_moderation_v1_challenges_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_dzeroth_moderation_v1_challenges_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_dzeroth_moderation_v1_challenges_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_dzeroth_moderation_v1_challenges_proto_goTypes = []any{
 	(ChallengeStatus)(0),                  // 0: dzeroth.moderation.v1.ChallengeStatus
 	(ChallengeStage)(0),                   // 1: dzeroth.moderation.v1.ChallengeStage
 	(ChallengeVoteValue)(0),               // 2: dzeroth.moderation.v1.ChallengeVoteValue
 	(ModLogKind)(0),                       // 3: dzeroth.moderation.v1.ModLogKind
-	(*Challenge)(nil),                     // 4: dzeroth.moderation.v1.Challenge
-	(*ModLogEntry)(nil),                   // 5: dzeroth.moderation.v1.ModLogEntry
-	(*CreateChallengeRequest)(nil),        // 6: dzeroth.moderation.v1.CreateChallengeRequest
-	(*CreateChallengeResponse)(nil),       // 7: dzeroth.moderation.v1.CreateChallengeResponse
-	(*RespondToChallengeRequest)(nil),     // 8: dzeroth.moderation.v1.RespondToChallengeRequest
-	(*RespondToChallengeResponse)(nil),    // 9: dzeroth.moderation.v1.RespondToChallengeResponse
-	(*VoteChallengeRequest)(nil),          // 10: dzeroth.moderation.v1.VoteChallengeRequest
-	(*VoteChallengeResponse)(nil),         // 11: dzeroth.moderation.v1.VoteChallengeResponse
-	(*GetPostModLogRequest)(nil),          // 12: dzeroth.moderation.v1.GetPostModLogRequest
-	(*GetPostModLogResponse)(nil),         // 13: dzeroth.moderation.v1.GetPostModLogResponse
-	(*ListPendingChallengesRequest)(nil),  // 14: dzeroth.moderation.v1.ListPendingChallengesRequest
-	(*ListPendingChallengesResponse)(nil), // 15: dzeroth.moderation.v1.ListPendingChallengesResponse
-	(v1.ContentLabel)(0),                  // 16: dzeroth.posts.v1.ContentLabel
-	(*timestamppb.Timestamp)(nil),         // 17: google.protobuf.Timestamp
+	(ModLogDecider)(0),                    // 4: dzeroth.moderation.v1.ModLogDecider
+	(*Challenge)(nil),                     // 5: dzeroth.moderation.v1.Challenge
+	(*ModLogEntry)(nil),                   // 6: dzeroth.moderation.v1.ModLogEntry
+	(*CreateChallengeRequest)(nil),        // 7: dzeroth.moderation.v1.CreateChallengeRequest
+	(*CreateChallengeResponse)(nil),       // 8: dzeroth.moderation.v1.CreateChallengeResponse
+	(*RespondToChallengeRequest)(nil),     // 9: dzeroth.moderation.v1.RespondToChallengeRequest
+	(*RespondToChallengeResponse)(nil),    // 10: dzeroth.moderation.v1.RespondToChallengeResponse
+	(*VoteChallengeRequest)(nil),          // 11: dzeroth.moderation.v1.VoteChallengeRequest
+	(*VoteChallengeResponse)(nil),         // 12: dzeroth.moderation.v1.VoteChallengeResponse
+	(*GetPostModLogRequest)(nil),          // 13: dzeroth.moderation.v1.GetPostModLogRequest
+	(*GetPostModLogResponse)(nil),         // 14: dzeroth.moderation.v1.GetPostModLogResponse
+	(*ListPendingChallengesRequest)(nil),  // 15: dzeroth.moderation.v1.ListPendingChallengesRequest
+	(*ListPendingChallengesResponse)(nil), // 16: dzeroth.moderation.v1.ListPendingChallengesResponse
+	(v1.ContentLabel)(0),                  // 17: dzeroth.posts.v1.ContentLabel
+	(*timestamppb.Timestamp)(nil),         // 18: google.protobuf.Timestamp
 }
 var file_dzeroth_moderation_v1_challenges_proto_depIdxs = []int32{
-	16, // 0: dzeroth.moderation.v1.Challenge.current_label:type_name -> dzeroth.posts.v1.ContentLabel
-	16, // 1: dzeroth.moderation.v1.Challenge.proposed_label:type_name -> dzeroth.posts.v1.ContentLabel
+	17, // 0: dzeroth.moderation.v1.Challenge.current_label:type_name -> dzeroth.posts.v1.ContentLabel
+	17, // 1: dzeroth.moderation.v1.Challenge.proposed_label:type_name -> dzeroth.posts.v1.ContentLabel
 	0,  // 2: dzeroth.moderation.v1.Challenge.status:type_name -> dzeroth.moderation.v1.ChallengeStatus
 	1,  // 3: dzeroth.moderation.v1.Challenge.stage:type_name -> dzeroth.moderation.v1.ChallengeStage
-	17, // 4: dzeroth.moderation.v1.Challenge.created_at:type_name -> google.protobuf.Timestamp
-	17, // 5: dzeroth.moderation.v1.Challenge.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 4: dzeroth.moderation.v1.Challenge.created_at:type_name -> google.protobuf.Timestamp
+	18, // 5: dzeroth.moderation.v1.Challenge.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 6: dzeroth.moderation.v1.ModLogEntry.kind:type_name -> dzeroth.moderation.v1.ModLogKind
-	17, // 7: dzeroth.moderation.v1.ModLogEntry.created_at:type_name -> google.protobuf.Timestamp
-	16, // 8: dzeroth.moderation.v1.CreateChallengeRequest.proposed_label:type_name -> dzeroth.posts.v1.ContentLabel
-	4,  // 9: dzeroth.moderation.v1.CreateChallengeResponse.challenge:type_name -> dzeroth.moderation.v1.Challenge
-	4,  // 10: dzeroth.moderation.v1.RespondToChallengeResponse.challenge:type_name -> dzeroth.moderation.v1.Challenge
-	2,  // 11: dzeroth.moderation.v1.VoteChallengeRequest.vote:type_name -> dzeroth.moderation.v1.ChallengeVoteValue
-	4,  // 12: dzeroth.moderation.v1.VoteChallengeResponse.challenge:type_name -> dzeroth.moderation.v1.Challenge
-	5,  // 13: dzeroth.moderation.v1.GetPostModLogResponse.entries:type_name -> dzeroth.moderation.v1.ModLogEntry
-	4,  // 14: dzeroth.moderation.v1.GetPostModLogResponse.active_challenge:type_name -> dzeroth.moderation.v1.Challenge
-	4,  // 15: dzeroth.moderation.v1.ListPendingChallengesResponse.challenges:type_name -> dzeroth.moderation.v1.Challenge
-	6,  // 16: dzeroth.moderation.v1.ChallengeService.CreateChallenge:input_type -> dzeroth.moderation.v1.CreateChallengeRequest
-	8,  // 17: dzeroth.moderation.v1.ChallengeService.RespondToChallenge:input_type -> dzeroth.moderation.v1.RespondToChallengeRequest
-	10, // 18: dzeroth.moderation.v1.ChallengeService.VoteChallenge:input_type -> dzeroth.moderation.v1.VoteChallengeRequest
-	12, // 19: dzeroth.moderation.v1.ChallengeService.GetPostModLog:input_type -> dzeroth.moderation.v1.GetPostModLogRequest
-	14, // 20: dzeroth.moderation.v1.ChallengeService.ListPendingChallenges:input_type -> dzeroth.moderation.v1.ListPendingChallengesRequest
-	7,  // 21: dzeroth.moderation.v1.ChallengeService.CreateChallenge:output_type -> dzeroth.moderation.v1.CreateChallengeResponse
-	9,  // 22: dzeroth.moderation.v1.ChallengeService.RespondToChallenge:output_type -> dzeroth.moderation.v1.RespondToChallengeResponse
-	11, // 23: dzeroth.moderation.v1.ChallengeService.VoteChallenge:output_type -> dzeroth.moderation.v1.VoteChallengeResponse
-	13, // 24: dzeroth.moderation.v1.ChallengeService.GetPostModLog:output_type -> dzeroth.moderation.v1.GetPostModLogResponse
-	15, // 25: dzeroth.moderation.v1.ChallengeService.ListPendingChallenges:output_type -> dzeroth.moderation.v1.ListPendingChallengesResponse
-	21, // [21:26] is the sub-list for method output_type
-	16, // [16:21] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	18, // 7: dzeroth.moderation.v1.ModLogEntry.created_at:type_name -> google.protobuf.Timestamp
+	17, // 8: dzeroth.moderation.v1.ModLogEntry.label:type_name -> dzeroth.posts.v1.ContentLabel
+	4,  // 9: dzeroth.moderation.v1.ModLogEntry.decided_by:type_name -> dzeroth.moderation.v1.ModLogDecider
+	17, // 10: dzeroth.moderation.v1.CreateChallengeRequest.proposed_label:type_name -> dzeroth.posts.v1.ContentLabel
+	5,  // 11: dzeroth.moderation.v1.CreateChallengeResponse.challenge:type_name -> dzeroth.moderation.v1.Challenge
+	5,  // 12: dzeroth.moderation.v1.RespondToChallengeResponse.challenge:type_name -> dzeroth.moderation.v1.Challenge
+	2,  // 13: dzeroth.moderation.v1.VoteChallengeRequest.vote:type_name -> dzeroth.moderation.v1.ChallengeVoteValue
+	5,  // 14: dzeroth.moderation.v1.VoteChallengeResponse.challenge:type_name -> dzeroth.moderation.v1.Challenge
+	6,  // 15: dzeroth.moderation.v1.GetPostModLogResponse.entries:type_name -> dzeroth.moderation.v1.ModLogEntry
+	5,  // 16: dzeroth.moderation.v1.GetPostModLogResponse.active_challenge:type_name -> dzeroth.moderation.v1.Challenge
+	5,  // 17: dzeroth.moderation.v1.ListPendingChallengesResponse.challenges:type_name -> dzeroth.moderation.v1.Challenge
+	7,  // 18: dzeroth.moderation.v1.ChallengeService.CreateChallenge:input_type -> dzeroth.moderation.v1.CreateChallengeRequest
+	9,  // 19: dzeroth.moderation.v1.ChallengeService.RespondToChallenge:input_type -> dzeroth.moderation.v1.RespondToChallengeRequest
+	11, // 20: dzeroth.moderation.v1.ChallengeService.VoteChallenge:input_type -> dzeroth.moderation.v1.VoteChallengeRequest
+	13, // 21: dzeroth.moderation.v1.ChallengeService.GetPostModLog:input_type -> dzeroth.moderation.v1.GetPostModLogRequest
+	15, // 22: dzeroth.moderation.v1.ChallengeService.ListPendingChallenges:input_type -> dzeroth.moderation.v1.ListPendingChallengesRequest
+	8,  // 23: dzeroth.moderation.v1.ChallengeService.CreateChallenge:output_type -> dzeroth.moderation.v1.CreateChallengeResponse
+	10, // 24: dzeroth.moderation.v1.ChallengeService.RespondToChallenge:output_type -> dzeroth.moderation.v1.RespondToChallengeResponse
+	12, // 25: dzeroth.moderation.v1.ChallengeService.VoteChallenge:output_type -> dzeroth.moderation.v1.VoteChallengeResponse
+	14, // 26: dzeroth.moderation.v1.ChallengeService.GetPostModLog:output_type -> dzeroth.moderation.v1.GetPostModLogResponse
+	16, // 27: dzeroth.moderation.v1.ChallengeService.ListPendingChallenges:output_type -> dzeroth.moderation.v1.ListPendingChallengesResponse
+	23, // [23:28] is the sub-list for method output_type
+	18, // [18:23] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_moderation_v1_challenges_proto_init() }
@@ -1158,7 +1285,7 @@ func file_dzeroth_moderation_v1_challenges_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_moderation_v1_challenges_proto_rawDesc), len(file_dzeroth_moderation_v1_challenges_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,

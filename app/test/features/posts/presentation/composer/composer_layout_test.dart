@@ -24,6 +24,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/geometry.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -157,11 +158,7 @@ void main() {
               expect(tester.takeException(), isNull);
               expect(find.byTooltip('Close'), findsOneWidget);
               expect(find.text('Post'), findsOneWidget);
-              final cancelSize = tester.getSize(find.byTooltip('Close'));
-              expect(
-                cancelSize.height,
-                greaterThanOrEqualTo(size.width == 390 ? 44 : 48),
-              );
+              expectMinTarget(tester, find.byTooltip('Close'));
               final postSize = tester.getSize(find.byType(AppPillButton));
               expect(postSize.height, greaterThanOrEqualTo(48));
             },
@@ -212,11 +209,11 @@ void main() {
     ) async {
       await open(tester);
       final avatar = find.byType(AppAvatar);
-      expect(tester.getSize(avatar), const Size.square(40));
+      expect(tester.getSize(avatar), const Size.square(44));
       expect(tester.getTopLeft(avatar).dx, 16);
       // The words stand beside the photo.
       final field = find.byType(TextField);
-      expect(tester.getTopLeft(field).dx, 68);
+      expect(tester.getTopLeft(field).dx, 72);
       final style = tester.widget<TextField>(field).style;
       expect(style?.fontSize, 18);
       expect(style?.height, closeTo(26 / 18, 0.001));

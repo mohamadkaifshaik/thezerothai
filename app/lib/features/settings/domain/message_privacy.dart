@@ -12,15 +12,18 @@ const kFeatureDmPolicy = 'dm_policy';
 /// `DM_POLICY_UNSPECIFIED` is the same as [everyone] and is never sent.
 enum WhoCanMessage {
   /// Anyone; a sender the caller does not follow arrives as a request.
-  everyone('Everyone'),
+  everyone('Everyone', 'New people arrive as requests'),
 
   /// Only accounts the caller follows.
-  following('People you follow');
+  following('People you follow', 'No one else can start a chat');
 
-  const WhoCanMessage(this.label);
+  const WhoCanMessage(this.label, this.meaning);
 
   /// The option's label, also the Settings row's subtitle.
   final String label;
+
+  /// What it does, under the label.
+  final String meaning;
 }
 
 /// The caller's own message-privacy settings **as the server last confirmed
@@ -31,6 +34,7 @@ class OwnPrivacy {
     required this.userId,
     required this.readReceipts,
     required this.whoCanMessage,
+    this.groupAdds = true,
   });
 
   /// The account these values belong to; a reader compares it with the
@@ -43,20 +47,27 @@ class OwnPrivacy {
   /// nothing and still offers the way back to Everyone.
   final WhoCanMessage? whoCanMessage;
 
+  /// The people who can message the caller can also add them to a group; false:
+  /// nobody can.
+  final bool groupAdds;
+
   @override
   bool operator ==(Object other) =>
       other is OwnPrivacy &&
       other.userId == userId &&
       other.readReceipts == readReceipts &&
-      other.whoCanMessage == whoCanMessage;
+      other.whoCanMessage == whoCanMessage &&
+      other.groupAdds == groupAdds;
 
   @override
-  int get hashCode => Object.hash(userId, readReceipts, whoCanMessage);
+  int get hashCode =>
+      Object.hash(userId, readReceipts, whoCanMessage, groupAdds);
 
   /// No values: the uid is personal data and stays out of logs.
   @override
   String toString() =>
-      'OwnPrivacy(readReceipts: $readReceipts, who: ${whoCanMessage?.name ?? 'unknown'})';
+      'OwnPrivacy(readReceipts: $readReceipts, who: ${whoCanMessage?.name ?? 'unknown'}, '
+      'groupAdds: $groupAdds)';
 }
 
 /// Whether the "Read receipts" switch shows: with the flag on (and Messages
@@ -81,7 +92,18 @@ bool whoCanMessageRowVisible({
   bool refused = false,
 }) => value != WhoCanMessage.everyone || (flagOn && messagingOn && !refused);
 
-/// Whether [value] is anything but the defaults (receipts off, Everyone):
+/// Whether the "Let people add you to groups" switch shows: with groups on (and
+/// Messages usable), or whatever the flags say while it is off, so it can
+/// always be turned back on (the undo rule).
+bool groupAddsRowVisible({
+  required bool flagOn,
+  required bool messagingOn,
+  required bool value,
+}) => !value || (flagOn && messagingOn);
+
+/// Whether [value] is anything but the defaults (receipts off, Everyone, groups on):
 /// then the Message settings page stays reachable with its flags off.
 bool ownPrivacyIsSet(OwnPrivacy value) =>
-    value.readReceipts || value.whoCanMessage != WhoCanMessage.everyone;
+    value.readReceipts ||
+    value.whoCanMessage != WhoCanMessage.everyone ||
+    !value.groupAdds;

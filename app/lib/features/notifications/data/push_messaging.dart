@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/platform/system_settings.dart';
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../domain/notification_location.dart';
 
@@ -111,6 +112,12 @@ abstract class PushMessaging {
   /// Shows the OS permission dialog (call from an explicit user action).
   Future<PushPermission> requestPermission();
 
+  /// Opens the app's page in the system settings, the only place where a
+  /// [PushPermission.denied] can be undone. False where there is no such page
+  /// (the web).
+  bool get canOpenSettings;
+  Future<void> openSettings();
+
   /// The current FCM registration token, or null when unavailable.
   Future<String?> token();
 
@@ -180,6 +187,12 @@ class FirebasePushMessaging implements PushMessaging {
   @override
   Future<PushPermission> requestPermission() async =>
       _map((await _m.requestPermission()).authorizationStatus);
+
+  @override
+  bool get canOpenSettings => canOpenSystemSettings;
+
+  @override
+  Future<void> openSettings() => openSystemSettings();
 
   @override
   Future<String?> token() async {
