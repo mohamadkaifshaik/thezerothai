@@ -573,6 +573,14 @@ class RigServer {
     list.add(_Stored(m.deepCopy(), ++_messageSeq));
   }
 
+  /// Whether the server still holds the ciphertext of message [id].
+  bool holdsCiphertext(String conversationId, String id) =>
+      _messages[conversationId]!
+          .singleWhere((s) => s.message.id == id)
+          .message
+          .ciphertext
+          .isNotEmpty;
+
   /// A takedown or an account deletion: the state changes and the
   /// ciphertext and commitment go (the change is listed after any since
   /// token issued before it).
@@ -1331,6 +1339,28 @@ class RigMessaging implements MessagingRepository {
       throw const ValidationException('ids');
     }
     byConv!.removeWhere((_, w) => ids.contains(w.id));
+  }
+
+  /// The server's rules (`service_tombstone_own.go`): a key outside
+  /// `idempotency.KeyFormatValid` is refused, then the ciphertext goes.
+  @override
+  Future<void> tombstoneOwnMessage({
+    required String idempotencyKey,
+    required String conversationId,
+    required String messageId,
+  }) async {
+    await _server._enter('tombstoneOwnMessage');
+    if (!RegExp(r'^[A-Za-z0-9_-]{16,64}$').hasMatch(idempotencyKey)) {
+      throw const ValidationException(
+        'idempotency_key',
+        field: 'idempotency_key',
+      );
+    }
+    _server.tombstone(
+      conversationId,
+      messageId,
+      MessageState.MESSAGE_STATE_REMOVED,
+    );
   }
 
   /// The contract as built (`service_sync.go`): ids and states only, in

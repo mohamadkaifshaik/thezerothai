@@ -9,10 +9,12 @@ const Duration _kEditWindow = Duration(minutes: 15);
 /// with the texts, inside the encryption); they apply on this device once
 /// the server holds them, as on the peer's devices.
 extension _Controls on EncryptedMessagingImpl {
-  /// A local id for a control row (never shown, never sent).
+  /// A local id for a control row (never shown), also the idempotency key of
+  /// the server's own delete: the server takes only `[A-Za-z0-9_-]`, so the
+  /// base64 padding is left out.
   String _controlLocalId() {
     final bytes = List<int>.generate(16, (_) => _handles.nextInt(256));
-    return 'ctl-${base64Url.encode(bytes)}';
+    return 'ctl-${base64Url.encode(bytes).replaceAll('=', '')}';
   }
 
   /// The caller's own delivered visible message [messageId], or null.
