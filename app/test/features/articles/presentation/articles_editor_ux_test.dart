@@ -484,9 +484,8 @@ void main() {
     );
     expect(find.byKey(const ValueKey('publish-preview-cover')), findsOneWidget);
     // 140 two-code-point flags fill the 280 limit; one more is refused.
-    final caption = find.widgetWithText(
-      TextField,
-      'Add a caption to your article',
+    final caption = find.byKey(
+      const ValueKey('field-Add a caption to your article'),
     );
     final flags = '\u{1F1EB}\u{1F1F7}' * 140;
     await tester.enterText(caption, flags);

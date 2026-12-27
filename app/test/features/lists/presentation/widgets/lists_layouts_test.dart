@@ -201,7 +201,7 @@ void main() {
         var rig = await _open(tester, _Screen.lists, size);
         await tester.tap(find.byTooltip('Create a new list'));
         await tester.pumpAndSettle();
-        expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
+        expect(find.byKey(const ValueKey('field-Name')), findsOneWidget);
 
         rig = await _open(tester, _Screen.lists, size);
         await tester.tap(find.byTooltip('Options for Books'));
@@ -215,7 +215,7 @@ void main() {
         expect(find.text('Unpin from Home'), findsOneWidget);
         await tester.tap(find.text('Edit list'));
         await tester.pumpAndSettle();
-        expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
+        expect(find.byKey(const ValueKey('field-Name')), findsOneWidget);
 
         rig = await _open(tester, _Screen.lists, size);
         await tester.tap(find.text('Books'));
@@ -264,7 +264,7 @@ void main() {
         rig = await _open(tester, _Screen.detail, size);
         await tester.tap(find.text('Edit list'));
         await tester.pumpAndSettle();
-        expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
+        expect(find.byKey(const ValueKey('field-Name')), findsOneWidget);
 
         await _open(tester, _Screen.detail, size, owner: false);
         expect(find.text('Edit list'), findsNothing);

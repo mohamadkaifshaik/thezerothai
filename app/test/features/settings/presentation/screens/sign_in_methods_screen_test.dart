@@ -401,11 +401,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'New password'),
+        find.byKey(const ValueKey('field-New password')),
         'short',
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Repeat new password'),
+        find.byKey(const ValueKey('field-Repeat new password')),
         'short',
       );
       await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
@@ -413,11 +413,11 @@ void main() {
       expect(find.text('Use at least 8 characters.'), findsOneWidget);
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'New password'),
+        find.byKey(const ValueKey('field-New password')),
         'correct horse',
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Repeat new password'),
+        find.byKey(const ValueKey('field-Repeat new password')),
         'correct house',
       );
       await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
@@ -426,7 +426,7 @@ void main() {
       verifyNever(() => authRepo.updatePassword(any()));
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Repeat new password'),
+        find.byKey(const ValueKey('field-Repeat new password')),
         'correct horse',
       );
       await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
@@ -470,11 +470,11 @@ void main() {
     await tester.tap(find.widgetWithText(SettingsRow, 'Change password'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'New password'),
+      find.byKey(const ValueKey('field-New password')),
       'password1',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Repeat new password'),
+      find.byKey(const ValueKey('field-Repeat new password')),
       'password1',
     );
     await tester.tap(find.widgetWithText(AppPillButton, 'Change'));

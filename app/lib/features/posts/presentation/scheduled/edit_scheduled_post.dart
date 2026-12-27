@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/post_text_rules.dart';
@@ -226,17 +227,13 @@ class _EditScheduledPostViewState extends State<EditScheduledPostView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(
+                AppTextField(
+                  label: 'Post',
                   controller: _text,
                   enabled: !_saving,
                   minLines: 3,
                   maxLines: 8,
-                  keyboardType: TextInputType.multiline,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Post',
-                    alignLabelWithHint: true,
-                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Row(

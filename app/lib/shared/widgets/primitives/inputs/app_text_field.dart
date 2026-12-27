@@ -106,6 +106,7 @@ class AppTextField extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.inputFormatters,
     this.autofillHints,
+    this.onTap,
     this.onChanged,
     this.onSubmitted,
   }) : assert(
@@ -149,7 +150,9 @@ class AppTextField extends StatefulWidget {
   final int? limit;
   final int? remaining;
   final int? minLines;
-  final int maxLines;
+
+  /// Null: as many as the text takes.
+  final int? maxLines;
 
   /// Always before the text ("@").
   final String? prefixText;
@@ -173,8 +176,16 @@ class AppTextField extends StatefulWidget {
 
   /// For a [kind] without hints of its own ([AppFieldKind.takesHints]).
   final List<String>? autofillHints;
+  final VoidCallback? onTap;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// From the top of the field to its box, to place a button beside the box.
+  static double boxTop(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(_labelLine) + _labelGap;
+
+  static const double _labelLine = 18;
+  static const double _labelGap = 7;
 
   /// The autofill hints this field passes to the platform.
   List<String> get effectiveAutofillHints =>
@@ -215,7 +226,7 @@ class _AppTextFieldState extends State<AppTextField> {
           ExcludeSemantics(
             child: Text(widget.label, style: appFieldLabelStyle(theme)),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: AppTextField._labelGap),
           Semantics(
             label: '${widget.semanticsLabel ?? widget.label}$spokenCount',
             hint: error ?? widget.helper,
@@ -239,6 +250,9 @@ class _AppTextFieldState extends State<AppTextField> {
                   (multiline ? TextInputType.multiline : kind.keyboardType),
               autocorrect: !kind.isCredential,
               enableSuggestions: !kind.isCredential,
+              // Not into a keyboard's dictionary either.
+              enableIMEPersonalizedLearning: !kind.isCredential,
+              onTap: widget.onTap,
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
               inputFormatters: widget.inputFormatters,
@@ -270,7 +284,9 @@ class _AppTextFieldState extends State<AppTextField> {
                 suffixIcon: kind.isSecret ? _eye(muted) : widget.suffixIcon,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: AppSpacing.fieldHorizontal,
-                  vertical: (widget.minLines ?? widget.maxLines) == 1 ? 14 : 12,
+                  vertical: (widget.minLines ?? widget.maxLines ?? 1) == 1
+                      ? 14
+                      : 12,
                 ),
                 enabledBorder: border,
                 disabledBorder: border,

@@ -12,6 +12,7 @@ import 'package:dzeroth/features/stories/presentation/widgets/full_story_sheet.d
 import 'package:dzeroth/features/stories/presentation/widgets/story_guards.dart';
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
+import 'package:dzeroth/shared/widgets/primitives/inputs/app_text_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -489,7 +490,7 @@ void main() {
       'x' * 300,
     );
     await tester.pump();
-    expect(find.text('280/280'), findsOneWidget);
+    expect(find.text('280 / 280'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('add-context-url')),
@@ -561,10 +562,10 @@ void main() {
     expect(repo.adds, hasLength(2));
     expect(repo.adds[0]['idempotencyKey'], isNotNull);
     expect(repo.adds[1]['idempotencyKey'], repo.adds[0]['idempotencyKey']);
-    final url = tester.widget<TextField>(
+    final url = tester.widget<AppTextField>(
       find.byKey(const ValueKey('add-context-url')),
     );
-    expect(url.decoration?.errorText, "We couldn't open this link.");
+    expect(url.error, "We couldn't open this link.");
   });
 
   testWidgets('an edited note is sent with a fresh key', (tester) async {

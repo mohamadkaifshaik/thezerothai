@@ -45,7 +45,7 @@ void main() {
     ).thenAnswer((_) async => pb.ListInfo(listId: '1'));
     await open(tester, null);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Name'),
+      find.byKey(const ValueKey('field-Name')),
       'Street food',
     );
     await tap(tester, 'City');

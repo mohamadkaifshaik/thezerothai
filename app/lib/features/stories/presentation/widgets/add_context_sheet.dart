@@ -7,6 +7,7 @@ import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -156,115 +157,119 @@ class _AddContextFormState extends State<AddContextForm> {
     final theme = Theme.of(context);
     final labels = StoryActLabels.of(_effectiveType);
     String cap(String s) => s.isEmpty ? s : s[0] + s.substring(1).toLowerCase();
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Add missing context', style: theme.textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Your note goes to Pending Review. It joins the timeline once '
-            'enough people rate it helpful.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (_newStory) ...[
-            TextField(
-              key: const ValueKey('add-context-title'),
-              controller: _title,
-              maxLength: kStoryTitleMax,
-              maxLengthEnforcement: MaxLengthEnforcement.enforced,
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Story title',
-                errorText: _titleError,
+    return Padding(
+      // Outside the scroll view, so that it scrolls the field clear of the
+      // keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Add missing context', style: theme.textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Your note goes to Pending Review. It joins the timeline once '
+              'enough people rate it helpful.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AppSegmentedChoice<StoryType>(
-              key: const ValueKey('add-context-type'),
-              label: 'Story type',
-              choices: const [
-                (StoryType.STORY_TYPE_EVENT, 'An event'),
-                (StoryType.STORY_TYPE_CLAIM, 'A claim'),
-              ],
-              selected: _type,
-              onChanged: (type) => setState(() => _type = type),
             ),
             const SizedBox(height: AppSpacing.md),
-          ],
-          Text('Where does it go?', style: theme.textTheme.labelLarge),
-          const SizedBox(height: AppSpacing.sm),
-          AppSegmentedChoice<StoryPhase>(
-            key: const ValueKey('add-context-phase'),
-            label: 'Where does it go?',
-            choices: [
-              (StoryPhase.STORY_PHASE_BEFORE, cap(labels.before)),
-              (StoryPhase.STORY_PHASE_AFTER, cap(labels.after)),
+            if (_newStory) ...[
+              AppTextField(
+                key: const ValueKey('add-context-title'),
+                label: 'Story title',
+                controller: _title,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(kStoryTitleMax),
+                ],
+                onChanged: (_) => setState(() {}),
+                error: _titleError,
+                limit: kStoryTitleMax,
+                remaining: kStoryTitleMax - _title.text.characters.length,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppSegmentedChoice<StoryType>(
+                key: const ValueKey('add-context-type'),
+                label: 'Story type',
+                choices: const [
+                  (StoryType.STORY_TYPE_EVENT, 'An event'),
+                  (StoryType.STORY_TYPE_CLAIM, 'A claim'),
+                ],
+                selected: _type,
+                onChanged: (type) => setState(() => _type = type),
+              ),
+              const SizedBox(height: AppSpacing.md),
             ],
-            selected: _phase,
-            onChanged: (phase) => setState(() => _phase = phase),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey('add-context-summary'),
-            controller: _summary,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: kStorySummaryMax,
-            maxLengthEnforcement: MaxLengthEnforcement.enforced,
-            decoration: InputDecoration(
-              labelText: 'What is missing?',
-              alignLabelWithHint: true,
-              errorText: _summaryError,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextField(
-            key: const ValueKey('add-context-url'),
-            controller: _url,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            onChanged: (_) => setState(() => _urlError = null),
-            decoration: InputDecoration(
-              labelText: 'Source link',
-              hintText: 'https://',
-              helperText: 'Required. Link the page that shows it.',
-              errorText: _urlError,
-            ),
-          ),
-          if (_error != null) ...[
+            Text('Where does it go?', style: theme.textTheme.labelLarge),
             const SizedBox(height: AppSpacing.sm),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error!,
-                key: const ValueKey('add-context-error'),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
+            AppSegmentedChoice<StoryPhase>(
+              key: const ValueKey('add-context-phase'),
+              label: 'Where does it go?',
+              choices: [
+                (StoryPhase.STORY_PHASE_BEFORE, cap(labels.before)),
+                (StoryPhase.STORY_PHASE_AFTER, cap(labels.after)),
+              ],
+              selected: _phase,
+              onChanged: (phase) => setState(() => _phase = phase),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              key: const ValueKey('add-context-summary'),
+              label: 'What is missing?',
+              controller: _summary,
+              minLines: 3,
+              maxLines: 6,
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(kStorySummaryMax),
+              ],
+              error: _summaryError,
+              limit: kStorySummaryMax,
+              remaining: kStorySummaryMax - _summary.text.characters.length,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(
+              key: const ValueKey('add-context-url'),
+              label: 'Source link',
+              kind: AppFieldKind.verbatim,
+              controller: _url,
+              keyboardType: TextInputType.url,
+              onChanged: (_) => setState(() => _urlError = null),
+              hint: 'https://',
+              helper: 'Required. Link the page that shows it.',
+              error: _urlError,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  key: const ValueKey('add-context-error'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 ),
               ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            AppPillButton(
+              key: const ValueKey('add-context-submit'),
+              label: 'Submit for review',
+              busy: _sending,
+              stretch: true,
+              onPressed: _canSend ? _submit : null,
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          AppPillButton(
-            key: const ValueKey('add-context-submit'),
-            label: 'Submit for review',
-            busy: _sending,
-            stretch: true,
-            onPressed: _canSend ? _submit : null,
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../lists/domain/list_text_rules.dart' show normalizeListText;
 import '../../../domain/beacon_text_rules.dart';
 import '../../../domain/beacons_feature_flag.dart';
@@ -73,53 +73,56 @@ class _JoinNoteSheetState extends State<JoinNoteSheet> {
     final issue = beaconNoteIssue(_note.text);
     final missing =
         widget.noteRequired && normalizeListText(_note.text).isEmpty;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text('Ask to join', style: theme.textTheme.titleLarge),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            widget.title,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return Padding(
+      // Outside the scroll view, so that it scrolls the field clear of the
+      // keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Ask to join', style: theme.textTheme.titleLarge),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _note,
-            autofocus: true,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              labelText: widget.noteRequired ? 'Note' : 'Note (optional)',
-              helperText: widget.noteRequired
-                  ? kJoinNoteRequiredLine
-                  : 'The organiser sees it with your request.',
-              errorText: beaconFieldError(issue, max: kBeaconNoteMaxLength),
-              counter: CharacterCounter(
-                remaining: kBeaconNoteMaxLength - beaconTextLength(_note.text),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              widget.title,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppPillButton(
-            label: 'Send request',
-            stretch: true,
-            onPressed: issue == null && !missing
-                ? () => Navigator.of(context).pop(normalizeListText(_note.text))
-                : null,
-          ),
-        ],
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: widget.noteRequired ? 'Note' : 'Note (optional)',
+              controller: _note,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              helper: widget.noteRequired
+                  ? kJoinNoteRequiredLine
+                  : 'The organiser sees it with your request.',
+              error: beaconFieldError(issue, max: kBeaconNoteMaxLength),
+              limit: kBeaconNoteMaxLength,
+              remaining: kBeaconNoteMaxLength - beaconTextLength(_note.text),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppPillButton(
+              label: 'Send request',
+              stretch: true,
+              onPressed: issue == null && !missing
+                  ? () =>
+                        Navigator.of(context).pop(normalizeListText(_note.text))
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }

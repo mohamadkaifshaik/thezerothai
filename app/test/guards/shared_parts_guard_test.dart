@@ -41,6 +41,12 @@ const Map<String, (int, String)> _ceilings = {
   'SegmentedButton': (0, 'AppSegmentedChoice, or a segmented AppTabBar'),
   // The post that lost its poll or its plan offers Keep and Delete at once.
   'SnackBar': (1, 'showAppSnack'),
+  // Not form fields: the text of a post, a reply, an article and a message
+  // (6), what goes along with a shared post, the name of a group on its
+  // picture, the search, and the photo and video editor's (3).
+  'TextField': (12, 'AppTextField, or AppSearchBox for a search'),
+  // Signing in, signing up and the password reset.
+  'TextFormField': (4, 'AppTextField'),
   // The legal links under sign-in, the tiles of the plan form, the buttons
   // over an attached photo, and the Premium footer.
   'TextButton': (11, 'AppPillButton with AppButtonVariant.text'),

@@ -59,18 +59,19 @@ class _LinkDialogState extends State<_LinkDialog> {
   @override
   Widget build(BuildContext context) => AppDialog(
     title: widget.canRemove ? 'Edit link' : 'Add link',
-    body: TextField(
+    body: AppTextField(
       key: const Key('article-link-url'),
+      label: 'URL',
+      kind: AppFieldKind.verbatim,
       controller: _url,
       autofocus: true,
       keyboardType: TextInputType.url,
       textInputAction: TextInputAction.done,
-      autocorrect: false,
       onChanged: (_) {
         if (_error != null) setState(() => _error = null);
       },
       onSubmitted: (_) => _submit(),
-      decoration: InputDecoration(labelText: 'URL', errorText: _error),
+      error: _error,
     ),
     actions: [
       if (widget.canRemove)

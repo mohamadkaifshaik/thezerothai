@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 
 /// Asks a password-account user for their password so the app can
@@ -11,9 +12,8 @@ Future<String?> showPasswordPromptDialog(BuildContext context) => showAppPrompt(
   title: 'Confirm it is you',
   label: 'Password',
   confirmLabel: 'Continue',
-  obscureText: true,
+  kind: AppFieldKind.currentPassword,
   allowEmpty: false,
   // A password may start or end with a space.
   trim: false,
-  autofillHints: const [AutofillHints.password],
 );

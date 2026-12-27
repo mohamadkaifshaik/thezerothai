@@ -283,6 +283,21 @@ void main() {
     });
   });
 
+  testWidgets('the keyboard learns nothing from a secret or verbatim text', (
+    tester,
+  ) async {
+    for (final kind in AppFieldKind.values) {
+      await pumpThemed(tester, _field(kind: kind));
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField))
+            .enableIMEPersonalizedLearning,
+        !kind.isCredential,
+        reason: kind.name,
+      );
+    }
+  });
+
   group('password toggle', () {
     testWidgets('is off with the field', (tester) async {
       await pumpThemed(
@@ -333,6 +348,34 @@ void main() {
         tester.getSize(find.byType(TextField)).height,
         greaterThanOrEqualTo(90),
       );
+    });
+
+    testWidgets('without a limit of lines it grows with the text', (
+      tester,
+    ) async {
+      final c = TextEditingController(text: List.filled(12, 'line').join('\n'));
+      addTearDown(c.dispose);
+      await pumpThemed(
+        tester,
+        AppTextField(label: 'Code', controller: c, maxLines: null),
+      );
+      expect(
+        tester.getSize(find.byType(TextField)).height,
+        greaterThan(12 * 20),
+      );
+      c.clear();
+      await tester.pump();
+      expect(tester.getSize(find.byType(TextField)).height, 52);
+    });
+
+    testWidgets('it says when it is tapped', (tester) async {
+      var taps = 0;
+      await pumpThemed(
+        tester,
+        AppTextField(label: 'Caption', onTap: () => taps++),
+      );
+      await tester.tap(find.byType(TextField));
+      expect(taps, 1);
     });
 
     testWidgets('one line is 52 dp tall', (tester) async {
