@@ -31,7 +31,7 @@ const Map<String, (int, String)> _ceilings = {
   // profile cover's pill, and the New posts pill with its faces.
   'FilledButton': (4, 'AppPillButton'),
   // Buttons over photos and videos, and the composer's toolbar.
-  'IconButton': (17, 'AppIconButton, or AppBackButton in a header'),
+  'IconButton': (18, 'AppIconButton, or AppBackButton in a header'),
   // Their focus is a faint tint, which a keyboard user cannot find.
   'InkResponse': (0, 'AppInkResponse'),
   'InkWell': (0, 'AppInkWell'),

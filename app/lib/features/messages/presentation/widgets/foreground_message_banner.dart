@@ -1,7 +1,7 @@
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 
@@ -209,13 +209,16 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                               ],
                             ),
                           ),
-                          AppIconButton(
-                            icon: DzIcons.close,
-                            tooltip: 'Dismiss',
-                            glyphSize: AppIconSize.action,
-                            dimension: 40,
-                            color: colors.onSurfaceVariant,
-                            onPressed: widget.onDismiss,
+                          // No AppIconButton: the banner lies above the pages, where a
+                          // tooltip has no Overlay.
+                          Semantics(
+                            label: 'Dismiss',
+                            button: true,
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const DzIcon(DzIcons.close, size: 18),
+                              onPressed: widget.onDismiss,
+                            ),
                           ),
                         ],
                       ),
