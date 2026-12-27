@@ -3,7 +3,9 @@ package waitlist
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"log/slog"
+	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -98,7 +100,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, response{Status: codeForbidden})
 		return
 	}
-	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(strings.ToLower(ct), "application/json") {
+	// The page's script sends JSON; without scripts the form posts itself and a person reads the answer.
+	reply, form := writeJSON, false
+	switch ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct {
+	case "application/json":
+	case "application/x-www-form-urlencoded":
+		reply, form = writePage, true
+	default:
 		writeJSON(w, http.StatusUnsupportedMediaType, response{Status: codeBadRequest})
 		return
 	}
@@ -108,17 +116,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if allowed, wait := l.Allow(key); !allowed {
-				h.rateLimited(w, wait)
+				h.rateLimited(w, wait, reply)
 				return
 			}
 		}
 	}
 
-	var req request
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, response{Status: codeBadRequest})
+	req, err := decode(w, r, form)
+	if err != nil {
+		reply(w, http.StatusBadRequest, response{Status: codeBadRequest})
 		return
 	}
 	platform, ok := ParsePlatform(req.Platform)
@@ -129,20 +135,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			p = Both
 		}
-		writeJSON(w, http.StatusOK, response{Status: codeSubscribed, Platform: string(p)})
+		reply(w, http.StatusOK, response{Status: codeSubscribed, Platform: string(p)})
 		return
 	}
 	if emailErr != nil {
-		writeJSON(w, http.StatusBadRequest, response{Status: codeInvalidEmail})
+		reply(w, http.StatusBadRequest, response{Status: codeInvalidEmail})
 		return
 	}
 	if !ok {
-		writeJSON(w, http.StatusBadRequest, response{Status: codeInvalidPlatform})
+		reply(w, http.StatusBadRequest, response{Status: codeInvalidPlatform})
 		return
 	}
 	if h.d.Global != nil {
 		if allowed, wait := h.d.Global.Allow("global"); !allowed {
-			h.rateLimited(w, wait)
+			h.rateLimited(w, wait, reply)
 			return
 		}
 	}
@@ -151,7 +157,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !errors.Is(err, r.Context().Err()) {
 			h.d.Log.Error("waitlist join failed", "doc", DocID(email), "err", err)
 		}
-		writeJSON(w, http.StatusServiceUnavailable, response{Status: codeUnavailable})
+		reply(w, http.StatusServiceUnavailable, response{Status: codeUnavailable})
 		return
 	}
 	code, st := codeAlreadySubscribed, http.StatusOK
@@ -159,7 +165,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		code, st = codeSubscribed, http.StatusCreated
 		h.d.Log.Info("waitlist signup", "doc", DocID(email), "platform", out.Platform)
 	}
-	writeJSON(w, st, response{Status: code, Platform: string(out.Platform)})
+	reply(w, st, response{Status: code, Platform: string(out.Platform)})
+}
+
+func decode(w http.ResponseWriter, r *http.Request, form bool) (request, error) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	if form {
+		if err := r.ParseForm(); err != nil {
+			return request{}, err
+		}
+		f := r.PostForm
+		return request{Email: f.Get("email"), Platform: f.Get("platform"), Source: f.Get("source"), Website: f.Get("website")}, nil
+	}
+	var req request
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	err := dec.Decode(&req)
+	return req, err
 }
 
 func (h *Handler) clientKey(r *http.Request) (string, bool) {
@@ -185,9 +207,9 @@ func (h *Handler) originAllowed(r *http.Request) bool {
 	return h.origins[strings.ToLower(strings.TrimRight(origin, "/"))]
 }
 
-func (h *Handler) rateLimited(w http.ResponseWriter, wait time.Duration) {
+func (h *Handler) rateLimited(w http.ResponseWriter, wait time.Duration, reply func(http.ResponseWriter, int, response)) {
 	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-	writeJSON(w, http.StatusTooManyRequests, response{Status: codeRateLimited})
+	reply(w, http.StatusTooManyRequests, response{Status: codeRateLimited})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v response) {
@@ -195,4 +217,30 @@ func writeJSON(w http.ResponseWriter, status int, v response) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// pageText is what a person who sent the form without scripts reads, by response code.
+var pageText = map[string]string{
+	codeSubscribed:        "You are on the list. We will write once, when the app is out.",
+	codeAlreadySubscribed: "You were already on the list. We will write once, when the app is out.",
+	codeInvalidEmail:      "That email address does not look right. Go back and check it.",
+	codeRateLimited:       "Too many tries. Please wait a little and try again.",
+}
+
+var page = template.Must(template.New("waitlist").Parse(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dzeroth waitlist</title>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:20vh auto 0;padding:0 1rem}</style></head>
+<body><p>{{.}}</p><p><a href="/#waitlist">Back to Dzeroth</a></p></body></html>
+`))
+
+func writePage(w http.ResponseWriter, status int, v response) {
+	text, ok := pageText[v.Status]
+	if !ok {
+		text = "That did not work. Please go back and try again."
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
+	w.WriteHeader(status)
+	_ = page.Execute(w, text)
 }

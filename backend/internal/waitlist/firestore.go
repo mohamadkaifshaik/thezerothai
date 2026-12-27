@@ -93,7 +93,9 @@ func (f *FirestoreStore) MarkNotified(ctx context.Context, store Platform, email
 		if err != nil {
 			continue
 		}
+		wrote := false
 		err = f.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+			wrote = false // an attempt that was retried wrote nothing
 			ref := f.doc(norm)
 			snap, err := tx.Get(ref)
 			if status.Code(err) == codes.NotFound {
@@ -110,11 +112,14 @@ func (f *FirestoreStore) MarkNotified(ctx context.Context, store Platform, email
 			if !ok {
 				return nil
 			}
-			changed++
+			wrote = true
 			return tx.Set(ref, next)
 		})
 		if err != nil {
 			return changed, fmt.Errorf("mark %s: %w", DocID(norm), err)
+		}
+		if wrote {
+			changed++
 		}
 	}
 	return changed, nil
