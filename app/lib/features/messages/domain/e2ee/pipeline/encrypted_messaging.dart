@@ -1,4 +1,5 @@
 import '../../message_pins.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../../core/network/app_exception.dart';
@@ -578,7 +579,7 @@ abstract interface class EncryptedMessaging {
   /// Saves the text on this device (R7 stage plain) and sends it when the pipeline may. [localId] is the caller's
   /// id for the row (a UUID); it stays the row's [ThreadEntry.id] until the message is delivered. NOT instant for a
   /// conversation that is not encrypted yet: it awaits one device lookup and, when encryption starts, a claim (network,
-  /// 30 s deadline each) before it answers; for an existing encrypted conversation it returns without waiting for the
+  /// 40 s deadline each) before it answers; for an existing encrypted conversation it returns without waiting for the
   /// network. Callers show their normal sending state while the future is pending. It answers `notEncrypted` only
   /// when the conversation was never known as encrypted on this device AND either the peer's device list was read
   /// and is empty or this device may not start encryption (the flag is not on); see [SendOutcome] (security read

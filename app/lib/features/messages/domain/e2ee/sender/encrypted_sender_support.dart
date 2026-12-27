@@ -4,7 +4,7 @@ part of 'encrypted_sender.dart';
 // (as the receiver keeps its own in part files).
 
 /// An answer that does not say whether the server stored the message: no
-/// connection, the 30 s timeout, UNAVAILABLE (with or without a retry
+/// connection, the 40 s timeout, UNAVAILABLE (with or without a retry
 /// time), an answer the client cannot read, or a call that was not let
 /// through (the session, App Check, a paused service). The same request is
 /// sent again; nothing is encrypted again.

@@ -193,6 +193,9 @@ final class RequestSessionGuard {
   }
 }
 
+/// How long a write may take ([DeadlineInterceptor]).
+const Duration kRpcWriteTimeout = Duration(seconds: 40);
+
 /// Bounds every unary call with a deadline (audit H3). Without one, a call on
 /// a half-dead socket (a Wi-Fi to mobile handover, a captive network) waited
 /// until the OS gave up on TCP, which takes minutes, and anything that
@@ -208,7 +211,7 @@ final class RequestSessionGuard {
 final class DeadlineInterceptor {
   const DeadlineInterceptor({
     this.readTimeout = const Duration(seconds: 30),
-    this.writeTimeout = const Duration(seconds: 40),
+    this.writeTimeout = kRpcWriteTimeout,
   });
 
   final Duration readTimeout;
