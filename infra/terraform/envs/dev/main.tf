@@ -781,11 +781,11 @@ module "monitoring" {
   # R4 (founder 2026-10-10): ops alert policies are billable, so prod only. Dev relies on the dashboard.
   enable_ops_alerts = false
 
-  # A spend budget of its own: dev shares the billing account, and prod's budget only watches prod. Free. As in prod, the
-  # amount is in the billing account's currency: change it (and the amount) before you apply if that is not USD.
+  # A spend budget of its own: dev shares the billing account, and prod's budget only watches prod. Free. In INR,
+  # the billing account's currency, as in prod. 425 is about $5.
   billing_account         = var.billing_account
-  monthly_budget_amount   = 5
-  monthly_budget_currency = "USD"
+  monthly_budget_amount   = 425
+  monthly_budget_currency = "INR"
 
   # E2EE: dev is where the messages (mlsKey, createdAt) index lands first, so the fallback alert runs here too (5a ledger).
   enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)

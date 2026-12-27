@@ -770,11 +770,10 @@ module "monitoring" {
   enable_creator_insights_staging_alert = true # cost-approved: KK 2026-12-12 (creator insights staging budget)
 
   # Audit H2: a monthly spend budget that emails at 5%, 25% and 100% of it and on a forecast overrun. Free. The amount is in the
-  # billing account's own currency: check it under Billing > Account management before you apply, and change the currency (and the
-  # amount, for example 1700 for INR) if it is not USD. Applying needs Billing Account Costs Manager on the billing account.
+  # billing account's own currency, INR (owner, 2026-12-27); any other makes the apply fail. 1700 is about $20. Applying needs Billing Account Costs Manager on the billing account.
   billing_account         = var.billing_account
-  monthly_budget_amount   = 20
-  monthly_budget_currency = "USD"
+  monthly_budget_amount   = 1700
+  monthly_budget_currency = "INR"
 
   # A flood is billed even when every request is answered 429, and the budget email lags by hours. Free until Google
   # starts to charge for alerting (2027-09-01), then about $0.35/month; decide again before then.
