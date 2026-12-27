@@ -224,11 +224,12 @@ func (o *Outbox) claimAndRun(ctx context.Context, it Item, res *Result) error {
 	return nil
 }
 
-// safeRun turns a handler panic into an error, so one bad item cannot end the run.
+// safeRun turns a handler panic into an error, so one bad item cannot end the run. The error names the panic's type only: it
+// reaches the logs, and the value can carry a uid or content.
 func safeRun(ctx context.Context, h Handler, it Item) (err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			err = fmt.Errorf("handler panic: %v", v)
+			err = fmt.Errorf("handler panic of type %T", v)
 		}
 	}()
 	return h(ctx, it)

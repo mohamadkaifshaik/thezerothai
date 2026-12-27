@@ -212,7 +212,7 @@ All metrics are free log-based metrics (`infra/terraform/modules/monitoring`, it
 | --- | --- | --- |
 | `moderation_report_opened` (priority urgent, high or normal) | every new or reopened report | **Urgent report waiting**: fires on each urgent report. Urgent means child safety from any reporter, or self-harm, illegal, violence or a credible threat from an account at least a week old. |
 | `moderation_decisions` (line, severity, action, kind, decision) | resolved cases, enforcements, appeals submitted and decided (not replays) | none: use it for throughput and the appeal overturn rate |
-| `moderation_time_to_action` (distribution, by severity) | `moderation_case_resolved` `latency_s` | **Urgent cases take over an hour**: daily p95 of URGENT is over 3600 s |
+| `moderation_time_to_action` (distribution, by severity) | `moderation_case_resolved` `latency_s` and `case_severity` | **Urgent cases take over an hour**: daily p95 of URGENT is over 3600 s |
 | `moderation_step_failed` (line) | `moderation_hold_apply_failed`, `moderation_copy_cleanup_incomplete`, `moderation_urgent_index_missing` | **Moderation follow-up step failed**: any failure in an hour. The alert text says how to repair each. |
 
 Queue depth is not exported as a metric yet. The console's Pending tab, and `opsctl reports list`, show it. A scheduled count by state and severity is the next step if the queue grows.

@@ -25,7 +25,7 @@ func TestRealStoreCheckoutConfiguration(t *testing.T) {
 			t.Setenv("BILLING_WEBHOOK_ENABLED", tc.webhooks)
 			t.Setenv("BILLING_PURCHASES_ENABLED", tc.sales)
 			t.Setenv("REVENUECAT_PURCHASE_ENVIRONMENT", tc.environment)
-			t.Setenv("REVENUECAT_SECRET_API_KEY", "sk_fixture_only")
+			t.Setenv("REVENUECAT_SECRET_API_KEY", "sk_fixture_only_not_a_real_key")
 			t.Setenv("REVENUECAT_WEBHOOK_AUTHORIZATION", strings.Repeat("a", 32))
 			t.Setenv("REVENUECAT_WEBHOOK_SIGNING_SECRET", strings.Repeat("b", 32))
 			t.Setenv("REVENUECAT_WEBHOOK_APP_IDS", "app-play-fixture")

@@ -37,6 +37,16 @@ func loadMediaScreenConfig(getenv func(string) string) (mediaScreenConfig, error
 	if c.uploadBucket == "" {
 		return c, errors.New("media-screen: MEDIA_UPLOAD_BUCKET is required")
 	}
+	// Cloud Run sets K_SERVICE. There the service fails closed as config.Load does for the API: an emulator host would send
+	// its reads elsewhere, and without a project its log lines would name none.
+	if getenv("K_SERVICE") != "" {
+		if getenv("STORAGE_EMULATOR_HOST") != "" {
+			return c, errors.New("media-screen: STORAGE_EMULATOR_HOST must not be set on Cloud Run")
+		}
+		if c.projectID == "" {
+			return c, errors.New("media-screen: GOOGLE_CLOUD_PROJECT is required on Cloud Run")
+		}
+	}
 	return c, nil
 }
 
