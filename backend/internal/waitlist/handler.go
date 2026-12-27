@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // maxBodyBytes caps a signup request body; the real form is well under 300 bytes.
@@ -155,7 +157,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out, err := h.d.Store.Join(r.Context(), Signup{Email: email, Platform: platform, Source: NormalizeSource(req.Source)}, h.d.Now().UTC())
 	if err != nil {
 		if !errors.Is(err, r.Context().Err()) {
-			h.d.Log.Error("waitlist join failed", "doc", DocID(email), "err", err)
+			h.d.Log.ErrorContext(r.Context(), "waitlist join failed", "doc_hash", docHash(email), "err", logger.ScrubErr(err, DocID(email)).Error())
 		}
 		reply(w, http.StatusServiceUnavailable, response{Status: codeUnavailable})
 		return
@@ -163,10 +165,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	code, st := codeAlreadySubscribed, http.StatusOK
 	if out.Created {
 		code, st = codeSubscribed, http.StatusCreated
-		h.d.Log.Info("waitlist signup", "doc", DocID(email), "platform", out.Platform)
+		h.d.Log.InfoContext(r.Context(), "waitlist signup", "doc_hash", docHash(email), "platform", out.Platform)
 	}
 	reply(w, st, response{Status: code, Platform: string(out.Platform)})
 }
+
+// docHash is the log pseudonym of a signup: keyed, because DocID is a plain hash and anyone can hash an address they know.
+func docHash(email string) string { return logger.HashUID(DocID(email)) }
 
 func decode(w http.ResponseWriter, r *http.Request, form bool) (request, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
