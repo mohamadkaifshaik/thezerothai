@@ -21,6 +21,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // Deps wires the rankings Service.
@@ -589,7 +590,7 @@ func (s *Service) RecordEngagement(ctx context.Context, in EngagementInput) erro
 		in.At = s.now()
 	}
 	if _, err := s.score(ctx, in); err != nil {
-		slog.WarnContext(ctx, "rankings_record_engagement_failed", "kind", string(in.Kind), "err", err)
+		slog.WarnContext(ctx, "rankings_record_engagement_failed", "kind", string(in.Kind), "err", logger.ScrubErr(err).Error())
 		return err
 	}
 	return nil

@@ -639,7 +639,8 @@ module "cloud_run_api" {
   preserve_deployed_billing_env     = true # billing env comes from the deploy (Premium audit P1-1)
 
   secret_env_vars = [
-    { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"] },
+    # Pinned: with "latest" a rolled-back revision would read the new key after a rotation, and every page token would break again.
+    { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"], version = module.secrets.generated_secret_versions["cursor-hmac-key"] },
   ]
 
   extra_env_vars = concat([
@@ -884,6 +885,7 @@ module "apikeys" {
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
     "firebaseappcheck.googleapis.com",
+    "fcmregistrations.googleapis.com",
   ]
 
   ios_bundle_id = var.ios_bundle_id

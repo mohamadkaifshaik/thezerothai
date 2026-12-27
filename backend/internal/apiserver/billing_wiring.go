@@ -44,8 +44,9 @@ func withBillingRecoveryClock(inner http.Handler, step trendsStep, log *slog.Log
 }
 func runBillingRecovery(ctx context.Context, step trendsStep, log *slog.Logger) {
 	defer func() {
-		if recover() != nil {
+		if v := recover(); v != nil {
 			log.ErrorContext(ctx, "billing_webhook_recovery", "outcome", "panic")
+			mw.ReportError(ctx, log, "billing_webhook_recovery", fmt.Errorf("panic of type %T", v))
 		}
 	}()
 	if err := step.Refresh(ctx); err != nil {

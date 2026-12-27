@@ -42,8 +42,7 @@ fi
 
 cleanup() {
 	trap - EXIT INT TERM
-	local attempt
-	for attempt in 1 2 3; do
+	for _ in 1 2 3; do
 		rm -rf "$dir" 2>/dev/null
 		[ ! -e "$dir" ] && return 0
 		sleep 1

@@ -69,6 +69,13 @@ resource "google_secret_manager_secret_version" "generated" {
 
   secret      = google_secret_manager_secret.generated[each.value].id
   secret_data = random_password.generated[each.value].result
+
+  # A rotation keeps the old version, which a rolled-back revision still reads. Disable it by hand once no revision needs it
+  # (docs/runbooks/secret-rotation.md).
+  deletion_policy = "ABANDON"
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 // Scoped to this one secret only — never project-wide (see iam module notes).
