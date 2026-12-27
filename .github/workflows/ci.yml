@@ -437,6 +437,9 @@ jobs:
           trap 'kill $!' EXIT
           cd app
           flutter drive --driver=test_driver/integration_test.dart             --target=integration_test/drift_persistence_test.dart             -d web-server --browser-name=chrome --driver-port=4456 --headless
+          # Only --wasm: Flutter's server makes the page cross-origin isolated there, which the opfsLocks file channel needs.
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/drift_worker_channel_test.dart \
+            -d web-server --browser-name=chrome --driver-port=4456 --headless --wasm
 
       - name: Video conversion and inline playback in Chrome
         working-directory: app
