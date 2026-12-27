@@ -436,6 +436,25 @@ expect_msg "ios gate: a missing ceiling entry fails closed" 1 "cannot judge the 
 expect "ios gate: a missing factory fails closed" 1 "$IC" "$tmp/nope.dart" "$ceil"
 expect "billing candidate configuration" 0 "$here/billing-config-test.sh"
 expect "media-screen deploy" 0 "$here/media-screen-deploy-test.sh"
+# --- the order of the release workflows (static): each step named here must come before the next one
+order() { # order <workflow> <fixed string>...
+  local wf=$1 last=0 at code s; shift
+  code=$(grep -v '^[[:space:]]*#' "$p/../../.github/workflows/$wf" | tr -d '\r')
+  for s in "$@"; do
+    at=$(awk -v s="$s" -v last="$last" 'NR > last && index($0, s) { print NR; exit }' <<<"$code")
+    if [ -z "$at" ]; then echo "FAIL $wf: '$s' is missing or out of order"; failed=$((failed+1)); return; fi
+    last=$at
+  done
+  pass=$((pass+1))
+}
+order deploy-dev.yml wait-firestore-indexes.sh "run: bash scripts/promotion/deploy-media-screen.sh" promote-dev.sh "if: always()" 'RECOVER: "true"' "if: always()" "deploy-media-screen.sh rollback" firestore:rules
+order release-prod.yml check-release-commit.sh google-github-actions/auth@ "ko build"
+order promote-prod.yml check-release-commit.sh google-github-actions/auth@ "prod-canary.sh capture" "prod-rollback.sh arm 10" \
+  "bash scripts/promotion/deploy-media-screen.sh" '=10"' "prod-canary.sh record" "prod-rollback.sh disarm" "if: always()" "prod-rollback.sh recover" \
+  "prod-canary.sh verify" "prod-rollback.sh arm 100" '=100"' "prod-canary.sh confirm" "prod-rollback.sh disarm" "if: always()" "prod-rollback.sh recover" \
+  "firebase deploy --only hosting"
+expect "release commit gate" 0 "$here/release-commit-test.sh"
+expect "prod rollback" 0 "$here/prod-rollback-test.sh"
 expect "wait for composite and single-field indexes" 0 "$here/wait-indexes-test.sh"
 echo "promotion fixture tests: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]

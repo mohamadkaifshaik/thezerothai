@@ -202,11 +202,13 @@ that as a documented exception to check, not as a pattern to copy. Shared infras
    the logs. Integration shard time is dominated by `internal/apiserver`.
 4. Merge to `main` runs `deploy-dev.yml`: build, validate the Cloud Run revision with the promotion scripts, smoke test,
    promote and soak, with automatic rollback. It is a dry run unless the repository variable `DEV_PROMOTE` is `true`.
-5. Production: merge `releases/vX.Y.Z-readiness.md` with a line that is exactly `VERDICT: GO`, push tag `vX.Y.Z`
+5. Production: merge `releases/vX.Y.Z-readiness.md` with a line that is exactly `VERDICT: GO`, run `ci.yml` by hand on that
+   commit of `main` and wait until it is green (both prod workflows refuse a commit without it), push tag `vX.Y.Z`
    (`release-prod.yml` stages a zero-traffic candidate and builds the mobile artifacts), then a human runs
    `promote-prod.yml` at stage 10 and, 15 minutes to 24 hours later, at stage 100 with the stage-10 run id. Only stage 100
-   deploys prod Hosting. The rollback target is the revision that stage 10 recorded as its baseline; a failed stage 10
-   returns to it by itself. (In dev it is only ever the `last-good` tag.)
+   deploys prod Hosting. The rollback target is the revision that stage 10 recorded as its baseline; a stage that fails,
+   is cancelled or times out before its new traffic is verified returns to it by itself. Stage 100 stops first when a
+   rollback floor forbids that return (`allow_no_rollback` goes on without one). (In dev it is only ever the `last-good` tag.)
 6. Infrastructure is Terraform in `infra/terraform/envs/{dev,prod}` over shared `modules/`. CI only plans; a human applies.
 
 | Workflow | Trigger | Purpose |
@@ -362,8 +364,9 @@ After changing a freezed or drift class run `cd app && dart run build_runner bui
 
 1. Merge to `main`: CI runs and `deploy-dev.yml` deploys to dev (or performs a dry run, see above).
 2. Add `releases/vX.Y.Z-readiness.md` containing the line `VERDICT: GO` (see `releases/README.md`).
-3. Tag `vX.Y.Z` to stage a zero-traffic production candidate. Mobile builds require `PROD_API_BASE_URL` to match that service's canonical URL. Both use version `X.Y.Z` and the release workflow run number as their build number. The Android job verifies the bundle's version before the production signing job signs and verifies it. The iOS job stops while the app has no encryption engine on iOS and prod may require encryption; otherwise it produces an unsigned app for signing. See the [release workflow](.github/workflows/release-prod.yml).
-4. A human runs the `promote-prod` workflow to move traffic, first at stage 10 and later at stage 100. The promotion
+3. Run the `CI` workflow by hand on that commit of `main` and wait until it is green. CI does not run on `main` by itself, and the release workflows refuse a commit without this run.
+4. Tag `vX.Y.Z` to stage a zero-traffic production candidate. Mobile builds require `PROD_API_BASE_URL` to match that service's canonical URL. Both use version `X.Y.Z` and the release workflow run number as their build number. The Android job verifies the bundle's version before the production signing job signs and verifies it. The iOS job stops while the app has no encryption engine on iOS and prod may require encryption; otherwise it produces an unsigned app for signing. See the [release workflow](.github/workflows/release-prod.yml).
+5. A human runs the `promote-prod` workflow to move traffic, first at stage 10 and later at stage 100. The promotion
    scripts in `scripts/promotion/` validate flags, traffic shape and the rollback target, and fail closed.
 
 Infrastructure changes go through `infra/terraform/`: plans run in CI and are applied by a human.

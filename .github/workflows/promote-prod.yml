@@ -14,7 +14,8 @@ name: Promote prod
 #      GitHub itself refuses to start the job from a branch ref), and
 #   2. the checks in this workflow: dispatch must be from a tag ref matching
 #      ^v[0-9]+\.[0-9]+\.[0-9]+$, a releases/<tag>-readiness.md
-#      with `VERDICT: GO` must exist for that exact tag, and the revision
+#      with `VERDICT: GO` must exist for that exact tag, the tagged commit must
+#      be on main with a green full CI run, and the revision
 #      currently holding the `candidate` traffic tag must be provably built from
 #      that same tag (not a stale candidate left over from a different release).
 # Rule: "Never shift prod traffic without a passing
@@ -25,6 +26,10 @@ name: Promote prod
 # Run this twice per release: once with stage=10, watch dashboards for ~15
 # minutes (5xx ratio, p95 latency, Error Reporting), then again with
 # stage=100.
+#
+# A stage that fails, is cancelled or times out between its traffic shift and
+# the check after it sends all traffic back to the revision that served before
+# the canary (scripts/promotion/prod-rollback.sh).
 #
 # Security note (same pattern as release-prod.yml): every `${{ }}` value
 # used inside a `run:` block is first assigned to an `env:` var and expanded
@@ -46,6 +51,11 @@ on:
         options:
           - "10"
           - "100"
+      allow_no_rollback:
+        description: "Stage 100 only: go on although the previous release cannot be restored (a rollback floor). A failure then needs a fix forward."
+        required: false
+        type: boolean
+        default: false
 
 # Least privilege by default; each job asks for only what it needs.
 permissions: {}
@@ -119,7 +129,9 @@ jobs:
     # crypto-web is skipped on purpose for stage 10 only; any other non-success blocks the promotion.
     if: ${{ !cancelled() && (needs.crypto-web.result == 'success' || (needs.crypto-web.result == 'skipped' && github.event.inputs.stage != '100')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    # audit M11: a hung job stops here instead of at GitHub's 360 min. The steps between a traffic shift and its check have their own
+    # shorter limits, so the rollback step always has time to run.
+    timeout-minutes: 60
     environment: prod # deployment policy restricts this to tag refs matching v* (GitHub Free-compatible)
     permissions:
       actions: read
@@ -175,6 +187,17 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 0 # the rollback floors run git merge-base --is-ancestor; a shallow clone makes them refuse
+
+      # Before any cloud access. A tag can point at any commit, and CI does not run on main itself: see the script.
+      - name: Require a commit of main that passed the full CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" > "$RUNNER_TEMP/compare.json"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/ci-runs.json"
+          bash scripts/promotion/checks/check-release-commit.sh "$GITHUB_SHA" "$RUNNER_TEMP/compare.json" "$RUNNER_TEMP/ci-runs.json"
 
       - name: Require a recorded production-reviewer GO verdict
         env:
@@ -294,9 +317,39 @@ jobs:
           SMOKE_REFERER: ${{ vars.PROD_SMOKE_REFERER }}
         run: bash scripts/promotion/prod-canary.sh capture
 
+      # From here to "Stage 10 is verified" a failure, a cancel or a timeout ends in the rollback step below.
+      - name: Arm the rollback to the baseline (stage 10)
+        if: steps.stage.outputs.stage == '10'
+        timeout-minutes: 5
+        env:
+          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+          REVISION: ${{ steps.rc_rev.outputs.revision }}
+        run: bash scripts/promotion/prod-rollback.sh arm 10
+
+      # Before the API takes any traffic: the new API may send media-screen a request the old one cannot serve, and the new
+      # media-screen must serve the old API's. The image is the one built for this tag from this commit.
+      - name: Deploy media-screen (dedicated image, before the API)
+        if: steps.stage.outputs.stage == '10'
+        timeout-minutes: 10
+        env:
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+          MEDIA_SCREEN_REPO: ${{ vars.PROD_ARTIFACT_REGISTRY_URL }}/media-screen
+          RELEASE_TAG: ${{ steps.tagname.outputs.tag }}
+        run: |
+          set -euo pipefail
+          IMAGE=$(gcloud artifacts docker images describe "${MEDIA_SCREEN_REPO}:${RELEASE_TAG}" \
+            --project="${PROJECT}" --format='value(image_summary.fully_qualified_digest)')
+          export IMAGE
+          bash scripts/promotion/checks/check-candidate-image.sh "$IMAGE" "$RELEASE_TAG" "$GITHUB_SHA"
+          bash scripts/promotion/deploy-media-screen.sh
+
       - name: Shift 10% traffic to the verified revision
         id: shift_10
         if: steps.stage.outputs.stage == '10'
+        timeout-minutes: 5
         env:
           SERVICE: ${{ vars.PROD_SERVICE_NAME }}
           PROJECT: ${{ vars.PROD_PROJECT_ID }}
@@ -310,6 +363,7 @@ jobs:
 
       - name: Record verified 10 percent traffic
         if: steps.stage.outputs.stage == '10'
+        timeout-minutes: 5
         env:
           SERVICE: ${{ vars.PROD_SERVICE_NAME }}
           PROJECT: ${{ vars.PROD_PROJECT_ID }}
@@ -325,6 +379,7 @@ jobs:
 
       - name: Preserve immutable canary evidence
         if: steps.stage.outputs.stage == '10'
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: prod-canary
@@ -332,25 +387,29 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-      - name: Roll back stage-10 traffic to baseline on failure
-        if: failure() && steps.stage.outputs.stage == '10' && (steps.shift_10.outcome == 'success' || steps.shift_10.outcome == 'failure')
+      - name: Stage 10 is verified
+        if: steps.stage.outputs.stage == '10'
+        env:
+          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+        run: bash scripts/promotion/prod-rollback.sh disarm
+
+      # Runs even after a cancel or a timeout; does nothing unless the traffic shift above was left unverified.
+      - name: Roll back an unverified stage 10 (failure, cancel, timeout)
+        if: always() && steps.stage.outputs.stage == '10'
+        timeout-minutes: 8
         env:
           SERVICE: ${{ vars.PROD_SERVICE_NAME }}
           PROJECT: ${{ vars.PROD_PROJECT_ID }}
           REGION: ${{ vars.PROD_REGION }}
         run: |
-          set -euo pipefail
-          file="$RUNNER_TEMP/canary.json"
-          if [ ! -s "$file" ]; then
-            echo "::error::Cannot auto-rollback stage 10: $file is missing."
-            exit 1
-          fi
-          baseline=$(jq -er '.baseline' "$file")
-          echo "::warning::Stage-10 canary failed after traffic shift; rolling back 100% traffic to baseline revision ${baseline}."
-          gcloud run services update-traffic "${SERVICE}" \
-            --project="${PROJECT}" \
-            --region="${REGION}" \
-            --to-revisions="${baseline}=100"
+          set -uo pipefail
+          [ -s "$RUNNER_TEMP/promote-unverified" ] || { echo "nothing to roll back"; exit 0; }
+          rc=0
+          bash scripts/promotion/prod-rollback.sh recover || rc=1
+          bash scripts/promotion/deploy-media-screen.sh rollback || rc=1
+          exit "$rc"
 
       - name: Setup Flutter
         if: steps.stage.outputs.stage == '100'
@@ -446,8 +505,22 @@ jobs:
           SMOKE_REFERER: ${{ vars.PROD_SMOKE_REFERER }}
         run: bash scripts/promotion/prod-canary.sh verify
 
+      # From here to "Stage 100 is verified" a failure, a cancel or a timeout ends in the rollback step below. Stops before any
+      # traffic moves when the previous release could not be restored (a rollback floor), unless allow_no_rollback is set.
+      - name: Arm the rollback to the baseline (stage 100)
+        if: steps.stage.outputs.stage == '100'
+        timeout-minutes: 5
+        env:
+          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+          REVISION: ${{ steps.rc_rev.outputs.revision }}
+          ALLOW_NO_ROLLBACK: ${{ inputs.allow_no_rollback }}
+        run: bash scripts/promotion/prod-rollback.sh arm 100
+
       - name: Shift 100% traffic to the verified revision
         if: steps.stage.outputs.stage == '100'
+        timeout-minutes: 5
         env:
           SERVICE: ${{ vars.PROD_SERVICE_NAME }}
           PROJECT: ${{ vars.PROD_PROJECT_ID }}
@@ -463,17 +536,41 @@ jobs:
             --region="${REGION}" \
             --to-revisions="${REVISION}=100"
 
-      - name: Smoke test the service URL (/health)
+      - name: Verify all traffic on the new revision (/health and an authenticated read)
+        if: steps.stage.outputs.stage == '100'
+        timeout-minutes: 5
+        env:
+          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+          REVISION: ${{ steps.rc_rev.outputs.revision }}
+          SMOKE_EMAIL: ${{ secrets.PROD_SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.PROD_SMOKE_PASSWORD }}
+          FIREBASE_API_KEY: ${{ vars.PROD_FIREBASE_API_KEY }}
+          SMOKE_REFERER: ${{ vars.PROD_SMOKE_REFERER }}
+        run: bash scripts/promotion/prod-canary.sh confirm
+
+      - name: Stage 100 is verified
+        id: verified_100
         if: steps.stage.outputs.stage == '100'
         env:
           SERVICE: ${{ vars.PROD_SERVICE_NAME }}
           PROJECT: ${{ vars.PROD_PROJECT_ID }}
           REGION: ${{ vars.PROD_REGION }}
+        run: bash scripts/promotion/prod-rollback.sh disarm
+
+      # Runs even after a cancel or a timeout; does nothing unless the traffic shift above was left unverified. media-screen stays: it
+      # has served the previous API since stage 10.
+      - name: Roll back an unverified stage 100 (failure, cancel, timeout)
+        if: always() && steps.stage.outputs.stage == '100'
+        timeout-minutes: 8
+        env:
+          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
         run: |
-          url=$(gcloud run services describe "${SERVICE}" \
-            --project="${PROJECT}" --region="${REGION}" \
-            --format='value(status.url)')
-          curl -fsS --retry 5 --retry-delay 5 "${url}/health"
+          [ -s "$RUNNER_TEMP/promote-unverified" ] || { echo "nothing to roll back"; exit 0; }
+          bash scripts/promotion/prod-rollback.sh recover
 
       # Deliberately no `working-directory:` here (unlike the flutter build
       # step above, which needs `working-directory: app`) — firebase-tools
@@ -496,28 +593,8 @@ jobs:
           firebase deploy --only hosting \
             --project "${FIREBASE_PROJECT_ID}" --non-interactive
 
-      # The private media-screen service runs its dedicated ./cmd/media-screen image built for this release tag.
-      # Only at 100%, once the API that calls it serves everyone; skipped until Terraform creates it.
-      - name: Deploy media-screen (dedicated image, stage 100)
-        if: steps.stage.outputs.stage == '100'
-        timeout-minutes: 10
-        env:
-          PROJECT: ${{ vars.PROD_PROJECT_ID }}
-          REGION: ${{ vars.PROD_REGION }}
-          MEDIA_SCREEN_REPO: ${{ vars.PROD_ARTIFACT_REGISTRY_URL }}/media-screen
-          RELEASE_TAG: ${{ github.ref_name }}
+      # The API is verified by now, so it stays: only the web app is behind, and the API serves the previous one too.
+      - name: What to do when only the web deploy failed
+        if: failure() && steps.verified_100.outcome == 'success'
         run: |
-          media_image=$(gcloud artifacts docker images describe "${MEDIA_SCREEN_REPO}:${RELEASE_TAG}" \
-            --project="${PROJECT}" --format='value(image_summary.fully_qualified_digest)')
-          IMAGE="${media_image}" bash scripts/promotion/deploy-media-screen.sh
-
-      - name: Rollback command (if this promotion needs to be undone)
-        if: failure()
-        env:
-          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
-          PROJECT: ${{ vars.PROD_PROJECT_ID }}
-          REGION: ${{ vars.PROD_REGION }}
-        run: |
-          echo "::error::Promotion failed."
-          echo "::warning::Do not roll back past the first release that enforces reply audience once FEATURE_REPLY_AUDIENCE has left off (ADR-0021). Roll forward with a fix instead."
-          echo "gcloud run services update-traffic ${SERVICE} --project=${PROJECT} --region=${REGION} --to-revisions=<previous-stable-revision>=100"
+          echo "::error title=The API is promoted, the web app is not::Start stage 100 again from this tag with the same canary_run_id (within 24 hours of stage 10). It redeploys the web app."

@@ -102,7 +102,7 @@ jobs:
     needs: [crypto-web]
     runs-on: ubuntu-latest
     environment: dev
-    # Budget: builds + index wait (<= 12) + promote (<= 30) + recover (<= 8) must fit, so the step timeouts below always fire
+    # Budget: builds + index wait (<= 12) + media-screen (<= 10 + 5) + promote (<= 30) + recover (<= 8) must fit, so the step timeouts below always fire
     # before this job-level timeout cuts the job off mid-promotion.
     timeout-minutes: 90
     permissions:
@@ -287,6 +287,19 @@ jobs:
           PROJECT: ${{ vars.DEV_PROJECT_ID }}
         run: bash scripts/promotion/wait-firestore-indexes.sh "$PROJECT"
 
+      # The private media-screen service runs its dedicated ./cmd/media-screen image (with embedded FFmpeg WASM) and builds GIF and
+      # video contact sheets for the API (used when MEDIA_SCREEN_MODE=remote). Before the API: the new API may send it a request the
+      # old one cannot serve, and the new media-screen must serve the old API's. Skipped with a notice until Terraform creates it.
+      - name: Deploy media-screen (dedicated image, before the API)
+        if: steps.mode.outputs.dry_run == 'false'
+        timeout-minutes: 10
+        env:
+          PROJECT: ${{ vars.DEV_PROJECT_ID }}
+          REGION: ${{ vars.DEV_REGION }}
+          IMAGE: ${{ steps.build.outputs.media_screen_image }}
+          SERVING_TAG: "true" # without it dev's registry cleanup deletes the image after 3 days, even while it serves
+        run: bash scripts/promotion/deploy-media-screen.sh
+
       # The promote step has its own timeout, shorter than the job's, so the recover step below always has time to run. The runner
       # signals only this step's shell on cancel/timeout, so the script persists PROMOTE_MARKER before traffic moves instead of
       # relying on a trap.
@@ -333,6 +346,14 @@ jobs:
           PROMOTE_MARKER: ${{ runner.temp }}/promote-unverified
         run: bash scripts/promotion/promote-dev.sh
 
+      - name: Roll media-screen back with the API (cancel, timeout, failure)
+        if: always() && steps.mode.outputs.dry_run == 'false' && steps.promote.outcome != 'success'
+        timeout-minutes: 5
+        env:
+          PROJECT: ${{ vars.DEV_PROJECT_ID }}
+          REGION: ${{ vars.DEV_REGION }}
+        run: bash scripts/promotion/deploy-media-screen.sh rollback
+
       # Rules and Hosting run only after a verified promotion (the step above succeeded and this was not a dry run).
       # Rules must stay backward-compatible with the previous backend (expand/contract).
       - name: Deploy Firestore rules (after promotion)
@@ -348,15 +369,3 @@ jobs:
         # Deploy from the repo root: app/firebase.json (flutterfire metadata only) would otherwise shadow the root
         # firebase.json that defines hosting (public: app/build/web) and the /api/** rewrite.
         run: firebase deploy --only hosting --project "${PROJECT}" --non-interactive
-
-      # The private media-screen service runs its dedicated ./cmd/media-screen image (with embedded FFmpeg WASM)
-      # and builds GIF and video contact sheets for the API (used when MEDIA_SCREEN_MODE=remote).
-      # Skipped with a notice until Terraform creates the service. Last, so a failure here never holds back rules or Hosting.
-      - name: Deploy media-screen (dedicated image, after promotion)
-        if: success() && steps.mode.outputs.dry_run == 'false'
-        timeout-minutes: 10
-        env:
-          PROJECT: ${{ vars.DEV_PROJECT_ID }}
-          REGION: ${{ vars.DEV_REGION }}
-          IMAGE: ${{ steps.build.outputs.media_screen_image }}
-        run: bash scripts/promotion/deploy-media-screen.sh
