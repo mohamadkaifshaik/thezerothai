@@ -38,6 +38,11 @@ variable "browser_allowed_referrers" {
 variable "browser_api_targets" {
   description = "Google API service names the browser key may call. Keep this to what the web app's Firebase SDKs actually use (security audit M3)."
   type        = list(string)
+
+  validation {
+    condition     = contains(var.browser_api_targets, "firebaseappcheck.googleapis.com")
+    error_message = "The browser key must be allowed to call firebaseappcheck.googleapis.com: without it the web app gets no App Check token, and enforcing App Check locks every web user out."
+  }
 }
 
 variable "android_api_targets" {

@@ -6,7 +6,7 @@
 #   SOAK_SECONDS (integer >= 0, default 120), SOAK_INTERVAL (integer >= 1, default 15), CHECK_INDEXES (default true).
 # Authenticated smoke env: SMOKE_EMAIL, SMOKE_PASSWORD (both secrets; never arguments), optional
 #   FIREBASE_API_KEY (default: the web key of app/lib/firebase_options.dart, or FIREBASE_OPTIONS_FILE) and SMOKE_REFERER (default
-#   https://dzeroth-dev.web.app/). Missing secrets: a dry run skips it with a notice, promote mode FAILS CLOSED.
+#   https://dzeroth-dev.web.app/), optional SMOKE_APP_CHECK_DEBUG_TOKEN (secret; needed once dev enforces App Check). Missing secrets: a dry run skips it with a notice, promote mode FAILS CLOSED.
 # RECOVER=true (needs PROJECT REGION SERVICE REPO and PROMOTE_MARKER; IMAGE/DRY_RUN not needed): used by a workflow step that runs
 #   `if: always()` AFTER the promote step. If the marker file written when traffic was pointed at the candidate still exists (the run was
 #   cancelled or timed out and never reached the end), it rolls back to last-good; otherwise it does nothing. A workflow step's shell is
@@ -210,6 +210,10 @@ if [ -n "${SMOKE_EMAIL:-}" ] && [ -n "${SMOKE_PASSWORD:-}" ]; then
   # The dev browser key is restricted by HTTP referrer; this is one of its allowed origins.
   SMOKE_REFERER=${SMOKE_REFERER:-https://dzeroth-dev.web.app/}
   export SMOKE_EMAIL SMOKE_PASSWORD FIREBASE_API_KEY SMOKE_REFERER
+  if [ -n "${SMOKE_APP_CHECK_DEBUG_TOKEN:-}" ]; then
+    FIREBASE_APP_ID=${FIREBASE_APP_ID:-$(firebase_web_app_id "${FIREBASE_OPTIONS_FILE:-$here/../../app/lib/firebase_options.dart}")}
+    export SMOKE_APP_CHECK_DEBUG_TOKEN FIREBASE_APP_ID
+  fi
   bash "$here/smoke/authenticated-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "authenticated smoke failed"
   # Dev-only (never prod-smoke.sh): the strict bookmarks leg (List 200 with 0 rows; Add 400 FEATURE_DISABLED, or 404 not_found when the flag is on for the account),
   # same credentials and candidate URL, same fail-closed handling: any mismatch dies here, before traffic moves.

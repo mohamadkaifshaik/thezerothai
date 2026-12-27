@@ -289,6 +289,7 @@ jobs:
           DIGEST: ${{ steps.rc_rev.outputs.digest }}
           SMOKE_EMAIL: ${{ secrets.PROD_SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.PROD_SMOKE_PASSWORD }}
+          SMOKE_APP_CHECK_DEBUG_TOKEN: ${{ secrets.PROD_SMOKE_APP_CHECK_DEBUG_TOKEN }}
           FIREBASE_API_KEY: ${{ vars.PROD_FIREBASE_API_KEY }}
           SMOKE_REFERER: ${{ vars.PROD_SMOKE_REFERER }}
         run: bash scripts/promotion/prod-canary.sh capture
@@ -317,6 +318,7 @@ jobs:
           DIGEST: ${{ steps.rc_rev.outputs.digest }}
           SMOKE_EMAIL: ${{ secrets.PROD_SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.PROD_SMOKE_PASSWORD }}
+          SMOKE_APP_CHECK_DEBUG_TOKEN: ${{ secrets.PROD_SMOKE_APP_CHECK_DEBUG_TOKEN }}
           FIREBASE_API_KEY: ${{ vars.PROD_FIREBASE_API_KEY }}
           SMOKE_REFERER: ${{ vars.PROD_SMOKE_REFERER }}
         run: bash scripts/promotion/prod-canary.sh record
@@ -439,6 +441,7 @@ jobs:
           DIGEST: ${{ steps.rc_rev.outputs.digest }}
           SMOKE_EMAIL: ${{ secrets.PROD_SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.PROD_SMOKE_PASSWORD }}
+          SMOKE_APP_CHECK_DEBUG_TOKEN: ${{ secrets.PROD_SMOKE_APP_CHECK_DEBUG_TOKEN }}
           FIREBASE_API_KEY: ${{ vars.PROD_FIREBASE_API_KEY }}
           SMOKE_REFERER: ${{ vars.PROD_SMOKE_REFERER }}
         run: bash scripts/promotion/prod-canary.sh verify

@@ -7,10 +7,9 @@
 #
 # Usage: bookmarks-smoke.sh <base_url>
 # Env (never arguments): SMOKE_EMAIL, SMOKE_PASSWORD, FIREBASE_API_KEY (public client config, not a secret), the same contract as
-#   authenticated-smoke.sh. Optional IDENTITY_TOOLKIT_URL (default https://identitytoolkit.googleapis.com, so the tests can point at a
-#   fake) and SMOKE_REFERER (an https URL, sent as `Referer:` on the SIGN-IN request only; the web API key is referrer-restricted).
+#   authenticated-smoke.sh, and the same optional variables (smoke-lib.sh).
 # Steps (strict, fail-closed: ANY mismatch fails, like the authenticated smoke):
-#   1. Sign in.
+#   1. Exchange the App Check debug token, when there is one, and sign in.
 #   2. ListBookmarks {"pageSize":20} must be 200 with 0 rows (protojson omits an empty array, so a missing `bookmarks` key is 0 rows).
 #      ListBookmarks only needs FEATURE_BOOKMARKS "not globally off", and smoke account A has no bookmarks. Anything else, including a
 #      400 FEATURE_DISABLED (the flag is globally off) or any row, fails at list-bookmarks.
@@ -29,65 +28,26 @@
 #
 # The repository is PUBLIC and CI logs are public. Output is ONLY step names, HTTP status codes, the Connect error code (a-z and _
 # only), the ErrorDetail reason (A-Z and _ only), the feature name (a-z, 0-9 and _ only) and a bookmark row count, ending with exactly
-# `bookmarks smoke: PASS` or `bookmarks smoke: FAIL at <step>` (steps: sign-in, list-bookmarks, add-bookmark). Never printed: the
+# `bookmarks smoke: PASS` or `bookmarks smoke: FAIL at <step>` (steps: app-check, sign-in, list-bookmarks, add-bookmark). Never printed: the
 # password, the token, any response body or Connect message, the email, any uid. No tracing, no temp files: secrets live in shell
 # variables and pipes only, and never in a command line (the sign-in body and the Authorization header reach curl on stdin).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../lib.sh
 . "$here/../lib.sh"
+# shellcheck source=smoke-lib.sh
+. "$here/smoke-lib.sh"
 
 usage() {
   echo "usage: bookmarks-smoke.sh <base_url>  (env: SMOKE_EMAIL SMOKE_PASSWORD FIREBASE_API_KEY)" >&2
   exit 2
 }
 
-# https only; plain http is allowed for a loopback address so the fixture tests can use a local fake.
-check_url() {
-  case $1 in
-    https://*) ;;
-    http://127.0.0.1 | http://127.0.0.1:* | http://127.0.0.1/* | http://localhost | http://localhost:* | http://localhost/*) ;;
-    *) echo "FAIL: $2 must be an https URL (http only for 127.0.0.1 or localhost)" >&2; exit 2 ;;
-  esac
-  case $1 in *[[:space:]@]*) echo "FAIL: $2 must not contain spaces or credentials" >&2; exit 2 ;; esac
-}
-
 [ "$#" -eq 1 ] || usage
 base=${1%/}
 
-need_tool jq
-need_tool curl
-for v in SMOKE_EMAIL SMOKE_PASSWORD FIREBASE_API_KEY; do
-  [ -n "${!v:-}" ] || { echo "FAIL: $v is required (environment)" >&2; exit 2; }
-done
-idt=${IDENTITY_TOOLKIT_URL:-https://identitytoolkit.googleapis.com}
-idt=${idt%/}
+smoke_env
 check_url "$base" "base_url"
-check_url "$idt" "IDENTITY_TOOLKIT_URL"
-if [ -n "${SMOKE_REFERER:-}" ]; then check_url "$SMOKE_REFERER" "SMOKE_REFERER"; fi
-
-code=""
-body=""
-# call <url> <json-body> [bearer-token]: sets $code and $body (never printed). Retries only transient answers.
-# A non-empty $referer_hdr (set by the sign-in step alone) is sent as an extra header.
-referer_hdr=""
-call() {
-  local url=$1 payload=$2 token=${3:-} attempt resp extra=()
-  [ -z "$referer_hdr" ] || extra=(-H "$referer_hdr")
-  for attempt in 1 2 3; do
-    if [ -n "$token" ]; then
-      resp=$(printf 'Authorization: Bearer %s\n' "$token" |
-        curl -s --max-time 15 -w '\n%{http_code}' -X POST -H 'content-type: application/json' "${extra[@]}" -H @- --data-binary "$payload" "$url") || resp=$'\n000'
-    else
-      resp=$(printf '%s' "$payload" |
-        curl -s --max-time 15 -w '\n%{http_code}' -X POST -H 'content-type: application/json' "${extra[@]}" --data-binary @- "$url") || resp=$'\n000'
-    fi
-    code=${resp##*$'\n'}
-    body=${resp%$'\n'*}
-    case $code in 000 | 502 | 503 | 504) [ "$attempt" -lt 3 ] && { sleep $((attempt * 2)); continue; } ;; esac
-    break
-  done
-}
 
 fail_at() {
   echo "bookmarks smoke: FAIL at $1"
@@ -114,20 +74,7 @@ describe() {
   echo "   HTTP $code${ccode:+ $ccode}${reason:+ reason=$reason}${feature:+ feature=$feature}"
 }
 
-echo "== sign-in"
-# $ENV keeps the credentials out of jq's command line.
-payload=$(jq -n '{email: $ENV.SMOKE_EMAIL, password: $ENV.SMOKE_PASSWORD, returnSecureToken: true}')
-if [ -n "${SMOKE_REFERER:-}" ]; then referer_hdr="Referer: $SMOKE_REFERER"; fi
-call "$idt/v1/accounts:signInWithPassword?key=$FIREBASE_API_KEY" "$payload"
-referer_hdr=""
-unset payload
-echo "   HTTP $code"
-[ "$code" = "200" ] || fail_at sign-in
-token=$(printf '%s' "$body" | jqr '.idToken // empty') || token=""
-body=""
-[ -n "$token" ] || fail_at sign-in
-# Mask BEFORE any further use of the token (a no-op outside GitHub Actions).
-if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::add-mask::$token"; fi
+sign_in
 
 eng="$base/dzeroth.engagement.v1.EngagementService"
 

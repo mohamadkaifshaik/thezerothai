@@ -11,6 +11,8 @@ export PATH="$here/fakebin-smoke:$here/fakebin:$PATH"
 unset GITHUB_ACTIONS
 # SMOKE_REFERER is opt-in; an inherited value would change what the tests below see.
 unset SMOKE_REFERER
+# So is App Check.
+unset SMOKE_APP_CHECK_DEBUG_TOKEN FIREBASE_APP_ID APP_CHECK_URL
 # The fakes must be executable (git on Windows can drop the bit); otherwise PATH would skip them and the REAL curl would run.
 for f in "$here/fakebin-smoke/curl" "$here/fakebin/sleep"; do
   [ -x "$f" ] || { echo "FAIL: $f is not executable; refusing to run against real tools" >&2; exit 2; }
@@ -78,6 +80,54 @@ secrecy "success"
 check "token reached curl on stdin" in_file "Authorization: Bearer $TOKEN" "$FAKE/stdin.3"
 check "password reached curl on stdin" in_file "$PASSWORD" "$FAKE/stdin.1"
 check "the API key (public) is in the sign-in URL" in_file "key=$APIKEY" "$FAKE/argv.log"
+
+# --- App Check: the debug token is exchanged first, and every later call carries the App Check token
+DEBUG_TOKEN='FAKE-DEBUG-TOKEN-xyz'
+APP_CHECK='FAKE-APP-CHECK-xyz'
+APP_ID='1:123456789012:web:0f401dfe5fc016a7a7a546'
+run_ac() { SMOKE_APP_CHECK_DEBUG_TOKEN=$DEBUG_TOKEN FIREBASE_APP_ID=${APP_ID_V-$APP_ID} APP_CHECK_URL=http://127.0.0.1:3 run; }
+ac_secrecy() {
+  local s
+  secrecy "$1"
+  for s in "$DEBUG_TOKEN" "$APP_CHECK"; do
+    check "$1: output has no $s" hasnt "$s"
+    check "$1: curl argv has no $s" not_in_file "$s" "$FAKE/argv.log"
+  done
+}
+setup; touch "$FAKE/enforce"; run
+check "enforced, no debug token: fails" eq "$rc" 1
+check "enforced, no debug token: at sign-in" has 'FAIL at sign-in'
+check "enforced, no debug token: says App Check was not sent" has 'App Check: not sent'
+setup; touch "$FAKE/enforce"; run_ac
+check "enforced, with a debug token: passes" eq "$rc" 0
+check "app check: 5 calls" eq "$(calls)" 5
+check "app check: the exchange names the project number and the app" in_file "http://127.0.0.1:3/v1/projects/123456789012/apps/$APP_ID:exchangeDebugToken?key=$APIKEY" "$FAKE/argv.1"
+check "app check: the exchange body" eq "$(jq -c . "$FAKE/stdin.1")" "{\"debugToken\":\"$DEBUG_TOKEN\"}"
+for n in 2 3 4 5; do check "app check: call $n carries the token" in_file "X-Firebase-AppCheck: $APP_CHECK" "$FAKE/stdin.$n"; done
+check "app check: the unauthenticated GetMe still has no ID token" not_in_file Authorization "$FAKE/stdin.3"
+check "app check: the password still reaches curl on stdin" in_file "$PASSWORD" "$FAKE/stdin.2"
+ac_secrecy "app check"
+setup; SMOKE_REFERER=https://dzeroth.com/ run_ac
+check "app check: the exchange carries the Referer" in_file "Referer: https://dzeroth.com/" "$FAKE/argv.1"
+check "app check: sign-in carries the Referer" in_file "Referer: https://dzeroth.com/" "$FAKE/argv.2"
+check "app check: GetMe has no Referer" not_in_file Referer "$FAKE/argv.4"
+setup; echo 403 >"$FAKE/appcheck-code"; echo '{"error":{"message":"FAKE-MSG"}}' >"$FAKE/appcheck-body"; run_ac
+check "app check: a refused debug token fails" eq "$rc" 1
+check "app check: FAIL at app-check" has 'authenticated smoke: FAIL at app-check'
+check "app check: no sign-in after a refusal" eq "$(calls)" 1
+check "app check: the refusal body is not printed" hasnt FAKE-MSG
+ac_secrecy "app check refused"
+for b in '{}' '{"token":"two words"}' '{"token":"a\"b"}'; do
+  setup; echo "$b" >"$FAKE/appcheck-body"; run_ac
+  check "app check: the answer $b is refused" has 'authenticated smoke: FAIL at app-check'
+done
+for id in '' 'nonsense' '1:12:web:XYZ/../..'; do
+  setup; APP_ID_V=$id run_ac
+  check "app check: app id '$id' exits 2" eq "$rc" 2
+  check "app check: app id '$id': no call" eq "$(calls)" 0
+done
+setup; GITHUB_ACTIONS=true run_ac
+check "app check: masked in Actions" has "::add-mask::$APP_CHECK"
 
 # --- handle handling
 setup; run --handle smoke_a
@@ -201,6 +251,12 @@ prod() { # prod <args...>
   rc=$?
 }
 unset FIREBASE_API_KEY
+{ cat "$envfile"; echo "SMOKE_APP_CHECK_DEBUG_TOKEN=$DEBUG_TOKEN"; } >"$tmp/prod-ac.env"
+chmod 600 "$tmp/prod-ac.env" 2>/dev/null || true
+setup; touch "$FAKE/enforce"; APP_CHECK_URL=http://127.0.0.1:3 ENVF=$tmp/prod-ac.env prod http://127.0.0.1:2
+check "prod-smoke passes with App Check enforced" eq "$rc" 0
+check "prod-smoke takes the WEB app id from the options file" in_file "/projects/000/apps/1:000:web:fake:exchangeDebugToken" "$FAKE/argv.1"
+ac_secrecy "prod-smoke app check"
 setup; prod http://127.0.0.1:2
 check "prod-smoke passes with account 1 by default" eq "$rc" 0
 check "prod-smoke takes the WEB key from the options file" in_file "key=FAKE-WEB-KEY" "$FAKE/argv.log"

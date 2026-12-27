@@ -4,7 +4,8 @@
 #
 # Usage: prod-smoke.sh <base_url> [1|2]        (account 1 by default)
 # Env file (default ~/.dzeroth-smoke/prod.env, override with SMOKE_ENV_FILE) defines SMOKE_EMAIL_1, SMOKE_PASSWORD_1, SMOKE_EMAIL_2,
-# SMOKE_PASSWORD_2. It lives outside the repo with a user-only ACL, and its contents are never echoed.
+# SMOKE_PASSWORD_2, and SMOKE_APP_CHECK_DEBUG_TOKEN once prod enforces App Check (smoke-lib.sh; the app id is read from the same options
+# file as the API key). It lives outside the repo with a user-only ACL, and its contents are never echoed.
 # FIREBASE_API_KEY comes from the environment or, if unset, from the web block of app/lib/firebase_options_prod.dart (public client
 # config; override the path with FIREBASE_OPTIONS_FILE).
 # SMOKE_REFERER (default https://dzeroth.com/, override allowed) is exported: the web API key is restricted by HTTP referrer and the
@@ -62,5 +63,9 @@ fi
 export FIREBASE_API_KEY
 SMOKE_REFERER=${SMOKE_REFERER:-https://dzeroth.com/}
 export SMOKE_REFERER
+if [ -n "${SMOKE_APP_CHECK_DEBUG_TOKEN:-}" ]; then
+  FIREBASE_APP_ID=${FIREBASE_APP_ID:-$(firebase_web_app_id "${FIREBASE_OPTIONS_FILE:-$here/../../../app/lib/firebase_options_prod.dart}")}
+  export SMOKE_APP_CHECK_DEBUG_TOKEN FIREBASE_APP_ID
+fi
 
 exec bash "$here/authenticated-smoke.sh" "$base"

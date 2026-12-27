@@ -325,6 +325,10 @@ check "API key derived from the web block" grep -q 'key=FAKE-WEB-KEY' "$FAKE/arg
 setup; env -u FIREBASE_API_KEY FIREBASE_OPTIONS_FILE="$tmp/missing.dart" DRY_RUN=true IMAGE=$IMG_NEW bash "$p/promote-dev.sh" >"$tmp/out" 2>&1; rc=$?
 check "unreadable options file fails" eq "$rc" 1
 check "unreadable options file: candidate tag removed" eq "$(tagrev candidate)" none
+setup; touch "$FAKE/enforce"
+SMOKE_APP_CHECK_DEBUG_TOKEN=FAKE-DEBUG-TOKEN-xyz APP_CHECK_URL=http://127.0.0.1:3 FIREBASE_OPTIONS_FILE="$fx/firebase-options-prod.dart.txt" DRY_RUN=true IMAGE=$IMG_NEW bash "$p/promote-dev.sh" >"$tmp/out" 2>&1; rc=$?
+check "App Check enforced: both smokes pass with a debug token" eq "$rc" 0
+check "App Check: the web app id comes from the options file" grep -q '/projects/000/apps/1:000:web:fake:exchangeDebugToken' "$FAKE/argv.1"
 setup; SMOKE_REFERER=https://dev.dzeroth.com/ DRY_RUN=true IMAGE=$IMG_NEW bash "$p/promote-dev.sh" >"$tmp/out" 2>&1; rc=$?
 check "SMOKE_REFERER override is honoured" grep -qxF 'Referer: https://dev.dzeroth.com/' "$FAKE/argv.1"
 

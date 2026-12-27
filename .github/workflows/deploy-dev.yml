@@ -305,6 +305,8 @@ jobs:
           # a dry run then skips it with a notice, promote mode fails closed.
           SMOKE_EMAIL: ${{ secrets.SMOKE_A_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_A_PASSWORD }}
+          # Needed once dev enforces App Check (docs/runbooks/auth-production-signoff.md, section 3); empty sends no App Check token.
+          SMOKE_APP_CHECK_DEBUG_TOKEN: ${{ secrets.SMOKE_APP_CHECK_DEBUG_TOKEN }}
           # Optional candidate-only billing configuration. These are public
           # catalog values and pinned Secret Manager references, never secrets.
           BILLING_CONFIG_ENABLED: ${{ vars.DEV_BILLING_CONFIG_ENABLED }}

@@ -156,3 +156,9 @@ Tests: `test/smoke-test.sh` (run by `test/run.sh`, so by the required CI check),
 
 ## check-until-dates.sh (CI gate, ADR-0022)
 Usage: `check-until-dates.sh [dir]` (default `infra/terraform`). Fails when a time-boxed marker `until:` followed directly by a YYYY-MM-DD date, in a `*.tf` or `*.tfvars.example` file under the directory, is earlier than today (UTC), or is not a real calendar date. `until:` followed by a space is prose and is ignored. Today comes from `UNTIL_TODAY` (YYYY-MM-DD) when set, else `date -u`; the fixture tests set it. Wired in `ci.yml` (job `promotion-scripts`) after the flag registry check; like the other promotion gates, it is not part of `make ci`. Red from the day after a date: revert the credit-mode line (or renew it by a new ADR decision); do not delete the step.
+
+## smoke-lib.sh (the smokes' shared sign-in)
+`authenticated-smoke.sh` and `bookmarks-smoke.sh` source it. With `SMOKE_APP_CHECK_DEBUG_TOKEN` set they first exchange that debug
+token for an App Check token and send it on every call, sign-in included; a refused debug token fails the smoke. Without it they
+print `App Check: not sent`, and a project that enforces App Check refuses them. Set-up and rotation:
+`docs/runbooks/auth-production-signoff.md`, section 3.

@@ -29,6 +29,11 @@ age() {
   mv "$work/time" "$work/canary.json"
 }
 traffic 0
+touch "$work/enforce"
+reject capture app-check-enforced-without-a-token
+SMOKE_APP_CHECK_DEBUG_TOKEN=FAKE-DEBUG APP_CHECK_URL=http://127.0.0.1:3 gate capture
+mv "$work/enforce" "$work/enforce-off"
+mv "$work/canary.json" "$work/canary-off.json"
 reject verify skipped
 gate capture
 reject record missing-split

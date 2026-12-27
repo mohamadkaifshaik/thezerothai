@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The smoke needs the web app's id to send an App Check token (smoke/smoke-lib.sh).
+if [ -n "${SMOKE_APP_CHECK_DEBUG_TOKEN:-}" ] && [ -z "${FIREBASE_APP_ID:-}" ]; then
+  # shellcheck source=lib.sh
+  . "$(dirname "$0")/lib.sh"
+  FIREBASE_APP_ID=$(firebase_web_app_id "$(dirname "$0")/../../app/lib/firebase_options_prod.dart")
+  export FIREBASE_APP_ID
+fi
 traffic=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json)
 # Freshness: a stale status (e.g. after a failed update-traffic) can still look valid.
 jq -e '(.metadata.generation != null) and (.metadata.generation == .status.observedGeneration) and ([.status.conditions[]? | select(.type == "Ready" and .status == "True")] | length == 1)' <<<"$traffic" >/dev/null \
