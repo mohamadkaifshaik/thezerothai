@@ -2646,7 +2646,8 @@ class CreateRealtimeTicketResponse extends $pb.GeneratedMessage {
           CreateRealtimeTicketResponse.$_createMessage);
   static CreateRealtimeTicketResponse? _defaultInstance;
 
-  /// Opaque short-lived HMAC-signed ticket valid for /ws/messaging?ticket=...
+  /// Opaque short-lived ticket for /ws/messaging, sent as the WebSocket subprotocol "ticket.<ticket>" next to "dzeroth.v1". Never put it in
+  /// the address: request logs keep addresses.
   @$pb.TagNumber(1)
   $core.String get ticket => $_getSZ(0);
   @$pb.TagNumber(1)

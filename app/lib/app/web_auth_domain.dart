@@ -1,5 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 
+import 'app_config.dart';
+
 /// The `WEB_AUTH_DOMAIN` build define: the host the web build's Firebase Auth
 /// sign-in pages are served from (auth audit P2-4). Empty keeps the project's
 /// `<project>.firebaseapp.com`.
@@ -18,15 +20,22 @@ final _hostname = RegExp(
   r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$',
 );
 
-/// [options] with [authDomain] when this is a web build and [authDomain] is a
-/// plain lower-case host name (no scheme, port or path); otherwise [options]
-/// unchanged. A malformed value is ignored rather than breaking sign-in.
+/// [options] with [authDomain] when this is a web build and one is given;
+/// otherwise [options] unchanged. It must be a plain lower-case host name (no
+/// scheme, port or path): anything else throws [AppConfigError]. It used to be
+/// ignored, so sign-in quietly stayed on the domain it was meant to leave. The
+/// deploys refuse such a value before they build (check-web-auth-domain.sh).
 FirebaseOptions withWebAuthDomain(
   FirebaseOptions options, {
   required bool isWeb,
   String authDomain = kWebAuthDomain,
 }) {
   final domain = authDomain.trim();
-  if (!isWeb || domain.isEmpty || !_hostname.hasMatch(domain)) return options;
+  if (!isWeb || domain.isEmpty) return options;
+  if (!_hostname.hasMatch(domain)) {
+    throw const AppConfigError(
+      'WEB_AUTH_DOMAIN must be a plain host name such as dzeroth.com.',
+    );
+  }
   return options.copyWith(authDomain: domain);
 }

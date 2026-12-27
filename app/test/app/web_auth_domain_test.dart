@@ -1,3 +1,4 @@
+import 'package:dzeroth/app/app_config.dart';
 import 'package:dzeroth/app/web_auth_domain.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,20 +19,33 @@ void main() {
     expect(out.projectId, 'p');
   });
 
-  test('empty, mobile or malformed values keep the project default', () {
+  test('empty, or not the web, keeps the project default', () {
     for (final (isWeb, domain) in [
       (true, ''),
+      (true, '  '),
       (false, 'dzeroth.com'),
-      (true, 'https://dzeroth.com'),
-      (true, 'dzeroth.com/__/auth'),
-      (true, 'dzeroth.com:443'),
-      (true, 'DZEROTH.COM'),
-      (true, 'localhost'),
+      (false, 'https://dzeroth.com'),
     ]) {
       expect(
         withWebAuthDomain(base, isWeb: isWeb, authDomain: domain).authDomain,
         'p.firebaseapp.com',
         reason: '$isWeb $domain',
+      );
+    }
+  });
+
+  test('a malformed value is refused', () {
+    for (final domain in [
+      'https://dzeroth.com',
+      'dzeroth.com/__/auth',
+      'dzeroth.com:443',
+      'DZEROTH.COM',
+      'localhost',
+    ]) {
+      expect(
+        () => withWebAuthDomain(base, isWeb: true, authDomain: domain),
+        throwsA(isA<AppConfigError>()),
+        reason: domain,
       );
     }
   });

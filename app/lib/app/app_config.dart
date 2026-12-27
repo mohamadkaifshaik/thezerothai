@@ -42,7 +42,9 @@ enum AppCheckAttestation {
 /// key, so Play Integrity and App Attest can never vouch for it; asking them
 /// only fails. One that goes through a store testing track says so with
 /// [storeInstall]. A prod release never uses the debug provider, whatever it was built
-/// with: anyone holding a debug token can pass as the app.
+/// with: anyone holding a debug token can pass as the app. A prod web release
+/// without a site key throws [AppConfigError] instead of going out with App
+/// Check off (the deploy refuses it first, check-recaptcha-site-key.sh).
 AppCheckAttestation resolveAppCheckAttestation({
   required bool useEmulators,
   required bool isWeb,
@@ -54,6 +56,13 @@ AppCheckAttestation resolveAppCheckAttestation({
 }) {
   if (useEmulators) return AppCheckAttestation.off;
   if (isWeb) {
+    if (recaptchaSiteKey.isEmpty &&
+        firebaseEnv == FirebaseEnv.prod &&
+        !debugMode) {
+      throw const AppConfigError(
+        'RECAPTCHA_SITE_KEY is missing in a prod web release.',
+      );
+    }
     return recaptchaSiteKey.isEmpty
         ? AppCheckAttestation.off
         : AppCheckAttestation.store;
