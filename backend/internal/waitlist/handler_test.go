@@ -166,3 +166,27 @@ func TestHandler_StoreFailure(t *testing.T) {
 		t.Fatal("internal error leaked to the client")
 	}
 }
+
+// Without scripts the form of the landing page posts itself: the answer is a page a person can read.
+func TestHandler_PlainFormGetsAPage(t *testing.T) {
+	store := NewMemoryStore()
+	h := newTestHandler(store, nil)
+	post := func(form string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/waitlist", strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", "https://dzeroth.com")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := post("email=a%40example.com&platform=android&website=&source=download")
+	if rec.Code != http.StatusCreated || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || !strings.Contains(rec.Body.String(), "on the list") {
+		t.Fatalf("signup: %d %q %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+	if n, err := store.Pending(t.Context(), Android); err != nil || len(n) != 1 {
+		t.Fatalf("stored %v, %v", n, err)
+	}
+	if rec = post("email=nope&platform=android"); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "email") || strings.Contains(rec.Body.String(), "nope") {
+		t.Fatalf("bad email: %d %s", rec.Code, rec.Body)
+	}
+}

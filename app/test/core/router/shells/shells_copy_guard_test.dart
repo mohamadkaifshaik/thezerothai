@@ -103,7 +103,7 @@ void main() {
         await tester.pumpAndSettle();
         final text = shellVisibleText(tester, find.byType(PremiumDialog));
         expect(text, contains('₹99 a month'));
-        expect(text, contains('₹0'));
+        expect(text, contains('No charge'));
         expectCleanShellCopy(
           text,
           allowPlanAmounts: true,

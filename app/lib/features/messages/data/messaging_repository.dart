@@ -7,11 +7,13 @@ import 'package:fixnum/fixnum.dart' show Int64;
 
 import '../../../core/crypto/mls_pair.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/interceptors.dart' show kRpcWriteTimeout;
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/rate_limit_hold.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../posts/domain/posts_feature_flag.dart' show kFeaturePosts;
+import '../domain/chat_settings_writer.dart';
 import '../domain/chat_settings.dart';
 import '../groups/domain/group_chats.dart' show HiddenMessages;
 import '../domain/conversation_id.dart';
@@ -36,7 +38,7 @@ const kMaxGapPages = 4;
 
 /// The longest an encrypted-messaging RPC is awaited. A timeout throws
 /// `NetworkException('timed out')` and means the outcome is unknown.
-const Duration kMlsRpcTimeout = Duration(seconds: 30);
+const Duration kMlsRpcTimeout = kRpcWriteTimeout;
 
 /// A ListConversations answer: the cache after merging it, plus the pending
 /// request count the server sends on every INBOX first page and since refresh.
@@ -1311,30 +1313,23 @@ class MessagingRepository {
       _notifyConversationsChanged();
     }
 
-    if (before != null) await show(change.applied(before));
-    try {
-      final response = await _gate.runRead(
+    await _chatSettings.write(
+      id: conversationId,
+      before: before,
+      change: change,
+      show: show,
+      send: () async => (await _gate.runRead(
         () => _apiClient.messaging.updateChatSettings(
           change.request(
             idempotencyKey: idempotencyKey,
             conversationId: conversationId,
           ),
         ),
-      );
-      await show(response.settings);
-    } on Object {
-      if (before != null) await show(before);
-      rethrow;
-    }
+      )).settings,
+    );
   }
 
-  /// Mints a short-lived HMAC-signed ticket for authenticating `/ws/messaging`.
-  Future<pb.CreateRealtimeTicketResponse> createRealtimeTicket() =>
-      _gate.runRead(
-        () => _apiClient.messaging.createRealtimeTicket(
-          pb.CreateRealtimeTicketRequest(),
-        ),
-      );
+  final _chatSettings = ChatSettingsWriter();
 
   /// The caller blocked the sender of a received request: drops its row
   /// from the cached lists at once (no RPC), because a `since` refresh never

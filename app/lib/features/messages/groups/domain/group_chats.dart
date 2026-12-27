@@ -1,3 +1,5 @@
+import '../../domain/chat_settings_writer.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -606,19 +608,18 @@ class GroupChats {
       _settingsChanged.add((group.id, settings));
     }
 
-    final before = group.settings;
-    show(change.applied(before));
-    try {
-      final settings = await _repo.updateChatSettings(
+    return _chatSettings.write(
+      id: group.id,
+      before: group.settings,
+      change: change,
+      show: show,
+      send: () async => _repo.updateChatSettings(
         change.request(idempotencyKey: await _newKey(), groupId: group.id),
-      );
-      show(settings);
-      return settings;
-    } on Object {
-      show(before);
-      rethrow;
-    }
+      ),
+    );
   }
+
+  final _chatSettings = ChatSettingsWriter();
 
   /// The encrypted groups this device has opened, the newest activity first:
   /// for an inbox started without a network.

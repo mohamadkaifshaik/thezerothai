@@ -100,6 +100,9 @@ class FakeMessagingServer {
   final List<String> listedThreads = [];
   final List<pb.SendMessageRequest> sends = [];
   final List<pb.UpdateChatSettingsRequest> settingChanges = [];
+
+  /// Holds the answers to `UpdateChatSettings` until it completes.
+  Completer<void>? settingsGate;
   final List<graph.BlockRequest> blocks = [];
 
   /// The people the caller follows.
@@ -230,6 +233,7 @@ class FakeMessagingServer {
     if (procedure == '/${MessagingService.name}/UpdateChatSettings') {
       final request = input as pb.UpdateChatSettingsRequest;
       settingChanges.add(request);
+      await settingsGate?.future;
       final c = conversations[request.conversationId]!;
       c.settings = ChatSettingsChange(
         pinned: request.hasPinned() ? request.pinned : null,

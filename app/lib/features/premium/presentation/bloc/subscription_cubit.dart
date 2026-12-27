@@ -334,23 +334,6 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     await _transact(uid, () => _repository.purchase(uid, offering));
   }
 
-  Future<void> showPaywall() async {
-    final uid = state.uid;
-    final repository = _repository;
-    if (isClosed ||
-        uid == null ||
-        state.phase != SubscriptionPhase.ready ||
-        state.access?.purchasesAvailable != true ||
-        state.access?.effectiveTier(_now()) != SubscriptionTier.free ||
-        repository is! HostedSubscriptionRepository) {
-      return;
-    }
-    await _transact(
-      uid,
-      () => (repository as HostedSubscriptionRepository).presentPaywall(uid),
-    );
-  }
-
   Future<void> manageSubscription() async {
     final uid = state.uid;
     final repository = _repository;

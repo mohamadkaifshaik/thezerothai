@@ -323,6 +323,7 @@ class _SignInMethodsBody extends StatelessWidget with _SignInMethodsActions {
   /// the other sessions' refresh tokens, and [AuthRepository.updatePassword]
   /// ends them on the server too (EndOtherSessions).
   Future<void> _changePassword(BuildContext context) async {
+    final cubit = context.read<SignInMethodsCubit>();
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<AuthRepository>();
     final confirmed = await confirmItsYou(
@@ -336,7 +337,7 @@ class _SignInMethodsBody extends StatelessWidget with _SignInMethodsActions {
     if (newPassword == null) return;
     String text;
     try {
-      await auth.updatePassword(newPassword);
+      await cubit.whilePasswordChanges(() => auth.updatePassword(newPassword));
       text = kPasswordChangedMessage;
     } on AuthCancelled {
       return;

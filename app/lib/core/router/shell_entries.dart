@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/creator_insights/domain/creator_insights_feature_flag.dart';
 import '../icons/dz_icon_data.dart';
 import '../icons/dz_icons.dart';
 import '../feature_flags/feature_flags.dart';
@@ -81,15 +82,25 @@ const List<ShellEntry> kShellEntries = [
   ),
 ];
 
-/// The entries to offer the caller: the visible shells ([kVisibleShells]),
-/// only when `shells` is on. Empty otherwise. Rebuilds the caller when a
-/// flag changes; 0 RPCs.
+/// Whether the shell [kind] is there for someone with [features]: with
+/// `shells`, and Creator Studio with `creator_insights` too, whose numbers it
+/// shows.
+bool shellEnabled(ShellKind kind, Set<String> features) =>
+    kVisibleShells.contains(kind) &&
+    (features.contains(kFeatureShells) ||
+        kind == ShellKind.creatorStudio &&
+            features.contains(kFeatureCreatorInsights));
+
+/// The entries to offer the caller ([shellEnabled]). Rebuilds the caller when
+/// a flag changes; 0 RPCs.
 List<ShellEntry> shellEntriesFor(BuildContext context) {
-  final shells = isFeatureEnabled(context, kFeatureShells);
-  if (!shells) return const [];
+  final features = {
+    for (final name in const [kFeatureShells, kFeatureCreatorInsights])
+      if (isFeatureEnabled(context, name)) name,
+  };
   return [
     for (final entry in kShellEntries)
-      if (kVisibleShells.contains(entry.kind)) entry,
+      if (shellEnabled(entry.kind, features)) entry,
   ];
 }
 

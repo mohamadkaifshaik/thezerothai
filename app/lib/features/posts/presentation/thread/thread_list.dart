@@ -405,6 +405,7 @@ class _ThreadListState extends State<_ThreadList> {
                     },
                     subRepliesNextTokens: state.subRepliesNextTokens,
                     loadingSubReplies: state.loadingSubReplies,
+                    failedSubReplies: state.failedSubReplies,
                     showContextChip: selfThread,
                   ),
                   sent: state.sentReplyIds,
@@ -523,10 +524,11 @@ Widget _nestedReplies({
         onRelationship: onRelationship,
         onReply: () => unawaited(onReply(view)),
       ),
-      _MoreReplies(:final topId, :final hidden) && final more =>
+      _MoreReplies(:final topId, :final hidden, :final failed) && final more =>
         _ShowMoreReplies(
           key: ValueKey('more-$topId'),
           hidden: hidden,
+          failed: failed,
           onTap: () => onMore(more),
         ),
       _LoadingSubReplies(:final topId) => Padding(

@@ -143,6 +143,17 @@ jobs:
           esac
           echo "stage=${STAGE_INPUT}" >> "$GITHUB_OUTPUT"
 
+      # Before anything moves, on both stages: the web build of stage 100 needs it (fill-app-link-ids.sh), and finding out
+      # there would leave prod at 10%.
+      - name: Require the Android app link fingerprint
+        env:
+          APP_LINK_ANDROID_SHA256: ${{ vars.PROD_APP_LINK_ANDROID_SHA256 }}
+        run: |
+          if [ -z "$APP_LINK_ANDROID_SHA256" ]; then
+            echo "::error::Set the repository variable PROD_APP_LINK_ANDROID_SHA256 (Play Console > App integrity > App signing key certificate > SHA-256). Without it, shared links open the browser, not the app."
+            exit 1
+          fi
+
       - name: Require dispatch from a tag ref, validate the tag
         id: tagname
         env:
@@ -384,6 +395,7 @@ jobs:
           BILLING_STATUS_ENABLED: ${{ vars.PROD_BILLING_CONFIG_ENABLED }}
           APP_LINK_ANDROID_SHA256: ${{ vars.PROD_APP_LINK_ANDROID_SHA256 }}
           APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
+          APP_LINK_IDS_REQUIRED: android # "true" once an iPhone build ships
         run: |
           bash ../scripts/promotion/checks/check-recaptcha-site-key.sh
           flutter build web --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" --release \
@@ -394,7 +406,7 @@ jobs:
             --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
             --dart-define=WEB_AUTH_DOMAIN="${WEB_AUTH_DOMAIN}"
           bash ../scripts/prepare-web-landing.sh build/web
-          # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): a warning while unset.
+          # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): Android's is required here.
           bash ../scripts/ci/fill-app-link-ids.sh build/web
 
       - name: Verify source of stage-10 evidence

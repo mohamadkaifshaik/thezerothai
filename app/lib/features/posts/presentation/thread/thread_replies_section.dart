@@ -125,6 +125,7 @@ class _PostRepliesSliverState extends State<PostRepliesSliver> {
                   },
                   subRepliesNextTokens: state.subRepliesNextTokens,
                   loadingSubReplies: state.loadingSubReplies,
+                  failedSubReplies: state.failedSubReplies,
                   // A reply to one of the author's follow-ups says which.
                   showContextChip: tail.isNotEmpty,
                 ),

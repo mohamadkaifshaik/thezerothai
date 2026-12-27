@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/keys/data/keys_repository.dart';
+import 'package:dzeroth/features/messages/data/messaging_repository.dart'
+    show kMlsRpcTimeout;
 import 'package:dzeroth/features/messages/domain/e2ee/device/device_directory.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_budget.dart';
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as pb;
@@ -116,13 +118,13 @@ void main() {
     }
   });
 
-  test('a call past the 30 s deadline is unreadable', () {
+  test('a call past the deadline is unreadable', () {
     fakeAsync((async) {
       final rig = _Rig();
       rig.keys.onList = () => Completer<pb.ListMyKeyDevicesResponse>().future;
       DeviceList? out;
       rig.directory.own().then((l) => out = l);
-      async.elapse(const Duration(seconds: 29));
+      async.elapse(kMlsRpcTimeout - const Duration(seconds: 1));
       expect(out, isNull);
       async.elapse(const Duration(seconds: 2));
       expect(out?.state, ListState.unreadable);

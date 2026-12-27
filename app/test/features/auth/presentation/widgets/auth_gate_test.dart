@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart';
@@ -203,7 +205,11 @@ void main() {
       );
     });
 
-    Future<void> open(WidgetTester tester, OnboardingState state) async {
+    Future<void> open(
+      WidgetTester tester,
+      OnboardingState state, {
+      bool settle = true,
+    }) async {
       whenListen(
         onboardingBloc,
         const Stream<OnboardingState>.empty(),
@@ -227,7 +233,7 @@ void main() {
           child: wrap(),
         ),
       );
-      await tester.pumpAndSettle();
+      await (settle ? tester.pumpAndSettle() : tester.pump());
     }
 
     const unconfirmed = OnboardingState(
@@ -324,6 +330,24 @@ void main() {
       expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
       expect(find.text('Download my data'), findsNothing);
       expect(find.text('Delete my account'), findsNothing);
+    });
+
+    testWidgets('nothing about a deletion before the reason is known', (
+      tester,
+    ) async {
+      var calls = 0;
+      final first = Completer<List<pb.Enforcement>>();
+      when(moderation.myEnforcements)
+          .thenAnswer((_) => calls++ == 0 ? first.future : Future.value([]));
+      await open(tester, restricted, settle: false);
+      expect(find.text(kAccountDeletionInProgressNote), findsNothing);
+      first.completeError(const NetworkException('offline'));
+      await tester.pumpAndSettle();
+      expect(find.text(kAccountDeletionInProgressNote), findsNothing);
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
     });
 
     testWidgets('decisions that could not load leave the way to them', (

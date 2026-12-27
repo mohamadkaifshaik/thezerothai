@@ -42,14 +42,7 @@ class _Repository
   int offeringLoads = 0;
   int purchases = 0;
   int restores = 0;
-  int paywalls = 0;
   int manages = 0;
-
-  @override
-  Future<SubscriptionPurchaseResult> presentPaywall(String uid) {
-    paywalls++;
-    return transaction();
-  }
 
   @override
   Future<void> presentCustomerCenter(String uid) async {
@@ -161,8 +154,9 @@ void main() {
     () async {
       repo.access = (uid) async => _free(uid, sales: true);
       await cubit.setAccount('a');
+      await cubit.ensureOfferingsLoaded();
       repo.transaction = () async => throw StateError('timeout');
-      await cubit.showPaywall();
+      await cubit.purchase(_offering);
       expect(cubit.state.phase, SubscriptionPhase.verifying);
       repo.access = (_) async => throw StateError('offline');
       await cubit.refresh();
@@ -170,11 +164,11 @@ void main() {
       repo.access = (uid) async => _free(uid, sales: true);
       for (var i = 0; i < 3; i++) {
         await cubit.refresh(loadOfferings: true);
-        await cubit.showPaywall();
+        await cubit.purchase(_offering);
         expect(cubit.state.lastChecked, isNotNull);
         expect(cubit.state.offerings, isEmpty);
       }
-      expect(repo.paywalls, 1);
+      expect(repo.purchases, 1);
     },
   );
   testWidgets(
@@ -193,7 +187,6 @@ void main() {
       await tester.tap(buy);
       await tester.pumpAndSettle();
       expect(repo.purchases, 1);
-      expect(repo.paywalls, 0);
       expect(buy, findsNothing);
       expect(find.textContaining('still being verified'), findsOneWidget);
       expect(find.textContaining('Last checked'), findsOneWidget);
@@ -218,22 +211,7 @@ void main() {
     expect(repo.offeringLoads, 0);
     await cubit.purchase(_offering);
     expect(repo.purchases, 0);
-    await cubit.showPaywall();
-    expect(repo.paywalls, 0);
   });
-
-  test(
-    'hosted paywall waits for server verification and cannot reopen',
-    () async {
-      repo.access = (uid) async => _free(uid, sales: true);
-      await cubit.setAccount('a');
-      await cubit.showPaywall();
-      expect(repo.paywalls, 1);
-      expect(cubit.state.phase, SubscriptionPhase.verifying);
-      await cubit.showPaywall();
-      expect(repo.paywalls, 1);
-    },
-  );
 
   test('management remains reachable without new sales', () async {
     await cubit.setAccount('a');
@@ -288,8 +266,8 @@ void main() {
     await cubit.manageSubscription();
     expect(cubit.state.phase, SubscriptionPhase.ready);
     expect(cubit.state.offerings, [_offering]);
-    await cubit.showPaywall();
-    expect(repo.paywalls, 1);
+    await cubit.purchase(_offering);
+    expect(repo.purchases, 1);
   });
 
   test('management does not clear a pending purchase', () async {
@@ -301,8 +279,8 @@ void main() {
     await cubit.purchase(_offering);
     await cubit.manageSubscription();
     expect(cubit.state.phase, SubscriptionPhase.pending);
-    await cubit.showPaywall();
-    expect(repo.paywalls, 0);
+    await cubit.purchase(_offering);
+    expect(repo.purchases, 1);
   });
 
   test('wrong owner and unavailable access cannot enter ready state', () async {

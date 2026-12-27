@@ -123,8 +123,11 @@ final class AuthHeadersInterceptor {
       connect.ConnectException? aborted;
       unawaited(request.signal.future.then((e) => aborted = e));
       final idToken = await _authTokens.getIdToken();
+      // A request sent again still has the headers of its first try.
       if (idToken != null) {
         request.headers.set('authorization', ['Bearer $idToken']);
+      } else {
+        request.headers.remove('authorization');
       }
       // App Check is enforced server-side in monitor mode at Stage 0:
       // a token fetch failure (e.g. attestation hiccup, App Check not
@@ -142,6 +145,8 @@ final class AuthHeadersInterceptor {
       }
       if (appCheckToken != null) {
         request.headers.set('x-firebase-appcheck', [appCheckToken]);
+      } else {
+        request.headers.remove('x-firebase-appcheck');
       }
       if (bound != null &&
           (reader?.call() != bound ||
@@ -188,6 +193,9 @@ final class RequestSessionGuard {
   }
 }
 
+/// How long a write may take ([DeadlineInterceptor]).
+const Duration kRpcWriteTimeout = Duration(seconds: 40);
+
 /// Bounds every unary call with a deadline (audit H3). Without one, a call on
 /// a half-dead socket (a Wi-Fi to mobile handover, a captive network) waited
 /// until the OS gave up on TCP, which takes minutes, and anything that
@@ -203,7 +211,7 @@ final class RequestSessionGuard {
 final class DeadlineInterceptor {
   const DeadlineInterceptor({
     this.readTimeout = const Duration(seconds: 30),
-    this.writeTimeout = const Duration(seconds: 40),
+    this.writeTimeout = kRpcWriteTimeout,
   });
 
   final Duration readTimeout;

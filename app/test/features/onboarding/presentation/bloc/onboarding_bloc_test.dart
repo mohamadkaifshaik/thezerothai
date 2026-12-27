@@ -413,6 +413,40 @@ void main() {
         ).called(1),
       );
 
+      blocTest<OnboardingBloc, OnboardingState>(
+        'is saved too when only the answer to the create was lost',
+        setUp: () {
+          var asked = 0;
+          when(() => identityRepository.getMe()).thenAnswer((_) async {
+            if (asked++ == 0) {
+              throw const ProfileRequiredException('create a profile');
+            }
+            return identity.GetMeResponse(profile: created);
+          });
+          when(
+            () => identityRepository.createProfile(
+              handle: any(named: 'handle'),
+              displayName: any(named: 'displayName'),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ),
+          ).thenThrow(const NetworkException('lost'));
+          when(saveBio)
+              .thenAnswer((_) async => created.deepCopy()..bio = 'Sketching.');
+        },
+        build: () => OnboardingBloc(identityRepository: identityRepository),
+        seed: () => seed,
+        act: submit,
+        verify: (bloc) {
+          verify(
+            () => identityRepository.updateProfile(
+              idempotencyKey: any(named: 'idempotencyKey'),
+              bio: 'Sketching.',
+            ),
+          ).called(1);
+          expect(bloc.state.profile?.bio, 'Sketching.');
+        },
+      );
+
       final messages = <String>[];
       blocTest<OnboardingBloc, OnboardingState>(
         'that did not make it is said, and the profile stands',
@@ -1618,9 +1652,8 @@ void main() {
       },
       verify: (bloc) {
         verifyNever(() => identityRepository.checkHandleAvailability('kaifa'));
-        verify(
-          () => identityRepository.checkHandleAvailability('kaifab'),
-        ).called(1);
+        verify(() => identityRepository.checkHandleAvailability('kaifab'))
+            .called(1);
         expect(bloc.state.handle, 'kaifab');
         expect(bloc.state.handleCheckStatus, HandleCheckStatus.available);
       },

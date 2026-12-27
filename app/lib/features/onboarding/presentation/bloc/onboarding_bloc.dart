@@ -635,7 +635,10 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     _idempotencyKey = null;
     _profileCreated = true;
     unawaited(_rememberSteps(_uid));
-    _emitMe(emit, response, isSubmitting: false);
+    var profile = response.profile;
+    if (profile.bio.isEmpty) profile = await _saveBio(profile, emit, stale);
+    if (stale()) return true;
+    _emitMe(emit, response.deepCopy()..profile = profile, isSubmitting: false);
     return true;
   }
 

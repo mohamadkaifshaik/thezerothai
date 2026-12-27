@@ -177,6 +177,7 @@ class PostEngagementBar extends StatelessWidget {
           after.failure!.postId == target &&
           before.failure?.serial != after.failure!.serial,
       listener: (context, state) {
+        if (!_onTopRoute(context)) return;
         final failure = state.failure!;
         showAppSnack(
           context,

@@ -24,6 +24,7 @@ import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pbenum.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -493,5 +494,31 @@ void main() {
     await tester.enterText(caption, '$flags!');
     await tester.pump();
     expect(tester.widget<TextField>(caption).controller!.text, flags);
+  });
+
+  testWidgets('a caption of too many lines is said before it is sent', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _draft([_text(ArticleBlockKind.paragraph, 'Body of the notes')]),
+    );
+    await tester.tap(find.widgetWithText(AppPillButton, 'Publish'));
+    await tester.pumpAndSettle();
+    final caption = find.byKey(
+      const ValueKey('field-Add a caption to your article'),
+    );
+    final publish = find.descendant(
+      of: find.byType(AppDialog),
+      matching: find.widgetWithText(AppPillButton, 'Publish'),
+    );
+    await tester.enterText(caption, 'x\n' * 10 + 'x');
+    await tester.pump();
+    expect(find.text('Use at most 10 lines.'), findsOneWidget);
+    expect(tester.widget<AppPillButton>(publish).onPressed, isNull);
+    await tester.enterText(caption, '${'x\n' * 9}x\n\n');
+    await tester.pump();
+    expect(find.text('Use at most 10 lines.'), findsNothing);
+    expect(tester.widget<AppPillButton>(publish).onPressed, isNotNull);
   });
 }

@@ -169,4 +169,41 @@ void main() {
     expect(cubit.state.relationship.muting, isTrue);
     expect(cubit.state.isUpdating, isFalse);
   });
+
+  test('a mute stays queued when the follow is tapped back', () async {
+    when(
+      () => repo.mute(
+        userId: _uid,
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer(
+      (_) async => _rel(graph.FollowState.FOLLOW_STATE_FOLLOWING, muting: true),
+    );
+    final cubit = build();
+    addTearDown(cubit.close);
+    unawaited(cubit.follow());
+    unawaited(cubit.mute());
+    final last = cubit.unfollow();
+    final wanted = _rel(graph.FollowState.FOLLOW_STATE_NONE, muting: true);
+    expect(cubit.state.relationship, _shows(wanted));
+
+    final seen = <graph.FollowState>[];
+    final sub = cubit.stream.listen(
+      (s) => seen.add(s.relationship.followState),
+    );
+    follows.single.complete(_following);
+    await pumpEventQueue();
+    unfollows.single.complete(wanted);
+    await last;
+    await sub.cancel();
+    verify(
+      () => repo.mute(
+        userId: _uid,
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).called(1);
+    expect(cubit.state.relationship, _shows(wanted));
+    expect(cubit.state.isUpdating, isFalse);
+    expect(seen.toSet(), {graph.FollowState.FOLLOW_STATE_NONE});
+  });
 }

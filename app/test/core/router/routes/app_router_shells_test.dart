@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
+import 'package:dzeroth/core/router/routes/premium_route.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/plus_upsell.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -244,6 +246,26 @@ void main() {
         expect(app.path, AppRouter.homePath);
       });
     }
+
+    testWidgets('a restored /premium with nothing under it goes Home', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: AppRouter.premiumPath,
+        routes: [
+          ...premiumRoutes(premiumPushAllowed: (_) => false),
+          GoRoute(
+            path: AppRouter.homePath,
+            builder: (_, _) => const Text('home stub'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('home stub'), findsOneWidget);
+    });
 
     testWidgets('the dialog opens over a shell page and leaves it there', (
       tester,

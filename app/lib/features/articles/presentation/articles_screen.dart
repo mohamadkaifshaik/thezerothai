@@ -82,6 +82,7 @@ import '../../moderation/presentation/report_sheet.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../posts/domain/post_text_rules.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../rankings/data/content_signal_reporter.dart';
 import '../../posts/domain/posts_feature_flag.dart';

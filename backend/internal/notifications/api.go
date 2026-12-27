@@ -385,7 +385,7 @@ type Push struct {
 	ActorPublicID string
 	// Platform is the target device's platform (set per device by Fanout.push). Used by FCMSender to tailor
 	// TypeMessage delivery: Android gets a high-priority data-only wake for local decryption, while iOS gets
-	// mutable-content: 1 for NotificationServiceExtension.
+	// mutable-content: 1, which a notification service extension needs (the app has none yet).
 	Platform Platform
 	// Badge is the recipient's unread count for aps.badge on a visible iOS push (P1-6), set per device by Fanout.push
 	// when FanoutDeps.Badge is wired; nil leaves the app's badge as it is. Never sent to Android or the web.

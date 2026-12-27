@@ -67,6 +67,13 @@ void main() {
       );
     });
 
+    test('an unknown refusal never shows the server text', () {
+      expect(
+        relationshipErrorMessage(const UnknownApiException('raw: rpc failed')),
+        isNot(contains('raw')),
+      );
+    });
+
     test('PROTECTED_ACCOUNT never shows the server text', () {
       expect(
         relationshipErrorMessage(const ProtectedAccountException()),

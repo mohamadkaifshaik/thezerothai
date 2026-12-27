@@ -1,3 +1,4 @@
+import 'package:connectrpc/connect.dart' as connect;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
@@ -358,5 +359,21 @@ void main() {
     await tap(tester, 'appeal-decision-confirm');
     await confirmIt(tester);
     expect(find.text('No appeals waiting.'), findsOneWidget);
+  });
+
+  testWidgets('appeals: a page that did not load says so', (tester) async {
+    server.appeals.add(
+      pb.StaffEnforcement(enforcement: pb.Enforcement(enforcementId: '7')),
+    );
+    server.appealsNext = 'more';
+    await pump(tester, width: 500);
+    await tester.tap(find.textContaining('Appeals, '));
+    await tester.pumpAndSettle();
+    server.failNext['ListAppeals'] = connect.ConnectException(
+      connect.Code.unavailable,
+      'offline',
+    );
+    await tap(tester, 'console-load-more');
+    expect(find.text('Retry'), findsOneWidget);
   });
 }

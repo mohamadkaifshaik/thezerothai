@@ -39,6 +39,9 @@ import '../messaging_error_messages.dart';
 const kMessageSearchHint = 'Search messages';
 const kMessageSearchLoadOlder = 'Load older messages';
 
+/// Some of the messages on this device could not be searched.
+const kMessageSearchPartFailed = "Some of your messages couldn't be searched.";
+
 /// [text] with the [ranges] of the search term marked (bold, tinted by the
 /// theme's accent), cut to a window around the first match. One `Text`, so a
 /// screen reader reads it as plain text.
@@ -518,6 +521,24 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     MessageSearchState state,
     double gutter,
   ) {
+    if (state.status == MessageSearchStatus.failed) {
+      return Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: gutter,
+          vertical: AppSpacing.md,
+        ),
+        child: Column(
+          children: [
+            const Text(kMessageSearchPartFailed, textAlign: TextAlign.center),
+            AppPillButton(
+              label: 'Try again',
+              variant: AppButtonVariant.text,
+              onPressed: _cubit.retry,
+            ),
+          ],
+        ),
+      );
+    }
     if (state.status == MessageSearchStatus.searching || state.loadingOlder) {
       return const AppLoadMoreFooter.loading();
     }

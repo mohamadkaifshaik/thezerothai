@@ -119,7 +119,8 @@ void main() {
 
             expect(find.text(PremiumDialog.title), findsOneWidget);
             expect(find.text('₹99 a month'), findsOneWidget);
-            expect(find.text('₹0'), findsOneWidget);
+            expect(find.text('No charge'), findsOneWidget);
+            expect(find.text('₹0'), findsNothing);
             expect(find.textContaining('15,000'), findsOneWidget);
             expect(find.textContaining('280 characters'), findsOneWidget);
             expectNoOverflow(tester);

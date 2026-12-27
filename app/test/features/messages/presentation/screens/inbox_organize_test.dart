@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/chat_settings.dart';
@@ -416,5 +418,22 @@ void main() {
       const ChatSettingsChange(pinned: true).applied(archive.applied(pinned)),
       pb.ChatSettings(pinned: true, archived: false),
     );
+  });
+
+  testWidgets('Undo before the archive is answered still wins', (tester) async {
+    final (rig, _) = await open(tester);
+    final gate = rig.server.settingsGate = Completer<void>();
+    await tester.drag(chat(0), const Offset(-250, 0));
+    await tester.pumpAndSettle();
+    expect(chat(0), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(chat(0), findsOneWidget, reason: 'back at once');
+    expect(rig.server.settingChanges, hasLength(1), reason: 'one at a time');
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(rig.server.settingChanges.map((c) => c.archived), [true, false]);
+    expect(chat(0), findsOneWidget);
+    await done(tester);
   });
 }
