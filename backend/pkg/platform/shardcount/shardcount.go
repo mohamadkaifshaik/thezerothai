@@ -75,7 +75,7 @@ func New(sub string, shards int, opts ...Option) (Counter, error) {
 	if shards < 1 || shards > MaxShards {
 		return Counter{}, fmt.Errorf("shardcount: shards must be 1..%d (got %d)", MaxShards, shards)
 	}
-	c := Counter{sub: sub, shards: shards, intN: rand.IntN}
+	c := Counter{sub: sub, shards: shards, intN: rand.IntN} //nolint:gosec // G404: spreads load, not a secret
 	for _, o := range opts {
 		o(&c)
 	}

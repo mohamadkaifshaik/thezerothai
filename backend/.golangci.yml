@@ -20,9 +20,6 @@ linters:
       exclude-functions:
         - (*log/slog.Logger).Info
         - (*log/slog.Logger).Warn
-    gosec:
-      excludes:
-        - G404
   exclusions:
     generated: lax
     presets:
