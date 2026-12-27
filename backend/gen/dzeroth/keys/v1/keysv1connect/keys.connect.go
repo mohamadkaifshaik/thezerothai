@@ -246,9 +246,9 @@ type KeyServiceClient interface {
 	// milliseconds. A later commit that names that device as a welcome target is refused (the welcome-target check skips
 	// removed devices), so the package normally goes unused; only a commit whose target check also ran before the mark can
 	// still address it. Closing the window would cost a read per device on every claim.
-	// NOT replayable: a retry consumes fresh packages, and idempotency_key is format-checked only. A failed or timed-out
-	// call is not proof that nothing was consumed: packages may already have been taken, including for earlier devices
-	// of the same call when a later device fails. Claiming for the caller's own user id requires exclude_device_id to be
+	// Replayable for 24 hours: the same call (caller, idempotency_key, user_id) sent again gets, per device, the one-time
+	// package it already took, so a retry after a lost answer or a failure on a later device consumes nothing twice; a
+	// new key takes fresh packages. Records what it took: per device at most 1 more read and 1 more write. Claiming for the caller's own user id requires exclude_device_id to be
 	// one of the caller's devices, an inactive one included (VALIDATION "exclude_device_id"); that device is left out.
 	// For another user exclude_device_id must be empty or a well-formed device id (VALIDATION "exclude_device_id") and
 	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
@@ -490,9 +490,9 @@ type KeyServiceHandler interface {
 	// milliseconds. A later commit that names that device as a welcome target is refused (the welcome-target check skips
 	// removed devices), so the package normally goes unused; only a commit whose target check also ran before the mark can
 	// still address it. Closing the window would cost a read per device on every claim.
-	// NOT replayable: a retry consumes fresh packages, and idempotency_key is format-checked only. A failed or timed-out
-	// call is not proof that nothing was consumed: packages may already have been taken, including for earlier devices
-	// of the same call when a later device fails. Claiming for the caller's own user id requires exclude_device_id to be
+	// Replayable for 24 hours: the same call (caller, idempotency_key, user_id) sent again gets, per device, the one-time
+	// package it already took, so a retry after a lost answer or a failure on a later device consumes nothing twice; a
+	// new key takes fresh packages. Records what it took: per device at most 1 more read and 1 more write. Claiming for the caller's own user id requires exclude_device_id to be
 	// one of the caller's devices, an inactive one included (VALIDATION "exclude_device_id"); that device is left out.
 	// For another user exclude_device_id must be empty or a well-formed device id (VALIDATION "exclude_device_id") and
 	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and

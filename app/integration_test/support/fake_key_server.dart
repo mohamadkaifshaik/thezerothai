@@ -85,6 +85,9 @@ class FakeKeyServer {
   /// nothing (a marked id is a retry and needs none).
   bool remoteNeedsReauth = false;
 
+  /// How many of the next claims are answered with a lost connection.
+  int dropClaimAnswers = 0;
+
   /// The `conversation_id` a claim answers with ('' = none; K2).
   String claimConversationId = '';
 
@@ -288,6 +291,10 @@ class FakeKeyServer {
 
   pb.ClaimKeyPackagesResponse _claim(pb.ClaimKeyPackagesRequest r) {
     _checkKey(r.idempotencyKey);
+    if (dropClaimAnswers > 0) {
+      dropClaimAnswers--;
+      throw connect.ConnectException(connect.Code.unavailable, 'lost');
+    }
     final out = <pb.ClaimedKeyPackage>[];
     for (final d in devices.values) {
       if (d.id == r.excludeDeviceId) continue;

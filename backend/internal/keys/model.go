@@ -152,6 +152,8 @@ type Claimed struct {
 	KeyPackage    []byte
 	HasKeyPackage bool
 	LastResort    bool
+	// Replayed: this call took the package before; nothing was consumed now (claim_replay.go).
+	Replayed bool
 }
 
 // Active reports whether the device was seen within InactiveAfter of now (exactly InactiveAfter ago is inactive).
@@ -232,7 +234,7 @@ type Service interface {
 	// excludeDeviceID is required and must be one of the caller's devices, which is skipped; for another user it must be
 	// empty or well-formed and is not used. conversationID is the id of the (caller, target) conversation on every
 	// success for another user (the flag-off target's empty success included) and "" for a self-claim and with every
-	// error. Not replayable: a retry consumes fresh packages.
+	// error. Under a key (withClaimKey) a call sent again gets the packages it already took.
 	Claim(ctx context.Context, uid, targetUID, excludeDeviceID string) (claimed []Claimed, conversationID string, err error)
 	// Approve ends the hold of the caller's device deviceID, signed by another of the caller's devices
 	// (approverDeviceID, live, active and not held) over DeviceApprovalMessage; the signature is checked against the

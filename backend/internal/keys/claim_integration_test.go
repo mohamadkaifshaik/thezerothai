@@ -521,3 +521,72 @@ func TestClaim_LaterDeviceErrorReturnsError(t *testing.T) {
 	e.assertPoolInvariant(t, uid, dvc(1))
 	e.assertPoolInvariant(t, uid, dvc(2))
 }
+
+// The same call sent again gets the packages it already took, also when a later device had failed; another key, and
+// another caller under the same key, take fresh ones.
+func TestClaim_SentAgainUnderItsKeyTakesNothingTwice(t *testing.T) {
+	e := newRepoEnv(t)
+	uid := uniqueUID()
+	e.seedDevice(t, uid, 1, 0, 4, nil)
+	e.seedDevice(t, uid, 2, 100, 4, nil)
+	ctx := withClaimKey(context.Background(), "caller", "claim-key-0000001")
+	e.repo.beforeClaimCommit = func(deviceID string) error {
+		if deviceID == dvc(2) {
+			return errors.New("lost")
+		}
+		return nil
+	}
+	if _, err := e.repo.Claim(ctx, uid, "", it0); err == nil {
+		t.Fatal("the failing device was not reported")
+	}
+	e.repo.beforeClaimCommit = nil
+	first, err := e.repo.Claim(ctx, uid, "", it0)
+	if err != nil || len(first) != 2 || !first[0].Replayed || first[1].Replayed {
+		t.Fatalf("after a failure = %+v, %v; want device 1 replayed and device 2 fresh", first, err)
+	}
+	again, err := e.repo.Claim(ctx, uid, "", it0)
+	if err != nil || len(again) != 2 {
+		t.Fatal(err)
+	}
+	for i := range again {
+		if !again[i].Replayed || !bytes.Equal(again[i].KeyPackage, first[i].KeyPackage) || !bytes.Equal(again[i].SignatureKey, first[i].SignatureKey) {
+			t.Errorf("device %d sent again = %+v, want %+v", i+1, again[i], first[i])
+		}
+		if n := e.poolCount(t, uid, i+1); n != 3 {
+			t.Errorf("device %d pool = %d, want 3: one package taken", i+1, n)
+		}
+	}
+	for _, other := range []context.Context{withClaimKey(ctx, "caller", "claim-key-0000002"), withClaimKey(ctx, "someone", "claim-key-0000001")} {
+		got, err := e.repo.Claim(other, uid, "", it0)
+		if err != nil || got[0].Replayed || bytes.Equal(got[0].KeyPackage, first[0].KeyPackage) {
+			t.Errorf("another claim = %+v, %v; want a fresh package", got, err)
+		}
+	}
+}
+
+// Two sends of one call at the same time take one package between them.
+func TestClaim_ConcurrentSendsOfOneCallTakeOnePackage(t *testing.T) {
+	e := newRepoEnv(t)
+	uid := uniqueUID()
+	e.seedDevice(t, uid, 1, 0, 10, nil)
+	ctx := withClaimKey(context.Background(), "caller", "claim-key-0000001")
+	var got [6][]Claimed
+	var wg sync.WaitGroup
+	for i := range got {
+		wg.Go(func() {
+			var err error
+			if got[i], err = e.repo.Claim(ctx, uid, "", it0); err != nil {
+				t.Errorf("send %d: %v", i, err)
+			}
+		})
+	}
+	wg.Wait()
+	for i := range got {
+		if len(got[i]) != 1 || !bytes.Equal(got[i][0].KeyPackage, got[0][0].KeyPackage) {
+			t.Fatalf("send %d got another package", i)
+		}
+	}
+	if n := e.poolCount(t, uid, 1); n != 9 {
+		t.Fatalf("pool = %d, want 9", n)
+	}
+}
