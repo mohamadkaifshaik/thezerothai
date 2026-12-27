@@ -467,6 +467,11 @@ class _ConversationsViewState extends State<ConversationsList>
       }
     }
 
+    Future<void> undo(ChatSettingsChange change) async {
+      final error = await apply(change);
+      if (error != null && messenger.mounted) messenger.showAppSnack(error);
+    }
+
     final archived = change.archived;
     if (archived != null) {
       messenger.hideCurrentSnackBar();
@@ -475,7 +480,7 @@ class _ConversationsViewState extends State<ConversationsList>
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () =>
-              unawaited(apply(ChatSettingsChange(archived: !archived))),
+              unawaited(undo(ChatSettingsChange(archived: !archived))),
         ),
       );
     }

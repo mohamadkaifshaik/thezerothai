@@ -12,6 +12,7 @@ import '../../../core/network/rate_limit_hold.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../posts/domain/posts_feature_flag.dart' show kFeaturePosts;
+import '../domain/chat_settings_writer.dart';
 import '../domain/chat_settings.dart';
 import '../groups/domain/group_chats.dart' show HiddenMessages;
 import '../domain/conversation_id.dart';
@@ -1311,22 +1312,23 @@ class MessagingRepository {
       _notifyConversationsChanged();
     }
 
-    if (before != null) await show(change.applied(before));
-    try {
-      final response = await _gate.runRead(
+    await _chatSettings.write(
+      id: conversationId,
+      before: before,
+      change: change,
+      show: show,
+      send: () async => (await _gate.runRead(
         () => _apiClient.messaging.updateChatSettings(
           change.request(
             idempotencyKey: idempotencyKey,
             conversationId: conversationId,
           ),
         ),
-      );
-      await show(response.settings);
-    } on Object {
-      if (before != null) await show(before);
-      rethrow;
-    }
+      )).settings,
+    );
   }
+
+  final _chatSettings = ChatSettingsWriter();
 
   /// Mints a short-lived HMAC-signed ticket for authenticating `/ws/messaging`.
   Future<pb.CreateRealtimeTicketResponse> createRealtimeTicket() =>

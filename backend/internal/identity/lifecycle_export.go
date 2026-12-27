@@ -77,11 +77,14 @@ type exportProfile struct {
 	AvatarURL   string `json:"avatarUrl,omitempty"`
 	// The profile extras, omitted when absent. A legacy banner (removed feature) is in the media section
 	// (none should remain after the 2026-11-12 banner purge).
-	Location       string `json:"location,omitempty"`
-	LocationCityID string `json:"locationCityId,omitempty"`
-	Website        string `json:"website,omitempty"`
-	ProfileStatus  string `json:"profile_status,omitempty"`
-	PinnedPostID   string `json:"pinnedPostId,omitempty"`
+	Location       string             `json:"location,omitempty"`
+	LocationCityID string             `json:"locationCityId,omitempty"`
+	Website        string             `json:"website,omitempty"`
+	ProfileStatus  string             `json:"profile_status,omitempty"`
+	PinnedPostID   string             `json:"pinnedPostId,omitempty"`
+	SocialLinks    []exportSocialLink `json:"socialLinks,omitempty"`
+	// DefaultReplyPolicy is who may reply to new posts; omitted for the default (everyone).
+	DefaultReplyPolicy string `json:"defaultReplyPolicy,omitempty"`
 	// ReadReceipts (F3) is the "Read receipts" setting; omitted while off (the default).
 	ReadReceipts bool `json:"readReceipts,omitempty"`
 	// GroupAddsOff is "Let people add you to groups" turned off; omitted while on (the default).
@@ -100,6 +103,19 @@ type exportProfile struct {
 	SessionsValidAfter *time.Time `json:"sessionsValidAfter,omitempty"`
 	// Sessions is where the account is signed in (sessions.go).
 	Sessions []exportSession `json:"sessions,omitempty"`
+}
+
+type exportSocialLink struct {
+	Platform string `json:"platform"`
+	URL      string `json:"url"`
+}
+
+func exportSocialLinks(p Profile) []exportSocialLink {
+	var out []exportSocialLink
+	for _, l := range p.SocialLinks() {
+		out = append(out, exportSocialLink(l))
+	}
+	return out
 }
 
 type exportSession struct {
@@ -123,6 +139,7 @@ func profileSection(p Profile) exportProfile {
 		IsPrivate: p.IsPrivate, Verified: p.Verified, FollowersCount: p.FollowersCount, FollowingCount: p.FollowingCount,
 		Location: p.Location, LocationCityID: p.LocationCityID, Website: p.Website, PinnedPostID: p.PinnedPostID, ReadReceipts: p.ReadReceipts,
 		GroupAddsOff: p.GroupAddsOff, ProfileStatus: p.ProfileStatus,
+		SocialLinks: exportSocialLinks(p), DefaultReplyPolicy: string(p.DefaultReplyPolicy),
 		DMPolicy: string(p.DMPolicy), HomeTabs: exportHomeTabs(p),
 		PostsCount: p.PostsCount, CreatedAt: p.CreatedAt.UTC(),
 		SessionsValidAfter: ptrTime(p.SessionsValidAfter.UTC()), Sessions: exportSessions(p),

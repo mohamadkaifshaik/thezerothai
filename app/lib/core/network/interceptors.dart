@@ -123,8 +123,11 @@ final class AuthHeadersInterceptor {
       connect.ConnectException? aborted;
       unawaited(request.signal.future.then((e) => aborted = e));
       final idToken = await _authTokens.getIdToken();
+      // A request sent again still has the headers of its first try.
       if (idToken != null) {
         request.headers.set('authorization', ['Bearer $idToken']);
+      } else {
+        request.headers.remove('authorization');
       }
       // App Check is enforced server-side in monitor mode at Stage 0:
       // a token fetch failure (e.g. attestation hiccup, App Check not
@@ -142,6 +145,8 @@ final class AuthHeadersInterceptor {
       }
       if (appCheckToken != null) {
         request.headers.set('x-firebase-appcheck', [appCheckToken]);
+      } else {
+        request.headers.remove('x-firebase-appcheck');
       }
       if (bound != null &&
           (reader?.call() != bound ||

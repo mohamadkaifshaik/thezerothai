@@ -179,9 +179,19 @@ void main() {
       addTearDown(cubit.close);
       cubit.setQuery('needle');
       await cubit.stream.firstWhere(
-        (s) => s.status == MessageSearchStatus.ready,
+        (s) => s.status == MessageSearchStatus.failed,
       );
       expect(reports.step, 'searchCorpus');
+
+      when(
+        () => repo.cachedSearchCorpus(
+          conversationId: any(named: 'conversationId'),
+        ),
+      ).thenAnswer((_) async => const SearchCorpus());
+      cubit.retry();
+      await cubit.stream.firstWhere(
+        (s) => s.status == MessageSearchStatus.ready,
+      );
     });
 
     test('a failing older page reports a fixed step', () async {

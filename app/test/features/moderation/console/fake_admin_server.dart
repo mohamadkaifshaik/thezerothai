@@ -79,6 +79,9 @@ class FakeAdminServer {
   /// Thrown once by the next call whose procedure name ends with the key.
   final Map<String, Object> failNext = {};
 
+  /// The token of the next page of appeals.
+  String appealsNext = '';
+
   /// The disclosed edits of every case's message.
   List<pb.CaseMessageEdit> messageEdits = const [];
 
@@ -173,7 +176,10 @@ class FakeAdminServer {
           ),
         );
       case pb.ListAppealsRequest():
-        return pb.ListAppealsResponse(appeals: appeals);
+        return pb.ListAppealsResponse(
+          appeals: appeals,
+          nextPageToken: appealsNext,
+        );
       case pb.ResolveAppealRequest(:final enforcementId):
         return pb.ResolveAppealResponse(
           enforcement: appeals.firstWhere(

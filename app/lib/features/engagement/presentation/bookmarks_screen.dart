@@ -205,7 +205,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     final offered = [
       SavedView.all,
       SavedView.posts,
-      SavedView.plans,
+      if (isFeatureEnabled(context, kFeatureBeacons)) SavedView.plans,
       SavedView.articles,
       if (likesOffered) SavedView.likes,
       if (historyUid != null) SavedView.history,

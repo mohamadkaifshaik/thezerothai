@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -217,7 +219,8 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     final said = state.handleCheckMessage;
     // Half a handle is not a mistake yet: the rule stays a hint.
     final refused =
-        status == HandleCheckStatus.unavailable && said != kHandleFormatMessage;
+        status == HandleCheckStatus.unavailable &&
+        (said != kHandleFormatMessage || handleHasBadCharacter(state.handle));
     return AppTextField(
       label: 'Handle',
       controller: _handleController,
@@ -227,7 +230,10 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       textInputAction: TextInputAction.next,
       autofillHints: const [AutofillHints.newUsername],
       // Handles are stored lower case: show what will be saved.
-      inputFormatters: const [LowerCaseTextFormatter()],
+      inputFormatters: [
+        const LowerCaseTextFormatter(),
+        LengthLimitingTextInputFormatter(kMaxHandleLength),
+      ],
       error: refused ? (said.isEmpty ? kHandleTakenMessage : said) : null,
       helper: switch (status) {
         HandleCheckStatus.checking => 'Checking availability…',

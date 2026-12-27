@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -240,5 +241,39 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('Great read'), findsOneWidget);
+  });
+
+  testWidgets('replies under a reply that could not load say so, and a tap '
+      'tries again', (tester) async {
+    final top = postView(2, authorId: 'u2', text: 'Top reply')
+      ..post.replyCount = Int64(1);
+    top.post.replyToPostId = postId(1);
+    answer(
+      () => pb.GetThreadResponse(
+        focal: postView(1, text: 'The post'),
+        replies: [top],
+      ),
+    );
+    var calls = 0;
+    when(
+      () => posts.listSubReplies(
+        conversationId: any(named: 'conversationId'),
+        topReplyId: any(named: 'topReplyId'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenAnswer((_) async {
+      if (calls++ == 0) throw const NetworkException('offline');
+      return pb.ListSubRepliesResponse(
+        replies: [postView(3, authorId: 'u3', text: 'Nested reply')],
+      );
+    });
+    await pump(tester);
+    await tester.tap(find.text('Show 1 more reply'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show 1 more reply'), findsNothing);
+    await tester.tap(find.text("Couldn't load the replies. Try again"));
+    await tester.pumpAndSettle();
+    expect(find.text('Nested reply'), findsOneWidget);
+    expect(calls, 2);
   });
 }

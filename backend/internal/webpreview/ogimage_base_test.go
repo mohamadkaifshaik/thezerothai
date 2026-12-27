@@ -20,3 +20,32 @@ func TestNewCardCanvasMatchesDrawnBase(t *testing.T) {
 		}
 	}
 }
+
+// The card font has Latin letters only. Text it cannot write used to come out blank; the card now says what it is.
+func TestCards_TextTheFontCannotWrite(t *testing.T) {
+	author := AuthorInfo{Handle: "asha", DisplayName: "\u0906\u0936\u093e"}
+	card := func(b []byte, err error) string {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	hindi, tamil := "\u0928\u092e\u0938\u094d\u0924\u0947 \u0926\u0941\u0928\u093f\u092f\u093e", "\u0bb5\u0ba3\u0b95\u0bcd\u0b95\u0bae\u0bcd 2026"
+	named := AuthorInfo{Handle: "asha"}
+	for _, body := range []string{hindi, tamil, "\U0001f389\U0001f389"} {
+		if card(RenderPostCard(&PostPreview{Text: body, Author: author})) != card(RenderPostCard(&PostPreview{Author: named})) {
+			t.Errorf("a post of %q does not read as \"View this post\" by its author", body)
+		}
+	}
+	if card(RenderCommunityCard(&CommunityPreview{Name: hindi, Description: tamil})) != card(RenderCommunityCard(&CommunityPreview{Name: "A community on Dzeroth"})) {
+		t.Error("community")
+	}
+	if card(RenderArticleCard(&ArticlePreview{Title: hindi, Excerpt: tamil, Author: named})) != card(RenderArticleCard(&ArticlePreview{Title: "An article on Dzeroth", Author: named})) {
+		t.Error("article")
+	}
+	// A few emoji in a sentence only fall out of it, and accents fold to their letter.
+	if got := sanitizeASCII("Caf\u00e9 meetup \U0001f389 in Bengal\u016bru"); got != "Cafe meetup in Bengaluru" {
+		t.Errorf("folded = %q", got)
+	}
+}

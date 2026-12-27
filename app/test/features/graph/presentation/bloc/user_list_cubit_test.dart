@@ -127,6 +127,19 @@ void main() {
   });
 
   group('removeUser / restoreItem', () {
+    test('a row the list has again meanwhile is not put back twice', () async {
+      final cubit = UserListCubit(
+        fetchPage: ({required pageSize, required pageToken}) async =>
+            GraphPage(items: [_item('a'), _item('b')], nextPageToken: ''),
+      );
+      addTearDown(cubit.close);
+      await cubit.loadFirstPage();
+      final removed = cubit.removeUser('b')!;
+      await cubit.loadFirstPage();
+      cubit.restoreItem(removed.$1, removed.$2);
+      expect(cubit.state.items.map((i) => i.user.userId), ['a', 'b']);
+    });
+
     blocTest<UserListCubit, UserListState>(
       'optimistically removes a row, and restoreItem puts it back at the '
       'same index (undo)',

@@ -14,6 +14,10 @@ enum MessageSearchStatus {
 
   /// [MessageSearchState.groups] is the answer to [MessageSearchState.query].
   ready,
+
+  /// The messages on this device, or the saved copies of the encrypted ones,
+  /// could not be read: [MessageSearchState.groups] is what could be.
+  failed,
 }
 
 /// What the message search shows: the query and its hits, grouped by

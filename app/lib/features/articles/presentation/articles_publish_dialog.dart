@@ -53,6 +53,10 @@ class _PublishDialogState extends State<_PublishDialog> {
         : ReplyAudience.everyone;
   }
 
+  /// The caption becomes the text of a post, which holds so many lines.
+  static bool _tooManyLines(String caption) =>
+      analyzePostDraft(caption).problem == PostDraftProblem.tooManyLines;
+
   @override
   void dispose() {
     _caption.dispose();
@@ -107,6 +111,9 @@ class _PublishDialogState extends State<_PublishDialog> {
                 inputFormatters: [_CodePointLimit(articleMaxCaptionCodePoints)],
                 helper:
                     'Optional. Your Article link will be added automatically.',
+                error: _tooManyLines(value.text)
+                    ? 'Use at most $kMaxPostLines lines.'
+                    : null,
                 limit: articleMaxCaptionCodePoints,
                 remaining:
                     articleMaxCaptionCodePoints - value.text.runes.length,
@@ -151,10 +158,17 @@ class _PublishDialogState extends State<_PublishDialog> {
         variant: AppButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
       ),
-      AppPillButton(
-        label: 'Publish',
-        onPressed: () =>
-            Navigator.pop(context, _PublishOptions(_caption.text, _policy)),
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _caption,
+        builder: (context, value, _) => AppPillButton(
+          label: 'Publish',
+          onPressed: _tooManyLines(value.text)
+              ? null
+              : () => Navigator.pop(
+                  context,
+                  _PublishOptions(_caption.text, _policy),
+                ),
+        ),
       ),
     ],
   );

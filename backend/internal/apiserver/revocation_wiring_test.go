@@ -134,12 +134,15 @@ func TestChain_RevocationOrder(t *testing.T) {
 	if n := validity.calls.Load(); n != 1 {
 		t.Fatalf("validity reads = %d, want 1", n)
 	}
-	// The default per-minute bucket (1; GetMe has its own) is spent by the call above; the next is limited before any
-	// Auth read.
-	if err := invoke(sensitive); connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("second call = %v, want RESOURCE_EXHAUSTED", err)
+	// The bucket of the account changes holds 10 a minute, one spent above; past it a call is limited before any Auth
+	// read.
+	for range 9 {
+		_ = invoke(sensitive)
 	}
-	if n := validity.calls.Load(); n != 1 {
-		t.Fatalf("a rate-limited call read token validity (%d reads, want 1)", n)
+	if err := invoke(sensitive); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("call 11 = %v, want RESOURCE_EXHAUSTED", err)
+	}
+	if n := validity.calls.Load(); n != 10 {
+		t.Fatalf("a rate-limited call read token validity (%d reads, want 10)", n)
 	}
 }

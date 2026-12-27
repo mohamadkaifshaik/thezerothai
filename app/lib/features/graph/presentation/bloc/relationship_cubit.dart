@@ -77,6 +77,7 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   final _muteKey = _IntentKey();
 
   Future<void> follow() => _mutate(
+    kind: _OpKind.follow,
     keyOf: () => _followKey.keyFor(true, _uuid),
     onSuccess: _followKey.clear,
     optimistic: (r) => r.updated(
@@ -88,6 +89,7 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> unfollow() => _mutate(
+    kind: _OpKind.follow,
     keyOf: () => _followKey.keyFor(false, _uuid),
     onSuccess: _followKey.clear,
     optimistic: (r) =>
@@ -97,6 +99,7 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> block() => _mutate(
+    kind: _OpKind.block,
     keyOf: () => _blockKey.keyFor(true, _uuid),
     onSuccess: _blockKey.clear,
     optimistic: (r) => r.updated(
@@ -107,6 +110,7 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> unblock() => _mutate(
+    kind: _OpKind.block,
     keyOf: () => _blockKey.keyFor(false, _uuid),
     onSuccess: _blockKey.clear,
     optimistic: (r) => r.updated(blocking: false),
@@ -115,6 +119,7 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> mute() => _mutate(
+    kind: _OpKind.mute,
     keyOf: () => _muteKey.keyFor(true, _uuid),
     onSuccess: _muteKey.clear,
     optimistic: (r) => r.updated(muting: true),
@@ -122,27 +127,34 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> unmute() => _mutate(
+    kind: _OpKind.mute,
     keyOf: () => _muteKey.keyFor(false, _uuid),
     onSuccess: _muteKey.clear,
     optimistic: (r) => r.updated(muting: false),
     call: (key) => _graphRepository.unmute(userId: userId, idempotencyKey: key),
   );
 
-  /// A tap made while another mutation is in flight. Only the latest is
-  /// kept (last tap wins): it shows at once, runs once the in-flight call
-  /// answers, and is dropped when that answer already matches it.
-  _Op? _queued;
+  /// The taps made while another mutation is in flight, in order, the latest
+  /// of each kind (last tap wins; a mute does not replace an unfollow). They
+  /// show at once, run once the in-flight call answers, and are dropped when
+  /// that answer already matches them.
+  final List<_Op> _queued = [];
 
   /// What the in-flight call will show if the server agrees.
   graph.Relationship? _inFlightTarget;
 
+  /// What [on] will be once every queued tap has run.
+  graph.Relationship _afterQueue(graph.Relationship on) =>
+      _queued.fold(on, (shown, op) => op.optimistic(shown));
+
   Future<void> _mutate({
+    required _OpKind kind,
     required String Function() keyOf,
     required void Function() onSuccess,
     required graph.Relationship Function(graph.Relationship current) optimistic,
     required Future<graph.Relationship> Function(String key) call,
   }) {
-    final op = _Op(keyOf, onSuccess, optimistic, call);
+    final op = _Op(kind, keyOf, onSuccess, optimistic, call);
     if (state.isUpdating) return _enqueue(op);
     // Completes when this tap's own call answers; a queued tap after it
     // runs on in the same loop.
@@ -152,18 +164,21 @@ class RelationshipCubit extends Cubit<RelationshipState> {
 
   Future<void> _enqueue(_Op op) {
     final shown = state.relationship;
-    final next = op.optimistic(shown);
     // A repeat of what is already on screen: nothing new to send.
-    if (_same(next, shown)) return _queued?.done.future ?? Future.value();
-    _queued?.done.complete();
-    _queued = null;
-    if (_inFlightTarget != null && _same(next, _inFlightTarget!)) {
-      // Tapped back to what is already being sent: drop the queued flip.
-      emit(state.copyWith(relationship: next, error: null));
-      return Future.value();
+    if (_same(op.optimistic(shown), shown)) {
+      return _queued.lastOrNull?.done.future ?? Future.value();
     }
-    _queued = op;
+    _queued.removeWhere((queued) {
+      if (queued.kind != op.kind) return false;
+      _complete(queued);
+      return true;
+    });
+    final before = _afterQueue(_inFlightTarget ?? shown);
+    final next = op.optimistic(before);
     emit(state.copyWith(relationship: next, error: null));
+    // Tapped back to what is already being sent: the queued flip is gone.
+    if (_same(next, before)) return Future.value();
+    _queued.add(op);
     return op.done.future;
   }
 
@@ -177,24 +192,30 @@ class RelationshipCubit extends Cubit<RelationshipState> {
       // Block must not be lost because the page was left.
       if (!isClosed) {
         emit(
-          state.copyWith(relationship: target, isUpdating: true, error: null),
+          state.copyWith(
+            relationship: _afterQueue(target),
+            isUpdating: true,
+            error: null,
+          ),
         );
       }
       try {
         final updated = await op.call(op.keyOf());
         op.onSuccess();
         confirmed = updated;
-        final next = _queued;
-        _queued = null;
-        if (next == null || _same(next.optimistic(updated), updated)) {
+        // A tap the server's answer already matches is not sent.
+        while (_queued.isNotEmpty &&
+            _same(_queued.first.optimistic(updated), updated)) {
+          _complete(_queued.removeAt(0));
+        }
+        if (_queued.isEmpty) {
           _inFlightTarget = null;
           if (!isClosed) emit(RelationshipState(relationship: updated));
           _complete(op);
-          next?.done.complete();
           return;
         }
         _complete(op);
-        op = next;
+        op = _queued.removeAt(0);
       } on AppException catch (e) {
         // Roll back to the last relationship the server confirmed, and drop
         // any queued tap: it was made on a state that never happened. Never
@@ -231,8 +252,9 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   }
 
   void _dropQueued() {
-    _queued?.done.complete();
-    _queued = null;
+    _queued
+      ..forEach(_complete)
+      ..clear();
   }
 
   @override
@@ -249,9 +271,13 @@ bool _same(graph.Relationship a, graph.Relationship b) =>
     a.blocking == b.blocking &&
     a.muting == b.muting;
 
-class _Op {
-  _Op(this.keyOf, this.onSuccess, this.optimistic, this.call);
+/// What a tap is about; the latest of a kind replaces an earlier one.
+enum _OpKind { follow, block, mute }
 
+class _Op {
+  _Op(this.kind, this.keyOf, this.onSuccess, this.optimistic, this.call);
+
+  final _OpKind kind;
   final String Function() keyOf;
   final void Function() onSuccess;
   final graph.Relationship Function(graph.Relationship current) optimistic;

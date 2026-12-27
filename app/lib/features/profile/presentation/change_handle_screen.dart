@@ -209,7 +209,9 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     final available = check == HandleCheckStatus.available;
     // Half a handle is not a mistake yet: the rule stays a hint.
     final refused =
-        check == HandleCheckStatus.unavailable && said != kHandleFormatMessage;
+        check == HandleCheckStatus.unavailable &&
+        (said != kHandleFormatMessage ||
+            handleHasBadCharacter(_controller.text));
     return AppTextField(
       label: 'New handle',
       controller: _controller,

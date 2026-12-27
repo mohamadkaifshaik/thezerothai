@@ -22,6 +22,9 @@ enum SignInMethodActionOutcome {
 /// The [SignInMethodsState.busyMethodRef] of "Sign out everywhere else".
 const kOtherSessionsRef = 'other-sessions';
 
+/// The [SignInMethodsState.busyMethodRef] while the password is changed.
+const kPasswordChangeRef = 'password-change';
+
 /// Result of a confirm or remove action in [SignInMethodsCubit].
 typedef SignInMethodActionResult = ({
   SignInMethodActionOutcome outcome,
@@ -96,6 +99,29 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
 
   void _report(String step, StackTrace stack) =>
       onUnexpectedError?.call(StateError(step), stack);
+
+  /// Runs [change] with the page's actions disabled, so a second tap cannot
+  /// start another one.
+  Future<void> whilePasswordChanges(Future<void> Function() change) async {
+    void busy(String? ref) {
+      if (isClosed) return;
+      emit(
+        SignInMethodsState(
+          status: state.status,
+          methods: state.methods,
+          sessions: state.sessions,
+          busyMethodRef: ref,
+        ),
+      );
+    }
+
+    busy(kPasswordChangeRef);
+    try {
+      await change();
+    } finally {
+      busy(null);
+    }
+  }
 
   Future<void> load() async {
     if (isClosed) return;

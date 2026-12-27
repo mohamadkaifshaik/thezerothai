@@ -43,6 +43,7 @@ class ThreadState {
     this.subReplies = const {},
     this.subRepliesNextTokens = const {},
     this.loadingSubReplies = const {},
+    this.failedSubReplies = const {},
     this.nextPageToken = '',
     this.loadingMore = false,
     this.loadMoreError,
@@ -83,6 +84,9 @@ class ThreadState {
   final Map<String, List<pb.PostView>> subReplies;
   final Map<String, String> subRepliesNextTokens;
   final Set<String> loadingSubReplies;
+
+  /// The top-level replies whose own replies did not load at the last try.
+  final Set<String> failedSubReplies;
   final String nextPageToken;
   final bool loadingMore;
 
@@ -246,6 +250,7 @@ class ThreadState {
     Map<String, List<pb.PostView>>? subReplies,
     Map<String, String>? subRepliesNextTokens,
     Set<String>? loadingSubReplies,
+    Set<String>? failedSubReplies,
     String? nextPageToken,
     bool? loadingMore,
     AppException? loadMoreError,
@@ -273,6 +278,7 @@ class ThreadState {
     subReplies: subReplies ?? this.subReplies,
     subRepliesNextTokens: subRepliesNextTokens ?? this.subRepliesNextTokens,
     loadingSubReplies: loadingSubReplies ?? this.loadingSubReplies,
+    failedSubReplies: failedSubReplies ?? this.failedSubReplies,
     nextPageToken: nextPageToken ?? this.nextPageToken,
     loadingMore: loadingMore ?? this.loadingMore,
     loadMoreError: clearLoadMoreError
@@ -412,7 +418,12 @@ class ThreadCubit extends Cubit<ThreadState> {
         : focal.post.postId;
     final token = s.subRepliesNextTokens[topReplyId] ?? '';
     final generation = _generation;
-    emit(s.copyWith(loadingSubReplies: {...s.loadingSubReplies, topReplyId}));
+    emit(
+      s.copyWith(
+        loadingSubReplies: {...s.loadingSubReplies, topReplyId},
+        failedSubReplies: {...s.failedSubReplies}..remove(topReplyId),
+      ),
+    );
     try {
       final res = await _repository.listSubReplies(
         conversationId: convId,
@@ -445,6 +456,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       emit(
         state.copyWith(
           loadingSubReplies: {...state.loadingSubReplies}..remove(topReplyId),
+          failedSubReplies: {...state.failedSubReplies, topReplyId},
         ),
       );
     }

@@ -445,9 +445,10 @@ class _PlanCard extends StatelessWidget {
       ],
       featured = true;
 
-  _PlanCard.free({required this.yours})
+  const _PlanCard.free({required this.yours})
     : name = 'Free',
-      price = formatRupees(0),
+      // No amount: beside a store price it could be in the wrong currency.
+      price = 'No charge',
       period = '',
       lines = const [
         'Posts up to 280 characters',

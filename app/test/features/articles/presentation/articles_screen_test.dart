@@ -1218,7 +1218,7 @@ void main() {
       expect(find.text(kPlusUnavailableArticleMessage), findsOneWidget);
       expect(
         kPlusUnavailableArticleMessage,
-        "Publishing articles needs Plus, which isn't available yet.",
+        "Publishing articles needs Plus, and Plus can't be bought here.",
       );
       expect(find.text(kPlusUpsellText), findsNothing);
       // Not locked as a pending publication: the next try opens the dialog

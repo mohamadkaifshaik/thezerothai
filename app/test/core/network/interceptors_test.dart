@@ -450,6 +450,21 @@ void main() {
       expect(captured!.headers.get('x-firebase-appcheck'), isNull);
     });
 
+    test('a request sent again carries no header of its first try', () async {
+      when(() => authTokens.getIdToken()).thenAnswer((_) async => null);
+      when(() => appCheckTokens.getAppCheckToken())
+          .thenAnswer((_) async => null);
+      final again = _request()
+        ..headers.set('authorization', ['Bearer old'])
+        ..headers.set('x-firebase-appcheck', ['old']);
+      await AuthHeadersInterceptor(
+        authTokens,
+        appCheckTokens,
+      ).call<String, String>((r) async => _echoResponse(r))(again);
+      expect(again.headers.get('authorization'), isNull);
+      expect(again.headers.get('x-firebase-appcheck'), isNull);
+    });
+
     test('does not set the Authorization header when signed out', () async {
       when(() => authTokens.getIdToken()).thenAnswer((_) async => null);
       when(() => appCheckTokens.getAppCheckToken())

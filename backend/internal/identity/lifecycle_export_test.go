@@ -546,3 +546,17 @@ func TestProfileSection_ExtrasAreOmittedWhenAbsent(t *testing.T) {
 		}
 	}
 }
+
+// What the person set on their profile is in their export.
+func TestProfileSection_SocialLinksAndReplyDefault(t *testing.T) {
+	links := []SocialLink{{Platform: "instagram", URL: "https://instagram.com/alice"}}
+	raw, err := json.Marshal(profileSection(Profile{UserID: "u1", Handle: "Alice", SocialLinksEnc: encodeSocialLinks(links), DefaultReplyPolicy: "FOLLOWING"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"socialLinks":[{`, `https://instagram.com/alice`, `"defaultReplyPolicy":"FOLLOWING"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("no %s in %s", want, raw)
+		}
+	}
+}
