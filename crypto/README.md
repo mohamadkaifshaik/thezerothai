@@ -373,6 +373,9 @@ The test retries the vectors download for up to 30 seconds, because the app star
 the port. If 8089 is taken on the host, pick another port `n` for all three: `adb reverse tcp:n tcp:n`, the
 environment variable `MLS_VECTORS_PORT=n` for the driver and `--dart-define=MLS_VECTORS_PORT=n` for the app.
 
+`bash scripts/ci/android-crypto-tests.sh <serial>` runs this file and the other encryption tests that need a real device (the Keystore
+channel, the vault cipher, database and session, the device keys). `nightly.yml` runs it on an emulator, on a debug build.
+
 Sizes of `libdzmls_flutter.so` in the release app bundle (measured 2026-11-18, stripped; compressed in the bundle):
 
 | ABI | Size | Compressed |

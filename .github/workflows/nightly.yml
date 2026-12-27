@@ -9,6 +9,10 @@ name: Nightly
 # post-video-android       integration_test/post_video_test.dart on an Android emulator (media audit 4C.4): native WebM
 #                          to MP4 conversion, then inline playback, unmute and pause offscreen, once at full speed and
 #                          once with the clip served at 256 kbit/s (VIDEO_THROTTLE_KBPS) like a weak mobile link.
+# crypto-android           the encryption tests that need a real device, on an Android emulator (scripts/ci/android-crypto-tests.sh):
+#                          the Rust MLS library through its bridge, the vault key in the Keystore, the vault database and
+#                          session, and the device keys. ci.yml runs them in Chrome only, where the engine and the key
+#                          store are other code.
 # engagement-race          the like, repost and notification fold tests under the race detector, 20 times in a row:
 #                          the Go unit tests of engagement and notifications, then the like/repost concurrency and
 #                          hot-counter emulator tests (Engagement audit E-18).
@@ -208,6 +212,59 @@ jobs:
           script: |
             flutter test integration_test/post_video_test.dart -d emulator-5554
             flutter test integration_test/post_video_test.dart -d emulator-5554 --dart-define=VIDEO_THROTTLE_KBPS=256
+
+  crypto-android:
+    name: Encryption on Android (emulator, Rust library and Keystore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      # The app links the Rust MLS binding, so an Android build needs the same toolchain as ci.yml's android-build.
+      - name: Setup Rust (Android targets)
+        uses: ./.github/actions/setup-rust
+        with:
+          version: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: |
+          cargo install --locked --version 4.1.2 cargo-ndk
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        uses: ./.github/actions/setup-android-ndk
+        with:
+          version: ${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Encryption tests on the emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: app
+          script: bash ../scripts/ci/android-crypto-tests.sh emulator-5554
 
   media-coverage:
     name: Media coverage report (Flutter, report-only)
