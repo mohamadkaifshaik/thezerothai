@@ -157,18 +157,28 @@ class _NotFoundScreenState extends State<NotFoundScreen> {
                 children: [
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        40,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                      ),
                       children: [
                         words,
                         if (nearby != null) ...[
-                          const SizedBox(height: 24),
+                          const SizedBox(height: AppSpacing.lg),
                           nearby,
                         ],
                       ],
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                    ),
                     child: home,
                   ),
                 ],

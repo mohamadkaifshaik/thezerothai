@@ -241,7 +241,7 @@ class _Section extends StatelessWidget {
                             title!,
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: color,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: AppTypeTokens.weightUi,
                             ),
                           ),
                         ),

@@ -221,7 +221,12 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
       String label(String name, PagedState<Object> s) =>
           s.loading ? name : '$name, ${queueCount(s)}';
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.smd,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
         child: AppSegmentedChoice(
           label: 'Moderation',
           choices: [(0, label('Cases', cases)), (1, label('Appeals', appeals))],

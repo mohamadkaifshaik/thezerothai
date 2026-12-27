@@ -529,7 +529,7 @@ class _Count extends StatelessWidget {
           TextSpan(
             text: formatFullCount(count),
             style: TextStyle(
-              fontWeight: FontWeight.w700,
+              fontWeight: AppTypeTokens.weightUi,
               color: theme.colorScheme.onSurface,
             ),
           ),

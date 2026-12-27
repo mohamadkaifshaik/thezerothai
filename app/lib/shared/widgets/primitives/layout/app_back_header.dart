@@ -160,9 +160,11 @@ class AppHeaderRow extends StatelessWidget {
         constraints: BoxConstraints(minHeight: heightFor(context, 0)),
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
-            showBack ? (phone ? 4 : 8) : (phone ? 16 : 20),
+            showBack
+                ? (phone ? AppSpacing.xs : AppSpacing.sm)
+                : (phone ? AppSpacing.md : 20),
             verticalPadding,
-            endInset ?? (phone ? 8 : 12),
+            endInset ?? (phone ? AppSpacing.sm : AppSpacing.smd),
             verticalPadding,
           ),
           child: Row(

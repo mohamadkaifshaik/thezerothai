@@ -22,6 +22,7 @@ abstract final class AppTypeTokens {
   static const FontWeight weightDisplay = FontWeight.w800;
   static const FontWeight weightUi = FontWeight.w700;
   static const FontWeight weightLabel = FontWeight.w600;
+  static const FontWeight weightMedium = FontWeight.w500;
   static const FontWeight weightBody = FontWeight.w400;
 }
 
@@ -36,6 +37,7 @@ abstract final class AppFontSize {
   static const double body = 15;
   static const double row = 16;
   static const double title = 17;
+  static const double subheading = 18;
   static const double heading = 20;
   static const double pageTitle = 22;
 }

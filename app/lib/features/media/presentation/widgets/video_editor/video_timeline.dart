@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
@@ -490,7 +491,7 @@ class _Time extends StatelessWidget {
             color: EditorColors.background,
             fontSize: AppFontSize.small,
             height: 18 / AppFontSize.small,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
       ),
@@ -530,7 +531,7 @@ class VideoPlaybackRow extends StatelessWidget {
               text: ' / ${videoMinutes(duration)}',
               style: const TextStyle(
                 color: EditorColors.hint,
-                fontWeight: FontWeight.w500,
+                fontWeight: AppTypeTokens.weightMedium,
               ),
             ),
           ],
@@ -539,25 +540,27 @@ class VideoPlaybackRow extends StatelessWidget {
         style: const TextStyle(
           color: EditorColors.onButton,
           fontSize: AppFontSize.row,
-          fontWeight: FontWeight.w600,
+          fontWeight: AppTypeTokens.weightLabel,
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       );
       final fitted = FittedBox(fit: BoxFit.scaleDown, child: time);
       return Row(
         children: [
-          IconButton(
+          AppIconButton(
+            icon: value.isPlaying ? DzIcons.pause : DzIcons.play,
             tooltip: value.isPlaying ? 'Pause' : 'Play',
-            iconSize: 28,
+            glyphSize: 28,
+            dimension: AppSpacing.minTapTarget,
             color: EditorColors.onButton,
-            icon: DzIcon(value.isPlaying ? DzIcons.pause : DzIcons.play),
             onPressed: onPlay,
           ),
-          IconButton(
+          AppIconButton(
+            icon: muted ? DzIcons.mute : DzIcons.sound,
             tooltip: muted ? 'Unmute' : 'Mute',
-            iconSize: 24,
+            glyphSize: AppIconSize.lg,
+            dimension: AppSpacing.minTapTarget,
             color: EditorColors.onButton,
-            icon: DzIcon(muted ? DzIcons.mute : DzIcons.sound),
             onPressed: onMute,
           ),
           if (keeping case final keeping?) ...[
@@ -701,7 +704,7 @@ class VideoTimeline extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: _small.copyWith(
             color: EditorColors.hint,
-            fontWeight: FontWeight.w600,
+            fontWeight: AppTypeTokens.weightLabel,
           ),
         ),
       ),

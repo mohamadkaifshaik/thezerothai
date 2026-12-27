@@ -723,7 +723,10 @@ class _NotificationsViewState extends State<_NotificationsView>
       return AppEmptyView(icon: icon, title: title, subtitle: subtitle);
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 60),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: 60,
+      ),
       child: Builder(
         builder: (context) {
           final theme = Theme.of(context);
@@ -815,7 +818,7 @@ class _DayHeader extends StatelessWidget {
       child: Text(
         day.label,
         style: AppTextStyles.dzSubtitle(Theme.of(context))
-            .copyWith(fontWeight: FontWeight.w700),
+            .copyWith(fontWeight: AppTypeTokens.weightUi),
       ),
     ),
   );

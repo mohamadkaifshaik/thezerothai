@@ -180,7 +180,7 @@ class _SavedPlansState extends State<SavedPlans> {
               child: Text(
                 'Saved, starting soon',
                 style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                    ?.copyWith(fontWeight: AppTypeTokens.weightUi),
               ),
             ),
           ),

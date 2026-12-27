@@ -471,7 +471,7 @@ class _Panel extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppTypeTokens.weightUi,
                 ),
               ),
             ),
@@ -496,7 +496,7 @@ class _Panel extends StatelessWidget {
       color: colors.secondaryOnRaised,
     );
     final bold = theme.textTheme.bodyLarge?.copyWith(
-      fontWeight: FontWeight.w700,
+      fontWeight: AppTypeTokens.weightUi,
     );
     final person = e.person?.user;
     final verified = person == null

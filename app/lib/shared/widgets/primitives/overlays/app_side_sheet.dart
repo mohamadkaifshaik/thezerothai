@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/icons/dz_icons.dart';
-import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../buttons/app_icon_button.dart';
 
 /// Shows [builder] in a modal side sheet at the end edge of the window
 /// (the chat info sheet at 600-1199dp).
@@ -185,9 +185,12 @@ class AppSideSheetHeader extends StatelessWidget {
                 child: Text(title, style: theme.textTheme.titleLarge),
               ),
             ),
-            IconButton(
+            AppIconButton(
+              icon: DzIcons.close,
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              icon: const DzIcon(DzIcons.close),
+              glyphSize: AppIconSize.lg,
+              dimension: AppSpacing.minTapTarget,
+              color: theme.colorScheme.onSurfaceVariant,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ],

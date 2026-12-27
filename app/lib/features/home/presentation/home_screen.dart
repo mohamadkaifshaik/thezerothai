@@ -202,7 +202,12 @@ class _FollowingFeed extends StatelessWidget {
               child: sideColumnHasIt
                   ? const SizedBox.shrink()
                   : WhoToFollowCard(
-                      margin: EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      margin: EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        14,
+                        AppSpacing.md,
+                        6,
+                      ),
                       single: true,
                     ),
             ),

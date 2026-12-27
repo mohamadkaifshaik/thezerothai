@@ -308,7 +308,9 @@ class _TabRowState extends State<_TabRow> with SingleTickerProviderStateMixin {
           child: Padding(
             // Two scrolling labels stand 24 apart.
             padding: EdgeInsets.symmetric(
-              horizontal: widget.widths == null ? 12 : AppTabBar._labelPadding,
+              horizontal: widget.widths == null
+                  ? AppSpacing.smd
+                  : AppTabBar._labelPadding,
             ),
             child: Center(
               widthFactor: 1,
@@ -361,7 +363,7 @@ class _TabRowState extends State<_TabRow> with SingleTickerProviderStateMixin {
         : SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             // The first label stands 16 from the edge.
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: row,
           );
     return Semantics(

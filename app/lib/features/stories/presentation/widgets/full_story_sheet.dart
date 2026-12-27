@@ -207,7 +207,7 @@ class _Header extends StatelessWidget {
               storyPillLabel(summary),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: c.fg,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
           ),
@@ -280,7 +280,7 @@ class _ActLabel extends StatelessWidget {
           style: theme.textTheme.labelSmall?.copyWith(
             color: color,
             letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
       ),

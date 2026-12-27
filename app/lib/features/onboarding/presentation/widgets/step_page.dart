@@ -74,7 +74,7 @@ class StepPage extends StatelessWidget {
         Text(message, style: AppTextStyles.dzLead(theme)),
         const SizedBox(height: 22),
         body,
-        if (!pinned) ...[const SizedBox(height: 24), action],
+        if (!pinned) ...[const SizedBox(height: AppSpacing.lg), action],
         ?after,
       ],
     );
@@ -85,18 +85,18 @@ class StepPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                padding: const EdgeInsets.fromLTRB(20, AppSpacing.smd, 20, 0),
                 child: top,
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, AppSpacing.md),
                   child: content,
                 ),
               ),
               if (pinned)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(20, AppSpacing.sm, 20, 20),
                   child: action,
                 ),
             ],
@@ -115,7 +115,12 @@ class StepPage extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              28,
+              AppSpacing.xl,
+              28,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -187,7 +192,10 @@ class StepProgress extends StatelessWidget {
       if (i == position) {
         return Container(
           constraints: const BoxConstraints(minHeight: _size),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.smd,
+            vertical: AppSpacing.xs,
+          ),
           decoration: ShapeDecoration(
             color: colors.tealTint,
             shape: const StadiumBorder(),
@@ -196,7 +204,7 @@ class StepProgress extends StatelessWidget {
             step.label,
             style: theme.textTheme.labelSmall?.copyWith(
               color: colors.accentText,
-              fontWeight: FontWeight.w700,
+              fontWeight: AppTypeTokens.weightUi,
             ),
           ),
         );

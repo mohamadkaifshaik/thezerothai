@@ -105,9 +105,9 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                           Text(
                             'Signing out',
                             style: AppTextStyles.dzHeading(theme)
-                                .copyWith(fontWeight: FontWeight.w700),
+                                .copyWith(fontWeight: AppTypeTokens.weightUi),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.smd),
                           Text(
                             'Removing your account from this device',
                             textAlign: TextAlign.center,

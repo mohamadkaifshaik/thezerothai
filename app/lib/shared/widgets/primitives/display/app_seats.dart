@@ -115,7 +115,7 @@ class AppSeats extends StatelessWidget {
                 textScaler: TextScaler.noScaling,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTypeTokens.weightLabel,
                 ),
               ),
           ],

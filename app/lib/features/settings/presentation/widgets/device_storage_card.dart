@@ -68,16 +68,20 @@ class _DeviceStorageCardState extends State<DeviceStorageCard> {
                       Expanded(
                         child: Text(
                           kStorageTitle,
-                          style: title?.copyWith(fontWeight: FontWeight.w600),
+                          style: title?.copyWith(
+                            fontWeight: AppTypeTokens.weightLabel,
+                          ),
                         ),
                       ),
                       Text(
                         size(total),
-                        style: title?.copyWith(fontWeight: FontWeight.w700),
+                        style: title?.copyWith(
+                          fontWeight: AppTypeTokens.weightUi,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.smd),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: ColoredBox(

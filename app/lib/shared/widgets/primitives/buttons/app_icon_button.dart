@@ -23,6 +23,7 @@ class AppIconButton extends StatelessWidget {
     this.overMedia = false,
     this.outlined = false,
     this.color,
+    this.background,
     this.fill = 0,
     double? glyphSize,
     double? dimension,
@@ -50,6 +51,10 @@ class AppIconButton extends StatelessWidget {
   /// a photo).
   final Color? color;
 
+  /// A disc of this colour behind it: a button that stands on a picture or a
+  /// video by itself.
+  final Color? background;
+
   /// Shows a spinner in place of the glyph and ignores taps.
   final bool busy;
 
@@ -66,7 +71,7 @@ class AppIconButton extends StatelessWidget {
     final box = Size.square(dimension);
     return AppTapArea(
       child: AppFocusRing(
-        onPicture: onCover,
+        onPicture: onCover || background != null,
         child: IconButton(
           icon: busy
               ? const AppSpinner()
@@ -80,9 +85,10 @@ class AppIconButton extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: const CircleBorder(),
             side: outlined ? BorderSide(color: _outline(context)) : null,
-            backgroundColor: onCover
-                ? Theme.of(context).colorScheme.surface
-                : null,
+            backgroundColor:
+                background ??
+                (onCover ? Theme.of(context).colorScheme.surface : null),
+            disabledBackgroundColor: background,
             foregroundColor: color ?? Theme.of(context).colorScheme.onSurface,
             disabledForegroundColor: context.appColors.disabledPillLabel,
           ),

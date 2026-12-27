@@ -871,7 +871,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     if (_failed) {
       return const Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: EdgeInsets.all(AppSpacing.lg),
           child: Text(
             'This video could not be opened for editing.',
             textAlign: TextAlign.center,
@@ -1030,7 +1030,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
                   style: TextStyle(
                     color: EditorColors.onButton,
                     fontSize: AppFontSize.label,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
                 Text(
@@ -1268,7 +1268,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
                     text: videoLength(kept),
                     style: const TextStyle(
                       color: EditorColors.onButton,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: AppTypeTokens.weightUi,
                     ),
                   ),
                   TextSpan(text: ' of ${videoLength(_duration)}'),
@@ -1330,7 +1330,7 @@ class _Reading extends StatelessWidget {
               style: const TextStyle(
                 color: EditorColors.onButton,
                 fontSize: AppFontSize.title,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),

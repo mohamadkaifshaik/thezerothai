@@ -156,7 +156,7 @@ class _AdultTick extends StatelessWidget {
                   child: Text(
                     kLocationAdultTick,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: AppTypeTokens.weightLabel,
                     ),
                   ),
                 ),

@@ -109,7 +109,7 @@ class _Answered extends StatelessWidget {
     child: Text(
       text,
       style: AppTextStyles.dzSubtitle(Theme.of(context))
-          .copyWith(fontWeight: FontWeight.w700),
+          .copyWith(fontWeight: AppTypeTokens.weightUi),
     ),
   );
 }

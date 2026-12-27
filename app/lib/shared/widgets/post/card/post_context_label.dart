@@ -100,7 +100,7 @@ class PostContextLabel extends StatelessWidget {
       // dz.css `.post .note`: 13 sp, w600, muted.
       style: theme.textTheme.bodySmall?.copyWith(
         color: muted,
-        fontWeight: FontWeight.w600,
+        fontWeight: AppTypeTokens.weightLabel,
       ),
     );
     final label = Semantics(

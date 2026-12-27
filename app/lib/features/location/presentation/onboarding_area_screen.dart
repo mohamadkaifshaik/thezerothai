@@ -128,7 +128,7 @@ class _AreaStepState extends State<_AreaStep> {
           hint: 'Search an area',
           onChanged: context.read<AreaPickerCubit>().search,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         _list(context, state),
       ],
     );
@@ -214,7 +214,7 @@ class _AreaStepState extends State<_AreaStep> {
     final matches = state.results;
     if (matches.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
         child: Text(
           'No areas found',
           style: Theme.of(context).textTheme.bodyMedium,

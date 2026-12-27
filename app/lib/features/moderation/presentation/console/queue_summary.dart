@@ -49,7 +49,10 @@ class QueueSummary extends StatelessWidget {
         const AppBackHeader(title: 'Your queue', showBack: false, onBack: null),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: 20,
+            ),
             children: [
               IntrinsicHeight(
                 child: Row(
@@ -161,7 +164,7 @@ class _Count extends StatelessWidget {
               style: theme.textTheme.displaySmall?.copyWith(
                 fontSize: 34,
                 height: 38 / 34,
-                fontWeight: FontWeight.w800,
+                fontWeight: AppTypeTokens.weightDisplay,
                 color: pressing ? theme.colorScheme.error : null,
               ),
             ),

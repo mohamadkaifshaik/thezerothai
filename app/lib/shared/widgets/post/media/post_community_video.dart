@@ -37,16 +37,14 @@ class _CommunityVideoPlayer extends StatelessWidget {
           )
         else if (failed || playing)
           Center(
-            child: IconButton(
+            child: AppIconButton(
+              icon: failed ? DzIcons.undo : DzIcons.pause,
               tooltip: failed ? 'Retry video' : 'Pause video',
+              glyphSize: 26,
+              dimension: 64,
+              color: AppPalette.white,
+              background: AppPalette.mediaVideoPlayFill,
               onPressed: onPlay,
-              icon: DzIcon(failed ? DzIcons.undo : DzIcons.pause, size: 26),
-              iconSize: 26,
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(64),
-                backgroundColor: AppPalette.mediaVideoPlayFill,
-                foregroundColor: AppPalette.white,
-              ),
             ),
           )
         else
@@ -72,12 +70,15 @@ class _CommunityVideoPlayer extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.thumb),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 3,
+                ),
                 child: Text(
                   '${totalSeconds ~/ 60}:$seconds',
                   style: AppTextStyles.dzFootnote(theme).copyWith(
                     color: AppPalette.white,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
               ),

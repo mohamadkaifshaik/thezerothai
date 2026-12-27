@@ -87,7 +87,7 @@ class PlanOverview extends StatelessWidget {
                 color: context.appColors.accentText,
                 fontSize: AppFontSize.body,
                 height: 21 / 15,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
             if (beacon.status != pb.BeaconStatus.BEACON_STATUS_OPEN &&
@@ -319,7 +319,12 @@ class _Fact extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 60),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 12, 11),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          18,
+          11,
+          AppSpacing.smd,
+          11,
+        ),
         child: Row(
           children: [
             DzIcon(icon, size: 22, color: quiet),

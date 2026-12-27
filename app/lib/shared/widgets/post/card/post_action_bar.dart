@@ -180,7 +180,9 @@ class PostActionBar extends StatelessWidget {
         : conversation
         ? _conversationActionMin
         : target;
-    final weight = viewer ? FontWeight.w400 : FontWeight.w600;
+    final weight = viewer
+        ? AppTypeTokens.weightBody
+        : AppTypeTokens.weightLabel;
     int? shown(int count) => showCounts ? count : null;
 
     final counted = <Widget>[
@@ -392,7 +394,7 @@ class _ActionButton extends StatefulWidget {
     this.activeColor,
     this.disabledHint,
     this.idleColor,
-    this.countWeight = FontWeight.w600,
+    this.countWeight = AppTypeTokens.weightLabel,
   });
 
   /// The count's weight: 600 in the feed (`13/600`), 400 in the photo viewer.

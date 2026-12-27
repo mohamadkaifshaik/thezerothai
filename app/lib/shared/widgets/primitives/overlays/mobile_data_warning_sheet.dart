@@ -8,6 +8,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/network_type_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/settings/presentation/bloc/data_usage_cubit.dart';
+import '../buttons/app_icon_button.dart';
 import '../buttons/app_pill_button.dart';
 
 /// Non-blocking bottom warning sheet shown while the device is actively on
@@ -206,8 +207,8 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                                     .textTheme
                                                     .titleSmall
                                                     ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w700,
+                                                      fontWeight: AppTypeTokens
+                                                          .weightUi,
                                                     ),
                                               ),
                                               const SizedBox(height: 2),
@@ -222,15 +223,13 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                             ],
                                           ),
                                         ),
-                                        IconButton(
+                                        AppIconButton(
+                                          icon: DzIcons.close,
                                           tooltip: 'Dismiss',
+                                          glyphSize: AppIconSize.action,
+                                          dimension: 40,
+                                          color: colors.onSurfaceVariant,
                                           onPressed: _dismiss,
-                                          visualDensity: VisualDensity.compact,
-                                          icon: DzIcon(
-                                            DzIcons.close,
-                                            size: 18,
-                                            color: colors.onSurfaceVariant,
-                                          ),
                                         ),
                                       ],
                                     ),

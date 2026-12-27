@@ -64,7 +64,7 @@ class ScheduleLine extends StatelessWidget {
                       text,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: color,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppTypeTokens.weightLabel,
                       ),
                     ),
                   ),

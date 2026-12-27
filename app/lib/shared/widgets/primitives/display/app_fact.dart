@@ -45,7 +45,7 @@ class AppFact extends StatelessWidget {
                       Text(
                         title,
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTypeTokens.weightLabel,
                         ),
                       ),
                     Text(

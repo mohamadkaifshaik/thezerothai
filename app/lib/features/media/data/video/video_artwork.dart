@@ -50,7 +50,7 @@ Future<List<VideoLayer>> renderVideoLayers(
 TextStyle videoTextStyle(double shortest) => TextStyle(
   color: AppPhotoEditor.white,
   fontSize: shortest * .056,
-  fontWeight: FontWeight.w700,
+  fontWeight: AppTypeTokens.weightUi,
 );
 
 /// The box behind each caption.

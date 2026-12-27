@@ -155,7 +155,7 @@ class ViewerTitle extends StatelessWidget {
     softWrap: false,
     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
       fontSize: AppFontSize.body,
-      fontWeight: FontWeight.w700,
+      fontWeight: AppTypeTokens.weightUi,
       color: AppColors.onPhotoBackground,
     ),
   );
@@ -282,7 +282,9 @@ class _Author extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: style?.copyWith(fontWeight: FontWeight.w700),
+                      style: style?.copyWith(
+                        fontWeight: AppTypeTokens.weightUi,
+                      ),
                     ),
                     if (caption.isNotEmpty)
                       Text(

@@ -105,7 +105,9 @@ class _Card extends StatelessWidget {
             header: true,
             child: Text(
               'Turn on notifications',
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: text.titleMedium?.copyWith(
+                fontWeight: AppTypeTokens.weightUi,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

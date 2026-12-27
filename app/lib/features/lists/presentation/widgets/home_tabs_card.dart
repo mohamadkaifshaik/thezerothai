@@ -257,7 +257,7 @@ class _TabRow extends StatelessWidget {
                       Text(
                         label,
                         style: AppTextStyles.dzRowTitleS(theme)
-                            .copyWith(fontWeight: FontWeight.w600),
+                            .copyWith(fontWeight: AppTypeTokens.weightLabel),
                       ),
                       Text(line, style: AppTextStyles.dzMeta(theme)),
                     ],

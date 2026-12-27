@@ -169,7 +169,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
         Text(
           state.user?.email ?? 'your email',
           style: AppTextStyles.dzHeading(theme)
-              .copyWith(height: 26 / 18, fontWeight: FontWeight.w700),
+              .copyWith(height: 26 / 18, fontWeight: AppTypeTokens.weightUi),
         ),
         Text(
           'It can take a few minutes, so check your spam folder too.',

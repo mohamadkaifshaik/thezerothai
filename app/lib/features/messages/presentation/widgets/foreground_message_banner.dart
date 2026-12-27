@@ -141,7 +141,12 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.smd,
+                AppSpacing.sm,
+                AppSpacing.smd,
+                0,
+              ),
               child: Dismissible(
                 key: ValueKey('fg-msg-banner-${current.id}'),
                 direction: DismissDirection.up,
@@ -169,7 +174,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 12,
+                        vertical: AppSpacing.smd,
                       ),
                       child: Row(
                         children: [
@@ -178,7 +183,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                             size: 36,
                             iconSize: 18,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.smd),
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -189,7 +194,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: AppTypeTokens.weightLabel,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -204,6 +209,8 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                               ],
                             ),
                           ),
+                          // No AppIconButton: the banner lies above the pages, where a
+                          // tooltip has no Overlay.
                           Semantics(
                             label: 'Dismiss',
                             button: true,

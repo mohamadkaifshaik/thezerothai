@@ -71,11 +71,11 @@ class InsightsMetricTile extends StatelessWidget {
             Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTypeTokens.weightLabel,
                 color: muted,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             // A long value or a large text scale shrinks to fit the tile
             // instead of wrapping or overflowing.
             FittedBox(
@@ -87,7 +87,7 @@ class InsightsMetricTile extends StatelessWidget {
                 style: theme.textTheme.displaySmall?.copyWith(
                   fontSize: 32,
                   height: 38 / 32,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: AppTypeTokens.weightDisplay,
                 ),
               ),
             ),
@@ -106,7 +106,7 @@ class InsightsMetricTile extends StatelessWidget {
                     child: Text(
                       change.words,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppTypeTokens.weightLabel,
                         color: ink,
                       ),
                     ),

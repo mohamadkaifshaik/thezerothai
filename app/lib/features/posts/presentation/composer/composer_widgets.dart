@@ -20,7 +20,12 @@ class _PlanPreview extends StatelessWidget {
         if (plan.title.isEmpty)
           Container(
             width: double.infinity,
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 56, 16),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md,
+              AppSpacing.md,
+              56,
+              AppSpacing.md,
+            ),
             decoration: BoxDecoration(
               color: AppPalette.navy,
               borderRadius: BorderRadius.circular(AppRadius.box),
@@ -41,21 +46,14 @@ class _PlanPreview extends StatelessWidget {
         PositionedDirectional(
           top: 8,
           end: 8,
-          child: AppTapArea(
-            child: IconButton(
-              tooltip: 'Remove plan',
-              onPressed: onRemove,
-              icon: const DzIcon(DzIcons.close, size: 17),
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(36),
-                minimumSize: const Size.square(36),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: const CircleBorder(),
-                foregroundColor: AppPalette.white,
-                backgroundColor: AppPalette.navyDeep.withValues(alpha: .78),
-              ),
-            ),
+          child: AppIconButton(
+            icon: DzIcons.close,
+            tooltip: 'Remove plan',
+            glyphSize: 17,
+            dimension: 36,
+            color: AppPalette.white,
+            background: AppPalette.navyDeep.withValues(alpha: .78),
+            onPressed: onRemove,
           ),
         ),
       ],

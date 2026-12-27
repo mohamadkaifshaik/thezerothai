@@ -149,7 +149,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         onPressed: submit,
       ),
       after: const Padding(
-        padding: EdgeInsets.only(top: 8),
+        padding: EdgeInsets.only(top: AppSpacing.sm),
         child: Center(child: DeleteAccountLink()),
       ),
       aside: _Preview(
@@ -294,14 +294,14 @@ class _Preview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppAvatar(url: '', name: name, radius: 42),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.smd),
                 Text(
                   name.isEmpty ? 'Your name' : name,
                   style: theme.textTheme.headlineMedium,
                 ),
                 Text('@${handle.isEmpty ? 'handle' : handle}', style: muted),
                 if (bio.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(bio, style: AppTextStyles.dzBody(theme)),
                 ],
                 const SizedBox(height: 14),
@@ -315,7 +315,7 @@ class _Preview extends StatelessWidget {
                             TextSpan(
                               text: '0',
                               style: TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTypeTokens.weightUi,
                                 color: theme.colorScheme.onSurface,
                               ),
                             ),

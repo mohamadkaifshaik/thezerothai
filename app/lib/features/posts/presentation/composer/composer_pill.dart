@@ -57,7 +57,7 @@ class ComposerPill extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 36),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smd),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
@@ -72,7 +72,7 @@ class ComposerPill extends StatelessWidget {
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: ink,
                           fontSize: AppFontSize.label,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: AppTypeTokens.weightUi,
                         ),
                       ),
                     ),

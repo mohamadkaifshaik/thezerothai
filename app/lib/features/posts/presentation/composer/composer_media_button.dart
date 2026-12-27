@@ -11,7 +11,7 @@ import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../media/data/upload/media_repository.dart';
 import '../../../media/domain/media_feature_flag.dart' show kMaxPostImages;
 import '../../../media/presentation/bloc/attachments_cubit.dart';
-import '../../../media/presentation/widgets/video_editor.dart';
+import '../../../media/presentation/widgets/media_editors.dart';
 import '../../domain/composer_attachment_rules.dart';
 import 'composer_cubit.dart';
 import 'composer_frame.dart' show ComposerTool;

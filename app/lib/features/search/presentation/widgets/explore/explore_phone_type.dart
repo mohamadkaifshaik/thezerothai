@@ -20,7 +20,12 @@ class ExplorePhoneHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      14,
+      AppSpacing.md,
+      AppSpacing.xs,
+    ),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 32),
       child: Row(

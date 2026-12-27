@@ -43,7 +43,10 @@ class OpenedPostLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: AppSpacing.md, end: 4),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.md,
+        end: AppSpacing.xs,
+      ),
       child: Row(
         children: [
           Expanded(

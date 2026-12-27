@@ -132,7 +132,7 @@ class AppCount extends StatelessWidget {
         count,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: AppPalette.white,
-          fontWeight: FontWeight.w700,
+          fontWeight: AppTypeTokens.weightUi,
           height: 1,
         ),
       ),

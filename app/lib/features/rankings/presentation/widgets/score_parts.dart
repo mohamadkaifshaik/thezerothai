@@ -70,14 +70,14 @@ class _Part extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: line?.copyWith(fontWeight: FontWeight.w600),
+                  style: line?.copyWith(fontWeight: AppTypeTokens.weightLabel),
                 ),
               ),
               Text(
                 formatFullCount(points),
                 semanticsLabel: '${formatFullCount(points)} points',
                 style: line?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppTypeTokens.weightUi,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -108,7 +108,7 @@ class _Part extends StatelessWidget {
             ),
           ),
           if (note case final note?) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               note,
               style: theme.textTheme.bodySmall?.copyWith(

@@ -1,5 +1,4 @@
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
-
+import '../../../core/text/nfc.dart';
 import '../../../shared/format/profile_website.dart';
 import '../../../shared/format/single_line_text.dart';
 
@@ -76,16 +75,16 @@ enum WebsiteIssue {
 
 /// What is sent for a display name: trimmed, then NFC (the server's order), so
 /// the count the user sees is the count the server checks.
-String normalizeDisplayName(String raw) => unorm.nfc(raw.trim());
+String normalizeDisplayName(String raw) => nfc(raw.trim());
 
 /// What is sent for a bio: trimmed, then NFC. `""` clears it.
-String normalizeBio(String raw) => unorm.nfc(raw.trim());
+String normalizeBio(String raw) => nfc(raw.trim());
 
 /// What is sent for a location: trimmed, then NFC (the server's order), so
 /// the count the user sees is the count the server checks. `""` clears it.
-String normalizeProfileLocation(String raw) => unorm.nfc(raw.trim());
+String normalizeProfileLocation(String raw) => nfc(raw.trim());
 
-String normalizeProfileStatus(String raw) => unorm.nfc(raw.trim());
+String normalizeProfileStatus(String raw) => nfc(raw.trim());
 
 String? profileStatusError(String raw) {
   final text = normalizeProfileStatus(raw);
@@ -170,7 +169,7 @@ BioIssue? bioIssue(String raw) {
 
 /// Why [raw] cannot be saved as a location, or null (an empty location is a
 /// valid clear). Counts after trim and NFC, like the server. NFC is
-/// `package:unorm_dart` (pure Dart), the composer's rule.
+/// `nfc`, the composer's rule.
 LocationIssue? locationIssue(String raw) {
   final text = normalizeProfileLocation(raw);
   if (text.runes.length > kMaxLocationLength) return LocationIssue.tooLong;

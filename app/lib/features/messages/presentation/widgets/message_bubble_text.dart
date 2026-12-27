@@ -182,7 +182,7 @@ class _MessageTextState extends State<MessageText> {
                 kMessageReadMore,
                 style: widget.style?.copyWith(
                   color: widget.linkColor,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTypeTokens.weightLabel,
                 ),
               ),
             ),

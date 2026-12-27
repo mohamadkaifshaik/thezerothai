@@ -219,7 +219,7 @@ class CaseTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
-              vertical: 12,
+              vertical: AppSpacing.smd,
             ),
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: colors.hairline)),

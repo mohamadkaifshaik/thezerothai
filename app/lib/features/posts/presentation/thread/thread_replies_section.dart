@@ -183,7 +183,12 @@ class _ReplyPrompt extends StatelessWidget {
         .copyWith(color: theme.colorScheme.onSurfaceVariant);
     final radius = BorderRadius.circular(AppRadius.card);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.smd,
+        10,
+        AppSpacing.smd,
+        AppSpacing.smd,
+      ),
       child: Row(
         children: [
           ExcludeSemantics(
@@ -211,7 +216,7 @@ class _ReplyPrompt extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 44),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                        horizontal: AppSpacing.md,
                         vertical: 11,
                       ),
                       child: Align(

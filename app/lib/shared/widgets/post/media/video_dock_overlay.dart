@@ -4,9 +4,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../primitives/buttons/app_icon_button.dart';
 import 'video_dock.dart';
 import 'video_picture.dart';
 
@@ -333,21 +333,23 @@ class _MiniPlayerState extends State<_MiniPlayer> {
       PositionedDirectional(
         top: 0,
         start: 0,
-        child: IconButton(
+        child: AppIconButton(
+          icon: DzIcons.expand,
           tooltip: 'Expand video',
-          style: style,
+          overMedia: true,
+          color: AppColors.onPhotoBackground,
           onPressed: widget.onExpand,
-          icon: const DzIcon(DzIcons.expand),
         ),
       ),
       PositionedDirectional(
         top: 0,
         end: 0,
-        child: IconButton(
+        child: AppIconButton(
+          icon: DzIcons.close,
           tooltip: 'Close mini player',
-          style: style,
+          overMedia: true,
+          color: AppColors.onPhotoBackground,
           onPressed: widget.onClose,
-          icon: const DzIcon(DzIcons.close),
         ),
       ),
       Center(
@@ -360,12 +362,13 @@ class _MiniPlayerState extends State<_MiniPlayer> {
               onPressed: () => _step(-10),
               icon: const Icon(Icons.replay_10),
             ),
-            IconButton(
+            AppIconButton(
+              icon: value.isPlaying ? DzIcons.pause : DzIcons.play,
               tooltip: value.isPlaying ? 'Pause video' : 'Play video',
-              style: style,
-              iconSize: 36,
+              glyphSize: 36,
+              dimension: 52,
+              color: AppColors.onPhotoBackground,
               onPressed: _playPause,
-              icon: DzIcon(value.isPlaying ? DzIcons.pause : DzIcons.play),
             ),
             IconButton(
               tooltip: 'Forward 10 seconds',
@@ -381,11 +384,12 @@ class _MiniPlayerState extends State<_MiniPlayer> {
         bottom: 0,
         left: _right ? null : 0,
         right: _right ? 0 : null,
-        child: IconButton(
+        child: AppIconButton(
+          icon: value.volume > 0 ? DzIcons.sound : DzIcons.mute,
           tooltip: value.volume > 0 ? 'Mute video' : 'Unmute video',
-          style: style,
+          overMedia: true,
+          color: AppColors.onPhotoBackground,
           onPressed: _toggleSound,
-          icon: DzIcon(value.volume > 0 ? DzIcons.sound : DzIcons.mute),
         ),
       ),
       // The resize corner, on the side away from the screen's edge.

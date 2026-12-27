@@ -273,7 +273,7 @@ class _AccountHeader extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: AppTypeTokens.weightLabel,
                                 ),
                               ),
                             ),
@@ -282,7 +282,9 @@ class _AccountHeader extends StatelessWidget {
                               VerifiedBadge(
                                 kind: tick,
                                 nameStyle: theme.textTheme.headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                                    ?.copyWith(
+                                      fontWeight: AppTypeTokens.weightLabel,
+                                    ),
                               ),
                             ],
                           ],
@@ -378,7 +380,7 @@ class _CountLink extends StatelessWidget {
                   TextSpan(
                     text: '$count',
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: AppTypeTokens.weightUi,
                     ),
                   ),
                   TextSpan(
@@ -512,7 +514,7 @@ class _TileCard extends StatelessWidget {
                       tile.label,
                       maxLines: 1,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
+                        fontWeight: AppTypeTokens.weightMedium,
                       ),
                     ),
                   ),
@@ -577,7 +579,7 @@ class _DrawerRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w400,
+                      fontWeight: AppTypeTokens.weightBody,
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
@@ -642,7 +644,7 @@ class FollowRequestCountBadge extends StatelessWidget {
         textAlign: TextAlign.center,
         style: theme.textTheme.labelMedium?.copyWith(
           color: context.appColors.strongPillLabel,
-          fontWeight: FontWeight.w700,
+          fontWeight: AppTypeTokens.weightUi,
         ),
       ),
     );

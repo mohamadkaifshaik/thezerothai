@@ -43,7 +43,12 @@ class _VideoSettings extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 12, 16),
+        padding: const EdgeInsets.fromLTRB(
+          20,
+          AppSpacing.sm,
+          AppSpacing.smd,
+          AppSpacing.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -58,7 +63,7 @@ class _VideoSettings extends StatelessWidget {
                       style: TextStyle(
                         color: EditorColors.onButton,
                         fontSize: 21,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ),
@@ -138,7 +143,7 @@ class VideoContentSettings extends StatelessWidget {
       style: const TextStyle(
         color: EditorColors.hint,
         fontSize: AppFontSize.row,
-        fontWeight: FontWeight.w700,
+        fontWeight: AppTypeTokens.weightUi,
       ),
     ),
   );

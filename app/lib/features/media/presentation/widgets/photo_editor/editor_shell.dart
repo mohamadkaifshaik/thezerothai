@@ -453,7 +453,12 @@ class _EditorShellState extends State<EditorShell> {
       notice: warning == null
           ? null
           : Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
               child: Semantics(
                 liveRegion: true,
                 child: Text(

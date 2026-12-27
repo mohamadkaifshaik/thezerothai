@@ -269,7 +269,12 @@ class _ReasonRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),
-          padding: EdgeInsetsDirectional.fromSTEB(under ? 20 : 4, 8, 4, 8),
+          padding: EdgeInsetsDirectional.fromSTEB(
+            under ? 20 : AppSpacing.xs,
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.sm,
+          ),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(color: context.appColors.hairline),
@@ -283,7 +288,9 @@ class _ReasonRow extends StatelessWidget {
                   label,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontSize: AppFontSize.row,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: selected
+                        ? AppTypeTokens.weightUi
+                        : AppTypeTokens.weightMedium,
                   ),
                 ),
               ),

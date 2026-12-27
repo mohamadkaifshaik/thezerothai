@@ -35,7 +35,7 @@ class PostContentLabelBadge extends StatelessWidget {
       label: 'Content label: ${parsed.displayLabel}',
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 6 : 8,
+          horizontal: compact ? 6 : AppSpacing.sm,
           vertical: compact ? 2 : 3,
         ),
         decoration: BoxDecoration(
@@ -46,7 +46,7 @@ class PostContentLabelBadge extends StatelessWidget {
           parsed.displayLabel,
           style: theme.textTheme.labelSmall?.copyWith(
             color: fg,
-            fontWeight: FontWeight.w600,
+            fontWeight: AppTypeTokens.weightLabel,
             fontSize: compact ? 11 : 12,
           ),
         ),
@@ -89,7 +89,7 @@ class AiGeneratedBadge extends StatelessWidget {
           kMadeWithAi,
           style: theme.textTheme.labelSmall?.copyWith(
             color: fg,
-            fontWeight: FontWeight.w600,
+            fontWeight: AppTypeTokens.weightLabel,
             fontSize: AppFontSize.badge,
           ),
         ),

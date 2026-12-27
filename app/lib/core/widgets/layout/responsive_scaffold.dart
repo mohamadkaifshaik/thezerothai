@@ -311,7 +311,10 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                 decoration: BoxDecoration(
                   border: BorderDirectional(start: line),
                 ),
-                padding: const EdgeInsetsDirectional.only(start: 20, end: 24),
+                padding: const EdgeInsetsDirectional.only(
+                  start: 20,
+                  end: AppSpacing.lg,
+                ),
                 child: SafeArea(
                   left: false,
                   right: false,

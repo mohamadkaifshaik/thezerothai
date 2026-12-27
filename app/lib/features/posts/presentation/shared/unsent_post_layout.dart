@@ -40,7 +40,7 @@ class UnsentHeading extends StatelessWidget {
         child: Text(
           text,
           style: AppTextStyles.dzSubtitle(theme)
-              .copyWith(fontWeight: FontWeight.w700),
+              .copyWith(fontWeight: AppTypeTokens.weightUi),
         ),
       ),
     );
@@ -281,7 +281,12 @@ class UnsentSelectionBar extends StatelessWidget {
       children: [
         Divider(height: 1, thickness: 1, color: context.appColors.rule),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.smd,
+            AppSpacing.md,
+            18,
+          ),
           child: Row(
             children: [
               Expanded(

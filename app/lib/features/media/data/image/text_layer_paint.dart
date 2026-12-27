@@ -27,8 +27,8 @@ const _black = AppPhotoEditor.black;
 /// The style of [t] on a picture whose shorter side is [shortSide].
 TextStyle textStyleFor(TextLayer t, double shortSide) {
   final (family, weight, fallback) = switch (t.font) {
-    TextFont.basic => ('Inter', FontWeight.w600, null),
-    TextFont.strong => ('Inter', FontWeight.w800, null),
+    TextFont.basic => ('Inter', AppTypeTokens.weightLabel, null),
+    TextFont.strong => ('Inter', AppTypeTokens.weightDisplay, null),
     // Bundled (Courier Prime, Abril Fatface): CanvasKit on the web resolves
     // no generic or system families.
     TextFont.typewriter => (
@@ -39,7 +39,7 @@ TextStyle textStyleFor(TextLayer t, double shortSide) {
     // Abril Fatface has a single weight; a heavier one would be faked.
     TextFont.poster => (
       'EditorPoster',
-      FontWeight.w400,
+      AppTypeTokens.weightBody,
       const ['serif', 'Georgia', 'Times New Roman'],
     ),
   };

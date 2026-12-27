@@ -1183,7 +1183,7 @@ class _Notice extends StatelessWidget {
     child: Container(
       width: double.infinity,
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.smd),
       child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     ),
   );
@@ -1218,7 +1218,12 @@ class _RepairNotice extends StatelessWidget {
       key: GroupThreadScreen.repairKey,
       width: double.infinity,
       color: theme.colorScheme.surfaceContainerHighest,
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.smd,
+        AppSpacing.smd,
+        AppSpacing.smd,
+        AppSpacing.xs,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1230,7 +1235,7 @@ class _RepairNotice extends StatelessWidget {
                 size: 20,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Semantics(
                   liveRegion: true,
@@ -1253,7 +1258,7 @@ class _RepairNotice extends StatelessWidget {
               ),
             )
           else
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
         ],
       ),
     );
@@ -1272,7 +1277,7 @@ class _UnreadDivider extends StatelessWidget {
     final accent = context.appColors.accentText;
     return Padding(
       key: GroupThreadScreen.unreadKey,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Container(
         width: double.infinity,
         color: accent.withValues(alpha: 0.10),
@@ -1282,7 +1287,7 @@ class _UnreadDivider extends StatelessWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.labelMedium?.copyWith(
             color: accent,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
       ),

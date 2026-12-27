@@ -75,7 +75,7 @@ class _WebsiteLink extends StatelessWidget {
             child: _MetaRow(
               icon: DzIcons.link,
               color: accent,
-              weight: FontWeight.w600,
+              weight: AppTypeTokens.weightLabel,
               // A long address must not take over the row: the whole one is
               // in the tooltip.
               child: Text(

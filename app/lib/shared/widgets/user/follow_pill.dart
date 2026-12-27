@@ -131,7 +131,7 @@ class _FollowPillState extends State<FollowPill> {
       style: theme.textTheme.labelLarge?.copyWith(
         color: ink,
         fontSize: AppFollowButton.font,
-        fontWeight: FontWeight.w700,
+        fontWeight: AppTypeTokens.weightUi,
       ),
     );
     // Busy keeps the label laid out (invisible) so the pill does not change

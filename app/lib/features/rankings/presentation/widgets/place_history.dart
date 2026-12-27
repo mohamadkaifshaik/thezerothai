@@ -37,7 +37,7 @@ class PlaceHistory extends StatelessWidget {
           axis: small,
           last: small.copyWith(
             fontSize: AppFontSize.label,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
             color: theme.colorScheme.onSurface,
           ),
           line: context.appColors.accentText,

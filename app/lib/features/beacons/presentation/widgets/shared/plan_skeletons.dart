@@ -30,7 +30,7 @@ class PlanCardListSkeleton extends StatelessWidget {
           children: [
             for (var i = 0; i < 3; i++) ...[
               const _PlanCardSkeleton(),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.smd),
             ],
           ],
         ),

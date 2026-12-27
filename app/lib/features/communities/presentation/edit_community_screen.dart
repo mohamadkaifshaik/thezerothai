@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
@@ -125,7 +126,7 @@ class _EditCommunityScreenState extends State<EditCommunityScreen> {
     if (!community.role.isOwner || !active) {
       return _message(
         const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24),
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Text(kEditCommunityNotAllowed, textAlign: TextAlign.center),
         ),
       );

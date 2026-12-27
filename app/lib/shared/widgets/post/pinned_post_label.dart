@@ -40,7 +40,7 @@ class PinnedPostLabel extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: muted,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppTypeTokens.weightUi,
                 ),
               ),
             ),

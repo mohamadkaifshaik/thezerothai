@@ -1,5 +1,4 @@
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
-
+import '../../../core/text/nfc.dart';
 import 'composer_draft.dart';
 import 'post_text_rules.dart';
 
@@ -66,9 +65,9 @@ String pollFoldKey(String label) {
   final kept = String.fromCharCodes(
     label.runes.where((r) => !_isFoldIgnorable(r)),
   );
-  var s = unorm.nfc(kept).toLowerCase();
+  var s = nfc(kept).toLowerCase();
   _foldSpecial.forEach((from, to) => s = s.replaceAll(from, to));
-  return unorm.nfc(s);
+  return nfc(s);
 }
 
 /// What is wrong with one choice row. All false: the row is fine.

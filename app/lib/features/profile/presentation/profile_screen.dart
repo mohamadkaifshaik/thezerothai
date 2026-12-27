@@ -303,7 +303,7 @@ class _ProfileViewState extends State<_ProfileView> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: AppTypeTokens.weightDisplay,
                       ),
                     ),
                   ),
@@ -312,7 +312,7 @@ class _ProfileViewState extends State<_ProfileView> {
                     VerifiedBadge(
                       kind: tick,
                       nameStyle: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: AppTypeTokens.weightDisplay,
                       ),
                     ),
                   ],

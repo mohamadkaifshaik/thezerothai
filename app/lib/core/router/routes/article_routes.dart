@@ -1,9 +1,9 @@
 import 'package:go_router/go_router.dart';
 
-import '../../../features/articles/presentation/articles_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../app_router.dart';
 import '../shell_framed_page.dart';
+import 'rare_pages.dart';
 
 /// The article editor, preview, focus and reader routes. Root routes (the
 /// editor opens over the composer too); on wide screens they keep the rail
@@ -24,7 +24,7 @@ List<RouteBase> articleRoutes() => [
           location: state.matchedLocation,
           pageKey: state.pageKey,
           framed: !suffix.endsWith('/focus'),
-          child: ArticlesScreen(
+          child: articlesPage(
             articleId: state.pathParameters['id'],
             preview: suffix.contains('/preview'),
             focus: suffix.endsWith('/focus'),
@@ -41,7 +41,7 @@ List<RouteBase> articleRoutes() => [
           location: state.matchedLocation,
           pageKey: state.pageKey,
           framed: suffix.isEmpty,
-          child: ArticlesScreen(
+          child: articlesPage(
             articleId: state.pathParameters['id'],
             reader: true,
             focus: suffix.isNotEmpty,

@@ -323,8 +323,18 @@ class _MessageInputBarState extends State<MessageInputBar>
           ...widget.header,
           Padding(
             padding: phone
-                ? const EdgeInsets.fromLTRB(8, 10, 8, 14)
-                : const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                ? const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    10,
+                    AppSpacing.sm,
+                    14,
+                  )
+                : const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    10,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
             child: voice != null && voice.stage != VoiceStage.idle
                 ? VoiceRecordingBar(
                     voice: voice,

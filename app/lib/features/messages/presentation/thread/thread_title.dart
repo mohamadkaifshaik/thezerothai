@@ -45,7 +45,7 @@ class ThreadTitle extends StatelessWidget {
     final nameStyle = theme.textTheme.titleMedium?.copyWith(
       fontSize: AppFontSize.row,
       height: 21 / AppFontSize.row,
-      fontWeight: FontWeight.w700,
+      fontWeight: AppTypeTokens.weightUi,
     );
     final lineStyle = theme.textTheme.bodySmall?.copyWith(
       fontSize: AppFontSize.caption,

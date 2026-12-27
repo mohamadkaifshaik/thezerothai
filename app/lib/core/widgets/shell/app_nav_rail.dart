@@ -363,7 +363,12 @@ class _AppNavRailState extends State<AppNavRail> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.smd,
+              18,
+              AppSpacing.smd,
+              AppSpacing.md,
+            ),
             child: ExcludeSemantics(
               child: Row(
                 spacing: 12,
@@ -392,7 +397,7 @@ class _AppNavRailState extends State<AppNavRail> {
                   ...items,
                   if (create != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.only(top: AppSpacing.smd),
                       child: create,
                     ),
                 ],
@@ -401,7 +406,7 @@ class _AppNavRailState extends State<AppNavRail> {
           ),
           if (account != null)
             Padding(
-              padding: const EdgeInsets.only(top: _gap, bottom: 16),
+              padding: const EdgeInsets.only(top: _gap, bottom: AppSpacing.md),
               child: account,
             ),
         ],
@@ -455,13 +460,11 @@ class _Item extends StatelessWidget {
   static const double iconHeight = AppSpacing.minTapTarget;
   static const double _width = 72;
 
-  static TextStyle _name(BuildContext context) => Theme.of(context)
-      .textTheme
-      .labelSmall!
-      .copyWith(
+  static TextStyle _name(BuildContext context) =>
+      Theme.of(context).textTheme.labelSmall!.copyWith(
         fontSize: AppFontSize.badge,
         height: 14 / 11,
-        fontWeight: FontWeight.w600,
+        fontWeight: AppTypeTokens.weightLabel,
       );
 
   /// Every name on one line, whole, and no taller than its place.
@@ -510,11 +513,13 @@ class _Item extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
                   child: Row(
                     children: [
                       glyph,
-                      const SizedBox(width: 16),
+                      const SizedBox(width: AppSpacing.md),
                       // A large text size makes a long name smaller, never
                       // shorter.
                       Expanded(
@@ -526,8 +531,8 @@ class _Item extends StatelessWidget {
                             style: theme.textTheme.bodyLarge?.copyWith(
                               fontSize: AppFontSize.row,
                               fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                                  ? AppTypeTokens.weightUi
+                                  : AppTypeTokens.weightMedium,
                               color: color,
                             ),
                           ),

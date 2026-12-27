@@ -255,7 +255,7 @@ class _Badge extends StatelessWidget {
     child: Padding(
       padding: round
           ? const EdgeInsets.all(AppSpacing.sm)
-          : const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          : const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
       child: child,
     ),
   );
@@ -459,7 +459,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                         onPressed: () => unawaited(_save()),
                       )
                     : Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.smd),
                         child: AppSpinner(
                           size: AppIconSize.lg,
                           color: AppColors.onPhotoBackground,

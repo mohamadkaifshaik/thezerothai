@@ -85,7 +85,7 @@ class ReactionMenuEntry extends PopupMenuEntry<Object> {
 class _ReactionMenuEntryState extends State<ReactionMenuEntry> {
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.xs),
     child: ReactionQuickBar(
       selected: widget.selected,
       onPick: (emoji) => Navigator.pop<Object>(context, emoji),
@@ -141,7 +141,7 @@ class ReactionChips extends StatelessWidget {
                     onTap: onToggle == null ? null : () => onToggle!(r.emoji),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
+                        horizontal: AppSpacing.sm,
                         vertical: 2,
                       ),
                       child: Row(
@@ -157,7 +157,7 @@ class ReactionChips extends StatelessWidget {
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontSize: AppFontSize.caption,
                               height: 16 / 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: AppTypeTokens.weightUi,
                               color: r.mine ? accent : null,
                             ),
                           ),

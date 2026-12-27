@@ -156,7 +156,10 @@ class _Step extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.only(top: 6, bottom: last ? 4 : 18),
+                padding: EdgeInsets.only(
+                  top: 6,
+                  bottom: last ? AppSpacing.xs : 18,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

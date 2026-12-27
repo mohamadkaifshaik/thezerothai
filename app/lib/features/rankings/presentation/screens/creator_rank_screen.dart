@@ -178,7 +178,7 @@ class CreatorRankScreen extends StatelessWidget {
     return [
       box([
         _who(context, rank, window),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         _actions(context, rank, window),
       ]),
       if (rank.weeks.length > 1)
@@ -188,7 +188,7 @@ class CreatorRankScreen extends StatelessWidget {
             'Place in ${rank.regionLabel}, 1st is best',
             style: AppTextStyles.dzMeta(theme),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           PlaceHistory(weeks: rank.weeks),
         ]),
       box([
@@ -197,7 +197,7 @@ class CreatorRankScreen extends StatelessWidget {
               ? 'No points ${rankingWindowLabel(window).toLowerCase()} yet'
               : 'What earned ${formatFullCount(points)} points',
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.smd),
         ScoreParts(breakdown: rank.breakdown),
       ]),
       if (rank.activePlan case final plan?) ...[
@@ -233,7 +233,7 @@ class CreatorRankScreen extends StatelessWidget {
             fontSize: phone ? 34 : 42,
             height: 1.1,
             letterSpacing: -1,
-            fontWeight: FontWeight.w800,
+            fontWeight: AppTypeTokens.weightDisplay,
             color: context.appColors.accentText,
           ),
         ),
@@ -278,10 +278,10 @@ class CreatorRankScreen extends StatelessWidget {
                 name: rank.displayName,
                 radius: phone ? 32 : 40,
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.md),
               Expanded(child: who),
               if (rank.rank > 0 && !stacked) ...[
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.smd),
                 place,
               ],
             ],
@@ -352,7 +352,7 @@ class CreatorRankScreen extends StatelessWidget {
                         formatScheduledTime(plan.startAt),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: context.appColors.accentText,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: AppTypeTokens.weightUi,
                         ),
                       ),
                       Text(plan.title, style: AppTextStyles.dzCardTitle(theme)),

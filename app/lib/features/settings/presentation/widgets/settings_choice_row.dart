@@ -75,7 +75,7 @@ class SettingsChoiceRow<T> extends StatelessWidget {
                     current,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: AppTypeTokens.weightBody,
                     ),
                   ),
               ],

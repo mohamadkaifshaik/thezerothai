@@ -95,7 +95,7 @@ class TrendRow extends StatelessWidget {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontSize: beside ? 15 : 20,
                         height: beside ? 20 / 15 : 24 / 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: AppTypeTokens.weightDisplay,
                         color: !beside && trend.rank <= _podium
                             ? context.appColors.accentText
                             : muted,

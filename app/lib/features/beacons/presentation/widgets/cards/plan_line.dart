@@ -85,7 +85,7 @@ class PlanLine extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                     Text(
@@ -134,11 +134,11 @@ class PlanLine extends StatelessWidget {
         children: [
           Text(
             DateFormat.E(locale).format(start),
-            style: line(AppFontSize.badge, FontWeight.w700),
+            style: line(AppFontSize.badge, AppTypeTokens.weightUi),
           ),
           Text(
             DateFormat.d(locale).format(start),
-            style: line(AppFontSize.heading, FontWeight.w800),
+            style: line(AppFontSize.heading, AppTypeTokens.weightDisplay),
           ),
         ],
       ),

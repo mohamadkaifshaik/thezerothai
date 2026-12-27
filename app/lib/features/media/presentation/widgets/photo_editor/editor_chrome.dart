@@ -61,8 +61,14 @@ class EditorTopBar extends StatelessWidget {
       color: EditorColors.background,
       child: Padding(
         padding: MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded
-            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 8)
-            : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            ? const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: AppSpacing.sm,
+              )
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smd,
+                vertical: 6,
+              ),
         // The title stays centred on the bar whatever sits either side.
         child: SizedBox(
           height: AppSpacing.minTapTarget,
@@ -75,7 +81,7 @@ class EditorTopBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final (i, widget) in leading.indexed) ...[
-                        if (i > 0) const SizedBox(width: 8),
+                        if (i > 0) const SizedBox(width: AppSpacing.sm),
                         widget,
                       ],
                     ],
@@ -89,8 +95,8 @@ class EditorTopBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: EditorColors.onButton,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontSize: AppFontSize.subheading,
+                  fontWeight: AppTypeTokens.weightUi,
                 ),
               ),
             ),
@@ -264,7 +270,7 @@ class EditorToolButton extends StatelessWidget {
                     color: EditorColors.label.withValues(alpha: alpha),
                     fontSize: AppFontSize.small,
                     height: 16 / 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTypeTokens.weightLabel,
                   ),
                 ),
               ),

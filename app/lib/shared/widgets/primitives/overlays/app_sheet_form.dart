@@ -57,9 +57,9 @@ class AppSheetForm extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         side,
-        dialog ? 8 : 0,
+        dialog ? AppSpacing.sm : 0,
         side,
-        (dialog ? 24 : 20) + MediaQuery.viewInsetsOf(context).bottom,
+        (dialog ? AppSpacing.lg : 20) + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

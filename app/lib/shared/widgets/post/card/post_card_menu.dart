@@ -405,27 +405,15 @@ class _PostMenuState extends State<_PostMenu> {
       ],
       builder: (context, controller, _) {
         if (widget.longPressOnly) return const SizedBox.shrink();
-        final button = IconButton(
+        return AppIconButton(
+          icon: DzIcons.more,
           tooltip: 'More options',
-          icon: DzIcon(
-            DzIcons.more,
-            size: widget.compact ? 18 : AppIconSize.lg,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          style: widget.compact
-              ? IconButton.styleFrom(
-                  fixedSize: const Size.square(40),
-                  minimumSize: const Size.square(40),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                )
-              : null,
-          padding: EdgeInsets.all(
-            widget.compact ? 0 : AppSpacing.md - AppSpacing.xs,
-          ),
+          glyphSize: widget.compact ? AppIconSize.action : AppIconSize.lg,
+          dimension: widget.compact ? 40 : AppSpacing.minTapTarget,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
         );
-        return widget.compact ? AppTapArea(child: button) : button;
       },
     );
     // Keyed so the card's long press can place the menu at the press.
@@ -455,7 +443,7 @@ class _PostMenuState extends State<_PostMenu> {
                   maxWidth: MediaQuery.sizeOf(context).width * .46,
                 ),
                 child: const Padding(
-                  padding: EdgeInsetsDirectional.only(end: 12),
+                  padding: EdgeInsetsDirectional.only(end: AppSpacing.smd),
                   child: FollowButton(),
                 ),
               ),

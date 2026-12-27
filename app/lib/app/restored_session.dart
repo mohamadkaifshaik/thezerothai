@@ -57,7 +57,7 @@ class SessionRestoreApp extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Semantics(
               liveRegion: true,
               child: Column(
@@ -67,7 +67,7 @@ class SessionRestoreApp extends StatelessWidget {
                     retry == null ? 'Checking your session…' : 'We couldn’t confirm your session yet. Try again to continue.',
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
                   AppPillButton(
                     label: 'Retry',
                     onPressed: retry,

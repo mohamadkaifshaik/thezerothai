@@ -241,7 +241,7 @@ class _CaseDetailViewState extends State<CaseDetailView> {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                12,
+                AppSpacing.smd,
                 AppSpacing.md,
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
@@ -345,7 +345,7 @@ class _File extends StatelessWidget {
         ),
         if (c.preservationHold)
           const Padding(
-            padding: EdgeInsets.only(top: 12),
+            padding: EdgeInsets.only(top: AppSpacing.smd),
             child: AppNote(
               'Nothing of this case expires. Only an admin can release it '
               '(opsctl reports release-hold).',
@@ -453,7 +453,9 @@ class _ReasonBar extends StatelessWidget {
     );
     final number = Text(
       '$count',
-      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontWeight: AppTypeTokens.weightDisplay,
+      ),
     );
     return Semantics(
       label: '$label, $count',

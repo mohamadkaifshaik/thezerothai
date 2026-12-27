@@ -1,5 +1,4 @@
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
-
+import '../../../core/text/nfc.dart';
 import '../../posts/domain/post_text_parser.dart';
 
 /// What the user typed, as far as the search box can tell.
@@ -118,7 +117,7 @@ class SearchQuery {
   };
 
   /// NFC, trim, lower-case: the form every other rule works on.
-  static String normalize(String raw) => unorm.nfc(raw).trim().toLowerCase();
+  static String normalize(String raw) => nfc(raw).trim().toLowerCase();
 
   static final _handleChars = RegExp(r'^[a-z0-9_]+$');
 

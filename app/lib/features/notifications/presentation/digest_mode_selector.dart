@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart'
     as notif_proto;
 
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 
 /// Opt-in calm digest selector (Off / Daily / Weekly) for notification settings
@@ -31,10 +32,10 @@ class DigestModeSelector extends StatelessWidget {
         Text(
           'Calm digest',
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
+            fontWeight: AppTypeTokens.weightLabel,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           'Optional summary of followed activity. Never sends trending or outrage alerts.',
           style: theme.textTheme.bodySmall?.copyWith(

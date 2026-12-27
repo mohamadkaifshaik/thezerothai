@@ -1,5 +1,4 @@
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
-
+import '../../../core/text/nfc.dart';
 import '../../../shared/format/single_line_text.dart';
 import 'lists_feature_flag.dart';
 
@@ -24,7 +23,7 @@ enum ListTextIssue {
 
 /// Trimmed, then NFC: the server's order, so the count the user sees is the
 /// count the server checks.
-String normalizeListText(String raw) => unorm.nfc(raw.trim());
+String normalizeListText(String raw) => nfc(raw.trim());
 
 ListTextIssue? _check(String raw, {required int min, required int max}) {
   final text = normalizeListText(raw);

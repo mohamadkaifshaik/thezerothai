@@ -342,7 +342,7 @@ class _ChoiceCard extends StatelessWidget {
                         label,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontSize: AppFontSize.body,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTypeTokens.weightLabel,
                         ),
                       ),
                     ),

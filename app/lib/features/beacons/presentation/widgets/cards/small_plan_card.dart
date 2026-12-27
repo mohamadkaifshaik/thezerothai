@@ -36,7 +36,12 @@ class SmallPlanCard extends StatelessWidget {
     final theme = Theme.of(context);
     final plan = view.beacon;
     final words = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.smd,
+        10,
+        AppSpacing.smd,
+        AppSpacing.smd,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -48,7 +53,7 @@ class SmallPlanCard extends StatelessWidget {
             ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: context.appColors.accentText,
-              fontWeight: FontWeight.w700,
+              fontWeight: AppTypeTokens.weightUi,
               fontSize: AppFontSize.small,
               height: 18 / 13,
             ),

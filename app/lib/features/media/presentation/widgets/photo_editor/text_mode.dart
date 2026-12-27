@@ -336,7 +336,9 @@ class TextModeState extends State<TextMode> {
                 onTap: () => _restyle((s) => s.copyWith(font: font)),
                 height: wide ? 52 : 44,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -386,7 +388,7 @@ class TextModeState extends State<TextMode> {
               style: TextStyle(
                 color: colours.text,
                 fontSize: AppFontSize.body,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
           ),

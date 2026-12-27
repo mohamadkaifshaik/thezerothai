@@ -41,7 +41,7 @@ class EditorSection extends StatelessWidget {
       color: EditorColors.onButton,
       fontSize: AppFontSize.label,
       height: 20 / AppFontSize.label,
-      fontWeight: FontWeight.w600,
+      fontWeight: AppTypeTokens.weightLabel,
     );
     final side = wide ? 0.0 : AppSpacing.md;
     final label = this.label;
@@ -67,7 +67,7 @@ class EditorSection extends StatelessWidget {
                         value,
                         style: style.copyWith(
                           color: EditorColors.hint,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: AppTypeTokens.weightMedium,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -128,7 +128,7 @@ class EditorNote extends StatelessWidget {
           title,
           style: _style.copyWith(
             color: EditorColors.onButton,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
         Text(text, style: _style),

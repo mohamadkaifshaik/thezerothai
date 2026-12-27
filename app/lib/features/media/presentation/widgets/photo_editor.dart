@@ -6,18 +6,13 @@ import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image/image_picker_service.dart';
 import '../../domain/photo_edit.dart';
+import 'photo_edit_result.dart';
 import 'photo_editor/alt_text_mode.dart';
 import 'photo_editor/editor_frame.dart';
 import 'photo_editor/editor_session.dart';
 import 'photo_editor/editor_shell.dart';
 
-/// What the editor returns on Next (or the alt text's Done).
-@immutable
-class PhotoEditResult {
-  const PhotoEditResult({required this.edit, required this.altText});
-  final PhotoEdit edit;
-  final String altText;
-}
+export 'photo_edit_result.dart';
 
 /// Opens the photo editor: a full-height sheet on a phone, the whole window
 /// on the tablet and desktop layouts ([showEditorWindow]).

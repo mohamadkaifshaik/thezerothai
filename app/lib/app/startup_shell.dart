@@ -190,13 +190,13 @@ class _StartupShellState extends State<StartupShell> {
           : Scaffold(
               body: StatusViewport(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(message, textAlign: TextAlign.center),
                       if (_retry != null) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.md),
                         AppPillButton(
                           label: 'Retry',
                           autofocus: true,

@@ -188,7 +188,7 @@ class CommunityHeader extends StatelessWidget {
           style: theme.textTheme.titleLarge?.copyWith(
             fontSize: phone ? AppProfileLayout.namePhone : 28,
             height: phone ? 30 / 24 : 34 / 28,
-            fontWeight: FontWeight.w800,
+            fontWeight: AppTypeTokens.weightDisplay,
           ),
         ),
       ),

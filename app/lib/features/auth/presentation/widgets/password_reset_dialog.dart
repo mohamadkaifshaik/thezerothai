@@ -105,7 +105,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                   onSubmitted: (_) => _send(),
                 ),
                 if (state.error != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.smd),
                   Semantics(
                     liveRegion: true,
                     child: Text(

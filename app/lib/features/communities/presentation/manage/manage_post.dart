@@ -90,7 +90,7 @@ class ManagePost extends StatelessWidget {
                             TextSpan(
                               text: name,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTypeTokens.weightUi,
                               ),
                               children: [
                                 if (when.isNotEmpty)
@@ -98,7 +98,7 @@ class ManagePost extends StatelessWidget {
                                     text: '  $when',
                                     style: TextStyle(
                                       color: muted,
-                                      fontWeight: FontWeight.w400,
+                                      fontWeight: AppTypeTokens.weightBody,
                                     ),
                                   ),
                               ],

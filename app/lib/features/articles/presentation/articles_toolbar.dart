@@ -17,7 +17,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
         top: false,
         bottom: phone,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: phone ? 6 : 16),
+          padding: EdgeInsets.symmetric(horizontal: phone ? 6 : AppSpacing.md),
           child: Center(
             heightFactor: 1,
             child: SingleChildScrollView(
@@ -165,7 +165,9 @@ extension _ArticlesToolbar on _ArticlesScreenState {
                   minHeight: kMinInteractiveDimension,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.smd,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 6,
@@ -174,7 +176,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
                         _kindLabel(kind),
                         key: const ValueKey('article-style-label'),
                         style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                            ?.copyWith(fontWeight: AppTypeTokens.weightUi),
                       ),
                       const DzIcon(DzIcons.chevronDown, size: 16),
                     ],
@@ -194,7 +196,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
       'U',
       decoration: TextDecoration.underline,
     ),
-    _ => const _Letter('B', weight: FontWeight.w700),
+    _ => const _Letter('B', weight: AppTypeTokens.weightUi),
   };
 
   ButtonStyle _toolStyle({required bool selected}) => IconButton.styleFrom(
@@ -239,7 +241,12 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     );
     return Padding(
       key: const ValueKey('article-selection-tools'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        14,
+      ),
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: const StadiumBorder(),
@@ -248,7 +255,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
               : Theme.of(context).colorScheme.surfaceContainerHighest,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -264,7 +271,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
               ),
               tool(
                 'Heading',
-                const _Letter('H', weight: FontWeight.w800),
+                const _Letter('H', weight: AppTypeTokens.weightDisplay),
                 () => _kind(ArticleBlockKind.heading1),
               ),
               tool('Link', _glyph(DzIcons.link), _link),
@@ -586,7 +593,11 @@ extension _ArticlesToolbar on _ArticlesScreenState {
 
 /// A formatting tool drawn as its letter, in the colour of its button.
 class _Letter extends StatelessWidget {
-  const _Letter(this.letter, {this.weight = FontWeight.w400, this.decoration});
+  const _Letter(
+    this.letter, {
+    this.weight = AppTypeTokens.weightBody,
+    this.decoration,
+  });
 
   final String letter;
   final FontWeight weight;
@@ -600,7 +611,7 @@ class _Letter extends StatelessWidget {
         letter,
         textScaler: TextScaler.noScaling,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          fontSize: 18,
+          fontSize: AppFontSize.subheading,
           height: 1.2,
           color: color,
           fontWeight: weight,

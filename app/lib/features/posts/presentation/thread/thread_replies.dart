@@ -253,7 +253,10 @@ class _ThreadReplyTile extends StatelessWidget {
               children: [
                 TextSpan(
                   text: '@$handle',
-                  style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: accent,
+                    fontWeight: AppTypeTokens.weightLabel,
+                  ),
                 ),
               ],
             ),
@@ -289,7 +292,7 @@ class _ThreadReplyTile extends StatelessWidget {
             liveRegion: true,
             container: true,
             child: Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Row(
                 children: [
                   Container(
@@ -305,7 +308,7 @@ class _ThreadReplyTile extends StatelessWidget {
                     'Sent',
                     style: AppTextStyles.dzFootnote(theme).copyWith(
                       color: statusColor,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: AppTypeTokens.weightUi,
                       letterSpacing: 0,
                     ),
                   ),
@@ -423,7 +426,7 @@ class _ShowMoreReplies extends StatelessWidget {
                     : 'Show more replies',
                 style: AppTextStyles.dzBody(theme).copyWith(
                   fontSize: AppFontSize.label,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppTypeTokens.weightUi,
                   letterSpacing: 0,
                   color: accent,
                 ),

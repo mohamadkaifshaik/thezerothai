@@ -13,7 +13,12 @@ class ThreadPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 2),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.smd,
+        AppSpacing.lg,
+        2,
+      ),
       child: Center(
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -21,14 +26,17 @@ class ThreadPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.smd,
+              vertical: AppSpacing.xs,
+            ),
             child: Text(
               text,
               textAlign: TextAlign.center,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontSize: AppFontSize.caption,
                 height: 18 / AppFontSize.caption,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTypeTokens.weightLabel,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -49,7 +57,12 @@ class ThreadPlainNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 8, AppSpacing.md, 0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        0,
+      ),
       child: Text(
         text,
         textAlign: TextAlign.center,

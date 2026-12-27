@@ -37,7 +37,7 @@ class TopPostsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final head = theme.textTheme.bodyMedium?.copyWith(
-      fontWeight: FontWeight.w600,
+      fontWeight: AppTypeTokens.weightLabel,
       color: theme.colorScheme.onSurfaceVariant,
     );
     return AppSurface(
@@ -106,7 +106,7 @@ class TopPostsCard extends StatelessWidget {
     final replies = post.replyCount.toInt();
     final text = post.text.isEmpty ? 'Photo or video' : post.text;
     final words = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.w600,
+      fontWeight: AppTypeTokens.weightLabel,
     );
     final number = theme.textTheme.bodyMedium?.copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -126,7 +126,7 @@ class TopPostsCard extends StatelessWidget {
         key: ValueKey('insight-top-${post.postId}'),
         onTap: () => context.push(AppRouter.postPath(post.postId)),
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: table ? 8 : 10),
+          padding: EdgeInsets.symmetric(vertical: table ? AppSpacing.sm : 10),
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: context.appColors.hairline)),
           ),

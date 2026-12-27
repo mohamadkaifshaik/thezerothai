@@ -147,7 +147,12 @@ class AppFormPage extends StatelessWidget {
             Divider(height: 1, color: context.appColors.hairline),
             SafeArea(
               top: false,
-              minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              minimum: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                10,
+                AppSpacing.md,
+                14,
+              ),
               child: column,
             ),
           ],

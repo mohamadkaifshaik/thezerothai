@@ -9,9 +9,9 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/icons/dz_icon_data.dart';
-import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../format/view_count.dart';
+import '../../primitives/buttons/app_icon_button.dart';
 import '../../primitives/buttons/app_ink_well.dart';
 import '../../primitives/feedback/app_snack.dart';
 import '../link_preview/open_link.dart';
@@ -299,7 +299,7 @@ class PostCard extends StatelessWidget {
     final style = TextStyle(
       fontFamily: AppFonts.body,
       fontSize: AppFontSize.body,
-      fontWeight: FontWeight.w400,
+      fontWeight: AppTypeTokens.weightBody,
       letterSpacing: 0,
       color: ink,
     );
@@ -314,7 +314,10 @@ class PostCard extends StatelessWidget {
       if (spokenTime.isNotEmpty) spokenTime,
     ].join(' ');
     final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.smd,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -323,7 +326,7 @@ class PostCard extends StatelessWidget {
             name: displayName,
             fallbackFontSize: 14,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.smd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,7 +336,9 @@ class PostCard extends StatelessWidget {
                     children: [
                       TextSpan(
                         text: displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontWeight: AppTypeTokens.weightUi,
+                        ),
                       ),
                       if (byline.isNotEmpty)
                         TextSpan(
@@ -345,7 +350,7 @@ class PostCard extends StatelessWidget {
                   ),
                   style: style.copyWith(height: 19 / 15),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 PostRichText(
                   text: _post.text,
                   mentions: _post.mentions,
@@ -746,7 +751,7 @@ class PostCard extends StatelessWidget {
                 ? 0
                 : inConversation
                 ? 3
-                : 8,
+                : AppSpacing.sm,
           ),
           child: PostRichText(
             homeReferenceStyle: inList,
@@ -783,7 +788,7 @@ class PostCard extends StatelessWidget {
       ?_storyPill(context),
       for (final link in links)
         Padding(
-          padding: EdgeInsets.only(top: inConversation ? 8 : 10),
+          padding: EdgeInsets.only(top: inConversation ? AppSpacing.sm : 10),
           child: PostLinkPreview(
             key: ValueKey(link),
             uri: link,
@@ -806,7 +811,7 @@ class PostCard extends StatelessWidget {
         ),
       if (isRepost ? embedded!.hasArticle() : _post.hasArticle())
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: ArticlePreviewCard(
             article: isRepost ? embedded!.article : _post.article,
           ),
@@ -934,7 +939,7 @@ class PostCard extends StatelessWidget {
                           TextSpan(
                             text: formatFullCount(views),
                             style: TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: AppTypeTokens.weightUi,
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
@@ -1085,7 +1090,7 @@ class PostCard extends StatelessWidget {
                         child: contextLabel,
                       )
                     : contextLabel,
-                if (inList) const SizedBox(height: 8),
+                if (inList) const SizedBox(height: AppSpacing.sm),
                 row,
               ],
             ),

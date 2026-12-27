@@ -155,7 +155,7 @@ class _PostRichTextState extends State<PostRichText> {
     final accentText = context.appColors.accentText;
     final tappableStyle = TextStyle(
       color: accentText,
-      fontWeight: widget.homeReferenceStyle ? FontWeight.w600 : null,
+      fontWeight: widget.homeReferenceStyle ? AppTypeTokens.weightLabel : null,
     );
     final linkStyle = tappableStyle.copyWith(
       decoration: TextDecoration.underline,
@@ -328,7 +328,7 @@ class _PostRichTextState extends State<PostRichText> {
     final marked = TextStyle(
       color: ink,
       backgroundColor: fill,
-      fontWeight: FontWeight.w700,
+      fontWeight: AppTypeTokens.weightUi,
     );
     TextSpan slice(int start, int end, {TextStyle? style}) => TextSpan(
       text: text.substring(start, end),

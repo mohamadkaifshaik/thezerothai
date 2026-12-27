@@ -404,7 +404,7 @@ class _ProfileHeaderBody extends StatelessWidget {
     final nameStyle = theme.textTheme.titleLarge?.copyWith(
       fontSize: phone ? AppProfileLayout.namePhone : AppProfileLayout.nameWide,
       height: phone ? 30 / 24 : 32 / 26,
-      fontWeight: FontWeight.w800,
+      fontWeight: AppTypeTokens.weightDisplay,
     );
     final tick = verifiedKindOf(
       brand: profile.verified,

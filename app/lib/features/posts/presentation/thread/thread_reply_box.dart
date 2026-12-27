@@ -226,7 +226,9 @@ class _ReplyBoxState extends State<_ReplyBox> {
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _barHeight),
       child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: AppSpacing.sm,
+        ),
         child: Center(heightFactor: 1, child: content),
       ),
     ),

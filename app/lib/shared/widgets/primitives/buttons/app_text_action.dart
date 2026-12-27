@@ -45,7 +45,9 @@ class AppTextAction extends StatelessWidget {
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontSize: AppFontSize.label,
-                  fontWeight: muted ? FontWeight.w600 : FontWeight.w700,
+                  fontWeight: muted
+                      ? AppTypeTokens.weightLabel
+                      : AppTypeTokens.weightUi,
                   color: onPressed == null
                       ? context.appColors.disabledPillLabel
                       : muted

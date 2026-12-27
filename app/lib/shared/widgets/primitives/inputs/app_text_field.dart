@@ -297,7 +297,7 @@ class _AppTextFieldState extends State<AppTextField> {
                   horizontal: AppSpacing.fieldHorizontal,
                   vertical: (widget.minLines ?? widget.maxLines ?? 1) == 1
                       ? 14
-                      : 12,
+                      : AppSpacing.smd,
                 ),
                 enabledBorder: border,
                 disabledBorder: border,

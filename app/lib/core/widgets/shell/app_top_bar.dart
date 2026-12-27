@@ -162,7 +162,10 @@ class _Brand extends StatelessWidget {
   Widget build(BuildContext context) {
     const slack = (AppSpacing.minTapTarget - AppAvatarButton.avatarSize) / 2;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 16, end: 16 - slack),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.md,
+        end: 16 - slack,
+      ),
       child: Row(
         children: [
           const ExcludeSemantics(child: DzLogo(size: 32)),

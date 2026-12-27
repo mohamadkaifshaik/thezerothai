@@ -8,7 +8,6 @@ import '../../../features/search/presentation/explore_settings_screen.dart';
 import '../../../features/account/presentation/data_export_screen.dart';
 import '../../../features/account/presentation/delete_account_screen.dart';
 import '../../../features/moderation/presentation/account_status_screen.dart';
-import '../../../features/moderation/presentation/console/moderation_console_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/engagement/domain/saved_view.dart';
 import '../../../features/engagement/presentation/bookmarks_screen.dart';
@@ -28,8 +27,6 @@ import '../../../features/lists/presentation/list_detail_screen.dart';
 import '../../../features/lists/presentation/list_members_screen.dart';
 import '../../../features/lists/presentation/lists_screen.dart';
 import '../../../features/rankings/domain/ranking_models.dart';
-import '../../../features/rankings/presentation/screens/creator_rank_screen.dart';
-import '../../../features/rankings/presentation/screens/rankings_screen.dart';
 import '../../../features/lists/presentation/user_lists_screen.dart';
 import '../../../features/graph/presentation/follow_requests_screen.dart';
 import '../../../features/graph/presentation/graph_list_screen.dart';
@@ -48,7 +45,7 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../features/posts/presentation/thread/post_detail_screen.dart';
 import '../shell_entries.dart';
-import '../../../features/creator_studio/presentation/creator_studio_screen.dart';
+import 'rare_pages.dart';
 import '../../../features/profile/presentation/change_handle_screen.dart';
 import '../../../features/profile/presentation/edit_profile_screen.dart';
 import '../../../features/profile/presentation/profile_screen.dart';
@@ -182,7 +179,7 @@ RouteBase shellRoute({
       routes: [
         GoRoute(
           path: AppRouter.rankingsPath,
-          builder: (context, state) => const AuthGate(child: RankingsScreen()),
+          builder: (context, state) => AuthGate(child: rankingsPage()),
         ),
         GoRoute(
           path: '${AppRouter.rankingsPath}/creator/:handle',
@@ -195,7 +192,7 @@ RouteBase shellRoute({
         GoRoute(
           path: '${AppRouter.rankingsPath}/:scope/:geo/:window/:category',
           builder: (context, state) => AuthGate(
-            child: RankingsScreen(
+            child: rankingsPage(
               link: RankingsBoardLink.parse(state.pathParameters),
             ),
           ),
@@ -342,8 +339,7 @@ RouteBase shellRoute({
         if (kVisibleShells.contains(ShellKind.creatorStudio))
           GoRoute(
             path: AppRouter.creatorStudioPath,
-            builder: (context, state) =>
-                const AuthGate(child: CreatorStudioScreen()),
+            builder: (context, state) => AuthGate(child: creatorStudioPage()),
           ),
         GoRoute(
           path: '/u/:userId',
@@ -426,15 +422,12 @@ RouteBase shellRoute({
         // call); a non-staff caller sees "This page is for moderators".
         GoRoute(
           path: AppRouter.moderationPath,
-          builder: (context, state) =>
-              const AuthGate(child: ModerationConsoleScreen()),
+          builder: (context, state) => AuthGate(child: moderationConsolePage()),
         ),
         GoRoute(
           path: AppRouter.moderationCaseTemplate,
           builder: (context, state) => AuthGate(
-            child: ModerationCaseScreen(
-              caseId: state.pathParameters['id'] ?? '',
-            ),
+            child: moderationCasePage(caseId: state.pathParameters['id'] ?? ''),
           ),
         ),
         GoRoute(
@@ -507,7 +500,7 @@ RouteBase shellRoute({
 );
 
 Widget _creatorRank(BuildContext context, GoRouterState state) => AuthGate(
-  child: CreatorRankScreen(
+  child: creatorRankPage(
     // Another person or period is another page.
     key: ValueKey(state.uri.path),
     handle: state.pathParameters['handle']!,

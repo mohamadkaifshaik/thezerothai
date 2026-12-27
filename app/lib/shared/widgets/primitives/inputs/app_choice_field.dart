@@ -97,7 +97,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
                             Text(
                               label,
                               style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: AppTypeTokens.weightLabel,
                               ),
                             ),
                             Text(

@@ -55,7 +55,7 @@ class PickHeading extends StatelessWidget {
         child: Text(
           title,
           style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),

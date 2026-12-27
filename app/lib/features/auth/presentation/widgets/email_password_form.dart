@@ -337,7 +337,7 @@ class PasswordMeter extends StatelessWidget {
                     color: level >= 2
                         ? context.appColors.accentText
                         : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: level >= 2 ? FontWeight.w700 : null,
+                    fontWeight: level >= 2 ? AppTypeTokens.weightUi : null,
                   ),
                 ),
               ),

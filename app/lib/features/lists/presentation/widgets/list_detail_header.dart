@@ -94,7 +94,7 @@ class ListDetailHeader extends StatelessWidget {
               14,
               phone ? AppSpacing.md : AppProfileLayout.gutterWide,
               // The buttons bring 6 of their own.
-              8,
+              AppSpacing.sm,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,7 +116,7 @@ class ListDetailHeader extends StatelessWidget {
         style: theme.textTheme.titleLarge?.copyWith(
           fontSize: AppProfileLayout.namePhone,
           height: 30 / 24,
-          fontWeight: FontWeight.w800,
+          fontWeight: AppTypeTokens.weightDisplay,
         ),
       ),
     );
@@ -209,7 +209,7 @@ class _Owner extends StatelessWidget {
     final owner = list.owner;
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
       color: context.appColors.accentText,
-      fontWeight: FontWeight.w600,
+      fontWeight: AppTypeTokens.weightLabel,
     );
     final name = owner.displayName.isEmpty
         ? '@${owner.handle}'

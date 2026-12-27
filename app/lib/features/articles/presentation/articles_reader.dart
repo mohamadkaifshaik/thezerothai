@@ -455,7 +455,12 @@ extension _ArticlesReader on _ArticlesScreenState {
       ),
     ),
     child: Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 0, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        18,
+        AppSpacing.xs,
+        0,
+        AppSpacing.xs,
+      ),
       child: text,
     ),
   );
@@ -636,7 +641,7 @@ TextStyle _titleStyle(BuildContext context, {required bool wide}) {
   return Theme.of(context).textTheme.displaySmall!.copyWith(
     fontSize: size,
     height: (wide ? 48 : 37) / size,
-    fontWeight: FontWeight.w800,
+    fontWeight: AppTypeTokens.weightDisplay,
     letterSpacing: -0.03 * size,
   );
 }
@@ -660,7 +665,7 @@ TextStyle _textStyle(
     fontSize: size,
     height: line / size,
     fontWeight: weight,
-    letterSpacing: weight == FontWeight.w800 ? -0.015 * size : null,
+    letterSpacing: weight == AppTypeTokens.weightDisplay ? -0.015 * size : null,
     color: color ?? ink,
   );
   final (size, line) = !wide
@@ -671,13 +676,17 @@ TextStyle _textStyle(
   return switch (kind) {
     ArticleBlockKind.heading1 =>
       wide
-          ? type(26, 32, weight: FontWeight.w800)
-          : type(23, 29, weight: FontWeight.w800),
+          ? type(26, 32, weight: AppTypeTokens.weightDisplay)
+          : type(23, 29, weight: AppTypeTokens.weightDisplay),
     ArticleBlockKind.heading2 =>
       wide
-          ? type(22, 28, weight: FontWeight.w800)
-          : type(20, 26, weight: FontWeight.w800),
-    ArticleBlockKind.quote => type(size, line, weight: FontWeight.w600),
+          ? type(22, 28, weight: AppTypeTokens.weightDisplay)
+          : type(20, 26, weight: AppTypeTokens.weightDisplay),
+    ArticleBlockKind.quote => type(
+      size,
+      line,
+      weight: AppTypeTokens.weightLabel,
+    ),
     ArticleBlockKind.code => type(
       wide ? 15 : 14,
       wide ? 23 : 22,

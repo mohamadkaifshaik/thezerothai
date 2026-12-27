@@ -269,10 +269,10 @@ class _AppAvatarState extends State<AppAvatar> {
                       widget.fallbackFontSize ??
                       (widget.communityPost || brand ? 14 : radius * 0.8),
                   fontWeight: brand
-                      ? FontWeight.w800
+                      ? AppTypeTokens.weightDisplay
                       : widget.communityPost || widget.fallbackTint != null
-                      ? FontWeight.w700
-                      : FontWeight.w600,
+                      ? AppTypeTokens.weightUi
+                      : AppTypeTokens.weightLabel,
                   height: 1,
                   color: ink,
                 ),
