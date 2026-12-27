@@ -13,6 +13,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/httpcors"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
@@ -205,5 +206,6 @@ func outerHandler(cfg config.Config, routes *routeTable) http.Handler {
 	// through http.StripPrefix, at "/api/", so this stays correct as new modules are added.
 	// M10: CORS is off unless cfg.CORSAllowedOrigins is non-empty (local dev by default, or an explicit
 	// CORS_ALLOWED_ORIGINS elsewhere) â€” see pkg/platform/httpcors's doc comment.
-	return httpcors.Wrap(cfg.CORSAllowedOrigins, apiRoot(protectedMux))
+	// Outermost: the trace id is on the context of every route, so the lines of the routes that are not Connect calls join it too.
+	return logger.TraceMiddleware(cfg.ProjectID, httpcors.Wrap(cfg.CORSAllowedOrigins, apiRoot(protectedMux)))
 }

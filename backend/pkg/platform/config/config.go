@@ -748,26 +748,28 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	// 0 is a choice for both (no cooldown, no new-account window); a negative value is a typo.
+	if handleCooldown < 0 || newAccountWindow < 0 {
+		return Config{}, fmt.Errorf("config: HANDLE_CHANGE_COOLDOWN (%v) and QUOTA_NEW_ACCOUNT_WINDOW (%v) must not be negative", handleCooldown, newAccountWindow)
+	}
 
 	rl := RateLimitConfig{}
-	if rl.PerUserPerMinute, err = getInt("RATE_LIMIT_PER_USER_PER_MIN", 60); err != nil {
+	// Every limit must be > 0: a limiter reads 0 or less as 1, which would lock users out instead of turning the limit off.
+	if err := loadPositiveInts([]positiveInt{
+		{&rl.PerUserPerMinute, "RATE_LIMIT_PER_USER_PER_MIN", 60},
+		{&rl.TimelinePerUserPerMinute, "RATE_LIMIT_TIMELINE_PER_MIN", 15},
+		// R-N8 (2026-09-28 readiness review): raised from 10 to 20/min.
+		{&rl.CheckHandlePerUserPerMinute, "RATE_LIMIT_CHECK_HANDLE_PER_MIN", 20},
+		{&rl.LikesPerUserPerMinute, "RATE_LIMIT_LIKES_PER_MIN", 30},
+		{&rl.PerIPPerMinute, "RATE_LIMIT_PER_IP_PER_MIN", 120},
+		{&rl.PreAuthIPPerMinute, "RATE_LIMIT_PRE_AUTH_IP_PER_MIN", 120},
+		// Follow/Unfollow 30/min; Block/Unblock/Mute/Unmute 20/min; lists 20/min; GetRelationships
+		// uses PerUserPerMinute (the 60/min default), with no setting of its own.
+		{&rl.GraphFollowPerMinute, "RATE_LIMIT_GRAPH_FOLLOW_PER_MIN", 30},
+		{&rl.GraphBlockPerMinute, "RATE_LIMIT_GRAPH_BLOCK_PER_MIN", 20},
+		{&rl.GraphListPerMinute, "RATE_LIMIT_GRAPH_LIST_PER_MIN", 20},
+	}); err != nil {
 		return Config{}, err
-	}
-	if rl.TimelinePerUserPerMinute, err = getInt("RATE_LIMIT_TIMELINE_PER_MIN", 15); err != nil {
-		return Config{}, err
-	}
-	// R-N8 (2026-09-28 readiness review): raised from 10 to 20/min.
-	if rl.CheckHandlePerUserPerMinute, err = getInt("RATE_LIMIT_CHECK_HANDLE_PER_MIN", 20); err != nil {
-		return Config{}, err
-	}
-	if rl.LikesPerUserPerMinute, err = getInt("RATE_LIMIT_LIKES_PER_MIN", 30); err != nil {
-		return Config{}, err
-	}
-	if rl.PerIPPerMinute, err = getInt("RATE_LIMIT_PER_IP_PER_MIN", 120); err != nil {
-		return Config{}, err
-	}
-	if rl.TimelinePerUserPerMinute <= 0 {
-		return Config{}, fmt.Errorf("config: RATE_LIMIT_TIMELINE_PER_MIN must be > 0 (got %d)", rl.TimelinePerUserPerMinute)
 	}
 	// GetUserTimeline 30/min, CreatePost 10/min, DeletePost 20/min.
 	for _, b := range []struct {
@@ -855,23 +857,12 @@ func Load() (Config, error) {
 		}
 		*b.dst = v
 	}
-	if rl.PreAuthIPPerMinute, err = getInt("RATE_LIMIT_PRE_AUTH_IP_PER_MIN", 120); err != nil {
-		return Config{}, err
-	}
-	// Follow/Unfollow 30/min; Block/Unblock/Mute/Unmute 20/min; lists 20/min; GetRelationships
-	// uses PerUserPerMinute (the 60/min default) — no separate config needed for it.
-	if rl.GraphFollowPerMinute, err = getInt("RATE_LIMIT_GRAPH_FOLLOW_PER_MIN", 30); err != nil {
-		return Config{}, err
-	}
-	if rl.GraphBlockPerMinute, err = getInt("RATE_LIMIT_GRAPH_BLOCK_PER_MIN", 20); err != nil {
-		return Config{}, err
-	}
-	if rl.GraphListPerMinute, err = getInt("RATE_LIMIT_GRAPH_LIST_PER_MIN", 20); err != nil {
-		return Config{}, err
-	}
 	graphMutationsPerDay, err := getInt("GRAPH_MUTATIONS_PER_DAY", 500)
 	if err != nil {
 		return Config{}, err
+	}
+	if graphMutationsPerDay <= 0 {
+		return Config{}, fmt.Errorf("config: GRAPH_MUTATIONS_PER_DAY must be > 0 (got %d)", graphMutationsPerDay)
 	}
 	rl.GraphMutationsPerDay = int64(graphMutationsPerDay)
 	// M-1: ONE daily cap over AddBookmark + RemoveBookmark (limit_name "bookmark_mutation_daily"); see
@@ -1114,6 +1105,9 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	if trustedProxyHops < 0 {
+		return Config{}, fmt.Errorf("config: TRUSTED_PROXY_HOPS must not be negative (got %d)", trustedProxyHops)
+	}
 
 	q := QuotaConfig{NewAccountWindow: newAccountWindow}
 	// 20 reports/day, 5 for accounts younger than the new-account window.
@@ -1153,6 +1147,8 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: POSTS_DAILY_CAP_NEW_ACCOUNT (%d) must not exceed POSTS_DAILY_CAP (%d)", q.NewAccountPostsPerDay, q.PostsPerDay)
 	}
 	for name, v := range map[string]int{
+		"QUOTA_REPORTS_PER_DAY":                          q.ReportsPerDay,
+		"QUOTA_NEW_ACCOUNT_REPORTS_PER_DAY":              q.NewAccountReportsPerDay,
 		"POSTS_DAILY_CAP":                                q.PostsPerDay,
 		"POSTS_DAILY_CAP_NEW_ACCOUNT":                    q.NewAccountPostsPerDay,
 		"QUOTA_DM_NEW_CONVERSATIONS_PER_DAY":             q.DMNewConversationsPerDay,
@@ -1316,6 +1312,10 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: invalid AUTH_IDENTITY_AUDIT %q (want true|false)", v)
 	}
 	mediaBucket := getenv("MEDIA_BUCKET", projectID+"-media")
+	mediaPublicBaseURL := strings.TrimRight(getenv("MEDIA_PUBLIC_BASE_URL", "https://storage.googleapis.com/"+mediaBucket), "/")
+	if err := checkHTTPSURL(env, "MEDIA_PUBLIC_BASE_URL", mediaPublicBaseURL); err != nil {
+		return Config{}, err
+	}
 
 	featureProfileSnapshot, err := flags.LoadSpec("PROFILE_SNAPSHOT", "profile_snapshot", flags.Off)
 	if err != nil {
@@ -1597,6 +1597,9 @@ func Load() (Config, error) {
 		defaultWebOrigin = "https://dzeroth-dev.web.app"
 	}
 	publicWebOrigin := strings.TrimRight(getenv("PUBLIC_WEB_ORIGIN", defaultWebOrigin), "/")
+	if err := checkOrigin(env, "PUBLIC_WEB_ORIGIN", publicWebOrigin); err != nil {
+		return Config{}, err
+	}
 	featureTrendingMedia, err := flags.LoadSpec("TRENDING_MEDIA", "trending_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1767,7 +1770,13 @@ func Load() (Config, error) {
 	if env == "local" {
 		corsOrigins = []string{"http://localhost:*", "http://127.0.0.1:*"}
 	}
-	corsOrigins = append(corsOrigins, splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS"))...)
+	extraOrigins := splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS"))
+	for _, o := range extraOrigins {
+		if err := checkOrigin(env, "CORS_ALLOWED_ORIGINS", o); err != nil {
+			return Config{}, err
+		}
+	}
+	corsOrigins = append(corsOrigins, extraOrigins...)
 
 	billingWebhook, err := loadBillingWebhook(env)
 	if err != nil {
@@ -1930,7 +1939,7 @@ func Load() (Config, error) {
 		FeatureMedia:                 featureMedia,
 		MediaUploadBucket:            getenv("MEDIA_UPLOAD_BUCKET", projectID+"-media-upload"),
 		MediaBucket:                  mediaBucket,
-		MediaPublicBaseURL:           strings.TrimRight(getenv("MEDIA_PUBLIC_BASE_URL", "https://storage.googleapis.com/"+mediaBucket), "/"),
+		MediaPublicBaseURL:           mediaPublicBaseURL,
 		VisionScreenThumb:            visionScreenThumb,
 		VideoCaptions:                videoCaptions,
 		RestrictedBlocksEngagement:   restrictedBlocksEngagement,

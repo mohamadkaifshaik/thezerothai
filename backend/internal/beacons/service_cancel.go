@@ -96,7 +96,7 @@ func (s *service) notifyCancelled(ctx context.Context, beaconID string, res Canc
 		if durable {
 			msg = "beacon_cancel_notices_deferred" // the outbox item stays; the sweep delivers it
 		}
-		slog.WarnContext(ctx, msg, "beacon_hash", logger.HashUID(beaconID), "err", err.Error())
+		slog.WarnContext(ctx, msg, "beacon_hash", logger.HashUID(beaconID), "err", logger.ScrubErr(err, w.OrganiserUID, beaconID).Error())
 		return
 	}
 	if !durable {
