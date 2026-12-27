@@ -164,7 +164,7 @@ class _FileMessageViewState extends State<FileMessageView> {
                 overflow: TextOverflow.ellipsis,
                 style: text.bodyMedium?.copyWith(
                   color: color,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTypeTokens.weightLabel,
                 ),
               ),
               Semantics(

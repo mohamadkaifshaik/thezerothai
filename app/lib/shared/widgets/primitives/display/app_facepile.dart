@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import 'app_avatar.dart';
 
 /// The most people a [AppFacepile] shows by default.
@@ -149,7 +150,7 @@ class _More extends StatelessWidget {
         textScaler: TextScaler.noScaling,
         style: TextStyle(
           fontSize: size * 0.32,
-          fontWeight: FontWeight.w600,
+          fontWeight: AppTypeTokens.weightLabel,
           height: 1,
           color: colors.onSurface,
         ),

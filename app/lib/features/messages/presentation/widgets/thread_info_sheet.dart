@@ -195,7 +195,7 @@ class _ProfileCard extends StatelessWidget {
                   name,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
               ),
@@ -204,7 +204,7 @@ class _ProfileCard extends StatelessWidget {
                 VerifiedBadge(
                   kind: verified,
                   nameStyle: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
               ],

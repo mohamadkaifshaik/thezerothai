@@ -162,13 +162,13 @@ class _DataExportScreenState extends State<DataExportScreen> {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.smd),
               child: Text(
                 "You can run one export at a time. We may ask you to confirm "
                 "it's you before the download.",
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: AppTypeTokens.weightBody,
                 ),
               ),
             ),

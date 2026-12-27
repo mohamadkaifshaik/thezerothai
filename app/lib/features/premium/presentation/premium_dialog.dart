@@ -159,7 +159,12 @@ class _Page extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xs,
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                  AppSpacing.sm,
+                ),
                 child: close,
               ),
             ),
@@ -171,7 +176,12 @@ class _Page extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: box.maxHeight),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -180,7 +190,12 @@ class _Page extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 0, 4, 18),
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.xs,
+                                  0,
+                                  AppSpacing.xs,
+                                  18,
+                                ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   spacing: 6,
@@ -207,7 +222,7 @@ class _Page extends StatelessWidget {
       );
     }
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(28, 20, 28, 24),
+      padding: const EdgeInsets.fromLTRB(28, 20, 28, AppSpacing.lg),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -511,7 +526,7 @@ class _PlanCard extends StatelessWidget {
                     style: theme.textTheme.displaySmall?.copyWith(
                       fontSize: 34,
                       height: 40 / 34,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: AppTypeTokens.weightDisplay,
                     ),
                   ),
                   if (period.isNotEmpty)

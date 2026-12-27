@@ -538,7 +538,7 @@ class PlanSpotsCard extends StatelessWidget {
                     child: Text(
                       'Open spots',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ),
@@ -566,7 +566,7 @@ class PlanSpotsCard extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontSize: AppFontSize.heading,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: AppTypeTokens.weightDisplay,
                         ),
                       ),
                     ),

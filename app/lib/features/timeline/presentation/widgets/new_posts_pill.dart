@@ -77,7 +77,7 @@ class NewPostsPill extends StatelessWidget {
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: colors.accentText,
                             fontSize: AppFontSize.label,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppTypeTokens.weightUi,
                           ),
                         ),
                       ),

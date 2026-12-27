@@ -329,7 +329,9 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
           else
             Padding(
               // The switch brings a side margin of its own.
-              padding: margin - const EdgeInsets.symmetric(horizontal: 16),
+              padding:
+                  margin -
+                  const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: _switch(view.beacon, requests),
             ),
           if (requests != null) _pendingBlocks(requests),
@@ -631,7 +633,10 @@ class _NoRequests extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 48),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 36,
+        vertical: AppSpacing.xxl,
+      ),
       child: Column(
         children: [
           Text(
@@ -639,12 +644,12 @@ class _NoRequests extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontSize: AppFontSize.subheading,
+              fontWeight: AppTypeTokens.weightDisplay,
               color: colors.onSurface,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             'People who ask to join will show up here.',
             textAlign: TextAlign.center,

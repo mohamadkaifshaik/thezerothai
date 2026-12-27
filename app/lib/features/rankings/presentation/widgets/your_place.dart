@@ -120,7 +120,7 @@ class YourPlaceBar extends StatelessWidget {
                 fontFamily: AppFonts.body,
                 fontSize: AppFontSize.body,
                 height: 20 / 15,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
                 color: AppPalette.pearl,
               ),
             ),
@@ -143,7 +143,12 @@ class YourPlaceBar extends StatelessWidget {
             border: Border(top: BorderSide(color: context.appColors.hairline)),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.smd,
+              10,
+              AppSpacing.smd,
+              14,
+            ),
             child: Material(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Theme.of(context).colorScheme.surfaceContainerHigh
@@ -155,7 +160,7 @@ class YourPlaceBar extends StatelessWidget {
                 onTap: open,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: AppSpacing.smd,
                     vertical: 10,
                   ),
                   child: Flex(
@@ -222,7 +227,7 @@ class YourPlaceCard extends StatelessWidget {
                                 ? AppTextStyles.dzRowTitle(theme).copyWith(
                                     fontSize: AppFontSize.heading,
                                     height: 25 / 20,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: AppTypeTokens.weightDisplay,
                                   )
                                 : AppTextStyles.dzRowTitle(theme),
                           ),

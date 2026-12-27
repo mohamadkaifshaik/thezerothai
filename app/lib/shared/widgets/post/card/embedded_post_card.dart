@@ -215,7 +215,7 @@ class EmbeddedPostCard extends StatelessWidget {
               ),
             ],
             if (embedded.hasArticle()) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               ArticlePreviewCard(article: embedded.article),
             ],
             // The frozen poll definition, compact and read-only; the

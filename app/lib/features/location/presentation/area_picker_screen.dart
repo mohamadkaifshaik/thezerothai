@@ -262,7 +262,7 @@ class _Group extends StatelessWidget {
               group.cityName,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
           ),

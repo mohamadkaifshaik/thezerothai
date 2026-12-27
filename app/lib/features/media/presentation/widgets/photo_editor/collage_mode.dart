@@ -296,7 +296,7 @@ class _CollageModeState extends State<CollageMode> {
                             style: TextStyle(
                               color: EditorColors.label,
                               fontSize: AppFontSize.label,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: AppTypeTokens.weightUi,
                             ),
                           ),
                         ],

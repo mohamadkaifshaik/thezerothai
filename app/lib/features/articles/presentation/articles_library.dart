@@ -28,9 +28,9 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     children: [
       Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
-          _framed(context) ? 20 : 8,
-          12,
-          12,
+          _framed(context) ? 20 : AppSpacing.sm,
+          AppSpacing.smd,
+          AppSpacing.smd,
           10,
         ),
         child: Row(
@@ -87,9 +87,9 @@ extension _ArticlesLibrary on _ArticlesScreenState {
         Padding(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.md,
-            beside ? 2 : 12,
+            beside ? 2 : AppSpacing.smd,
             AppSpacing.md,
-            beside ? 10 : 12,
+            beside ? 10 : AppSpacing.smd,
           ),
           child: AppSegmentedChoice(
             label: 'Articles library',
@@ -154,7 +154,12 @@ extension _ArticlesLibrary on _ArticlesScreenState {
       if (shown.nextPageToken.isNotEmpty) _loadMore(_publishedTab),
       if (more) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            18,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
           child: Semantics(
             header: true,
             child: Text(
@@ -236,11 +241,16 @@ extension _ArticlesLibrary on _ArticlesScreenState {
         key: ValueKey('article-row-$id'),
         onTap: deleting ? null : () => _navigate(location),
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 12),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.smd,
+            AppSpacing.xs,
+            AppSpacing.smd,
+          ),
           child: Row(
             children: [
               _RowCover(record.coverUrl),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.smd),
               Expanded(
                 child: Semantics(
                   selected: open,
@@ -458,7 +468,7 @@ class _ArticlesStart extends StatelessWidget {
             spacing: 14,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(AppRadius.card),
                 child: const SizedBox(
                   height: 180,
                   child: AppScene(AppSceneKind.books),

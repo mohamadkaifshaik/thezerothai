@@ -47,7 +47,7 @@ class AreaMap extends StatelessWidget {
                     fontFamily: AppFonts.body,
                     fontSize: AppFontSize.label,
                     height: 18 / 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                     color: AppPalette.pearl,
                   ),
                 ),

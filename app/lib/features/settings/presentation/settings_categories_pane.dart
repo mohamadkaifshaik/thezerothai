@@ -55,7 +55,12 @@ class SettingsCategoriesPane extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                20,
+                AppSpacing.md,
+                AppSpacing.smd,
+              ),
               child: Semantics(
                 header: true,
                 child: Text(
@@ -291,7 +296,7 @@ class _Me extends StatelessWidget {
                       Text(
                         name,
                         style: AppTextStyles.dzHeading(theme)
-                            .copyWith(fontWeight: FontWeight.w700),
+                            .copyWith(fontWeight: AppTypeTokens.weightUi),
                       ),
                       Text(
                         line,
@@ -385,7 +390,12 @@ class _CategoriesList extends StatelessWidget {
           rows: rows,
           open: open,
           results: (items) => Column(children: items),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.smd,
+          ),
           browse: [
             for (final category in rows.categories)
               SettingsPaneRow(
@@ -435,7 +445,7 @@ class SettingsPaneRow extends StatelessWidget {
     final colors = context.appColors;
     final radius = BorderRadius.circular(AppRadius.field);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, 2),
       child: Semantics(
         container: true,
         button: true,
@@ -450,7 +460,10 @@ class SettingsPaneRow extends StatelessWidget {
             borderRadius: radius,
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smd,
+                vertical: 10,
+              ),
               child: Row(
                 spacing: 12,
                 children: [
@@ -471,7 +484,7 @@ class SettingsPaneRow extends StatelessWidget {
                           subtitle,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w400,
+                            fontWeight: AppTypeTokens.weightBody,
                           ),
                         ),
                       ],
@@ -495,7 +508,12 @@ class _SettingsSearch extends StatefulWidget {
     required this.open,
     required this.browse,
     required this.results,
-    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 10),
+    this.padding = const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      14,
+      AppSpacing.md,
+      10,
+    ),
   });
 
   final _SettingsRows rows;

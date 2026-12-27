@@ -312,7 +312,7 @@ List<Widget> _decisionBody(BuildContext context, pb.Enforcement e) {
       Text(
         appeal,
         style: theme.textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: AppTypeTokens.weightUi,
         ),
       ),
     ],

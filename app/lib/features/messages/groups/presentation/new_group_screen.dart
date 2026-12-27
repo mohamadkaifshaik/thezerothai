@@ -250,7 +250,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                       textCapitalization: TextCapitalization.sentences,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontSize: AppFontSize.heading,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                       decoration: InputDecoration(
                         isDense: true,
@@ -269,7 +269,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                         ),
                         filled: false,
                         counterText: '',
-                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),

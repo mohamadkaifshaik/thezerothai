@@ -607,7 +607,7 @@ class _PostVideoState extends State<PostVideo>
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.smd),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -894,16 +894,14 @@ class _PostVideoState extends State<PostVideo>
             bottom: 0,
             child: ValueListenableBuilder<bool>(
               valueListenable: muted,
-              builder: (_, isMuted, _) => IconButton(
+              builder: (_, isMuted, _) => AppIconButton(
+                icon: isMuted ? DzIcons.mute : DzIcons.sound,
                 tooltip: isMuted ? 'Unmute video' : 'Mute video',
+                glyphSize: AppIconSize.action,
+                dimension: AppSpacing.minTapTarget,
+                color: AppColors.onPhotoBackground,
+                background: AppColors.mediaDisclosureBackground,
                 onPressed: _toggleAutoMute,
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.mediaDisclosureBackground,
-                  foregroundColor: AppColors.onPhotoBackground,
-                  iconSize: 18,
-                  minimumSize: const Size.square(AppSpacing.minTapTarget),
-                ),
-                icon: DzIcon(isMuted ? DzIcons.mute : DzIcons.sound),
               ),
             ),
           ),

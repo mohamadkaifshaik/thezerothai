@@ -51,7 +51,7 @@ class AltTextChip extends StatelessWidget {
                   maxLines: 1,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurface,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
               ),

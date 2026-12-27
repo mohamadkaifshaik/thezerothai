@@ -155,7 +155,7 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
               _recentGutter,
               0,
               _recentGutter,
-              16,
+              AppSpacing.md,
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -163,11 +163,11 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
                 border: Border.all(color: AppPostDetail.rule(context)),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                padding: const EdgeInsets.fromLTRB(14, 10, AppSpacing.sm, 10),
                 child: Row(
                   children: [
                     DzIcon(DzIcons.image, color: muted),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.smd),
                     Expanded(
                       child: Text(
                         'See your recent photos here',
@@ -214,7 +214,9 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
                 height: _recentTile,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.smd,
+                  ),
                   children: [
                     if (widget.camera != null)
                       _RecentCameraTile(enabled: !dimmed, onTap: _takePhoto),
@@ -267,7 +269,12 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
     final theme = Theme.of(context);
     final full = context.select((AttachmentsCubit c) => c.state.isFull);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(_recentGutter, 0, 8, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        _recentGutter,
+        0,
+        AppSpacing.sm,
+        AppSpacing.xs,
+      ),
       child: Row(
         children: [
           Semantics(
@@ -275,11 +282,11 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
             child: Text(
               'Recent',
               style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTypeTokens.weightLabel,
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               picked == 0 ? '' : '$picked selected',
@@ -327,7 +334,7 @@ class _RecentCameraTile extends StatelessWidget {
     final fill = theme.colorScheme.onSurface;
     final ink = light ? AppPalette.white : theme.colorScheme.surface;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 4),
+      padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
       child: Semantics(
         button: true,
         enabled: enabled,
@@ -387,7 +394,7 @@ class _RecentPhotoTile extends StatelessWidget {
     final selected = order != null;
     final radius = BorderRadius.circular(AppRadius.thumb);
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 4),
+      padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
       child: Semantics(
         button: true,
         selected: selected,
@@ -454,7 +461,7 @@ class _RecentPhotoTile extends StatelessWidget {
                                 '$order',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: AppPalette.white,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: AppTypeTokens.weightUi,
                                 ),
                               )
                             : null,

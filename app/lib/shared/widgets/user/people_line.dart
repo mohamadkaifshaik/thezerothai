@@ -36,7 +36,7 @@ class PeopleLine extends StatelessWidget {
     final theme = Theme.of(context);
     final strong = TextStyle(
       color: theme.colorScheme.onSurface,
-      fontWeight: FontWeight.w700,
+      fontWeight: AppTypeTokens.weightUi,
     );
     final facts = [
       for (final (n, one, many) in counts)

@@ -34,7 +34,7 @@ class ViewerMenu extends StatelessWidget {
           position: PopupMenuPosition.under,
           labelTextStyle: WidgetStatePropertyAll(
             dark.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w400,
+              fontWeight: AppTypeTokens.weightBody,
               color: AppColors.onPhotoBackground,
             ),
           ),
@@ -78,7 +78,7 @@ class ViewerMenu extends StatelessWidget {
                       Text(
                         state,
                         style: dark.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: AppTypeTokens.weightUi,
                           color: AppPhotoPanel.accent,
                         ),
                       ),

@@ -64,7 +64,7 @@ class HighlightedMatch extends StatelessWidget {
     final snippet = snippetAround(text, ranges);
     final base = style ?? Theme.of(context).textTheme.bodyMedium;
     final mark = base?.copyWith(
-      fontWeight: FontWeight.w700,
+      fontWeight: AppTypeTokens.weightUi,
       backgroundColor: AppPalette.tealElectric.withValues(alpha: 0.22),
     );
     final spans = <TextSpan>[];

@@ -162,7 +162,12 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
     child: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.smd,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
           child: AppSegmentedChoice(
             label: 'Plan groups',
             choices: [

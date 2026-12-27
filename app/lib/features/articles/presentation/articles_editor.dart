@@ -9,7 +9,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
       final discard = problem.discard;
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -233,7 +233,10 @@ extension _ArticlesEditor on _ArticlesScreenState {
         if (wide || !typing)
           Padding(
             padding: wide
-                ? const EdgeInsets.symmetric(horizontal: 20, vertical: 16)
+                ? const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: AppSpacing.md,
+                  )
                 : const EdgeInsets.all(AppSpacing.sm),
             child: Row(
               children: [
@@ -258,7 +261,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.md),
             child: ValueListenableBuilder<int>(
               valueListenable: _words,
               builder: (context, count, _) => Text(
@@ -329,7 +332,10 @@ class _CoverMenu extends StatelessWidget {
               shape: StadiumBorder(),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: AppSpacing.sm,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 7,
@@ -338,7 +344,7 @@ class _CoverMenu extends StatelessWidget {
                   Text(
                     'Replace',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: AppTypeTokens.weightUi,
                       color: AppPalette.navy,
                     ),
                   ),

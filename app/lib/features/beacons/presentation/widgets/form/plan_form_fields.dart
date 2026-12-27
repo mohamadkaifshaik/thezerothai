@@ -136,7 +136,7 @@ class PlanReadOnlyBox extends StatelessWidget {
               Text(
                 line,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTypeTokens.weightLabel,
                 ),
               ),
             if (note != null) ...[

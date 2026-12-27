@@ -93,7 +93,7 @@ class InsightsChart extends StatelessWidget {
             onTag: colors.strongPillLabel,
             label: theme.textTheme.labelSmall!.copyWith(
               fontSize: AppFontSize.caption,
-              fontWeight: FontWeight.w500,
+              fontWeight: AppTypeTokens.weightMedium,
               color: theme.colorScheme.onSurfaceVariant,
             ),
             scaler: scaler,
@@ -232,7 +232,7 @@ class _ChartPainter extends CustomPainter {
       '${formatCompactCount(count)} ${count == 1 ? 'view' : 'views'}',
       label.copyWith(
         fontSize: AppFontSize.label,
-        fontWeight: FontWeight.w700,
+        fontWeight: AppTypeTokens.weightUi,
         color: onTag,
       ),
     );

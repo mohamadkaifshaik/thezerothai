@@ -72,7 +72,7 @@ class FeedReasonChip extends StatelessWidget {
                       Text(
                         'Why am I seeing this?',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTypeTokens.weightLabel,
                         ),
                       ),
                     ],
@@ -90,7 +90,7 @@ class FeedReasonChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               DzIcon(icon, size: 13, color: muted),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 label,
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -184,7 +184,7 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
                     'Hidden by author',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: AppTypeTokens.weightMedium,
                     ),
                   ),
                 ),
@@ -192,7 +192,7 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
                   'View',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: cs.primary,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTypeTokens.weightLabel,
                   ),
                 ),
               ],
@@ -208,7 +208,7 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 4,
+            vertical: AppSpacing.xs,
           ),
           color: cs.surfaceContainerLow,
           child: Row(

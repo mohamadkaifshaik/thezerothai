@@ -59,7 +59,7 @@ class AppNoticeBanner extends StatelessWidget {
         message,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: colors.onSurface,
-          fontWeight: FontWeight.w600,
+          fontWeight: AppTypeTokens.weightLabel,
         ),
       ),
     );

@@ -97,13 +97,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               style: AppTextStyles.dzEntryTitle(context),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'No ads. Private messages are end-to-end encrypted.',
             style: AppTextStyles.dzLead(theme),
           ),
           if (state.showsSessionEndNotice) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             SessionEndedNotice.of(state),
           ],
           AuthFormError(message: _error),
@@ -112,9 +112,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       actions: _ways(state, onDark: false),
       after: Column(
         children: [
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.lg),
           const EntryLegalLine(),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -160,7 +160,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ],
                   ),
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
                     child: EntryPlanCard(coverHeight: 150),
                   ),
                   Column(
@@ -168,12 +168,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     children: [
                       const EntryPitch(size: 42),
                       if (state.showsSessionEndNotice) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.md),
                         SessionEndedNotice.of(state),
                       ],
                       AuthFormError(message: _error),
                       _ways(state, onDark: true),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.md),
                       const EntryLegalLine(),
                     ],
                   ),

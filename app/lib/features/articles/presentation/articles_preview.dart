@@ -42,7 +42,10 @@ extension _ArticlesPreview on _ArticlesScreenState {
       border: Border(bottom: BorderSide(color: context.appColors.hairline)),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
       child: _previewChoice(cardLabel: 'Card in the feed'),
     ),
   );
@@ -100,7 +103,12 @@ extension _ArticlesPreview on _ArticlesScreenState {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            10,
+            AppSpacing.md,
+            14,
+          ),
           child: Center(
             heightFactor: 1,
             child: DecoratedBox(
@@ -119,7 +127,7 @@ extension _ArticlesPreview on _ArticlesScreenState {
                     Text(
                       'Preview, only you',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppTypeTokens.weightLabel,
                         color: AppPalette.pearl,
                       ),
                     ),

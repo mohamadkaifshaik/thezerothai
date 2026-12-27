@@ -104,7 +104,7 @@ class FullStoryPill extends StatelessWidget {
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
                                   color: c.fg,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: AppTypeTokens.weightLabel,
                                 ),
                           ),
                         ),

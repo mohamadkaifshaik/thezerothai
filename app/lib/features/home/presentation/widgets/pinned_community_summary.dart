@@ -64,7 +64,10 @@ class PinnedCommunitySummary extends StatelessWidget {
             AppSpacing.md,
             0,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: AppSpacing.smd,
+          ),
           decoration: BoxDecoration(
             color: light ? AppPalette.white : colors.surfaceContainer,
             border: Border.all(
@@ -88,7 +91,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   child: Text(
                     community.name.characters.take(1).toString(),
                     style: AppTextStyles.dzMonogram(theme).copyWith(
-                      fontSize: 18,
+                      fontSize: AppFontSize.subheading,
                       fontStyle: FontStyle.normal,
                       color: context.appColors.accentText,
                     ),

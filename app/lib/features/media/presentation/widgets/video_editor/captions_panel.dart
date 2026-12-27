@@ -160,7 +160,7 @@ class CaptionsPanel extends StatelessWidget {
           style: const TextStyle(
             color: EditorColors.onButton,
             fontSize: AppFontSize.row,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
       ),
@@ -227,7 +227,7 @@ class CaptionsPanel extends StatelessWidget {
                   style: const TextStyle(
                     color: EditorColors.onButton,
                     fontSize: AppFontSize.label,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTypeTokens.weightLabel,
                   ),
                 ),
               ),

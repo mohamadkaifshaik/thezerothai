@@ -1065,7 +1065,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 '${videoClock(at)} / ${videoClock(total)}',
                 style: const TextStyle(
                   fontSize: AppVideoViewer.scrubReadoutSize,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppTypeTokens.weightUi,
                   color: AppColors.onPhotoBackground,
                   fontFeatures: [FontFeature.tabularFigures()],
                   shadows: [Shadow(blurRadius: 8)],
@@ -1306,7 +1306,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
               softWrap: false,
               style: const TextStyle(
                 fontSize: AppFontSize.label,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
                 color: AppColors.onPhotoBackground,
               ),
             ),
@@ -1845,7 +1845,7 @@ class _HoldBadge extends StatelessWidget {
         '2x',
         style: TextStyle(
           fontSize: AppVideoViewer.timeSize,
-          fontWeight: FontWeight.w700,
+          fontWeight: AppTypeTokens.weightUi,
           color: AppColors.onPhotoBackground,
         ),
       ),

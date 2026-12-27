@@ -71,7 +71,7 @@ class EntryGate extends StatelessWidget {
         ],
       ),
       actions: Padding(
-        padding: const EdgeInsets.only(top: 24),
+        padding: const EdgeInsets.only(top: AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,

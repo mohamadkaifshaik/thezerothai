@@ -81,14 +81,14 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 4,
+                          vertical: AppSpacing.xs,
                         ),
                         child: Text(
                           '${page + 1}/$count',
                           style: AppTextStyles.dzFootnote(Theme.of(context))
                               .copyWith(
                                 color: AppPalette.white,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTypeTokens.weightUi,
                               ),
                         ),
                       ),
@@ -99,7 +99,9 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.sm,
+                  ),
                   child: _GalleryArrow(
                     label: 'Previous photo',
                     icon: rtl ? DzIcons.chevronRight : DzIcons.back,
@@ -110,7 +112,7 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                   child: _GalleryArrow(
                     label: 'Next photo',
                     icon: rtl ? DzIcons.back : DzIcons.chevronRight,

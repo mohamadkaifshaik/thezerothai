@@ -34,7 +34,7 @@ class PostUnavailableView extends StatelessWidget {
                 "This post isn't available",
                 // The design's 17 sp at 800.
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: AppTypeTokens.weightDisplay,
                 ),
                 textAlign: TextAlign.center,
               ),

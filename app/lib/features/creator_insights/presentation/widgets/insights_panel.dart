@@ -407,7 +407,7 @@ class _Chart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppSurface(
-    padding: EdgeInsets.all(wide ? 18 : 16),
+    padding: EdgeInsets.all(wide ? 18 : AppSpacing.md),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.sm,

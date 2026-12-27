@@ -185,7 +185,12 @@ class _PlanFormPageState extends State<PlanFormPage> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.smd,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
           child: cancel == null
               ? action
               : large

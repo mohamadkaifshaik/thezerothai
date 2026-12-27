@@ -42,7 +42,7 @@ class AppNoticePage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           art,
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSpacing.xl),
           Semantics(
             header: true,
             child: Text(
@@ -84,7 +84,12 @@ class AppNoticePage extends StatelessWidget {
                 children: [
                   Expanded(child: centred(words)),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      AppSpacing.sm,
+                      20,
+                      AppSpacing.lg,
+                    ),
                     child: buttons,
                   ),
                 ],

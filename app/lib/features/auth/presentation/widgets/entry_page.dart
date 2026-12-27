@@ -85,7 +85,7 @@ class EntryPage extends StatelessWidget {
                 children: [
                   _CentredScroll(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
+                      horizontal: AppSpacing.xl,
                       vertical: 64,
                     ),
                     child: column,
@@ -107,8 +107,13 @@ class EntryPage extends StatelessWidget {
           children: [
             Padding(
               padding: back == null
-                  ? EdgeInsets.fromLTRB(gutter, 20, 8, 0)
-                  : const EdgeInsets.fromLTRB(4, 8, 8, 0),
+                  ? EdgeInsets.fromLTRB(gutter, 20, AppSpacing.sm, 0)
+                  : const EdgeInsets.fromLTRB(
+                      AppSpacing.xs,
+                      AppSpacing.sm,
+                      AppSpacing.sm,
+                      0,
+                    ),
               child: Row(
                 children: [
                   if (back != null) ...[
@@ -125,12 +130,17 @@ class EntryPage extends StatelessWidget {
                   ? _CentredScroll(
                       padding: EdgeInsets.symmetric(
                         horizontal: gutter,
-                        vertical: 16,
+                        vertical: AppSpacing.md,
                       ),
                       child: column,
                     )
                   : SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 20),
+                      padding: EdgeInsets.fromLTRB(
+                        gutter,
+                        AppSpacing.sm,
+                        gutter,
+                        20,
+                      ),
                       child: column,
                     ),
             ),
@@ -232,7 +242,7 @@ class EntryPanel extends StatelessWidget {
               children: [
                 const EntryBrand(onDark: true, size: 40),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 440),
                     child: EntryPlanCard(coverHeight: desktop ? 180 : 130),
@@ -305,7 +315,7 @@ class EntryPitch extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.smd),
         Text(
           kEntryPitch,
           style: AppTextStyles.dzLead(appDarkTheme)
@@ -351,7 +361,7 @@ class EntryPlanCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 12,
+                    vertical: AppSpacing.smd,
                   ),
                   child: Row(
                     spacing: 12,
@@ -363,7 +373,7 @@ class EntryPlanCard extends StatelessWidget {
                             Text(
                               'Today, 5:30 PM',
                               style: text.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTypeTokens.weightUi,
                                 color: AppColors.dark.accentText,
                               ),
                             ),
@@ -393,7 +403,7 @@ class EntryPlanCard extends StatelessWidget {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                          horizontal: AppSpacing.md,
                           vertical: 9,
                         ),
                         decoration: const ShapeDecoration(
@@ -404,7 +414,7 @@ class EntryPlanCard extends StatelessWidget {
                           'Ask to join',
                           style: text.labelMedium?.copyWith(
                             color: AppPalette.navy,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppTypeTokens.weightUi,
                           ),
                         ),
                       ),

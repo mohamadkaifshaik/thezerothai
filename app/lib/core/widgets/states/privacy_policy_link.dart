@@ -98,7 +98,7 @@ class SiteLinksRow extends StatelessWidget {
     final accentText = context.appColors.accentText;
     final linkStyle = baseStyle?.copyWith(
       color: accentText,
-      fontWeight: FontWeight.w600,
+      fontWeight: AppTypeTokens.weightLabel,
       decoration: TextDecoration.underline,
       decorationColor: accentText,
     );
@@ -180,7 +180,7 @@ class PrivacyPolicyLink extends StatelessWidget {
     final accentText = context.appColors.accentText;
     final linkStyle = baseStyle?.copyWith(
       color: accentText,
-      fontWeight: FontWeight.w600,
+      fontWeight: AppTypeTokens.weightLabel,
       decoration: TextDecoration.underline,
       decorationColor: accentText,
     );

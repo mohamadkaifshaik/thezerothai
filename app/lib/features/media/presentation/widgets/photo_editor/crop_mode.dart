@@ -207,7 +207,7 @@ class _CropModeState extends State<CropMode>
                             style: const TextStyle(
                               color: EditorColors.onButton,
                               fontSize: AppFontSize.caption,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: AppTypeTokens.weightUi,
                             ),
                           ),
                         ],

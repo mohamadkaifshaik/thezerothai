@@ -26,7 +26,7 @@ Future<void> showLocationNotice(BuildContext context, {int? agreedVersion}) =>
                 Text(
                   locationOlderNotice(agreedVersion),
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTypeTokens.weightLabel,
                   ),
                 ),
               for (final line in const [

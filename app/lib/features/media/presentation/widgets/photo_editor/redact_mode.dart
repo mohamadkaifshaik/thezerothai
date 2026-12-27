@@ -175,7 +175,7 @@ class _StyleSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: const ShapeDecoration(
         color: EditorColors.button,
         shape: StadiumBorder(),
@@ -204,7 +204,7 @@ class _StyleSwitch extends StatelessWidget {
         onTap: () => onChanged(value),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           alignment: Alignment.center,
           decoration: ShapeDecoration(
             color: selected ? EditorColors.onButton : Colors.transparent,
@@ -217,7 +217,7 @@ class _StyleSwitch extends StatelessWidget {
             style: TextStyle(
               color: selected ? EditorColors.background : EditorColors.onButton,
               fontSize: AppFontSize.row,
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTypeTokens.weightLabel,
             ),
           ),
         ),

@@ -278,7 +278,7 @@ class _LinkDestination extends StatelessWidget {
           d.rootDomain,
           key: const ValueKey('scam-dialog-root-domain'),
           style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
         if (d.host != d.rootDomain)

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../domain/article.dart';
 
 /// Text editing retains marks on unchanged ranges rather than flattening the
@@ -203,7 +204,9 @@ class ArticleTextController extends TextEditingController {
 }
 
 TextStyle articleRunStyle(ArticleTextRun run) => TextStyle(
-  fontWeight: run.marks.contains(ArticleMark.bold) ? FontWeight.bold : null,
+  fontWeight: run.marks.contains(ArticleMark.bold)
+      ? AppTypeTokens.weightUi
+      : null,
   fontStyle: run.marks.contains(ArticleMark.italic) ? FontStyle.italic : null,
   fontFamily: run.marks.contains(ArticleMark.code) ? 'monospace' : null,
   decoration: TextDecoration.combine([

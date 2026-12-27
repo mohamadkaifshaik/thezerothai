@@ -286,7 +286,7 @@ class NotificationRow extends StatelessWidget {
                                 const Padding(
                                   padding: EdgeInsetsDirectional.only(
                                     start: 6,
-                                    top: 4,
+                                    top: AppSpacing.xs,
                                   ),
                                   child: AppUnreadDot(
                                     key: ValueKey('notification-unread-dot'),
@@ -350,7 +350,7 @@ class NotificationRow extends StatelessWidget {
     required int lines,
   }) {
     final style = AppTextStyles.dzBodyReply(theme);
-    final bold = style.copyWith(fontWeight: FontWeight.w700);
+    final bold = style.copyWith(fontWeight: AppTypeTokens.weightUi);
     return Text.rich(
       maxLines: lines,
       overflow: TextOverflow.ellipsis,

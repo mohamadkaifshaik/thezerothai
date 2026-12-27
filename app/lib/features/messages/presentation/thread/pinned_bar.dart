@@ -87,7 +87,7 @@ class _PinnedBarState extends State<PinnedBar> {
                           title,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: context.appColors.accentText,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppTypeTokens.weightUi,
                           ),
                         ),
                         Text(

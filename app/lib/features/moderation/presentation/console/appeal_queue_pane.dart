@@ -128,7 +128,7 @@ class _AppealCard extends StatelessWidget {
     final e = appeal.enforcement;
     final end = enforcementEnd(e);
     return AppSurface(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.smd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.sm,

@@ -353,7 +353,8 @@ class _PlansRouteState extends State<_PlansRoute> {
                 ),
               col(cards),
             ],
-            if (phone) const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            if (phone)
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
             const ShellBottomInsetSliver(),
           ],
         ),
@@ -481,14 +482,19 @@ class _PlansRouteState extends State<_PlansRoute> {
               Expanded(
                 child: card(
                   views[i],
-                  const EdgeInsetsDirectional.fromSTEB(16, 6, 7, 6),
+                  const EdgeInsetsDirectional.fromSTEB(AppSpacing.md, 6, 7, 6),
                 ),
               ),
               Expanded(
                 child: i + 1 < views.length
                     ? card(
                         views[i + 1],
-                        const EdgeInsetsDirectional.fromSTEB(7, 6, 16, 6),
+                        const EdgeInsetsDirectional.fromSTEB(
+                          7,
+                          6,
+                          AppSpacing.md,
+                          6,
+                        ),
                       )
                     : const SizedBox.shrink(),
               ),

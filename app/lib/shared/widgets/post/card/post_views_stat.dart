@@ -104,7 +104,7 @@ class PostViewsStat extends StatelessWidget {
               softWrap: false,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: color,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTypeTokens.weightLabel,
               ),
             ),
           ),

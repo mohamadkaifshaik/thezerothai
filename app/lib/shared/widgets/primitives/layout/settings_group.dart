@@ -48,14 +48,17 @@ class SettingsGroupTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.xs,
+        bottom: AppSpacing.sm,
+      ),
       child: Semantics(
         header: true,
         child: Text(
           title,
           style: theme.textTheme.labelMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
       ),
@@ -187,7 +190,7 @@ class SettingsRow extends StatelessWidget {
       ?.copyWith(
         fontSize: AppFontSize.row,
         height: 22 / 16,
-        fontWeight: FontWeight.w600,
+        fontWeight: AppTypeTokens.weightLabel,
       );
 
   /// Text scale from which [value] is stacked under the title.
@@ -235,11 +238,14 @@ class SettingsRow extends StatelessWidget {
             subtitle,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
-              fontWeight: FontWeight.w400,
+              fontWeight: AppTypeTokens.weightBody,
             ),
           ),
         if (below != null)
-          Padding(padding: const EdgeInsets.only(top: 4), child: below),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: below,
+          ),
       ],
     );
     final end = switch (toggled) {

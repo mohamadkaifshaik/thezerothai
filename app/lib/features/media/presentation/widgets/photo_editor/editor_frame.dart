@@ -357,8 +357,8 @@ class EditorLayout extends StatelessWidget {
             ),
             child: SingleChildScrollView(
               padding: EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: desktop ? 12 : 8,
+                horizontal: AppSpacing.sm,
+                vertical: desktop ? AppSpacing.smd : AppSpacing.sm,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -418,7 +418,7 @@ class EditorLayout extends StatelessWidget {
                         color: EditorColors.onButton,
                         fontSize: AppFontSize.heading,
                         height: 1.3,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ),
@@ -528,7 +528,7 @@ class EditorRailButton extends StatelessWidget {
                       color: ink,
                       fontSize: AppFontSize.small,
                       height: 16 / 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: AppTypeTokens.weightLabel,
                     ),
                   ),
                 ),

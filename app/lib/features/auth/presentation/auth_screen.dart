@@ -192,7 +192,7 @@ class _AuthScreenState extends State<AuthScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (signUp && phone) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.smd),
             const EntryLegalLine.signUp(),
           ],
           submit,

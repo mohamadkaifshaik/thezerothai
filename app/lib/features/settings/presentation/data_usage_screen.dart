@@ -137,14 +137,14 @@ class _Choice extends StatelessWidget {
           Text(
             title,
             style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTypeTokens.weightLabel,
             ),
           ),
           Text(
             note,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w400,
+              fontWeight: AppTypeTokens.weightBody,
             ),
           ),
           const SizedBox(height: 10),

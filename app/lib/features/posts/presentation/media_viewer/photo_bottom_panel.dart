@@ -218,7 +218,7 @@ class _AuthorRow extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyMedium?.copyWith(
         fontSize: AppFontSize.body,
-        fontWeight: FontWeight.w700,
+        fontWeight: AppTypeTokens.weightUi,
         color: AppColors.onPhotoBackground,
       ),
     );
@@ -895,7 +895,7 @@ class AltChip extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: AppInkWell(
-            focusOutset: const EdgeInsets.all(4),
+            focusOutset: const EdgeInsets.all(AppSpacing.xs),
             key: const ValueKey('photo-alt-chip'),
             onTap: onPressed,
             borderRadius: radius,
@@ -923,7 +923,7 @@ class AltChip extends StatelessWidget {
                 'ALT',
                 style: TextStyle(
                   fontSize: AppPostsLayout.photoAltChipText,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: AppTypeTokens.weightDisplay,
                   color: AppColors.onPhotoBackground,
                 ),
               ),

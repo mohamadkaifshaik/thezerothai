@@ -521,7 +521,7 @@ class MessageBubble extends StatelessWidget {
           : decoration,
       child: Padding(
         padding: framed && card == null
-            ? const EdgeInsets.all(4)
+            ? const EdgeInsets.all(AppSpacing.xs)
             : const EdgeInsets.symmetric(
                 horizontal: AppMessagesLayout.bubblePaddingH,
                 vertical: AppMessagesLayout.bubblePaddingV,
@@ -705,7 +705,9 @@ class MessageBubble extends StatelessWidget {
                 ),
                 if (reactions.isNotEmpty && !tombstone)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.sm,
+                    ),
                     child: ReactionChips(
                       reactions: reactions,
                       onToggle: onToggleReaction,
@@ -733,7 +735,12 @@ class MessageBubble extends StatelessWidget {
                 if (status.isEmpty &&
                     (showTime || data.edited || data.isDisappearing))
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                      0,
+                    ),
                     // The peer's time is already in the bubble's label.
                     child: ExcludeSemantics(
                       excluding: !own,
@@ -747,7 +754,7 @@ class MessageBubble extends StatelessWidget {
                               style: timeStyle,
                             ),
                             if (showTime || data.isDisappearing)
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                           ],
                           if (data.isDisappearing) ...[
                             DzIcon(
@@ -865,7 +872,7 @@ Widget _withHeader(
             color: accent,
             fontSize: AppFontSize.caption,
             height: 18 / AppFontSize.caption,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
       if (forwarded)
@@ -879,7 +886,7 @@ Widget _withHeader(
                 size: 14,
                 color: foreground.withValues(alpha: 0.75),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 kMessageForwardedLabel,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -1120,7 +1127,12 @@ class BubbleQuoteBlock extends StatelessWidget {
             border: BorderDirectional(start: BorderSide(color: bar, width: 3)),
           ),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 6),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              6,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1131,7 +1143,7 @@ class BubbleQuoteBlock extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: bar,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
                 Text(

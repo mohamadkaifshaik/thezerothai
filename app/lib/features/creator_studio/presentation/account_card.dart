@@ -64,7 +64,7 @@ class AccountCard extends StatelessWidget {
                     Text(
                       value,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ],

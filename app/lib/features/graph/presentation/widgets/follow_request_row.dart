@@ -3,7 +3,7 @@ part of '../follow_requests_screen.dart';
 TextStyle _requestText(
   double size,
   Color color, {
-  FontWeight weight = FontWeight.w400,
+  FontWeight weight = AppTypeTokens.weightBody,
   double? height,
 }) => TextStyle(
   fontFamily: AppFonts.body,
@@ -127,7 +127,7 @@ class _RequestRow extends StatelessWidget {
             style: _requestText(
               13,
               colors.onSurfaceVariant,
-              weight: FontWeight.w600,
+              weight: AppTypeTokens.weightLabel,
             ),
           ),
         );

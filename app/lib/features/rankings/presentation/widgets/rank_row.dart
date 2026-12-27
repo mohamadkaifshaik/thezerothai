@@ -52,7 +52,7 @@ class RankRow extends StatelessWidget {
       formatFullCount(entry.totalPoints),
       style: theme.textTheme.titleSmall?.copyWith(
         fontSize: AppFontSize.body,
-        fontWeight: FontWeight.w700,
+        fontWeight: AppTypeTokens.weightUi,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -82,18 +82,18 @@ class RankRow extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontSize: AppFontSize.row,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: AppTypeTokens.weightDisplay,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.smd),
                 AppAvatar(
                   url: entry.avatarUrl,
                   name: entry.displayName,
                   radius: 20,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.smd),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +103,7 @@ class RankRow extends StatelessWidget {
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontSize: AppFontSize.body,
                           height: 20 / 15,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: AppTypeTokens.weightUi,
                         ),
                       ),
                       Text(
@@ -119,9 +119,9 @@ class RankRow extends StatelessWidget {
                   ),
                 ),
                 if (!stacked) ...[
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.smd),
                   points,
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.smd),
                   ConstrainedBox(
                     constraints: const BoxConstraints(minWidth: 34),
                     child: Align(
@@ -170,7 +170,9 @@ class _Movement extends StatelessWidget {
           style: theme.textTheme.bodySmall?.copyWith(
             fontSize: AppFontSize.small,
             color: color,
-            fontWeight: moved == 0 ? FontWeight.w400 : FontWeight.w700,
+            fontWeight: moved == 0
+                ? AppTypeTokens.weightBody
+                : AppTypeTokens.weightUi,
           ),
         ),
       ],

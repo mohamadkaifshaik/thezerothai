@@ -48,7 +48,7 @@ class SignInMethodsReviewBanner extends StatelessWidget {
                           'Review your sign-in methods',
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: colors.onSecondaryContainer,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppTypeTokens.weightUi,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs),

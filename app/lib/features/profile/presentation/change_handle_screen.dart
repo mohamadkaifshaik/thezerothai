@@ -316,7 +316,7 @@ class _Swap extends StatelessWidget {
                           '@$next',
                           style: muted?.copyWith(
                             color: context.appColors.accentText,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: AppTypeTokens.weightUi,
                           ),
                         ),
                     ],

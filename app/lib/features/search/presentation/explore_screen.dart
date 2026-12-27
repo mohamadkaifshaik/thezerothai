@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -14,6 +13,7 @@ import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../core/widgets/shell/explore_retap_signal.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
@@ -260,11 +260,13 @@ class _ExploreScreenState extends State<ExploreScreen>
         hintText: isFeatureEnabled(context, kFeatureBeacons)
             ? 'Search people, plans and posts'
             : 'Search people and posts',
-        trailing: IconButton(
+        trailing: AppIconButton(
           key: const ValueKey('explore-settings-action'),
+          icon: DzIcons.sliders,
           tooltip: 'Explore settings',
+          glyphSize: AppIconSize.action,
+          dimension: AppSpacing.minTapTarget,
           color: context.appColors.accentText,
-          icon: const DzIcon(DzIcons.sliders),
           onPressed: openSettings,
         ),
         focusNode: _searchFocusNode,
@@ -365,7 +367,9 @@ class _ExploreScreenState extends State<ExploreScreen>
                     onOpenEntry: (i) => openEntry(feed, i),
                   ),
                 if (peopleOn && !beside) const ExplorePeopleSection(),
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.xl),
+                ),
                 const ShellBottomInsetSliver(),
               ],
             ),

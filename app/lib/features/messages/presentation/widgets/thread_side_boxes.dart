@@ -210,7 +210,7 @@ class _PeerCardState extends State<_PeerCard> {
                   name,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
               ),
@@ -219,7 +219,7 @@ class _PeerCardState extends State<_PeerCard> {
                 VerifiedBadge(
                   kind: verified,
                   nameStyle: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
               ],

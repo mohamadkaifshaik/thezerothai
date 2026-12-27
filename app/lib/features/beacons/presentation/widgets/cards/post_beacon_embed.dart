@@ -265,7 +265,7 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppPalette.pearl,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTypeTokens.weightLabel,
               ),
             ),
           if (when.isNotEmpty)
@@ -275,7 +275,7 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
                 when,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: muted,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: AppTypeTokens.weightMedium,
                 ),
               ),
             ),
@@ -289,7 +289,7 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
               kPlanRequested,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppPlanStrip.accent,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
           )
@@ -351,7 +351,7 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
       text: TextSpan(
         text: requested ? kPlanRequested : kPlanAskToJoin,
         style: theme.textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: AppTypeTokens.weightUi,
         ),
       ),
       textDirection: Directionality.of(context),

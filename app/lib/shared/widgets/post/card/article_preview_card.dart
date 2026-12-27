@@ -185,7 +185,7 @@ class _ArticleText extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
+              fontWeight: AppTypeTokens.weightUi,
               letterSpacing: 1.4,
             ),
           ),
@@ -196,7 +196,7 @@ class _ArticleText extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: AppTypeTokens.weightUi,
             ),
           ),
           if (excerpt.isNotEmpty) ...[

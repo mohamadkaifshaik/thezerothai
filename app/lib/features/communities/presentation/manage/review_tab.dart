@@ -164,7 +164,7 @@ class _Keys extends StatelessWidget {
                     child: Text(
                       key,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ),

@@ -258,7 +258,7 @@ class _ChoiceRow extends StatelessWidget {
     ].join(', ');
 
     final textStyle = theme.textTheme.bodyLarge?.copyWith(
-      fontWeight: leading || mine ? FontWeight.w700 : null,
+      fontWeight: leading || mine ? AppTypeTokens.weightUi : null,
       color: voting
           ? accent
           : disabled
@@ -289,7 +289,7 @@ class _ChoiceRow extends StatelessWidget {
             Text(
               '$percent%',
               style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: leading ? FontWeight.w700 : null,
+                fontWeight: leading ? AppTypeTokens.weightUi : null,
               ),
             ),
           ],

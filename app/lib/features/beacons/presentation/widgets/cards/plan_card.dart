@@ -118,7 +118,7 @@ class PlanCard extends StatelessWidget {
           ),
           style: AppTextStyles.dzMeta(theme).copyWith(
             color: context.appColors.accentText,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppTypeTokens.weightUi,
           ),
         ),
         Text(
@@ -152,7 +152,10 @@ class PlanCard extends StatelessWidget {
         children: [
           PlanCover(activity: plan.activity, height: coverHeight!),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: AppSpacing.smd,
+            ),
             child: large
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +204,7 @@ class PlanCard extends StatelessWidget {
                 ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: context.appColors.accentText,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: AppTypeTokens.weightUi,
                   height: 18 / 14,
                 ),
               ),
@@ -245,7 +248,7 @@ class PlanCard extends StatelessWidget {
             planSpotsText(plan),
             style: theme.textTheme.bodySmall?.copyWith(
               color: context.appColors.text2,
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTypeTokens.weightLabel,
             ),
           )
         else

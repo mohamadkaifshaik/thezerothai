@@ -197,7 +197,7 @@ class RequestBanner extends StatelessWidget {
       width: double.infinity,
       padding: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
           ? const EdgeInsets.all(AppSpacing.md)
-          : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.outlineVariant)),
@@ -220,7 +220,7 @@ class RequestBanner extends StatelessWidget {
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontSize: AppFontSize.body,
                   height: 21 / 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTypeTokens.weightLabel,
                 ),
               ),
               if (notEncrypted) ...[

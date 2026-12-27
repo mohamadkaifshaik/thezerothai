@@ -1,7 +1,7 @@
-import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 
@@ -141,7 +141,12 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.smd,
+                AppSpacing.sm,
+                AppSpacing.smd,
+                0,
+              ),
               child: Dismissible(
                 key: ValueKey('fg-msg-banner-${current.id}'),
                 direction: DismissDirection.up,
@@ -169,7 +174,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 12,
+                        vertical: AppSpacing.smd,
                       ),
                       child: Row(
                         children: [
@@ -178,7 +183,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                             size: 36,
                             iconSize: 18,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.smd),
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -189,7 +194,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: AppTypeTokens.weightLabel,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -204,14 +209,13 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                               ],
                             ),
                           ),
-                          Semantics(
-                            label: 'Dismiss',
-                            button: true,
-                            child: IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: const DzIcon(DzIcons.close, size: 18),
-                              onPressed: widget.onDismiss,
-                            ),
+                          AppIconButton(
+                            icon: DzIcons.close,
+                            tooltip: 'Dismiss',
+                            glyphSize: AppIconSize.action,
+                            dimension: 40,
+                            color: colors.onSurfaceVariant,
+                            onPressed: widget.onDismiss,
                           ),
                         ],
                       ),

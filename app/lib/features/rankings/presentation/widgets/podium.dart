@@ -43,7 +43,7 @@ class Podium extends StatelessWidget {
       ),
       child: Padding(
         padding: phone
-            ? const EdgeInsets.fromLTRB(16, 14, 16, 0)
+            ? const EdgeInsets.fromLTRB(AppSpacing.md, 14, AppSpacing.md, 0)
             : const EdgeInsets.fromLTRB(20, 18, 20, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -99,14 +99,14 @@ class _Step extends StatelessWidget {
               name: entry.displayName,
               radius: face / 2,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               entry.displayName,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontSize: phone ? 14 : 15,
                 height: phone ? 20 / 14 : 20 / 15,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
             Text(
@@ -118,12 +118,12 @@ class _Step extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Container(
               height: height,
               width: double.infinity,
               alignment: Alignment.topCenter,
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               decoration: BoxDecoration(
                 color: first
                     ? AppPalette.tealElectric
@@ -138,7 +138,7 @@ class _Step extends StatelessWidget {
                   fontFamily: AppFonts.heading,
                   fontSize: phone ? 24 : 28,
                   height: phone ? 32 / 24 : 32 / 28,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: AppTypeTokens.weightDisplay,
                   color: first ? AppPalette.navy : context.appColors.accentText,
                 ),
               ),

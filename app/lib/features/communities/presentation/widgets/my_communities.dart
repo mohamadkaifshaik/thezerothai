@@ -81,7 +81,12 @@ class _Card extends StatelessWidget {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.smd,
+                        9,
+                        AppSpacing.smd,
+                        AppSpacing.smd,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -95,7 +100,9 @@ class _Card extends StatelessWidget {
                               color: news == null
                                   ? theme.colorScheme.onSurfaceVariant
                                   : context.appColors.accentText,
-                              fontWeight: news == null ? null : FontWeight.w600,
+                              fontWeight: news == null
+                                  ? null
+                                  : AppTypeTokens.weightLabel,
                             ),
                           ),
                         ],

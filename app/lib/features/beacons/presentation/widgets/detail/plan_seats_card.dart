@@ -99,7 +99,7 @@ class PlanSeatsCard extends StatelessWidget {
                             style: asked != null
                                 ? null
                                 : TextStyle(
-                                    fontWeight: FontWeight.w400,
+                                    fontWeight: AppTypeTokens.weightBody,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                           ),

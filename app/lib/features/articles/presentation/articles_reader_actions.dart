@@ -33,7 +33,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
     final bar = Padding(
       padding: phone
           ? const EdgeInsets.all(AppSpacing.sm)
-          : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: AppSpacing.md),
       child: Row(
         spacing: 4,
         children: [
@@ -51,7 +51,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
                   left == 0 ? 'The end' : '$left min left',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTypeTokens.weightLabel,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 );
@@ -246,7 +246,10 @@ class _ArticleActionBar extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smd,
+          vertical: AppSpacing.xs,
+        ),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(

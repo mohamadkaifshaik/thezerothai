@@ -41,7 +41,7 @@ class ArticleReaderSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           bar(0.9, wide ? 40 : 28),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           bar(0.55, wide ? 40 : 28),
           SizedBox(height: gap),
           Row(
@@ -51,7 +51,7 @@ class ArticleReaderSkeleton extends StatelessWidget {
                 height: AppArticleReader.avatarSize,
                 circle: true,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.smd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

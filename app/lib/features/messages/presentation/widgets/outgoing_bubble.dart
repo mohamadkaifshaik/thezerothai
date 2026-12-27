@@ -64,7 +64,7 @@ class OutgoingBubble extends StatelessWidget {
       message.text,
       style: theme.textTheme.bodyLarge?.copyWith(
         color: messageBubbleForeground(context, own: true),
-        fontWeight: FontWeight.w600,
+        fontWeight: AppTypeTokens.weightLabel,
       ),
     );
     final bubble = Opacity(

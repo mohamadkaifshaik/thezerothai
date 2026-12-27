@@ -80,7 +80,7 @@ class AppSearchBox extends StatefulWidget {
     final rest = border(Colors.transparent);
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: muted, fontWeight: FontWeight.w400),
+      hintStyle: TextStyle(color: muted, fontWeight: AppTypeTokens.weightBody),
       helperText: helper,
       helperMaxLines: 2,
       isDense: true,
@@ -93,7 +93,7 @@ class AppSearchBox extends StatefulWidget {
       ),
       contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       prefixIcon: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 16, end: 6),
+        padding: const EdgeInsetsDirectional.only(start: AppSpacing.md, end: 6),
         child: Align(
           widthFactor: 1,
           heightFactor: 1,

@@ -130,16 +130,16 @@ class InboxChatRow extends StatelessWidget {
       fontSize: AppFontSize.row,
       height: 21 / AppFontSize.row,
       fontWeight: lines > 1
-          ? FontWeight.w700
+          ? AppTypeTokens.weightUi
           : unread
-          ? FontWeight.w800
-          : FontWeight.w600,
+          ? AppTypeTokens.weightDisplay
+          : AppTypeTokens.weightLabel,
       color: ink,
     );
     final timeStyle = theme.textTheme.bodySmall?.copyWith(
       color: unread ? context.appColors.accentText : secondary,
       fontSize: AppFontSize.small,
-      fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
+      fontWeight: unread ? AppTypeTokens.weightUi : AppTypeTokens.weightBody,
     );
     // At large text the time leaves the name its whole line.
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
@@ -157,7 +157,7 @@ class InboxChatRow extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: AppMessagesLayout.gutter,
-          vertical: lines > 1 ? 12 : AppMessagesLayout.rowPaddingV,
+          vertical: lines > 1 ? AppSpacing.smd : AppMessagesLayout.rowPaddingV,
         ),
         child: Row(
           crossAxisAlignment: lines > 1
@@ -223,8 +223,8 @@ class InboxChatRow extends StatelessWidget {
                             fontSize: AppFontSize.label,
                             height: 20 / 14,
                             fontWeight: unread && lines == 1
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                                ? AppTypeTokens.weightLabel
+                                : AppTypeTokens.weightBody,
                           ),
                         ),
                       ),
@@ -292,7 +292,7 @@ class _UnreadCount extends StatelessWidget {
       count > 99 ? '99+' : '$count',
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         fontSize: AppFontSize.caption,
-        fontWeight: FontWeight.w700,
+        fontWeight: AppTypeTokens.weightUi,
         color: Theme.of(context).colorScheme.surface,
       ),
     ),

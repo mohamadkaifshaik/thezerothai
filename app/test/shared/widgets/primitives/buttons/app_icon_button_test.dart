@@ -92,6 +92,33 @@ void main() {
       expect(tester.getSize(find.byType(DzIcon)), const Size.square(24));
     });
 
+    testWidgets('a disc of its own colour stays when the button is off', (
+      tester,
+    ) async {
+      const disc = Color(0xFF123456);
+      for (final onPressed in <VoidCallback?>[() {}, null]) {
+        await pumpThemed(
+          tester,
+          Center(
+            child: AppIconButton(
+              icon: DzIcons.more,
+              tooltip: 'More',
+              background: disc,
+              onPressed: onPressed,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final material = tester.widget<Material>(
+          find.descendant(
+            of: find.byType(IconButton),
+            matching: find.byType(Material),
+          ),
+        );
+        expect(material.color, disc);
+      }
+    });
+
     forEachThemeAndWidth(
       'AppIconButton meets androidTapTargetGuideline',
       (tester, env) async {

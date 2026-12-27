@@ -143,7 +143,7 @@ class _FloatingCell extends StatelessWidget {
                     fontSize: AppFontSize.badge,
                     height: 13 / 11,
                     letterSpacing: 0,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTypeTokens.weightLabel,
                   ),
                 ),
               ),

@@ -519,14 +519,19 @@ class _SignInMethodRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) >=
         SettingsRow.stackValueScale;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 4, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        14,
+        AppSpacing.smd,
+        AppSpacing.xs,
+        AppSpacing.smd,
+      ),
       child: Row(
         children: [
           SizedBox(
             width: 40,
             child: Center(child: SignInProviderMark(method.providerId)),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.smd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,12 +542,12 @@ class _SignInMethodRow extends StatelessWidget {
                     method.email,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: AppTypeTokens.weightBody,
                     ),
                   ),
                 if (stacked && !busy)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
                     child: status,
                   ),
               ],

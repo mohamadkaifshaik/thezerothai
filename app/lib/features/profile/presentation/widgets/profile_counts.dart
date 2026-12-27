@@ -138,7 +138,7 @@ class _Count extends StatelessWidget {
                     // Short (1.2M); the spoken label has the whole number.
                     text: formatCompactCount(count),
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: AppTypeTokens.weightDisplay,
                       color: colors.onSurface,
                     ),
                   ),

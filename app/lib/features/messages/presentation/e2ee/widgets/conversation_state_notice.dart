@@ -150,7 +150,7 @@ class ConversationStateNotice extends StatelessWidget {
                     child: Text(
                       words.title,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ),

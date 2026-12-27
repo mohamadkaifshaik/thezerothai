@@ -389,7 +389,7 @@ class _HelpRow extends StatelessWidget {
                     child: Text(
                       keys,
                       style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTypeTokens.weightUi,
                       ),
                     ),
                   ),

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
+
 /// Shows the Material date picker, in the middle of the window.
 Future<DateTime?> showAppDatePicker({
   required BuildContext context,
@@ -62,7 +64,7 @@ class TimePickerKeyboardRoom extends StatelessWidget {
         final padding =
             TimePickerTheme.of(context).padding
                 ?.resolve(Directionality.of(context)) ??
-            const EdgeInsets.all(24);
+            const EdgeInsets.all(AppSpacing.lg);
         final room = constraints.hasBoundedHeight
             ? math.max(
                 0.0,

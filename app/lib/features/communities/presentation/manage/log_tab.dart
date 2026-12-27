@@ -259,7 +259,7 @@ class ModerationLogRow extends StatelessWidget {
                                   text: text,
                                   style: name
                                       ? const TextStyle(
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: AppTypeTokens.weightUi,
                                         )
                                       : null,
                                 ),

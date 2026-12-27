@@ -166,7 +166,7 @@ class _FiltersModeState extends State<FiltersMode> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _choose(filter),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: SizedBox(
             width: width - 8,
             child: Column(
@@ -202,7 +202,7 @@ class _FiltersModeState extends State<FiltersMode> {
                           ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   filter.label,
                   maxLines: 1,

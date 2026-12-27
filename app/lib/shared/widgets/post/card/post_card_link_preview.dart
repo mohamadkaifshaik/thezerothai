@@ -189,8 +189,8 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: widget.compact ? 10 : 12,
-                  vertical: widget.compact ? 8 : 10,
+                  horizontal: widget.compact ? 10 : AppSpacing.smd,
+                  vertical: widget.compact ? AppSpacing.sm : 10,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

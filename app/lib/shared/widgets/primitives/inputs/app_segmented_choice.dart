@@ -42,7 +42,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppSpacing.xs),
         child: Row(
           children: [
             for (final (value, text) in choices)
@@ -88,12 +88,15 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                   ? ink
                   : ink.withValues(alpha: .6),
               minimumSize: Size(0, large ? 40 : 36),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: AppSpacing.xs,
+              ),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(borderRadius: radius),
               textStyle: theme.textTheme.labelMedium?.copyWith(
                 fontSize: large ? 15 : null,
-                fontWeight: FontWeight.w700,
+                fontWeight: AppTypeTokens.weightUi,
               ),
             ),
             child: Text(text, textAlign: TextAlign.center),

@@ -95,7 +95,9 @@ class _TelemetryConsentCardState extends State<TelemetryConsentCard> {
             header: true,
             child: Text(
               TelemetryConsentCopy.cardTitle,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: text.titleMedium?.copyWith(
+                fontWeight: AppTypeTokens.weightUi,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

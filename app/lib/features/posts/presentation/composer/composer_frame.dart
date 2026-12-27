@@ -140,7 +140,7 @@ class ComposerFrame extends StatelessWidget {
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: phone ? 6 : 12,
+              horizontal: phone ? 6 : AppSpacing.smd,
               vertical: 6,
             ),
             child: Row(
@@ -227,9 +227,14 @@ class ComposerWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: answers
-        ? const EdgeInsets.fromLTRB(16, 8, 16, 14)
+        ? const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            14,
+          )
         : MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-        ? const EdgeInsets.symmetric(horizontal: 16, vertical: 14)
+        ? const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14)
         : const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,

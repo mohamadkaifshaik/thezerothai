@@ -349,7 +349,12 @@ class _CommunityCard extends StatelessWidget {
                     child: AppScene(communityScene(community)),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.smd,
+                      10,
+                      AppSpacing.smd,
+                      AppSpacing.smd,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
