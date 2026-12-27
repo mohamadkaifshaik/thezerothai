@@ -16,6 +16,9 @@ import (
 	"time"
 
 	"google.golang.org/api/idtoken"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 // The media-screen wire protocol: the API (remoteSheets) asks the private media-screen Cloud Run service
@@ -133,6 +136,7 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 					// The type only (audit L2): a panic value can carry an object name, and logs carry none.
 					err = fmt.Errorf("media: sheet panic: %T", rec)
 					log.ErrorContext(r.Context(), "media_screen_sheet_panic", "kind", req.Kind, "bytes", req.Bytes, "panic", fmt.Sprintf("%T", rec))
+					mw.ReportError(r.Context(), log, "media-screen/sheet", err)
 				}
 			}()
 			res, err = maker.MakeSheet(r.Context(), req)
@@ -160,7 +164,7 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 			http.Error(w, "contended", http.StatusConflict)
 		default:
 			// Logs carry no object names: the kind, the size and the error class only.
-			log.WarnContext(r.Context(), "media_screen_sheet_failed", "kind", req.Kind, "bytes", req.Bytes, "took_ms", time.Since(began).Milliseconds(), "error", err.Error())
+			log.WarnContext(r.Context(), "media_screen_sheet_failed", "kind", req.Kind, "bytes", req.Bytes, "took_ms", time.Since(began).Milliseconds(), "error", logger.ScrubErr(err).Error())
 			http.Error(w, "sheet failed", http.StatusInternalServerError)
 		}
 		log.InfoContext(r.Context(), "media_screen_sheet", "kind", req.Kind, "bytes", req.Bytes, "took_ms", time.Since(began).Milliseconds(), "ok", err == nil)
@@ -231,6 +235,7 @@ func (m *remoteSheets) MakeSheet(ctx context.Context, req SheetRequest) (SheetRe
 		return SheetResult{}, err
 	}
 	hreq.Header.Set("Content-Type", "application/json")
+	logger.SetTraceHeader(ctx, hreq.Header)
 	resp, err := client.Do(hreq)
 	if err != nil {
 		return SheetResult{}, fmt.Errorf("media: media-screen: %w", err)

@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"google.golang.org/api/option"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpush"
 )
 
 func newTestPublisher(t *testing.T, h http.HandlerFunc) *Publisher {
@@ -46,6 +49,26 @@ func TestPublish_SendsBase64DataToTheTopic(t *testing.T) {
 	}
 	if raw, _ := base64.StdEncoding.DecodeString(gotData); string(raw) != `{"kind":"x"}` {
 		t.Errorf("data = %q (decoded %q)", gotData, raw)
+	}
+}
+
+// The message names the request that published it, so a job's log line leads back to it.
+func TestPublish_CarriesTheTrace(t *testing.T) {
+	const trace = "projects/p/traces/0af7651916cd43dd8448eb211c80319c"
+	var body struct {
+		Messages []struct {
+			Attributes map[string]string `json:"attributes"`
+		} `json:"messages"`
+	}
+	p := newTestPublisher(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"messageIds":["1"]}`))
+	})
+	if err := p.Publish(logger.WithTrace(context.Background(), trace), []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Messages) != 1 || body.Messages[0].Attributes[pubsubpush.OriginTraceAttribute] != trace {
+		t.Errorf("message = %+v, want the trace as an attribute", body.Messages)
 	}
 }
 

@@ -32,6 +32,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"runtime/debug"
 	"time"
 
@@ -198,6 +199,10 @@ func Logging(log *slog.Logger, projectID string) connect.UnaryInterceptorFunc {
 				// an enum. Log-based metrics count by it (infra/terraform/modules/monitoring).
 				attrs = append(attrs, "error_reason", reason)
 			}
+			if id := clientRequestID(req.Header()); id != "" {
+				// The app's own id of the call, which its error reports carry.
+				attrs = append(attrs, "client_request_id", id)
+			}
 			for _, a := range info.Fields() {
 				attrs = append(attrs, a)
 			}
@@ -214,6 +219,23 @@ func Logging(log *slog.Logger, projectID string) connect.UnaryInterceptorFunc {
 	}
 	return connect.UnaryInterceptorFunc(interceptor)
 }
+
+// clientRequestID is the app's X-Request-Id when it is a UUID (what the app sends), else "". A caller controls the header, so
+// nothing else of it is ever logged.
+func clientRequestID(h http.Header) string {
+	id := h.Get("X-Request-Id")
+	if len(id) != 36 {
+		return ""
+	}
+	for i, c := range []byte(id) {
+		if dash := i == 8 || i == 13 || i == 18 || i == 23; dash != (c == '-') || (!dash && !isHex(c)) {
+			return ""
+		}
+	}
+	return id
+}
+
+func isHex(c byte) bool { return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F' }
 
 // ErrorMapping is the place a service/handler error becomes a *connect.Error with an attached
 // dzeroth.common.v1.ErrorDetail (project rule: map errors to Connect codes at the handler boundary only).
