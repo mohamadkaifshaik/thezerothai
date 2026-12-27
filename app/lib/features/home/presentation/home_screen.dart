@@ -1,3 +1,5 @@
+import '../../search/domain/search_feature_flags.dart';
+
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
@@ -259,6 +261,8 @@ class HomeEmptyActions extends StatelessWidget {
     final canPost = isFeatureEnabled(context, kFeaturePosts);
     final canCommunities = isFeatureEnabled(context, kFeatureCommunities);
     final canPlans = isFeatureEnabled(context, kFeatureBeacons);
+    // People are found on Explore, which is there with `search` only.
+    final canFindPeople = isFeatureEnabled(context, kFeatureSearch);
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: AppSpacing.sm,
@@ -270,7 +274,7 @@ class HomeEmptyActions extends StatelessWidget {
             compact: true,
             onPressed: () => context.go(AppRouter.communitiesPath),
           )
-        else
+        else if (canFindPeople)
           AppPillButton(
             label: 'Find people',
             compact: true,
@@ -283,7 +287,7 @@ class HomeEmptyActions extends StatelessWidget {
             variant: AppButtonVariant.outline,
             onPressed: () => context.go(AppRouter.plansPath),
           ),
-        if (canCommunities)
+        if (canCommunities && canFindPeople)
           AppPillButton(
             label: 'Find people',
             compact: true,

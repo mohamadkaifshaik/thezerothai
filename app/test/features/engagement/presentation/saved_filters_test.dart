@@ -222,6 +222,17 @@ void main() {
       expect(chip('History'), findsNothing);
     });
 
+    testWidgets('Plans only while plans are on', (tester) async {
+      mixed();
+      await open(
+        tester,
+        features: const {'posts', 'engagement', 'bookmarks'},
+        view: SavedView.plans,
+      );
+      expect(chip('Plans'), findsNothing);
+      expect(selected(tester, 'All'), isTrue);
+    });
+
     testWidgets('a link can name a chip', (tester) async {
       mixed();
       await open(tester, view: SavedView.fromQuery('plans'));
