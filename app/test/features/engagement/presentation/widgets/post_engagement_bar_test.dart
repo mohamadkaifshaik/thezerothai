@@ -759,4 +759,20 @@ void main() {
       verifyZeroInteractions(repo);
     });
   });
+
+  testWidgets('a card under another page keeps a failed like to itself', (
+    tester,
+  ) async {
+    final answer = Completer<eng.PostEngagement>();
+    stubLike(() => answer.future);
+    await pump(tester, _view());
+    final bar = tester.element(find.byType(PostEngagementBar));
+    await tester.tap(findDz(DzIcons.like, filled: false));
+    await tester.pump();
+    unawaited(GoRouter.of(bar).push('/post/9'));
+    await tester.pumpAndSettle();
+    answer.completeError(const NetworkException('offline'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
 }

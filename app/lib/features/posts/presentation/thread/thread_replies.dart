@@ -42,11 +42,15 @@ class _MoreReplies extends _ReplyEntry {
     required this.topId,
     required this.hidden,
     this.loadFromServer = false,
+    this.failed = false,
   });
 
   final String topId;
   final int hidden;
   final bool loadFromServer;
+
+  /// The last try to load them failed: a tap tries again.
+  final bool failed;
 }
 
 /// Inline loading spinner while fetching sub-replies for [topId].
@@ -80,6 +84,7 @@ List<_ReplyEntry> _threadReplyEntries({
   Map<String, List<pb.PostView>> subReplies = const {},
   Map<String, String> subRepliesNextTokens = const {},
   Set<String> loadingSubReplies = const {},
+  Set<String> failedSubReplies = const {},
   bool showContextChip = false,
 }) {
   final byId = {for (final r in replies) r.post.postId: r};
@@ -177,6 +182,7 @@ List<_ReplyEntry> _threadReplyEntries({
           topId: topId,
           hidden: canFetchSubs ? directCount : 0,
           loadFromServer: true,
+          failed: failedSubReplies.contains(topId),
         ),
       );
     }
@@ -374,10 +380,12 @@ class _ShowMoreReplies extends StatelessWidget {
   const _ShowMoreReplies({
     super.key,
     required this.hidden,
+    required this.failed,
     required this.onTap,
   });
 
   final int hidden;
+  final bool failed;
   final VoidCallback onTap;
 
   @override
@@ -407,7 +415,9 @@ class _ShowMoreReplies extends StatelessWidget {
                 AppSpacing.xs,
               ),
               child: Text(
-                hidden > 0
+                failed
+                    ? "Couldn't load the replies. Try again"
+                    : hidden > 0
                     ? 'Show $hidden more ${hidden == 1 ? 'reply' : 'replies'}'
                     : 'Show more replies',
                 style: AppTextStyles.dzBody(theme).copyWith(
