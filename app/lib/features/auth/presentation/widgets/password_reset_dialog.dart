@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 
 /// Asks for the email and sends a link to choose a new password: a sheet on a
 /// phone, a dialog on wider windows. It never says whether an account uses the
@@ -34,7 +35,7 @@ class _PasswordResetDialog extends StatefulWidget {
 }
 
 class _PasswordResetDialogState extends State<_PasswordResetDialog> {
-  final _form = GlobalKey<FormState>();
+  String? _error;
   late final _email = TextEditingController(text: widget.email);
   @override
   void dispose() {
@@ -43,7 +44,12 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
   }
 
   void _send() {
-    if (_form.currentState?.validate() ?? false) {
+    // Whatever is wrong with it, this page asks for the same thing.
+    final error = emailFieldError(_email.text) == null
+        ? null
+        : 'Enter a valid email';
+    setState(() => _error = error);
+    if (error == null) {
       context.read<PasswordResetCubit>().send(_email.text.trim());
     }
   }
@@ -87,28 +93,16 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
               ),
               children: [
                 const SizedBox(height: 20),
-                Form(
-                  key: _form,
-                  child: EntryField(
-                    label: 'Email address',
-                    child: TextFormField(
-                      controller: _email,
-                      enabled: !state.busy,
-                      autofocus: true,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                        prefixIcon: entryFieldIcon(context, DzIcons.mail),
-                      ),
-                      validator: (value) =>
-                          RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                              .hasMatch(value?.trim() ?? '')
-                          ? null
-                          : 'Enter a valid email',
-                      onFieldSubmitted: (_) => _send(),
-                    ),
-                  ),
+                AppTextField(
+                  label: 'Email address',
+                  kind: AppFieldKind.email,
+                  controller: _email,
+                  enabled: !state.busy,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  prefixIcon: DzIcons.mail,
+                  error: _error,
+                  onSubmitted: (_) => _send(),
                 ),
                 if (state.error != null) ...[
                   const SizedBox(height: 12),

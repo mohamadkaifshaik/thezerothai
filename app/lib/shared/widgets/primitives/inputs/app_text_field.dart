@@ -55,8 +55,9 @@ enum AppFieldKind {
   /// Passwords start obscured and get a show/hide toggle.
   final bool isSecret;
 
-  /// Autocorrect and suggestions are off, so that secrets and handles are not
-  /// sent to a keyboard dictionary.
+  /// Autocorrect is off and the keyboard learns nothing, so that secrets and
+  /// handles do not get into its dictionary. Suggestions are off too, but for
+  /// the keyboards of an email and a web address.
   bool get isCredential => this != plain;
 
   /// The caller may name the autofill hints.
@@ -101,6 +102,7 @@ class AppTextField extends StatefulWidget {
     this.fieldName,
     this.semanticsLabel,
     this.gapAbove = 0,
+    this.keepsMessageLine = false,
     this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.none,
@@ -169,6 +171,10 @@ class AppTextField extends StatefulWidget {
 
   /// Over the label, in a form that does not space its fields itself.
   final double gapAbove;
+
+  /// Leaves room for one line of [error] or [helper], so that the page does
+  /// not move when it comes.
+  final bool keepsMessageLine;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
@@ -209,6 +215,13 @@ class _AppTextFieldState extends State<AppTextField> {
     final kind = widget.kind;
     final hints = widget.effectiveAutofillHints;
     final multiline = widget.maxLines != 1;
+    final keyboard =
+        widget.keyboardType ??
+        (multiline ? TextInputType.multiline : kind.keyboardType);
+    // Without suggestions Android draws a password keyboard, which has not
+    // the keys of an email or a web address.
+    final addressKeys =
+        keyboard == TextInputType.emailAddress || keyboard == TextInputType.url;
     final error = _error;
     final left = widget.limit == null ? null : widget.remaining;
     final spokenCount = switch (left) {
@@ -245,11 +258,9 @@ class _AppTextFieldState extends State<AppTextField> {
               maxLines: widget.maxLines,
               textInputAction: widget.textInputAction,
               textCapitalization: widget.textCapitalization,
-              keyboardType:
-                  widget.keyboardType ??
-                  (multiline ? TextInputType.multiline : kind.keyboardType),
+              keyboardType: keyboard,
               autocorrect: !kind.isCredential,
-              enableSuggestions: !kind.isCredential,
+              enableSuggestions: !kind.isCredential || addressKeys,
               // Not into a keyboard's dictionary either.
               enableIMEPersonalizedLearning: !kind.isCredential,
               onTap: widget.onTap,
@@ -296,7 +307,10 @@ class _AppTextFieldState extends State<AppTextField> {
               ),
             ),
           ),
-          if (error != null || widget.helper != null || left != null)
+          if (error != null ||
+              widget.helper != null ||
+              left != null ||
+              widget.keepsMessageLine)
             Padding(
               padding: const EdgeInsets.only(top: 7),
               child: Row(
@@ -337,7 +351,11 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget _message(ThemeData theme) {
     final error = _error;
     final text = error ?? widget.helper;
-    if (text == null) return const SizedBox.shrink();
+    if (text == null) {
+      return widget.keepsMessageLine
+          ? ExcludeSemantics(child: Text('', style: theme.textTheme.bodySmall))
+          : const SizedBox.shrink();
+    }
     final color = error == null
         ? widget.helperColor ?? theme.colorScheme.onSurfaceVariant
         : theme.colorScheme.error;

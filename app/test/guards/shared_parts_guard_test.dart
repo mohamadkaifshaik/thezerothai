@@ -45,8 +45,7 @@ const Map<String, (int, String)> _ceilings = {
   // (6), what goes along with a shared post, the name of a group on its
   // picture, the search, and the photo and video editor's (3).
   'TextField': (12, 'AppTextField, or AppSearchBox for a search'),
-  // Signing in, signing up and the password reset.
-  'TextFormField': (4, 'AppTextField'),
+  'TextFormField': (0, 'AppTextField'),
   // The legal links under sign-in, the tiles of the plan form, the buttons
   // over an attached photo, and the Premium footer.
   'TextButton': (11, 'AppPillButton with AppButtonVariant.text'),

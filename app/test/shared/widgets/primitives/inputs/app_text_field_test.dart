@@ -283,6 +283,26 @@ void main() {
     });
   });
 
+  testWidgets('an email and a web address keep the keyboard made for them', (
+    tester,
+  ) async {
+    // Android draws a password keyboard, without the @ or the /, when
+    // suggestions are off.
+    for (final (kind, keyboard) in [
+      (AppFieldKind.email, null),
+      (AppFieldKind.verbatim, TextInputType.url),
+      (AppFieldKind.verbatim, TextInputType.emailAddress),
+    ]) {
+      await pumpThemed(
+        tester,
+        AppTextField(label: 'Address', kind: kind, keyboardType: keyboard),
+      );
+      final text = tester.widget<TextField>(find.byType(TextField));
+      expect(text.enableSuggestions, isTrue, reason: '$kind $keyboard');
+      expect(text.autocorrect, isFalse, reason: '$kind $keyboard');
+    }
+  });
+
   testWidgets('the keyboard learns nothing from a secret or verbatim text', (
     tester,
   ) async {
@@ -366,6 +386,20 @@ void main() {
       c.clear();
       await tester.pump();
       expect(tester.getSize(find.byType(TextField)).height, 52);
+    });
+
+    testWidgets('a message comes and goes without moving the page', (
+      tester,
+    ) async {
+      Future<double> height(String? error) async {
+        await pumpThemed(
+          tester,
+          AppTextField(label: 'Email', error: error, keepsMessageLine: true),
+        );
+        return tester.getSize(find.byType(AppTextField)).height;
+      }
+
+      expect(await height('Enter a valid email'), await height(null));
     });
 
     testWidgets('it says when it is tapped', (tester) async {

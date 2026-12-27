@@ -84,7 +84,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'user@example.com');
     await tester.enterText(fields.at(1), 'password1');
     await tester.enterText(fields.at(2), 'password1');
@@ -123,12 +123,9 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
       await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'user@example.com',
-      );
-      await tester.enterText(find.byType(TextFormField).at(1), 'password1');
-      await tester.enterText(find.byType(TextFormField).at(2), 'password2');
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'password1');
+      await tester.enterText(find.byType(TextField).at(2), 'password2');
       await tester.ensureVisible(
         find.widgetWithText(AppPillButton, 'Create account'),
       );
@@ -157,12 +154,9 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
       await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'user@example.com',
-      );
-      await tester.enterText(find.byType(TextFormField).at(1), 'password1');
-      await tester.enterText(find.byType(TextFormField).at(2), 'password1');
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'password1');
+      await tester.enterText(find.byType(TextField).at(2), 'password1');
       await tester.ensureVisible(
         find.widgetWithText(AppPillButton, 'Create account'),
       );
@@ -191,12 +185,9 @@ void main() {
 
       await tester.pumpWidget(wrap(bloc));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'user@example.com',
-      );
-      await tester.enterText(find.byType(TextFormField).at(1), 'password1');
-      await tester.enterText(find.byType(TextFormField).at(2), 'password1');
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'password1');
+      await tester.enterText(find.byType(TextField).at(2), 'password1');
       await tester.ensureVisible(
         find.widgetWithText(AppPillButton, 'Create account'),
       );

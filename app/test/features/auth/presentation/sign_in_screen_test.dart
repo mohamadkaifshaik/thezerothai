@@ -70,12 +70,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Enter your email'), findsOneWidget);
-      expect(
-        tester
-            .state<FormFieldState<String>>(find.byType(TextFormField).at(1))
-            .errorText,
-        'Enter your password',
-      );
+      expect(find.text('Enter your password'), findsOneWidget);
       verifyNever(
         () => authRepository.signInWithEmail(
           email: any(named: 'email'),
@@ -95,11 +90,8 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
       await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'user@example.com',
-      );
-      await tester.enterText(find.byType(TextFormField).at(1), 'password1');
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'password1');
       await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Sign in'));
       await tester.tap(find.widgetWithText(AppPillButton, 'Sign in'));
       await tester.pumpAndSettle();
