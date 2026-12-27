@@ -176,7 +176,10 @@ Codegen: `make proto` (protobuf and Connect clients), `dart run build_runner bui
   `app.html`; `../scripts/prepare-web-landing.sh` arranges that after `flutter build web`. A local `flutter run` has no
   landing page.
 - **Release builds** need `--dart-define=API_BASE_URL`. App Check depends on build mode and the `APP_CHECK_*` defines (below);
-  the debug provider is never used in prod. Emulator builds turn App Check, telemetry and FCM off; changing startup
+  the debug provider is never used in prod. `--dart-define=FIREBASE_ENV=prod` makes a prod build. On Android that also sets
+  the web address whose links open the app, needs `android/google-services.prod.json` copied over
+  `android/app/google-services.json` (the build stops if they do not match), and a release needs the upload key. On iOS the
+  build configuration decides instead: Debug is dev, Release and Profile are prod. Emulator builds turn App Check, telemetry and FCM off; changing startup
   configuration needs a full restart, not a hot reload.
 
 ---

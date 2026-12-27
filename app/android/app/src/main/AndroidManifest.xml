@@ -42,26 +42,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Enable Flutter's built-in GoRouter deep linking for verified HTTPS App Links. -->
+            <!-- Enable Flutter's built-in GoRouter deep linking for verified HTTPS App Links. appLinkHost is dzeroth.com in a prod build and
+                 dzeroth-dev.web.app in any other (build.gradle.kts): Android before 12 verifies all hosts of a filter or none. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/plans/" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/post/" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/rankings/" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/communities/" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/lists/" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/profile/" />
-                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/articles/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/plans/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/post/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/rankings/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/communities/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/lists/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/profile/" />
-                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/articles/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/plans/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/post/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/rankings/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/communities/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/lists/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/profile/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/articles/" />
             </intent-filter>
         </activity>
         <!-- Channel the backend names in every push (fcm.go ChannelID); it is
