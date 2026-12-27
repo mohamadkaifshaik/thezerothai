@@ -77,6 +77,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // R8 renames classes, so Crashlytics needs the mapping of each release. The plugin sends it while the bundle is built; CI's
+            // trial build turns that off (-PdzerothUploadMapping=false).
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = project.findProperty("dzerothUploadMapping") != "false"
+            }
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile != null) {
                 signingConfig = releaseSigning
