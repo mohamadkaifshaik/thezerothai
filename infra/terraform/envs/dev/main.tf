@@ -865,11 +865,11 @@ module "apikeys" {
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
+    "firebaseappcheck.googleapis.com", # the web app exchanges its reCAPTCHA token here (bootstrap.dart)
   ]
 
-  # Same baseline plus App Check: Android/iOS call FirebaseAppCheck.activate()
-  # with real attestation providers in release builds (bootstrap.dart) —
-  # unlike web, which defers App Check until a reCAPTCHA Enterprise key exists.
+  # The same set: Android/iOS call FirebaseAppCheck.activate() with real
+  # attestation providers in release builds (bootstrap.dart).
   android_api_targets = [
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",

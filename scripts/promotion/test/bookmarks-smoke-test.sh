@@ -12,7 +12,7 @@ export PATH="$here/fakebin-smoke:$here/fakebin:$PATH"
 # CI sets GITHUB_ACTIONS=true, which makes the script print its ::add-mask:: line. Only the dedicated Actions test below turns it on.
 unset GITHUB_ACTIONS
 # SMOKE_REFERER is opt-in; an inherited value would change what the tests below see.
-unset SMOKE_REFERER
+unset SMOKE_REFERER SMOKE_APP_CHECK_DEBUG_TOKEN FIREBASE_APP_ID APP_CHECK_URL
 # The fakes must be executable (git on Windows can drop the bit); otherwise PATH would skip them and the REAL curl would run.
 for f in "$here/fakebin-smoke/curl" "$here/fakebin/sleep"; do
   [ -x "$f" ] || { echo "FAIL: $f is not executable; refusing to run against real tools" >&2; exit 2; }
@@ -90,6 +90,18 @@ expect_fail() {
 }
 
 # --- The pass path: sign-in, List 200 with 0 rows, Add 400 failed_precondition FEATURE_DISABLED feature=bookmarks. Three calls, no write.
+# --- App Check enforced: every call after the exchange carries the token, and no token is printed or put in curl's arguments
+setup; touch "$FAKE/enforce"
+SMOKE_APP_CHECK_DEBUG_TOKEN=FAKE-DEBUG-TOKEN-xyz FIREBASE_APP_ID=1:123:web:abc APP_CHECK_URL=http://127.0.0.1:3 run
+check "app check enforced: passes with a debug token" eq "$rc" 0
+check "app check enforced: 4 calls" eq "$(calls)" 4
+for s in FAKE-DEBUG-TOKEN-xyz FAKE-APP-CHECK-xyz; do
+  check "app check: output has no $s" hasnt "$s"
+  check "app check: curl argv has no $s" not_in_file "$s" "$FAKE/argv.log"
+done
+setup; touch "$FAKE/enforce"; run
+check "app check enforced: fails without one" eq "$rc" 1
+
 setup; run
 check "pass path: exits 0" eq "$rc" 0
 check "pass path: PASS is the last line" eq "$(tail -n 1 "$tmp/out")" 'bookmarks smoke: PASS'

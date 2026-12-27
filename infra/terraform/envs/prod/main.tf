@@ -834,10 +834,11 @@ module "apikeys" {
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
+    "firebaseappcheck.googleapis.com", # the web app exchanges its reCAPTCHA token here (bootstrap.dart)
   ]
 
-  # Plus App Check: Android/iOS activate real attestation providers
-  # (Play Integrity / App Attest) in release builds. Web defers App Check.
+  # Android/iOS activate real attestation providers (Play Integrity / App
+  # Attest) in release builds.
   android_api_targets = [
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",

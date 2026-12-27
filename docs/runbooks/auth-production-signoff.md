@@ -35,12 +35,27 @@ Remove any redirect URI that points at a preview channel, a personal domain or `
 
 ## 3. App Check
 
-1. App Check console > APIs > Identity Toolkit: verified requests from web, Android and iOS for at least 7 days, and
-   unverified requests near zero.
-2. Then set `auth_app_check_enforcement = "ENFORCED"` in `envs/<env>/main.tf`, plan, apply (dev first).
-3. After applying, sign up, sign in and reset a password on each platform.
+Do all of it on dev first, then on prod.
 
-Until step 1 holds, leave it `UNENFORCED`. Enforcing early locks out every client without a valid token.
+1. The web API key may call App Check: `module.apikeys` is applied with `firebaseappcheck.googleapis.com` in
+   `browser_api_targets`. Without it the web app gets no token, and enforcing locks every web user out.
+2. The deploy smokes send a token. Firebase console > App Check > Apps > the web app > Manage debug tokens: add a new random
+   UUID named `ci-smoke-<date>`. Save the same value as a secret of the GitHub **Environment**, not of the repository:
+   `SMOKE_APP_CHECK_DEBUG_TOKEN` in `dev`, `PROD_SMOKE_APP_CHECK_DEBUG_TOKEN` in `prod`. For `prod-smoke.sh` from a terminal, add
+   `SMOKE_APP_CHECK_DEBUG_TOKEN` to `~/.dzeroth-smoke/prod.env`, with a debug token of its own.
+3. A deploy ran with it: its log shows `== App Check token` and `HTTP 200`, and no `App Check: not sent`. Skip this and the first
+   deploy after enforcing fails.
+4. App Check console > APIs > Identity Toolkit: verified requests from web, Android and iOS for at least 7 days, and
+   unverified requests near zero.
+5. Then set `auth_app_check_enforcement = "ENFORCED"` in `envs/<env>/main.tf` and, for the API, `app_check_mode = "enforce"`; plan,
+   apply.
+6. After applying, sign up, sign in and reset a password on each platform.
+
+Whoever holds a debug token passes as the web app, so it counts as a password: one per use, never in the repository, never
+shared between dev and prod. To revoke one, delete it in the same console page; tokens made from it end within an hour. Rotate by adding the
+new one, saving the secret, then deleting the old one.
+
+Until step 4 holds, leave it `UNENFORCED`. Enforcing early locks out every client without a valid token.
 
 ## 4. Flags and settings
 

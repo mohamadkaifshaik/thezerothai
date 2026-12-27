@@ -29,3 +29,11 @@ firebase_web_api_key() {
     inweb && /apiKey:/ { print; exit }
     inweb && /\);/ { exit }' | sed -n "s/.*apiKey:[[:space:]]*'\([^']*\)'.*/\1/p"
 }
+
+# firebase_web_app_id <options.dart>: the appId of the same web block. Public client config; prints nothing when it is missing.
+firebase_web_app_id() {
+  tr -d '\r' <"$1" | awk '
+    /static const FirebaseOptions web[[:space:]]*=/ { inweb = 1 }
+    inweb && /appId:/ { print; exit }
+    inweb && /\);/ { exit }' | sed -n "s/.*appId:[[:space:]]*'\([^']*\)'.*/\1/p"
+}

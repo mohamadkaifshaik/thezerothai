@@ -340,6 +340,12 @@ if [ -f "$wf" ]; then
 fi
 
 # --- authenticated-smoke.sh and prod-smoke.sh: their own fixture file (fake curl), run here so the required CI step covers it
+# Every step that signs a smoke account in also passes the App Check debug token: without it that step fails once App Check is enforced.
+for wf in deploy-dev promote-prod; do
+  f=$p/../../.github/workflows/$wf.yml
+  signs_in=$(grep -c '^ *SMOKE_PASSWORD: ' "$f"); sends=$(grep -c '^ *SMOKE_APP_CHECK_DEBUG_TOKEN: ' "$f")
+  if [ "$signs_in" -gt 0 ] && [ "$signs_in" = "$sends" ]; then pass=$((pass+1)); else echo "FAIL $wf.yml: $signs_in steps set SMOKE_PASSWORD, $sends set SMOKE_APP_CHECK_DEBUG_TOKEN"; failed=$((failed+1)); fi
+done
 expect "authenticated smoke tests" 0 "$here/smoke-test.sh"
 expect "bookmarks smoke tests (dev-only, W2-16)" 0 "$here/bookmarks-smoke-test.sh"
 
