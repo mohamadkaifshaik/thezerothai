@@ -359,7 +359,12 @@ void main() {
           // Plans ends with a pill, in words.
           final actions = find.descendant(
             of: bar(),
-            matching: find.byType(AppIconButton),
+            // The header's own: one inside the search field is checked below.
+            matching: find.byElementPredicate(
+              (e) =>
+                  e.widget is AppIconButton &&
+                  e.findAncestorWidgetOfExactType<TextField>() == null,
+            ),
           );
           final plans = tab == _Tab.plans;
           if (plans) {
