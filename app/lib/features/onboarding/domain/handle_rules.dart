@@ -34,6 +34,11 @@ const kReservedHandles = {
 const kHandleFormatMessage =
     '3-15 characters: lowercase letters, numbers, underscore.';
 
+/// Whether [handle] (lowercased) holds a character no handle can have: more
+/// typing cannot make it right, unlike one that is only short.
+bool handleHasBadCharacter(String handle) =>
+    RegExp('[^a-z0-9_]').hasMatch(handle);
+
 /// The short format hint under an empty or untouched handle field. One copy
 /// source, so the hint cannot drift from the rule (onboarding audit P3).
 const kHandleFormatHint = '3–15 letters, numbers or underscores';

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
@@ -76,10 +77,7 @@ void main() {
       ],
       child: BlocProvider<OnboardingBloc>.value(
         value: onboardingBloc,
-        child: MaterialApp.router(
-          theme: appLightTheme,
-          routerConfig: router,
-        ),
+        child: MaterialApp.router(theme: appLightTheme, routerConfig: router),
       ),
     );
   }
@@ -92,7 +90,8 @@ void main() {
       name: 'Indie Builders',
       description: 'Shipping calm software together.',
       memberCount: Int64(42),
-      visibility: communities_pb.CommunityVisibility.COMMUNITY_VISIBILITY_PUBLIC,
+      visibility:
+          communities_pb.CommunityVisibility.COMMUNITY_VISIBILITY_PUBLIC,
     );
     final privateCommunity = communities_pb.Community(
       communityId: '1000000000000000002',
@@ -104,9 +103,8 @@ void main() {
     when(
       () => communitiesRepo.listCommunities(pageSize: any(named: 'pageSize')),
     ).thenAnswer(
-      (_) async => CommunitiesPage(
-        communities: [publicCommunity, privateCommunity],
-      ),
+      (_) async =>
+          CommunitiesPage(communities: [publicCommunity, privateCommunity]),
     );
     when(
       () => communitiesRepo.joinCommunity(
@@ -151,9 +149,8 @@ void main() {
       ]),
     ).called(1);
     verify(() => homeTabsRepo.selectFirstPinnedNext()).called(1);
-    verify(
-      () => onboardingBloc.add(const OnboardingCommunitiesStepFinished()),
-    ).called(1);
+    verify(() => onboardingBloc.add(const OnboardingCommunitiesStepFinished()))
+        .called(1);
     expect(find.text('HOME_LANDED'), findsOneWidget);
   });
 
@@ -183,9 +180,59 @@ void main() {
         communityId: any(named: 'communityId'),
       ),
     );
-    verify(
-      () => onboardingBloc.add(const OnboardingCommunitiesStepFinished()),
-    ).called(1);
+    verify(() => onboardingBloc.add(const OnboardingCommunitiesStepFinished()))
+        .called(1);
     expect(find.text('HOME_LANDED'), findsOneWidget);
+  });
+
+  testWidgets('a community that could not be joined is said and not pinned', (
+    tester,
+  ) async {
+    communities_pb.Community community(int n, String name) =>
+        communities_pb.Community(
+          communityId: '100000000000000000$n',
+          name: name,
+          visibility:
+              communities_pb.CommunityVisibility.COMMUNITY_VISIBILITY_PUBLIC,
+        );
+    final joins = community(1, 'Indie Builders');
+    final fails = community(2, 'Night Runners');
+    when(
+      () => communitiesRepo.listCommunities(pageSize: any(named: 'pageSize')),
+    ).thenAnswer((_) async => CommunitiesPage(communities: [joins, fails]));
+    when(
+      () => communitiesRepo.joinCommunity(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        communityId: any(named: 'communityId'),
+      ),
+    ).thenAnswer((i) async {
+      if (i.namedArguments[#communityId] == fails.communityId) {
+        throw const NetworkException('offline');
+      }
+      return joins;
+    });
+    await tester.pumpWidget(
+      buildSubject(
+        OnboardingState(
+          status: OnboardingStatus.ready,
+          profile: identity.Profile(userId: 'u1', handle: 'kaif'),
+          enabledFeatures: const {'communities', 'lists'},
+          communitiesStepPending: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Indie Builders'));
+    await tester.tap(find.text('Night Runners'));
+    await tester.pump();
+    await tester.tap(find.text('Join 2 and go to Home'));
+    await tester.pumpAndSettle();
+
+    final pinned =
+        verify(() => homeTabsRepo.setTabs(captureAny())).captured.single
+            as List<HomeTabEntry>;
+    expect(pinned.map((t) => t.title), ['Indie Builders']);
+    expect(find.text('HOME_LANDED'), findsOneWidget);
+    expect(find.textContaining("Couldn't join Night Runners"), findsOneWidget);
   });
 }

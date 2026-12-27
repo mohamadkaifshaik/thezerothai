@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
@@ -152,12 +153,14 @@ class _OnboardingCommunitiesScreenState
     }
 
     setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final communitiesRepo = _readCommunitiesRepo();
       final homeTabsRepo = _readHomeTabsRepo();
       final listsEnabled = featureEnabledSnapshot(context, kFeatureLists);
 
       final joined = <communities_pb.Community>[];
+      final missed = <String>[];
       if (communitiesRepo != null) {
         final byId = {for (final c in _communities) c.communityId: c};
         for (final id in _selectedCommunityIds) {
@@ -169,8 +172,7 @@ class _OnboardingCommunitiesScreenState
             joined.add(community);
           } on AppException {
             // Keep going so one transient failure never traps sign-up.
-            final fallback = byId[id];
-            if (fallback != null) joined.add(fallback);
+            missed.add(byId[id]?.name ?? '');
           }
         }
       }
@@ -208,6 +210,14 @@ class _OnboardingCommunitiesScreenState
 
       if (!mounted) return;
       await _finishAndGoHome();
+      if (missed.isNotEmpty && messenger.mounted) {
+        final what = missed.length == 1 && missed.single.isNotEmpty
+            ? missed.single
+            : '${missed.length} communities';
+        messenger.showAppSnack(
+          "Couldn't join $what. You can join from Communities.",
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

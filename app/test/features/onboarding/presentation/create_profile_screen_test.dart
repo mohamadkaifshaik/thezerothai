@@ -9,7 +9,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cu
 import 'package:dzeroth/features/auth/domain/auth_failure.dart'
     show kAuthUnknownMessage;
 import 'package:dzeroth/features/onboarding/domain/handle_rules.dart'
-    show HandleCheckStatus;
+    show HandleCheckStatus, kHandleFormatMessage, kMaxHandleLength;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -263,4 +263,40 @@ void main() {
 
     expect(find.text(kAuthUnknownMessage), findsOneWidget);
   });
+
+  testWidgets('the handle stops at its longest', (tester) async {
+    whenListen(
+      onboardingBloc,
+      Stream<OnboardingState>.empty(),
+      initialState: const OnboardingState(),
+    );
+    await tester.pumpWidget(wrap());
+    final field = find.byKey(const ValueKey('field-Handle'));
+    await tester.enterText(field, 'a_handle_that_is_too_long');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      hasLength(kMaxHandleLength),
+    );
+  });
+
+  for (final (handle, said) in [('ka', false), ('kaif!', true)]) {
+    testWidgets('a character no handle can have is an error, a short handle '
+        'is not ($handle)', (tester) async {
+      whenListen(
+        onboardingBloc,
+        Stream<OnboardingState>.empty(),
+        initialState: OnboardingState(
+          handle: handle,
+          handleCheckStatus: HandleCheckStatus.unavailable,
+          handleCheckMessage: kHandleFormatMessage,
+        ),
+      );
+      await tester.pumpWidget(wrap());
+      expect(
+        find.text(kHandleFormatMessage),
+        said ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 }
