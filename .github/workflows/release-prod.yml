@@ -339,7 +339,8 @@ jobs:
             --dart-define=FIREBASE_ENV=prod \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}"
+            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
+            --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
       - name: Verify packaged Android version
         env:
@@ -531,7 +532,8 @@ jobs:
             --dart-define=FIREBASE_ENV=prod \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}"
+            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
+            --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
       - name: Verify and archive unsigned iOS app
         env:

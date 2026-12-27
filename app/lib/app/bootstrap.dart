@@ -128,6 +128,7 @@ import '../firebase_options.dart' as dev_firebase;
 import '../firebase_options_prod.dart' as prod_firebase;
 import 'app_check_setup.dart';
 import 'app_config.dart';
+import 'firebase_env_options.dart';
 import 'background_push.dart';
 import 'auth_emulator.dart';
 import 'emulator_session.dart';
@@ -182,16 +183,10 @@ Future<Widget> bootstrap(
       demoProjectId: config.useEmulators ? _emulatorProjectId : null,
       options: config.useEmulators
           ? null
-          : switch (config.firebaseEnv) {
-              FirebaseEnv.dev => withWebAuthDomain(
-                dev_firebase.DefaultFirebaseOptions.currentPlatform,
-                isWeb: kIsWeb,
-              ),
-              FirebaseEnv.prod => withWebAuthDomain(
-                prod_firebase.DefaultFirebaseOptions.currentPlatform,
-                isWeb: kIsWeb,
-              ),
-            },
+          : withWebAuthDomain(
+              firebaseOptionsFor(config.firebaseEnv),
+              isWeb: kIsWeb,
+            ),
     ),
   );
   // Start App Check activation immediately after Firebase.initializeApp so it

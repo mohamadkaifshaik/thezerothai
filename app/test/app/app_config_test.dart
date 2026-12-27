@@ -2,6 +2,59 @@ import 'package:dzeroth/app/app_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('AppConfig.checkBuild', () {
+    void check({
+      FirebaseEnv env = FirebaseEnv.prod,
+      bool release = true,
+      bool emulators = false,
+      String billingKey = '',
+    }) => AppConfig.checkBuild(
+      firebaseEnv: env,
+      releaseMode: release,
+      useEmulators: emulators,
+      billingPublicKey: billingKey,
+    );
+    final refused = throwsA(isA<AppConfigError>());
+
+    test('a prod release cannot use the emulators', () {
+      expect(() => check(emulators: true), refused);
+      expect(() => check(emulators: true, release: false), returnsNormally);
+      expect(
+        () => check(emulators: true, env: FirebaseEnv.dev),
+        returnsNormally,
+      );
+    });
+
+    test('a RevenueCat secret key is refused in every build', () {
+      expect(
+        () => check(billingKey: 'sk_abc', env: FirebaseEnv.dev, release: false),
+        refused,
+      );
+    });
+
+    test('the RevenueCat test store is refused in a prod release only', () {
+      expect(() => check(billingKey: 'test_abc'), refused);
+      expect(
+        () => check(billingKey: 'test_abc', env: FirebaseEnv.dev),
+        returnsNormally,
+      );
+    });
+
+    test('a store key passes, and so does none', () {
+      expect(() => check(billingKey: 'goog_abc'), returnsNormally);
+      expect(check, returnsNormally);
+    });
+
+    test('the message never holds the key', () {
+      try {
+        check(billingKey: 'sk_abc');
+        fail('accepted');
+      } on AppConfigError catch (e) {
+        expect(e.toString(), isNot(contains('sk_abc')));
+      }
+    });
+  });
+
   group('AppConfig.resolveApiBaseUrl', () {
     test('an explicit dart-define always wins', () {
       expect(
@@ -234,11 +287,7 @@ void main() {
         ' localhost:9099',
         'a b:9099',
       ]) {
-        expect(
-          () => resolve(bad),
-          throwsA(isA<AppConfigError>()),
-          reason: bad,
-        );
+        expect(() => resolve(bad), throwsA(isA<AppConfigError>()), reason: bad);
       }
     });
 

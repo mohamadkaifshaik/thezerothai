@@ -569,6 +569,11 @@ jobs:
         working-directory: app
         run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
 
+      # Notifications and their receiver, on the JVM with Robolectric. The Keystore channel needs a device: nightly.yml crypto-android.
+      - name: Kotlin unit tests
+        working-directory: app/android
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: The APK does not bundle FFmpeg or GPL native codecs
         run: |
           set -euo pipefail
