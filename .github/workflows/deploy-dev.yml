@@ -231,6 +231,8 @@ jobs:
           APP_LINK_ANDROID_SHA256: ${{ vars.DEV_APP_LINK_ANDROID_SHA256 }}
           APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
+          bash ../scripts/promotion/checks/check-recaptcha-site-key.sh ||
+            echo "::warning title=App Check is off on the web::Set the variable DEV_RECAPTCHA_SITE_KEY. Without it this build sends no App Check token, and an API that enforces App Check refuses it."
           flutter build web --release \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=dev \
@@ -377,3 +379,10 @@ jobs:
         # Deploy from the repo root: app/firebase.json (flutterfire metadata only) would otherwise shadow the root
         # firebase.json that defines hosting (public: app/build/web) and the /api/** rewrite.
         run: firebase deploy --only hosting --project "${PROJECT}" --non-interactive
+
+      - name: Smoke the web app through Hosting
+        if: success() && steps.mode.outputs.dry_run == 'false'
+        timeout-minutes: 5
+        env:
+          PROJECT: ${{ vars.DEV_PROJECT_ID }}
+        run: bash scripts/promotion/smoke/hosting-smoke.sh "https://${PROJECT}.web.app" app/build/web

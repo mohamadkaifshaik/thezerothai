@@ -48,7 +48,7 @@ while IFS= read -r p || [ -n "$p" ]; do
 	# The e2ee smoke group is a second, independent classification: a path can be in it and in one of the kinds below.
 	case "$p" in
 	backend/internal/messaging/* | backend/internal/keys/* | backend/internal/moderation/* | backend/internal/graph/* | backend/internal/identity/* | backend/internal/apiserver/* | backend/pkg/* | backend/cmd/* | backend/gen/* | backend/go.mod | backend/go.sum) e2ee=1 ;;
-	app/lib/features/messages/* | app/lib/features/keys/* | app/lib/features/graph/data/* | app/lib/features/moderation/data/* | app/lib/features/onboarding/data/* | app/lib/features/account/data/* | app/lib/core/vault/* | app/lib/core/crypto/* | app/lib/core/storage/* | app/lib/core/network/* | app/lib/core/feature_flags/* | app/lib/gen/* | app/test/e2e_emulator/* | app/test/support/fakes/fake_crypto_engine.dart | app/pubspec.yaml | app/pubspec.lock) e2ee=1 ;;
+	app/lib/features/messages/* | app/lib/features/keys/* | app/lib/features/graph/data/* | app/lib/features/moderation/data/* | app/lib/features/onboarding/data/* | app/lib/features/account/data/* | app/lib/core/vault/* | app/lib/core/crypto/* | app/lib/core/session/* | app/lib/core/storage/* | app/lib/core/network/* | app/lib/core/feature_flags/* | app/lib/gen/* | app/test/e2e_emulator/* | app/test/support/fakes/fake_crypto_engine.dart | app/pubspec.yaml | app/pubspec.lock) e2ee=1 ;;
 	esac
 	case "$p" in
 	docs/* | .claude/* | scratchpad/* | README.md | releases/*.md) ;;
@@ -56,9 +56,10 @@ while IFS= read -r p || [ -n "$p" ]; do
 	crypto/*) crypto=1 android=1 ;;
 	app/rust/*) app=1 crypto=1 android=1 ;;
 	app/integration_test/post_video_test.dart | app/integration_test/fixtures/feed-clip.mp4) app=1 android=1 crypto_web=1 ;;
-	app/lib/core/crypto/* | app/integration_test/* | app/web/*) app=1 crypto=1 ;;
-	app/lib/features/media/*) app=1 android=1 crypto_web=1 ;;
-	app/lib/core/vault/* | app/lib/core/storage/* | app/lib/features/keys/* | app/lib/features/messages/* | app/lib/features/posts/* | app/lib/shared/widgets/post/* | app/test_driver/*) app=1 crypto_web=1 ;;
+	app/lib/core/crypto/*) app=1 crypto=1 android=1 ;;
+	app/integration_test/* | app/web/*) app=1 crypto=1 ;;
+	app/lib/features/media/* | app/lib/shared/media/*) app=1 android=1 crypto_web=1 ;;
+	app/lib/core/vault/* | app/lib/core/session/* | app/lib/core/storage/* | app/lib/features/keys/* | app/lib/features/messages/* | app/lib/features/posts/* | app/lib/shared/widgets/post/* | app/test_driver/*) app=1 crypto_web=1 ;;
 	app/pubspec.yaml | app/pubspec.lock) app=1 android=1 crypto_web=1 ;;
 	app/rust_builder/* | app/android/*) app=1 android=1 ;;
 	app/*) app=1 ;;

@@ -63,7 +63,7 @@ for p in "${all_plugins[@]}"; do
       fi ;;
     ignored:*)
       svc=${no_loader[$p]#ignored:} ffcfg=$app/web/flutterfire_config.js index=$app/web/index.html
-      grep -qE "flutterfire_ignore_scripts *= *\[[^]]*['\"]$svc['\"]" "$ffcfg" 2>/dev/null \
+      grep -qE "flutterfire_ignore_scripts *= *\[[^]]*['\"]${svc}['\"]" "$ffcfg" 2>/dev/null \
         || { echo "FAIL: $p is exempt only while $ffcfg ignores '$svc' (window.flutterfire_ignore_scripts)" >&2; exit 1; }
       cfg_tag=$(grep -nE '<script[^>]*src="(/)?flutterfire_config\.js"' "$index" | head -n1)
       boot_line=$(grep -nE '<script[^>]*src="(/)?flutter_bootstrap\.js"' "$index" | head -n1 | cut -d: -f1)

@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 15 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -62,18 +64,42 @@ jobs:
             echo "::endgroup::"
           done
 
+      # No cloud identity and no state: these run on every pull request, Dependabot's included, also while the plan job skips an env.
+      - name: terraform validate (each env)
+        working-directory: infra/terraform
+        run: |
+          set -euo pipefail
+          for env in dev prod; do
+            (cd "envs/$env" && terraform init -backend=false -input=false >/dev/null && terraform validate -no-color)
+          done
+
+      - name: terraform test (modules with *.tftest.hcl)
+        working-directory: infra/terraform
+        run: |
+          set -euo pipefail
+          for dir in $(find modules -name '*.tftest.hcl' -printf '%h\n' | sort -u); do
+            echo "::group::terraform test $dir"
+            (cd "$dir" && terraform init -backend=false -input=false >/dev/null && terraform test -no-color)
+            echo "::endgroup::"
+          done
+
+      # Fails on any finding outside skip_check, which holds the ones this project has decided against:
+      #   CKV_GCP_62   access logs of the buckets: cost, and they would record who opened which file
+      #   CKV_GCP_78   bucket versioning: a deleted photo or export must be gone (privacy)
+      #   CKV_GCP_83, _84   customer-managed keys for Pub/Sub and Artifact Registry: Google's default encryption is enough here
+      #   CKV_GCP_125  the GitHub OIDC condition: checkov cannot evaluate modules/iam's expression, which pins repository, workflow and ref
       - name: checkov (dev)
         uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
         with:
           directory: infra/terraform/envs/dev
-          soft_fail: true # don't block PRs on checkov MEDIUM+ findings yet; surfaced in the PR checks tab
+          skip_check: CKV_GCP_62,CKV_GCP_78,CKV_GCP_83,CKV_GCP_84,CKV_GCP_125
           framework: terraform
 
       - name: checkov (prod)
         uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
         with:
           directory: infra/terraform/envs/prod
-          soft_fail: true
+          skip_check: CKV_GCP_62,CKV_GCP_78,CKV_GCP_83,CKV_GCP_84,CKV_GCP_125
           framework: terraform
 
   plan:
@@ -106,6 +132,8 @@ jobs:
         working-directory: infra/terraform/envs/${{ matrix.env }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Skip an env until it has been bootstrapped (first apply is local).
       - name: Env bootstrapped?

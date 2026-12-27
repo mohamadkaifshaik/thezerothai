@@ -12,10 +12,10 @@ that a caller fetched with gcloud, so their logic is testable with no credential
 | Workflow | Scripts, in order |
 |---|---|
 | `ci.yml`, job `promotion-scripts` | the fixture tests, `check-field-overrides.sh`, `check-flag-registry.sh`, `check-until-dates.sh` |
-| `deploy-dev.yml` | `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-stale-commit.sh`, `wait-firestore-indexes.sh`, `deploy-media-screen.sh`, `promote-dev.sh` (and again with `RECOVER=true`), `deploy-media-screen.sh rollback` when that failed |
+| `deploy-dev.yml` | `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-stale-commit.sh`, `wait-firestore-indexes.sh`, `deploy-media-screen.sh`, `promote-dev.sh` (and again with `RECOVER=true`), `deploy-media-screen.sh rollback` when that failed, `hosting-smoke.sh` |
 | `release-prod.yml` | `check-release-commit.sh`, `check-field-overrides.sh`, `billing-config.sh`, `check-mobile-origin.sh`, `validate-revision.sh`; `mobile-billing-defines.sh` in the mobile builds; `check-ios-crypto.sh` before the iOS build |
-| `promote-prod.yml` | `check-release-commit.sh`, `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-candidate-image.sh`, `validate-revision.sh`, `wait-firestore-indexes.sh`, `prod-canary.sh`, `prod-rollback.sh`; at stage 10 also `deploy-media-screen.sh`, at stage 100 also `check-recaptcha-site-key.sh` |
-| By hand | `prod-smoke.sh`, and `check-well-known.sh` (the app-link files under `app/web/.well-known` hold no placeholders) |
+| `promote-prod.yml` | `check-release-commit.sh`, `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-candidate-image.sh`, `validate-revision.sh`, `wait-firestore-indexes.sh`, `prod-canary.sh`, `prod-rollback.sh`; at stage 10 also `deploy-media-screen.sh`, at stage 100 also `check-recaptcha-site-key.sh` and `hosting-smoke.sh` |
+| By hand | `prod-smoke.sh` |
 
 `promote-dev.sh` runs `validate-revision.sh`, `check-traffic.sh`, `resolve-rollback.sh`, `authenticated-smoke.sh` and
 `bookmarks-smoke.sh` itself.
@@ -195,3 +195,12 @@ Usage: `check-until-dates.sh [dir]` (default `infra/terraform`). Fails when a ti
 token for an App Check token and send it on every call, sign-in included; a refused debug token fails the smoke. Without it they
 print `App Check: not sent`, and a project that enforces App Check refuses them. Set-up and rotation:
 `docs/runbooks/auth-production-signoff.md`, section 3.
+
+## hosting-smoke.sh (deploy-dev, promote-prod)
+`hosting-smoke.sh <origin> [<web-out-dir>]` reads the site as a browser would, after the Hosting deploy: the landing page and an app route
+with their security header, the exact build that was deployed, the encryption wasm, the rewrites to the API and the app-link file. It is
+read only. Hosting has no automatic rollback; the workflow's message says how to go back.
+
+## billing-config.sh as a kill switch
+`BILLING_CONFIG_ENABLED=false` removes every billing setting from the next candidate. Leaving the variable unset changes nothing. Terraform
+carries through what the service has (`preserve_deployed_billing_env`), so it does not bring them back.
