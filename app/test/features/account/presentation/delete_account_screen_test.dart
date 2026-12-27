@@ -805,6 +805,25 @@ void main() {
       expect(find.text('Your account is being deleted'), findsOneWidget);
     });
 
+    testWidgets('the password can be shown while it is typed', (tester) async {
+      stubPasswordReauth();
+      await pump(tester, size: const Size(800, 1400));
+      await typePassword(tester, 's3cret');
+      bool hidden() => tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const ValueKey('delete-account-password')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .obscureText;
+      expect(hidden(), isTrue);
+      expect(find.byTooltip('Show password'), findsOneWidget);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(hidden(), isFalse);
+    });
+
     testWidgets('a wrong password shows the error under the field and '
         'deletes nothing; fixing it retries with the same key', (tester) async {
       stubPasswordReauth(wrong: 'bad');

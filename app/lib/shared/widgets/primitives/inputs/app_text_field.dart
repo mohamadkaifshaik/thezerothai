@@ -1,12 +1,11 @@
-import '../../../../core/icons/dz_icons.dart';
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icon_data.dart';
-
-import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import 'app_choice_field.dart';
 
 /// What a field collects. It decides the autofill hints, the keyboard and the
@@ -22,18 +21,22 @@ enum AppFieldKind {
   ),
   currentPassword(
     autofillHints: [AutofillHints.password],
-    keyboardType: TextInputType.visiblePassword,
+    keyboardType: TextInputType.text,
     isSecret: true,
   ),
   newPassword(
     autofillHints: [AutofillHints.newPassword],
-    keyboardType: TextInputType.visiblePassword,
+    keyboardType: TextInputType.text,
     isSecret: true,
   ),
   oneTimeCode(
     autofillHints: [AutofillHints.oneTimeCode],
     keyboardType: TextInputType.number,
   ),
+
+  /// Taken letter by letter: a handle, a web address, a word to type again.
+  /// Never corrected; autofill hints are optional.
+  verbatim(autofillHints: <String>[], keyboardType: TextInputType.text),
 
   /// Free text; autofill hints are optional (see [AppTextField.autofillHints]).
   plain(autofillHints: <String>[], keyboardType: TextInputType.text);
@@ -44,283 +47,315 @@ enum AppFieldKind {
     this.isSecret = false,
   });
 
-  /// Platform autofill hints for this kind (empty for [plain]).
+  /// Platform autofill hints for this kind (empty for [verbatim] and
+  /// [plain]).
   final List<String> autofillHints;
   final TextInputType keyboardType;
 
   /// Passwords start obscured and get a show/hide toggle.
   final bool isSecret;
 
-  /// Credentials: autocorrect and suggestions are off so secrets and handles
-  /// are not sent to a keyboard dictionary.
+  /// Autocorrect and suggestions are off, so that secrets and handles are not
+  /// sent to a keyboard dictionary.
   bool get isCredential => this != plain;
+
+  /// The caller may name the autofill hints.
+  bool get takesHints => this == plain || this == verbatim;
 }
 
-/// Minimum height of a multiline [AppTextField.area] (dp).
-const double _areaMinHeight = 96;
-
-/// A text field with a visible label above it, an optional hint under the
-/// label, and an error or confirmation message under the field (dz.css
-/// `.field`, `.hint`, `.err`, `.ok`).
+/// The one text field of the app's forms: its [label] above an outlined box,
+/// and under it the [error] or the [helper], with the count ("9 / 50") at the
+/// end of the same line. The borders and the fill are the theme's.
 ///
-/// Semantics: the field node carries the label, the hint (or, while there is
-/// an error, the error) and `validationResult`. The error row is a separate
-/// live region, so it is spoken once when it appears or its text changes and
-/// not again on rebuilds; the decoration's own error text is not used, which
-/// avoids a second announcement. Errors are never colour alone: they carry an
-/// icon and text.
+/// Fields that are a page to write on, a chat box, a search or part of the
+/// photo editor are not form fields and keep their own look.
 ///
-/// Errors are controlled through [errorText] (state lives in the cubit).
+/// Semantics: the field carries the label, the count, and the helper or the
+/// error, and says that it is invalid. The error is also a live region, so it
+/// is spoken once when it appears or changes; a helper with a [helperColor]
+/// (how a check went) is one too. An error is never colour alone: it has an
+/// icon.
+///
+/// The field is keyed `field-<label>`, or `field-<fieldName>`.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
     required this.label,
-    required this.kind,
     this.controller,
     this.focusNode,
-    this.hint,
-    this.errorText,
-    this.okText,
-    this.semanticsLabel,
-    this.autofillHints,
-    this.counter,
-    this.area = false,
-    this.minLines,
-    this.maxLines,
-    this.maxLength,
+    this.kind = AppFieldKind.plain,
     this.enabled = true,
-    this.autofocus = false,
     this.readOnly = false,
-    this.obscure,
+    this.autofocus = false,
+    this.hint,
+    this.helper,
+    this.helperColor,
+    this.error,
+    this.limit,
+    this.remaining,
+    this.minLines,
+    this.maxLines = 1,
+    this.prefixText,
+    this.prefixIcon,
+    this.suffixIcon,
+    this.fieldName,
+    this.semanticsLabel,
+    this.gapAbove = 0,
     this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.none,
     this.inputFormatters,
+    this.autofillHints,
     this.onChanged,
     this.onSubmitted,
-    this.onEditingComplete,
   }) : assert(
-         kind == AppFieldKind.plain || autofillHints == null,
-         'autofillHints can only be overridden for AppFieldKind.plain',
+         autofillHints == null ||
+             kind == AppFieldKind.plain ||
+             kind == AppFieldKind.verbatim,
+         'the other kinds have autofill hints of their own',
+       ),
+       assert(
+         suffixIcon == null ||
+             kind != AppFieldKind.currentPassword &&
+                 kind != AppFieldKind.newPassword,
+         'a secret has its show and hide button there',
        );
 
-  /// Sentence-case label shown above the field.
+  /// In sentence case, above the box.
   final String label;
-  final AppFieldKind kind;
   final TextEditingController? controller;
   final FocusNode? focusNode;
+  final AppFieldKind kind;
+  final bool enabled;
 
-  /// Muted help under the field; [errorText] or [okText] takes its place.
+  /// A stored value, with a [suffixIcon] that acts on it (Edit profile's
+  /// Remove).
+  final bool readOnly;
+  final bool autofocus;
+
+  /// In the box while it is empty.
   final String? hint;
 
-  /// The error. Non-empty shows the error row (icon + text), turns the border
-  /// to the error colour and announces it as a live region.
-  final String? errorText;
+  /// Under the box; an [error] takes its place.
+  final String? helper;
 
-  /// A confirmation under the field (dz.css `.ok`); ignored while
-  /// [errorText] is set.
-  final String? okText;
+  /// The [helper]'s colour when it says how a check went; it is then
+  /// announced as it changes.
+  final Color? helperColor;
+  final String? error;
 
-  /// Replaces [label] in the field's spoken name when the visible label alone
-  /// is not enough.
+  /// The characters allowed, and those left under it: the count shows with
+  /// both.
+  final int? limit;
+  final int? remaining;
+  final int? minLines;
+  final int maxLines;
+
+  /// Always before the text ("@").
+  final String? prefixText;
+
+  /// A muted glyph before the text.
+  final DzIconData? prefixIcon;
+
+  /// Not for a secret [kind], which has its show and hide button there.
+  final Widget? suffixIcon;
+  final String? fieldName;
+
+  /// In place of [label] when spoken.
   final String? semanticsLabel;
 
-  /// Hints for [AppFieldKind.plain] only; other kinds carry their own.
-  final List<String>? autofillHints;
-
-  /// Slot for a `CharacterCounter` (placed in the decoration's counter).
-  final Widget? counter;
-
-  /// Multiline area: at least 96 dp tall.
-  final bool area;
-  final int? minLines;
-  final int? maxLines;
-  final int? maxLength;
-  final bool enabled;
-  final bool autofocus;
-  final bool readOnly;
-
-  /// Initial obscuring for secret kinds (default true there, false otherwise).
-  /// Only secret kinds show the toggle.
-  final bool? obscure;
+  /// Over the label, in a form that does not space its fields itself.
+  final double gapAbove;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
   final List<TextInputFormatter>? inputFormatters;
+
+  /// For a [kind] without hints of its own ([AppFieldKind.takesHints]).
+  final List<String>? autofillHints;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
-  final VoidCallback? onEditingComplete;
 
   /// The autofill hints this field passes to the platform.
-  List<String> get effectiveAutofillHints => kind == AppFieldKind.plain
-      ? (autofillHints ?? const <String>[])
-      : kind.autofillHints;
+  List<String> get effectiveAutofillHints =>
+      kind.takesHints ? autofillHints ?? const <String>[] : kind.autofillHints;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
 
 class _AppTextFieldState extends State<AppTextField> {
-  late bool _obscured = widget.obscure ?? widget.kind.isSecret;
+  late bool _obscured = widget.kind.isSecret;
 
-  bool get _hasError => (widget.errorText ?? '').isNotEmpty;
-  bool get _hasOk => !_hasError && (widget.okText ?? '').isNotEmpty;
-  bool get _hasHint => (widget.hint ?? '').isNotEmpty;
+  String? get _error => (widget.error ?? '').isEmpty ? null : widget.error;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final colors = context.appColors;
+    final fields = theme.inputDecorationTheme;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final textStyle = appFieldTextStyle(theme);
     final kind = widget.kind;
     final hints = widget.effectiveAutofillHints;
-    final secret = kind.isSecret;
-    final multiline = widget.area;
-    final label = widget.semanticsLabel ?? widget.label;
-    // While there is an error it is the more useful hint.
-    final spokenHint = _hasError
-        ? widget.errorText
-        : (_hasHint ? widget.hint : null);
-
-    final field = TextFormField(
-      controller: widget.controller,
-      focusNode: widget.focusNode,
-      enabled: widget.enabled,
-      autofocus: widget.autofocus,
-      readOnly: widget.readOnly,
-      obscureText: secret && _obscured,
-      autofillHints: hints.isEmpty ? null : hints,
-      keyboardType:
-          widget.keyboardType ??
-          (multiline ? TextInputType.multiline : kind.keyboardType),
-      textInputAction:
-          widget.textInputAction ??
-          (multiline ? TextInputAction.newline : null),
-      textCapitalization: widget.textCapitalization,
-      autocorrect: !kind.isCredential,
-      enableSuggestions: !kind.isCredential,
-      inputFormatters: widget.inputFormatters,
-      maxLength: widget.maxLength,
-      maxLengthEnforcement: MaxLengthEnforcement.enforced,
-      minLines: multiline ? (widget.minLines ?? 4) : widget.minLines,
-      maxLines: secret
-          ? 1
-          : (multiline ? (widget.maxLines ?? 10) : widget.maxLines ?? 1),
-      style: appFieldTextStyle(theme),
-      onChanged: widget.onChanged,
-      onFieldSubmitted: widget.onSubmitted,
-      onEditingComplete: widget.onEditingComplete,
-      // The message is drawn below, as its own live region. forceErrorText
-      // turns the border red; the zero-size builder keeps the decoration from
-      // adding a second, spoken copy of the text.
-      forceErrorText: _hasError ? widget.errorText : null,
-      errorBuilder: (context, error) => const SizedBox.shrink(),
-      decoration: InputDecoration(
-        counter: widget.counter,
-        // We draw the length counter ourselves via [counter] or not at all.
-        counterText: widget.counter == null ? '' : null,
-        suffixIcon: secret
-            ? IconButton(
-                tooltip: _obscured ? 'Show password' : 'Hide password',
-                icon: DzIcon(_obscured ? DzIcons.eye : DzIcons.eyeOff),
-                onPressed: () => setState(() => _obscured = !_obscured),
-              )
-            : null,
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(
-          child: Text(widget.label, style: appFieldLabelStyle(theme)),
-        ),
-        const SizedBox(height: 7),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: multiline ? _areaMinHeight : 0,
+    final multiline = widget.maxLines != 1;
+    final error = _error;
+    final left = widget.limit == null ? null : widget.remaining;
+    final spokenCount = switch (left) {
+      null => '',
+      < 0 => '. Characters over the limit: ${-left}',
+      _ => '. Characters remaining: $left',
+    };
+    final border = error == null ? fields.enabledBorder : fields.errorBorder;
+    return Padding(
+      padding: EdgeInsets.only(top: widget.gapAbove),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Text(widget.label, style: appFieldLabelStyle(theme)),
           ),
-          child: Semantics(
-            label: label,
-            hint: spokenHint,
-            validationResult: _hasError
-                ? SemanticsValidationResult.invalid
-                : SemanticsValidationResult.none,
-            child: field,
-          ),
-        ),
-        if (_hasError)
-          _Message(
-            key: const ValueKey('app-text-field-error'),
-            text: widget.errorText!,
-            icon: DzIcons.warning,
-            color: scheme.error,
-            live: true,
-          )
-        else if (_hasOk)
-          _Message(
-            key: const ValueKey('app-text-field-ok'),
-            text: widget.okText!,
-            icon: DzIcons.checkCircle,
-            color: colors.selectedIndicator,
-            live: true,
-          )
-        else if (_hasHint)
-          Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: ExcludeSemantics(
-              child: Text(
-                widget.hint!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+          const SizedBox(height: 7),
+          Semantics(
+            label: '${widget.semanticsLabel ?? widget.label}$spokenCount',
+            hint: error ?? widget.helper,
+            validationResult: error == null
+                ? SemanticsValidationResult.none
+                : SemanticsValidationResult.invalid,
+            child: TextField(
+              key: ValueKey('field-${widget.fieldName ?? widget.label}'),
+              controller: widget.controller,
+              focusNode: widget.focusNode,
+              enabled: widget.enabled,
+              readOnly: widget.readOnly,
+              autofocus: widget.autofocus,
+              obscureText: kind.isSecret && _obscured,
+              minLines: widget.minLines,
+              maxLines: widget.maxLines,
+              textInputAction: widget.textInputAction,
+              textCapitalization: widget.textCapitalization,
+              keyboardType:
+                  widget.keyboardType ??
+                  (multiline ? TextInputType.multiline : kind.keyboardType),
+              autocorrect: !kind.isCredential,
+              enableSuggestions: !kind.isCredential,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              inputFormatters: widget.inputFormatters,
+              autofillHints: hints.isEmpty ? null : hints,
+              style: textStyle,
+              textAlignVertical: TextAlignVertical.center,
+              decoration: InputDecoration(
+                isDense: true,
+                constraints: const BoxConstraints(minHeight: 52),
+                hintText: widget.hint,
+                hintStyle: textStyle?.copyWith(color: muted),
+                prefixIcon: switch (widget.prefixIcon) {
+                  final icon? => DzIcon(
+                    icon,
+                    size: AppIconSize.md,
+                    color: muted,
+                  ),
+                  null => null,
+                },
+                prefixIconConstraints: const BoxConstraints(minWidth: 42),
+                prefix: switch (widget.prefixText) {
+                  final text? => ExcludeSemantics(
+                    child: Text(text, style: textStyle),
+                  ),
+                  null => null,
+                },
+                // Shows the prefix of an empty field too.
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                suffixIcon: kind.isSecret ? _eye(muted) : widget.suffixIcon,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.fieldHorizontal,
+                  vertical: (widget.minLines ?? widget.maxLines) == 1 ? 14 : 12,
                 ),
+                enabledBorder: border,
+                disabledBorder: border,
+                focusedBorder: error == null
+                    ? fields.focusedBorder
+                    : fields.focusedErrorBorder,
               ),
             ),
           ),
-      ],
+          if (error != null || widget.helper != null || left != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  Expanded(child: _message(theme)),
+                  if (left != null)
+                    ExcludeSemantics(
+                      child: Text(
+                        '${widget.limit! - left} / ${widget.limit}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: left < 0 ? theme.colorScheme.error : muted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
-}
 
-/// The error / ok row. A live region on its own node: it is spoken when it
-/// appears or its text changes, and not on rebuilds with the same text.
-class _Message extends StatelessWidget {
-  const _Message({
-    super.key,
-    required this.text,
-    required this.icon,
-    required this.color,
-    required this.live,
-  });
+  Widget _eye(Color color) => IconButton(
+    tooltip: _obscured ? 'Show password' : 'Hide password',
+    icon: DzIcon(
+      _obscured ? DzIcons.eye : DzIcons.eyeOff,
+      size: AppIconSize.md,
+      color: color,
+    ),
+    onPressed: widget.enabled
+        ? () => setState(() => _obscured = !_obscured)
+        : null,
+  );
 
-  final String text;
-  final DzIconData icon;
-  final Color color;
-  final bool live;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: color);
-    return Padding(
-      padding: const EdgeInsets.only(top: 7),
+  /// The error, else the helper. A plain helper is spoken with the field.
+  Widget _message(ThemeData theme) {
+    final error = _error;
+    final text = error ?? widget.helper;
+    if (text == null) return const SizedBox.shrink();
+    final color = error == null
+        ? widget.helperColor ?? theme.colorScheme.onSurfaceVariant
+        : theme.colorScheme.error;
+    final line = Text(
+      text,
+      style: theme.textTheme.bodySmall?.copyWith(color: color),
+    );
+    if (error == null && widget.helperColor == null) {
+      return ExcludeSemantics(child: line);
+    }
+    return KeyedSubtree(
+      key: ValueKey('app-text-field-${error == null ? 'helper' : 'error'}'),
       child: Semantics(
-        liveRegion: live,
         container: true,
+        liveRegion: true,
         label: text,
-        child: ExcludeSemantics(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: DzIcon(icon, size: AppIconSize.sm, color: color),
+        excludeSemantics: true,
+        child: error == null
+            ? line
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpacing.xs,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: DzIcon(
+                      DzIcons.warning,
+                      size: AppIconSize.sm,
+                      color: color,
+                    ),
+                  ),
+                  Expanded(child: line),
+                ],
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(child: Text(text, style: style)),
-            ],
-          ),
-        ),
       ),
     );
   }

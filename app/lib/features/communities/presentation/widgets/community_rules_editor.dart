@@ -227,38 +227,34 @@ class _RuleCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpacing.sm,
                 children: [
-                  communityCounted(
-                    fields.title,
-                    kCommunityRuleTitleMaxLength,
-                    AppTextField(
-                      label: 'Rule $number title',
-                      kind: AppFieldKind.plain,
-                      controller: fields.title,
-                      textInputAction: TextInputAction.next,
-                      errorText:
-                          checked && titleIssue == CommunityTextIssue.empty
-                          ? 'Give the rule a title.'
-                          : communityFieldError(
-                              titleIssue,
-                              max: kCommunityRuleTitleMaxLength,
-                            ),
-                    ),
+                  AppTextField(
+                    label: 'Rule $number title',
+                    controller: fields.title,
+                    textInputAction: TextInputAction.next,
+                    error: checked && titleIssue == CommunityTextIssue.empty
+                        ? 'Give the rule a title.'
+                        : communityFieldError(
+                            titleIssue,
+                            max: kCommunityRuleTitleMaxLength,
+                          ),
+                    limit: kCommunityRuleTitleMaxLength,
+                    remaining:
+                        kCommunityRuleTitleMaxLength -
+                        communityTextLength(fields.title.text),
                   ),
-                  communityCounted(
-                    fields.text,
-                    kCommunityRuleTextMaxLength,
-                    AppTextField(
-                      label: 'Rule $number details',
-                      kind: AppFieldKind.plain,
-                      controller: fields.text,
-                      area: true,
-                      minLines: 3,
-                      maxLines: 5,
-                      errorText: communityFieldError(
-                        communityRuleTextIssue(fields.text.text),
-                        max: kCommunityRuleTextMaxLength,
-                      ),
+                  AppTextField(
+                    label: 'Rule $number details',
+                    controller: fields.text,
+                    minLines: 3,
+                    maxLines: 5,
+                    error: communityFieldError(
+                      communityRuleTextIssue(fields.text.text),
+                      max: kCommunityRuleTextMaxLength,
                     ),
+                    limit: kCommunityRuleTextMaxLength,
+                    remaining:
+                        kCommunityRuleTextMaxLength -
+                        communityTextLength(fields.text.text),
                   ),
                 ],
               ),
@@ -269,38 +265,3 @@ class _RuleCard extends StatelessWidget {
     ),
   );
 }
-
-/// A field with its "13 / 30" counter under it, spoken "13 of 30 characters";
-/// past the limit it turns to the error colour.
-Widget communityCounted(TextEditingController text, int max, Widget field) =>
-    ListenableBuilder(
-      listenable: text,
-      builder: (context, _) {
-        final theme = Theme.of(context);
-        final used = communityTextLength(text.text);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            field,
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Semantics(
-                label: '$used of $max characters',
-                excludeSemantics: true,
-                child: Text(
-                  '$used / $max',
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: used > max
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );

@@ -14,7 +14,7 @@ import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../../location/domain/location_models.dart';
@@ -305,7 +305,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
       ),
       Padding(
         padding: _inset,
-        child: AppLabeledField(
+        child: AppTextField(
           label: 'Display name',
           controller: _name,
           enabled: !state.isSaving,
@@ -316,11 +316,12 @@ class _EditProfileViewState extends State<_EditProfileView> {
           remaining: state.displayNameRemaining,
           error: displayNameFieldError(state.displayNameProblem),
           onChanged: cubit.displayNameChanged,
+          gapAbove: AppSpacing.md,
         ),
       ),
       Padding(
         padding: _inset,
-        child: AppLabeledField(
+        child: AppTextField(
           label: 'Bio',
           controller: _bio,
           enabled: !state.isSaving,
@@ -333,6 +334,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
           remaining: state.bioRemaining,
           error: bioFieldError(state.bioProblem),
           onChanged: cubit.bioChanged,
+          gapAbove: AppSpacing.md,
         ),
       ),
       if (pair && location != null)
@@ -398,7 +400,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
   }
 
   Widget _statusField(EditProfileCubit cubit, EditProfileState state) =>
-      AppLabeledField(
+      AppTextField(
         label: 'Status',
         controller: _status,
         autofocus: _statusOpen,
@@ -412,6 +414,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
             normalizeProfileStatus(state.profileStatus).runes.length,
         error: profileStatusError(state.profileStatus),
         onChanged: cubit.profileStatusChanged,
+        gapAbove: AppSpacing.md,
       );
 
   /// Null when there is none and none can be set.
@@ -427,7 +430,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
         onRemove: cubit.removeLocation,
       );
     }
-    return AppLabeledField(
+    return AppTextField(
       key: const ValueKey('edit-location'),
       label: _locationLabel,
       fieldName: 'Location',
@@ -461,6 +464,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
           ? kLocationRejectedMessage
           : locationFieldError(state.locationProblem),
       onChanged: cubit.locationChanged,
+      gapAbove: AppSpacing.md,
     );
   }
 
@@ -473,7 +477,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
   /// and says the value goes when the form is saved; there is no way to type
   /// a new one. [noun] is lower case, for the button's spoken label ("Remove
   /// location").
-  AppLabeledField _removableField(
+  AppTextField _removableField(
     EditProfileState state, {
     required TextEditingController controller,
     required String label,
@@ -482,7 +486,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     required VoidCallback onRemove,
   }) {
     final canRemove = !state.removalRefused;
-    return AppLabeledField(
+    return AppTextField(
       key: ValueKey('edit-$noun'),
       label: label,
       fieldName: noun == 'location' ? 'Location' : null,
@@ -501,6 +505,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
               tooltip: 'Remove $noun',
               onPressed: state.isSaving ? null : onRemove,
             ),
+      gapAbove: AppSpacing.md,
     );
   }
 }

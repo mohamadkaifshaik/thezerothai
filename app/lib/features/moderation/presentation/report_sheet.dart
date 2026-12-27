@@ -12,7 +12,7 @@ import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_note.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
@@ -198,7 +198,7 @@ class _FormState extends State<_Form> {
                   child: AppNote(widget.otherReasonNote!),
                 ),
             ],
-            AppLabeledField(
+            AppTextField(
               label: 'Add details',
               hint: 'Optional',
               controller: _note,
@@ -211,6 +211,7 @@ class _FormState extends State<_Form> {
                   ? kMaxReportNoteCodePoints
                   : null,
               remaining: state.noteRemaining,
+              gapAbove: AppSpacing.md,
             ),
             if (state.error case final error?)
               Padding(

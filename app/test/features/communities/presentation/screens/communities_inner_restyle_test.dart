@@ -370,7 +370,10 @@ void main() {
           tester.getRect(_inPage(find.text('0 / 30'))).top,
           greaterThanOrEqualTo(name.bottom),
         );
-        expect(find.bySemanticsLabel('0 of 30 characters'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('Name. Characters remaining: 30')),
+          findsOneWidget,
+        );
         for (final row in [
           'Private community',
           'Approve posts first',

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../domain/beacon_text_rules.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../cards/plan_card_frame.dart';
@@ -148,12 +148,11 @@ class PlanNoteField extends StatelessWidget {
   int get _left => kBeaconNoteMaxLength - beaconTextLength(controller.text);
 
   @override
-  Widget build(BuildContext context) => AppLabeledField(
+  Widget build(BuildContext context) => AppTextField(
     label: needed ? 'Note for $organiser' : 'Note for $organiser, optional',
     controller: controller,
     enabled: enabled,
     hint: 'Hi! I sketch on weekends too.',
-    gapAbove: 0,
     helper: needed ? '$kJoinNoteRequiredLine.' : null,
     minLines: 2,
     maxLines: 4,

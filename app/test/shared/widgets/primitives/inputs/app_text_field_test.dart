@@ -15,11 +15,14 @@ const _longError =
     'a different one has been saved on this account.';
 
 Widget _field({
-  String? hint,
-  String? errorText,
-  String? okText,
+  String? helper,
+  String? error,
+  Color? helperColor,
   AppFieldKind kind = AppFieldKind.plain,
-  bool area = false,
+  int maxLines = 1,
+  int? limit,
+  int? remaining,
+  bool enabled = true,
   List<String>? autofillHints,
   TextEditingController? controller,
   FocusNode? focusNode,
@@ -28,10 +31,13 @@ Widget _field({
   child: AppTextField(
     label: 'Email address',
     kind: kind,
-    hint: hint,
-    errorText: errorText,
-    okText: okText,
-    area: area,
+    helper: helper,
+    error: error,
+    helperColor: helperColor,
+    maxLines: maxLines,
+    limit: limit,
+    remaining: remaining,
+    enabled: enabled,
     autofillHints: autofillHints,
     controller: controller,
     focusNode: focusNode,
@@ -59,7 +65,7 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await pumpThemed(tester, _field(hint: 'We never share it.'));
+      await pumpThemed(tester, _field(helper: 'We never share it.'));
       final data = _fieldNode(tester).getSemanticsData();
       expect(data.label, contains('Email address'));
       expect(data.hint, contains('We never share it.'));
@@ -73,7 +79,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpThemed(
         tester,
-        _field(hint: 'We never share it.', errorText: 'Enter a valid email.'),
+        _field(helper: 'We never share it.', error: 'Enter a valid email.'),
       );
       final data = _fieldNode(tester).getSemanticsData();
       expect(data.label, contains('Email address'));
@@ -109,7 +115,7 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await pumpThemed(tester, _field(errorText: 'Enter a valid email.'));
+      await pumpThemed(tester, _field(error: 'Enter a valid email.'));
       final nodes = <SemanticsNode>[];
       void walk(SemanticsNode n) {
         final d = n.getSemanticsData();
@@ -140,19 +146,19 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await pumpThemed(tester, _field(errorText: 'Enter a valid email.'));
+      await pumpThemed(tester, _field(error: 'Enter a valid email.'));
       final finder = _live('app-text-field-error');
       final before = tester.getSemantics(finder);
       final beforeId = before.id;
       final beforeLabel = before.label;
       // Same text, rebuilt: same node, same label (no new semantics event).
-      await pumpThemed(tester, _field(errorText: 'Enter a valid email.'));
+      await pumpThemed(tester, _field(error: 'Enter a valid email.'));
       final after = tester.getSemantics(finder);
       expect(after.id, beforeId);
       expect(after.label, beforeLabel);
       expect(after.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
       // A changed message updates the same live node's label.
-      await pumpThemed(tester, _field(errorText: 'Email is required.'));
+      await pumpThemed(tester, _field(error: 'Email is required.'));
       expect(tester.getSemantics(finder).label, 'Email is required.');
       // No error: no live region at all.
       await pumpThemed(tester, _field());
@@ -160,25 +166,35 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the ok message is a live region in the indicator colour', (
+    testWidgets('a helper with a colour of its own is announced', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await pumpThemed(tester, _field(okText: 'Handle is available.'));
-      final node = tester.getSemantics(_live('app-text-field-ok'));
+      await pumpThemed(
+        tester,
+        _field(helper: 'Handle is available.', helperColor: Colors.teal),
+      );
+      final node = tester.getSemantics(_live('app-text-field-helper'));
       expect(node.label, 'Handle is available.');
-      expect(node.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+      expect(
+        tester.widget<Text>(find.text('Handle is available.')).style!.color,
+        Colors.teal,
+      );
       handle.dispose();
     });
 
-    testWidgets('the error wins over the ok message', (tester) async {
-      await pumpThemed(tester, _field(errorText: 'Bad.', okText: 'Good.'));
-      expect(find.text('Bad.'), findsOneWidget);
-      expect(find.text('Good.'), findsNothing);
+    testWidgets('a plain helper is the hint of the field and not read twice', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpThemed(tester, _field(helper: 'We never share it.'));
+      expect(_live('app-text-field-helper'), findsNothing);
+      expect(find.bySemanticsLabel('We never share it.'), findsNothing);
+      handle.dispose();
     });
 
     testWidgets('the error shows an icon as well as colour', (tester) async {
-      await pumpThemed(tester, _field(errorText: 'Enter a valid email.'));
+      await pumpThemed(tester, _field(error: 'Enter a valid email.'));
       expect(findDz(DzIcons.warning), findsOneWidget);
     });
   });
@@ -190,6 +206,7 @@ void main() {
       AppFieldKind.currentPassword: [AutofillHints.password],
       AppFieldKind.newPassword: [AutofillHints.newPassword],
       AppFieldKind.oneTimeCode: [AutofillHints.oneTimeCode],
+      AppFieldKind.verbatim: <String>[],
       AppFieldKind.plain: <String>[],
     };
 
@@ -210,7 +227,9 @@ void main() {
     }
 
     test('every credential kind has at least one hint', () {
-      for (final kind in AppFieldKind.values.where((k) => k.isCredential)) {
+      for (final kind in AppFieldKind.values.where(
+        (k) => k.isCredential && k != AppFieldKind.verbatim,
+      )) {
         expect(kind.autofillHints, isNotEmpty, reason: kind.name);
       }
     });
@@ -245,7 +264,37 @@ void main() {
     });
   });
 
+  group('verbatim text', () {
+    testWidgets('is not corrected, and may have autofill hints', (
+      tester,
+    ) async {
+      await pumpThemed(
+        tester,
+        _field(
+          kind: AppFieldKind.verbatim,
+          autofillHints: const [AutofillHints.newUsername],
+        ),
+      );
+      final text = tester.widget<TextField>(find.byType(TextField));
+      expect(text.autocorrect, isFalse);
+      expect(text.enableSuggestions, isFalse);
+      expect(text.obscureText, isFalse);
+      expect(text.autofillHints, [AutofillHints.newUsername]);
+    });
+  });
+
   group('password toggle', () {
+    testWidgets('is off with the field', (tester) async {
+      await pumpThemed(
+        tester,
+        _field(kind: AppFieldKind.currentPassword, enabled: false),
+      );
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+        isNull,
+      );
+    });
+
     testWidgets('starts obscured; the 48 dp toggle reveals it', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpThemed(tester, _field(kind: AppFieldKind.currentPassword));
@@ -274,25 +323,80 @@ void main() {
     });
   });
 
-  group('area, counter and controller', () {
-    testWidgets('the area is at least 96 dp tall', (tester) async {
-      await pumpThemed(tester, _field(area: true));
+  group('lines, count and controller', () {
+    testWidgets('several lines start with room for them', (tester) async {
+      await pumpThemed(
+        tester,
+        const AppTextField(label: 'Bio', minLines: 3, maxLines: 6),
+      );
       expect(
         tester.getSize(find.byType(TextField)).height,
-        greaterThanOrEqualTo(96),
+        greaterThanOrEqualTo(90),
       );
     });
 
-    testWidgets('the counter slot renders', (tester) async {
+    testWidgets('one line is 52 dp tall', (tester) async {
+      await pumpThemed(tester, _field());
+      expect(tester.getSize(find.byType(TextField)).height, 52);
+    });
+
+    testWidgets('the count is on the line of the error, at its end', (
+      tester,
+    ) async {
       await pumpThemed(
         tester,
-        const AppTextField(
-          label: 'Bio',
-          kind: AppFieldKind.plain,
-          counter: Text('7 / 160'),
+        _field(error: 'Too long.', limit: 10, remaining: -2),
+      );
+      final count = find.text('12 / 10');
+      expect(
+        tester.getCenter(count).dy,
+        moreOrLessEquals(
+          tester.getCenter(find.text('Too long.')).dy,
+          epsilon: 2,
         ),
       );
-      expect(find.text('7 / 160'), findsOneWidget);
+      expect(
+        tester.getRect(count).right,
+        tester.getRect(find.byType(TextField)).right,
+      );
+      expect(
+        tester.widget<Text>(count).style!.color,
+        Theme.of(tester.element(count)).colorScheme.error,
+      );
+    });
+
+    testWidgets('the count is spoken with the label', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpThemed(tester, _field(limit: 10, remaining: 7));
+      expect(
+        _fieldNode(tester).getSemanticsData().label,
+        contains('Email address. Characters remaining: 7'),
+      );
+      expect(find.bySemanticsLabel('3 / 10'), findsNothing);
+      await pumpThemed(tester, _field(limit: 10, remaining: -2));
+      expect(
+        _fieldNode(tester).getSemanticsData().label,
+        contains('Characters over the limit: 2'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the prefix shows while the field is empty', (tester) async {
+      await pumpThemed(
+        tester,
+        const AppTextField(label: 'Handle', prefixText: '@'),
+      );
+      expect(find.text('@').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('it is found by its name', (tester) async {
+      await pumpThemed(tester, _field());
+      expect(find.byKey(const ValueKey('field-Email address')), findsOneWidget);
+      await pumpThemed(
+        tester,
+        const AppTextField(label: 'What’s the plan?', fieldName: 'Title'),
+      );
+      expect(find.byKey(const ValueKey('field-Title')), findsOneWidget);
     });
 
     testWidgets('typing reaches the controller', (tester) async {
@@ -328,20 +432,13 @@ void main() {
           greaterThanOrEqualTo(3),
         );
 
-        InputBorder border() =>
-            tester
-                .widget<InputDecorator>(find.byType(InputDecorator))
-                .decoration
-                .enabledBorder ??
-            theme.inputDecorationTheme.enabledBorder!;
-        expect(border().borderSide.color, scheme.outline);
-
-        // The widget adds no borders of its own: the resolved ones are the theme's.
         final own = tester
-            .widget<TextField>(find.byType(TextField))
-            .decoration!;
-        expect(own.focusedBorder, theme.inputDecorationTheme.focusedBorder);
+            .widget<InputDecorator>(find.byType(InputDecorator))
+            .decoration;
+        // No look of its own: the borders are the theme's.
         expect(own.enabledBorder, theme.inputDecorationTheme.enabledBorder);
+        expect(own.focusedBorder, theme.inputDecorationTheme.focusedBorder);
+        expect(own.enabledBorder!.borderSide.color, scheme.outline);
 
         focus.requestFocus();
         await tester.pumpAndSettle();
@@ -363,7 +460,7 @@ void main() {
       ) async {
         await pumpThemed(
           tester,
-          _field(errorText: 'Enter a valid email.'),
+          _field(error: 'Enter a valid email.'),
           brightness: dark ? Brightness.dark : Brightness.light,
         );
         final context = tester.element(find.byType(TextField));
@@ -391,26 +488,21 @@ void main() {
       ) async {
         await pumpThemed(
           tester,
-          _field(errorText: 'Enter a valid email.'),
+          _field(error: 'Enter a valid email.'),
           brightness: dark ? Brightness.dark : Brightness.light,
         );
         final decorator = tester.widget<InputDecorator>(
           find.byType(InputDecorator),
         );
-        expect(decorator.decoration.error, isNotNull);
-        expect(
-          decorator.decoration.errorBorder,
-          Theme.of(tester.element(find.byType(TextField)))
-              .inputDecorationTheme
-              .errorBorder,
-        );
-        expect(
-          decorator.decoration.focusedErrorBorder,
-          Theme.of(tester.element(find.byType(TextField)))
-              .inputDecorationTheme
-              .focusedErrorBorder,
-        );
         final theme = Theme.of(tester.element(find.byType(TextField)));
+        expect(
+          decorator.decoration.enabledBorder,
+          theme.inputDecorationTheme.errorBorder,
+        );
+        expect(
+          decorator.decoration.focusedBorder,
+          theme.inputDecorationTheme.focusedErrorBorder,
+        );
         expect(
           theme.inputDecorationTheme.errorBorder!.borderSide.color,
           theme.colorScheme.error,
@@ -430,8 +522,8 @@ void main() {
           SingleChildScrollView(
             child: _field(
               kind: AppFieldKind.newPassword,
-              hint: 'Use at least 12 characters with a mix of words.',
-              errorText: _longError,
+              helper: 'Use at least 12 characters with a mix of words.',
+              error: _longError,
             ),
           ),
           brightness: env.brightness,
@@ -464,7 +556,7 @@ void main() {
       (tester, env) async {
         await pumpThemed(
           tester,
-          SingleChildScrollView(child: _field(hint: 'Hint')),
+          SingleChildScrollView(child: _field(helper: 'Hint')),
           brightness: env.brightness,
           size: env.size,
           textScale: env.textScale,

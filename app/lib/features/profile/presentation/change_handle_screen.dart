@@ -14,7 +14,7 @@ import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -210,13 +210,12 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     // Half a handle is not a mistake yet: the rule stays a hint.
     final refused =
         check == HandleCheckStatus.unavailable && said != kHandleFormatMessage;
-    return AppLabeledField(
+    return AppTextField(
       label: 'New handle',
       controller: _controller,
       enabled: !state.isSaving,
       prefixText: '@',
-      // A handle is not prose.
-      plainText: true,
+      kind: AppFieldKind.verbatim,
       textInputAction: TextInputAction.done,
       inputFormatters: [
         const LowerCaseTextFormatter(),
@@ -252,6 +251,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
       },
       onChanged: cubit.handleChanged,
       onSubmitted: (_) => onSave?.call(),
+      gapAbove: AppSpacing.md,
     );
   }
 }
