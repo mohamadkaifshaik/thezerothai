@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -492,6 +493,9 @@ func TestOrphanSweep_PanicInAWorkerIsAFailure(t *testing.T) {
 	res, err := e.sweeper.Sweep(context.Background(), sweepNow, 10)
 	if err == nil || res.Failed != 1 {
 		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	if strings.Contains(err.Error(), "boom") {
+		t.Errorf("the error carries the panic value: %v", err)
 	}
 }
 

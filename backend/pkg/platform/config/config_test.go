@@ -311,7 +311,7 @@ func TestLoad_ProdRequiresInternalOIDC(t *testing.T) {
 		clearEnv(t)
 		t.Setenv("ENV", "prod")
 		t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-prod")
-		t.Setenv("CURSOR_HMAC_KEY", "prod-secret")
+		t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 	}
 
 	t.Run("both unset", func(t *testing.T) {
@@ -348,7 +348,7 @@ func TestLoad_CORSOffByDefaultOutsideLocal(t *testing.T) {
 	clearEnv(t)
 	t.Setenv("ENV", "dev")
 	t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-dev")
-	t.Setenv("CURSOR_HMAC_KEY", "dev-secret")
+	t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 	t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api-xyz.a.run.app")
 	t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "sa@x.iam.gserviceaccount.com")
 
@@ -399,7 +399,7 @@ func TestLoad_DevAndProdLoadOnCloudRun(t *testing.T) {
 			t.Setenv("K_SERVICE", "api")
 			t.Setenv("ENV", env)
 			t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-"+env)
-			t.Setenv("CURSOR_HMAC_KEY", "secret")
+			t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 			t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api-xyz.a.run.app")
 			t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "sa@x.iam.gserviceaccount.com")
 			if _, err := Load(); err != nil {
@@ -423,7 +423,7 @@ func TestLoad_RejectsUnknownEnv(t *testing.T) {
 		clearEnv(t)
 		t.Setenv("ENV", env)
 		t.Setenv("FIREBASE_PROJECT_ID", "p")
-		t.Setenv("CURSOR_HMAC_KEY", "k")
+		t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 		if _, err := Load(); err == nil {
 			t.Fatalf("expected error for ENV=%q", env)
 		}
@@ -435,7 +435,7 @@ func TestLoad_RejectsEmulatorHostsOutsideLocal(t *testing.T) {
 		clearEnv(t)
 		t.Setenv("ENV", "dev")
 		t.Setenv("FIREBASE_PROJECT_ID", "p")
-		t.Setenv("CURSOR_HMAC_KEY", "k")
+		t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 		t.Setenv(k, "localhost:1")
 		if _, err := Load(); err == nil {
 			t.Fatalf("expected error with %s set in dev", k)
@@ -496,7 +496,7 @@ func TestLoad_Overrides(t *testing.T) {
 	clearEnv(t)
 	t.Setenv("ENV", "dev")
 	t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-dev")
-	t.Setenv("CURSOR_HMAC_KEY", "dev-secret")
+	t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 	t.Setenv("PORT", "9090")
 	t.Setenv("DEGRADED_MODE", "readonly")
 	t.Setenv("APP_CHECK_MODE", "enforce")
@@ -591,7 +591,7 @@ func TestLoad_FeatureGraphDefaults(t *testing.T) {
 			t.Setenv("ENV", tt.env)
 			if tt.env != "local" {
 				t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-x")
-				t.Setenv("CURSOR_HMAC_KEY", "x-secret")
+				t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 				t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api-xyz.a.run.app")
 				t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "sa@x.iam.gserviceaccount.com")
 			}
@@ -703,7 +703,7 @@ func TestLoad_AuthEmulator(t *testing.T) {
 			t.Setenv("ENV", tt.env)
 			if tt.env != "local" {
 				t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-"+tt.env)
-				t.Setenv("CURSOR_HMAC_KEY", "secret")
+				t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 				t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api-xyz.a.run.app")
 				t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "sa@x.iam.gserviceaccount.com")
 			}
@@ -1238,13 +1238,19 @@ func TestLoad_PostsDailyCap(t *testing.T) {
 	}
 }
 
+// testCursorKey has the shape of the generated secret: 64 letters and digits.
+var testCursorKey = strings.Repeat("k3Y9", 16)
+
 func TestEnvironmentResolution(t *testing.T) {
 	for _, tc := range []struct{ name, env, project, key, wantError string }{
 		{"absent", "", "", "", ""},
 		{"invalid", "Dev", "", "", "config: invalid ENV \"Dev\" (want local|dev|prod)"},
 		{"missing project", "dev", "", "", "config: one of FIREBASE_PROJECT_ID, GOOGLE_CLOUD_PROJECT, GCP_PROJECT_ID or GCP_PROJECT is required in env \"dev\""},
 		{"missing key", "dev", "demo", "", "config: CURSOR_HMAC_KEY is required in env \"dev\" (Secret Manager secret \"cursor-hmac-key\" wired to this env var)"},
-		{"dev", "dev", "demo", "test-key", ""},
+		{"short key", "dev", "demo", strings.Repeat("k", 31), "config: CURSOR_HMAC_KEY in env \"dev\" must be at least 32 bytes with no whitespace, and not the local placeholder"},
+		{"key with a trailing newline", "prod", "demo", testCursorKey + "\n", "config: CURSOR_HMAC_KEY in env \"prod\" must be at least 32 bytes with no whitespace, and not the local placeholder"},
+		{"local placeholder key", "prod", "demo", localCursorKey, "config: CURSOR_HMAC_KEY in env \"prod\" must be at least 32 bytes with no whitespace, and not the local placeholder"},
+		{"dev", "dev", "demo", testCursorKey, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clearEnv(t)

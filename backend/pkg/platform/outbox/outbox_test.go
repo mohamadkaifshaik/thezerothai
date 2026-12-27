@@ -556,6 +556,14 @@ func TestSweep_PanicInAHandlerIsAFailure(t *testing.T) {
 	}
 }
 
+// A handler's panic value can carry a uid or content, and the error reaches the logs: it names the type only.
+func TestSafeRun_PanicErrorHasNoValue(t *testing.T) {
+	err := safeRun(context.Background(), func(context.Context, Item) error { panic("boom") }, Item{})
+	if err == nil || strings.Contains(err.Error(), "boom") || !strings.Contains(err.Error(), "string") {
+		t.Fatalf("err = %v, want the panic's type and never its value", err)
+	}
+}
+
 func TestRunNow(t *testing.T) {
 	ctx := context.Background()
 	o, b, _ := newTestOutbox(t)

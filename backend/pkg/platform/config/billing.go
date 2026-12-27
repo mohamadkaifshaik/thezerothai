@@ -18,6 +18,12 @@ func (c BillingSandboxConfig) String() string {
 	return fmt.Sprintf("billing sandbox enabled=%t (key redacted)", c.Enabled)
 }
 
+// validRevenueCatSecretKey reports whether key has the shape of a RevenueCat secret API key. The length floor is well under a
+// real key's: it catches a truncated or placeholder value.
+func validRevenueCatSecretKey(key string) bool {
+	return strings.HasPrefix(key, "sk_") && len(key) >= 20 && !strings.ContainsAny(key, "\r\n")
+}
+
 func loadBillingSandbox(env string) (BillingSandboxConfig, error) {
 	v := os.Getenv("BILLING_SANDBOX_ENABLED")
 	if v == "" || v == "false" {
@@ -27,7 +33,7 @@ func loadBillingSandbox(env string) (BillingSandboxConfig, error) {
 		return BillingSandboxConfig{}, fmt.Errorf("config: billing sandbox requires ENV=local and BILLING_SANDBOX_ENABLED=true")
 	}
 	key := os.Getenv("REVENUECAT_SECRET_API_KEY")
-	if !strings.HasPrefix(key, "sk_") || strings.ContainsAny(key, "\r\n") {
+	if !validRevenueCatSecretKey(key) {
 		return BillingSandboxConfig{}, fmt.Errorf("config: billing sandbox requires a RevenueCat secret API key")
 	}
 	return BillingSandboxConfig{Enabled: true, SecretAPIKey: key}, nil

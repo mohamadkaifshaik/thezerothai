@@ -23,7 +23,7 @@ func TestLoad_FeaturePostsDefaults(t *testing.T) {
 			t.Setenv("ENV", tt.env)
 			if tt.env != "local" {
 				t.Setenv("FIREBASE_PROJECT_ID", "dzeroth-x")
-				t.Setenv("CURSOR_HMAC_KEY", "x-secret")
+				t.Setenv("CURSOR_HMAC_KEY", testCursorKey)
 				t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api-xyz.a.run.app")
 				t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "sa@x.iam.gserviceaccount.com")
 			}

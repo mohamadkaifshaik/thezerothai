@@ -95,3 +95,57 @@ func TestErrorMapping_ScrubsDocumentPathInCause(t *testing.T) {
 		t.Errorf("client error leaks the cause: %v", err)
 	}
 }
+
+// The ERROR entry of a failed call joins its request line by the trace id, once: for a returned error, a panic, and an
+// interceptor that ends the call before ErrorMapping.
+func TestReportedErrorsCarryTheTraceOnce(t *testing.T) {
+	t.Parallel()
+	const trace = `"logging.googleapis.com/trace":"projects/demo-project/traces/0af7651916cd43dd8448eb211c80319c"`
+	fail := func() error { return errors.New("storage broke") }
+	stop := connect.UnaryInterceptorFunc(func(connect.UnaryFunc) connect.UnaryFunc {
+		return func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) { return nil, fail() }
+	})
+	for _, tt := range []struct {
+		name    string
+		handler func() error
+		inner   func(*slog.Logger) []connect.Interceptor
+	}{
+		{"returned error", fail, func(l *slog.Logger) []connect.Interceptor { return []connect.Interceptor{mw.ErrorMapping(l)} }},
+		{"panic", func() error { panic("boom") }, func(l *slog.Logger) []connect.Interceptor { return []connect.Interceptor{mw.Recover(l)} }},
+		{"short circuit", fail, func(*slog.Logger) []connect.Interceptor { return []connect.Interceptor{stop} }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var buf bytes.Buffer
+			log := newCloudLoggingTestLogger(&buf)
+			chain := append([]connect.Interceptor{withTraceparent, mw.Logging(log, "demo-project")}, tt.inner(log)...)
+			srv := newTestServer(t, testProcedure, func(context.Context, *connect.Request[commonv1.ErrorDetail]) (*connect.Response[commonv1.ErrorDetail], error) {
+				return nil, tt.handler()
+			}, chain...)
+			if _, err := callTestServer(t, srv, testProcedure); err == nil {
+				t.Fatal("expected an error")
+			}
+			reported := 0
+			for line := range strings.Lines(buf.String()) {
+				if !strings.Contains(line, reportedErrorEventMarker) {
+					continue
+				}
+				reported++
+				if got := strings.Count(line, trace); got != 1 {
+					t.Errorf("trace id appears %d times, want once: %s", got, line)
+				}
+			}
+			if reported != 1 {
+				t.Errorf("reported entries = %d, want 1", reported)
+			}
+		})
+	}
+}
+
+// withTraceparent stands in for the front end, which adds the header to every request.
+var withTraceparent = connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		req.Header().Set("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01")
+		return next(ctx, req)
+	}
+})

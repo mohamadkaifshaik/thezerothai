@@ -111,9 +111,9 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+SheetPath, func(w http.ResponseWriter, r *http.Request) {
 		var wire sheetWire
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSheetRequestBytes))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&wire); err != nil {
+		// A field this build does not know is ignored: the API and media-screen deploy apart, and a refusal would fail every
+		// sheet between the two. So a new field must be safe to ignore, or media-screen must deploy first.
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSheetRequestBytes)).Decode(&wire); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
