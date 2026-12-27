@@ -501,6 +501,7 @@ const Message$json = {
       '10': 'expiresAt'
     },
     {'1': 'unsent', '3': 17, '4': 1, '5': 8, '10': 'unsent'},
+    {'1': 'control_message', '3': 18, '4': 1, '5': 8, '10': 'controlMessage'},
   ],
   '9': [
     {'1': 7, '2': 8},
@@ -520,8 +521,8 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'ChJjaXBoZXJ0ZXh0X3JlbW92ZWQYDSABKAhSEWNpcGhlcnRleHRSZW1vdmVkEiEKDHRleHRfcm'
     'Vtb3ZlZBgOIAEoCFILdGV4dFJlbW92ZWQSNwoJZWRpdGVkX2F0GA8gASgLMhouZ29vZ2xlLnBy'
     'b3RvYnVmLlRpbWVzdGFtcFIIZWRpdGVkQXQSOQoKZXhwaXJlc19hdBgQIAEoCzIaLmdvb2dsZS'
-    '5wcm90b2J1Zi5UaW1lc3RhbXBSCWV4cGlyZXNBdBIWCgZ1bnNlbnQYESABKAhSBnVuc2VudEoE'
-    'CAcQCA==');
+    '5wcm90b2J1Zi5UaW1lc3RhbXBSCWV4cGlyZXNBdBIWCgZ1bnNlbnQYESABKAhSBnVuc2VudBIn'
+    'Cg9jb250cm9sX21lc3NhZ2UYEiABKAhSDmNvbnRyb2xNZXNzYWdlSgQIBxAI');
 
 @$core.Deprecated('Use messageContentDescriptor instead')
 const MessageContent$json = {

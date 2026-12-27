@@ -202,6 +202,10 @@ void main() {
     );
     expect(await textOf(Uint8List.fromList([0xff, 0xff])), isNull);
 
+    final marked = await encrypted(text('hello'))
+      ..controlMessage = true;
+    expect(await resolve(page([marked])), isNull);
+
     final forged = await encrypted(text('hello'))
       ..reportCommitment = Uint8List(32);
     expect(await resolve(page([forged])), isNull);

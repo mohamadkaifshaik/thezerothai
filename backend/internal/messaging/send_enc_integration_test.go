@@ -148,7 +148,7 @@ func TestSendEnc_StoresAndReadsBackExactFields(t *testing.T) {
 	if want := encRequestHash(convID, 2, 4, []byte("sealed bytes"), itCommitment); m.RequestHash != want {
 		t.Errorf("requestHash = %q, want %q", m.RequestHash, want)
 	}
-	for _, f := range []string{"sharedPostId", "ctRemoved", "removedAt"} {
+	for _, f := range []string{"sharedPostId", "ctRemoved", "removedAt", "control"} {
 		if _, ok := raw[f]; ok {
 			t.Errorf("encrypted message carries %q", f)
 		}

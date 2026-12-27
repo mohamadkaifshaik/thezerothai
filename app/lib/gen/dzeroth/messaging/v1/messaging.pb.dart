@@ -570,6 +570,7 @@ class Message extends $pb.GeneratedMessage {
     $0.Timestamp? editedAt,
     $0.Timestamp? expiresAt,
     $core.bool? unsent,
+    $core.bool? controlMessage,
   }) {
     final result = Message._();
     if (id != null) result.id = id;
@@ -588,6 +589,7 @@ class Message extends $pb.GeneratedMessage {
     if (editedAt != null) result.editedAt = editedAt;
     if (expiresAt != null) result.expiresAt = expiresAt;
     if (unsent != null) result.unsent = unsent;
+    if (controlMessage != null) result.controlMessage = controlMessage;
     return result;
   }
 
@@ -632,6 +634,7 @@ class Message extends $pb.GeneratedMessage {
     ..aOM<$0.Timestamp>(16, _omitFieldNames ? '' : 'expiresAt',
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOB(17, _omitFieldNames ? '' : 'unsent')
+    ..aOB(18, _omitFieldNames ? '' : 'controlMessage')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -843,6 +846,19 @@ class Message extends $pb.GeneratedMessage {
   $core.bool hasUnsent() => $_has(15);
   @$pb.TagNumber(17)
   void clearUnsent() => $_clearField(17);
+
+  /// Encrypted messages only: the sender sent it as a control message (SendMessageRequest.control_message), so it moved
+  /// no preview, unread count, request count or daily send cap. The server cannot read the content: a client MUST NOT
+  /// show a message that carries this mark and whose MessageContent is not a control payload (delete, receipt, ttl
+  /// update, edit, reaction, pin). False on a message stored before this field existed.
+  @$pb.TagNumber(18)
+  $core.bool get controlMessage => $_getBF(16);
+  @$pb.TagNumber(18)
+  set controlMessage($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(18)
+  $core.bool hasControlMessage() => $_has(16);
+  @$pb.TagNumber(18)
+  void clearControlMessage() => $_clearField(18);
 }
 
 /// What a device encrypts as the plaintext of one encrypted message (Message.ciphertext). Never sent to the server in
@@ -2063,7 +2079,8 @@ class SendMessageRequest extends $pb.GeneratedMessage {
 
   /// When true (encrypted sends only), this ciphertext carries an MLS control payload (delete, receipt, ttl update,
   /// edit, reaction): the server skips unreadCount increment, skips dmInbox.last preview overwrite, and emits a silent
-  /// TypeMessageSync nudge instead of an audible TypeMessage push.
+  /// TypeMessageSync nudge instead of an audible TypeMessage push. Stored and returned as Message.control_message. On a
+  /// plaintext send: VALIDATION "control_message".
   @$pb.TagNumber(11)
   $core.bool get controlMessage => $_getBF(10);
   @$pb.TagNumber(11)

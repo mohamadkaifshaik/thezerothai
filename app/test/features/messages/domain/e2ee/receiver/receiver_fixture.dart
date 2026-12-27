@@ -82,6 +82,7 @@ class ReceiverFixture {
     Uint8List? commitment,
     int generation = 1,
     String conversation = c1,
+    bool control = false,
   }) async {
     final content = bytes ?? messageBytes(text);
     final r = await g.owner.engine.encrypt(g.owner.state, g.state, content);
@@ -96,6 +97,7 @@ class ReceiverFixture {
       mlsGeneration: Int64(generation),
       mlsEpoch: Int64(r.epoch),
       reportCommitment: commitment ?? reportCommitment(content),
+      controlMessage: control,
     );
     rig.server.addMessage(m);
     return m;

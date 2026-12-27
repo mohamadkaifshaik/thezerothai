@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -342,5 +343,33 @@ func TestSendEnc_ValidationAndInitCostNoReads(t *testing.T) {
 				t.Errorf("a rejected request read or wrote: gets %d sends %d graph %d profiles %d", r.repo.gets, len(r.repo.sends), r.social.calls, r.profs.calls)
 			}
 		})
+	}
+}
+
+// A control message is stored with its mark and every read returns it, so the reader's app can refuse content that is not a
+// control payload; an ordinary encrypted message carries none. The mark stays when the ciphertext goes.
+func TestSendEnc_ControlMarkIsStoredAndReturned(t *testing.T) {
+	convID := ConversationID(alice, bob)
+	r := newRig(t, func(r *rig) { r.repo.convs[convID] = mlsConv(1, 3) })
+	for i, control := range []bool{true, false} {
+		req := encTo(key1+strconv.Itoa(i), convID, true, 1, 3, "sealed")
+		req.ControlMessage = control
+		resp, err := r.svc.Send(verifiedCtx(), alice, req)
+		if err != nil {
+			t.Fatalf("control=%v: %v", control, err)
+		}
+		if got := resp.GetMessage().GetControlMessage(); got != control {
+			t.Errorf("control=%v: the answer says %v", control, got)
+		}
+		doc := newMsgDoc(r.repo.sends[i], r.now)
+		if doc.Control != control {
+			t.Errorf("control=%v: stored %v", control, doc.Control)
+		}
+		doc.CtRemoved = true
+		m := &messagingv1.Message{State: messagingv1.MessageState_MESSAGE_STATE_VISIBLE}
+		setEncrypted(m, doc)
+		if !m.GetCiphertextRemoved() || m.GetControlMessage() != control {
+			t.Errorf("control=%v: a swept message reads as %v", control, m)
+		}
 	}
 }
