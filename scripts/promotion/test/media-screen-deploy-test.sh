@@ -21,6 +21,8 @@ case "$1 $2 $3" in
     [ ! -f "$FAKE/update-fails" ] || { echo "ERROR: revision not ready" >&2; exit 1; }
     for a in "$@"; do case $a in --image=*) img=${a#--image=} ;; esac; done
     [ ! -f "$FAKE/wrong-image" ] || img=repo/media-screen@sha256:$(printf '%064d' 9)
+    # Cloud Run keeps the digest and drops the tag of <repo>:<tag>@<digest>
+    r=${img%@*}; case ${r##*/} in *:*) img=${r%:*}@${img##*@} ;; esac
     ready=True; [ ! -f "$FAKE/not-ready" ] || ready=False
     jq -n --arg i "$img" --arg r "$ready" \
       '{metadata:{name:"ms-new"},spec:{containers:[{image:$i}]},status:{conditions:[{type:"Ready",status:$r}]}}' >"$FAKE/rev-ms-new.json"
@@ -86,6 +88,14 @@ IMAGE=$old run "same image, but Terraform made a newer revision: deployed" 0 ms-
 
 setup; IMAGE=$new SERVING_TAG=true run "the serving tag protects the image" 0 ms-new
 called "docker tags add $new repo/media-screen:serving" || bad "the serving image must be tagged"
+# ko prints <repo>:<tag>@<digest>, which is what deploy-dev.yml passes (seen 2026-12-27: the first run refused its own image).
+tagged=repo/media-screen:$(printf 'a%.0s' {1..40})@${new#*@}
+setup; IMAGE=$tagged SERVING_TAG=true run "an image address with a tag and a digest" 0 ms-new
+called "docker tags add $new repo/media-screen:serving" || bad "the registry tag must go on the repository, not on repo:tag"
+setup; IMAGE=repo/media-screen:v1@${old#*@} run "with a tag, the image already serves: nothing to do" 0 ms-old
+not_called "services update" "the tag must not hide that the image already serves"
+setup; IMAGE=host:5000/p/media-screen@${new#*@} SERVING_TAG=true run "a registry port is not a tag" 0 ms-new
+called "docker tags add host:5000/p/media-screen@${new#*@} host:5000/p/media-screen:serving" || bad "the port must stay in the repository"
 setup tag-fails; IMAGE=$new SERVING_TAG=true run "a failed tag only warns" 0 ms-new
 grep -q '::warning' "$FAKE/out" || bad "a failed tag must warn"
 [ "$failed" -eq 0 ] && echo "media-screen deploy fixtures passed"
