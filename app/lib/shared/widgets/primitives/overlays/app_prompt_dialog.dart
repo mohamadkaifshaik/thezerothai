@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../buttons/app_pill_button.dart';
+import '../inputs/app_text_field.dart';
 import 'app_dialog.dart';
 
 /// Asks for one line or one paragraph of text: a password, a new name, a
@@ -21,9 +23,8 @@ Future<String?> showAppPrompt(
   int? maxLength,
   bool multiline = false,
   bool allowEmpty = true,
-  bool obscureText = false,
+  AppFieldKind kind = AppFieldKind.plain,
   bool trim = true,
-  Iterable<String>? autofillHints,
 }) => showAppDialog<String>(
   context: context,
   maxWidth: AppSize.alertDialogMax,
@@ -36,9 +37,8 @@ Future<String?> showAppPrompt(
     maxLength: maxLength,
     multiline: multiline,
     allowEmpty: allowEmpty,
-    obscureText: obscureText,
+    kind: kind,
     trim: trim,
-    autofillHints: autofillHints,
   ),
 );
 
@@ -54,9 +54,8 @@ class _AppPromptDialog extends StatefulWidget {
     required this.maxLength,
     required this.multiline,
     required this.allowEmpty,
-    required this.obscureText,
+    required this.kind,
     required this.trim,
-    required this.autofillHints,
   });
 
   final String title;
@@ -67,9 +66,8 @@ class _AppPromptDialog extends StatefulWidget {
   final int? maxLength;
   final bool multiline;
   final bool allowEmpty;
-  final bool obscureText;
+  final AppFieldKind kind;
   final bool trim;
-  final Iterable<String>? autofillHints;
 
   @override
   State<_AppPromptDialog> createState() => _AppPromptDialogState();
@@ -96,21 +94,27 @@ class _AppPromptDialogState extends State<_AppPromptDialog> {
   Widget build(BuildContext context) {
     return AppDialog(
       title: widget.title,
-      body: TextField(
-        controller: _controller,
-        autofocus: true,
-        obscureText: widget.obscureText,
-        autofillHints: widget.autofillHints,
-        maxLength: widget.maxLength,
-        minLines: widget.multiline ? 3 : 1,
-        maxLines: widget.multiline ? 6 : 1,
-        keyboardType: widget.multiline ? TextInputType.multiline : null,
-        textInputAction: widget.multiline ? null : TextInputAction.done,
-        onSubmitted: widget.multiline ? null : (_) => _submit(),
-        decoration: InputDecoration(
-          labelText: widget.label,
-          helperText: widget.helperText,
-          helperMaxLines: 3,
+      body: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => AppTextField(
+          label: widget.label,
+          kind: widget.kind,
+          controller: _controller,
+          autofocus: true,
+          minLines: widget.multiline ? 3 : 1,
+          maxLines: widget.multiline ? 6 : 1,
+          textInputAction: widget.multiline ? null : TextInputAction.done,
+          onSubmitted: widget.multiline ? null : (_) => _submit(),
+          helper: widget.helperText,
+          inputFormatters: [
+            if (widget.maxLength case final max?)
+              LengthLimitingTextInputFormatter(max),
+          ],
+          limit: widget.maxLength,
+          remaining: switch (widget.maxLength) {
+            final max? => max - _controller.text.characters.length,
+            null => null,
+          },
         ),
       ),
       actions: [

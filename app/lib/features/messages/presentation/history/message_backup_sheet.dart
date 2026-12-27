@@ -13,6 +13,7 @@ import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -253,54 +254,67 @@ class _MessageBackupSheetState extends State<MessageBackupSheet> {
     final cubit = context.read<BackupCubit>();
     final state = context.watch<BackupCubit>().state;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+      child: Padding(
+        // Outside the scroll view, so that it scrolls the field clear of the
+        // keyboard.
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(kBackupTitle, style: theme.textTheme.titleMedium),
-                ),
-                AppIconButton(
-                  icon: DzIcons.close,
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (state.said case final said?) _line(said, live: true),
-            if (state.failure case final e?) _line(_failureText(e), live: true),
-            ...switch (state) {
-              BackupViewState(loading: true) => [
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.lg),
-                  child: Center(child: AppSpinner(size: AppIconSize.xl)),
-                ),
-              ],
-              BackupViewState(running: true, :final progress) => [
-                _line('Working. This can take a few minutes.', live: true),
-                LinearProgressIndicator(value: progress == 0 ? null : progress),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              BackupViewState(:final newCode?) => _writeDown(cubit, newCode),
-              BackupViewState(restoring: _?) => _enterCode(cubit),
-              BackupViewState(:final mine?) => _on(
-                cubit,
-                mine,
-                state.codeShown,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      kBackupTitle,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  AppIconButton(
+                    icon: DzIcons.close,
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                ],
               ),
-              _ => _off(cubit, state.found),
-            },
-          ],
+              const SizedBox(height: AppSpacing.sm),
+              if (state.said case final said?) _line(said, live: true),
+              if (state.failure case final e?)
+                _line(_failureText(e), live: true),
+              ...switch (state) {
+                BackupViewState(loading: true) => [
+                  const Padding(
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    child: Center(child: AppSpinner(size: AppIconSize.xl)),
+                  ),
+                ],
+                BackupViewState(running: true, :final progress) => [
+                  _line('Working. This can take a few minutes.', live: true),
+                  LinearProgressIndicator(
+                    value: progress == 0 ? null : progress,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                BackupViewState(:final newCode?) => _writeDown(cubit, newCode),
+                BackupViewState(restoring: _?) => _enterCode(cubit),
+                BackupViewState(:final mine?) => _on(
+                  cubit,
+                  mine,
+                  state.codeShown,
+                ),
+                _ => _off(cubit, state.found),
+              },
+            ],
+          ),
         ),
       ),
     );
@@ -430,16 +444,14 @@ class _MessageBackupSheetState extends State<MessageBackupSheet> {
   /// Nothing typed here is learned by the keyboard.
   Widget _field(String label) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
-    child: TextField(
+    child: AppTextField(
       key: MessageBackupSheet.fieldKey,
+      label: label,
+      kind: AppFieldKind.verbatim,
       controller: _typed,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
       textCapitalization: TextCapitalization.characters,
       maxLines: null,
       keyboardType: TextInputType.visiblePassword,
-      decoration: InputDecoration(labelText: label),
     ),
   );
 

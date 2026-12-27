@@ -10,8 +10,8 @@ import '../../../../core/widgets/states/privacy_policy_link.dart'
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/composer_draft.dart' show DraftPoll;
 import '../../domain/poll_rules.dart';
 
@@ -303,19 +303,21 @@ class _ChoiceRow extends StatelessWidget {
     final label = index < kPollMinChoices
         ? 'Choice ${index + 1}'
         : 'Choice ${index + 1} (optional)';
-    final errorText = check.duplicate
+    final error = check.duplicate
         ? kPollDuplicateHint
         : check.forbidden
         ? 'Remove the unsupported characters.'
+        : check.tooLong
+        ? 'At most $kPollChoiceMaxCodePoints characters.'
         : null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: TextField(
+          child: AppTextField(
+            label: label,
             controller: controller,
             enabled: enabled,
-            maxLines: 1,
             textInputAction: isLast
                 ? TextInputAction.done
                 : TextInputAction.next,
@@ -323,25 +325,17 @@ class _ChoiceRow extends StatelessWidget {
               LengthLimitingTextInputFormatter(kPollChoiceInputCap),
             ],
             onChanged: onChanged,
-            decoration: InputDecoration(
-              labelText: label,
-              errorText: errorText,
-              errorMaxLines: 2,
-              // Over 25 the field turns red without a second line of text:
-              // the counter already says by how much.
-              error: check.tooLong && errorText == null
-                  ? const SizedBox.shrink()
-                  : null,
-              counter: CharacterCounter(
-                remaining: kPollChoiceMaxCodePoints - check.codePoints,
-                limit: kPollChoiceMaxCodePoints,
-              ),
-            ),
+            error: error,
+            limit: kPollChoiceMaxCodePoints,
+            remaining: kPollChoiceMaxCodePoints - check.codePoints,
           ),
         ),
         if (onRemove != null)
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            // In the middle of the box.
+            padding: EdgeInsets.only(
+              top: AppTextField.boxTop(context) + AppSpacing.xs,
+            ),
             child: AppIconButton(
               icon: DzIcons.close,
               tooltip: 'Remove choice ${index + 1}',

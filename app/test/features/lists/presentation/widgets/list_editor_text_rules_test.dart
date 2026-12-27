@@ -29,7 +29,7 @@ void main() {
     textScale: textScale,
   );
 
-  Finder nameField() => find.widgetWithText(TextField, 'Name');
+  Finder nameField() => find.byKey(const ValueKey('field-Name'));
 
   forEachThemeAndWidth('an invisible name shows the error', (
     tester,
@@ -64,7 +64,10 @@ void main() {
   testWidgets('an invisible description shows the error', (tester) async {
     await open(tester);
     await tester.enterText(nameField(), 'Friends');
-    await tester.enterText(find.widgetWithText(TextField, 'Description'), 'ㅤ');
+    await tester.enterText(
+      find.byKey(const ValueKey('field-Description')),
+      'ㅤ',
+    );
     await tester.pump();
 
     expect(

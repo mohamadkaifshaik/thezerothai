@@ -250,7 +250,7 @@ void main() {
     expect(find.text('No lists yet'), findsOneWidget);
     await tester.tap(find.byTooltip('Create a new list'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Reading');
+    await tester.enterText(find.byKey(const ValueKey('field-Name')), 'Reading');
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

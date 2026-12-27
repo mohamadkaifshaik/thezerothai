@@ -175,7 +175,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Name'),
+        find.byKey(const ValueKey('field-Name')),
         _names[1].substring(0, 8),
       );
       await tester.pumpAndSettle();

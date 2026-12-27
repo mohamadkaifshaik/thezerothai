@@ -360,9 +360,7 @@ void main() {
   });
 
   group('poll builder', () {
-    Finder field(String label) => find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == label,
-    );
+    Finder field(String label) => find.byKey(ValueKey('field-$label'));
     Finder question() => find.byWidgetPredicate(
       (w) => w is TextField && w.decoration?.hintText == kPollQuestionHint,
     );

@@ -95,28 +95,21 @@ class _PublishDialogState extends State<_PublishDialog> {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-            TextField(
-              controller: _caption,
-              readOnly: widget.locked,
-              maxLines: 3,
-              // The server counts characters as code points: so does the
-              // limit (an emoji of several code points counts as several).
-              inputFormatters: [_CodePointLimit(articleMaxCaptionCodePoints)],
-              decoration: const InputDecoration(
-                labelText: 'Add a caption to your article',
-                helperText:
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _caption,
+              builder: (_, value, _) => AppTextField(
+                label: 'Add a caption to your article',
+                controller: _caption,
+                readOnly: widget.locked,
+                maxLines: 3,
+                // The server counts characters as code points: so does the
+                // limit (an emoji of several code points counts as several).
+                inputFormatters: [_CodePointLimit(articleMaxCaptionCodePoints)],
+                helper:
                     'Optional. Your Article link will be added automatically.',
-              ),
-            ),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _caption,
-                builder: (_, value, _) => CharacterCounter(
-                  remaining:
-                      articleMaxCaptionCodePoints - value.text.runes.length,
-                  limit: articleMaxCaptionCodePoints,
-                ),
+                limit: articleMaxCaptionCodePoints,
+                remaining:
+                    articleMaxCaptionCodePoints - value.text.runes.length,
               ),
             ),
             const Divider(),

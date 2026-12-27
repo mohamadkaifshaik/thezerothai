@@ -472,9 +472,7 @@ void main() {
       // Compose: open the builder, fill it, post.
       await tester.tap(composerTool(DzIcons.poll));
       await tester.pumpAndSettle();
-      Finder field(String label) => find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == label,
-      );
+      Finder field(String label) => find.byKey(ValueKey('field-$label'));
       await tester.enterText(
         find.byWidgetPredicate(
           (w) => w is TextField && w.decoration?.hintText == kPollQuestionHint,

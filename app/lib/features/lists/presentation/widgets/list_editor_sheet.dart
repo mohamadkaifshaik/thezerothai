@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,7 +6,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../data/lists_repository.dart';
@@ -155,33 +156,38 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextField(
+                    AppTextField(
+                      label: 'Name',
                       controller: _name,
                       enabled: !busy,
-                      maxLength: kListNameMaxLength,
                       textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: 'Name',
-                        errorText: listNameFieldError(
-                          listNameIssue(_name.text),
-                        ),
-                      ),
-                      buildCounter: _counter(kListNameMaxLength),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(kListNameMaxLength),
+                      ],
+                      error: listNameFieldError(listNameIssue(_name.text)),
+                      limit: kListNameMaxLength,
+                      remaining:
+                          kListNameMaxLength - _name.text.characters.length,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    TextField(
+                    AppTextField(
+                      label: 'Description',
                       controller: _description,
                       enabled: !busy,
-                      maxLength: kListDescriptionMaxLength,
                       minLines: 2,
                       maxLines: 4,
-                      decoration: InputDecoration(
-                        labelText: 'Description',
-                        errorText: listDescriptionFieldError(
-                          listDescriptionIssue(_description.text),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(
+                          kListDescriptionMaxLength,
                         ),
+                      ],
+                      error: listDescriptionFieldError(
+                        listDescriptionIssue(_description.text),
                       ),
-                      buildCounter: _counter(kListDescriptionMaxLength),
+                      limit: kListDescriptionMaxLength,
+                      remaining:
+                          kListDescriptionMaxLength -
+                          _description.text.characters.length,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text('Topic (optional)', style: theme.textTheme.titleSmall),
@@ -251,11 +257,4 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
       },
     );
   }
-
-  InputCounterWidgetBuilder _counter(int max) =>
-      (context, {required currentLength, required isFocused, maxLength}) =>
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: CharacterCounter(remaining: max - currentLength),
-          );
 }

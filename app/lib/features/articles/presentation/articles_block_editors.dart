@@ -75,44 +75,28 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          minLines: 2,
-          maxLines: 5,
-          controller: block.alt,
-          onTap: () => _activate(index),
-          inputFormatters: [_CodePointLimit(articleMaxImageAltCodePoints)],
-          decoration: const InputDecoration(
-            labelText: 'Alt text (optional)',
-            alignLabelWithHint: true,
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: block.alt,
+          builder: (_, value, _) => AppTextField(
+            label: 'Alt text (optional)',
+            controller: block.alt,
+            minLines: 2,
+            maxLines: 5,
+            onTap: () => _activate(index),
+            inputFormatters: [_CodePointLimit(articleMaxImageAltCodePoints)],
+            helper: 'Describe the image for people who cannot see it.',
+            limit: articleMaxImageAltCodePoints,
+            remaining: articleMaxImageAltCodePoints - value.text.runes.length,
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: AppSpacing.sm,
-          children: [
-            Text(
-              'Describe the image for people who cannot see it.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: block.alt,
-              builder: (_, value, _) => CharacterCounter(
-                remaining:
-                    articleMaxImageAltCodePoints - value.text.runes.length,
-                limit: articleMaxImageAltCodePoints,
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
+        AppTextField(
+          label: 'Caption (optional)',
+          controller: block.caption,
           minLines: 1,
           maxLines: 5,
-          controller: block.caption,
           onTap: () => _activate(index),
           inputFormatters: [_CodePointLimit(articleMaxImageCaptionCodePoints)],
-          decoration: const InputDecoration(labelText: 'Caption (optional)'),
         ),
       ],
     );

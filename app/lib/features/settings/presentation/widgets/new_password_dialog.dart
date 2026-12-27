@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// The shortest password the app accepts (the sign-up rule and the weak
@@ -59,24 +60,21 @@ class _NewPasswordDialogState extends State<_NewPasswordDialog> {
       title: 'Change password',
       body: Column(
         mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.md,
         children: [
-          TextField(
+          AppTextField(
+            label: 'New password',
+            kind: AppFieldKind.newPassword,
             controller: _password,
             autofocus: true,
-            obscureText: true,
             textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.newPassword],
-            decoration: const InputDecoration(labelText: 'New password'),
           ),
-          TextField(
+          AppTextField(
+            label: 'Repeat new password',
+            kind: AppFieldKind.newPassword,
             controller: _repeat,
-            obscureText: true,
             textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.newPassword],
-            decoration: InputDecoration(
-              labelText: 'Repeat new password',
-              errorText: _error,
-            ),
+            error: _error,
             onSubmitted: (_) => _submit(),
           ),
         ],

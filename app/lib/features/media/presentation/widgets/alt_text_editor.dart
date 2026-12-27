@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/media_feature_flag.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -139,23 +140,19 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                     ],
-                    TextField(
+                    AppTextField(
+                      label: 'Description',
                       controller: _controller,
                       autofocus: true,
                       minLines: 3,
                       maxLines: 6,
-                      keyboardType: TextInputType.multiline,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        labelText: 'Description',
-                        hintText:
-                            'Describe the photo for people who cannot see it',
-                        alignLabelWithHint: true,
-                        counter: CharacterCounter(remaining: remaining),
-                        errorText: remaining < 0
-                            ? 'At most $kMaxAltTextLength characters.'
-                            : null,
-                      ),
+                      hint: 'Describe the photo for people who cannot see it',
+                      error: remaining < 0
+                          ? 'At most $kMaxAltTextLength characters.'
+                          : null,
+                      limit: kMaxAltTextLength,
+                      remaining: remaining,
                     ),
                   ],
                 ),

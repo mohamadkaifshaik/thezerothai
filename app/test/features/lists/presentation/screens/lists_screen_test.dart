@@ -202,7 +202,10 @@ void main() {
         await tester.tap(find.byTooltip('Create a new list'));
         await tester.pumpAndSettle();
         expect(find.text('Create a list'), findsOneWidget);
-        expect(tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value, isTrue);
+        expect(
+          tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value,
+          isTrue,
+        );
         // No name: Save does nothing.
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
@@ -216,7 +219,7 @@ void main() {
         );
 
         await tester.enterText(
-          find.widgetWithText(TextField, 'Name'),
+          find.byKey(const ValueKey('field-Name')),
           ' Fresh ',
         );
         await tester.pump();
@@ -242,10 +245,13 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('Create a new list'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'x' * 40);
+      await tester.enterText(
+        find.byKey(const ValueKey('field-Name')),
+        'x' * 40,
+      );
       await tester.pump();
       final field = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Name'),
+        find.byKey(const ValueKey('field-Name')),
       );
       expect(field.controller!.text.length, 25);
     });
@@ -265,7 +271,7 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('Create a new list'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'A');
+      await tester.enterText(find.byKey(const ValueKey('field-Name')), 'A');
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -298,7 +304,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit list'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'New');
+      await tester.enterText(find.byKey(const ValueKey('field-Name')), 'New');
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
