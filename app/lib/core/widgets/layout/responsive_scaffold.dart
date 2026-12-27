@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../../shared/widgets/primitives/buttons/app_fab.dart';
 import '../../theme/app_theme.dart';
+import 'app_focus_reveal.dart';
 import '../shell/app_bottom_bar.dart';
 import '../shell/app_nav_rail.dart';
 import '../shell/app_shell_scope.dart';
@@ -156,10 +157,27 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       ScrollDirection.reverse => false,
       ScrollDirection.idle => _showMobileNavigation,
     };
+    _showBar(show);
+    return false;
+  }
+
+  void _showBar(bool show) {
     if (show != _showMobileNavigation) {
       setState(() => _showMobileNavigation = show);
     }
-    return false;
+  }
+
+  /// Tab moved to a control of the page that ends under the raised button
+  /// [fab]: bar and button leave, as when the page is scrolled on.
+  bool _onFocusInPage(FocusRevealed focus, Rect? fab) {
+    final under = fab?.intersect(focus.rect);
+    final hides =
+        under != null &&
+        !under.isEmpty &&
+        // Not for a row that only passes below it.
+        under.width * under.height > focus.rect.width * focus.rect.height / 4;
+    _showBar(!hides);
+    return true;
   }
 
   /// Preserves [widget.body]'s Element subtree across 600dp / 1200dp
@@ -359,11 +377,27 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final movement = AppMotion.of(context).movement;
     const duration = Duration(milliseconds: 180);
     final reserved = padding.bottom + AppFloatingBottomBar.reservedHeight;
+    final fabRight = AppSpacing.md + padding.right;
+    final fabRaised = reserved + AppSize.floatingFabGap;
+    final fabDropped = padding.bottom + AppSpacing.md;
+    final window = MediaQuery.sizeOf(context);
+    final raised = widget.fab == null || !widget.showBottomBar
+        ? null
+        : Rect.fromLTWH(
+            window.width - fabRight - AppSize.fab,
+            window.height - fabRaised - AppSize.fab,
+            AppSize.fab,
+            AppSize.fab,
+          );
     final page = SafeArea(
       top: !widget.extendBodyUnderStatusBar,
       bottom: false,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScrollNotification,
+      child: NotificationListener<Notification>(
+        onNotification: (notification) => switch (notification) {
+          ScrollNotification() => _onScrollNotification(notification),
+          FocusRevealed() => _onFocusInPage(notification, raised),
+          _ => false,
+        },
         // The same wrapper with or without the bar, so the page keeps its
         // state (and its focused field) when the keyboard opens.
         child: Builder(
@@ -384,9 +418,6 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
         ),
       ),
     );
-    final fabRight = AppSpacing.md + padding.right;
-    final fabRaised = reserved + AppSize.floatingFabGap;
-    final fabDropped = padding.bottom + AppSpacing.md;
     // The bar and the button are children of the body, not the Scaffold's
     // own slots: the Scaffold paints snack bars above its body but under
     // those slots, and lifts them above both. Here a snack bar sits at the
@@ -394,60 +425,67 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final scaffold = Scaffold(
       key: _scaffoldKey,
       drawer: widget.drawer,
-      body: Stack(
-        children: [
-          Positioned.fill(child: page),
-          if (!keyboardOpen && widget.showBottomBar)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: hidden,
-                child: ExcludeSemantics(
-                  excluding: hidden,
-                  child: AnimatedSlide(
-                    // Reduced motion: fade only.
-                    offset: hidden && movement
-                        ? const Offset(0, 1)
-                        : Offset.zero,
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    child: AnimatedOpacity(
-                      opacity: hidden ? 0 : 1,
+      // Tab got to the bar or the button: they show.
+      body: NotificationListener<FocusRevealed>(
+        onNotification: (_) {
+          _showBar(true);
+          return true;
+        },
+        child: Stack(
+          children: [
+            Positioned.fill(child: page),
+            if (!keyboardOpen && widget.showBottomBar)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  ignoring: hidden,
+                  child: ExcludeSemantics(
+                    excluding: hidden,
+                    child: AnimatedSlide(
+                      // Reduced motion: fade only.
+                      offset: hidden && movement
+                          ? const Offset(0, 1)
+                          : Offset.zero,
                       duration: duration,
                       curve: Curves.easeOutCubic,
-                      child: AppFloatingBottomBar(
-                        destinations: [
-                          for (final i in bar) widget.destinations[i],
-                        ],
-                        selectedIndex: selected < 0 ? null : selected,
-                        onSelected: (index) =>
-                            widget.onDestinationSelected(bar[index]),
+                      child: AnimatedOpacity(
+                        opacity: hidden ? 0 : 1,
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        child: AppFloatingBottomBar(
+                          destinations: [
+                            for (final i in bar) widget.destinations[i],
+                          ],
+                          selectedIndex: selected < 0 ? null : selected,
+                          onSelected: (index) =>
+                              widget.onDestinationSelected(bar[index]),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          if (widget.fab != null)
-            // While the bar is scrolled away the button drops by the bar's
-            // height into the corner, and rises with it again. It moves by
-            // layout (not a Transform), so a tap at either spot hits it.
-            AnimatedPositioned(
-              duration: movement ? duration : Duration.zero,
-              curve: Curves.easeOutCubic,
-              right: fabRight,
-              bottom: keyboardOpen
-                  ? AppSpacing.md
-                  : (hidden ? fabDropped : fabRaised),
-              child: AppFab(
-                tooltip: widget.fab!.tooltip,
-                icon: widget.fab!.icon,
-                onPressed: widget.fab!.onPressed,
+            if (widget.fab != null)
+              // While the bar is scrolled away the button drops by the bar's
+              // height into the corner, and rises with it again. It moves by
+              // layout (not a Transform), so a tap at either spot hits it.
+              AnimatedPositioned(
+                duration: movement ? duration : Duration.zero,
+                curve: Curves.easeOutCubic,
+                right: fabRight,
+                bottom: keyboardOpen
+                    ? AppSpacing.md
+                    : (hidden ? fabDropped : fabRaised),
+                child: AppFab(
+                  tooltip: widget.fab!.tooltip,
+                  icon: widget.fab!.icon,
+                  onPressed: widget.fab!.onPressed,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     // The bottom safe area stays clear of the snack bar at the edge.

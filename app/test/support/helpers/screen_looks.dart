@@ -63,7 +63,7 @@ const kOverlayLooks = [kPhoneLight, kPhoneDark];
 /// must build and fit.
 ///
 /// The phone's light look and the desktop's dark one are also walked with Tab:
-/// every control must show that it has the keyboard focus.
+/// every control must show that it has the keyboard focus, with nothing over it.
 void pictureScreen(
   String name,
   Future<void> Function(WidgetTester tester, ScreenLook look) open, {
@@ -83,7 +83,7 @@ void pictureScreen(
       await open(tester, look);
       final unseen = [
         for (final stop in await walkFocus(tester))
-          if (!stop.isSeen && !stop.covered) stop,
+          if (!stop.isSeen || stop.covered) stop,
       ];
       expect(tester.takeException(), isNull);
       expect(unseen, isEmpty, reason: unseen.join('\n'));
