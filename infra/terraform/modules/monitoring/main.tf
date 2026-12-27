@@ -1148,7 +1148,7 @@ resource "google_monitoring_alert_policy" "posts_counter_release_failed" {
 }
 
 // 16. Moderation decisions: throughput, time to action and appeal outcomes. The admin service writes one INFO line per
-// decision: moderation_case_resolved (action, severity, target, latency_s from the first report), moderation_enforcement_issued
+// decision: moderation_case_resolved (action, case_severity, target, latency_s from the first report), moderation_enforcement_issued
 // (kind), moderation_appeal_submitted (kind) and moderation_appeal_decided (kind, decision, latency_s from the appeal).
 // Enums and durations only, never ids. Free log-based metrics in every env.
 resource "google_logging_metric" "moderation_decisions" {
@@ -1191,7 +1191,7 @@ resource "google_logging_metric" "moderation_decisions" {
 
   label_extractors = {
     "line"     = "EXTRACT(jsonPayload.message)"
-    "severity" = "EXTRACT(jsonPayload.severity)"
+    "severity" = "EXTRACT(jsonPayload.case_severity)"
     "action"   = "EXTRACT(jsonPayload.action)"
     "kind"     = "EXTRACT(jsonPayload.kind)"
     "decision" = "EXTRACT(jsonPayload.decision)"
@@ -1220,7 +1220,7 @@ resource "google_logging_metric" "moderation_time_to_action" {
 
   value_extractor = "EXTRACT(jsonPayload.latency_s)"
   label_extractors = {
-    "severity" = "EXTRACT(jsonPayload.severity)"
+    "severity" = "EXTRACT(jsonPayload.case_severity)"
   }
 
   // 60 s to ~12 days.

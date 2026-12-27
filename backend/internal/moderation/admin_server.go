@@ -380,7 +380,8 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 		}
 		return nil, mapCaseErr(err, a.UID)
 	}
-	slog.InfoContext(ctx, "moderation_case_resolved", "action", string(action), "severity", string(res.Case.Severity),
+	// case_severity, not severity: that key is the line's level, and Cloud Logging takes it out of the payload.
+	slog.InfoContext(ctx, "moderation_case_resolved", "action", string(action), "case_severity", string(res.Case.Severity),
 		"target", string(res.Case.TargetType), "reports", res.ReportsResolved, "replay", res.Replay,
 		"latency_s", int64(now.Sub(res.Case.FirstReportedAt).Seconds()))
 	if !res.Replay {
