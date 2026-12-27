@@ -533,6 +533,15 @@ func (s *Server) GetPostCounters(ctx context.Context, req *connect.Request[posts
 		if !ok {
 			continue
 		}
+		// The view count follows PostView.view_count: the author's own, or anyone's by ApplyPublicViews' rule; else 0.
+		views := int64(0)
+		if own := authorViewCount(p, uid); own != nil {
+			views = *own
+		} else if h, ok := s.svc.(VisibilityHinter); ok {
+			if protected, known := h.ProtectedStatus(ctx, uid, p); publicViews(p, protected, known) {
+				views = p.ViewCount
+			}
+		}
 		out = append(out, &postsv1.PostCounters{
 			PostId:      p.ID,
 			LikeCount:   p.LikeCount,
@@ -540,7 +549,7 @@ func (s *Server) GetPostCounters(ctx context.Context, req *connect.Request[posts
 			ReplyCount:  p.ReplyCount,
 			QuoteCount:  p.QuoteCount,
 			ShareCount:  p.ShareCount,
-			ViewCount:   p.ViewCount,
+			ViewCount:   views,
 		})
 	}
 	return connect.NewResponse(&postsv1.GetPostCountersResponse{Counters: out}), nil

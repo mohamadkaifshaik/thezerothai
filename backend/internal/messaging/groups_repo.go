@@ -70,6 +70,8 @@ type GroupRepo interface {
 	// GroupMarks is uid's read marks by group id, and SetGroupMark replaces one (groups_read_marks.go).
 	GroupMarks(ctx context.Context, uid string) (map[string]GroupMark, error)
 	SetGroupMark(ctx context.Context, uid, gid string, m GroupMark) error
+	// ForgetGroupMark drops one, when the person is no longer in the group.
+	ForgetGroupMark(ctx context.Context, uid, gid string) error
 	// DeleteGroupTreePage deletes a page of a group's messages, then (a call that finds none) the group document.
 	DeleteGroupTreePage(ctx context.Context, gid string) (int, error)
 }

@@ -17,11 +17,14 @@ package messaging
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 const (
@@ -88,6 +91,17 @@ func (s *service) markGroupRead(ctx context.Context, uid, gid string) error {
 	return s.d.Groups.SetGroupMark(ctx, uid, gid, GroupMark{Read: g.Unread[uid], JoinedAt: g.JoinedAt[uid]})
 }
 
+// forgetGroupMark drops the mark of someone who left or was removed, so the document holds only groups they are in. Best
+// effort: a mark left behind is not read again (it names an earlier membership).
+func (s *service) forgetGroupMark(ctx context.Context, uid, gid string) {
+	if !s.d.GroupReadPositions {
+		return
+	}
+	if err := s.d.Groups.ForgetGroupMark(ctx, uid, gid); err != nil {
+		slog.WarnContext(ctx, "messaging_group_mark_kept", "uid_hash", logger.HashUID(uid), "err", redactErr(err, uid, gid))
+	}
+}
+
 func (r *FirestoreRepo) groupReadsRef(uid string) *firestore.DocumentRef {
 	return r.client.Collection(usersCollection).Doc(uid).Collection(groupReadsCollection).Doc(groupReadsDocID)
 }
@@ -112,6 +126,15 @@ func (r *FirestoreRepo) GroupMarks(ctx context.Context, uid string) (map[string]
 func (r *FirestoreRepo) SetGroupMark(ctx context.Context, uid, gid string, m GroupMark) error {
 	if _, err := r.groupReadsRef(uid).Set(ctx, groupReadsDoc{Marks: map[string]GroupMark{gid: m}}.asMap(), firestore.MergeAll); err != nil {
 		return redactErr(fmt.Errorf("messaging: write group mark: %w", err), uid, gid)
+	}
+	return nil
+}
+
+// ForgetGroupMark implements GroupRepo: one blind Update that never creates the document; a missing one is success.
+func (r *FirestoreRepo) ForgetGroupMark(ctx context.Context, uid, gid string) error {
+	_, err := r.groupReadsRef(uid).Update(ctx, []firestore.Update{{FieldPath: firestore.FieldPath{"marks", gid}, Value: firestore.Delete}})
+	if err != nil && status.Code(err) != codes.NotFound {
+		return redactErr(fmt.Errorf("messaging: forget group mark: %w", err), uid, gid)
 	}
 	return nil
 }

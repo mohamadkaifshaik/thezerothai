@@ -38,6 +38,11 @@ func (f *fakeGroups) SetGroupMark(_ context.Context, uid, gid string, m GroupMar
 	return f.err
 }
 
+func (f *fakeGroups) ForgetGroupMark(_ context.Context, uid, gid string) error {
+	delete(f.marks[uid], gid)
+	return f.err
+}
+
 func newFakeGroups() *fakeGroups {
 	return &fakeGroups{groups: map[string]GroupDoc{}, msgs: map[string]map[string]GroupMsgDoc{},
 		commits: map[string]map[commitPair]GroupCommitDoc{}, welcomes: map[string]map[string]GroupWelcomeRow{}}

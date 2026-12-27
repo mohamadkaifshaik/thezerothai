@@ -72,11 +72,16 @@ func ApplyPublicViews(v *postsv1.PostView, p *Post, protectedAuthor, protectedKn
 	if v == nil || v.GetPost() == nil || v.Withheld || p == nil || v.Post.ViewCount != nil {
 		return
 	}
-	r, on := activeViewRule()
-	if !on || protectedAuthor || !protectedKnown || p.Kind == KindRepost || p.ViewCount < r.Threshold {
+	if !publicViews(p, protectedAuthor, protectedKnown) {
 		return
 	}
 	v.Post.ViewCount = proto.Int64(p.ViewCount)
+}
+
+// publicViews reports whether anyone but the author may see p's view count (ApplyPublicViews).
+func publicViews(p *Post, protectedAuthor, protectedKnown bool) bool {
+	r, on := activeViewRule()
+	return on && !protectedAuthor && protectedKnown && p.Kind != KindRepost && p.ViewCount >= r.Threshold
 }
 
 // ViewCounter is the live read of a post's views (*FirestoreRepo).

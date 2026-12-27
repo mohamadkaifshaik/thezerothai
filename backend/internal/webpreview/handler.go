@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 )
@@ -53,7 +55,12 @@ type Handler struct {
 	flags    FlagChecker
 	log      *slog.Logger
 	ogCache  *cache.LRU[string, []byte]
+	// ogFlight renders one card once for all the requests that arrive while it is not cached.
+	ogFlight singleflight.Group
 }
+
+// ogRenderTimeout bounds one card's lookups and drawing.
+const ogRenderTimeout = 10 * time.Second
 
 // NewHandler constructs a Handler with an in-memory LRU cache for rendered OG PNG images.
 func NewHandler(d Deps) *Handler {
@@ -362,8 +369,28 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	trimmed := strings.TrimSuffix(tail, ".png")
-	parts := strings.Split(trimmed, "/")
+	// Detached: the request that renders may hang up while others wait for the card.
+	ctx := context.WithoutCancel(r.Context())
+	v, err, _ := h.ogFlight.Do(key, func() (any, error) {
+		png, err := h.renderOG(ctx, strings.TrimSuffix(tail, ".png"))
+		if err == nil && len(png) > 0 {
+			h.ogCache.Set(key, png)
+		}
+		return png, err
+	})
+	pngBytes, _ := v.([]byte)
+	if err != nil || len(pngBytes) == 0 {
+		h.writePNG(w, r, defaultBrandCard(), false)
+		return
+	}
+	h.writePNG(w, r, pngBytes, true)
+}
+
+// renderOG draws the card of one /og/ path (without .png); nil when there is nothing public there.
+func (h *Handler) renderOG(ctx context.Context, path string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, ogRenderTimeout)
+	defer cancel()
+	parts := strings.Split(path, "/")
 
 	var (
 		pngBytes []byte
@@ -371,48 +398,42 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 	)
 	switch {
 	case len(parts) == 2 && parts[0] == "plan" && ids.ValidPostID(parts[1]) && h.plans != nil:
-		plan, pErr := h.plans.GetPublicPlan(r.Context(), parts[1])
+		plan, pErr := h.plans.GetPublicPlan(ctx, parts[1])
 		if pErr == nil && plan != nil {
 			pngBytes, err = RenderPlanCard(plan)
 		}
 	case len(parts) == 2 && parts[0] == "post" && ids.ValidPostID(parts[1]) && h.posts != nil:
-		post, pErr := h.posts.GetPublicPost(r.Context(), parts[1])
+		post, pErr := h.posts.GetPublicPost(ctx, parts[1])
 		if pErr == nil && post != nil {
 			pngBytes, err = RenderPostCard(post)
 		}
 	case len(parts) == 2 && parts[0] == "community" && ids.ValidPostID(parts[1]) && h.comms != nil:
-		c, cErr := h.comms.GetPublicCommunity(r.Context(), parts[1])
+		c, cErr := h.comms.GetPublicCommunity(ctx, parts[1])
 		if cErr == nil && c != nil {
 			pngBytes, err = RenderCommunityCard(c)
 		}
 	case len(parts) == 5 && parts[0] == "rankings" && h.rankings != nil:
-		lb, lErr := h.rankings.GetPublicLeaderboard(r.Context(), parts[1], parts[2], parts[3], parts[4])
+		lb, lErr := h.rankings.GetPublicLeaderboard(ctx, parts[1], parts[2], parts[3], parts[4])
 		if lErr == nil && lb != nil {
 			pngBytes, err = RenderLeaderboardCard(lb)
 		}
 	case len(parts) == 3 && parts[0] == "creator" && h.rankings != nil:
-		cr, cErr := h.rankings.GetPublicCreatorRank(r.Context(), parts[1], parts[2])
+		cr, cErr := h.rankings.GetPublicCreatorRank(ctx, parts[1], parts[2])
 		if cErr == nil && cr != nil {
 			pngBytes, err = RenderCreatorRankCard(cr)
 		}
 	case len(parts) == 2 && parts[0] == "article" && validArticleIDRe.MatchString(parts[1]) && h.articles != nil:
-		a, aErr := h.articles.GetPublicArticle(r.Context(), parts[1])
+		a, aErr := h.articles.GetPublicArticle(ctx, parts[1])
 		if aErr == nil && a != nil {
 			pngBytes, err = RenderArticleCard(a)
 		}
 	case len(parts) == 2 && parts[0] == "profile" && validHandleRe.MatchString(parts[1]) && h.profiles != nil:
-		p, pErr := h.profiles.GetPublicProfile(r.Context(), parts[1])
+		p, pErr := h.profiles.GetPublicProfile(ctx, parts[1])
 		if pErr == nil && p != nil {
 			pngBytes, err = RenderProfileCard(p)
 		}
 	}
-
-	if err != nil || len(pngBytes) == 0 {
-		h.writePNG(w, r, defaultBrandCard(), false)
-		return
-	}
-	h.ogCache.Set(key, pngBytes)
-	h.writePNG(w, r, pngBytes, true)
+	return pngBytes, err
 }
 
 func (h *Handler) renderNotFound(w http.ResponseWriter, r *http.Request) {
@@ -436,6 +457,9 @@ func (h *Handler) renderHTML(w http.ResponseWriter, r *http.Request, status int,
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https:; media-src 'self' https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'")
 	if status == http.StatusOK {
 		w.Header().Set("Cache-Control", "public, max-age=60, s-maxage=300")
+		// Signed in, the same address answers with a redirect into the app (appSession): the browser's own copy of the
+		// logged-out page must not outlive the sign-in.
+		w.Header().Set("Vary", "Cookie")
 	} else {
 		w.Header().Set("Cache-Control", "no-store")
 	}

@@ -36,8 +36,10 @@ const (
 	// sweepWindowDays is how many past due days one sweep looks at (array-contains-any takes at most 30 values), so a cron outage
 	// of up to 30 days is caught up.
 	sweepWindowDays = 30
-	// PollSweepLimit is the most documents one sweep run reads (the rest wait for the next run).
+	// PollSweepLimit is the page of a sweep query, and pollSweepPages the most pages one run reads of the days that are over
+	// (the rest wait for the next run).
 	PollSweepLimit = 50
+	pollSweepPages = 40
 )
 
 // pollEntry is the userLikes.pollVotes entry of a vote: "<postId>:<index>:<closesAtUnix>". A zero closesAt
@@ -100,27 +102,59 @@ type PollSweepResult struct {
 
 // PollVoteSweeper removes expired userLikes.pollVotes entries from accounts that have not come back.
 type PollVoteSweeper interface {
-	// SweepPollVotes runs one bounded pass. It reads at most PollSweepLimit documents and writes one per
+	// SweepPollVotes runs one bounded pass. It reads at most (pollSweepPages + 1) x PollSweepLimit documents and writes one per
 	// document changed; nothing is written when nothing is due.
 	SweepPollVotes(ctx context.Context, now time.Time, ttl time.Duration) (PollSweepResult, error)
 }
 
 var _ PollVoteSweeper = (*FirestoreRepo)(nil)
 
-// SweepPollVotes implements PollVoteSweeper. The query is `pollVotesDueDays array-contains-any [today-29..today] LIMIT 50` on the
+// SweepPollVotes implements PollVoteSweeper. The query is `pollVotesDueDays array-contains-any [days] LIMIT 50` on the
 // automatic single-field index. Each document is rewritten with an Update that carries a LastUpdateTime precondition (never a Set:
 // a document the eraser deleted is not recreated, and a vote that landed after the query is not lost; a failed precondition is
 // skipped for the next run): expired entries are ArrayRemoved and pollVotesDueDays is replaced with the days of what remains.
+//
+// The days that are over come first, page after page: everything on them is due, so each page leaves the query and the next
+// one is new. Today's entries follow in one page of their own, because the ones due later today stay in the query: read
+// together with the others, 50 of them would fill every run.
 func (r *FirestoreRepo) SweepPollVotes(ctx context.Context, now time.Time, ttl time.Duration) (PollSweepResult, error) {
 	var res PollSweepResult
 	if ttl <= 0 {
 		return res, nil
 	}
 	today := pollDueDay(now)
-	days := make([]any, 0, sweepWindowDays)
-	for d := today - sweepWindowDays + 1; d <= today; d++ {
-		days = append(days, d)
+	over := make([]any, 0, sweepWindowDays-1)
+	for d := today - sweepWindowDays + 1; d < today; d++ {
+		over = append(over, d)
 	}
+	for range pollSweepPages {
+		page, err := r.sweepPollVotesPage(ctx, now, ttl, over)
+		res.add(page)
+		if err != nil {
+			return res, err
+		}
+		if !page.More {
+			break
+		}
+		if page.Pruned == 0 {
+			return res, nil // every document of the page lost a race: the next run sees them again
+		}
+	}
+	if res.More {
+		return res, nil
+	}
+	page, err := r.sweepPollVotesPage(ctx, now, ttl, []any{today})
+	res.add(page)
+	return res, err
+}
+
+// add counts one more page; More is the last page's.
+func (p *PollSweepResult) add(q PollSweepResult) {
+	p.Docs, p.Pruned, p.Entries, p.Skipped, p.More = p.Docs+q.Docs, p.Pruned+q.Pruned, p.Entries+q.Entries, p.Skipped+q.Skipped, q.More
+}
+
+func (r *FirestoreRepo) sweepPollVotesPage(ctx context.Context, now time.Time, ttl time.Duration, days []any) (PollSweepResult, error) {
+	var res PollSweepResult
 	docs, err := r.client.Collection(userLikesCollection).Where("pollVotesDueDays", "array-contains-any", days).Limit(PollSweepLimit).Documents(ctx).GetAll()
 	if err != nil {
 		return res, fmt.Errorf("engagement: poll vote sweep query: %w", err)

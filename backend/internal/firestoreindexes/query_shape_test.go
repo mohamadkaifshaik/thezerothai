@@ -32,6 +32,7 @@ type queryChain struct {
 	collection string
 	group      bool
 	equal      []string    // fields with ==, in or array-contains(-any)
+	arrays     []string    // those of equal with array-contains(-any): an index serves them with a CONTAINS field only
 	order      [][2]string // field, direction; a range filter without an OrderBy orders by its field ascending
 	partial    bool        // an operand could not be resolved
 }
@@ -152,8 +153,8 @@ func checkChains(chains []queryChain, idx []compositeIndex, overrides map[[2]str
 	return out
 }
 
-// servedByComposite: the index starts with exactly the equality fields in any order, then the order fields, then at most
-// an explicit __name__.
+// servedByComposite: the index starts with exactly the equality fields in any order (an array-contains one as CONTAINS, any
+// other in either direction), then the order fields, and breaks ties by document id in the query's direction.
 func servedByComposite(c queryChain, idx []compositeIndex) bool {
 	scope := "COLLECTION"
 	if c.group {
@@ -165,8 +166,13 @@ func servedByComposite(c queryChain, idx []compositeIndex) bool {
 			continue
 		}
 		head := make([]string, 0, n)
+		kinds := true
 		for _, f := range ix.fields[:n] {
 			head = append(head, f[0])
+			kinds = kinds && (f[1] == "CONTAINS") == slices.Contains(c.arrays, f[0])
+		}
+		if !kinds {
+			continue
 		}
 		want := slices.Clone(c.equal)
 		slices.Sort(head)
@@ -175,11 +181,20 @@ func servedByComposite(c queryChain, idx []compositeIndex) bool {
 			continue
 		}
 		rest, order := trimName(ix.fields[n:]), trimName(c.order)
-		if slices.Equal(rest, order) || slices.Equal(rest, reversed(order)) {
+		if (slices.Equal(rest, order) && nameDir(ix.fields) == nameDir(c.order)) ||
+			(slices.Equal(rest, reversed(order)) && nameDir(ix.fields) != nameDir(c.order)) {
 			return true
 		}
 	}
 	return false
+}
+
+// nameDir is the direction fs breaks ties by document id in: its explicit __name__, else that of its last field.
+func nameDir(fs [][2]string) string {
+	if n := len(fs); n > 0 && fs[n-1][1] == "DESCENDING" {
+		return "DESCENDING"
+	}
+	return "ASCENDING"
 }
 
 func trimName(fs [][2]string) [][2]string {
@@ -329,6 +344,9 @@ func readChain(call *ast.CallExpr, consts, helpers map[string]string, inner map[
 				c.partial = true
 			case op == "==" || op == "in" || strings.HasPrefix(op, "array-contains"):
 				c.equal = append(c.equal, field)
+				if strings.HasPrefix(op, "array-contains") {
+					c.arrays = append(c.arrays, field)
+				}
 			case !slices.Contains(ranges, field):
 				ranges = append(ranges, field)
 			}
@@ -411,4 +429,22 @@ func parseComposites(t *testing.T, b []byte) []compositeIndex {
 		out = append(out, c)
 	}
 	return out
+}
+
+// An index must match in kind and in the direction of its document id, not in field names alone.
+func TestServedByComposite_KindAndIDDirection(t *testing.T) {
+	ix := func(fields ...[2]string) []compositeIndex { return []compositeIndex{{"c", "COLLECTION", fields}} }
+	contains := queryChain{collection: "c", equal: []string{"tags"}, arrays: []string{"tags"}, order: [][2]string{{"at", "DESCENDING"}}}
+	equal := queryChain{collection: "c", equal: []string{"tags"}, order: contains.order}
+	array := ix([2]string{"tags", "CONTAINS"}, [2]string{"at", "DESCENDING"})
+	plain := ix([2]string{"tags", "ASCENDING"}, [2]string{"at", "DESCENDING"})
+	if !servedByComposite(contains, array) || servedByComposite(contains, plain) || !servedByComposite(equal, plain) || servedByComposite(equal, array) {
+		t.Error("an array-contains filter needs a CONTAINS field, and an equality filter an ordered one")
+	}
+	mixed := queryChain{collection: "c", equal: []string{"a"}, order: [][2]string{{"at", "DESCENDING"}, {"__name__", "ASCENDING"}}}
+	implicit := ix([2]string{"a", "ASCENDING"}, [2]string{"at", "DESCENDING"})
+	explicit := ix([2]string{"a", "ASCENDING"}, [2]string{"at", "DESCENDING"}, [2]string{"__name__", "ASCENDING"})
+	if servedByComposite(mixed, implicit) || !servedByComposite(mixed, explicit) {
+		t.Error("a mixed document id order needs an explicit __name__")
+	}
 }
