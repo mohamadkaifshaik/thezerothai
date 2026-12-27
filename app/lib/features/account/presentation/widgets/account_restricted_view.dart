@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -35,7 +36,7 @@ const kAccountDeletionInProgressNote =
 /// It names the decision in force, read once, and leads to it and its appeal
 /// (Account status, opened over this view: its route would show this view
 /// again). The server does not say that a deletion is why, so the note about
-/// one stays for as long as no decision is known. It never names a reporter or
+/// one shows once the decisions are read and none closes the account. It never names a reporter or
 /// a moderator, and other people's suspended or hidden content keeps the
 /// ordinary "not available" wording elsewhere.
 class AccountRestrictedView extends StatefulWidget {
@@ -93,12 +94,21 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
     if (status == null) return _page(context, null);
     return BlocBuilder<AccountStatusCubit, AccountStatusState>(
       bloc: status,
-      builder: (context, state) =>
-          _page(context, state.enforcements.where(closesAccount).firstOrNull),
+      builder: (context, state) => _page(
+        context,
+        state.enforcements.where(closesAccount).firstOrNull,
+        loading: state.loading,
+        failed: state.error != null,
+      ),
     );
   }
 
-  Widget _page(BuildContext context, pb.Enforcement? decision) {
+  Widget _page(
+    BuildContext context,
+    pb.Enforcement? decision, {
+    bool loading = false,
+    bool failed = false,
+  }) {
     final theme = Theme.of(context);
     final colors = context.appColors;
     return EntryGate(
@@ -135,16 +145,30 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
         ),
       ],
       children: [
-        if (decision == null)
+        if (decision != null)
+          _Decision(decision)
+        else if (loading)
+          const AppSpinner()
+        else if (failed) ...[
+          Text(
+            "Couldn't load the reason. Check your connection and try again.",
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          AppPillButton(
+            label: 'Try again',
+            variant: AppButtonVariant.outline,
+            onPressed: () => unawaited(_status?.load()),
+          ),
+        ] else
           Text(
             kAccountDeletionInProgressNote,
             key: const ValueKey('restricted-deletion-note'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          )
-        else
-          _Decision(decision),
+          ),
       ],
     );
   }

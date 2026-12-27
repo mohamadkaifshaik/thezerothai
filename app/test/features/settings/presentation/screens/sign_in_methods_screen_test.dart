@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/feature_flags/device_sign_out_feature_flag.dart';
 import 'package:dzeroth/core/feature_flags/sign_in_methods_feature_flag.dart';
@@ -442,6 +444,48 @@ void main() {
       expect(find.text(kPasswordChangedMessage), findsOneWidget);
     },
   );
+
+  testWidgets('a password change under way cannot be started again', (
+    tester,
+  ) async {
+    when(() => identityRepo.listSignInMethods()).thenAnswer(
+      (_) async => [
+        _method(
+          providerId: 'password',
+          email: 'owner@example.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: true,
+          methodRef: 'password',
+        ),
+      ],
+    );
+    when(
+      () => authRepo.reauthenticateWithProvider(
+        'password',
+        promptPassword: any(named: 'promptPassword'),
+      ),
+    ).thenAnswer((_) async => const ReauthResult());
+    final answer = Completer<void>();
+    when(() => authRepo.updatePassword(any())).thenAnswer((_) => answer.future);
+    final row = find.widgetWithText(SettingsRow, 'Change password');
+
+    await pumpScreen(tester);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    for (final field in ['New password', 'Repeat new password']) {
+      await tester.enterText(
+        find.byKey(ValueKey('field-$field')),
+        'correct horse',
+      );
+    }
+    await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsRow>(row).onTap, isNull);
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsRow>(row).onTap, isNotNull);
+    expect(find.text(kPasswordChangedMessage), findsOneWidget);
+  });
 
   testWidgets('a weak password refused by Firebase shows its message', (
     tester,

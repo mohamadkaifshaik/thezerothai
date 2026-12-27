@@ -87,7 +87,8 @@ class AppealQueuePane extends StatelessWidget {
                 return ConsoleListFooter(
                   hasMore: s.hasMore,
                   loadingMore: s.loadingMore,
-                  error: null,
+                  // A decision that failed is said when it fails.
+                  error: s.hasMore ? s.error : null,
                   onMore: cubit.loadMore,
                 );
               }
