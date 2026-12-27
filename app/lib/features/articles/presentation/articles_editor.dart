@@ -163,7 +163,12 @@ extension _ArticlesEditor on _ArticlesScreenState {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  picture,
+                  Semantics(
+                    image: true,
+                    label: 'Cover image',
+                    excludeSemantics: true,
+                    child: picture,
+                  ),
                   if (!_updating && !_coverUploading)
                     PositionedDirectional(
                       end: 10,

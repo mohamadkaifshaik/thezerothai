@@ -197,6 +197,28 @@ void main() {
     expect(find.text('See plans in Koramangala'), findsOneWidget);
   });
 
+  testWidgets('the button promises the plans only when they come next', (
+    tester,
+  ) async {
+    final onboarding = _Onboarding();
+    whenListen(
+      onboarding,
+      const Stream<OnboardingState>.empty(),
+      initialState: const OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: {'communities'},
+        communitiesStepPending: true,
+      ),
+    );
+    await _open(tester, _OnboardingRepository(), onboarding: onboarding);
+    expect(find.widgetWithText(AppPillButton, 'Use this area'), findsOneWidget);
+    await tester.tap(find.text('Testville'));
+    await tester.pumpAndSettle();
+    // The communities are chosen next, and that step ends on Home.
+    expect(find.text('Use Testville'), findsOneWidget);
+    expect(find.textContaining('See plans'), findsNothing);
+  });
+
   testWidgets('search uses the full catalogue and saves through consent', (
     tester,
   ) async {

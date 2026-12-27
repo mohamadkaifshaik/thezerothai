@@ -229,20 +229,17 @@ class _OrganizedChatRowState extends State<OrganizedChatRow> {
             children: [
               for (final action in actions)
                 MergeSemantics(
-                  child: Semantics(
-                    button: true,
-                    child: AppInkWell(
-                      key: action.key,
-                      onTap: () => Navigator.pop(context, action),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.xs,
-                        ),
-                        child: AppMenuItemRow(
-                          icon: action.icon,
-                          label: action.label,
-                        ),
+                  child: AppInkWell(
+                    key: action.key,
+                    onTap: () => Navigator.pop(context, action),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: AppMenuItemRow(
+                        icon: action.icon,
+                        label: action.label,
                       ),
                     ),
                   ),

@@ -85,18 +85,15 @@ Future<ChatAttachChoice?> chooseAttachment(
         children: [
           for (final c in choices)
             MergeSemantics(
-              child: Semantics(
-                button: true,
-                child: AppInkWell(
-                  key: c.key,
-                  onTap: () => Navigator.pop(context, c),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: AppMenuItemRow(icon: c.icon, label: c.label),
+              child: AppInkWell(
+                key: c.key,
+                onTap: () => Navigator.pop(context, c),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.xs,
                   ),
+                  child: AppMenuItemRow(icon: c.icon, label: c.label),
                 ),
               ),
             ),

@@ -132,9 +132,10 @@ class _AreaStepState extends State<_AreaStep> {
         _list(context, state),
       ],
     );
+    final onboarding = context.read<OnboardingBloc?>()?.state;
     return StepPage(
       step: OnboardingStep.area,
-      enabledFeatures: context.read<OnboardingBloc?>()?.state.enabledFeatures,
+      enabledFeatures: onboarding?.enabledFeatures,
       title: 'Plans happen close by',
       message: 'Choose an area to see public plans in and around it.',
       width: beside ? 840 : 560,
@@ -143,7 +144,13 @@ class _AreaStepState extends State<_AreaStep> {
         onPressed: saving ? null : () => leave(AppRouter.homePath),
       ),
       action: AppPillButton(
-        label: area == null ? 'See plans' : 'See plans in ${area.name}',
+        // The communities step comes first where it is on, and ends on Home.
+        label: switch ((area?.name, onboarding?.communitiesStepPending)) {
+          (final name?, true) => 'Use $name',
+          (null, true) => 'Use this area',
+          (final name?, _) => 'See plans in $name',
+          _ => 'See plans',
+        },
         size: AppButtonSize.large,
         busy: saving,
         onPressed: area == null || saving ? null : () => save(area),

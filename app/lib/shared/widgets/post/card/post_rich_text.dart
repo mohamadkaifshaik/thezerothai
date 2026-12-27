@@ -350,18 +350,15 @@ class _PostRichTextState extends State<PostRichText> {
   Widget _homeMoreButton(bool expanded, TextStyle style) {
     final label = expanded ? 'Show less' : 'Show more';
     return AppTapArea(
-      child: Semantics(
-        button: true,
-        child: AppInkWell(
-          focusOutset: AppFocusEdge.aroundText,
-          onTap: () => setState(() => _expanded = !expanded),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              child: Text(label, style: widget.style?.merge(style) ?? style),
-            ),
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
+        onTap: () => setState(() => _expanded = !expanded),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            child: Text(label, style: widget.style?.merge(style) ?? style),
           ),
         ),
       ),

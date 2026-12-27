@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'focus_walk.dart';
+import 'readable_check.dart';
 import 'screen_golden.dart';
 
 /// A window a screen is pictured in.
@@ -62,6 +63,9 @@ const kOverlayLooks = [kPhoneLight, kPhoneDark];
 /// Off CI the pictures are not compared; the screen is still opened, so it
 /// must build and fit.
 ///
+/// Each is also checked for text and icons too faint to read, and for controls
+/// a screen reader cannot name.
+///
 /// The phone's light look and the desktop's dark one are also walked with Tab:
 /// every control must show that it has the keyboard focus, with nothing over it.
 void pictureScreen(
@@ -77,6 +81,8 @@ void pictureScreen(
       await open(tester, look);
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${name}_${look.name}');
+      expect(await faintInk(tester), isEmpty, reason: 'enough contrast');
+      expect(await unspoken(tester), isEmpty, reason: 'for a screen reader');
     });
     if (look != kPhoneLight && look != kDesktopDark) continue;
     testWidgets('$name, ${look.name}: Tab shows where it is', (tester) async {

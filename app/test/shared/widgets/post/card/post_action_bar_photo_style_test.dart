@@ -80,7 +80,8 @@ void main() {
       expect(tester.getSize(findDz(i)), const Size.square(22));
       expect(_icon(tester, i).fill, 0);
     }
-    expect(AppPhotoPanel.muted, const Color(0xFF71767B));
+    // X's grey, a little lighter: 4.5:1 on the panel's fills.
+    expect(AppPhotoPanel.muted, const Color(0xFF868B91));
     final count = tester.widget<Text>(find.text('3'));
     expect(count.style?.color, AppPhotoPanel.muted);
     expect(count.style?.fontSize, 13);

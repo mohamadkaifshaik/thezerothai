@@ -91,18 +91,15 @@ class _MessageSheet extends StatelessWidget {
           ),
         for (final action in actions)
           MergeSemantics(
-            child: Semantics(
-              button: true,
-              child: AppInkWell(
-                key: messageActionKey(action),
-                onTap: () => Navigator.pop<Object>(context, action),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: _ActionRow(action),
+            child: AppInkWell(
+              key: messageActionKey(action),
+              onTap: () => Navigator.pop<Object>(context, action),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs,
                 ),
+                child: _ActionRow(action),
               ),
             ),
           ),

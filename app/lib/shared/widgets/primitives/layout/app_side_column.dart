@@ -67,14 +67,12 @@ class AppSideLinks extends StatelessWidget {
             for (final link in links)
               AppTapArea(
                 minSize: const Size(0, AppSpacing.minTapTarget),
-                child: Semantics(
+                child: AppInkWell(
                   link: true,
-                  child: AppInkWell(
-                    focusOutset: AppFocusEdge.aroundText,
-                    onTap: link.onTap,
-                    borderRadius: BorderRadius.circular(AppRadius.tag),
-                    child: Text(link.label, style: style),
-                  ),
+                  focusOutset: AppFocusEdge.aroundText,
+                  onTap: link.onTap,
+                  borderRadius: BorderRadius.circular(AppRadius.tag),
+                  child: Text(link.label, style: style),
                 ),
               ),
           ],

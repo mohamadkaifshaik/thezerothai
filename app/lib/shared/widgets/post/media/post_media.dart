@@ -916,7 +916,6 @@ class _MediaTile extends StatelessWidget {
                   child: Material(
                     type: MaterialType.transparency,
                     child: Semantics(
-                      button: true,
                       label: 'Open image',
                       child: AppInkWell(onTap: open),
                     ),
