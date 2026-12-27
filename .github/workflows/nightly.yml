@@ -235,6 +235,18 @@ jobs:
           version: ${{ env.RUST_VERSION }}
           targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
+      # The same key as ci.yml's android-build. ci.yml runs on pull requests only and a pull request cannot read another's cache, so
+      # the one saved here on main is what spares every new pull request a full download from Maven Central (which answers 429).
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Install cargo-ndk
         run: |
           cargo install --locked --version 4.1.2 cargo-ndk
