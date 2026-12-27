@@ -44,6 +44,10 @@ module "iam" {
   env             = local.env
   github_repo     = var.github_repo
 
+  # The state bucket is in this project, so its read access for the plan account is managed here, limited to prod's own prefix. Dev's
+  # account needs the same binding by hand (modules/iam, "Read access to remote state").
+  tfstate_bucket = var.tfstate_bucket
+
   # ci_deploy_can_move_ar_tags is intentionally left at its default (false): prod's ci-deploy does not move AR tags (promote-prod only
   # reads them, release-prod only creates new ones) and must not be able to delete the v* release tags.
 
@@ -641,7 +645,8 @@ module "cloud_run_api" {
   preserve_deployed_billing_env     = true # billing env comes from the deploy (Premium audit P1-1)
 
   secret_env_vars = [
-    { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"] },
+    # Pinned: with "latest" a rolled-back revision would read the new key after a rotation, and every page token would break again.
+    { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"], version = module.secrets.generated_secret_versions["cursor-hmac-key"] },
   ]
 
   extra_env_vars = concat([
@@ -779,6 +784,17 @@ module "monitoring" {
   # starts to charge for alerting (2027-09-01), then about $0.35/month; decide again before then.
   enable_request_flood_alert = true # cost-approved: owner 2026-12-27 (architecture review)
 
+  # Release review 2026-12-27, O-08. Free until Google starts to charge for alerting (2027-09-01), then about $0.35 per condition a
+  # month: 13 for the first line, 3, 2, 1 and 1 for the others, about $7 in all. The owner approves the cost with the pull request
+  # that adds these lines.
+  enable_reliability_alerts    = true
+  enable_auth_failure_alert    = true
+  enable_notification_alerts   = true
+  enable_outbox_lag_alert      = true
+  enable_rankings_rollup_alert = var.feature_rankings != "off" # the rollup does not run while the feature is off
+  web_hostname                 = "dzeroth.com"
+  page_channel_ids             = var.page_channel_ids
+
   depends_on = [module.cloud_run_api]
 }
 
@@ -798,6 +814,14 @@ module "firebase" {
   }
 
   depends_on = [module.project_services]
+}
+
+# A warning in every plan, not an error: the fingerprint exists only once Play has the first upload.
+check "android_key_is_restricted" {
+  assert {
+    condition     = length(var.android_allowed_applications) > 0
+    error_message = "android_allowed_applications is empty: anyone can use the Android API key outside the app. Set com.dzeroth.dzeroth with the SHA-1 of the Play App Signing key in terraform.tfvars."
+  }
 }
 
 // Security audit M3: restrict the three Firebase-auto-created API keys

@@ -2960,3 +2960,15 @@ variable "feature_transparent_replies_percent" {
     error_message = "feature_transparent_replies_percent must be an integer 0-100."
   }
 }
+
+variable "tfstate_bucket" {
+  description = "The Terraform state bucket. It is in the prod project, created by hand."
+  type        = string
+  default     = "dzeroth-tfstate"
+}
+
+variable "page_channel_ids" {
+  description = "Notification channels for alerts that must not wait for email (see modules/monitoring, page_channel_ids). Set in terraform.tfvars after creating them by hand."
+  type        = list(string)
+  default     = []
+}
