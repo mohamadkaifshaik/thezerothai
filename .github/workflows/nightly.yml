@@ -206,6 +206,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          ram-size: 4096M # with the default (2560 MB) it once booted with no memory left: "fork failed: Out of memory"
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: app
@@ -273,6 +274,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          ram-size: 4096M # with the default (2560 MB) it once booted with no memory left: "fork failed: Out of memory"
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: app
