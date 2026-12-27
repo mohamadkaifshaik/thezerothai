@@ -2234,7 +2234,7 @@ variable "feature_groups_percent" {
 }
 
 variable "feature_groups_reset" {
-  description = "FEATURE_GROUPS_RESET rollout mode for ResetGroupEncryption alone (an admin starts an encrypted group's encryption again; checked after, and coupled to, groups): off | allowlist | percent | on. Default off. Turn it on only once every app build in use follows a new generation (messaging P0.3). Ceiling in scripts/promotion/flag-ceiling.json: no raise in prod."
+  description = "FEATURE_GROUPS_RESET rollout mode for ResetGroupEncryption alone (an admin starts an encrypted group's encryption again; checked after, and coupled to, groups): off | allowlist | percent | on. Default off. Turn it on only once every app build in use follows a new generation (messaging P0.3), for the same people as feature_groups. Ceiling in scripts/promotion/flag-ceiling.json: prod allowlist, as for groups."
   type        = string
   default     = "off"
 
@@ -2290,7 +2290,7 @@ variable "feature_dm_replies_percent" {
 }
 
 variable "feature_key_prune" {
-  description = "FEATURE_KEY_PRUNE rollout mode for deleting private key packages nobody can use any more (the app does it; ListMyKeyPackages needs it, coupled to e2ee_dm): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  description = "FEATURE_KEY_PRUNE rollout mode for deleting private key packages nobody can use any more (the app does it; ListMyKeyPackages needs it, coupled to e2ee_dm): off | allowlist | percent | on. Default off. Turn it on wherever feature_e2ee_dm is: without it a device's key state only grows, until it is full. Ceiling in scripts/promotion/flag-ceiling.json: prod on."
   type        = string
   default     = "off"
 
