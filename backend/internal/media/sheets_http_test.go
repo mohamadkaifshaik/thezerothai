@@ -2,11 +2,14 @@ package media
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,7 +92,6 @@ func TestSheetHandler_RejectsBadRequests(t *testing.T) {
 	gif := `,"gif_max_frames":3,"gif_max_edge":64,"gif_max_area_sum":100,"gif_decode_timeout_ms":2000`
 	for name, body := range map[string]string{
 		"not json":         `{`,
-		"unknown field":    `{"kind":"video",` + good + `,"uid":"someone"}`,
 		"bad kind":         `{"kind":"pdf",` + good + `}`,
 		"no generation":    `{"kind":"video","object":"u/a","bytes":10,"md5":"x","width":10,"height":10}`,
 		"too big":          `{"kind":"video","object":"u/a","generation":1,"bytes":200000000,"md5":"x","width":10,"height":10}`,
@@ -108,6 +110,40 @@ func TestSheetHandler_RejectsBadRequests(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, SheetPath, nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET: status %d, want 405", rec.Code)
+	}
+}
+
+// The API deploys on its own, so an older media-screen must serve a newer API's request: a field it does not know is ignored.
+func TestSheetHandler_IgnoresUnknownFields(t *testing.T) {
+	h := NewSheetHandler(newFakeObjects(), nil)
+	const known = `{"kind":"video","object":"u/a","generation":1,"bytes":10,"md5":"x","width":10,"height":10`
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, SheetPath, strings.NewReader(body)))
+		return rec.Code
+	}
+	want := post(known + `}`)
+	if want == http.StatusBadRequest {
+		t.Fatal("the known request itself is refused")
+	}
+	if got := post(known + `,"added_later":{"a":1}}`); got != want {
+		t.Errorf("with an unknown field: status %d, want %d as without it", got, want)
+	}
+}
+
+// The request names the object to read and the limits, never a person: a new field is a decision made here.
+func TestSheetWire_Fields(t *testing.T) {
+	b, err := json.Marshal(toWire(SheetRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"bytes", "generation", "gif_decode_timeout_ms", "gif_max_area_sum", "gif_max_edge", "gif_max_frames", "height", "kind", "md5", "object", "width"}
+	if got := slices.Sorted(maps.Keys(m)); !slices.Equal(got, want) {
+		t.Errorf("fields = %v, want %v", got, want)
 	}
 }
 

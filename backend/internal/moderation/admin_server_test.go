@@ -1,8 +1,11 @@
 package moderation
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -286,6 +289,38 @@ func TestAdmin_ClaimThenTakedownThenReplay(t *testing.T) {
 	if len(td.calls) != 1 {
 		t.Fatalf("replay took the post down again: %v", td.calls)
 	}
+}
+
+// The log line of a decision keeps "severity" for the level: Cloud Logging takes that key out of the payload, so a case
+// severity under it reaches neither the metric nor the urgent-case alert.
+func TestAdmin_ResolveLogsCaseSeverityUnderItsOwnKey(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	s, cs, _, _ := newAdminFixture()
+	cs.c.Severity = SeverityUrgent
+	ctx := as("mod")
+	if _, err := s.ClaimCase(ctx, connect.NewRequest(&moderationv1.ClaimCaseRequest{CaseId: cs.c.ID, ExpectedVersion: 1})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResolveCase(ctx, resolveReq(cs.c.ID, 2, moderationv1.CaseAction_CASE_ACTION_DISMISS, "resolve-key-0123456789")); err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(buf.String()) {
+		if !strings.Contains(line, "moderation_case_resolved") {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := m["severity"]; ok || m["case_severity"] != string(SeverityUrgent) {
+			t.Errorf("line = %s, want case_severity %q and no severity attribute", line, SeverityUrgent)
+		}
+		return
+	}
+	t.Fatalf("no moderation_case_resolved line: %s", buf.String())
 }
 
 func TestAdmin_ResolveValidation(t *testing.T) {

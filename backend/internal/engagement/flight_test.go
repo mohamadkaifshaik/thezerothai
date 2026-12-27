@@ -36,12 +36,12 @@ func TestFlight_PanicReachesLeaderAndFollowerAndClearsKey(t *testing.T) {
 	<-joined
 	close(release)
 	for name, ch := range map[string]<-chan flightResult{"leader": lead, "follower": follow} {
-		if r := <-ch; !errors.Is(r.err, errFlightPanic) || !strings.Contains(r.err.Error(), "boom") {
-			t.Errorf("%s err = %v, want errFlightPanic wrapping the panic value", name, r.err)
+		if r := <-ch; !errors.Is(r.err, errFlightPanic) || strings.Contains(r.err.Error(), "boom") {
+			t.Errorf("%s err = %v, want errFlightPanic without the panic value", name, r.err)
 		}
 	}
-	if out := logBuf.String(); !strings.Contains(out, "like flight panicked") || !strings.Contains(out, "boom") {
-		t.Errorf("panic record not logged: %q", out)
+	if out := logBuf.String(); !strings.Contains(out, "like flight panicked") || !strings.Contains(out, "panic=string") || strings.Contains(out, "boom") {
+		t.Errorf("want a panic record with the type and never the value: %q", out)
 	}
 	f.mu.Lock()
 	n := len(f.calls)

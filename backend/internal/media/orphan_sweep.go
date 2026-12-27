@@ -293,9 +293,9 @@ func (s *OrphanSweeper) Sweep(ctx context.Context, now time.Time, limit int) (Or
 			defer func() {
 				if rec := recover(); rec != nil {
 					if s.d.Log != nil {
-						s.d.Log.ErrorContext(ctx, "media_orphan_sweep_panic", "panic", fmt.Sprint(rec))
+						s.d.Log.ErrorContext(ctx, "media_orphan_sweep_panic", "panic", fmt.Sprintf("%T", rec)) // the type only: a value can carry a uid
 					}
-					record(OrphanSweepResult{}, fmt.Errorf("media: orphan sweep panic: %v", rec))
+					record(OrphanSweepResult{}, fmt.Errorf("media: orphan sweep: panic of type %T", rec))
 				}
 			}()
 			o, err := s.sweepOwner(ctx, now, uid, group)

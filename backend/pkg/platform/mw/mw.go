@@ -62,10 +62,21 @@ const reportedErrorType = "type.googleapis.com/google.devtools.clouderrorreporti
 // ("documents/...") becomes "<redacted>", as do a composite "<uid>_<uid>" edge id and a 64-hex export id, so a raw uid in an
 // unredacted Internal error never reaches the ERROR line. Ids a caller already replaced with their hash (logger.RedactErr) are
 // short and survive outside a document path.
+//
+// The entry carries ctx's trace id, so it joins the call's request line. ReportError leaves that to its callers.
 func reportError(ctx context.Context, log *slog.Logger, rpc string, err error) {
+	ReportError(ctx, log.With(logger.TraceAttrs(ctx)...), rpc, err)
+}
+
+// ReportError is reportError for code that runs outside the Connect chain (the /internal/* job handlers, which
+// have no interceptors): an Error-Reporting-shaped ERROR entry with err's full cause chain and a stack trace.
+// op names the failing operation in the entry's rpc field (for example "jobs/account_delete"). Callers must pass
+// errors already free of raw uids (logger.RedactErr), exactly as for the interceptors, and attach the trace id
+// themselves (log.With(logger.TraceAttrs(ctx)...)): most already log with it, and a key written twice is ambiguous.
+func ReportError(ctx context.Context, log *slog.Logger, op string, err error) {
 	log.ErrorContext(ctx, logger.ScrubErr(err).Error(),
 		"@type", reportedErrorType,
-		"rpc", rpc,
+		"rpc", op,
 		"stack_trace", string(debug.Stack()),
 	)
 }
@@ -91,14 +102,6 @@ func shape(ctx context.Context, err error) (cerr *connect.Error, report bool) {
 		return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the request took too long, please try again")), true
 	}
 	return cerr, true
-}
-
-// ReportError is reportError for code that runs outside the Connect chain (the /internal/* job handlers, which
-// have no interceptors): an Error-Reporting-shaped ERROR entry with err's full cause chain and a stack trace.
-// op names the failing operation in the entry's rpc field (for example "jobs/account_delete"). Callers must pass
-// errors already free of raw uids (logger.RedactErr), exactly as for the interceptors.
-func ReportError(ctx context.Context, log *slog.Logger, op string, err error) {
-	reportError(ctx, log, op, err)
 }
 
 // Recover converts a panic inside the handler chain into connect.CodeInternal instead of crashing the
