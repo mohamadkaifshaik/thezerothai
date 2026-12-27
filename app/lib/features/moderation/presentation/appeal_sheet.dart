@@ -7,7 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/format/calendar_day.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
@@ -84,7 +84,7 @@ class _AppealSheetState extends State<AppealSheet> {
         children: [
           const SizedBox(height: AppSpacing.md),
           _InView(widget.enforcement),
-          AppLabeledField(
+          AppTextField(
             label: 'What did we get wrong?',
             controller: _text,
             enabled: !state.submitting,
@@ -97,6 +97,7 @@ class _AppealSheetState extends State<AppealSheet> {
             error: state.error == null
                 ? null
                 : appealErrorMessage(state.error!),
+            gapAbove: AppSpacing.md,
           ),
         ],
       ),

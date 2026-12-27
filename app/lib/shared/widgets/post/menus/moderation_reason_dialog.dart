@@ -91,10 +91,9 @@ class _ReasonDialogState extends State<_ReasonDialog> {
             ),
           AppTextField(
             label: 'Why (optional)',
-            kind: AppFieldKind.plain,
-            hint: 'Only the owner and moderators see this.',
+            helper: 'Only the owner and moderators see this.',
             controller: _reason,
-            errorText: tooLong
+            error: tooLong
                 ? 'At most $kModerationReasonMaxLength characters.'
                 : null,
           ),

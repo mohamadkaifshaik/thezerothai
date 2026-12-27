@@ -11,7 +11,7 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
@@ -158,7 +158,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppLabeledField(
+          AppTextField(
             label: 'Display name',
             controller: _displayNameController,
             enabled: editable,
@@ -173,6 +173,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
               MaxRunesTextFormatter(kMaxDisplayNameLength),
             ],
             onChanged: _changeName,
+            gapAbove: AppSpacing.md,
           ),
           _handleField(context, state, editable: editable),
           // After a TAKEN answer: free handles close to it. A tap fills the
@@ -186,7 +187,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
               enabled: editable,
             ),
           ],
-          AppLabeledField(
+          AppTextField(
             label: 'Bio',
             controller: _bioController,
             enabled: editable,
@@ -198,6 +199,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: const [MaxRunesTextFormatter(kMaxBioLength)],
             onChanged: _changeBio,
+            gapAbove: AppSpacing.md,
           ),
         ],
       ),
@@ -216,13 +218,12 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     // Half a handle is not a mistake yet: the rule stays a hint.
     final refused =
         status == HandleCheckStatus.unavailable && said != kHandleFormatMessage;
-    return AppLabeledField(
+    return AppTextField(
       label: 'Handle',
       controller: _handleController,
       enabled: editable,
       prefixText: '@',
-      // A handle is not prose (as on Change handle).
-      plainText: true,
+      kind: AppFieldKind.verbatim,
       textInputAction: TextInputAction.next,
       autofillHints: const [AutofillHints.newUsername],
       // Handles are stored lower case: show what will be saved.
@@ -251,6 +252,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         _ => null,
       },
       onChanged: _changeHandle,
+      gapAbove: AppSpacing.md,
     );
   }
 }

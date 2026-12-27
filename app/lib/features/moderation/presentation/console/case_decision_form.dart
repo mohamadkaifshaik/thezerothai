@@ -9,7 +9,7 @@ import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
-import '../../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
@@ -189,7 +189,7 @@ class _CaseDecisionFormState extends State<CaseDecisionForm> {
     String helper,
     TextEditingController controller,
     bool busy,
-  ) => AppLabeledField(
+  ) => AppTextField(
     label: label,
     helper: helper,
     controller: controller,
@@ -200,6 +200,7 @@ class _CaseDecisionFormState extends State<CaseDecisionForm> {
     limit: _left(controller) <= 100 ? kMaxStaffNoteCodePoints : null,
     remaining: _left(controller),
     onChanged: (_) => setState(() {}),
+    gapAbove: AppSpacing.md,
   );
 
   Widget _otherMeasure(bool busy) {

@@ -10,7 +10,7 @@ import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
@@ -234,16 +234,16 @@ class _AppealNoteState extends State<_AppealNote> {
             : () => Navigator.of(context).pop(_note.text.trim()),
       ),
       children: [
-        AppLabeledField(
+        AppTextField(
           label: 'Note for moderators',
           helper: 'Never shown to the author',
           controller: _note,
-          enabled: true,
           minLines: 2,
           maxLines: 4,
           limit: left <= 100 ? kMaxStaffNoteCodePoints : null,
           remaining: left,
           onChanged: (_) => setState(() {}),
+          gapAbove: AppSpacing.md,
         ),
       ],
     );

@@ -5,7 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
-import '../../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../domain/social_links.dart';
 
@@ -156,12 +156,12 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-      child: AppLabeledField(
+      child: AppTextField(
         key: ValueKey('edit-link-${kind?.name ?? 'website'}'),
         label: _label(kind),
         controller: _text[kind]!,
         enabled: widget.enabled,
-        plainText: true,
+        kind: AppFieldKind.verbatim,
         autofocus: _focus && _focused == kind,
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.done,
@@ -176,6 +176,7 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
         error: kind == null ? widget.websiteError : null,
         suffixIcon: _cross(kind),
         onChanged: (value) => _changed(kind, value),
+        gapAbove: AppSpacing.md,
       ),
     );
   }

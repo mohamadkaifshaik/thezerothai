@@ -17,7 +17,7 @@ import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/display/app_facepile.dart'
     show AppFacepileItem;
 import '../../../../../shared/widgets/primitives/display/app_seats.dart';
-import '../../../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../../domain/beacon_text_rules.dart';
@@ -202,9 +202,8 @@ class _PlanFormState extends State<PlanForm> {
               ],
             ),
             pad(
-              AppLabeledField(
+              AppTextField(
                 label: 'Meeting point',
-                gapAbove: 0,
                 controller: widget.venue,
                 enabled: widget.enabled,
                 textInputAction: TextInputAction.done,
@@ -245,9 +244,8 @@ class _PlanFormState extends State<PlanForm> {
             if (_more) ...[
               if (more.isNotEmpty) pad(answers(more)),
               pad(
-                AppLabeledField(
+                AppTextField(
                   label: 'Details',
-                  gapAbove: 0,
                   hint: 'Anything people should know? Cost, what to bring…',
                   controller: widget.details,
                   enabled: widget.enabled,
@@ -294,10 +292,9 @@ class _PlanFormState extends State<PlanForm> {
     final ideas = activity == null
         ? const <String>[]
         : planTitleSuggestions(activity);
-    return AppLabeledField(
+    return AppTextField(
       label: 'What’s the plan?',
       fieldName: 'Title',
-      gapAbove: 0,
       hint: 'Filter coffee and sketching',
       controller: widget.title,
       enabled: widget.enabled,

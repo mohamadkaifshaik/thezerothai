@@ -16,7 +16,7 @@ import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/format/error_message_mapper.dart';
 import '../../../shared/format/view_count.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_icon_disc.dart';
@@ -299,21 +299,20 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   bool _wrongPassword(AccountState state) =>
       _usesPassword && state.authFailure is AuthInvalidCredentials;
 
-  Widget _password(AccountState state, AppFormAction delete) => AppLabeledField(
+  Widget _password(AccountState state, AppFormAction delete) => AppTextField(
     key: const ValueKey('delete-account-password'),
     label: 'Enter your password to confirm',
     controller: _passwordController,
     enabled: state.status != AccountStatus.working,
-    obscureText: true,
-    plainText: true,
+    kind: AppFieldKind.currentPassword,
     textInputAction: TextInputAction.done,
-    autofillHints: const [AutofillHints.password],
     error: _wrongPassword(state) ? 'Incorrect password. Try again.' : null,
     onChanged: (_) {
       _cubit.dismissMessage();
       setState(() {});
     },
     onSubmitted: (_) => delete.onPressed?.call(),
+    gapAbove: AppSpacing.md,
   );
 
   Widget _page(
@@ -408,18 +407,19 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ),
         ),
         AppFormInset(
-          child: AppLabeledField(
+          child: AppTextField(
             key: const ValueKey('delete-account-handle'),
             label: handle.isEmpty
                 ? 'Type $kDeleteConfirmWord to confirm'
                 : 'Type your handle, @$handle, to confirm',
             controller: _handleController,
             enabled: !working,
-            plainText: true,
+            kind: AppFieldKind.verbatim,
             suffixIcon: confirmed
                 ? DzIcon(DzIcons.check, color: context.appColors.accentText)
                 : null,
             onChanged: (_) => setState(() {}),
+            gapAbove: AppSpacing.md,
           ),
         ),
         if (_usesPassword) AppFormInset(child: _password(state, delete)),

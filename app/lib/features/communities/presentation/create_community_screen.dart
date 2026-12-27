@@ -351,41 +351,36 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             onPick: _cubit.pickAvatar,
             onRemove: _cubit.removeAvatar,
           ),
-        communityCounted(
-          _name,
-          kCommunityNameMaxLength,
-          AppTextField(
-            label: 'Name',
-            kind: AppFieldKind.plain,
-            controller: _name,
-            focusNode: _nameFocus,
-            enabled: !busy,
-            textInputAction: TextInputAction.next,
-            errorText: _nameMissing
-                ? 'Give your community a name.'
-                : communityFieldError(
-                    communityNameIssue(_name.text),
-                    max: kCommunityNameMaxLength,
-                  ),
-          ),
+        AppTextField(
+          label: 'Name',
+          controller: _name,
+          focusNode: _nameFocus,
+          enabled: !busy,
+          textInputAction: TextInputAction.next,
+          error: _nameMissing
+              ? 'Give your community a name.'
+              : communityFieldError(
+                  communityNameIssue(_name.text),
+                  max: kCommunityNameMaxLength,
+                ),
+          limit: kCommunityNameMaxLength,
+          remaining: kCommunityNameMaxLength - communityTextLength(_name.text),
         ),
-        communityCounted(
-          _description,
-          kCommunityDescriptionMaxLength,
-          AppTextField(
-            label: 'Description',
-            kind: AppFieldKind.plain,
-            controller: _description,
-            focusNode: _descriptionFocus,
-            enabled: !busy,
-            area: true,
-            minLines: 3,
-            maxLines: 6,
-            errorText: communityFieldError(
-              communityDescriptionIssue(_description.text),
-              max: kCommunityDescriptionMaxLength,
-            ),
+        AppTextField(
+          label: 'Description',
+          controller: _description,
+          focusNode: _descriptionFocus,
+          enabled: !busy,
+          minLines: 3,
+          maxLines: 6,
+          error: communityFieldError(
+            communityDescriptionIssue(_description.text),
+            max: kCommunityDescriptionMaxLength,
           ),
+          limit: kCommunityDescriptionMaxLength,
+          remaining:
+              kCommunityDescriptionMaxLength -
+              communityTextLength(_description.text),
         ),
         CommunityCategoryPicker(
           selected: _category,
