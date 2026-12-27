@@ -1,6 +1,6 @@
 // Cloud Run v2 service `media-screen`: builds GIF and video contact sheets for the API (plan 2026-12-10), so the
-// ffmpeg WASM decoder and the GIF sampler never share the API's CPU. The same image as `api`, run with the
-// `media-screen` argument (backend/cmd/api/media_screen.go).
+// ffmpeg WASM decoder and the GIF sampler never share the API's CPU. Its image is its own
+// (backend/cmd/media-screen); scripts/promotion/deploy-media-screen.sh deploys it.
 // Private: no public invoker; only the API's runtime service account may call it, with a Google ID token. It reads the
 // private upload bucket and nothing else: no Firestore, no Vision, no secrets.
 // Request-based billing, min 0 (scales to zero), max 3, 2 vCPU / 2Gi, concurrency 1 (one video per instance), 30 s.
@@ -88,7 +88,7 @@ resource "google_cloud_run_v2_service" "media_screen" {
   labels = var.labels
 
   lifecycle {
-    // The deploy workflows set the image (the API's digest); Terraform owns the shape and the caps.
+    // The deploy workflows set the image; Terraform owns the shape and the caps.
     ignore_changes = [
       template[0].containers[0].image,
       traffic,

@@ -37,5 +37,14 @@ case "$1" in
 
     fi
     ;;
+  confirm)
+    # After the 100% shift: everything is on the candidate, and the service's own URL answers a signed-in read.
+    jq -en --argjson split "$split" --arg rev "$REVISION" '$split == [{revision:$rev,percent:100}]' >/dev/null \
+      || { echo "FAIL: not all traffic is on $REVISION" >&2; exit 1; }
+    url=$(jq -er '.status.url' <<<"$traffic")
+    [[ "$url" =~ ^https://[a-z0-9-]+[.]([a-z0-9-]+[.])*run[.]app$ ]]
+    curl -fsS --retry 5 --retry-delay 5 --max-time 15 "$url/health" >/dev/null
+    bash "$(dirname "$0")/smoke/authenticated-smoke.sh" "$url"
+    ;;
   *) exit 2 ;;
 esac
