@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
@@ -73,6 +74,9 @@ type AdminDeps struct {
 // cleanupPages bounds the copy cleanup one ResolveCase runs; a post with more copies is finished by
 // `opsctl takedown-post`, which is idempotent.
 const cleanupPages = 5
+
+// reporterOutcomeConcurrency bounds the reporters' transactions one ResolveCase runs at a time (one per report, at most 50).
+const reporterOutcomeConcurrency = 8
 
 // AdminServer adapts the case store to moderationv1connect.ModerationAdminServiceHandler.
 type AdminServer struct {
@@ -384,10 +388,17 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 			UpdateReporterOutcome(context.Context, string, bool, time.Time) error
 		}); ok {
 			upheld := action.Upheld()
+			var g errgroup.Group
+			g.SetLimit(reporterOutcomeConcurrency)
 			for _, rep := range d.Reports {
-				if rep.ReporterID != "" {
-					_ = updater.UpdateReporterOutcome(ctx, rep.ReporterID, upheld, now)
+				if rep.ReporterID == "" {
+					continue
 				}
+				g.Go(func() error { return updater.UpdateReporterOutcome(ctx, rep.ReporterID, upheld, now) })
+			}
+			// The case is resolved whatever happens here: a lost outcome only leaves a reliability score behind.
+			if err := g.Wait(); err != nil {
+				slog.WarnContext(ctx, "moderation_reporter_outcome_failed", "error", logger.ScrubErr(err).Error())
 			}
 		}
 	}
@@ -411,6 +422,11 @@ func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Reque
 	if !ok {
 		return s.UnimplementedModerationAdminServiceHandler.SetContentLockdown(ctx, req)
 	}
+	// Stored on the post itself, which every reader loads: bounded like a moderator's note.
+	reason, err := normalizeText("reason", m.GetReason())
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, adminDeadline)
 	defer cancel()
 	now := s.d.Now().UTC()
@@ -418,7 +434,7 @@ func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Reque
 	if m.GetLocked() {
 		expiresAt = now.Add(posts.ClampLockdownDuration(m.GetDurationHours()))
 	}
-	err = locker.SetPostLockdown(ctx, m.GetPostId(), m.GetLocked(), m.GetReason(), expiresAt)
+	err = locker.SetPostLockdown(ctx, m.GetPostId(), m.GetLocked(), reason, expiresAt)
 	if errors.Is(err, posts.ErrNotFound) {
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post not found")
 	}
@@ -428,7 +444,7 @@ func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Reque
 	if s.d.Audit != nil {
 		_, _ = s.d.Audit.AppendAudit(context.WithoutCancel(ctx), AuditEntry{
 			Actor: a, Action: AuditEnforcement, TargetType: TargetPost, TargetID: m.GetPostId(),
-			Command: "SetContentLockdown", Note: m.GetReason(), Outcome: AuditOutcomeOK, At: now,
+			Command: "SetContentLockdown", Note: reason, Outcome: AuditOutcomeOK, At: now,
 			IdempotencyKey: "lockdown|" + m.GetIdempotencyKey(),
 		})
 	}

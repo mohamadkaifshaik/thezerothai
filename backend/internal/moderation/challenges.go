@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -82,7 +83,9 @@ type Challenge struct {
 	PostAuthorID string `firestore:"postAuthorId"`
 	ChallengerID string `firestore:"challengerId"`
 	// IdempotencyKey is the key the challenge was sent with: the same one again answers this challenge.
-	IdempotencyKey    string             `firestore:"idempotencyKey,omitempty"`
+	IdempotencyKey string `firestore:"idempotencyKey,omitempty"`
+	// ResponseKey is the key of the author's response: the same one again answers this challenge as it is.
+	ResponseKey       string             `firestore:"responseKey,omitempty"`
 	CurrentLabel      posts.ContentLabel `firestore:"currentLabel"`
 	ProposedLabel     posts.ContentLabel `firestore:"proposedLabel"`
 	EvidenceLinks     []string           `firestore:"evidenceLinks"`
@@ -140,6 +143,21 @@ func (c Challenge) logResolved(who ModLogDecider, at time.Time) ModLogEntry {
 	return e
 }
 
+// publicHost reports whether host can be a public website: a name with a dot, not an address or a local name. The links
+// are opened by the reviewers, never fetched here.
+func publicHost(host string) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if net.ParseIP(host) != nil || !strings.Contains(host, ".") {
+		return false
+	}
+	for _, local := range []string{".localhost", ".local", ".internal"} {
+		if strings.HasSuffix(host, local) {
+			return false
+		}
+	}
+	return true
+}
+
 // ValidateEvidenceLinks checks 1..3 absolute http(s) URLs.
 func ValidateEvidenceLinks(links []string) ([]string, error) {
 	if len(links) == 0 || len(links) > maxEvidenceLinks {
@@ -152,7 +170,7 @@ func ValidateEvidenceLinks(links []string) ([]string, error) {
 			return nil, apierr.Validation("evidence_links", "each evidence link must be a valid http(s) URL")
 		}
 		u, err := url.Parse(s)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !publicHost(u.Hostname()) {
 			return nil, apierr.Validation("evidence_links", "each evidence link must be a valid http(s) URL")
 		}
 		if !slices.Contains(out, s) {

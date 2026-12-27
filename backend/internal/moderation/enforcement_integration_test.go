@@ -36,6 +36,8 @@ func TestEnforce_RestrictionAppealOverturn(t *testing.T) {
 	cs, mod := claimedCase(t, repo, pidN(901), "owner-9")
 	p := EnforceParams{CaseID: cs.ID, Kind: EnforceRestrictPosting, Days: 7, RuleCode: "SPAM_LINKS", Note: "link farm",
 		IdempotencyKey: "enforce-0123456789ab", Now: enfIT0.Add(time.Minute)}
+	var changed []string
+	repo.WithRestrictionsChanged(func(uid string) { changed = append(changed, uid) })
 	e, replay, err := repo.EnforceAccount(ctx, mod, p)
 	if err != nil || replay || e.UID != "owner-9" || e.TargetID != pidN(901) || !e.ExpiresAt.Equal(p.Now.Add(7*24*time.Hour)) {
 		t.Fatalf("enforce = %+v %v %v", e, replay, err)
@@ -43,6 +45,9 @@ func TestEnforce_RestrictionAppealOverturn(t *testing.T) {
 	r, err := repo.Restrictions(ctx, "owner-9")
 	if err != nil || !r.Posting(p.Now) || r.Messaging(p.Now) {
 		t.Fatalf("restrictions = %+v %v", r, err)
+	}
+	if len(changed) != 1 || changed[0] != e.UID {
+		t.Errorf("told of %v, want the enforced account", changed)
 	}
 	again, replay, err := repo.EnforceAccount(ctx, mod, p)
 	if err != nil || !replay || again.ID != e.ID {

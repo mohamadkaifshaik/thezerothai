@@ -54,34 +54,36 @@ func ClampLockdownDuration(durationHours int32) time.Duration {
 func (r *FirestoreRepo) SetPostLockdown(ctx context.Context, postID string, locked bool, reason string, expiresAt time.Time) error {
 	if locked {
 		// Every lockdown has an end, and lifting one deletes it, so the end alone says which hold (and needs no
-		// composite index).
-		active, err := r.client.Collection(postsCollection).Where("lockdownExpiresAt", ">", time.Now().UTC()).
-			Select().Limit(MaxLockedPosts + 1).Documents(ctx).GetAll()
-		if err != nil {
-			return fmt.Errorf("posts: count lockdowns: %w", err)
-		}
-		others := slices.DeleteFunc(active, func(d *firestore.DocumentSnapshot) bool { return d.Ref.ID == postID })
-		if len(others) >= MaxLockedPosts {
-			return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED,
-				"maximum simultaneously locked posts reached").WithMeta("limit", "locked_posts")
-		}
-		updates := []firestore.Update{
-			{Path: "lockdown", Value: true},
-			{Path: "lockdownReason", Value: reason},
-			{Path: "lockdownExpiresAt", Value: expiresAt.UTC()},
-		}
-		return r.updateLockdown(ctx, postID, updates)
+		// composite index). Counted and written in one transaction, so two that arrive together cannot both take the last place.
+		held := r.client.Collection(postsCollection).Where("lockdownExpiresAt", ">", time.Now().UTC()).Select().Limit(MaxLockedPosts + 1)
+		err := r.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			active, err := tx.Documents(held).GetAll()
+			if err != nil {
+				return fmt.Errorf("posts: count lockdowns: %w", err)
+			}
+			others := slices.DeleteFunc(active, func(d *firestore.DocumentSnapshot) bool { return d.Ref.ID == postID })
+			if len(others) >= MaxLockedPosts {
+				return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED,
+					"maximum simultaneously locked posts reached").WithMeta("limit", "locked_posts")
+			}
+			return tx.Update(r.ref(postID), []firestore.Update{
+				{Path: "lockdown", Value: true},
+				{Path: "lockdownReason", Value: reason},
+				{Path: "lockdownExpiresAt", Value: expiresAt.UTC()},
+			})
+		})
+		return lockdownErr(err)
 	}
 	updates := []firestore.Update{
 		{Path: "lockdown", Value: firestore.Delete},
 		{Path: "lockdownReason", Value: firestore.Delete},
 		{Path: "lockdownExpiresAt", Value: firestore.Delete},
 	}
-	return r.updateLockdown(ctx, postID, updates)
+	_, err := r.ref(postID).Update(ctx, updates)
+	return lockdownErr(err)
 }
 
-func (r *FirestoreRepo) updateLockdown(ctx context.Context, postID string, updates []firestore.Update) error {
-	_, err := r.ref(postID).Update(ctx, updates)
+func lockdownErr(err error) error {
 	if status.Code(err) == codes.NotFound {
 		return ErrNotFound
 	}
