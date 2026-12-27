@@ -30,7 +30,6 @@ resource "google_cloud_run_v2_service" "media_screen" {
 
     containers {
       image = var.image
-      args  = ["media-screen"]
 
       resources {
         limits = {
@@ -52,6 +51,12 @@ resource "google_cloud_run_v2_service" "media_screen" {
       env {
         name  = "MEDIA_UPLOAD_BUCKET"
         value = var.upload_bucket_name
+      }
+      // The Go heap's soft limit in the 2 GiB instance: the rest is for what the runtime does not count, the 96 MiB clip in
+      // /tmp (in memory), the WASM memory (up to 128 MiB) and the compiled module (50 to 70 MiB).
+      env {
+        name  = "GOMEMLIMIT"
+        value = "1500MiB"
       }
 
       // The process compiles ffmpeg before it listens, so /health answers only on an instance that can build a sheet.

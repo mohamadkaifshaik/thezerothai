@@ -138,6 +138,9 @@ locals {
     { name = "RATE_LIMIT_HANDLE_WRITE_PER_MIN", value = "5" },
     # Premium audit P2-3: BillingService bucket. Must match the config.go default; config.Load rejects a value <= 0.
     { name = "RATE_LIMIT_BILLING_PER_MIN", value = "12" },
+    # The abuse-sensitive daily caps count across instances (apiserver/shared_caps.go): 1 read and up to 2 writes per
+    # call of those RPCs. Needs the sharedDailyCaps TTL policy (modules/firestore), which the same apply creates.
+    { name = "RATE_LIMIT_SHARED_DAILY_CAPS", value = "true" },
   ]
 }
 
@@ -772,6 +775,10 @@ module "monitoring" {
   billing_account         = var.billing_account
   monthly_budget_amount   = 20
   monthly_budget_currency = "USD"
+
+  # A flood is billed even when every request is answered 429, and the budget email lags by hours. Free until Google
+  # starts to charge for alerting (2027-09-01), then about $0.35/month; decide again before then.
+  enable_request_flood_alert = true # cost-approved: owner 2026-12-27 (architecture review)
 
   depends_on = [module.cloud_run_api]
 }

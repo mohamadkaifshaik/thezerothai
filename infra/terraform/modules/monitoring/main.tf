@@ -486,13 +486,12 @@ resource "google_monitoring_alert_policy" "auth_admin_mutations" { # cost-approv
   }
 }
 
-// 5. Request-flood detector (credit mode). Cloud Run bills every request that reaches the container, even
+// 5. Request-flood detector. Cloud Run bills every request that reaches the container, even
 // ones our limiters answer with 429, and requests are not capped by max-instances: a 1,000 req/s flood is about
 // INR 3,283/day. This metric lags by minutes. Default 50,000 requests/hour is about
 // 14 req/s, 10x the 3k-DAU average. Alerting is not charged before 2027-09-01 (pricing page, 2026-10-23).
-// Off by default (var.enable_request_flood_alert) so Stage 0 plans do not change. Turning it on again needs a new
-// cost decision.
-resource "google_monitoring_alert_policy" "request_flood" { # ADR-0022 credit mode ended 2026-12-26; prod no longer sets it
+// Off by default (var.enable_request_flood_alert); prod turns it on.
+resource "google_monitoring_alert_policy" "request_flood" {
   count        = var.enable_request_flood_alert ? 1 : 0
   project      = var.project_id
   display_name = "api requests > ${var.request_flood_per_hour}/hour, flood or abuse (${var.env})"
@@ -518,7 +517,7 @@ resource "google_monitoring_alert_policy" "request_flood" { # ADR-0022 credit mo
 
   documentation {
     mime_type = "text/markdown"
-    content   = "Request volume above the credit-mode flood threshold (ADR-0022 D3). Requests are billed even when answered 429, Fastest cost stop: remove the allUsers run.invoker binding on the api service (IAM-denied requests are not billed; lever L2). Then investigate the abuse or cost spike. Restore the invoker afterwards."
+    content   = "Request volume above the flood threshold. Requests are billed even when answered 429, Fastest cost stop: remove the allUsers run.invoker binding on the api service (IAM-denied requests are not billed; lever L2). Then investigate the abuse or cost spike. Restore the invoker afterwards."
   }
 
   alert_strategy {

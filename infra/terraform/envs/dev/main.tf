@@ -144,6 +144,9 @@ locals {
     { name = "RATE_LIMIT_HANDLE_WRITE_PER_MIN", value = "5" },
     # Premium audit P2-3: BillingService bucket. Must match the config.go default; config.Load rejects a value <= 0.
     { name = "RATE_LIMIT_BILLING_PER_MIN", value = "12" },
+    # The abuse-sensitive daily caps count across instances (apiserver/shared_caps.go): 1 read and up to 2 writes per
+    # call of those RPCs. Needs the sharedDailyCaps TTL policy (modules/firestore), which the same apply creates.
+    { name = "RATE_LIMIT_SHARED_DAILY_CAPS", value = "true" },
   ]
 }
 
@@ -777,6 +780,12 @@ module "monitoring" {
 
   # R4 (founder 2026-10-10): ops alert policies are billable, so prod only. Dev relies on the dashboard.
   enable_ops_alerts = false
+
+  # A spend budget of its own: dev shares the billing account, and prod's budget only watches prod. Free. As in prod, the
+  # amount is in the billing account's currency: change it (and the amount) before you apply if that is not USD.
+  billing_account         = var.billing_account
+  monthly_budget_amount   = 5
+  monthly_budget_currency = "USD"
 
   # E2EE: dev is where the messages (mlsKey, createdAt) index lands first, so the fallback alert runs here too (5a ledger).
   enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)

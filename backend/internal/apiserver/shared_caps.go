@@ -23,7 +23,19 @@ var sharedInterceptorCaps = map[string]bool{
 	"beacons_created_daily": true,
 	// account_exports_daily: each export reads the caller's whole data set (accounts audit P2-9).
 	accountExportsDailyName: true,
+	// impressions_daily: one call reads and writes up to 50 posts, so per instance it lets one account cost six times
+	// the cap. The counter adds about 3 operations to a call of up to 150.
+	"impressions_daily": true,
+	// video_captions_daily: each call is up to 55 seconds of paid speech recognition.
+	videoCaptionsDailyName: true,
 }
+
+// videoCaptionsPerDay is how many caption segments (55 seconds at most each) an account may have recognised a day: about
+// an hour of video. The minute bucket alone would allow a whole day of paid audio.
+const (
+	videoCaptionsDailyName = "video_captions_daily"
+	videoCaptionsPerDay    = 60
+)
 
 // sharedCapsCounter is the shared daily counter when RATE_LIMIT_SHARED_DAILY_CAPS is on, else nil (every cap stays in
 // memory, exactly as before). It returns the interface's nil, never a typed nil.
