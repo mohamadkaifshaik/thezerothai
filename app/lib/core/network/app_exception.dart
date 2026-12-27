@@ -463,6 +463,12 @@ enum CommunityForbiddenReason {
     'This community is private. Only members can see its posts and members.',
   ),
 
+  /// Hiding a reply in someone else's conversation (`SetReplyHidden`).
+  notAuthor(
+    'not_author',
+    'Only the person who started this conversation can do that.',
+  ),
+
   /// A reason this build does not know (a newer server). Safe generic text;
   /// never "restricted".
   unknown('', "You can't do that in this community.");
@@ -523,6 +529,14 @@ enum CommunityStateReason {
     "Posts in a private community can't be shared outside it.",
   ),
 
+  /// A reply, repost, quote or share of a post its community has not
+  /// approved (yet).
+  postPending(
+    'post_pending',
+    "This post is waiting for approval, so it can't be shared or replied to "
+        'yet.',
+  ),
+
   /// A reason this build does not know. Safe generic text; never the
   /// profile-required flow.
   unknown('', "This community can't be changed right now.");
@@ -550,7 +564,12 @@ final class CommunityStateException extends AppException {
   final CommunityStateReason reason;
 }
 
-/// A write the subject's current state refuses (FAILED_PRECONDITION with
+/// The `metadata["reason"]` of a group action only its admins may do
+/// (PERMISSION_DENIED with `ErrorReason` UNSPECIFIED).
+const kNotGroupAdminReason = 'not_group_admin';
+
+/// A write the subject's current state, or the caller's role in it
+/// ([kNotGroupAdminReason]), refuses (FAILED_PRECONDITION with
 /// `ErrorReason` UNSPECIFIED and `metadata["reason"]`): the beacons backend's
 /// `full`, `ended`, `cancelled`, `already_requested`, `not_requested`,
 /// `not_participant`, `organiser`. Never a missing profile

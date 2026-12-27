@@ -199,9 +199,11 @@ AppException mapConnectError(Object error) {
         return const SignInMethodUnconfirmedException();
       case common.ErrorReason.ERROR_REASON_UNSPECIFIED:
         // A state conflict keyed by `metadata["reason"]` (the beacons backend): typed, never
-        // "profile required". Without a reason the code mapping below still applies.
+        // "profile required"; or a role the caller does not hold (`not_group_admin`): never
+        // "account restricted". Without a reason the code mapping below still applies.
         final reason = detail.metadata['reason'];
-        if (error.code == connect.Code.failedPrecondition &&
+        if ((error.code == connect.Code.failedPrecondition ||
+                reason == kNotGroupAdminReason) &&
             reason != null &&
             reason.isNotEmpty) {
           return StateConflictException(reason);

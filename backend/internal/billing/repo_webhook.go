@@ -191,6 +191,9 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 		}
 		return tx.Update(ref, updates)
 	})
+	if errors.Is(err, ErrInvalidInput) {
+		return "", ErrInvalidInput // an event id seen with another body: the same delivery again changes nothing
+	}
 	if err != nil {
 		return "", ErrUnavailable
 	}

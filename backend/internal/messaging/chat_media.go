@@ -100,7 +100,8 @@ func (s *service) chatScope(ctx context.Context, uid, convID, gid string, class 
 			return "", err
 		}
 		if !conv.encrypted() {
-			return "", apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this conversation is not end-to-end encrypted")
+			return "", apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this conversation is not end-to-end encrypted").
+				WithMeta("reason", "not_encrypted")
 		}
 		return "c/" + convID + "/", nil
 	default:
@@ -119,7 +120,8 @@ func (s *service) chatScope(ctx context.Context, uid, convID, gid string, class 
 			return "", err
 		}
 		if g.Enc != groupEncMLS {
-			return "", apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this group is not end-to-end encrypted")
+			return "", apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this group is not end-to-end encrypted").
+				WithMeta("reason", "not_encrypted")
 		}
 		return "g/" + gid + "/", nil
 	}

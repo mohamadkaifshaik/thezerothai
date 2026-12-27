@@ -3,6 +3,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/network/connect_error_mapper.dart';
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/communities_error_messages.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,6 +39,7 @@ void main() {
       'not_owner': CommunityForbiddenReason.notOwner,
       'not_creator': CommunityForbiddenReason.notCreator,
       'account_too_new': CommunityForbiddenReason.accountTooNew,
+      'not_author': CommunityForbiddenReason.notAuthor,
     };
     for (final entry in expected.entries) {
       test('reason ${entry.key} -> ${entry.value.name}, fixed text', () {
@@ -291,5 +293,24 @@ void main() {
         'Something went wrong. Please try again.',
       );
     });
+  });
+
+  test('a role the caller does not hold is not an account restriction', () {
+    final e = mapConnectError(
+      serverError(
+        connect.Code.permissionDenied,
+        common.ErrorReason.ERROR_REASON_UNSPECIFIED,
+        metadata: {'reason': 'not_group_admin'},
+      ),
+    );
+    expect(e, isA<StateConflictException>());
+    expect(groupErrorMessage(e), 'Only group admins can do this.');
+  });
+
+  test('a post waiting for its community says so', () {
+    expect(
+      state({'reason': 'post_pending'}).message,
+      contains('waiting for approval'),
+    );
   });
 }
