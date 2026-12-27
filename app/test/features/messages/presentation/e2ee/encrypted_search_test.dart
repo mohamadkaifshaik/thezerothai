@@ -86,6 +86,10 @@ MessageSearchCubit _cubit(
 Future<void> _ready(MessageSearchCubit cubit) =>
     cubit.stream.firstWhere((s) => s.status == MessageSearchStatus.ready);
 
+/// The saved copies could not be searched: the rest of the answer stands.
+Future<void> _failed(MessageSearchCubit cubit) =>
+    cubit.stream.firstWhere((s) => s.status == MessageSearchStatus.failed);
+
 Finder _row(String text) => find.byWidgetPredicate(
   (w) => w is HighlightedMatch && w.text == text,
   description: 'a result row of "$text"',
@@ -254,7 +258,7 @@ void main() {
       rig.port.failNextOn('search', StateError('boom needle-secret'));
       final cubit = _cubit(rig);
       cubit.setQuery('needle');
-      await _ready(cubit);
+      await _failed(cubit);
 
       expect(cubit.state.hitCount, 1);
       expect(cubit.encryptedResults.value.isEmpty, isTrue);
@@ -533,7 +537,7 @@ void main() {
       rig.port.failNextOn('search', StateError('x'));
       final cubit = _cubit(rig, conversationId: 'c1');
       cubit.setQuery('needle');
-      await _ready(cubit);
+      await _failed(cubit);
       expect(cubit.state.canLoadOlder, isFalse);
       expect(rig.reported.single, isA<StateError>());
     });
@@ -556,7 +560,7 @@ void main() {
 
         rig.port.failNextOn('hasLocal', StateError('x'));
         cubit.setQuery('needle two');
-        await _ready(cubit);
+        await _failed(cubit);
         expect(cubit.state.canLoadOlder, isFalse);
       },
     );
@@ -842,6 +846,11 @@ void main() {
       expect(find.textContaining('secret-detail'), findsNothing);
       expect(find.textContaining('Bad state'), findsNothing);
       expect((rig.reported.single as StateError).message, 'search');
+      // The rest stands, and what is missing is said.
+      expect(find.text(kMessageSearchPartFailed), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text(kMessageSearchPartFailed), findsNothing);
     });
 
     testWidgets('a vault-only result is not the empty state', (tester) async {

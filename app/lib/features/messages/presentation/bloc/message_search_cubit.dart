@@ -133,6 +133,13 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
     }
   }
 
+  /// Searches the same words again after [MessageSearchStatus.failed].
+  void retry() {
+    if (isClosed || !state.hasQuery) return;
+    emit(state.copyWith(status: MessageSearchStatus.searching));
+    unawaited(_run(state.query));
+  }
+
   Future<SearchCorpus> _read() async {
     final cached = _corpus;
     if (cached != null) return cached;
@@ -154,6 +161,7 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
       }
       if (isClosed || generation != _generation) return;
       var vault = EncryptedHitGroups.empty;
+      var status = MessageSearchStatus.ready;
       final port = _port;
       if (port != null) {
         // The saved copies on this device (R14): in memory only, and only
@@ -185,6 +193,7 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
           if (isClosed || generation != _generation) return;
           // Never the original error: it may carry the query or text.
           onUnexpectedError?.call(StateError('search'), stack);
+          status = MessageSearchStatus.failed;
         }
       } else {
         _encryptedConversation = false;
@@ -193,7 +202,7 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
       _encryptedResults.value = vault;
       emit(
         state.copyWith(
-          status: MessageSearchStatus.ready,
+          status: status,
           groups: searchMessages(
             conversations: corpus.conversations,
             messagesByConversation: messages,
@@ -204,11 +213,13 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
         ),
       );
     } on Object catch (_, stack) {
-      // A broken disk reads as "no results"; never with the query or text.
+      // Never with the query or text.
       onUnexpectedError?.call(StateError('searchCorpus'), stack);
       if (isClosed || generation != _generation) return;
       _clearEncrypted();
-      emit(state.copyWith(status: MessageSearchStatus.ready, groups: const []));
+      emit(
+        state.copyWith(status: MessageSearchStatus.failed, groups: const []),
+      );
     }
   }
 
