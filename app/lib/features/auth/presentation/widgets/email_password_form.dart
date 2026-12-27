@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import 'password_reset_dialog.dart';
 
 /// Lays out the form's two parts; the page decides where the submit button
@@ -51,48 +51,49 @@ class EmailPasswordForm extends StatefulWidget {
   State<EmailPasswordForm> createState() => _EmailPasswordFormState();
 }
 
+enum _Entry { email, password, confirm }
+
 class _EmailPasswordFormState extends State<EmailPasswordForm> {
-  final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  bool _obscure = true;
+
+  /// A field says what is wrong with it once the person has typed in it or
+  /// tried to send, so an untouched one never shows an error early.
+  final _checked = ValueNotifier(const <_Entry>{});
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
+    _checked.dispose();
     super.dispose();
   }
 
-  String? _validateEmail(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Enter your email';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) {
-      return 'Enter a valid email';
-    }
-    return null;
-  }
+  String? _wrong(_Entry entry) => switch (entry) {
+    _Entry.email => emailFieldError(_emailController.text),
+    _Entry.password when _passwordController.text.isEmpty =>
+      'Enter your password',
+    _Entry.password
+        when widget.confirmPassword && _passwordController.text.length < 8 =>
+      'Use at least 8 characters',
+    _Entry.confirm
+        when widget.confirmPassword &&
+            _confirmController.text != _passwordController.text =>
+      'Passwords do not match',
+    _ => null,
+  };
 
-  String? _validatePassword(String? value) {
-    final v = value ?? '';
-    if (v.isEmpty) return 'Enter your password';
-    if (widget.confirmPassword && v.length < 8) {
-      return 'Use at least 8 characters';
-    }
-    return null;
-  }
+  String? _error(_Entry entry) =>
+      _checked.value.contains(entry) ? _wrong(entry) : null;
 
-  String? _validateConfirm(String? value) {
-    if (!widget.confirmPassword) return null;
-    if (value != _passwordController.text) return 'Passwords do not match';
-    return null;
-  }
+  void _check(_Entry entry) => _checked.value = {..._checked.value, entry};
 
   void _submit() {
     if (widget.isSubmitting) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    _checked.value = _Entry.values.toSet();
+    if (_Entry.values.any((entry) => _wrong(entry) != null)) return;
     widget.onSubmit(_emailController.text.trim(), _passwordController.text);
   }
 
@@ -100,77 +101,44 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
   /// there is between two of them.
   static const double _gap = 2;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final fields = Column(
+  Widget _fields(BuildContext context) {
+    final match =
+        _confirmController.text.isNotEmpty &&
+        _confirmController.text == _passwordController.text;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.notice case final notice?) ...[
           notice,
           const SizedBox(height: AppSpacing.md),
         ],
-        EntryField(
+        AppTextField(
           label: 'Email address',
-          child: TextFormField(
-            controller: _emailController,
-            enabled: !widget.isSubmitting,
-            autocorrect: false,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(
-              hintText: 'you@example.com',
-              prefixIcon: entryFieldIcon(context, DzIcons.mail),
-              // Reserves the error line, so a validation message does not
-              // push the fields below it.
-              helperText: ' ',
-              errorMaxLines: 2,
-            ),
-            validator: _validateEmail,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-          ),
+          kind: AppFieldKind.email,
+          controller: _emailController,
+          enabled: !widget.isSubmitting,
+          textInputAction: TextInputAction.next,
+          hint: 'you@example.com',
+          prefixIcon: DzIcons.mail,
+          error: _error(_Entry.email),
+          keepsMessageLine: true,
+          onChanged: (_) => _check(_Entry.email),
         ),
         const SizedBox(height: _gap),
-        EntryField(
+        AppTextField(
           label: widget.confirmPassword ? 'Create a password' : 'Password',
-          child: TextFormField(
-            controller: _passwordController,
-            enabled: !widget.isSubmitting,
-            autocorrect: false,
-            enableSuggestions: false,
-            obscureText: _obscure,
-            textInputAction: widget.confirmPassword
-                ? TextInputAction.next
-                : TextInputAction.done,
-            autofillHints: [
-              widget.confirmPassword
-                  ? AutofillHints.newPassword
-                  : AutofillHints.password,
-            ],
-            decoration: InputDecoration(
-              errorMaxLines: 2,
-              prefixIcon: entryFieldIcon(context, DzIcons.lock),
-              suffixIcon: IconButton(
-                tooltip: _obscure ? 'Show password' : 'Hide password',
-                icon: _obscure
-                    ? DzIcon(
-                        DzIcons.eye,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        size: 20,
-                      )
-                    : DzIcon(
-                        DzIcons.eyeOff,
-                        size: AppIconSize.md,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
-            ),
-            validator: _validatePassword,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            onFieldSubmitted: widget.confirmPassword ? null : (_) => _submit(),
-          ),
+          kind: widget.confirmPassword
+              ? AppFieldKind.newPassword
+              : AppFieldKind.currentPassword,
+          controller: _passwordController,
+          enabled: !widget.isSubmitting,
+          textInputAction: widget.confirmPassword
+              ? TextInputAction.next
+              : TextInputAction.done,
+          prefixIcon: DzIcons.lock,
+          error: _error(_Entry.password),
+          onChanged: (_) => _check(_Entry.password),
+          onSubmitted: widget.confirmPassword ? null : (_) => _submit(),
         ),
         if (widget.confirmPassword) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -194,74 +162,37 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           ),
         if (widget.confirmPassword) ...[
           const SizedBox(height: AppSpacing.md),
-          EntryField(
+          AppTextField(
             label: 'Confirm password',
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                _passwordController,
-                _confirmController,
-              ]),
-              builder: (context, _) {
-                final match =
-                    _confirmController.text.isNotEmpty &&
-                    _confirmController.text == _passwordController.text;
-                final accent = context.appColors.accentText;
-                final field = TextFormField(
-                  controller: _confirmController,
-                  enabled: !widget.isSubmitting,
-                  obscureText: _obscure,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  autofillHints: const [AutofillHints.newPassword],
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    prefixIcon: entryFieldIcon(context, DzIcons.lock),
-                    suffixIcon: match
-                        ? ExcludeSemantics(
-                            child: Align(
-                              widthFactor: 1,
-                              heightFactor: 1,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 14,
-                                ),
-                                child: DzIcon(
-                                  DzIcons.check,
-                                  size: 20,
-                                  color: accent,
-                                ),
-                              ),
-                            ),
-                          )
-                        : null,
-                    errorMaxLines: 2,
-                  ),
-                  validator: _validateConfirm,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  onFieldSubmitted: (_) => _submit(),
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppAuthLayout.fieldLabelGap,
-                  children: [
-                    field,
-                    // Its line is kept, so that the page does not move.
-                    ExcludeSemantics(
-                      excluding: !match,
-                      child: Text(
-                        match ? 'Passwords match' : '',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+            kind: AppFieldKind.newPassword,
+            controller: _confirmController,
+            enabled: !widget.isSubmitting,
+            textInputAction: TextInputAction.done,
+            prefixIcon: DzIcons.lock,
+            error: _error(_Entry.confirm),
+            helper: match ? 'Passwords match' : null,
+            helperColor: context.appColors.accentText,
+            keepsMessageLine: true,
+            onChanged: (_) => _check(_Entry.confirm),
+            onSubmitted: (_) => _submit(),
           ),
         ],
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Only the fields follow the typing, not the page around them. The second
+    // password is checked again as the first one changes.
+    final fields = ListenableBuilder(
+      listenable: Listenable.merge([
+        _emailController,
+        _passwordController,
+        _confirmController,
+        _checked,
+      ]),
+      builder: (context, _) => _fields(context),
     );
     final submit = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,14 +206,10 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
         ),
       ],
     );
+    // One group: a password manager fills and saves both together.
     return AutofillGroup(
-      child: Form(
-        key: _formKey,
-        // Each field checks itself once the person has typed in it, so an
-        // untouched field (the confirmation) never shows an error early.
-        child: Builder(
-          builder: (context) => widget.builder(context, fields, submit),
-        ),
+      child: Builder(
+        builder: (context) => widget.builder(context, fields, submit),
       ),
     );
   }
@@ -422,37 +349,11 @@ class PasswordMeter extends StatelessWidget {
   );
 }
 
-/// A field of the entry pages under its [label].
-class EntryField extends StatelessWidget {
-  const EntryField({super.key, required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppAuthLayout.fieldLabelGap,
-    children: [
-      // The field carries the same label for screen readers.
-      ExcludeSemantics(
-        child: Text(label, style: Theme.of(context).textTheme.labelMedium),
-      ),
-      Semantics(label: label, child: child),
-    ],
-  );
+/// What is wrong with an email address typed on the entry pages.
+String? emailFieldError(String text) {
+  final email = text.trim();
+  if (email.isEmpty) return 'Enter your email';
+  return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+      ? null
+      : 'Enter a valid email';
 }
-
-/// The glyph at the start of an [EntryField]'s field.
-Widget entryFieldIcon(BuildContext context, DzIconData icon) => Align(
-  widthFactor: 1,
-  heightFactor: 1,
-  child: Padding(
-    padding: const EdgeInsetsDirectional.only(start: 16, end: 10),
-    child: DzIcon(
-      icon,
-      size: 20,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
-  ),
-);

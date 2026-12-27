@@ -105,7 +105,7 @@ void main() {
   }
 
   Future<void> fill(WidgetTester tester, bool signup) async {
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '  person@example.com ');
     await tester.enterText(fields.at(1), 'password1');
     if (signup) await tester.enterText(fields.at(2), 'password1');
@@ -146,7 +146,7 @@ void main() {
             expect(tester.takeException(), isNull);
             // The same form, providers and actions at every size.
             expect(find.text(heading), findsOneWidget);
-            expect(find.byType(TextFormField), findsNWidgets(signup ? 3 : 2));
+            expect(find.byType(TextField), findsNWidgets(signup ? 3 : 2));
             expect(submitButton(submit), findsOneWidget);
             expect(find.bySemanticsLabel('Continue with Google'), findsOne);
             expect(find.bySemanticsLabel('Continue with Apple'), findsOne);
@@ -227,7 +227,7 @@ void main() {
     ) async {
       await open(tester, screen);
       await fill(tester, signup);
-      await tester.tap(find.byTooltip('Show password'));
+      await tester.tap(find.byTooltip('Show password').first);
       await tester.pump();
       expect(
         tester
@@ -253,7 +253,7 @@ void main() {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
         final fields = tester
-            .widgetList<TextFormField>(find.byType(TextFormField))
+            .widgetList<TextField>(find.byType(TextField))
             .toList();
         expect(fields[0].controller!.text, '  person@example.com ');
         expect(fields[1].controller!.text, 'password1');
@@ -355,7 +355,7 @@ void main() {
       Brightness.dark,
     );
     expect(
-      Theme.of(tester.element(find.byType(TextFormField).first)).brightness,
+      Theme.of(tester.element(find.byType(TextField).first)).brightness,
       Brightness.light,
     );
   });
@@ -364,9 +364,9 @@ void main() {
     tester,
   ) async {
     await open(tester, const AuthScreen(signUp: true));
-    await tester.enterText(find.byType(TextFormField).at(0), 'invalid');
-    await tester.enterText(find.byType(TextFormField).at(1), 'short');
-    await tester.enterText(find.byType(TextFormField).at(2), 'different');
+    await tester.enterText(find.byType(TextField).at(0), 'invalid');
+    await tester.enterText(find.byType(TextField).at(1), 'short');
+    await tester.enterText(find.byType(TextField).at(2), 'different');
     await tester.ensureVisible(submitButton('Create account'));
     await tester.tap(submitButton('Create account'));
     await tester.pump();
@@ -492,7 +492,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Incorrect email or password.'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, 'a@example.com');
+    await tester.enterText(find.byType(TextField).first, 'a@example.com');
     await tester.tap(modeChoice('Create account'));
     await tester.pumpAndSettle();
     expect(
@@ -507,7 +507,7 @@ void main() {
   testWidgets('the password says how strong it is and the second one whether '
       'it matches', (tester) async {
     await open(tester, const AuthScreen(signUp: true));
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(TextField);
     expect(find.text('At least 8 characters'), findsOneWidget);
     for (final (text, says) in [
       ('short', 'At least 8 characters'),
@@ -550,7 +550,7 @@ void main() {
           .thenAnswer((_) async {});
       await open(tester, const AuthScreen(signUp: false));
       await tester.enterText(
-        find.byType(TextFormField).first,
+        find.byType(TextField).first,
         'person@example.com',
       );
       await tester.tap(find.text('Forgot password?'));
@@ -603,7 +603,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final email = find.byType(TextFormField).first;
+    final email = find.byType(TextField).first;
     await tester.enterText(email, 'person@example.com');
     final focus = tester
         .widget<EditableText>(
