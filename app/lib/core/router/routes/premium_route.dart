@@ -44,7 +44,10 @@ class _PopOnFirstFrameState extends State<_PopOnFirstFrame> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) GoRouter.of(context).pop();
+      if (!mounted) return;
+      final router = GoRouter.of(context);
+      // Nothing under it when it is the only entry left.
+      router.canPop() ? router.pop() : router.go(AppRouter.homePath);
     });
   }
 
