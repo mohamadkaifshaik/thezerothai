@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture tests for check-rules-closed.sh, check-web-auth-domain.sh and storage-closed-smoke.sh (fake curl). No network.
+# Fixture tests for check-rules-closed.sh, check-web-auth-domain.sh, storage-closed-smoke.sh and firebase-deploy.sh, with fakes. No network.
 set -uo pipefail
 p=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -41,4 +41,19 @@ t "a bad project id" 2 bash "$S" 'x/y'
 D=$p/checks/check-web-auth-domain.sh
 for d in "" dzeroth.com auth.dev.dzeroth.com; do WEB_AUTH_DOMAIN=$d t "sign-in domain '$d'" 0 bash "$D"; done
 for d in https://dzeroth.com DZEROTH.COM localhost dzeroth.com/x dzeroth.com:443 -a.com; do WEB_AUTH_DOMAIN=$d t "sign-in domain '$d'" 1 bash "$D"; done
+# firebase-deploy.sh: $OKAT is the try that succeeds.
+cat >"$tmp/bin/firebase" <<'F'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+[ "$(wc -l <"$CALLS")" -ge "$OKAT" ]
+F
+chmod +x "$tmp/bin/firebase"
+export CALLS=$tmp/calls FIREBASE_DEPLOY_DELAY=0
+F=$p/firebase-deploy.sh
+tries() { [ "$(wc -l <"$CALLS")" = "$1" ] || { echo "FAIL firebase-deploy: $(wc -l <"$CALLS") tries, want $1"; failed=$((failed + 1)); }; }
+: >"$CALLS"; OKAT=1 t "deploys once" 0 bash "$F" hosting demo; tries 1
+grep -qxF 'deploy --only hosting --project demo --non-interactive' "$CALLS" || { echo "FAIL firebase-deploy arguments"; failed=$((failed + 1)); }
+: >"$CALLS"; OKAT=3 t "a third try can succeed" 0 bash "$F" hosting demo; tries 3
+: >"$CALLS"; OKAT=9 t "gives up after three" 1 bash "$F" hosting demo; tries 3
+: >"$CALLS"; OKAT=1 t "a project is required" 2 bash "$F" hosting ''; tries 0
 [ "$failed" -eq 0 ] && echo "closed rules and storage fixtures passed"

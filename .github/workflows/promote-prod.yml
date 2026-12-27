@@ -295,8 +295,7 @@ jobs:
         run: |
           bash scripts/promotion/checks/check-rules-closed.sh firebase/firestore.rules firebase/storage.rules
           bash scripts/promotion/smoke/storage-closed-smoke.sh "${FIREBASE_PROJECT_ID}"
-          firebase deploy --only firestore:rules,firestore:indexes \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          bash scripts/promotion/firebase-deploy.sh firestore:rules,firestore:indexes "${FIREBASE_PROJECT_ID}"
 
       - name: Wait for Firestore indexes to be READY (before promotion)
         timeout-minutes: 12
@@ -594,8 +593,7 @@ jobs:
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
-          firebase deploy --only hosting \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          bash scripts/promotion/firebase-deploy.sh hosting "${FIREBASE_PROJECT_ID}"
 
       - name: Smoke the web app through Hosting
         if: steps.stage.outputs.stage == '100'

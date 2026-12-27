@@ -275,13 +275,13 @@ expect "repository fieldOverrides ack is current" 0 "$F" "$p/../../firebase/fire
 wf=$p/../../.github/workflows/deploy-dev.yml
 if [ -f "$wf" ]; then
   code=$(grep -v '^[[:space:]]*#' "$wf" | tr -d '') # commands only; comments may mention these words
-  if grep -qE -- '--force|firebase deploy[^#]*[[:space:]]-f([[:space:]]|$)' <<<"$code"; then echo "FAIL deploy-dev.yml must never pass --force/-f to firebase deploy (it would delete indexes the serving backend may need)"; failed=$((failed+1)); else pass=$((pass+1)); fi
+  if grep -qE -- '--force|firebase deploy[^#]*[[:space:]]-f([[:space:]]|$)' <<<"$code"$'\n'"$(grep -v '^#' "$p/firebase-deploy.sh")"; then echo "FAIL deploy-dev.yml must never pass --force/-f to firebase deploy (it would delete indexes the serving backend may need)"; failed=$((failed+1)); else pass=$((pass+1)); fi
   if ! grep -q 'promote-dev.sh' <<<"$code"; then
     pass=$((pass+1)) # the workflow does not call the orchestrator yet (PR 2a): the wiring checks below apply once it does
   else
     # Any way of invoking the script counts (bash, exec, a run block): the first mention is the promote step.
-    idx=$(grep -n 'firebase deploy --only firestore:indexes' <<<"$code" | head -1 | cut -d: -f1); prm=$(grep -n 'promote-dev.sh' <<<"$code" | head -1 | cut -d: -f1)
-    rul=$(grep -n 'firebase deploy --only firestore:rules' <<<"$code" | head -1 | cut -d: -f1); hos=$(grep -n 'firebase deploy --only hosting' <<<"$code" | head -1 | cut -d: -f1)
+    idx=$(grep -n 'firebase-deploy.sh firestore:indexes' <<<"$code" | head -1 | cut -d: -f1); prm=$(grep -n 'promote-dev.sh' <<<"$code" | head -1 | cut -d: -f1)
+    rul=$(grep -n 'firebase-deploy.sh firestore:rules' <<<"$code" | head -1 | cut -d: -f1); hos=$(grep -n 'firebase-deploy.sh hosting' <<<"$code" | head -1 | cut -d: -f1)
     if [ -n "$idx" ] && [ -n "$rul" ] && [ -n "$hos" ] && [ "$idx" -lt "$prm" ] && [ "$prm" -lt "$rul" ] && [ "$rul" -lt "$hos" ]; then pass=$((pass+1)); else echo "FAIL deploy-dev.yml order must be indexes < promote-dev.sh < rules < hosting"; failed=$((failed+1)); fi
     # the fieldOverrides gate must run before any cloud access, and must not be conditional
     fo=$(grep -n 'check-field-overrides.sh' <<<"$code" | head -1 | cut -d: -f1); auth=$(grep -n 'google-github-actions/auth@' <<<"$code" | head -1 | cut -d: -f1)
@@ -454,7 +454,7 @@ order release-prod.yml check-release-commit.sh google-github-actions/auth@ "ko b
 order promote-prod.yml check-release-commit.sh google-github-actions/auth@ "prod-canary.sh capture" "prod-rollback.sh arm 10" \
   "bash scripts/promotion/deploy-media-screen.sh" '=10"' "prod-canary.sh record" "prod-rollback.sh disarm" "if: always()" "prod-rollback.sh recover" \
   "prod-canary.sh verify" "prod-rollback.sh arm 100" '=100"' "prod-canary.sh confirm" "prod-rollback.sh disarm" "if: always()" "prod-rollback.sh recover" \
-  "firebase deploy --only hosting"
+  "firebase-deploy.sh hosting"
 expect "hosting smoke" 0 "$here/hosting-smoke-test.sh"
 expect "release commit gate" 0 "$here/release-commit-test.sh"
 expect "prod rollback" 0 "$here/prod-rollback-test.sh"
