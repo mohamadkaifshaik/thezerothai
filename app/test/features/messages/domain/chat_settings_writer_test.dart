@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dzeroth/features/messages/domain/chat_settings.dart';
 import 'package:dzeroth/features/messages/domain/chat_settings_writer.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -26,26 +27,26 @@ void main() {
     );
 
     final pin = Completer<pb.ChatSettings>();
-    final archive = Completer<pb.ChatSettings>();
+    final mute = Completer<pb.ChatSettings>();
     final first = write('pin', const ChatSettingsChange(pinned: true), pin);
     final refused = expectLater(first, throwsStateError);
     final second = write(
-      'archive',
-      const ChatSettingsChange(archived: true),
-      archive,
+      'mute',
+      const ChatSettingsChange(mute: ChatMute.CHAT_MUTE_ALWAYS),
+      mute,
     );
     await pumpEventQueue();
     expect(sent, ['pin']);
-    expect((shown.pinned, shown.archived), (true, true));
+    expect((shown.pinned, shown.muted), (true, true));
 
     pin.completeError(StateError('refused'));
     await refused;
     await pumpEventQueue();
-    expect(sent, ['pin', 'archive']);
-    expect((shown.pinned, shown.archived), (false, true));
+    expect(sent, ['pin', 'mute']);
+    expect((shown.pinned, shown.muted), (false, true));
 
-    archive.complete(pb.ChatSettings(archived: true));
+    mute.complete(pb.ChatSettings(muted: true));
     await second;
-    expect((shown.pinned, shown.archived), (false, true));
+    expect((shown.pinned, shown.muted), (false, true));
   });
 }
