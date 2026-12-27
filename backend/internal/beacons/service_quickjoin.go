@@ -76,7 +76,7 @@ func (s *service) markQuickJoin(ctx context.Context, viewer string, views []View
 	}
 	follows, err := s.followers(ctx, viewer, organisers)
 	if err != nil {
-		slog.WarnContext(ctx, "beacons_quick_join_unknown", fieldOp, "quick_join", "rows", len(views), "err", err.Error())
+		slog.WarnContext(ctx, "beacons_quick_join_unknown", fieldOp, "quick_join", "rows", len(views), "err", logger.ScrubErr(err, viewer).Error())
 		return
 	}
 	for i := range views {

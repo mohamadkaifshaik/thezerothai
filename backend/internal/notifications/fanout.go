@@ -731,7 +731,7 @@ func (f *Fanout) Handler() http.Handler {
 		// unknown attempt (0: no dead-letter policy) is the first.
 		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, PreviousStartAt: timeOrZero(m.PreviousStartAt), StartAt: timeOrZero(m.StartAt), ActorGone: m.ActorGone, At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
 		attrs := append([]any{
-			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
+			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt, "origin_trace", d.OriginTrace,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,
 			"dropped", out.Dropped, "pushed", out.Pushed, "pruned", out.Pruned, "push_throttled", out.Throttled, "mention_capped", out.MentionCapped, "push_pref_suppressed", out.PrefSuppressed, "push_retry", out.PushRetry, "push_resumed", out.PushResumed,
 			"rpc", fanoutRPC,

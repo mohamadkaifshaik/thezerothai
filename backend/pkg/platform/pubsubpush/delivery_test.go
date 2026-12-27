@@ -18,6 +18,10 @@ func TestReadDelivery(t *testing.T) {
 			Delivery{MessageID: "m1", Data: []byte(`{"a":1}`), Attempt: 3}, false},
 		{"no dead-letter policy omits the attempt", `{"message":{"data":"eyJhIjoxfQ==","messageId":"m2"}}`,
 			Delivery{MessageID: "m2", Data: []byte(`{"a":1}`)}, false},
+		{"with the publisher's trace", `{"message":{"data":"eyJhIjoxfQ==","messageId":"m1","attributes":{"origin_trace":"projects/p/traces/t"}}}`,
+			Delivery{MessageID: "m1", Data: []byte(`{"a":1}`), OriginTrace: "projects/p/traces/t"}, false},
+		{"an oversized trace is dropped", `{"message":{"data":"eyJhIjoxfQ==","messageId":"m1","attributes":{"origin_trace":"` + strings.Repeat("t", 161) + `"}}}`,
+			Delivery{MessageID: "m1", Data: []byte(`{"a":1}`)}, false},
 		{"not json", `nope`, Delivery{}, true},
 		{"bad base64", `{"message":{"data":"!!!"}}`, Delivery{}, true},
 		{"empty data", `{"message":{"messageId":"m3"}}`, Delivery{}, true},
@@ -36,7 +40,7 @@ func TestReadDelivery(t *testing.T) {
 				}
 				return
 			}
-			if got.MessageID != tt.want.MessageID || string(got.Data) != string(tt.want.Data) || got.Attempt != tt.want.Attempt {
+			if got.MessageID != tt.want.MessageID || string(got.Data) != string(tt.want.Data) || got.Attempt != tt.want.Attempt || got.OriginTrace != tt.want.OriginTrace {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 		})

@@ -21,23 +21,29 @@ const TraceKey = "logging.googleapis.com/trace"
 // New renders it as severity "NOTICE"; slog.Level(2) would otherwise print "INFO+2".
 const LevelNotice = slog.LevelInfo + 2
 
-// New builds the process-wide slog.Logger. Cheap: no I/O, safe to call before ListenAndServe.
+// New builds the process-wide slog.Logger. Cheap: no I/O, safe to call before ListenAndServe. A line logged with a context carries
+// that context's trace id (traceHandler).
 func New(projectID string) *slog.Logger {
 	h := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level:       slog.LevelInfo,
 		AddSource:   false,
 		ReplaceAttr: replaceAttr,
 	})
-	return slog.New(h).With("project_id", projectID)
+	return slog.New(traceHandler{Handler: h}).With("project_id", projectID)
 }
 
-// replaceAttr renames slog's level and message keys to Cloud Logging's and renders LevelNotice as NOTICE.
+// replaceAttr renames slog's level and message keys to Cloud Logging's and renders the two levels whose names differ from its
+// LogSeverity (NOTICE and WARNING; slog says "WARN"). An entry with an unknown severity counts as DEFAULT, below every
+// `severity>=WARNING` filter of the log-based metrics.
 func replaceAttr(_ []string, a slog.Attr) slog.Attr {
 	switch a.Key {
 	case slog.LevelKey:
 		a.Key = "severity"
-		if lvl, ok := a.Value.Any().(slog.Level); ok && lvl == LevelNotice {
+		switch lvl, _ := a.Value.Any().(slog.Level); lvl {
+		case LevelNotice:
 			a.Value = slog.StringValue("NOTICE")
+		case slog.LevelWarn:
+			a.Value = slog.StringValue("WARNING")
 		}
 	case slog.MessageKey:
 		a.Key = "message"

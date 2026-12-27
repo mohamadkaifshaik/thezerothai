@@ -19,6 +19,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/apiserver"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/buildinfo"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
@@ -36,6 +37,7 @@ func main() {
 	}
 	log := logger.New(cfg.ProjectID)
 	slog.SetDefault(log)
+	log.Info("starting", buildinfo.Attrs()...)
 
 	if err := run(ctx, cfg, log); err != nil {
 		log.Error("fatal", "error", err.Error())

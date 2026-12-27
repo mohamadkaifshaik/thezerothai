@@ -40,7 +40,7 @@ func TestFlight_PanicReachesLeaderAndFollowerAndClearsKey(t *testing.T) {
 			t.Errorf("%s err = %v, want errFlightPanic without the panic value", name, r.err)
 		}
 	}
-	if out := logBuf.String(); !strings.Contains(out, "like flight panicked") || !strings.Contains(out, "panic=string") || strings.Contains(out, "boom") {
+	if out := logBuf.String(); !strings.Contains(out, "engagement/like_flight") || !strings.Contains(out, "panic of type string") || !strings.Contains(out, "ReportedErrorEvent") || strings.Contains(out, "boom") {
 		t.Errorf("want a panic record with the type and never the value: %q", out)
 	}
 	f.mu.Lock()
