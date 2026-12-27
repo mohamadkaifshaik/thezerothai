@@ -174,7 +174,7 @@ func (l *Lifecycle) dispatch(ctx context.Context, d pubsubpush.Delivery) jobResu
 func (l *Lifecycle) logDelivery(ctx context.Context, res jobResult, d pubsubpush.Delivery, elapsed time.Duration) {
 	attrs := append([]any{
 		"account_job", res.job, "step", res.step, "seq", res.seq, "delivery_attempt", d.Attempt,
-		"outcome", res.outcome, "uid_hash", logger.HashUID(res.uid), "elapsed_ms", elapsed.Milliseconds(),
+		"outcome", res.outcome, "uid_hash", logger.HashUID(res.uid), "elapsed_ms", elapsed.Milliseconds(), "origin_trace", d.OriginTrace,
 	}, logger.TraceAttrs(ctx)...)
 	switch res.job {
 	case "delete":

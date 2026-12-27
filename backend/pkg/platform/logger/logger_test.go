@@ -93,6 +93,8 @@ func TestReplaceAttr_SeverityNames(t *testing.T) {
 		want slog.Attr
 	}{
 		{"notice", slog.Any(slog.LevelKey, LevelNotice), slog.String("severity", "NOTICE")},
+		{"warn", slog.Any(slog.LevelKey, slog.LevelWarn), slog.String("severity", "WARNING")},
+		{"error", slog.Any(slog.LevelKey, slog.LevelError), slog.String("severity", "ERROR")},
 		{"info is untouched", slog.Any(slog.LevelKey, slog.LevelInfo), slog.Any("severity", slog.LevelInfo)},
 		{"message key", slog.String(slog.MessageKey, "m"), slog.String("message", "m")},
 		{"other keys", slog.String("k", "v"), slog.String("k", "v")},

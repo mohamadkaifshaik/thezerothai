@@ -8,6 +8,7 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // Public previews (webpreview) are served to crawlers and logged-out browsers, outside the Connect interceptor that signs
@@ -60,7 +61,7 @@ func (p previewMedia) signed(ctx context.Context, raw string) string {
 	}
 	u, err := p.sign(ctx, name, webPreviewSignedURLTTL)
 	if err != nil {
-		p.log.WarnContext(ctx, "webpreview_media_sign_failed", "error", err)
+		p.log.WarnContext(ctx, "webpreview_media_sign_failed", "error", logger.ScrubErr(err).Error())
 		return ""
 	}
 	p.cache.Set(name, u)

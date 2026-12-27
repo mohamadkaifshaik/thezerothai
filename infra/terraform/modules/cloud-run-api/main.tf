@@ -98,6 +98,11 @@ resource "google_cloud_run_v2_service" "api" {
   labels = var.labels
 
   lifecycle {
+    precondition {
+      condition     = length(local.exposed_billing_secrets) == 0
+      error_message = "The deployed service holds ${join(", ", local.exposed_billing_secrets)} as plain text. Rotate it, store it in Secret Manager and release with the *_REF variables (scripts/promotion/billing), before any plan or apply."
+    }
+
     # Local-plan guard only: CI plans prod with the variables.tf defaults (min 0), so it never fires there.
     precondition {
       condition     = var.min_instance_count == 0 || timecmp(plantimestamp(), var.credit_mode_until) < 0
@@ -154,8 +159,8 @@ locals {
 // env blocks above are not in ignore_changes, so an apply used to plan their removal: billing status, article publishing
 // and the RevenueCat webhook all stopped until the next release. With preserve_deployed_billing_env, the plan reads the
 // serving service and carries every such variable it does not manage itself (dev's BILLING_DEV_PLUS_UIDS stays
-// Terraform's) through unchanged, so an apply neither removes nor rewrites them. To take billing out, release with the
-// billing opt-in off and remove them with gcloud, or set the variable to false for that apply.
+// Terraform's) through unchanged, so an apply neither removes nor rewrites them. To take billing out, set
+// the deploy's BILLING_CONFIG_ENABLED to false and release (scripts/promotion/billing/billing-config.sh).
 data "google_cloud_run_v2_service" "deployed" {
   count    = var.preserve_deployed_billing_env ? 1 : 0
   project  = var.project_id
@@ -174,6 +179,12 @@ locals {
   deployed_billing_plain = [
     for e in local.deployed_billing_env : { name = e.name, value = try(e.value, "") }
     if length(try(e.value_source[0].secret_key_ref, [])) == 0
+  ]
+
+  // These must be Secret Manager references. As plain values the lines above would write them into the state and every plan.
+  exposed_billing_secrets = [
+    for e in local.deployed_billing_plain : e.name
+    if contains(["REVENUECAT_SECRET_API_KEY", "REVENUECAT_WEBHOOK_AUTHORIZATION", "REVENUECAT_WEBHOOK_SIGNING_SECRET"], e.name)
   ]
 
   deployed_billing_secrets = [

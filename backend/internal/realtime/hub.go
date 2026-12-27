@@ -6,6 +6,7 @@ package realtime
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"golang.org/x/net/websocket"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 // EventType enumerates opaque real-time signals routed over /ws/messaging.
@@ -291,8 +293,15 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 					_ = conn.Close()
 				}()
 
-				// Writer goroutine
+				// Writer goroutine. A panic here is outside every request's recovery and would end the process.
 				go func() {
+					defer func() {
+						if v := recover(); v != nil {
+							mw.ReportError(context.Background(), h.log, "realtime/ws_writer", fmt.Errorf("panic of type %T", v))
+							client.close()
+							_ = conn.Close()
+						}
+					}()
 					for {
 						select {
 						case msg := <-client.send:

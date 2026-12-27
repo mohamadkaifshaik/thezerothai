@@ -47,7 +47,7 @@ jobs:
       cancel-in-progress: false
     name: Build image, deploy --no-traffic --tag candidate, smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
     environment: prod
     permissions:
       actions: read # the CI run of this commit
@@ -153,6 +153,13 @@ jobs:
         run: |
           firebase deploy --only firestore:indexes \
             --project "${FIREBASE_PROJECT_ID}" --non-interactive
+
+      # The candidate's smoke below and promote-prod.yml's need them; a slow build of an index shows here, not in the middle of a promotion.
+      - name: Wait for Firestore indexes to be READY
+        timeout-minutes: 12
+        env:
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+        run: bash scripts/promotion/wait-firestore-indexes.sh "$PROJECT"
 
       - name: Deploy Cloud Run revision (NO TRAFFIC, tagged candidate)
         env:
@@ -324,6 +331,8 @@ jobs:
         working-directory: app
         env:
           ORG_GRADLE_PROJECT_dzerothExternalReleaseSigning: "true"
+          CARGO_PROFILE_RELEASE_STRIP: none # Gradle strips the packaged copy; the full one goes to Crashlytics
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
           API_BASE_URL: ${{ needs.build-and-stage.outputs.api_origin }}
           RELEASE_TAG: ${{ needs.build-and-stage.outputs.tag }}
           RECAPTCHA_SITE_KEY: ${{ vars.PROD_RECAPTCHA_SITE_KEY }}
@@ -362,6 +371,11 @@ jobs:
               raise SystemExit("Android bundle version differs from the release metadata")
           PY
 
+      - name: The release bundle is complete, stripped and readable
+        run: |
+          bash scripts/ci/check-android-bundle.sh app/build/app/outputs/bundle/release/app-release.aab \
+            app/build/app/outputs/symbols app/build/dzmls_flutter/rustJniLibs/release app/build/app/outputs/mapping/release/mapping.txt
+
       - name: Hash the unsigned release bundle
         id: hash_aab
         run: |
@@ -369,7 +383,7 @@ jobs:
           bundle=app/build/app/outputs/bundle/release/app-release.aab
           echo "sha256=$(sha256sum "$bundle" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-unsigned
           path: app/build/app/outputs/bundle/release/app-release.aab
@@ -377,7 +391,7 @@ jobs:
           retention-days: 1
           overwrite: true
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-debug-symbols
           path: app/build/app/outputs/symbols
@@ -385,8 +399,16 @@ jobs:
           retention-days: 90
           overwrite: true
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-rust-symbols
+          path: app/build/dzmls_flutter/rustJniLibs/release
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
       # The Crashlytics Gradle plugin sends this file itself while the bundle is built; the copy is for reading a trace by hand.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-r8-mapping
           path: app/build/app/outputs/mapping/release/mapping.txt
@@ -397,7 +419,7 @@ jobs:
   # The Dart code is obfuscated: without these symbols its Crashlytics stack traces are addresses only. The upload needs the app's
   # id, which is public, and no credentials. A failure does not hold back the signed bundle: re-run this job.
   upload-android-symbols:
-    name: Send the Android Dart symbols to Crashlytics
+    name: Send the Android Dart and Rust symbols to Crashlytics
     needs: build-android
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -416,6 +438,11 @@ jobs:
           name: android-debug-symbols
           path: symbols
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-rust-symbols
+          path: rust-symbols
+
       - name: firebase crashlytics:symbols:upload
         run: |
           set -euo pipefail
@@ -424,7 +451,7 @@ jobs:
           for abi in arm arm64 x64; do
             [ -s "symbols/app.android-$abi.symbols" ] || { echo "::error::no Dart symbols for android-$abi"; exit 1; }
           done
-          firebase crashlytics:symbols:upload --app="$app_id" symbols
+          firebase crashlytics:symbols:upload --app="$app_id" symbols rust-symbols
 
   sign-android:
     name: Sign and verify the Android AAB
@@ -472,16 +499,44 @@ jobs:
           "${JAVA_HOME:?}/bin/jarsigner" -verify -strict -keystore "$DZEROTH_UPLOAD_STORE_FILE" -storepass:env DZEROTH_UPLOAD_STORE_PASSWORD \
             signed/app-release.aab "$DZEROTH_UPLOAD_KEY_ALIAS"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           if-no-files-found: error
           name: android-aab-${{ needs.build-and-stage.outputs.tag }}-attempt-${{ github.run_attempt }}
           path: signed/app-release.aab
           retention-days: 30
 
+  # Keys audit K-4: no iOS build while the app has no MLS engine on iOS and prod can require encryption. Skipped, not failed: a job that
+  # is red on every release hides the one that matters.
+  ios-gate:
+    name: Can an iOS build ship
+    needs: build-and-stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - id: gate
+        run: |
+          if why=$(bash scripts/promotion/checks/check-ios-crypto.sh app/lib/core/crypto/crypto_engine_factory_io.dart scripts/promotion/flag-ceiling.json 2>&1); then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No iOS build::${why}"
+          fi
+          echo "$why"
+
   build-ios:
     name: Build iOS (release tags only — macOS runners are expensive)
-    needs: build-and-stage
+    needs: [build-and-stage, ios-gate]
+    if: needs.ios-gate.outputs.build == 'true'
     # N1: hashFiles() cannot be used in a job-level `if:` — see build-android.
     runs-on: macos-latest
     timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
@@ -492,10 +547,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-
-      # Keys audit K-4: no iOS build while the app has no MLS engine on iOS and prod can require encryption.
-      - name: Gate on an iOS crypto engine
-        run: bash scripts/promotion/checks/check-ios-crypto.sh app/lib/core/crypto/crypto_engine_factory_io.dart scripts/promotion/flag-ceiling.json
 
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
@@ -544,7 +595,7 @@ jobs:
           test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Info.plist")" = "${RELEASE_TAG#v}"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Runner.zip"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-unsigned-${{ needs.build-and-stage.outputs.tag }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/Runner.zip
@@ -552,7 +603,7 @@ jobs:
           retention-days: 30
 
       - name: Upload iOS debug symbols (for Crashlytics / stack symbolication)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-debug-symbols-${{ needs.build-and-stage.outputs.tag }}-attempt-${{ github.run_attempt }}
           path: app/build/ios/symbols

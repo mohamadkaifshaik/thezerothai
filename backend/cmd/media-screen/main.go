@@ -17,6 +17,7 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/internal/media/ffmpegdecoder"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/buildinfo"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 )
@@ -61,6 +62,7 @@ func main() {
 	}
 	log := logger.New(c.projectID)
 	slog.SetDefault(log)
+	log.Info("starting", buildinfo.Attrs()...)
 
 	media.RegisterVideoDecoder(ffmpegdecoder.New())
 	if err := runMediaScreen(ctx, c, log); err != nil {
@@ -83,7 +85,7 @@ func runMediaScreen(ctx context.Context, c mediaScreenConfig, log *slog.Logger) 
 	}
 	srv := &http.Server{
 		Addr:              ":" + c.port,
-		Handler:           media.NewSheetHandler(&media.Buckets{Upload: upload}, log),
+		Handler:           logger.TraceMiddleware(c.projectID, media.NewSheetHandler(&media.Buckets{Upload: upload}, log)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      35 * time.Second,
