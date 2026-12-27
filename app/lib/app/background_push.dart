@@ -17,6 +17,7 @@ import '../features/notifications/data/message_preview_setting.dart';
 import '../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'app_check_setup.dart';
 import 'app_config.dart';
+import 'firebase_env_options.dart';
 
 /// The FCM handler for a push that arrives while the app is not on screen
 /// (`FirebaseMessaging.onBackgroundMessage`). Android runs it in an isolate of
@@ -24,7 +25,14 @@ import 'app_config.dart';
 @pragma('vm:entry-point')
 Future<void> onBackgroundPush(RemoteMessage message) async {
   try {
-    if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+    if (Firebase.apps.isEmpty) {
+      final config = AppConfig.fromEnvironment();
+      await Firebase.initializeApp(
+        options: config.useEmulators
+            ? null
+            : firebaseOptionsFor(config.firebaseEnv),
+      );
+    }
   } on Object catch (_) {
     // Already there, or no Firebase (an emulator run).
   }

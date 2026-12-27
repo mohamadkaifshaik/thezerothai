@@ -200,6 +200,14 @@ class AppConfig {
       useEmulators: useEmulators,
     );
     final firebaseEnv = resolveFirebaseEnv(definedFirebaseEnv);
+    checkBuild(
+      firebaseEnv: firebaseEnv,
+      releaseMode: kReleaseMode,
+      useEmulators: useEmulators,
+      billingPublicKey: const String.fromEnvironment(
+        'REVENUECAT_PUBLIC_API_KEY',
+      ),
+    );
     final apiBaseUrl = resolveApiBaseUrl(
       definedApiBaseUrl: definedApiBaseUrl,
       releaseMode: kReleaseMode,
@@ -223,6 +231,33 @@ class AppConfig {
       firebaseEnv: firebaseEnv,
       shareOrigin: shareOrigin,
     );
+  }
+
+  /// Refuses combinations no build may ship: a prod release on the emulators
+  /// (App Check off, sign-in against a machine that is not there), a RevenueCat
+  /// secret key in an app anyone can unpack, and RevenueCat's test store in a
+  /// prod release. The messages never hold the value.
+  @visibleForTesting
+  static void checkBuild({
+    required FirebaseEnv firebaseEnv,
+    required bool releaseMode,
+    required bool useEmulators,
+    required String billingPublicKey,
+  }) {
+    final prodRelease = releaseMode && firebaseEnv == FirebaseEnv.prod;
+    if (prodRelease && useEmulators) {
+      throw const AppConfigError('USE_EMULATORS is on in a prod release.');
+    }
+    if (billingPublicKey.startsWith('sk_')) {
+      throw const AppConfigError(
+        'REVENUECAT_PUBLIC_API_KEY holds a secret key. Revoke it.',
+      );
+    }
+    if (prodRelease && billingPublicKey.startsWith('test_')) {
+      throw const AppConfigError(
+        'REVENUECAT_PUBLIC_API_KEY is a test store key in a prod release.',
+      );
+    }
   }
 
   /// The default auth emulator `host:port`, matching the documented local
