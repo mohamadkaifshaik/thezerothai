@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 var (
@@ -55,7 +58,7 @@ func RenderPlanCard(p *PlanPreview) ([]byte, error) {
 	drawPill(img, 76+pillWidth(statusText, 2)+16, 152, spotsText, 2, colPillBg, colWhite)
 
 	// Plan title.
-	y := drawWrappedText(img, 76, 224, 1048, p.Title, 5, colWhite, 2)
+	y := drawWrappedText(img, 76, 224, 1048, cardText(p.Title, "A plan on Dzeroth"), 5, colWhite, 2)
 
 	// Time, venue, cost lines.
 	y += 22
@@ -63,8 +66,10 @@ func RenderPlanCard(p *PlanPreview) ([]byte, error) {
 		timeLine := fmt.Sprintf("%s  (%d min)", formatISTTime(p.StartAt), p.DurationMin)
 		y = drawWrappedText(img, 76, y, 1048, timeLine, 3, colTeal, 1) + 12
 	}
-	loc := p.Venue
-	if p.AreaLabel != "" {
+	loc := cardText(p.Venue, "")
+	if loc == "" {
+		loc = p.AreaLabel
+	} else if p.AreaLabel != "" {
 		loc += " · " + p.AreaLabel
 	}
 	if loc != "" {
@@ -90,9 +95,9 @@ func RenderCommunityCard(c *CommunityPreview) ([]byte, error) {
 	if c.Archived {
 		drawPill(img, 76+pillWidth(members, 2)+16, 152, "ARCHIVED", 2, colPillBg, colAmber)
 	}
-	y := drawWrappedText(img, 76, 224, 1048, c.Name, 5, colWhite, 2)
-	if c.Description != "" {
-		drawWrappedText(img, 76, y+22, 1048, c.Description, 3, colMuted, 3)
+	y := drawWrappedText(img, 76, 224, 1048, cardText(c.Name, "A community on Dzeroth"), 5, colWhite, 2)
+	if about := cardText(c.Description, ""); about != "" {
+		drawWrappedText(img, 76, y+22, 1048, about, 3, colMuted, 3)
 	}
 	drawFooter(img, "Join the conversation  ·  Open on Dzeroth")
 	return encodePNG(img)
@@ -109,14 +114,14 @@ func RenderPostCard(p *PostPreview) ([]byte, error) {
 	img := newCardCanvas(badge)
 
 	// Author line.
-	authorLine := p.Author.DisplayOrHandle()
-	if p.Author.DisplayName != "" && p.Author.Handle != "" {
-		authorLine = p.Author.DisplayName + "  @" + p.Author.Handle
+	authorLine := cardName(p.Author)
+	if handle := "@" + p.Author.Handle; p.Author.Handle != "" && authorLine != handle {
+		authorLine += "  " + handle
 	}
 	drawWrappedText(img, 76, 156, 1048, authorLine, 3, colTeal, 1)
 
 	// Post text body.
-	body := singleLine(p.Text)
+	body := cardText(singleLine(p.Text), "")
 	if body == "" && p.Poll != nil {
 		body = fmt.Sprintf("Poll with %d choices · %s votes", len(p.Poll.Choices), formatCompactCount(p.Poll.TotalVotes))
 	}
@@ -137,8 +142,8 @@ func RenderPostCard(p *PostPreview) ([]byte, error) {
 	if p.ReplyCount > 0 {
 		stats = append(stats, formatCompactCount(p.ReplyCount)+" replies")
 	}
-	if p.CommunityName != "" {
-		stats = append(stats, "in "+p.CommunityName)
+	if in := cardText(p.CommunityName, ""); in != "" {
+		stats = append(stats, "in "+in)
 	}
 	footer := "Dzeroth"
 	if len(stats) > 0 {
@@ -170,8 +175,8 @@ func RenderLeaderboardCard(lb *LeaderboardPreview) ([]byte, error) {
 				rankCol = colTeal
 			}
 			drawText(img, 102, rowY+22, fmt.Sprintf("#%d", e.Rank), 3, rankCol)
-			name := e.Creator.DisplayOrHandle()
-			if e.Creator.Handle != "" {
+			name := cardName(e.Creator)
+			if e.Creator.Handle != "" && name != "@"+e.Creator.Handle {
 				name = truncateRunes(name, 22) + "  @" + e.Creator.Handle
 			}
 			drawText(img, 190, rowY+24, truncateRunes(name, 36), 3, colWhite)
@@ -197,7 +202,7 @@ func RenderCreatorRankCard(cr *CreatorRankPreview) ([]byte, error) {
 	}
 	drawPill(img, 76, 152, rankText, 3, colTealDim, colTeal)
 
-	name := cr.Creator.DisplayOrHandle()
+	name := cardName(cr.Creator)
 	y := drawWrappedText(img, 76, 230, 1048, name, 5, colWhite, 1)
 	drawWrappedText(img, 76, y+8, 1048, "@"+cr.Creator.Handle+"  ·  "+cr.PrimaryStrength, 3, colMuted, 1)
 
@@ -235,8 +240,8 @@ func RenderArticleCard(a *ArticlePreview) ([]byte, error) {
 	if a.ReadTimeMin > 0 {
 		drawPill(img, 76, 152, fmt.Sprintf("%d MIN READ", a.ReadTimeMin), 2, colTealDim, colTeal)
 	}
-	y := drawWrappedText(img, 76, 218, 1048, a.Title, 5, colWhite, 2)
-	if ex := singleLine(a.Excerpt); ex != "" {
+	y := drawWrappedText(img, 76, 218, 1048, cardText(a.Title, "An article on Dzeroth"), 5, colWhite, 2)
+	if ex := cardText(singleLine(a.Excerpt), ""); ex != "" {
 		drawWrappedText(img, 76, y+20, 1048, ex, 3, colMuted, 3)
 	}
 	author := a.Author.DisplayOrHandle()
@@ -250,12 +255,12 @@ func RenderArticleCard(a *ArticlePreview) ([]byte, error) {
 // RenderProfileCard renders a 1200x630 PNG card for a public user profile.
 func RenderProfileCard(p *ProfilePreview) ([]byte, error) {
 	img := newCardCanvas("PROFILE")
-	name := p.User.DisplayOrHandle()
+	name := cardName(p.User)
 	y := drawWrappedText(img, 76, 164, 1048, name, 5, colWhite, 1)
-	if p.User.Handle != "" {
+	if p.User.Handle != "" && name != "@"+p.User.Handle {
 		y = drawWrappedText(img, 76, y+10, 1048, "@"+p.User.Handle, 3, colTeal, 1)
 	}
-	if bio := singleLine(p.Bio); bio != "" {
+	if bio := cardText(singleLine(p.Bio), ""); bio != "" {
 		y = drawWrappedText(img, 76, y+22, 1048, bio, 3, colMuted, 3)
 	}
 	stats := fmt.Sprintf("%s FOLLOWERS  ·  %s FOLLOWING  ·  %s POSTS",
@@ -405,9 +410,11 @@ func encodePNG(img image.Image) ([]byte, error) {
 
 // --- Clean 5x7 ASCII bitmap font renderer ---
 
+// sanitizeASCII is s as the font can write it: an accented letter becomes its plain one, anything else it lacks is left
+// out. Text that would lose its words goes through cardText first.
 func sanitizeASCII(s string) string {
 	var b strings.Builder
-	for _, r := range s {
+	for _, r := range norm.NFKD.String(s) {
 		switch {
 		case r >= 32 && r <= 126:
 			b.WriteRune(r)
@@ -426,6 +433,29 @@ func sanitizeASCII(s string) string {
 		}
 	}
 	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// cardText is s for a card, or instead of it fallback, when the font cannot write most of its letters (Hindi, Tamil,
+// emoji alone): the card says what it is rather than showing a gap. The page's own title and description carry the text.
+func cardText(s, fallback string) string {
+	kept, lost := 0, 0
+	for _, r := range norm.NFKD.String(s) {
+		switch {
+		case r < 128 && unicode.IsLetter(r):
+			kept++
+		case r > 126 && (unicode.IsLetter(r) || unicode.Is(unicode.Mn, r) && r > 0x036f || unicode.Is(unicode.Mc, r)):
+			lost++
+		}
+	}
+	if lost > kept || sanitizeASCII(s) == "" {
+		return fallback
+	}
+	return s
+}
+
+// cardName is how a card names a person: the handle where the font cannot write the display name.
+func cardName(a AuthorInfo) string {
+	return cardText(a.DisplayOrHandle(), AuthorInfo{Handle: a.Handle}.DisplayOrHandle())
 }
 
 func textWidth(s string, scale int) int {
