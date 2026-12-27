@@ -232,6 +232,7 @@ class _AuthorRow extends StatelessWidget {
       ),
     );
     final who = AppInkWell(
+      link: true,
       focusOutset: AppFocusEdge.aroundText,
       onTap: viewerProfileOpener(context, author.userId),
       child: ConstrainedBox(

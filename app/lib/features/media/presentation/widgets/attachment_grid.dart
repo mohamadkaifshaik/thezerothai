@@ -332,6 +332,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
 
     return Semantics(
       container: true,
+      button: _editable ? true : null,
       label: _label,
       onTap: _editable ? () => _edit(context) : null,
       onTapHint: attachment.isGif ? 'Edit description' : 'Edit photo',

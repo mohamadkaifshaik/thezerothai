@@ -196,7 +196,6 @@ class _ReplyPrompt extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Semantics(
-              button: !blocked,
               enabled: !blocked,
               child: Material(
                 color: light ? AppPalette.white : theme.colorScheme.surface,

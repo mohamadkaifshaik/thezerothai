@@ -165,27 +165,24 @@ class _MessageTextState extends State<MessageText> {
             ],
           ),
         ),
-        Semantics(
-          button: true,
-          child: AppInkWell(
-            focusOutset: AppFocusEdge.aroundText,
-            key: MessageText.readMoreKey,
-            onTap: () => setState(() {
-              _expanded = true;
-              _parse();
-            }),
-            child: ConstrainedBox(
-              // A 44dp touch target around the short label.
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: 1,
-                child: Text(
-                  kMessageReadMore,
-                  style: widget.style?.copyWith(
-                    color: widget.linkColor,
-                    fontWeight: FontWeight.w600,
-                  ),
+        AppInkWell(
+          focusOutset: AppFocusEdge.aroundText,
+          key: MessageText.readMoreKey,
+          onTap: () => setState(() {
+            _expanded = true;
+            _parse();
+          }),
+          child: ConstrainedBox(
+            // A 44dp touch target around the short label.
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              child: Text(
+                kMessageReadMore,
+                style: widget.style?.copyWith(
+                  color: widget.linkColor,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

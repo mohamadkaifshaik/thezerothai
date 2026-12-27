@@ -19,6 +19,8 @@ class AppInkWell extends StatelessWidget {
     this.mouseCursor,
     this.enableFeedback = true,
     this.excludeFromSemantics = false,
+    this.link = false,
+    this.semanticsLabel,
     this.child,
   });
 
@@ -34,33 +36,52 @@ class AppInkWell extends StatelessWidget {
   final MouseCursor? mouseCursor;
   final bool enableFeedback;
   final bool excludeFromSemantics;
+
+  /// It leads to a page (a legal text, a person): spoken as a link, not as a
+  /// button.
+  final bool link;
+
+  /// Spoken before the texts inside. A post needs it: a link or a hashtag
+  /// breaks its text into pieces, which leaves the row without a name.
+  final String? semanticsLabel;
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    onLongPress: onLongPress,
-    borderRadius: borderRadius,
-    customBorder: customBorder,
-    hoverColor: hoverColor,
-    mouseCursor: mouseCursor,
-    enableFeedback: enableFeedback,
-    excludeFromSemantics: excludeFromSemantics,
-    child: AppFocusEdge(
-      shape:
-          customBorder ??
-          RoundedRectangleBorder(
-            borderRadius:
-                borderRadius ??
-                (focusOutset == EdgeInsets.zero
-                    ? BorderRadius.zero
-                    : const BorderRadius.all(Radius.circular(AppRadius.tag))),
-          ),
-      outset: focusOutset,
-      // An empty one fills what it lies over (a photo).
-      child: child ?? const SizedBox.expand(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final well = InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      borderRadius: borderRadius,
+      customBorder: customBorder,
+      hoverColor: hoverColor,
+      mouseCursor: mouseCursor,
+      enableFeedback: enableFeedback,
+      excludeFromSemantics: excludeFromSemantics,
+      child: AppFocusEdge(
+        shape:
+            customBorder ??
+            RoundedRectangleBorder(
+              borderRadius:
+                  borderRadius ??
+                  (focusOutset == EdgeInsets.zero
+                      ? BorderRadius.zero
+                      : const BorderRadius.all(Radius.circular(AppRadius.tag))),
+            ),
+        outset: focusOutset,
+        // An empty one fills what it lies over (a photo).
+        child: child ?? const SizedBox.expand(),
+      ),
+    );
+    // Material's own says nothing of what it is.
+    return onTap == null || excludeFromSemantics
+        ? well
+        : Semantics(
+            button: link ? null : true,
+            link: link ? true : null,
+            label: semanticsLabel,
+            child: well,
+          );
+  }
 }
 
 /// An [InkResponse] whose keyboard focus can be seen, as [AppInkWell].
@@ -97,21 +118,24 @@ class AppInkResponse extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => InkResponse(
-    onTap: onTap,
-    onHighlightChanged: onHighlightChanged,
-    radius: radius,
-    customBorder: customBorder,
-    containedInkWell: containedInkWell,
-    highlightShape: highlightShape,
-    overlayColor: overlayColor,
-    splashColor: splashColor,
-    highlightColor: highlightColor,
-    canRequestFocus: canRequestFocus,
-    child: AppFocusEdge(
-      shape: customBorder ?? const StadiumBorder(),
-      outset: focusOutset,
-      child: child ?? const SizedBox.expand(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final well = InkResponse(
+      onTap: onTap,
+      onHighlightChanged: onHighlightChanged,
+      radius: radius,
+      customBorder: customBorder,
+      containedInkWell: containedInkWell,
+      highlightShape: highlightShape,
+      overlayColor: overlayColor,
+      splashColor: splashColor,
+      highlightColor: highlightColor,
+      canRequestFocus: canRequestFocus,
+      child: AppFocusEdge(
+        shape: customBorder ?? const StadiumBorder(),
+        outset: focusOutset,
+        child: child ?? const SizedBox.expand(),
+      ),
+    );
+    return onTap == null ? well : Semantics(button: true, child: well);
+  }
 }

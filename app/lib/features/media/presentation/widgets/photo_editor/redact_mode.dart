@@ -133,6 +133,8 @@ class _RedactModeState extends State<RedactMode> {
       overlay: (context, viewport) => MouseRegion(
         cursor: SystemMouseCursors.precise,
         child: GestureDetector(
+          // Drawing on the picture needs to be aimed.
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           dragStartBehavior: DragStartBehavior.down,
           onTapUp: (d) => _tap(d, viewport),

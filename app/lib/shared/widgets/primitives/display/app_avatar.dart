@@ -229,8 +229,14 @@ class _AppAvatarState extends State<AppAvatar> {
             : deep && Theme.of(context).brightness == Brightness.dark
             ? AppPalette.darkContainerHighest
             : picked);
-    final ink = brand || widget.fallbackTint != null
+    // White on the deep tints of a group; a sender's colour in the dark theme
+    // is a light one.
+    final ink = brand
         ? AppPalette.white
+        : widget.fallbackTint != null
+        ? (widget.fallbackTint!.computeLuminance() > 0.18
+              ? AppPalette.avatarInkOnTint
+              : AppPalette.white)
         : deep
         ? AppPalette.avatarInkOnNavy
         : AppPalette.avatarInkOnTint;

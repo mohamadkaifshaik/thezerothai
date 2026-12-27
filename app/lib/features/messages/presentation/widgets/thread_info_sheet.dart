@@ -255,7 +255,8 @@ class ThreadInfoActionRow extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      button: true,
+      // The ink well below says it while it can be pressed.
+      button: onTap == null ? true : null,
       enabled: onTap != null,
       child: AppInkWell(
         onTap: onTap,

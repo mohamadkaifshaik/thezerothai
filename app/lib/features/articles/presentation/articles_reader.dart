@@ -317,6 +317,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                       hint: 'Opens their profile',
                       child: AppInkWell(
                         key: const ValueKey('article-byline'),
+                        link: true,
                         borderRadius: BorderRadius.circular(AppRadius.field),
                         onTap: () => context.go(AppRouter.profilePath(handle)),
                         child: padded,

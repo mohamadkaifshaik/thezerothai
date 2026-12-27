@@ -106,6 +106,7 @@ class SiteLinksRow extends StatelessWidget {
         Semantics(
           link: true,
           child: AppInkWell(
+            link: true,
             focusOutset: AppFocusEdge.aroundText,
             onTap: () => open(context),
             borderRadius: BorderRadius.circular(AppRadius.tag),
@@ -193,6 +194,7 @@ class PrivacyPolicyLink extends StatelessWidget {
         Semantics(
           link: true,
           child: AppInkWell(
+            link: true,
             focusOutset: AppFocusEdge.aroundText,
             onTap: () => launchPrivacyPolicy(context),
             borderRadius: BorderRadius.circular(AppRadius.tag),

@@ -52,7 +52,6 @@ class FeedReasonChip extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     return Semantics(
-      button: true,
       label: 'Why am I seeing this? $label',
       child: AppInkWell(
         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -166,7 +165,6 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
     final cs = theme.colorScheme;
     if (!_revealed) {
       return Semantics(
-        button: true,
         label: 'Hidden by author. Tap to view reply.',
         child: AppInkWell(
           onTap: () => setState(() => _revealed = true),

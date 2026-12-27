@@ -68,26 +68,35 @@ class AppListRow extends StatelessWidget {
       padding: padding,
       child: Row(
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: gap)],
+          if (leading != null) ...[
+            ExcludeSemantics(
+              excluding: semanticsLabel != null,
+              child: leading!,
+            ),
+            const SizedBox(width: gap),
+          ],
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: titleMaxLines,
-                  overflow: TextOverflow.ellipsis,
-                  style: titleStyle,
-                ),
-                if (subtitle != null)
+            child: ExcludeSemantics(
+              excluding: semanticsLabel != null,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle!,
-                    maxLines: subtitleMaxLines,
+                    title,
+                    maxLines: titleMaxLines,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.dzSubtitle(theme),
+                    style: titleStyle,
                   ),
-              ],
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      maxLines: subtitleMaxLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.dzSubtitle(theme),
+                    ),
+                ],
+              ),
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: gap), trailing!],
@@ -99,7 +108,12 @@ class AppListRow extends StatelessWidget {
       child: row,
     );
     if (onTap != null) {
-      content = AppInkWell(onTap: onTap, child: content);
+      content = AppInkWell(
+        onTap: onTap,
+        // One stop: the label below stands for the row.
+        excludeFromSemantics: semanticsLabel != null,
+        child: content,
+      );
     }
     if (divider) {
       content = DecoratedBox(
@@ -111,7 +125,7 @@ class AppListRow extends StatelessWidget {
         child: content,
       );
     }
-    if (semanticsLabel == null && onTap == null) return content;
+    if (semanticsLabel == null) return content;
     return Semantics(
       container: true,
       button: onTap != null,

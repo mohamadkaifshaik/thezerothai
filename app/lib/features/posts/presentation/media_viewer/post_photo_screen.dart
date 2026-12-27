@@ -1112,10 +1112,12 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         // With nothing to offer a hold still does nothing: it never acts as
         // the tap that hides the controls.
         onLongPress: phone ? (hold ?? () {}) : null,
-        child: picture,
+        // Its description is the page's.
+        child: ExcludeSemantics(child: picture),
       );
       return Semantics(
         image: true,
+        button: true,
         label: item.altText.isEmpty
             ? 'Image ${i + 1} of ${media.length}'
             : item.altText,

@@ -30,6 +30,7 @@ class _ContextPost extends StatelessWidget {
           child: AppInkWell(
             onTap: () =>
                 context.pushReplacement(AppRouter.postPath(view.post.postId)),
+            semanticsLabel: postRowLabel(view),
             child: ConversationRow(
               connectBefore: connectBefore,
               connectAfter: connectAfter,

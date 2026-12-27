@@ -14,7 +14,8 @@ abstract final class AppEngagement {
 /// (measured on x.com): muted grey for idle icons and counts, and the
 /// [AppEngagement] colours for liked, reposted and bookmarked.
 abstract final class AppPhotoPanel {
-  static const Color muted = Color(0xFF71767B);
+  /// Lighter than X's 0xFF71767B, which is under 4.5:1 on the panel's fills.
+  static const Color muted = Color(0xFF868B91);
   static const Color liked = AppEngagement.liked;
   static const Color reposted = AppEngagement.reposted;
   static const Color bookmarked = AppEngagement.bookmarked;

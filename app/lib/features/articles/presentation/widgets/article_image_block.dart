@@ -45,7 +45,6 @@ class ArticleImageBlock extends StatelessWidget {
           : 4 / 3;
       picture = Semantics(
         image: true,
-        button: true,
         label: block.altText.isEmpty ? 'Image' : block.altText,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),

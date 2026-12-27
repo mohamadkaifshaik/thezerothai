@@ -229,6 +229,8 @@ class NotificationRow extends StatelessWidget {
             : Colors.transparent,
         child: AppInkWell(
           onTap: onTap,
+          // The row above speaks for it.
+          excludeFromSemantics: true,
           child: AppTapAreaHost(
             child: Padding(
               padding: const EdgeInsets.symmetric(

@@ -352,6 +352,7 @@ class _ThreadReplyTile extends StatelessWidget {
             : Border(top: BorderSide(color: AppPostDetail.rule(context))),
       ),
       child: AppInkWell(
+        semanticsLabel: postRowLabel(line.view),
         onTap: () {
           final isRoot =
               context

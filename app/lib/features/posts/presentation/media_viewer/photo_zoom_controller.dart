@@ -258,8 +258,8 @@ class _PhotoZoomController extends State<_ZoomablePhoto>
       }
       final detector = GestureDetector(
         behavior: HitTestBehavior.opaque,
-        // The caller's Semantics carries the tap and the hold on a phone.
-        excludeFromSemantics: widget.onLongPress != null,
+        // The caller's Semantics carries the tap and the hold.
+        excludeFromSemantics: true,
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
         onDoubleTapDown: (d) => _doubleTapAt = d.localPosition,

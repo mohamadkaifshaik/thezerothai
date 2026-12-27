@@ -54,55 +54,52 @@ class _PinnedBarState extends State<PinnedBar> {
         border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
       ),
       child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          child: AppInkWell(
-            onTap: () {
-              widget.onOpen(shown.messageId);
-              if (pinned.length > 1) {
-                setState(() => _at = (_at + 1) % pinned.length);
-              }
-            },
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
+        child: AppInkWell(
+          onTap: () {
+            widget.onOpen(shown.messageId);
+            if (pinned.length > 1) {
+              setState(() => _at = (_at + 1) % pinned.length);
+            }
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.minTapTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    DzIcon(
-                      DzIcons.pin,
-                      size: 20,
-                      color: context.appColors.accentText,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: context.appColors.accentText,
-                              fontWeight: FontWeight.w700,
-                            ),
+              child: Row(
+                children: [
+                  DzIcon(
+                    DzIcons.pin,
+                    size: 20,
+                    color: context.appColors.accentText,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: context.appColors.accentText,
+                            fontWeight: FontWeight.w700,
                           ),
-                          Text(
-                            shown.line,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
+                        ),
+                        Text(
+                          shown.line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

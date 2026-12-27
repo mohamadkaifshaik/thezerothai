@@ -305,6 +305,9 @@ class _CanvasItemsState extends State<CanvasItems> {
         onPointerUp: _up,
         onPointerCancel: _up,
         child: GestureDetector(
+          // A tap picks what is under the finger, which a screen reader
+          // cannot aim at; the items have labels of their own.
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           // The pinch's scale counts from where the fingers landed.
           dragStartBehavior: DragStartBehavior.down,

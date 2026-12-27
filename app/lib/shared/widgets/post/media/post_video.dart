@@ -709,7 +709,6 @@ class _PostVideoState extends State<PostVideo>
       return Tooltip(
         message: label,
         child: Semantics(
-          button: true,
           label: label,
           child: AppInkWell(
             onTap: widget.onOpen ?? _start,
@@ -743,7 +742,7 @@ class _PostVideoState extends State<PostVideo>
         if (value.hasError) {
           return Center(
             child: AppPillButton(
-              label: 'Video unavailable. Try again',
+              label: 'Video unavailable. Retry',
               variant: AppButtonVariant.text,
               onPressed: _start,
             ),
@@ -830,7 +829,6 @@ class _PostVideoState extends State<PostVideo>
         Tooltip(
           message: 'Play video',
           child: Semantics(
-            button: true,
             label: 'Play video',
             child: AppInkWell(
               onTap: widget.onOpen,

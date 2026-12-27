@@ -13,6 +13,7 @@ import '../../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/media/media_prefetch.dart';
+import '../../../../shared/widgets/post/card/post_row_label.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
@@ -446,6 +447,7 @@ class _HistoryPostListState extends State<HistoryPostList> {
               ?widget.rowHeader?.call(view),
               AppInkWell(
                 onTap: () => context.push(AppRouter.postPath(_targetOf(view))),
+                semanticsLabel: postRowLabel(view),
                 child: PostCard(
                   view: view,
                   viewerUserId: viewerUserId,

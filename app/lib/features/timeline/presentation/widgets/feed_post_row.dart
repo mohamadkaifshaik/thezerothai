@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_card.dart';
+import '../../../../shared/widgets/post/card/post_row_label.dart';
 import '../../../../shared/widgets/post/card/post_trust_widgets.dart';
 import '../../../../shared/widgets/post/menus/post_moderation_control.dart';
 import '../../../../shared/widgets/post/menus/post_pin_control.dart';
@@ -132,6 +133,7 @@ class FeedPostRow extends StatelessWidget {
         ?reasonBanner,
         AppInkWell(
           onTap: () => context.push(AppRouter.postPath(view.post.postId)),
+          semanticsLabel: postRowLabel(view),
           child: _card(),
         ),
         divider,

@@ -540,13 +540,10 @@ class _Count extends StatelessWidget {
     );
     if (onTap == null) return text;
     return AppTapArea(
-      child: Semantics(
-        button: true,
-        child: AppInkWell(
-          focusOutset: AppFocusEdge.aroundText,
-          onTap: onTap,
-          child: text,
-        ),
+      child: AppInkWell(
+        focusOutset: AppFocusEdge.aroundText,
+        onTap: onTap,
+        child: text,
       ),
     );
   }

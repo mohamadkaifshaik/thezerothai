@@ -901,11 +901,13 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
           child: ValueListenableBuilder<bool>(
             valueListenable: _chrome,
             builder: (context, shown, child) => Semantics(
+              button: true,
               onTap: _toggleChrome,
               onTapHint: shown ? 'Hide controls' : 'Show controls',
               child: child,
             ),
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: _toggleChrome,
               onLongPressStart: active ? (_) => _hold(true) : null,
@@ -1662,9 +1664,11 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         child: child,
       ),
       child: Semantics(
+        button: active ? true : null,
         onTap: active ? () => unawaited(_playPause()) : null,
         onTapHint: 'Play or pause',
         child: GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTapUp: active ? _tapWide : null,
           onLongPressStart: active ? (_) => _hold(true) : null,
