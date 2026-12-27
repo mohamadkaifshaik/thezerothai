@@ -1114,6 +1114,11 @@ message Message {
   // True when the sender deleted this message for everyone (TombstoneOwnMessage), as opposed to a moderator takedown;
   // state is then REMOVED. Render "This message was deleted" ("You deleted this message" when from_self).
   bool unsent = 17;
+  // Encrypted messages only: the sender sent it as a control message (SendMessageRequest.control_message), so it moved
+  // no preview, unread count, request count or daily send cap. The server cannot read the content: a client MUST NOT
+  // show a message that carries this mark and whose MessageContent is not a control payload (delete, receipt, ttl
+  // update, edit, reaction, pin). False on a message stored before this field existed.
+  bool control_message = 18;
 }
 
 // What a device encrypts as the plaintext of one encrypted message (Message.ciphertext). Never sent to the server in
@@ -1300,7 +1305,8 @@ message SendMessageRequest {
   MlsInit mls_init = 10;
   // When true (encrypted sends only), this ciphertext carries an MLS control payload (delete, receipt, ttl update,
   // edit, reaction): the server skips unreadCount increment, skips dmInbox.last preview overwrite, and emits a silent
-  // TypeMessageSync nudge instead of an audible TypeMessage push.
+  // TypeMessageSync nudge instead of an audible TypeMessage push. Stored and returned as Message.control_message. On a
+  // plaintext send: VALIDATION "control_message".
   bool control_message = 11;
   // Optional coarse disappearing-message TTL hint in seconds (encrypted sends only, clamped to [60s, 30d]). When set,
   // server sets ciphertext expiration to min(now + ttl_seconds, now + 30d) so undelivered ciphertexts expire promptly.

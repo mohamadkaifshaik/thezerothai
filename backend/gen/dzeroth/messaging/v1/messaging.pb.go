@@ -1446,9 +1446,14 @@ type Message struct {
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// True when the sender deleted this message for everyone (TombstoneOwnMessage), as opposed to a moderator takedown;
 	// state is then REMOVED. Render "This message was deleted" ("You deleted this message" when from_self).
-	Unsent        bool `protobuf:"varint,17,opt,name=unsent,proto3" json:"unsent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Unsent bool `protobuf:"varint,17,opt,name=unsent,proto3" json:"unsent,omitempty"`
+	// Encrypted messages only: the sender sent it as a control message (SendMessageRequest.control_message), so it moved
+	// no preview, unread count, request count or daily send cap. The server cannot read the content: a client MUST NOT
+	// show a message that carries this mark and whose MessageContent is not a control payload (delete, receipt, ttl
+	// update, edit, reaction, pin). False on a message stored before this field existed.
+	ControlMessage bool `protobuf:"varint,18,opt,name=control_message,json=controlMessage,proto3" json:"control_message,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -1589,6 +1594,13 @@ func (x *Message) GetExpiresAt() *timestamppb.Timestamp {
 func (x *Message) GetUnsent() bool {
 	if x != nil {
 		return x.Unsent
+	}
+	return false
+}
+
+func (x *Message) GetControlMessage() bool {
+	if x != nil {
+		return x.ControlMessage
 	}
 	return false
 }
@@ -2345,7 +2357,8 @@ type SendMessageRequest struct {
 	MlsInit *MlsInit `protobuf:"bytes,10,opt,name=mls_init,json=mlsInit,proto3" json:"mls_init,omitempty"`
 	// When true (encrypted sends only), this ciphertext carries an MLS control payload (delete, receipt, ttl update,
 	// edit, reaction): the server skips unreadCount increment, skips dmInbox.last preview overwrite, and emits a silent
-	// TypeMessageSync nudge instead of an audible TypeMessage push.
+	// TypeMessageSync nudge instead of an audible TypeMessage push. Stored and returned as Message.control_message. On a
+	// plaintext send: VALIDATION "control_message".
 	ControlMessage bool `protobuf:"varint,11,opt,name=control_message,json=controlMessage,proto3" json:"control_message,omitempty"`
 	// Optional coarse disappearing-message TTL hint in seconds (encrypted sends only, clamped to [60s, 30d]). When set,
 	// server sets ciphertext expiration to min(now + ttl_seconds, now + 30d) so undelivered ciphertexts expire promptly.
@@ -9517,7 +9530,7 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1f\n" +
 	"\vshared_post\x18\x05 \x01(\bR\n" +
 	"sharedPost\x12\x1c\n" +
-	"\tencrypted\x18\x06 \x01(\bR\tencrypted\"\x9e\x05\n" +
+	"\tencrypted\x18\x06 \x01(\bR\tencrypted\"\xc7\x05\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fconversation_id\x18\x02 \x01(\tR\x0econversationId\x12\x1b\n" +
@@ -9540,7 +9553,8 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\tedited_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\beditedAt\x129\n" +
 	"\n" +
 	"expires_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x16\n" +
-	"\x06unsent\x18\x11 \x01(\bR\x06unsentJ\x04\b\a\x10\b\"\xe0\x06\n" +
+	"\x06unsent\x18\x11 \x01(\bR\x06unsent\x12'\n" +
+	"\x0fcontrol_message\x18\x12 \x01(\bR\x0econtrolMessageJ\x04\b\a\x10\b\"\xe0\x06\n" +
 	"\x0eMessageContent\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12$\n" +
 	"\x0eshared_post_id\x18\x02 \x01(\tR\fsharedPostId\x12\x1d\n" +

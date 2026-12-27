@@ -177,6 +177,9 @@ void main() {
       'a from_self that is not a bool': () => _record([
         {..._item(), 'fs': 1},
       ]),
+      'a control mark that is not a bool': () => _record([
+        {..._item(), 'cm': 1},
+      ]),
       'a negative strike count': () => _record([
         {..._item(), 'k': -1},
       ]),
@@ -210,6 +213,19 @@ void main() {
         );
       });
     }
+
+    test('the control mark is kept, and a record from before it has none', () {
+      DeferredItem read(Map<String, Object?> item) =>
+          DeferredRecord.decode(_bytes(_record([item]))).items.single;
+      expect(read(_item()).cm, isFalse);
+
+      final marked = read({..._item(), 'cm': true});
+      expect(marked.cm, isTrue);
+      final again = DeferredRecord.decode(
+        DeferredRecord([marked.copyWith(k: 2)]).encode(),
+      );
+      expect(again.items.single.cm, isTrue);
+    });
 
     test('bytes that are not JSON or not UTF-8 are refused', () {
       expect(

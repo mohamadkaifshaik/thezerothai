@@ -274,6 +274,10 @@ type MsgDoc struct {
 	MlsKey     string    `firestore:"mlsKey,omitempty"`
 	CtExpireAt time.Time `firestore:"ctExpireAt,omitempty"`
 	CtRemoved  bool      `firestore:"ctRemoved,omitempty"`
+	// Control is SendMessageRequest.control_message of an encrypted message, returned as Message.control_message: the
+	// reader's app shows nothing for a marked message whose content is not a control payload. Absent on messages from
+	// before it was stored. Never queried.
+	Control bool `firestore:"control,omitempty"`
 	// TextRemoved is true once `opsctl messages purge-plaintext` deleted this plaintext message's text, request digest and
 	// shared post id (purge_plaintext.go); absent = false. Only that tool sets it, and never on an encrypted message. No
 	// query ever filters or orders on it, so it needs no index entry and no exemption (firebase/firestore.indexes.json is

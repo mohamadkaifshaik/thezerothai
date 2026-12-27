@@ -16,21 +16,28 @@ import (
 const maxCutToRevoke = config.MaxAccountDeleteReauthMaxAge + 2*time.Minute
 
 // revocationCheckedProcedures are the RPCs whose every call is checked against Firebase Auth's revocation state with a
-// fresh read, failing closed (auth audit P1-2): they delete or export the account, change how it signs in or which
-// devices and sessions it has, or apply a moderation decision. All are rare, so the Auth read costs nothing that
+// fresh read, failing closed (auth audit P1-2): they delete or export the account (or hand out the export's download
+// link), change its handle, how it signs in, or which devices, encryption keys and sessions it has, or apply a moderation
+// decision. All are rare, so the Auth read costs nothing that
 // matters. revocation_wiring_test.go pins the list; adding one is a reviewed change.
 func revocationCheckedProcedures() map[string]struct{} {
 	return authn.ProfileExemptProcedures(
 		identityv1connect.IdentityServiceDeleteAccountProcedure,
 		identityv1connect.IdentityServiceRequestAccountExportProcedure,
+		identityv1connect.IdentityServiceGetAccountExportProcedure,
+		identityv1connect.IdentityServiceChangeHandleProcedure,
 		identityv1connect.IdentityServiceConfirmSignInMethodsProcedure,
 		identityv1connect.IdentityServiceRemoveSignInMethodProcedure,
 		identityv1connect.IdentityServiceEndOtherSessionsProcedure,
 		identityv1connect.IdentityServiceEndSessionProcedure,
+		keysv1connect.KeyServiceRegisterKeyDeviceProcedure,
+		keysv1connect.KeyServiceApproveKeyDeviceProcedure,
+		keysv1connect.KeyServiceUploadKeyPackagesProcedure,
 		keysv1connect.KeyServiceRemoveKeyDeviceProcedure,
 		moderationv1connect.ModerationAdminServiceResolveCaseProcedure,
 		moderationv1connect.ModerationAdminServiceEnforceAccountProcedure,
 		moderationv1connect.ModerationAdminServiceResolveAppealProcedure,
+		moderationv1connect.ModerationAdminServiceSetContentLockdownProcedure,
 	)
 }
 

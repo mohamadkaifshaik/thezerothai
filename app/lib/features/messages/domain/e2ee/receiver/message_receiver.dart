@@ -844,6 +844,7 @@ class MessageReceiver implements EpochMessageSink {
           ciphertext: ciphertext,
           commitment: commitment,
           fromSelf: m.fromSelf,
+          control: m.controlMessage,
         );
         final code = a.code;
         if (code != null) {
@@ -859,6 +860,7 @@ class MessageReceiver implements EpochMessageSink {
             ciphertext: ciphertext,
             commitment: commitment,
             fromSelf: m.fromSelf,
+            control: m.controlMessage,
             onDeferred: () => notify = true,
           );
         }

@@ -125,13 +125,23 @@ func initDigest(in *mlsInit) string {
 	return "i|" + hex.EncodeToString(sum[:])
 }
 
+// refusePlaintextControl refuses control_message on a request without encrypted fields. The messaging restriction and the
+// choice of daily cap trust the flag before the request is validated, and the plaintext path ignores it, so letting it
+// through would deliver an ordinary message past both.
+func refusePlaintextControl(control bool) error {
+	if control {
+		return apierr.Validation("control_message", "only an encrypted message can be a control message")
+	}
+	return nil
+}
+
 // validateEncrypted validates the encrypted shape of a SendMessage request. A request carrying none of ciphertext,
 // report_commitment, mls_generation, mls_epoch or mls_init is plaintext: it returns nil, nil and is left to the plaintext
-// path. Errors are VALIDATION carrying the proto field name.
+// path, unless it sets control_message (refusePlaintextControl). Errors are VALIDATION carrying the proto field name.
 func validateEncrypted(req *messagingv1.SendMessageRequest) (*encSend, error) {
 	if len(req.GetCiphertext()) == 0 && len(req.GetReportCommitment()) == 0 && req.GetMlsGeneration() == 0 &&
 		req.GetMlsEpoch() == 0 && req.GetMlsInit() == nil {
-		return nil, nil
+		return nil, refusePlaintextControl(req.GetControlMessage())
 	}
 	if req.GetText() != "" {
 		return nil, apierr.Validation("text", "text must be empty for an encrypted message")

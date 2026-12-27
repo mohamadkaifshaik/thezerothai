@@ -14,6 +14,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1/listsv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1/mediav1connect"
+	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1/moderationv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
@@ -73,8 +74,8 @@ func engagementProcedures() []string {
 	}
 }
 
-// messagingProcedures send or change messages: refused while messaging is restricted, except an MLS control message
-// (it keeps the group's encryption state consistent for everyone and carries no user content).
+// messagingProcedures send or change messages, or what a group shows its members: refused while messaging is restricted,
+// except the requests messagingExempt lets through.
 func messagingProcedures() []string {
 	return []string{
 		messagingv1connect.MessagingServiceSendMessageProcedure,
@@ -83,7 +84,23 @@ func messagingProcedures() []string {
 		messagingv1connect.MessagingServiceAddGroupMembersProcedure,
 		messagingv1connect.MessagingServiceSendGroupMessageProcedure,
 		messagingv1connect.MessagingServiceEditGroupMessageProcedure,
+		messagingv1connect.MessagingServiceRenameGroupProcedure,
+		messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure,
 		messagingv1connect.MessagingServiceCreateChatMediaUploadProcedure,
+	}
+}
+
+// messagingExempt reports whether a messagingProcedures request stays open under a messaging restriction: an encrypted
+// control message (a delete, a receipt or a timer, so the conversation stays consistent for everyone; messaging refuses
+// the flag on a plaintext send), and an UpdateGroupSettings that only mutes the group for the caller.
+func messagingExempt(msg any) bool {
+	switch m := msg.(type) {
+	case interface{ GetControlMessage() bool }:
+		return m.GetControlMessage()
+	case *messagingv1.UpdateGroupSettingsRequest:
+		return m.Muted != nil && m.Description == nil && m.InfoAdminsOnly == nil && m.BeaconId == nil && m.AvatarMediaId == nil
+	default:
+		return false
 	}
 }
 
@@ -138,7 +155,7 @@ func restrictionsInterceptorWith(rc restrictionGetter, now func() time.Time, blo
 				return nil, restricted("posting", r.PostingUntil)
 			}
 			if _, ok := messaging[proc]; ok && r.Messaging(t) {
-				if m, ok := req.Any().(interface{ GetControlMessage() bool }); ok && m.GetControlMessage() {
+				if messagingExempt(req.Any()) {
 					return next(ctx, req)
 				}
 				return nil, restricted("messaging", r.MessagingUntil)

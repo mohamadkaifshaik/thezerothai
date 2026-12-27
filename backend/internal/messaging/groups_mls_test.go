@@ -226,3 +226,17 @@ func TestSharesEncryptedGroup(t *testing.T) {
 		}
 	}
 }
+
+// The group twin of TestValidateEncrypted_RefusesAPlaintextControlMessage.
+func TestValidateGroupCiphertext_RefusesAPlaintextControlMessage(t *testing.T) {
+	got, err := validateGroupCiphertext(&messagingv1.SendGroupMessageRequest{ControlMessage: true, Text: "hello"})
+	if err == nil {
+		t.Fatalf("validateGroupCiphertext = %v, nil; want a VALIDATION error", got)
+	}
+	if f := fieldOf(t, err); f != "control_message" {
+		t.Errorf("field = %q, want control_message", f)
+	}
+	if got, err := validateGroupCiphertext(&messagingv1.SendGroupMessageRequest{Text: "hello"}); got != nil || err != nil {
+		t.Errorf("a plaintext message = %v, %v; want nil, nil", got, err)
+	}
+}

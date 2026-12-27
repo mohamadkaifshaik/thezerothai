@@ -366,7 +366,7 @@ func setTextRemoved(m *messagingv1.Message, d MsgDoc) {
 
 // setEncrypted fills the encrypted-message fields of a wire Message from the stored one (every place a stored message
 // becomes a Message: ListMessages, ListEpochMessages, the SendMessage answer). A plaintext message (no pair) is left
-// alone. An encrypted one always carries its pair and never text; its ciphertext and report commitment only while the
+// alone. An encrypted one always carries its pair and its control mark and never text; its ciphertext and report commitment only while the
 // message is VISIBLE, not swept and the bytes are there. Otherwise (a tombstone, whatever its stored bytes still say; a
 // swept message; no bytes) ciphertext_removed is set and both stay empty.
 func setEncrypted(m *messagingv1.Message, d MsgDoc) {
@@ -379,6 +379,7 @@ func setEncryptedAt(m *messagingv1.Message, d MsgDoc, now time.Time) {
 	}
 	m.Text = ""
 	m.MlsGeneration, m.MlsEpoch = wirePair(d.MlsGen), wirePair(d.MlsEpoch)
+	m.ControlMessage = d.Control
 	if m.State == messagingv1.MessageState_MESSAGE_STATE_VISIBLE && d.ciphertextKeptAt(now) {
 		m.Ciphertext, m.ReportCommitment = d.Ciphertext, d.Commitment
 		return

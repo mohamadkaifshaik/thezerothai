@@ -128,6 +128,7 @@ func newMsgDoc(p SendParams, now time.Time) MsgDoc {
 			ttl = p.Enc.TTL
 		}
 		msg.MlsKey, msg.CtExpireAt = mlsKey(p.Enc.Gen, p.Enc.Epoch), now.Add(ttl)
+		msg.Control = p.Enc.ControlMessage
 	}
 	return msg
 }

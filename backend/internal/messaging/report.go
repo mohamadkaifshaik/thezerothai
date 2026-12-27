@@ -139,8 +139,8 @@ func (s *service) ReportableMessage(ctx context.Context, uid, convID, msgID stri
 	return out, nil
 }
 
-// ReportableMessageEdit implements MessageReporter. A 1:1 conversation stores no mark on a control message, so this is
-// ReportableMessage for an encrypted message only.
+// ReportableMessageEdit implements MessageReporter. A 1:1 control message from before the mark was stored (MsgDoc.Control)
+// has none, so this is ReportableMessage for any encrypted message.
 func (s *service) ReportableMessageEdit(ctx context.Context, uid, convID, editID string) (ReportedMessage, error) {
 	m, err := s.ReportableMessage(ctx, uid, convID, editID)
 	if err == nil && !m.Encrypted {

@@ -180,6 +180,7 @@ extension _Failures on MessageReceiver {
     required Uint8List ciphertext,
     required Uint8List commitment,
     required bool fromSelf,
+    required bool control,
   }) async {
     final p = MlsPair(group.generation, group.epoch);
     final rowlessKey = '${pass.uid}|$id|$mid';
@@ -250,6 +251,10 @@ extension _Failures on MessageReceiver {
     }
     final plaintext = event.plaintext;
     final check = checkMessageContentDetail(plaintext, commitment);
+    // Sent as a control message, so past the sender's messaging restriction,
+    // daily send cap and request limit, but it is not one: never shown. As
+    // for a control of an unknown type, the row only remembers the id.
+    final misused = control && !isControlContent(plaintext);
     return _Attempt.row(
       StoredMessage(
         conversationId: id,
@@ -258,12 +263,17 @@ extension _Failures on MessageReceiver {
         // Direction from the sender device's pinned side, never from the
         // server's from_self.
         mine: sender.side == MemberSide.mine,
-        state: StoredMessageState.visible,
+        state: misused
+            ? StoredMessageState.removed
+            : StoredMessageState.visible,
         generation: p.generation,
         epoch: p.epoch,
-        content: plaintext,
-        check: check.storedName,
+        content: misused ? null : plaintext,
+        check: misused ? StoredMessageCheck.ok : check.storedName,
         senderDeviceId: event.senderDeviceId,
+        controlKind: misused
+            ? StoredMessageControlKind.unknown
+            : StoredMessageControlKind.none,
       ),
       group: GroupRecord(
         conversationId: id,
@@ -824,6 +834,7 @@ extension _Failures on MessageReceiver {
       ciphertext: item.ct,
       commitment: item.rc,
       fromSelf: item.fs,
+      control: item.cm,
     );
     final code = a.code;
     if (code == null) {
@@ -1051,6 +1062,7 @@ extension _Failures on MessageReceiver {
         ciphertext: item.ct,
         commitment: item.rc,
         fromSelf: item.fs,
+        control: item.cm,
       );
       final code = a.code;
       if (code == null) {
@@ -1248,6 +1260,7 @@ extension _Failures on MessageReceiver {
     required Uint8List ciphertext,
     required Uint8List commitment,
     required bool fromSelf,
+    required bool control,
     required void Function() onDeferred,
   }) async {
     final context = _contexts.of(id);
@@ -1279,6 +1292,7 @@ extension _Failures on MessageReceiver {
           ? commitment
           : Uint8List(0),
       fs: fromSelf,
+      cm: control,
       k: k,
       cc: cc,
       cu: cu,

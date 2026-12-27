@@ -50,8 +50,9 @@ token.
 
 ## 4. Revocation check on every request (optional)
 
-The API always checks the sensitive procedures (account deletion and export, sign-in method changes, device removal,
-EndOtherSessions, moderation decisions) against Firebase's revocation state, failing closed.
+The API always checks the sensitive procedures (account deletion and export with its download link, handle and sign-in
+method changes, encryption device and key uploads, device removal, EndOtherSessions, moderation decisions) against
+Firebase's revocation state, failing closed.
 
 One exception: DeleteAccount lets a revoked token through while the account is already DELETING. The deletion job
 disables the user and revokes its tokens, and a retried DeleteAccount must still get its original answer. The handler

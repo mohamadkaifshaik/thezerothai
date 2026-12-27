@@ -57,7 +57,8 @@ class DeferredView {
 /// One deferred message (§7.3): CIPHERTEXT only, never decrypted content.
 /// [at]: the server's `created_at`; [da]: local micros when deferred; [ct]
 /// the ciphertext; [rc] the report commitment; [fs] the server's
-/// `from_self`; [k] witnessed strikes; [cc] witnessed crashes; [cu]
+/// `from_self`; [cm] its `control_message` (absent in a record from before it
+/// was kept: false); [k] witnessed strikes; [cc] witnessed crashes; [cu]
 /// unwitnessed crashes; [la] local micros of the last attempt; [ru] the run
 /// id of the last attempt. Immutable; no `toString`.
 class DeferredItem {
@@ -69,6 +70,7 @@ class DeferredItem {
     required this.ct,
     required this.rc,
     required this.fs,
+    this.cm = false,
     this.k = 0,
     this.cc = 0,
     this.cu = 0,
@@ -83,6 +85,7 @@ class DeferredItem {
   final Uint8List ct;
   final Uint8List rc;
   final bool fs;
+  final bool cm;
   final int k;
   final int cc;
   final int cu;
@@ -116,6 +119,7 @@ class DeferredItem {
         ct: ct,
         rc: rc,
         fs: fs,
+        cm: cm,
         k: k ?? this.k,
         cc: cc ?? this.cc,
         cu: cu ?? this.cu,
@@ -132,6 +136,7 @@ class DeferredItem {
     'ct': base64Encode(ct),
     'rc': base64Encode(rc),
     'fs': fs,
+    if (cm) 'cm': true,
     'k': _count(k),
     'cc': _count(cc),
     'cu': _count(cu),
@@ -259,10 +264,12 @@ class DeferredRecord {
     if (raw is! Map<String, Object?>) throw const FormatException('item');
     final id = raw['id'];
     final fs = raw['fs'];
+    final cm = raw['cm'] ?? false;
     final ru = raw['ru'];
     if (id is! String ||
         !_idShape.hasMatch(id) ||
         fs is! bool ||
+        cm is! bool ||
         ru is! String ||
         !_runShape.hasMatch(ru)) {
       throw const FormatException('item');
@@ -286,6 +293,7 @@ class DeferredRecord {
       ct: ct,
       rc: rc,
       fs: fs,
+      cm: cm,
       k: k,
       cc: cc,
       cu: cu,

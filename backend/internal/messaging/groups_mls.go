@@ -352,7 +352,7 @@ func pendingMembership() *apierr.Error {
 // validateGroupCiphertext checks an encrypted SendGroupMessage; nil, nil for a plaintext one.
 func validateGroupCiphertext(req *messagingv1.SendGroupMessageRequest) (*encSend, error) {
 	if len(req.GetCiphertext()) == 0 && len(req.GetReportCommitment()) == 0 && req.GetMlsGeneration() == 0 && req.GetMlsEpoch() == 0 {
-		return nil, nil
+		return nil, refusePlaintextControl(req.GetControlMessage())
 	}
 	if req.GetText() != "" {
 		return nil, apierr.Validation("text", "text must be empty for an encrypted message")

@@ -60,6 +60,8 @@ class PushPreviewResolver {
     final m = page.messages.where((m) => m.id == messageId).firstOrNull;
     if (m == null ||
         m.fromSelf ||
+        // Never pushed as a message; a text under the mark is not shown.
+        m.controlMessage ||
         m.state != MessageState.MESSAGE_STATE_VISIBLE ||
         header.state != ConversationState.CONVERSATION_STATE_ACCEPTED ||
         !header.canReply) {

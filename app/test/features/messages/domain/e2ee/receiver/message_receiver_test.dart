@@ -11,6 +11,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/receiver/deferred_record.d
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/receiver/message_receiver.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/receiver/receive_record.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_budget.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -178,6 +179,54 @@ class _MessageCases extends ReceiverFixture {
         expect(m.state, StoredMessageState.visible);
         expect(m.check, StoredMessageCheck.undecodable);
         expect(m.content, bytes);
+      });
+
+      test('a message marked as a control that carries a text is never shown, '
+          'and is opened once', () async {
+        await setUpJoined();
+        final peerMessages = <String>[];
+        rig.receiver.onPeerMessageStored = (_, id, _) => peerMessages.add(id);
+        final before = await groupState();
+        final m = await say(bobGroup(), 1, control: true);
+        await say(bobGroup(), 2, at: seconds(1));
+
+        await rig.receiver.pullLive(c1);
+
+        final hidden = (await row(mid(1)))!;
+        expect(hidden.state, StoredMessageState.removed);
+        expect(hidden.content, isNull);
+        expect(hidden.controlKind, StoredMessageControlKind.unknown);
+        // The encryption moved on with it: the next message opens.
+        expect(await groupState(), isNot(before));
+        expect((await row(mid(2)))!.state, StoredMessageState.visible);
+        expect(peerMessages, [mid(2)]);
+
+        await bobSelfUpdate();
+        expect(await rig.crypto.catchUp(c1), CatchUpResult.current);
+        expect(processedCount(m.ciphertext), 1);
+      });
+
+      test('a message marked as a control that is one still applies', () async {
+        await setUpJoined();
+        await say(bobGroup(), 1);
+        await say(
+          bobGroup(),
+          2,
+          at: seconds(1),
+          control: true,
+          bytes: MlsEnvelopeBuilder.reaction(
+            targetMessageId: mid(1),
+            emoji: '👍',
+            reportKey: reportKeyBytes,
+          ).writeToBuffer(),
+        );
+
+        await rig.receiver.pullLive(c1);
+
+        final reaction = (await row(mid(2)))!;
+        expect(reaction.state, StoredMessageState.visible);
+        expect(reaction.controlKind, StoredMessageControlKind.reaction);
+        expect((await row(mid(1)))!.state, StoredMessageState.visible);
       });
 
       test('a stored id is skipped without an engine call', () async {
@@ -1600,6 +1649,26 @@ class _MessageCases extends ReceiverFixture {
         expect(processedCount(m1.ciphertext), 2);
         expect(await groupState(), isNot(before));
         expect(rig.changed, contains(c1));
+      });
+
+      test('a deferred message keeps its control mark: a text under it is not '
+          'shown by the retry either', () async {
+        await setUpJoined();
+        final m1 = await say(bobGroup(), 1, control: true);
+        await say(bobGroup(), 2, at: seconds(1));
+        failNext(m1, [internal]);
+        await rig.receiver.pullLive(c1);
+        expect(await deferredIds(), [mid(1)]);
+        await reconciled();
+
+        await rig.restart();
+        rig.clock.advance(kDeferredRetrySpacing);
+        await rig.receiver.pullLive(c1);
+
+        final r = (await row(mid(1)))!;
+        expect(r.state, StoredMessageState.removed);
+        expect(r.content, isNull);
+        expect(await deferredIds(), isEmpty);
       });
 
       test('a deferred item is attempted at most once per run and not before '

@@ -68,7 +68,8 @@ type stepChain []trendsStep
 // stepReserve is what a step leaves for each one after it, so a slow one never starves the last.
 const stepReserve = 2 * time.Second
 
-// Refresh implements trendsStep. Each step gets at most trendsStepMax of what is left.
+// Refresh implements trendsStep. Each step gets at most trendsStepMax of what is left, less stepReserve for each step
+// after it. When that much is not left, the steps still to run share the rest evenly, so none starts already expired.
 func (c stepChain) Refresh(ctx context.Context) error {
 	var err error
 	for i, s := range c {
@@ -80,7 +81,8 @@ func (c stepChain) Refresh(ctx context.Context) error {
 func (c stepChain) run(ctx context.Context, i int, s trendsStep) error {
 	budget := trendsStepMax
 	if deadline, ok := ctx.Deadline(); ok {
-		budget = min(budget, time.Until(deadline)-time.Duration(len(c)-1-i)*stepReserve)
+		left, after := time.Until(deadline), time.Duration(len(c)-1-i)
+		budget = min(budget, max(left-after*stepReserve, left/(after+1)))
 	}
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
