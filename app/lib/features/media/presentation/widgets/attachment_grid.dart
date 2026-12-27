@@ -20,9 +20,8 @@ import '../../domain/video_edit.dart';
 import '../bloc/attachments_cubit.dart';
 import '../media_error_messages.dart';
 import 'alt_text_editor.dart';
-import 'photo_editor.dart';
+import 'media_editors.dart';
 import 'unusual_photo_notice.dart';
-import 'video_editor.dart';
 
 /// The composer's picked images: a single row of removable preview tiles
 /// (at most [kMaxPostImages]) with per-image state (processing, upload
@@ -134,6 +133,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
   @override
   void initState() {
     super.initState();
+    prepareMediaEditors();
     // The grid can mount this tile after the signal went out (the photo was
     // ready before the grid's first frame), so the listener never sees it.
     _scheduleAutoEdit();

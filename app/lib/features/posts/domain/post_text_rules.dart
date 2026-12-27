@@ -1,4 +1,4 @@
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
+import '../../../core/text/nfc.dart';
 
 /// Client mirror of the server's post-text rules (with the D21 G2/G4 amendments).
 /// The server (`backend/internal/posts/text`) stays
@@ -144,7 +144,7 @@ PostDraft analyzePostDraft(
       .replaceAll('\u2029', '\n')
       .replaceAll('\t', ' ');
   // Step 3: NFC.
-  final runes = unorm.nfc(folded).runes.toList();
+  final runes = nfc(folded).runes.toList();
   // Step 4 (+G4): trim spaces and the invisible set at both ends.
   var start = 0;
   var end = runes.length;
@@ -211,7 +211,7 @@ class NormalizedLabel {
 /// control character here. The shared fixture `testdata/poll_rules.json`
 /// pins both sides.
 NormalizedLabel normalizeLabel(String raw) {
-  final runes = unorm.nfc(raw.replaceAll('\t', ' ')).runes.toList();
+  final runes = nfc(raw.replaceAll('\t', ' ')).runes.toList();
   var start = 0;
   var end = runes.length;
   while (start < end && _isTrimmable(runes[start])) {
