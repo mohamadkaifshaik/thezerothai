@@ -4,7 +4,7 @@ Fail-closed scripts that decide whether a Cloud Run revision may take traffic, a
 that a caller fetched with gcloud, so their logic is testable with no credentials.
 
 **Layout.** Entrypoints and shared code stay at this level (`promote-dev.sh`, `prod-canary.sh`, `resolve-rollback.sh`, `validate-revision.sh`,
-`wait-firestore-indexes.sh`, `deploy-media-screen.sh`, `lib.sh`, `flag-ceiling.json`). `checks/` holds the `check-*.sh` gates, `smoke/` the `*-smoke.sh` scripts,
+`wait-firestore-indexes.sh`, `deploy-media-screen.sh`, `prod-rollback.sh`, `rollback-floors.sh`, `lib.sh`, `flag-ceiling.json`). `checks/` holds the `check-*.sh` gates, `smoke/` the `*-smoke.sh` scripts,
 `billing/` the billing-config scripts, `test/` the fixture tests. Script names below are given without their folder.
 
 ## Where each script runs
@@ -12,9 +12,9 @@ that a caller fetched with gcloud, so their logic is testable with no credential
 | Workflow | Scripts, in order |
 |---|---|
 | `ci.yml`, job `promotion-scripts` | the fixture tests, `check-field-overrides.sh`, `check-flag-registry.sh`, `check-until-dates.sh` |
-| `deploy-dev.yml` | `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-stale-commit.sh`, `wait-firestore-indexes.sh`, `promote-dev.sh` (and again with `RECOVER=true`), `deploy-media-screen.sh` |
-| `release-prod.yml` | `check-field-overrides.sh`, `billing-config.sh`, `check-mobile-origin.sh`, `validate-revision.sh`; `mobile-billing-defines.sh` in the mobile builds; `check-ios-crypto.sh` before the iOS build |
-| `promote-prod.yml` | `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-candidate-image.sh`, `validate-revision.sh`, `wait-firestore-indexes.sh`, `prod-canary.sh`; at stage 100 also `check-recaptcha-site-key.sh` and `deploy-media-screen.sh` |
+| `deploy-dev.yml` | `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-stale-commit.sh`, `wait-firestore-indexes.sh`, `deploy-media-screen.sh`, `promote-dev.sh` (and again with `RECOVER=true`), `deploy-media-screen.sh rollback` when that failed |
+| `release-prod.yml` | `check-release-commit.sh`, `check-field-overrides.sh`, `billing-config.sh`, `check-mobile-origin.sh`, `validate-revision.sh`; `mobile-billing-defines.sh` in the mobile builds; `check-ios-crypto.sh` before the iOS build |
+| `promote-prod.yml` | `check-release-commit.sh`, `check-field-overrides.sh`, `check-ttl-before-flag.sh`, `check-candidate-image.sh`, `validate-revision.sh`, `wait-firestore-indexes.sh`, `prod-canary.sh`, `prod-rollback.sh`; at stage 10 also `deploy-media-screen.sh`, at stage 100 also `check-recaptcha-site-key.sh` |
 | By hand | `prod-smoke.sh`, and `check-well-known.sh` (the app-link files under `app/web/.well-known` hold no placeholders) |
 
 `promote-dev.sh` runs `validate-revision.sh`, `check-traffic.sh`, `resolve-rollback.sh`, `authenticated-smoke.sh` and
@@ -43,12 +43,12 @@ scripts print flag names and entry counts, and `test/run.sh` fails if any fixtur
 - Cloud Run omits `value` for empty strings (seen on the real dev revision), so "plain value" means "no
   `valueFrom`/`valueSource`", not "has `value`".
 - **Rollback floors (W3-42, W3-36 M-1(b)).** `flag-ceiling.json` `rollback_floors.<FLAG>.commit` is the oldest `main` commit whose
-  image may be restored while that flag is not `off` on the rollback target (unset counts as the code default). There are six:
+  image may be restored while that flag is not `off` on the rollback target (unset counts as the code default). There are seven:
   `PRIVATE_ACCOUNTS`, at e94014c6 (#418; first set to 061395a0, #395), `LOCATION`, at 18e514af (#956), `E2EE_DM`, at
-  011e8d83 (#1089), `DEVICE_HOLD`, at 370d1486 (#1314), `DEVICE_SIGN_OUT`, at fc17df3f (#1097), and `GROUPS`, at 4f329b53 (#1460). `resolve-rollback.sh` takes the image's commit from its
-  40-hex Artifact Registry tag (`IMAGE_TAG` = `github.sha` in `deploy-dev.yml`) and runs
+  011e8d83 (#1089), `DEVICE_HOLD`, at 370d1486 (#1314), `DEVICE_SIGN_OUT`, at fc17df3f (#1097), `GROUPS`, at 4f329b53 (#1460), and `REPLY_AUDIENCE`, at e2ddd81a (#248). The check is `rollback-floors.sh`, shared with `prod-rollback.sh`. `resolve-rollback.sh` takes the image's commit from its
+  40-hex Artifact Registry tag (`IMAGE_TAG` = `github.sha` in `deploy-dev.yml`; in prod from `vX.Y.Z-<sha>`, `release-prod.yml`) and runs
   `git merge-base --is-ancestor <floor> <commit>` in `ROLLBACK_REPO` (default: this repo). Fails closed on no commit tag, a malformed floor, a floor
-  or commit missing from the checkout. **The checkout needs full history**: `deploy-dev.yml` sets `fetch-depth: 0` on its checkout (the only job that runs `resolve-rollback.sh`). In a shallow clone the floor is
+  or commit missing from the checkout. **The checkout needs full history**: `deploy-dev.yml` and `promote-prod.yml` set `fetch-depth: 0` on their checkouts. In a shallow clone the floor is
   absent and the script refuses. `promote-dev.sh` runs the same check in its step 5/8 preflight, before any tag or traffic
   change. Raise a floor only to a commit already on `last-good` wherever the flag is not `off`.
 - **Sticky rollback floors (E2EE Plan 6 Task 7.A, fact F15).** A floor may carry `"sticky": true`. A sticky floor applies
@@ -124,9 +124,30 @@ Guards the two manual traffic shifts to prod. Each subcommand refuses a service 
 | `capture` | stage 10, before the shift | Records the one other revision that serves traffic as the rollback **baseline** |
 | `record` | stage 10, after the shift | Requires a split of exactly 10% candidate and 90% baseline, then stamps the time. The file becomes the run's `prod-canary` artifact |
 | `verify` | stage 100, before the shift | Requires that artifact (the stage-10 run id is an input) for the same revision, image, commit and tag, between 15 minutes and 24 hours old, and the same split (or all traffic on the candidate, when stage 100 is run again) |
+| `confirm` | stage 100, after the shift | Requires all traffic on the candidate, `/health` and a signed-in read on the service's own URL |
 
-If stage 10 fails after its shift, the workflow sends all traffic back to the baseline. If stage 100 fails, it prints the
-rollback command for a human to run. `resolve-rollback.sh`, and so the rollback floors, are not part of the prod path.
+## prod-rollback.sh (promote-prod.yml)
+Both stages run `arm` just before the traffic moves, `disarm` once `prod-canary.sh` has verified it, and `recover` in an
+`if: always()` step. A failure, a cancel or a timeout between the two sends all traffic back to the baseline. Every step in between
+has its own timeout, so the job's never cuts off the recover step.
+
+`arm` checks that the baseline's image still exists and that no rollback floor refuses it. In prod a floor also applies when its
+flag is off on the baseline but on in the new revision, because people have used it by then. At stage 10 a refusal is a warning:
+the baseline still serves 90%. At stage 100 it stops the promotion before any traffic moves, unless the run was started with
+`allow_no_rollback`; then a failure is reported for a fix forward and never rolled back.
+
+Not rolled back: Firestore rules and indexes (deployed before stage 10) and Hosting. When only the Hosting deploy fails, the API is
+already verified and stays; start stage 100 again.
+
+## deploy-media-screen.sh
+Runs before the API moves: a new API may send media-screen a request the old one cannot serve. So **a new media-screen must accept the
+request of the API that serves today**. The new revision starts without traffic and gets it once it is Ready, which its startup
+probe allows only after ffmpeg is compiled. `rollback` returns to the previous revision when the API's own shift fails in the
+same run (dev, and prod stage 10). There is no request smoke: only the API's service account may call the service.
+
+## check-release-commit.sh (release-prod, promote-prod)
+Refuses a commit that is not on `main` or has no green `ci.yml` run started by hand on exactly that commit. A pull request's run does
+not count: `main` squash-merges, so it tested another commit, and it skips the job groups the change does not need.
 
 ## check-field-overrides.sh (CI gate)
 `firebase deploy --only firestore:indexes` (used by the deploy, release and promote workflows) also applies `fieldOverrides`: single-field index

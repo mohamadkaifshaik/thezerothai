@@ -14,7 +14,7 @@ chmod +x "$work/gcloud"
 gate() { bash "$here/../prod-canary.sh" "$@"; }
 reject() { if gate "$1" >/dev/null 2>&1; then echo "unexpected success: $2" >&2; exit 1; fi; }
 traffic() {
-  jq -n --argjson p "$1" '{metadata:{generation:7},status:{observedGeneration:7,
+  jq -n --argjson p "$1" '{metadata:{generation:7},status:{url:"https://api-abc.run.app",observedGeneration:7,
     conditions:[{type:"Ready",status:"True"}],traffic:[
     {revisionName:"old",percent:(100-$p)},
     {revisionName:"new",tag:"candidate",url:"https://candidate---api.run.app",percent:$p}]}}' > "$work/traffic"
@@ -50,8 +50,13 @@ echo 403 > "$work/getprofile-code"
 reject verify failed-read
 echo 200 > "$work/getprofile-code"
 gate verify
+reject confirm still-at-10
 traffic 100
 gate verify
+gate confirm
+echo 403 > "$work/getprofile-code"
+reject confirm failed-read-at-100
+echo 200 > "$work/getprofile-code"
 traffic 10
 stale '.status.observedGeneration = 6'
 reject verify stale-status
