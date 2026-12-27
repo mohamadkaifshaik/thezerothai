@@ -62,8 +62,9 @@ func (f *flight) do(key string, fn func() (any, error)) (<-chan flightResult, bo
 			// no HTTP recovery covers): every waiter gets an internal error.
 			if r := recover(); r != nil {
 				// No request ctx here (the flight goroutine outlives it), so this record carries no trace id.
-				slog.Error("engagement: like flight panicked", "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
-				c.err = fmt.Errorf("%w: %v", errFlightPanic, r)
+				// The panic's type only: its value can carry a uid or an id.
+				slog.Error("engagement: like flight panicked", "panic", fmt.Sprintf("%T", r), "stack", string(debug.Stack()))
+				c.err = fmt.Errorf("%w: %T", errFlightPanic, r)
 			}
 			f.mu.Lock()
 			delete(f.calls, key)

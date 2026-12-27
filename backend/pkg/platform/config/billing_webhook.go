@@ -51,7 +51,7 @@ func loadBillingWebhook(env string) (BillingWebhookConfig, error) {
 	c.SecretAPIKey = os.Getenv("REVENUECAT_SECRET_API_KEY")
 	c.Authorization = os.Getenv("REVENUECAT_WEBHOOK_AUTHORIZATION")
 	c.SigningSecret = os.Getenv("REVENUECAT_WEBHOOK_SIGNING_SECRET")
-	if !strings.HasPrefix(c.SecretAPIKey, "sk_") || len(c.Authorization) < 32 || len(c.SigningSecret) < 32 || strings.ContainsAny(c.SecretAPIKey+c.Authorization+c.SigningSecret, "\r\n") {
+	if !validRevenueCatSecretKey(c.SecretAPIKey) || len(c.Authorization) < 32 || len(c.SigningSecret) < 32 || strings.ContainsAny(c.Authorization+c.SigningSecret, "\r\n") {
 		return BillingWebhookConfig{}, fmt.Errorf("config: billing webhook credentials missing or invalid")
 	}
 	seen := map[string]bool{}

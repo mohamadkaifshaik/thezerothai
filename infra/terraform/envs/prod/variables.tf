@@ -2167,7 +2167,7 @@ variable "creator_insights_stats_since" {
 }
 
 variable "media_screen_mode" {
-  description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API | remote = the private media-screen Cloud Run service (the default since the media audit of 2026-12-13, so ffmpeg never takes the API's CPU or memory). The deploy pipeline (scripts/promotion/deploy-media-screen.sh) keeps the service on the API's image; if it is not serving, FinalizeUpload answers MEDIA_NOT_READY and the app retries, so nothing is rejected. Set local to fall back."
+  description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API | remote = the private media-screen Cloud Run service (the default since the media audit of 2026-12-13, so ffmpeg never takes the API's CPU or memory). The deploy pipeline (scripts/promotion/deploy-media-screen.sh) deploys the service's own image before the API; if it is not serving, FinalizeUpload answers MEDIA_NOT_READY and the app retries, so nothing is rejected. local is no fallback for video in a deployed API: its image is built without ffmpeg (-tags=localffmpeg, backend/cmd/api), so every video screen fails there and only GIFs work. To recover, roll media-screen back to its previous revision."
   type        = string
   default     = "remote"
 

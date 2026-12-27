@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
+	"unicode"
 )
 
 type environment struct {
@@ -10,6 +12,12 @@ type environment struct {
 	degraded                   DegradedMode
 	appCheck                   AppCheckMode
 }
+
+// localCursorKey is the CURSOR_HMAC_KEY of ENV=local when none is set. It is in the repository, so it is no secret.
+const localCursorKey = "local-dev-only-cursor-hmac-key-not-for-prod"
+
+// minCursorKeyBytes is the shortest CURSOR_HMAC_KEY a deployed env accepts. Terraform generates 64 (modules/secrets).
+const minCursorKeyBytes = 32
 
 func loadEnvironment() (environment, error) {
 	env := getenv("ENV", "local")
@@ -71,11 +79,17 @@ func loadEnvironment() (environment, error) {
 	cursorKey := os.Getenv("CURSOR_HMAC_KEY")
 	if cursorKey == "" {
 		if env == "local" {
-			cursorKey = "local-dev-only-cursor-hmac-key-not-for-prod"
+			cursorKey = localCursorKey
 		} else {
 			return environment{}, fmt.Errorf(
 				"config: CURSOR_HMAC_KEY is required in env %q (Secret Manager secret %q wired to this env var)", env, "cursor-hmac-key")
 		}
+	}
+	// The key signs page tokens and is the root of the log pseudonyms, so a deployed env refuses one that is short, public, or
+	// carries the newline of a secret pasted by hand. The message never holds the value.
+	if env != "local" && (len(cursorKey) < minCursorKeyBytes || cursorKey == localCursorKey || strings.ContainsFunc(cursorKey, unicode.IsSpace)) {
+		return environment{}, fmt.Errorf(
+			"config: CURSOR_HMAC_KEY in env %q must be at least %d bytes with no whitespace, and not the local placeholder", env, minCursorKeyBytes)
 	}
 
 	return environment{name: env, projectID: projectID, cursorKey: cursorKey, degraded: degraded, appCheck: appCheck}, nil

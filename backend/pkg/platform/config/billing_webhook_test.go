@@ -8,7 +8,7 @@ import (
 
 func TestProductionWebhookConfigurationFailsClosed(t *testing.T) {
 	t.Setenv("BILLING_WEBHOOK_ENABLED", "true")
-	t.Setenv("REVENUECAT_SECRET_API_KEY", "sk_fixture_only")
+	t.Setenv("REVENUECAT_SECRET_API_KEY", "sk_fixture_only_not_a_real_key")
 	t.Setenv("REVENUECAT_WEBHOOK_AUTHORIZATION", strings.Repeat("a", 32))
 	t.Setenv("REVENUECAT_WEBHOOK_SIGNING_SECRET", strings.Repeat("b", 32))
 	t.Setenv("REVENUECAT_WEBHOOK_APP_IDS", "app-production")
@@ -20,6 +20,13 @@ func TestProductionWebhookConfigurationFailsClosed(t *testing.T) {
 	if strings.Contains(fmt.Sprint(c), "sk_fixture") || strings.Contains(fmt.Sprint(c), strings.Repeat("b", 32)) {
 		t.Fatal("secret leaked")
 	}
+	for _, key := range []string{"", "sk_", "sk_short", "pk_fixture_only_not_a_real_key", "sk_fixture_only_not_a_real_key\n"} {
+		t.Setenv("REVENUECAT_SECRET_API_KEY", key)
+		if _, err = loadBillingWebhook("prod"); err == nil {
+			t.Errorf("secret API key %q accepted", key)
+		}
+	}
+	t.Setenv("REVENUECAT_SECRET_API_KEY", "sk_fixture_only_not_a_real_key")
 	if _, err = loadBillingWebhook("local"); err == nil {
 		t.Fatal("production webhook accepted local")
 	}

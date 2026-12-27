@@ -50,6 +50,7 @@ jobs:
     timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     environment: prod
     permissions:
+      actions: read # the CI run of this commit
       contents: read
       id-token: write
     outputs:
@@ -81,6 +82,16 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      # Before any cloud access. A tag can point at any commit, and CI does not run on main itself: see the script.
+      - name: Require a commit of main that passed the full CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" > "$RUNNER_TEMP/compare.json"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/ci-runs.json"
+          bash scripts/promotion/checks/check-release-commit.sh "$GITHUB_SHA" "$RUNNER_TEMP/compare.json" "$RUNNER_TEMP/ci-runs.json"
 
       # Fail closed BEFORE any cloud access or mutation: `firebase deploy --only firestore:indexes`
       # also applies `fieldOverrides`, and a new/changed override can remove single-field indexing.
@@ -370,8 +381,49 @@ jobs:
           name: android-debug-symbols
           path: app/build/app/outputs/symbols
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
           overwrite: true
+
+      # The Crashlytics Gradle plugin sends this file itself while the bundle is built; the copy is for reading a trace by hand.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-r8-mapping
+          path: app/build/app/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+  # The Dart code is obfuscated: without these symbols its Crashlytics stack traces are addresses only. The upload needs the app's
+  # id, which is public, and no credentials. A failure does not hold back the signed bundle: re-run this job.
+  upload-android-symbols:
+    name: Send the Android Dart symbols to Crashlytics
+    needs: build-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-firebase
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-debug-symbols
+          path: symbols
+
+      - name: firebase crashlytics:symbols:upload
+        run: |
+          set -euo pipefail
+          app_id=$(jq -er '[.client[] | select(.client_info.android_client_info.package_name == "com.dzeroth.dzeroth") | .client_info.mobilesdk_app_id]
+            | select(length == 1) | first' app/android/google-services.prod.json)
+          for abi in arm arm64 x64; do
+            [ -s "symbols/app.android-$abi.symbols" ] || { echo "::error::no Dart symbols for android-$abi"; exit 1; }
+          done
+          firebase crashlytics:symbols:upload --app="$app_id" symbols
 
   sign-android:
     name: Sign and verify the Android AAB
