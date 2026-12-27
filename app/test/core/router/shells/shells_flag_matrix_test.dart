@@ -1,3 +1,7 @@
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
@@ -6,6 +10,7 @@ import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fixtures/creator_insights_fixtures.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
 
@@ -80,6 +85,40 @@ void main() {
           });
         }
       }
+    });
+
+    shellsTest('insights without shells: Creator Studio alone, $dp', (
+      tester,
+    ) async {
+      const flags = {'creator_insights'};
+      final repo = MockCreatorInsightsRepository();
+      when(
+        () => repo.load(
+          windowDays: any(named: 'windowDays'),
+          refresh: any(named: 'refresh'),
+        ),
+      ).thenThrow(const NetworkException('offline'));
+      final app = await pumpShellsApp(
+        tester,
+        flags: flags,
+        size: size,
+        wrap: (app) => RepositoryProvider<CreatorInsightsRepository>.value(
+          value: repo,
+          child: app,
+        ),
+      );
+      if (width < 600) {
+        await openDrawer(tester);
+      } else {
+        await tester.tap(moreItem());
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Creator Studio'), findsOneWidget);
+      expect(find.text('Subscriptions'), findsNothing);
+      await tester.tap(find.text('Creator Studio'));
+      await tester.pumpAndSettle();
+      expect(app.path, AppRouter.creatorStudioPath);
+      expect(find.byType(CreatorStudioScreen), findsOneWidget);
     });
 
     shellsTest('both flags on: entries per layout, $dp', (tester) async {

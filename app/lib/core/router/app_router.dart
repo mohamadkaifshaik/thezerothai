@@ -713,7 +713,8 @@ class AppRouter {
         : settingsPath;
   }
 
-  /// The four shell paths redirect Home unless `shells` is on for this caller.
+  /// The shell paths redirect Home unless they are on for this caller
+  /// ([shellEnabled]).
   /// `/premium` also redirects Home when it was not pushed from inside
   /// the app (no [kShellPushExtra]): a typed URL, a reload or a cold start
   /// never opens the dialog on its own.
@@ -724,10 +725,12 @@ class AppRouter {
     if (loc == premiumPath) {
       return _premiumPushAllowed(extra) ? null : homePath;
     }
-    if (!_onboardingBloc.state.enabledFeatures.contains(kFeatureShells)) {
-      return homePath;
-    }
-    return null;
+    return shellEnabled(
+          ShellKind.creatorStudio,
+          _onboardingBloc.state.enabledFeatures,
+        )
+        ? null
+        : homePath;
   }
 
   /// The Premium dialog shows only for an in-app push: an upsell tap

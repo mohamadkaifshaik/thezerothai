@@ -101,33 +101,6 @@ class RevenueCatPurchaseGateway
       product.subscriptionPeriod == 'P1M';
 
   @override
-  Future<SubscriptionPurchaseResult> presentPaywall() async {
-    _requireNativeUi();
-    final offering = (await rc.Purchases.getOfferings()).current;
-    if (offering == null ||
-        offering.availablePackages.length != 1 ||
-        offering.availablePackages.any(
-          (p) => !_isMonthlyPlus(p.storeProduct),
-        )) {
-      throw StateError('Paywall catalog unavailable');
-    }
-    _packages.clear();
-    final result = await ui.RevenueCatUI.presentPaywallIfNeeded(
-      'plus_access',
-      offering: offering,
-      displayCloseButton: true,
-    );
-    if (result == ui.PaywallResult.error) {
-      throw StateError('Paywall unavailable');
-    }
-    return SubscriptionPurchaseResult(
-      result == ui.PaywallResult.cancelled
-          ? PurchaseDisposition.canceled
-          : PurchaseDisposition.verifying,
-    );
-  }
-
-  @override
   Future<void> presentCustomerCenter() async {
     _requireNativeUi();
     await ui.RevenueCatUI.presentCustomerCenter();

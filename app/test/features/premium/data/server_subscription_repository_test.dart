@@ -47,13 +47,6 @@ class _Gateway
   PurchaseDisposition restoreDisposition = PurchaseDisposition.verifying;
 
   @override
-  Future<SubscriptionPurchaseResult> presentPaywall() async {
-    calls.add('paywall');
-    if (purchaseError != null) throw purchaseError!;
-    return const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
-  }
-
-  @override
   Future<void> presentCustomerCenter() async {
     calls.add('manage');
   }
@@ -194,22 +187,7 @@ void main() {
         (await statusOnly.restore('a')).disposition,
         PurchaseDisposition.refreshed,
       );
-      await expectLater(statusOnly.presentPaywall('a'), throwsStateError);
       expect(gateway.calls, isEmpty);
-    },
-  );
-
-  test(
-    'hosted checkout requires server sales and blocks repeat checkout',
-    () async {
-      source.sales = false;
-      await expectLater(repository.presentPaywall('a'), throwsStateError);
-      expect(gateway.calls, isEmpty);
-      source.sales = true;
-      final result = await repository.presentPaywall('a');
-      expect(result.disposition, PurchaseDisposition.verifying);
-      await expectLater(repository.presentPaywall('a'), throwsStateError);
-      expect(gateway.calls, ['identify', 'paywall']);
     },
   );
 
@@ -234,16 +212,8 @@ void main() {
   test('closing management on a free account still permits checkout', () async {
     await repository.presentCustomerCenter('a');
     expect(await repository.getOfferings('a'), [_offer]);
-    await repository.presentPaywall('a');
-    expect(gateway.calls.where((call) => call == 'paywall'), hasLength(1));
-  });
-
-  test('ambiguous hosted checkout failure retains purchase guard', () async {
-    gateway.purchaseError = StateError('timeout');
-    await expectLater(repository.presentPaywall('a'), throwsStateError);
-    gateway.purchaseError = null;
-    await expectLater(repository.presentPaywall('a'), throwsStateError);
-    expect(gateway.calls, ['identify', 'paywall']);
+    await repository.purchase('a', _offer);
+    expect(gateway.calls.where((call) => call == 'purchase'), hasLength(1));
   });
 
   test(
@@ -399,18 +369,6 @@ void main() {
       await expectLater(repository.purchase('a', _offer), throwsStateError);
       gateway.purchaseError = null;
       expect(await repository.getOfferings('a'), isEmpty);
-    });
-
-    test('the hosted paywall clears the guard the same way', () async {
-      gateway.purchaseError = const PurchaseNotStartedException(
-        'purchaseNotAllowedError',
-      );
-      await expectLater(
-        repository.presentPaywall('a'),
-        throwsA(isA<PurchaseNotStartedException>()),
-      );
-      gateway.purchaseError = null;
-      expect(await repository.getOfferings('a'), [_offer]);
     });
   });
 }

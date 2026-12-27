@@ -420,7 +420,6 @@
 2220	test/features/messages/data/messaging_repository_test.dart
 639	test/features/messages/data/messaging_store_search_test.dart
 584	test/features/messages/data/messaging_store_test.dart
-635	test/features/messages/data/realtime_connection_manager_test.dart
 703	test/features/messages/data/timer_thread_poller_test.dart
 2445	test/features/messages/domain/e2ee/conversation/acceptance_seam_wiring_test.dart
 3728	test/features/messages/domain/e2ee/conversation/acceptance_sighting_test.dart

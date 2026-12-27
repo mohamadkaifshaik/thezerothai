@@ -7,7 +7,9 @@
 #   rule 3  DM_SHARE_CHECK covers E2EE_REQUIRED              (plan §1.4)
 #   rule 4  E2EE_REQUIRED, DEVICE_SIGN_OUT and MESSAGING cover E2EE_CLAIM (apiserver.coupleE2EE)
 #   rule 5  DEVICE_HOLD covers E2EE_DM: warns in every env (Keys audit K-5)
-# Most cases use a test ceiling that lets the six flags reach "on" with any percent in both envs (and gives prod dev's
+#   rule 6  KEY_PRUNE covers E2EE_DM: warns in every env
+#   rule 7  GROUPS_RESET covers GROUPS: warns in every env
+# Most cases use a test ceiling that lets the coupled flags reach "on" with any percent in both envs (and gives prod dev's
 # scaling), so only the coupling rules decide; a few use the committed ceiling for today's dev stage.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -62,9 +64,9 @@ expect_no_msg() {
   fi
 }
 
-# The test ceiling: the seven coupled flags may be anything in both envs; prod gets dev's scaling caps.
+# The test ceiling: the coupled flags may be anything in both envs; prod gets dev's scaling caps.
 tc=$tmp/ceil-open
-jq 'reduce ("DM_SHARE_CHECK", "E2EE_DM", "E2EE_REQUIRED", "E2EE_CLAIM", "DEVICE_SIGN_OUT", "MESSAGING", "DEVICE_HOLD") as $f
+jq 'reduce ("DM_SHARE_CHECK", "E2EE_DM", "E2EE_REQUIRED", "E2EE_CLAIM", "DEVICE_SIGN_OUT", "MESSAGING", "DEVICE_HOLD", "KEY_PRUNE", "GROUPS", "GROUPS_RESET") as $f
     (.; .envs.dev.flags[$f] = {"mode": "on", "max_allowlist": 6, "max_percent": 100})
   | .envs.prod = .envs.dev' "$ceil" | tr -d '\r' >"$tc"
 
@@ -195,15 +197,26 @@ expect_msg "r4 claim percent, messaging allowlist" 1 "E2EE_CLAIM is percent, so 
 rv "$(fl E2EE_DM allowlist "$A")" "$(fl DM_SHARE_CHECK allowlist "$A")"
 expect_msg "r5 dev hold off warns and passes" 0 "WARN: E2EE coupling (device_hold should be on wherever e2ee_dm is): E2EE_DM allowlist has 1 uid(s) but DEVICE_HOLD is off" "$V" "$tmp/r" "$tc" dev
 expect_msg "r5 prod hold off warns and passes" 0 "WARN: E2EE coupling (device_hold" "$V" "$tmp/r" "$tc" prod
-rv "$(fl E2EE_DM allowlist "$A")" "$(fl DM_SHARE_CHECK allowlist "$A")" "$(fl DEVICE_HOLD allowlist "$A")"
+rv "$(fl E2EE_DM allowlist "$A")" "$(fl DM_SHARE_CHECK allowlist "$A")" "$(fl DEVICE_HOLD allowlist "$A")" "$(fl KEY_PRUNE allowlist "$A")"
 expect_no_msg "r5 hold in the same cohort, no warning" 0 "WARN" "$V" "$tmp/r" "$tc" prod
 rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD allowlist "$A")"
 expect_msg "r5 e2ee_dm on, hold allowlist warns" 0 "E2EE_DM is on, so DEVICE_HOLD must be on" "$V" "$tmp/r" "$tc" prod
-rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)"
+rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)" "$(fl KEY_PRUNE on)"
 expect_no_msg "r5 both on, no warning" 0 "WARN" "$V" "$tmp/r" "$tc" prod
 # the committed prod ceiling now lets the hold go on everywhere encrypted DMs can
 rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)" "$(fl E2EE_REQUIRED on)" "$(fl MESSAGING on)"
 expect_no_msg "r5 committed prod ceiling allows the hold on" 0 "DEVICE_HOLD mode=on (ceiling off)" "$V" "$tmp/r" "$ceil" prod
+
+# --- rules 6 and 7: KEY_PRUNE covers E2EE_DM and GROUPS_RESET covers GROUPS, warnings only
+rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)"
+expect_msg "r6 encrypted messages without key pruning warn and pass" 0 "WARN: E2EE coupling (key_prune should be on wherever e2ee_dm is)" "$V" "$tmp/r" "$tc" prod
+rv "$(fl GROUPS allowlist "$A,$B")" "$(fl GROUPS_RESET allowlist "$A")"
+expect_msg "r7 a group member who cannot reset warns and passes" 0 "1 of 2 GROUPS allowlist uid(s) are not in the GROUPS_RESET allowlist" "$V" "$tmp/r" "$tc" prod
+rv "$(fl GROUPS allowlist "$A")" "$(fl GROUPS_RESET allowlist "$A")"
+expect_no_msg "r7 the same people, no warning" 0 "WARN" "$V" "$tmp/r" "$tc" prod
+# the committed prod ceiling allows both pairs
+rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)" "$(fl KEY_PRUNE on)" "$(fl GROUPS allowlist "$A")" "$(fl GROUPS_RESET allowlist "$A")"
+expect_no_msg "r6 r7 committed prod ceiling allows both" 0 "KEY_PRUNE mode=on (ceiling off)\|GROUPS_RESET mode=allowlist (ceiling off)" "$V" "$tmp/r" "$ceil" prod
 
 # --- fail closed
 jq '.flags -= ["E2EE_CLAIM"] | del(.envs[].flags.E2EE_CLAIM)' "$tc" | tr -d '\r' >"$tmp/ceil-noclaim"

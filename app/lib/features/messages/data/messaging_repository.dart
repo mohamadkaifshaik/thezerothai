@@ -7,6 +7,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 
 import '../../../core/crypto/mls_pair.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/interceptors.dart' show kRpcWriteTimeout;
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/rate_limit_hold.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -37,7 +38,7 @@ const kMaxGapPages = 4;
 
 /// The longest an encrypted-messaging RPC is awaited. A timeout throws
 /// `NetworkException('timed out')` and means the outcome is unknown.
-const Duration kMlsRpcTimeout = Duration(seconds: 30);
+const Duration kMlsRpcTimeout = kRpcWriteTimeout;
 
 /// A ListConversations answer: the cache after merging it, plus the pending
 /// request count the server sends on every INBOX first page and since refresh.
@@ -1329,14 +1330,6 @@ class MessagingRepository {
   }
 
   final _chatSettings = ChatSettingsWriter();
-
-  /// Mints a short-lived HMAC-signed ticket for authenticating `/ws/messaging`.
-  Future<pb.CreateRealtimeTicketResponse> createRealtimeTicket() =>
-      _gate.runRead(
-        () => _apiClient.messaging.createRealtimeTicket(
-          pb.CreateRealtimeTicketRequest(),
-        ),
-      );
 
   /// The caller blocked the sender of a received request: drops its row
   /// from the cached lists at once (no RPC), because a `since` refresh never

@@ -143,6 +143,12 @@ covers MESSAGING E2EE_CLAIM fail "messaging must be on wherever claim_live is"
 #    messages. Warn only, in every env: the hold is new and is raised in its own cohort, and an encrypted-DM cohort
 #    without it is no worse than before the hold existed.
 covers DEVICE_HOLD E2EE_DM warn "device_hold should be on wherever e2ee_dm is"
+# 6. Without key_prune nothing deletes a device's used-up private keys: its state grows until it is full and encrypted
+#    messages stop on it for good. Warn only: it takes long, and turning the flag on later still cleans up.
+covers KEY_PRUNE E2EE_DM warn "key_prune should be on wherever e2ee_dm is"
+# 7. Without groups_reset a group stopped by a bad commit stays stopped, for its admins too. Warn only: the group can be
+#    made again.
+covers GROUPS_RESET GROUPS warn "groups_reset should be on wherever groups is"
 
 # 3. Shape: instance caps are cost caps (the cost-caps-are-code rule).
 want_max=$(jqr --arg e "$env" '.envs[$e].max_instances' "$ceil")

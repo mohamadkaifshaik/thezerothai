@@ -3346,10 +3346,7 @@ class _Starts extends GroupStarterFixture {
 
       test('an init is not resent within the margin before expiry, so nothing '
           'is in flight when the commits are asked', () async {
-        expect(
-          kInitResendMargin,
-          kServerRequestDeadline + const Duration(seconds: 30),
-        );
+        expect(kInitResendMargin, kServerRequestDeadline + kMlsRpcTimeout);
         rig.server.sendScript.addAll([unknown, unknown]);
         await start();
         await done();

@@ -236,8 +236,6 @@ class ApiRankingsRepository implements RankingsRepository {
     totalPoints: v.totalPoints.toInt(),
     geoCode: v.geoCode,
     regionLabel: v.regionLabel,
-    suggestedCityId: v.suggestedCityId,
-    suggestedCityName: v.suggestedCityName,
     geoCooldownUntil: v.hasGeoCooldownUntil()
         ? v.geoCooldownUntil.toDateTime(toLocal: true)
         : null,

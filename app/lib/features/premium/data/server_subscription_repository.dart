@@ -212,31 +212,6 @@ class ServerSubscriptionRepository
   @override
   bool get hasStoreUi => _gateway is SubscriptionHostedUiGateway;
 
-  /// Hosted UI shares the SDK queue and purchase uncertainty guard.
-  @override
-  Future<SubscriptionPurchaseResult> presentPaywall(String uid) => _run(uid, (
-    check,
-  ) async {
-    final gateway = _gateway;
-    if (gateway is! SubscriptionHostedUiGateway ||
-        !_canBuy(await _access(uid, check))) {
-      throw StateError('Subscription purchase unavailable');
-    }
-    await _identify(check);
-    _attempt = UnresolvedPurchase.verifying;
-    _offerings = const [];
-    final SubscriptionPurchaseResult result;
-    try {
-      result = await (gateway as SubscriptionHostedUiGateway).presentPaywall();
-    } on PurchaseNotStartedException {
-      _attempt = null;
-      rethrow;
-    }
-    check();
-    _checkoutResult(result);
-    return result;
-  });
-
   @override
   Future<void> presentCustomerCenter(String uid) => _run(uid, (check) async {
     final gateway = _gateway;

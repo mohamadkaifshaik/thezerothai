@@ -37,7 +37,6 @@ class PurchaseNotStartedException implements Exception {
 }
 
 abstract interface class SubscriptionHostedUiGateway {
-  Future<SubscriptionPurchaseResult> presentPaywall();
   Future<void> presentCustomerCenter();
 }
 

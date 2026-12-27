@@ -527,8 +527,8 @@ type Config struct {
 	// with a GIF media doc. It never ramps ahead of FEATURE_MEDIA. FEATURE_GIF[_ALLOWLIST|_PERCENT], default off.
 	FeatureGif flags.Spec
 
-	// FeatureShells is the client-only UI flag (wire name `shells`) showing the W8
-	// coming-soon pages (Creator tools, Premium, Advertise, Calls) and their drawer and rail entries. No RPC is gated by
+	// FeatureShells is the client-only UI flag (wire name `shells`) showing the
+	// Creator Studio and Subscriptions pages and their drawer and rail entries. No RPC is gated by
 	// it, it only reaches clients through GetMe.enabled_features. FEATURE_SHELLS[_ALLOWLIST|_PERCENT], default off in
 	// every environment.
 	FeatureShells flags.Spec

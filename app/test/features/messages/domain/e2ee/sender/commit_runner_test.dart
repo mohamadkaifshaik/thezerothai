@@ -1132,7 +1132,7 @@ void main() {
 
     test('the margin is the server\'s request deadline plus the client\'s '
         'own wait, the one the starter uses', () {
-      expect(kRequestInFlightMargin, const Duration(seconds: 60));
+      expect(kRequestInFlightMargin, const Duration(seconds: 70));
     });
 
     test('a refusal on a resend inside the margin leaves the record and '
