@@ -97,8 +97,6 @@ const Map<String, String> kScreenNames = {
   '/area-picker': 'area_picker',
   '/explore/settings': 'explore_settings',
   '/creator-studio': 'creator_studio',
-  '/advertise': 'advertise',
-  '/calls': 'calls',
 };
 
 /// The screen name for a route template (a route path as declared).

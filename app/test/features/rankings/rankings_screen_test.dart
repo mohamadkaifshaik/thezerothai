@@ -5,6 +5,7 @@ import 'package:dzeroth/features/rankings/presentation/screens/rankings_screen.d
 import 'package:dzeroth/features/rankings/presentation/widgets/podium.dart';
 import 'package:dzeroth/features/rankings/presentation/widgets/rank_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,12 +130,11 @@ void main() {
 
     testWidgets('without a city it asks, says what becomes public and then '
         'joins', (tester) async {
-      repo.viewer = const ViewerRank(
-        suggestedCityId: 'in.hyd',
-        suggestedCityName: 'Hyderabad',
-      );
+      repo.viewer = const ViewerRank();
       await open(tester);
       await tester.tap(find.text('Choose your city'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppFilterPill, 'Hyderabad').last);
       await tester.pumpAndSettle();
       expect(find.text('Show you on public rankings?'), findsOneWidget);
       expect(find.textContaining('never your exact location'), findsOneWidget);
@@ -144,6 +144,8 @@ void main() {
       expect(repo.joined, isNull);
 
       await tester.tap(find.text('Choose your city'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppFilterPill, 'Hyderabad').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Join rankings'));
       await tester.pumpAndSettle();

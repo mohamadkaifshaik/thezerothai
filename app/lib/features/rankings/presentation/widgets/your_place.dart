@@ -93,7 +93,7 @@ Widget _button(
         busy: state.submittingRegion,
         onPressed: state.submittingRegion
             ? null
-            : () => joinRankings(context, viewer),
+            : () => showRankingRegionSheet(context, viewer),
       );
 
 /// The viewer's place under a board, always in view, where no side column

@@ -146,8 +146,6 @@ class ViewerRank {
     this.totalPoints = 0,
     this.geoCode = '',
     this.regionLabel = '',
-    this.suggestedCityId = '',
-    this.suggestedCityName = '',
     this.geoCooldownUntil,
     this.graceUntil,
   });
@@ -158,8 +156,6 @@ class ViewerRank {
 
   final String geoCode;
   final String regionLabel;
-  final String suggestedCityId;
-  final String suggestedCityName;
 
   /// End of the 30-day region cooldown, also kept after leaving.
   final DateTime? geoCooldownUntil;
@@ -179,8 +175,6 @@ class ViewerRank {
     'points': totalPoints,
     'geo': geoCode,
     'region': regionLabel,
-    'sugId': suggestedCityId,
-    'sugName': suggestedCityName,
     if (geoCooldownUntil != null)
       'cooldown': geoCooldownUntil!.millisecondsSinceEpoch,
     if (graceUntil != null) 'grace': graceUntil!.millisecondsSinceEpoch,
@@ -192,8 +186,6 @@ class ViewerRank {
     totalPoints: _int(j['points']),
     geoCode: _str(j['geo']),
     regionLabel: _str(j['region']),
-    suggestedCityId: _str(j['sugId']),
-    suggestedCityName: _str(j['sugName']),
     geoCooldownUntil: _date(j['cooldown']),
     graceUntil: _date(j['grace']),
   );

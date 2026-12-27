@@ -149,14 +149,7 @@ void main() {
   pictureScreen('rankings', open, looks: [...kScreenLooks, kPhoneLargeText]);
   pictureScreen(
     'rankings_no_city',
-    (tester, look) => open(
-      tester,
-      look,
-      viewer: const ViewerRank(
-        suggestedCityId: 'in.blr',
-        suggestedCityName: 'Bengaluru',
-      ),
-    ),
+    (tester, look) => open(tester, look, viewer: const ViewerRank()),
     looks: [kPhoneDark, kDesktopDark],
   );
   pictureScreen(

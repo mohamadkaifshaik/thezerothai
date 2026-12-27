@@ -12,18 +12,6 @@ import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/rankings_cubit.dart';
 import 'rankings_error_messages.dart';
 
-/// Joins the boards of the city the viewer's area is in after asking, or
-/// lets them choose one.
-Future<void> joinRankings(BuildContext context, ViewerRank viewer) =>
-    viewer.suggestedCityId.isEmpty
-    ? showRankingRegionSheet(context, viewer)
-    : _changeRegion(
-        context,
-        viewer,
-        cityId: viewer.suggestedCityId,
-        cityName: viewer.suggestedCityName,
-      );
-
 /// Asks before any join, city change or leave, so the user sees what
 /// becomes public and how the cooldown works. Then runs the write and
 /// shows any error as a snack bar.
@@ -107,9 +95,6 @@ Future<void> showRankingRegionSheet(
   BuildContext context,
   ViewerRank viewer,
 ) async {
-  final suggestedId = viewer.suggestedCityId;
-  final suggestedName = viewer.suggestedCityName;
-
   await showAppSheet<void>(
     context: context,
     onTablet: AppSheetOnTablet.dialog,
@@ -137,26 +122,6 @@ Future<void> showRankingRegionSheet(
               style: AppTextStyles.dzMeta(theme),
             ),
             const SizedBox(height: AppSpacing.md),
-            if (suggestedId.isNotEmpty && suggestedName.isNotEmpty) ...[
-              SizedBox(
-                width: double.infinity,
-                child: AppPillButton(
-                  label: 'Use $suggestedName (from your area)',
-                  onPressed: () {
-                    Navigator.of(sheetCtx).pop();
-                    _changeRegion(
-                      context,
-                      viewer,
-                      cityId: suggestedId,
-                      cityName: suggestedName,
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text('Or another city', style: AppTextStyles.dzMeta(theme)),
-              const SizedBox(height: AppSpacing.sm),
-            ],
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,

@@ -71,10 +71,6 @@ class _Repository
   }
 
   @override
-  Future<SubscriptionPurchaseResult> presentPaywall(String uid) async =>
-      const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
-
-  @override
   Future<void> presentCustomerCenter(String uid) async {}
 
   @override
