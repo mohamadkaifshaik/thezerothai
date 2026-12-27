@@ -94,8 +94,8 @@ var ErrNoTokenValidityProvider = errors.New("authn: revocation interceptor needs
 // NewRevocationInterceptor checks that the caller's ID token has not been revoked since it was minted, closing the
 // window VerifyIDToken leaves open (it never asks Firebase about revocation; see verify_revocation_guard_test.go).
 //
-//   - sensitive procedures (account deletion and export, sign-in method changes, device removal, ending sessions,
-//     moderation decisions) always get a fresh read and fail closed: an Auth error is UNAVAILABLE.
+//   - sensitive procedures (account deletion and export, handle and sign-in method changes, encryption devices
+//     and keys, ending sessions, moderation decisions) always get a fresh read and fail closed: an Auth error is UNAVAILABLE.
 //   - every other procedure is checked only while everyCall() is true, from a cached value (at most one Auth read per
 //     uid per cache TTL), and fails open on an Auth error (the request-log field revocation_check_error=true), so an
 //     Auth outage never takes the whole API down. ID token verification and the session cut still apply.

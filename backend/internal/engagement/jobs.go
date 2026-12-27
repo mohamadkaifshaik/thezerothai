@@ -20,6 +20,8 @@ import (
 	"log/slog"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -160,15 +162,41 @@ func (r *FirestoreRepo) deleteLikesOf(ctx context.Context, postID string, limit 
 	if len(docs) == 0 {
 		return 0, false, nil
 	}
-	b := store.NewFirestoreBatch(r.client)
+	likers := make([]*firestore.DocumentRef, 0, len(docs))
 	for _, d := range docs {
-		b.Delete(d.Ref)
 		var l likeDoc
 		if err := d.DataTo(&l); err == nil && ids.ValidUID(l.UID) {
-			b.Set(r.userLikesRef(l.UID), map[string]any{"recent": firestore.ArrayRemove(postID)}, firestore.MergeAll)
+			likers = append(likers, r.userLikesRef(l.UID))
 		}
 	}
-	if err := b.Commit(ctx); err != nil {
+	commit := func(likers []*firestore.DocumentRef) error {
+		b := store.NewFirestoreBatch(r.client)
+		for _, d := range docs {
+			b.Delete(d.Ref)
+		}
+		for _, ref := range likers {
+			b.Update(ref, []firestore.Update{{Path: "recent", Value: firestore.ArrayRemove(postID)}})
+		}
+		return b.Commit(ctx)
+	}
+	// Update, never a merging Set: it must not bring an erased liker's userLikes document back. One missing document
+	// fails the whole batch, so only then are the likers' documents read and the missing ones left out. One erased
+	// between that read and the commit fails it again, and the job is retried.
+	err = commit(likers)
+	if status.Code(err) == codes.NotFound {
+		var snaps []*firestore.DocumentSnapshot
+		if snaps, err = r.client.GetAll(ctx, likers); err != nil {
+			return 0, false, fmt.Errorf("engagement: read likers: %w", err)
+		}
+		live := likers[:0]
+		for _, s := range snaps {
+			if s.Exists() {
+				live = append(live, s.Ref)
+			}
+		}
+		err = commit(live)
+	}
+	if err != nil {
 		return 0, false, fmt.Errorf("engagement: delete %s: %w", likesCollection, err)
 	}
 	return len(docs), len(docs) >= limit, nil

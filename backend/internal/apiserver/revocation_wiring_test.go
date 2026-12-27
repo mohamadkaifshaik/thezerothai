@@ -25,16 +25,22 @@ import (
 // Auth read to each of its calls. Either is a reviewed change to this list.
 func TestRevocationCheckedProcedures(t *testing.T) {
 	want := []string{
+		"/dzeroth.identity.v1.IdentityService/ChangeHandle",
 		"/dzeroth.identity.v1.IdentityService/ConfirmSignInMethods",
 		"/dzeroth.identity.v1.IdentityService/DeleteAccount",
 		"/dzeroth.identity.v1.IdentityService/EndOtherSessions",
 		"/dzeroth.identity.v1.IdentityService/EndSession",
+		"/dzeroth.identity.v1.IdentityService/GetAccountExport",
 		"/dzeroth.identity.v1.IdentityService/RemoveSignInMethod",
 		"/dzeroth.identity.v1.IdentityService/RequestAccountExport",
+		"/dzeroth.keys.v1.KeyService/ApproveKeyDevice",
+		"/dzeroth.keys.v1.KeyService/RegisterKeyDevice",
 		"/dzeroth.keys.v1.KeyService/RemoveKeyDevice",
+		"/dzeroth.keys.v1.KeyService/UploadKeyPackages",
 		"/dzeroth.moderation.v1.ModerationAdminService/EnforceAccount",
 		"/dzeroth.moderation.v1.ModerationAdminService/ResolveAppeal",
 		"/dzeroth.moderation.v1.ModerationAdminService/ResolveCase",
+		"/dzeroth.moderation.v1.ModerationAdminService/SetContentLockdown",
 	}
 	var got []string
 	for p := range revocationCheckedProcedures() {

@@ -359,3 +359,69 @@ func TestRepo_LoadUserLikesReturnsPollVotes(t *testing.T) {
 		}
 	}
 }
+
+// The clean-up writes never bring an erased account's userLikes document back, and still do the rest of their work.
+func TestRepoCleanups_NeverRecreateUserLikes(t *testing.T) {
+	ctx := context.Background()
+	const pid = "0000000000000000101"
+
+	t.Run("trim", func(t *testing.T) {
+		e := newRepoEnv(t)
+		if err := e.repo.TrimLikes(ctx, "erased", []string{pid}, []string{pid}); err != nil {
+			t.Fatalf("trim of a missing document: %v", err)
+		}
+		if e.exists(t, "userLikes/erased") {
+			t.Error("the trim recreated userLikes/erased")
+		}
+	})
+	t.Run("release", func(t *testing.T) {
+		e := newRepoEnv(t)
+		e.seedPost(t, pid, "author", 0, 3)
+		if err := e.repo.release(ctx, pid, "erased"); err != nil {
+			t.Fatalf("release: %v", err)
+		}
+		if e.exists(t, "userLikes/erased") {
+			t.Error("the release recreated userLikes/erased")
+		}
+		if got := e.intField(t, "posts/"+pid, "repostCount"); got != 2 {
+			t.Errorf("repostCount = %d, want 2", got)
+		}
+	})
+	t.Run("release of a gone original", func(t *testing.T) {
+		e := newRepoEnv(t)
+		if err := e.repo.release(ctx, pid, "erased"); err != nil {
+			t.Fatalf("release: %v", err)
+		}
+		if e.exists(t, "userLikes/erased") {
+			t.Error("the release recreated userLikes/erased")
+		}
+	})
+	t.Run("post delete", func(t *testing.T) {
+		e := newRepoEnv(t)
+		e.seedPost(t, pid, "author", 0, 0)
+		for _, uid := range []string{"erased", "live"} {
+			if _, err := e.repo.Like(ctx, LikeParams{UID: uid, PostID: pid}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := e.client.Doc("userLikes/erased").Delete(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if n, _, err := e.repo.deleteLikesOf(ctx, pid, jobPage); err != nil || n != 2 {
+			t.Fatalf("deleteLikesOf = %d, %v; want 2", n, err)
+		}
+		if e.exists(t, "userLikes/erased") {
+			t.Error("the post_delete job recreated userLikes/erased")
+		}
+		if n, err := e.repo.CountLikes(ctx, pid); err != nil || n != 0 {
+			t.Errorf("likes left = %d %v, want 0", n, err)
+		}
+		s, err := e.client.Doc("userLikes/live").Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, _ := s.DataAt("recent"); fmt.Sprint(v) != "[]" {
+			t.Errorf("live recent = %v, want empty", v)
+		}
+	})
+}

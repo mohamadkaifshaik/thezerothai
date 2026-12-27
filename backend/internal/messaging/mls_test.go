@@ -374,3 +374,21 @@ func TestEncGate_Init(t *testing.T) {
 		t.Errorf("MLS at (3, 4): %v, want stale (3, 4)", err)
 	}
 }
+
+// control_message is for encrypted sends only: on a plaintext request it would skip the messaging restriction, the daily
+// send cap and the new-account cap, which all trust it, while the text is delivered as an ordinary message.
+func TestValidateEncrypted_RefusesAPlaintextControlMessage(t *testing.T) {
+	for _, r := range []*messagingv1.SendMessageRequest{
+		{ControlMessage: true},
+		{ControlMessage: true, Text: "hello"},
+		{ControlMessage: true, SharedPostId: "1234567890123456789"},
+	} {
+		got, err := validateEncrypted(r)
+		if err == nil {
+			t.Fatalf("validateEncrypted(%v) = %v, nil; want a VALIDATION error", r, got)
+		}
+		if f := fieldOf(t, err); f != "control_message" {
+			t.Errorf("validateEncrypted(%v) field = %q, want control_message", r, f)
+		}
+	}
+}

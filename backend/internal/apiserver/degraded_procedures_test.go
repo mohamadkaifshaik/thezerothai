@@ -46,14 +46,15 @@ func (s *budgetStep) Refresh(ctx context.Context) error {
 	return nil
 }
 
-// Steps that use up their time leave a part for each one after them.
+// Steps that use up their time leave a part for each one after them: here less than a reserve each, so an even share.
 func TestStepChain_ASlowStepDoesNotStarveTheLast(t *testing.T) {
 	slow, slower, last := &budgetStep{hang: true}, &budgetStep{hang: true}, &budgetStep{}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*stepReserve+200*time.Millisecond)
+	const total = 2 * stepReserve
+	ctx, cancel := context.WithTimeout(context.Background(), total)
 	defer cancel()
 	_ = stepChain{slow, slower, last}.Refresh(ctx)
-	if last.got < stepReserve-100*time.Millisecond {
-		t.Fatalf("the last step got %v, want about %v", last.got, stepReserve)
+	if last.got < total/3-100*time.Millisecond {
+		t.Fatalf("the last step got %v, want about %v", last.got, total/3)
 	}
 }
 
@@ -64,5 +65,31 @@ func TestStepChain_CapsOneStep(t *testing.T) {
 	_ = stepChain{first, &budgetStep{}}.Refresh(ctx)
 	if first.got > trendsStepMax {
 		t.Fatalf("the first step got %v, want at most %v", first.got, trendsStepMax)
+	}
+}
+
+type liveStep struct{ err error }
+
+func (s *liveStep) Refresh(ctx context.Context) error {
+	s.err = ctx.Err()
+	return nil
+}
+
+// With less time than every step's reserve, no step starts on an expired context (the daily chain after a slow backstop:
+// down to trendsStepMin for its six steps).
+func TestStepChain_ShortOfTimeStartsNoStepExpired(t *testing.T) {
+	steps := make([]*liveStep, 6)
+	chain := make(stepChain, len(steps))
+	for i := range steps {
+		steps[i] = &liveStep{}
+		chain[i] = steps[i]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), trendsStepMin)
+	defer cancel()
+	_ = chain.Refresh(ctx)
+	for i, s := range steps {
+		if s.err != nil {
+			t.Errorf("step %d of %d started with %v", i+1, len(steps), s.err)
+		}
 	}
 }

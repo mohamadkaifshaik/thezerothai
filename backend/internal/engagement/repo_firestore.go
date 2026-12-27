@@ -425,18 +425,17 @@ func (r *FirestoreRepo) commitUndo(ctx context.Context, uid, originalID string, 
 	return res.Committed, nil
 }
 
-// TrimLikes implements Repo: one write, no read (D8).
+// TrimLikes implements Repo: one field-level Update, no read (D8). Like TrimPollVotes it never creates the document, so a
+// trim that races the account-deletion eraser cannot bring it back. A missing document is success.
 func (r *FirestoreRepo) TrimLikes(ctx context.Context, uid string, recent, reposts []string) error {
-	upd := map[string]any{"updatedAt": r.now().UTC()}
+	upd := []firestore.Update{{Path: "updatedAt", Value: r.now().UTC()}}
 	if len(recent) > 0 {
-		upd["recent"] = firestore.ArrayRemove(toAny(recent)...)
+		upd = append(upd, firestore.Update{Path: "recent", Value: firestore.ArrayRemove(toAny(recent)...)})
 	}
 	if len(reposts) > 0 {
-		upd["recentReposts"] = firestore.ArrayRemove(toAny(reposts)...)
+		upd = append(upd, firestore.Update{Path: "recentReposts", Value: firestore.ArrayRemove(toAny(reposts)...)})
 	}
-	b := store.NewFirestoreBatch(r.client)
-	b.Set(r.userLikesRef(uid), upd, firestore.MergeAll)
-	if err := b.Commit(ctx); err != nil {
+	if _, err := r.userLikesRef(uid).Update(ctx, upd); err != nil && status.Code(err) != codes.NotFound {
 		return fmt.Errorf("engagement: trim userLikes: %w", err)
 	}
 	return nil
@@ -457,8 +456,9 @@ func (r *FirestoreRepo) StageRelease(b store.Batch, originalID, uid string) {
 
 // release is the post-commit half of DeletePost(REPOST): repostCount -1 on the original and ArrayRemove on
 // userLikes.recentReposts in one batch. The original is read first (one read; a release is rare): a gone original
-// skips the counter, and a hot one takes the -1 on its shards instead of its own doc, like UndoRepost. An original
-// deleted between the read and the batch fails a cold batch with NotFound, so the userLikes part is retried alone.
+// skips the counter, and a hot one takes the -1 on its shards instead of its own doc, like UndoRepost. NotFound on the
+// batch means the original was deleted since the read, or the account's userLikes document is gone (erased; the Update
+// never brings it back): the two parts are then written apart, and a missing document is success for its part.
 // Best effort: the caller logs a failure.
 func (r *FirestoreRepo) release(ctx context.Context, originalID, uid string) error {
 	if err := r.ready(); err != nil {
@@ -476,22 +476,38 @@ func (r *FirestoreRepo) release(ctx context.Context, originalID, uid string) err
 			known, _ = v.(int64)
 		}
 	}
-	upd := map[string]any{"recentReposts": firestore.ArrayRemove(originalID), "updatedAt": r.now().UTC()}
-	for {
+	commit := func(count, likes bool) error {
 		b := store.NewFirestoreBatch(r.client)
 		committed := func() {}
-		if withCount {
+		if count {
 			committed = r.w.Writer.StageRepostCount(b, originalID, -1, known)
 		}
-		b.Set(r.userLikesRef(uid), upd, firestore.MergeAll)
-		err := b.Commit(ctx)
+		if likes {
+			b.Update(r.userLikesRef(uid), []firestore.Update{
+				{Path: "recentReposts", Value: firestore.ArrayRemove(originalID)},
+				{Path: "updatedAt", Value: r.now().UTC()},
+			})
+		}
+		if err := b.Commit(ctx); err != nil {
+			return err
+		}
+		committed()
+		return nil
+	}
+	if withCount {
+		err := commit(true, true)
 		if err == nil {
-			committed()
 			return nil
 		}
-		if !withCount || status.Code(err) != codes.NotFound {
+		if status.Code(err) != codes.NotFound {
 			return fmt.Errorf("engagement: release repost: %w", err)
 		}
-		withCount = false
+		if err := commit(true, false); err != nil && status.Code(err) != codes.NotFound {
+			return fmt.Errorf("engagement: release repost: count: %w", err)
+		}
 	}
+	if err := commit(false, true); err != nil && status.Code(err) != codes.NotFound {
+		return fmt.Errorf("engagement: release repost: %w", err)
+	}
+	return nil
 }

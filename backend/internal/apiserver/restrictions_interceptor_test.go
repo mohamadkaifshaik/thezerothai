@@ -43,6 +43,15 @@ func callRestricted(t *testing.T, rc restrictionGetter, uid, proc string, msg *m
 // callRestrictedWith is callRestricted with RESTRICTED_BLOCKS_ENGAGEMENT set to blockEngagement.
 func callRestrictedWith(t *testing.T, rc restrictionGetter, uid, proc string, msg *messagingv1.SendMessageRequest, blockEngagement bool) error {
 	t.Helper()
+	if msg == nil {
+		msg = &messagingv1.SendMessageRequest{}
+	}
+	return callRestrictedMsg(t, rc, uid, proc, msg, blockEngagement)
+}
+
+// callRestrictedMsg is callRestrictedWith for any request message.
+func callRestrictedMsg[T any](t *testing.T, rc restrictionGetter, uid, proc string, msg *T, blockEngagement bool) error {
+	t.Helper()
 	withUID := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if uid != "" {
@@ -51,18 +60,14 @@ func callRestrictedWith(t *testing.T, rc restrictionGetter, uid, proc string, ms
 			return next(ctx, req)
 		}
 	})
-	h := connect.NewUnaryHandler(proc, func(context.Context, *connect.Request[messagingv1.SendMessageRequest]) (*connect.Response[messagingv1.SendMessageRequest], error) {
-		return connect.NewResponse(&messagingv1.SendMessageRequest{}), nil
+	h := connect.NewUnaryHandler(proc, func(context.Context, *connect.Request[T]) (*connect.Response[T], error) {
+		return connect.NewResponse(new(T)), nil
 	}, connect.WithInterceptors(withUID, restrictionsInterceptorWith(rc, func() time.Time { return restrictNow }, blockEngagement)))
 	mux := http.NewServeMux()
 	mux.Handle(proc, h)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := connect.NewClient[messagingv1.SendMessageRequest, messagingv1.SendMessageRequest](srv.Client(), srv.URL+proc)
-	if msg == nil {
-		msg = &messagingv1.SendMessageRequest{}
-	}
-	_, err := client.CallUnary(context.Background(), connect.NewRequest(msg))
+	_, err := connect.NewClient[T, T](srv.Client(), srv.URL+proc).CallUnary(context.Background(), connect.NewRequest(msg))
 	return err
 }
 
@@ -176,5 +181,36 @@ func TestRestrictions_SetsNameRegisteredProcedures(t *testing.T) {
 	}
 	if !known[moderationv1connect.ModerationServiceSubmitAppealProcedure] {
 		t.Fatal("the registered procedure list is broken")
+	}
+}
+
+// A group's name, description and photo reach every member, so a messaging restriction covers them. Muting a group is the
+// caller's own setting and stays open.
+func TestRestrictions_MessagingCoversGroupDetails(t *testing.T) {
+	messaging := &fixedRestrictions{r: moderation.Restrictions{MessagingUntil: restrictNow.Add(time.Hour)}}
+	update := func(msg *messagingv1.UpdateGroupSettingsRequest) error {
+		t.Helper()
+		return callRestrictedMsg(t, messaging, "u", messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure, msg, false)
+	}
+	err := callRestrictedMsg(t, messaging, "u", messagingv1connect.MessagingServiceRenameGroupProcedure, &messagingv1.RenameGroupRequest{}, false)
+	if code, _ := restrictedCode(err); code != connect.CodePermissionDenied {
+		t.Errorf("RenameGroup under a messaging restriction = %v, want permission denied", err)
+	}
+	text, yes := "buy now", true
+	for name, msg := range map[string]*messagingv1.UpdateGroupSettingsRequest{
+		"description":          {Description: &text},
+		"photo":                {AvatarMediaId: &text},
+		"plan":                 {BeaconId: &text},
+		"who can edit":         {InfoAdminsOnly: &yes},
+		"mute and description": {Muted: &yes, Description: &text},
+	} {
+		if err := update(msg); err == nil {
+			t.Errorf("UpdateGroupSettings (%s) passed a messaging restriction", name)
+		} else if code, _ := restrictedCode(err); code != connect.CodePermissionDenied {
+			t.Errorf("UpdateGroupSettings (%s) = %v, want permission denied", name, err)
+		}
+	}
+	if err := update(&messagingv1.UpdateGroupSettingsRequest{Muted: &yes}); err != nil {
+		t.Errorf("muting a group under a messaging restriction = %v, want allowed", err)
 	}
 }
