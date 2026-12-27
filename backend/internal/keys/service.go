@@ -764,15 +764,23 @@ func (s *service) GetDevices(ctx context.Context, uid string, userIDs []string) 
 	callerOn := s.targetOn(uid)
 	shared := make([]bool, len(userIDs))
 	if s.perm != nil {
+		sg, sctx := errgroup.WithContext(ctx)
+		sg.SetLimit(lookupFanout)
 		for i, id := range userIDs {
 			if id == uid {
 				continue
 			}
-			ok, err := s.perm.SharesEncryptedConversation(ctx, uid, id)
-			if err != nil {
-				return nil, s.mapErr(ctx, "get_devices", uid, sealPermissionErr(err, uid, id))
-			}
-			shared[i] = ok
+			sg.Go(mw.RecoverGo(ctx, s.log, "keys/shares_worker", func() error {
+				ok, err := s.perm.SharesEncryptedConversation(sctx, uid, id)
+				if err != nil {
+					return sealPermissionErr(err, uid, id)
+				}
+				shared[i] = ok
+				return nil
+			}))
+		}
+		if err := sg.Wait(); err != nil {
+			return nil, s.mapErr(ctx, "get_devices", uid, err)
 		}
 	}
 	now := s.now()
@@ -917,9 +925,11 @@ func (s *service) Claim(ctx context.Context, uid, targetUID, excludeDeviceID str
 		return nil, "", s.mapErr(ctx, "claim", uid, logger.RedactErr(err, targetUID))
 	}
 	out := make([]Claimed, 0, len(got))
-	consumed, lastResort := 0, 0
+	consumed, lastResort, replayed := 0, 0, 0
 	for _, c := range got {
 		switch {
+		case c.Replayed:
+			replayed++
 		case c.LastResort:
 			lastResort++
 		case c.HasKeyPackage:
@@ -931,6 +941,9 @@ func (s *service) Claim(ctx context.Context, uid, targetUID, excludeDeviceID str
 	logger.SetRequestField(ctx, fieldDevices, len(out))
 	logger.SetRequestField(ctx, fieldPackages, consumed)
 	logger.SetRequestField(ctx, fieldLRUsed, lastResort)
+	if s.claimCap != nil && replayed > 0 && consumed == 0 {
+		s.claimCap.RefundCtx(ctx, claimCapKey(uid, targetUID), 1) // sent again: the first send was counted
+	}
 	return out, convID, nil
 }
 

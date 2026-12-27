@@ -39,6 +39,8 @@ func TestWebPreviewCommunityAdapter(t *testing.T) {
 	archived.Status = communities.StatusArchived
 	suspended := active
 	suspended.Status = communities.StatusSuspended
+	private := active
+	private.Visibility = communities.VisibilityPrivate
 	negative := active
 	negative.MemberCount = -3
 
@@ -68,6 +70,7 @@ func TestWebPreviewCommunityAdapter(t *testing.T) {
 		{"nil reader", webPreviewCommunityAdapter{flags: on}, cid},
 		{"bad id", webPreviewCommunityAdapter{reader: fakeCommunityReader{c: active}, flags: on}, "new"},
 		{"missing", webPreviewCommunityAdapter{reader: fakeCommunityReader{err: communities.ErrNotFound}, flags: on}, cid},
+		{"private", webPreviewCommunityAdapter{reader: fakeCommunityReader{c: private}, flags: on}, cid},
 		{"suspended", webPreviewCommunityAdapter{reader: fakeCommunityReader{c: suspended}, flags: on}, cid},
 	}
 	for _, tc := range notFound {

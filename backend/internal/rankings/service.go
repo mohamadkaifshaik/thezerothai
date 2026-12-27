@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
@@ -530,10 +531,10 @@ func (s *Service) RecordContentSignal(ctx context.Context, callerUID, postID str
 		return false, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post not found")
 	}
 	if kind == EventVideoWatch && !meta.HasVideo {
-		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no video")
+		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no video").WithMeta("reason", "no_video")
 	}
 	if kind == EventArticleDwell && !meta.HasArticle {
-		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no article")
+		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no article").WithMeta("reason", "no_article")
 	}
 
 	return s.score(ctx, EngagementInput{
@@ -759,12 +760,17 @@ func (s *Service) canonicalProfilePtr(p *RankingProfile) *RankingProfile {
 	return &c
 }
 
+// boardRemovals is how many boards removeFromBoards rewrites at a time.
+const boardRemovals = 8
+
 // removeFromBoards transactionally drops uid from every stored board of its region (4 scopes x 2 windows x 5
 // categories, at most 40 boards) and deletes its rank docs.
 func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingProfile) {
 	if meta, err := s.repo.GetRollupMeta(ctx); err == nil {
 		ctx = withEdition(ctx, meta, nil)
 	}
+	var g errgroup.Group // the caller waits for this, so the boards (one document each) go a few at a time
+	g.SetLimit(boardRemovals)
 	for _, scope := range allScopes {
 		geo := p.GeoCodeFor(scope)
 		if geo == "" {
@@ -772,13 +778,17 @@ func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingPro
 		}
 		for _, win := range allWindows {
 			for _, cat := range allCategories {
-				key := BoardKey(scope, geo, win, cat)
-				if err := s.repo.RemoveFromSnapshot(ctx, key, uid); err != nil {
-					slog.WarnContext(ctx, "rankings_withdraw_board_write_failed", "board", key, "err", err)
-				}
+				g.Go(func() error {
+					key := BoardKey(scope, geo, win, cat)
+					if err := s.repo.RemoveFromSnapshot(ctx, key, uid); err != nil {
+						slog.WarnContext(ctx, "rankings_withdraw_board_write_failed", "board", key, "err", err)
+					}
+					return nil
+				})
 			}
 		}
 	}
+	_ = g.Wait()
 	if err := s.repo.DeleteUserRanks(ctx, uid); err != nil {
 		slog.WarnContext(ctx, "rankings_withdraw_user_ranks_failed", "err", err)
 	}

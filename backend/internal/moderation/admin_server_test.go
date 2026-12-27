@@ -390,3 +390,32 @@ func TestAdmin_GetCaseTellsTheAccountsHistory(t *testing.T) {
 		t.Fatal("a failed history read looked like a clean account")
 	}
 }
+
+type lockdownTakedown struct {
+	fakeTakedown
+	reasons []string
+}
+
+func (f *lockdownTakedown) SetPostLockdown(_ context.Context, _ string, _ bool, reason string, _ time.Time) error {
+	f.reasons = append(f.reasons, reason)
+	return nil
+}
+
+// The reason is stored on the post every reader loads, so it is bounded and cleaned like a moderator's note.
+func TestSetContentLockdown_ReasonIsBounded(t *testing.T) {
+	s, _, _, _ := newAdminFixture()
+	td := &lockdownTakedown{}
+	s.d.Posts = td
+	lock := func(reason string) error {
+		_, err := s.SetContentLockdown(as("admin"), connect.NewRequest(&moderationv1.SetContentLockdownRequest{
+			IdempotencyKey: "key-0123456789abcdef", PostId: "1000000000000000001", Locked: true, Reason: reason,
+		}))
+		return err
+	}
+	if err := lock(strings.Repeat("x", MaxNoteRunes+1)); connect.CodeOf(err) != connect.CodeInvalidArgument && !strings.Contains(err.Error(), "reason") {
+		t.Errorf("an over-long reason = %v, want a validation error", err)
+	}
+	if err := lock("  spreading fast  "); err != nil || len(td.reasons) != 1 || td.reasons[0] != "spreading fast" {
+		t.Errorf("stored %q, %v", td.reasons, err)
+	}
+}

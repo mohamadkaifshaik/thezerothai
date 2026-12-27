@@ -247,6 +247,9 @@ func (r *FirestoreRepo) EnforceAccount(ctx context.Context, actor Actor, p Enfor
 		}
 		return b.Err()
 	})
+	if err == nil {
+		r.noteRestrictions(e.UID)
+	}
 	return e, replay, err
 }
 
@@ -473,6 +476,9 @@ func (r *FirestoreRepo) ResolveAppeal(ctx context.Context, actor Actor, id strin
 		}
 		return b.Err()
 	})
+	if err == nil && d == AppealOverturn {
+		r.noteRestrictions(out.UID)
+	}
 	return out, err
 }
 

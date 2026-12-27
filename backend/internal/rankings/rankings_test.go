@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -57,6 +58,7 @@ func (f *fakeDirectory) GetProfiles(_ context.Context, uids []string) (map[strin
 func (f *fakeDirectory) Forget(...string) {}
 
 type memRepo struct {
+	boardMu   sync.Mutex
 	profiles  map[string]RankingProfile
 	idem      map[string]string
 	events    map[string]LedgerEntry
@@ -286,6 +288,8 @@ func (m *memRepo) PutSnapshot(_ context.Context, snap BoardSnapshot) error {
 }
 
 func (m *memRepo) RemoveFromSnapshot(_ context.Context, boardKey, uid string) error {
+	m.boardMu.Lock() // the service removes from several boards at a time
+	defer m.boardMu.Unlock()
 	s, ok := m.snapshots[boardKey]
 	if !ok {
 		return nil

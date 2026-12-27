@@ -140,6 +140,9 @@ String groupErrorMessage(Object error) {
       GroupCryptoFailure.nobodyToAdd => 'No one else here can receive encrypted messages yet. Try again when another member has the app open.',
     };
   }
+  if (error case StateConflictException(reason: kNotGroupAdminReason)) {
+    return 'Only group admins can do this.';
+  }
   if (error is AppException) return messagingErrorMessage(error);
   return 'Something went wrong. Try again.';
 }

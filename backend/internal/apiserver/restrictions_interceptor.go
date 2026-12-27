@@ -60,6 +60,7 @@ func postingProcedures() []string {
 		storiesv1connect.StoryServiceAddStoryNodeProcedure,
 		identityv1connect.IdentityServiceUpdateProfileProcedure,
 		mediav1connect.MediaServiceCreateUploadProcedure,
+		mediav1connect.MediaServiceTranscribeVideoAudioProcedure,
 	}
 }
 

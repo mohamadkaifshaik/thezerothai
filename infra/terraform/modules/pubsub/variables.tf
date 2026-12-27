@@ -26,14 +26,11 @@ variable "pubsub_service_agent_email" {
 variable "topics" {
   description = "Map of topic name => push config. Keep this list small (10 GiB/month messages free)."
   type = map(object({
-    push_path             = string # e.g. "/internal/pubsub/media-processing"
+    push_path             = string # e.g. "/internal/pubsub/jobs"; a route of apiserver/internal_routes_wiring.go
     minimum_backoff       = optional(string, "10s")
     max_delivery_attempts = optional(number, 5)
   }))
   default = {
-    "media-processing" = {
-      push_path = "/internal/pubsub/media-processing"
-    }
     "notifications-fanout" = {
       push_path = "/internal/pubsub/notifications-fanout"
     }
@@ -58,7 +55,7 @@ variable "runtime_service_account_email" {
 }
 
 variable "runtime_publisher_topics" {
-  description = "Topic names (keys of var.topics) the api actually publishes to. Code publishes to `jobs` (JOBS_TOPIC) and `notifications-fanout` (NOTIFICATIONS_TOPIC, ADR-0017); media-processing has no publisher yet, so add it here when one lands."
+  description = "Topic names (keys of var.topics) the api actually publishes to. Code publishes to `jobs` (JOBS_TOPIC) and `notifications-fanout` (NOTIFICATIONS_TOPIC, ADR-0017)."
   type        = set(string)
   default     = ["jobs", "notifications-fanout"]
 }

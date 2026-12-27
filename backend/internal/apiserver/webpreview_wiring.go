@@ -41,7 +41,10 @@ func (a webPreviewCommunityAdapter) GetPublicCommunity(ctx context.Context, comm
 		}
 		return nil, err
 	}
-	// Every community is PUBLIC at Stage 0 (F6); a restricted visibility would need its own check here.
+	// A private community is named only inside the app: nothing of it goes to crawlers and logged-out visitors.
+	if c.Private() {
+		return nil, webpreview.ErrNotFound
+	}
 	if c.Status != communities.StatusActive && c.Status != communities.StatusArchived {
 		return nil, webpreview.ErrNotFound
 	}

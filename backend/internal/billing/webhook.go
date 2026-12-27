@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -80,7 +81,10 @@ func NewWebhookHandler(inbox EventInbox, authorization string, env Environment, 
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
-		if err := inbox.AcceptEvent(ctx, e); err != nil {
+		if err := inbox.AcceptEvent(ctx, e); errors.Is(err, ErrInvalidInput) {
+			w.WriteHeader(http.StatusBadRequest) // never a 503, which RevenueCat would send again for good
+			return
+		} else if err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}

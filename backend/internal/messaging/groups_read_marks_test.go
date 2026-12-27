@@ -125,3 +125,23 @@ func TestGroupReadPositions_ReadFailureIsAnError(t *testing.T) {
 		t.Error("want an error, so the app keeps the chat unread")
 	}
 }
+
+// The document holds only groups the person is in: leaving or being removed drops the mark.
+func TestGroupReadPositions_LeavingForgetsTheMark(t *testing.T) {
+	r := newGroupRig(t)
+	r.svc.d.GroupReadPositions = true
+	gid := r.create(t, bob, gCarol).GetId()
+	r.send(t, alice, gid, "hi")
+	r.markRead(t, bob, gid)
+	r.markRead(t, gCarol, gid)
+	for uid, by := range map[string]string{bob: bob, gCarol: alice} {
+		if _, err := r.svc.RemoveGroupMember(verifiedCtx(), by, &messagingv1.RemoveGroupMemberRequest{
+			IdempotencyKey: "remove-key-" + uid + "-0001", GroupId: gid, UserId: uid,
+		}); err != nil {
+			t.Fatalf("%s out: %v", uid, err)
+		}
+		if _, ok := r.groups.marks[uid][gid]; ok {
+			t.Errorf("%s keeps a mark of a group they are not in", uid)
+		}
+	}
+}

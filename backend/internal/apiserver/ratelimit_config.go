@@ -118,6 +118,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// most 50 ids (50 reads and 100 writes at worst); the (viewer, post, IST day) impression doc bounds the counted views.
 	rlImpressions := ratelimit.NewLimiter(cfg.RateLimit.ImpressionsPerUserPerMinute, idleBucketTTL)
 	impressionsDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ImpressionsRecordedPerDay)
+	videoCaptionsDailyCap := ratelimit.NewDailyCap(videoCaptionsPerDay)
 
 	// AddBookmark and RemoveBookmark share one per-user bucket (RATE_LIMIT_BOOKMARKS_PER_MIN, 30/min); ListBookmarks
 	// has its own (RATE_LIMIT_BOOKMARKS_LIST_PER_MIN, 10/min). Adds are bounded by the
@@ -487,6 +488,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			engagementv1connect.EngagementServiceRemoveBookmarkProcedure:    {Name: "bookmark_mutation_daily", Cap: bookmarkMutationDailyCap},
 			engagementv1connect.EngagementServiceRecordPostShareProcedure:   {Name: "shares_daily", Cap: sharesDailyCap},
 			engagementv1connect.EngagementServiceRecordImpressionsProcedure: {Name: "impressions_daily", Cap: impressionsDailyCap},
+			mediav1connect.MediaServiceTranscribeVideoAudioProcedure:        {Name: videoCaptionsDailyName, Cap: videoCaptionsDailyCap},
 
 			messagingv1connect.MessagingServiceSendMessageProcedure:           {Name: "messages_daily", Cap: messagesDailyCap, Route: controlRoute(messagesControl)},
 			messagingv1connect.MessagingServiceMarkConversationReadProcedure:  {Name: "messages_mark_read_daily", Cap: messagesMarkReadDailyCap},

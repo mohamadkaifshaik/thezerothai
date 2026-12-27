@@ -75,8 +75,8 @@ var floorExempt = map[string]bool{"ListMyKeyDevices": true, "RemoveKeyDevice": t
 // entry is the shared front of every handler, in this order: the caller (UNAUTHENTICATED), the app version floor
 // (FEATURE_DISABLED feature=messaging update_required=true for a build below it; floorExempt RPCs pass), the flag class
 // (FEATURE_DISABLED feature=e2ee_dm, before any lookup), the wiring (UNIMPLEMENTED), the idempotency_key format of a
-// mutating RPC (key non-nil; VALIDATION idempotency_key; the key is not stored: Register, Remove and Upload are naturally
-// idempotent and Claim is not replayable), then the RPC deadline. A read RPC passes a nil key.
+// mutating RPC (key non-nil; VALIDATION idempotency_key; only Claim stores it, claim_replay.go: Register, Remove and
+// Upload are naturally idempotent), then the RPC deadline. A read RPC passes a nil key.
 func (s *Server) entry(ctx context.Context, rpc string, class gateClass, key *string) (context.Context, context.CancelFunc, string, error) {
 	uid, ok := authn.UIDFromContext(ctx)
 	if !ok || uid == "" {
@@ -236,7 +236,7 @@ func (s *Server) ClaimKeyPackages(ctx context.Context, req *connect.Request[keys
 	if ctx, err = scopeGroup(ctx, m.GetGroupId()); err != nil {
 		return nil, err
 	}
-	got, convID, err := s.svc.Claim(ctx, uid, m.GetUserId(), m.GetExcludeDeviceId())
+	got, convID, err := s.svc.Claim(withClaimKey(ctx, uid, key), uid, m.GetUserId(), m.GetExcludeDeviceId())
 	if err != nil {
 		return nil, err
 	}

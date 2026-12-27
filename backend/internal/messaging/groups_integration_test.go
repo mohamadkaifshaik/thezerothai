@@ -434,6 +434,18 @@ func TestGroupReadPositions_Integration(t *testing.T) {
 	if docs := e.docsIn("users/" + bob + "/groupReads"); len(docs) != 1 {
 		t.Fatalf("%d read documents, want 1", len(docs))
 	}
+	if _, err := svc.RemoveGroupMember(ctx, bob, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: groupKey(), GroupId: gids[0], UserId: bob}); err != nil {
+		t.Fatal(err)
+	}
+	if marks, err := e.repo.GroupMarks(ctx, bob); err != nil || len(marks) != 1 || marks[gids[1]].Read != 2 {
+		t.Fatalf("marks after leaving the first = %v, %v; want only the second", marks, err)
+	}
+	if err := e.repo.ForgetGroupMark(ctx, "nobody", gids[0]); err != nil {
+		t.Fatalf("forgetting without a document: %v", err)
+	}
+	if docs := e.docsIn("users/nobody/groupReads"); len(docs) != 0 {
+		t.Fatal("forgetting created a document")
+	}
 }
 
 // The plan of a group is stored with it, read by its members and taken off again.

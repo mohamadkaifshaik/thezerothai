@@ -8,7 +8,6 @@ import (
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
-	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -29,6 +28,7 @@ type interceptorDeps struct {
 	idVerifier       authn.IDTokenVerifier
 	rlCfg            ratelimit.Config
 	mediaMod         *mediaModule
+	restrictions     restrictionGetter
 }
 
 // buildInterceptors returns the interceptor option for every Connect handler and bindDevPlus, which installs the dev
@@ -90,7 +90,6 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 	var devPlusGranted func(uid string) bool
 	tickSource := identity.NewTickSource(identity.FirestoreTickGetter(fsClient), time.Now,
 		func(uid string) bool { return devPlusGranted != nil && devPlusGranted(uid) })
-	restrictionCache := moderation.NewRestrictionCache(moderation.NewFirestoreRepo(fsClient, nil), nil)
 	chain := chainWithTicks(chainDeps{
 		log: log, projectID: cfg.ProjectID,
 		appCheck: appCheckVerifier, appCheckMode: authn.Mode(cfg.AppCheck),
@@ -108,7 +107,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		suspended:      SuspendedAllowedProcedures(),
 		recheckMissing: recheckMissingProcedures(),
 		revocation:     revocation,
-		restrictions:   restrictionsInterceptorWith(restrictionCache, time.Now, cfg.RestrictedBlocksEngagement),
+		restrictions:   restrictionsInterceptorWith(d.restrictions, time.Now, cfg.RestrictedBlocksEngagement),
 		publicIDs:      publicIDs,
 	}, ticksInterceptor(featureFlags, tickSource, log))
 	if cfg.Env == "prod" || cfg.Env == "dev" {

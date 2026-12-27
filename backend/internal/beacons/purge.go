@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"golang.org/x/sync/errgroup"
+
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -105,6 +107,9 @@ func stillToCome(d *firestore.DocumentSnapshot, now time.Time) (bool, error) {
 	return b.Status != string(StatusCancelled) && b.EndAt.After(now), nil
 }
 
+// purgeSeatConcurrency is how many seats PurgeMembershipPage releases at a time.
+const purgeSeatConcurrency = 8
+
 // PurgeMembershipPage implements PagePurger. Every participant row is released in its own transaction (R12): the
 // beacon's acceptedCount drops and a FULL beacon reopens, with the participant doc and the membership row deleted in
 // the same transaction, so a retry after a failure finds no row and never decrements twice. Organiser rows are removed in one batch.
@@ -130,6 +135,9 @@ func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (in
 	}
 	b := store.NewFirestoreBatch(r.client)
 	batched := 0
+	seats, sctx := errgroup.WithContext(ctx) // one transaction each, on different beacons
+	seats.SetLimit(purgeSeatConcurrency)
+	defer func() { _ = seats.Wait() }()
 	for _, row := range rows {
 		var m membershipDoc
 		if err := row.DataTo(&m); err != nil {
@@ -140,13 +148,14 @@ func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (in
 			beaconID = row.Ref.ID
 		}
 		if m.Role != RoleOrganiser {
-			if err := r.releaseSeat(ctx, uid, beaconID, row.Ref); err != nil {
-				return 0, err
-			}
+			seats.Go(func() error { return r.releaseSeat(sctx, uid, beaconID, row.Ref) })
 			continue
 		}
 		b.Delete(row.Ref)
 		batched++
+	}
+	if err := seats.Wait(); err != nil {
+		return 0, err
 	}
 	if batched > 0 {
 		if err := b.Commit(ctx); err != nil {

@@ -199,19 +199,18 @@ class KeysRepository {
     ),
   );
 
-  /// Claims one key package per active device of [userId]. NOT replayable:
-  /// a retry consumes fresh packages (later plans; unused in this one).
+  /// Claims one key package per active device of [userId]. A lost answer is
+  /// asked for once more under the same key: the server then answers with the
+  /// packages this call already took, so none is used up twice.
   Future<pb.ClaimKeyPackagesResponse> claim({
     required String userId,
     String excludeDeviceId = '',
     required String idempotencyKey,
-  }) => _gate.run(
-    () => _apiClient.keys.claimKeyPackages(
-      pb.ClaimKeyPackagesRequest(
-        idempotencyKey: idempotencyKey,
-        userId: userId,
-        excludeDeviceId: excludeDeviceId,
-      ),
+  }) => _claim(
+    pb.ClaimKeyPackagesRequest(
+      idempotencyKey: idempotencyKey,
+      userId: userId,
+      excludeDeviceId: excludeDeviceId,
     ),
   );
 
@@ -223,14 +222,24 @@ class KeysRepository {
     String excludeDeviceId = '',
     required String idempotencyKey,
     required String groupId,
-  }) => _gate.run(
-    () => _apiClient.keys.claimKeyPackages(
-      pb.ClaimKeyPackagesRequest(
-        idempotencyKey: idempotencyKey,
-        userId: userId,
-        excludeDeviceId: excludeDeviceId,
-        groupId: groupId,
-      ),
+  }) => _claim(
+    pb.ClaimKeyPackagesRequest(
+      idempotencyKey: idempotencyKey,
+      userId: userId,
+      excludeDeviceId: excludeDeviceId,
+      groupId: groupId,
     ),
   );
+
+  Future<pb.ClaimKeyPackagesResponse> _claim(
+    pb.ClaimKeyPackagesRequest request,
+  ) async {
+    Future<pb.ClaimKeyPackagesResponse> send() =>
+        _gate.run(() => _apiClient.keys.claimKeyPackages(request));
+    try {
+      return await send();
+    } on NetworkException {
+      return send();
+    }
+  }
 }

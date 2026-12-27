@@ -428,4 +428,25 @@ void main() {
     expect(claimRequest.excludeDeviceId, 'other-device-0123456789');
     expect(claimRequest.idempotencyKey, _key1);
   });
+
+  test(
+    'a claim whose answer is lost is sent once more under its key',
+    () async {
+      server.dropClaimAnswers = 1;
+      await repo.claim(userId: 'me', idempotencyKey: _key1);
+      server.dropClaimAnswers = 2;
+      await expectLater(
+        repo.claim(userId: 'me', idempotencyKey: _key2),
+        throwsA(isA<NetworkException>()),
+      );
+      expect(
+        [
+          for (final r
+              in server.requests.whereType<pb.ClaimKeyPackagesRequest>())
+            r.idempotencyKey,
+        ],
+        [_key1, _key1, _key2, _key2],
+      );
+    },
+  );
 }

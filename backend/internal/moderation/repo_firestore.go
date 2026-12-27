@@ -76,6 +76,20 @@ type FirestoreRepo struct {
 
 	// cursorKey seals the page tokens of ListCases and ListAppeals (WithCursorKey).
 	cursorKey []byte
+	// restrictionsChanged is told the account whose accountRestrictions summary a commit replaced; nil: nobody.
+	restrictionsChanged func(uid string)
+}
+
+// WithRestrictionsChanged has fn called with the account after each commit that rewrote its restrictions summary.
+func (r *FirestoreRepo) WithRestrictionsChanged(fn func(uid string)) *FirestoreRepo {
+	r.restrictionsChanged = fn
+	return r
+}
+
+func (r *FirestoreRepo) noteRestrictions(uid string) {
+	if r.restrictionsChanged != nil && uid != "" {
+		r.restrictionsChanged(uid)
+	}
 }
 
 // WithCursorKey sets the key of the queues' page tokens (CURSOR_HMAC_KEY). A repo without one lists only the first page.

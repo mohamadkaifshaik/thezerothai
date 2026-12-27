@@ -5,6 +5,7 @@ package billing
 import (
 	"cloud.google.com/go/firestore"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
@@ -108,8 +109,8 @@ func TestWebhookDurabilityFencingRecoveryAndErasure(t *testing.T) {
 	}
 	conflict := event
 	conflict.BodyHash = strings.Repeat("b", 64)
-	if err = processor.AcceptEvent(ctx, conflict); err == nil {
-		t.Fatal("event ID conflict accepted")
+	if err = processor.AcceptEvent(ctx, conflict); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("event ID conflict = %v, want ErrInvalidInput", err)
 	}
 	for i := 0; i < webhookReceiptLimit+2; i++ {
 		event.ID = fmt.Sprint(i)

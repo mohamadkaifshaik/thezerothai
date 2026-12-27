@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -186,6 +188,9 @@ func (s *service) resolveGroupWelcome(ctx context.Context, uid string, m *groupM
 	return s.resolveGroupDevices(ctx, uid, m, candidates, nil)
 }
 
+// memberLookups is how many members' devices resolveGroupDevices reads at a time.
+const memberLookups = 8
+
 // resolveGroupDevices is resolveGroupWelcome; each (when set) sees every candidate's active devices and says whether to
 // go on once every id is placed.
 func (s *service) resolveGroupDevices(ctx context.Context, uid string, m *groupMLS, candidates []string, each func(owner string, active []string) bool) error {
@@ -202,14 +207,27 @@ func (s *service) resolveGroupDevices(ctx context.Context, uid string, m *groupM
 	left := slices.Clone(m.DeviceIDs)
 	m.Targets = m.Targets[:0]
 	more := each != nil
-	for _, c := range candidates {
+	// Read a few members at a time: one by one, a commit in the largest group waits for 64 lookups in a row.
+	devices := make([][]string, len(candidates))
+	read := 0
+	for i, c := range candidates {
 		if len(left) == 0 && !more {
 			break
 		}
-		active, err := s.d.Devices.ActiveDeviceIDs(ctx, c)
-		if err != nil {
-			return fmt.Errorf("messaging: member devices: %w", err)
+		if i == read {
+			g, gctx := errgroup.WithContext(ctx)
+			for read = i; read < min(i+memberLookups, len(candidates)); read++ {
+				n := read
+				g.Go(func() (err error) {
+					devices[n], err = s.d.Devices.ActiveDeviceIDs(gctx, candidates[n])
+					return err
+				})
+			}
+			if err := g.Wait(); err != nil {
+				return fmt.Errorf("messaging: member devices: %w", err)
+			}
 		}
+		active := devices[i]
 		if each != nil {
 			more = each(c, active)
 		}

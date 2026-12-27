@@ -47,7 +47,7 @@ variable "enable_ops_alerts" {
 }
 
 variable "enable_request_flood_alert" {
-  description = "ADR-0022 D3: create the request-count flood alert (> request_flood_per_hour requests per hour). Prod, credit mode only; false keeps Stage 0 plans unchanged. Alerting is free before 2027-09-01."
+  description = "Create the request-count flood alert (> request_flood_per_hour requests per hour). Prod only. Alerting is free before 2027-09-01."
   type        = bool
   default     = false
 }

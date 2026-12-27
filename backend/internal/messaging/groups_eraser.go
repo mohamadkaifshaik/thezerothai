@@ -155,8 +155,15 @@ func (r *FirestoreRepo) TombstoneGroupPage(ctx context.Context, uid, gid string)
 	}
 	b := store.NewFirestoreBatch(r.client)
 	for _, d := range own {
-		b.Update(d.Ref, []firestore.Update{{Path: "senderId", Value: DeletedUID}, {Path: "text", Value: ""},
-			{Path: "ciphertext", Value: firestore.Delete}, {Path: "commitment", Value: firestore.Delete}, {Path: "updatedAt", Value: now}})
+		m, _, err := decodeGroupMsg(d, nil)
+		if err != nil {
+			return 0, redactErr(err, uid, gid)
+		}
+		ups := []firestore.Update{{Path: "senderId", Value: DeletedUID}, {Path: "text", Value: ""}, {Path: "updatedAt", Value: now}}
+		if m.MlsGen > 0 {
+			ups = append(ups, ciphertextRemoval()...) // ctExpireAt too: nothing is left for the retention sweep
+		}
+		b.Update(d.Ref, ups)
 	}
 	n := len(own)
 	if room := lifecyclePage - n; room > 0 {

@@ -366,6 +366,11 @@ resource "google_project_iam_custom_role" "tf_plan_reader" {
     "firebase.clients.list",
     "firebasehosting.sites.get",
     "firebasehosting.sites.list",
+
+    // google_identity_platform_config and google_firebase_app_check_service_config (modules/firebase/auth.tf): the
+    // project's sign-in and App Check settings. NEVER firebaseauth.users.*.
+    "firebaseauth.configs.get",
+    "firebaseappcheck.services.get",
   ]
 }
 

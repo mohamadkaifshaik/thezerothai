@@ -47,6 +47,11 @@ func TestValidateEvidenceLinks(t *testing.T) {
 	if _, err := ValidateEvidenceLinks([]string{"ftp://example.com"}); err == nil {
 		t.Fatal("expected error for non-http scheme")
 	}
+	for _, l := range []string{"http://localhost/a", "http://127.0.0.1/a", "https://192.168.1.4/a", "http://[::1]/a", "https://intranet/a", "https://db.internal/a"} {
+		if _, err := ValidateEvidenceLinks([]string{l}); err == nil {
+			t.Errorf("%s was accepted", l)
+		}
+	}
 	links, err := ValidateEvidenceLinks([]string{"https://reuters.com/a", "https://reuters.com/a"})
 	if err != nil || len(links) != 1 {
 		t.Fatalf("deduped links = (%v, %v), want 1 link", links, err)

@@ -482,3 +482,30 @@ func TestRepoChangeVote_ReplacesLegacyEntry(t *testing.T) {
 		t.Errorf("pollVotesDueDays = %v, want [%d]", got, pollDueDay(exp))
 	}
 }
+
+// More accounts than one page with a poll due later today do not hold back the ones that are over, and those are not
+// limited to one page a run.
+func TestRepoSweepPollVotes_LaterTodayStarvesNothing(t *testing.T) {
+	e := newRepoEnv(t)
+	ctx := context.Background()
+	ttl := 30 * 24 * time.Hour
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	today := pollEntry("0000000000000000036", 0, now.Add(-ttl+2*time.Hour))
+	gone := pollEntry("0000000000000000037", 0, now.Add(-ttl-48*time.Hour))
+	const n = PollSweepLimit + 10
+	bw := e.client.BulkWriter(ctx)
+	for i := range n {
+		// The ids sort the ones due later first: the order an equality query without a sort answers in.
+		for prefix, entry := range map[string]string{"a": today, "b": gone} {
+			x, _ := pollEntryExpiry(entry, ttl)
+			if _, err := bw.Set(e.client.Doc(fmt.Sprintf("userLikes/%s%03d", prefix, i)), map[string]any{"pollVotes": []string{entry}, "pollVotesDueDays": []int64{pollDueDay(x)}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	bw.End()
+	res, err := e.repo.SweepPollVotes(ctx, now, ttl)
+	if err != nil || res.Pruned != n || res.Entries != n {
+		t.Fatalf("sweep = %+v, %v; want all %d expired entries pruned", res, err, n)
+	}
+}

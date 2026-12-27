@@ -16,18 +16,21 @@ import (
 
 type noteStore struct{ responds int }
 
-func (s *noteStore) CreateChallenge(context.Context, Challenge) (Challenge, error) {
+func (s *noteStore) CreateChallenge(context.Context, Challenge, ReviewerFilter) (Challenge, bool, error) {
+	return Challenge{}, false, nil
+}
+func (s *noteStore) GetChallenge(context.Context, string) (Challenge, error) {
 	return Challenge{}, nil
 }
-func (s *noteStore) RespondToChallenge(context.Context, string, string, bool, string, time.Time) (Challenge, error) {
+func (s *noteStore) RespondToChallenge(context.Context, string, string, string, bool, string, time.Time) (Challenge, error) {
 	s.responds++
 	return Challenge{}, nil
 }
 func (s *noteStore) VoteChallenge(context.Context, string, string, ChallengeVoteValue, time.Time) (Challenge, error) {
 	return Challenge{}, nil
 }
-func (s *noteStore) GetPostModLog(context.Context, string, int) ([]ModLogEntry, *Challenge, error) {
-	return nil, nil, nil
+func (s *noteStore) GetPostModLog(context.Context, string, int, string) (ModLogPage, error) {
+	return ModLogPage{}, nil
 }
 
 func (s *noteStore) ListPendingChallenges(context.Context, string, int) ([]Challenge, error) {

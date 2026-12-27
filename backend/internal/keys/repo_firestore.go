@@ -700,8 +700,10 @@ type claimTarget struct {
 // in the same write, so the poolCount invariant holds without reading it. Reads: the device query (at most 5 documents)
 // plus, per device and attempt, at most 2 pool queries of at most 1 document, plus at most 1 device read per device
 // (only after a failed batch): at most 15 without contention, at most 5 + 5 x (10 x 2 + 1) = 110 in the worst case.
-// Writes: per device one batch of 2 (only a committed batch writes), at most 10. LastSeenAt is never written.
-// Not atomic across devices: an error on a later device leaves the packages already taken from earlier ones consumed.
+// Writes: per device one batch of 2 (only a committed batch writes), at most 10. LastSeenAt is never written. Under a key
+// (withClaimKey) each attempt also reads the claim's record and each batch creates it: 1 read and 1 write more.
+// Not atomic across devices: an error on a later device leaves the packages already taken from earlier ones consumed; the
+// same call sent again under its key gets those back (claim_replay.go).
 //
 // The removal window (code review Minor 3, security audit L1; accepted, documented in keys.proto ClaimKeyPackages): the
 // removedAt skip is decided on the device query's read, and the claim batch has no precondition on removedAt. A REMOTE
@@ -741,7 +743,7 @@ func (r *FirestoreRepo) Claim(ctx context.Context, targetUID, excludeDeviceID st
 	out := make([]Claimed, 0, len(targets))
 	retries := 0
 	for _, tg := range targets {
-		c, present, n, err := r.claimOne(ctx, tg)
+		c, present, n, err := r.claimOne(ctx, tg, r.claimRecordOf(ctx, targetUID, tg.ref.ID))
 		retries += n
 		if err != nil {
 			logger.SetRequestField(ctx, fieldClaimRetries, retries)
@@ -763,7 +765,7 @@ func (r *FirestoreRepo) Claim(ctx context.Context, targetUID, excludeDeviceID st
 // pick comes back empty after a failure, or the attempts run out, one device read decides between leaving the device
 // out (deleted) and answering with its last-resort package, taken (with the signature key) from that fresh read. An
 // empty pool on the first pick uses the device query's own read.
-func (r *FirestoreRepo) claimOne(ctx context.Context, tg claimTarget) (c Claimed, present bool, retries int, err error) {
+func (r *FirestoreRepo) claimOne(ctx context.Context, tg claimTarget, rec *claimRecord) (c Claimed, present bool, retries int, err error) {
 	failed, contended := false, false
 	for attempt := 0; attempt < claimAttempts; attempt++ {
 		if attempt > 0 {
@@ -776,6 +778,14 @@ func (r *FirestoreRepo) claimOne(ctx context.Context, tg claimTarget) (c Claimed
 				return Claimed{}, false, retries, fmt.Errorf("keys: claim wait: %w", werr)
 			}
 		}
+		// What this call took before, or another send of it took meanwhile (its record then failed this one's batch).
+		took, err := rec.read(ctx)
+		if err != nil {
+			return Claimed{}, false, retries, err
+		}
+		if took != nil {
+			return Claimed{DeviceID: tg.ref.ID, SignatureKey: cloneBytes(tg.doc.SignatureKey), KeyPackage: took, HasKeyPackage: true, Replayed: true}, true, retries, nil
+		}
 		head, err := r.pickPoolDoc(ctx, tg.ref)
 		if err != nil {
 			return Claimed{}, false, retries, err
@@ -787,7 +797,7 @@ func (r *FirestoreRepo) claimOne(ctx context.Context, tg claimTarget) (c Claimed
 		if err := head.DataTo(&pd); err != nil {
 			return Claimed{}, false, retries, logger.RedactErr(fmt.Errorf("keys: decode package: %w", err), head.Ref.ID)
 		}
-		cerr := r.commitClaim(ctx, tg.ref, head.Ref)
+		cerr := r.commitClaim(ctx, tg.ref, head.Ref, func(b store.Batch) { rec.stage(b, pd.Data) })
 		switch {
 		case cerr == nil:
 			c = Claimed{DeviceID: tg.ref.ID, SignatureKey: cloneBytes(tg.doc.SignatureKey)}
@@ -795,8 +805,9 @@ func (r *FirestoreRepo) claimOne(ctx context.Context, tg claimTarget) (c Claimed
 			return c, true, retries, nil
 		case store.IsContention(cerr):
 			failed, contended = true, true // the write lost a lock race: nothing was written
-		case store.IsPreconditionFailed(cerr):
-			failed, contended = true, false // the picked document (or the device) is gone
+		case store.IsPreconditionFailed(cerr), status.Code(cerr) == codes.AlreadyExists:
+			// The picked document (or the device) is gone, or another send of this call took one: its record is read next.
+			failed, contended = true, false
 		default:
 			return Claimed{}, false, retries, logger.RedactErr(fmt.Errorf("keys: claim package: %w", cerr), head.Ref.ID)
 		}
@@ -826,7 +837,7 @@ func (r *FirestoreRepo) claimOne(ctx context.Context, tg claimTarget) (c Claimed
 
 // commitClaim is the compare-and-delete: one atomic batch that deletes the pool document only if it still exists and
 // decrements the device's poolCount (which fails if the device document is gone).
-func (r *FirestoreRepo) commitClaim(ctx context.Context, device, pkg *firestore.DocumentRef) error {
+func (r *FirestoreRepo) commitClaim(ctx context.Context, device, pkg *firestore.DocumentRef, record func(store.Batch)) error {
 	if r.beforeClaimCommit != nil {
 		if err := r.beforeClaimCommit(device.ID); err != nil {
 			return err
@@ -835,6 +846,7 @@ func (r *FirestoreRepo) commitClaim(ctx context.Context, device, pkg *firestore.
 	b := store.NewFirestoreBatch(r.client)
 	b.Delete(pkg, firestore.Exists)
 	b.Update(device, []firestore.Update{{Path: "poolCount", Value: firestore.Increment(-1)}})
+	record(b)
 	return b.Commit(ctx)
 }
 

@@ -10,7 +10,7 @@ import (
 )
 
 // RestrictionTTL is how long an instance trusts a read summary: a new restriction, or an overturned one, takes effect
-// within this long.
+// within this long on every instance, and at once on the one that wrote it (Forget).
 const RestrictionTTL = 60 * time.Second
 
 // maxCachedRestrictions bounds the cache; past it the least recently used entry is evicted per new one (never the
@@ -58,3 +58,7 @@ func (c *RestrictionCache) Get(ctx context.Context, uid string) (Restrictions, e
 	c.m.Set(uid, cachedRestrictions{r: r, at: now})
 	return r, nil
 }
+
+// Forget drops uid's summary, so this instance's next call reads the one just written
+// (FirestoreRepo.WithRestrictionsChanged).
+func (c *RestrictionCache) Forget(uid string) { c.m.Delete(uid) }

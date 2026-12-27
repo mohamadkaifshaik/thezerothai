@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"unicode/utf8"
@@ -21,10 +22,11 @@ import (
 
 // ChallengeStore is the persistence seam for ChallengeServer (*FirestoreRepo implements it).
 type ChallengeStore interface {
-	CreateChallenge(ctx context.Context, c Challenge) (Challenge, error)
-	RespondToChallenge(ctx context.Context, challengeID, authorUID string, accept bool, note string, now time.Time) (Challenge, error)
+	CreateChallenge(ctx context.Context, c Challenge, may ReviewerFilter) (out Challenge, replay bool, err error)
+	GetChallenge(ctx context.Context, id string) (Challenge, error)
+	RespondToChallenge(ctx context.Context, challengeID, authorUID, key string, accept bool, note string, now time.Time) (Challenge, error)
 	VoteChallenge(ctx context.Context, challengeID, voterUID string, vote ChallengeVoteValue, now time.Time) (Challenge, error)
-	GetPostModLog(ctx context.Context, postID string, limit int) ([]ModLogEntry, *Challenge, error)
+	GetPostModLog(ctx context.Context, postID string, limit int, token string) (ModLogPage, error)
 	ListPendingChallenges(ctx context.Context, reviewerUID string, limit int) ([]Challenge, error)
 }
 
@@ -74,6 +76,17 @@ func (s *ChallengeServer) guard(ctx context.Context) (string, error) {
 	return uid, nil
 }
 
+// canSee reports whether uid may see the post by the GetPost rules: only then may they review a challenge on it, so a
+// private community's or a protected account's post, or one whose author blocked them, never reaches them this way.
+func (s *ChallengeServer) canSee(ctx context.Context, uid, postID string) (bool, error) {
+	_, err := s.posts.GetForViewer(ctx, uid, postID)
+	var ae *apierr.Error
+	if errors.As(err, &ae) && ae.Code == connect.CodeNotFound {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (s *ChallengeServer) CreateChallenge(ctx context.Context, req *connect.Request[moderationv1.CreateChallengeRequest]) (*connect.Response[moderationv1.CreateChallengeResponse], error) {
 	uid, err := s.guard(ctx)
 	if err != nil {
@@ -100,6 +113,13 @@ func (s *ChallengeServer) CreateChallenge(ctx context.Context, req *connect.Requ
 				"daily challenge limit reached").WithMeta("limit", "challenges_daily")
 		}
 	}
+	// Only a challenge this call opened uses up the day's allowance: not a refused one, nor a retry's replay.
+	opened := false
+	defer func() {
+		if s.dailyCap != nil && !opened {
+			s.dailyCap.Refund(uid, 1)
+		}
+	}()
 	p, err := s.posts.GetForViewer(ctx, uid, m.GetPostId())
 	if err != nil {
 		return nil, err
@@ -111,7 +131,7 @@ func (s *ChallengeServer) CreateChallenge(ctx context.Context, req *connect.Requ
 		return nil, apierr.Validation("proposed_label", "proposed_label matches the current label")
 	}
 	now := s.now().UTC()
-	created, err := s.store.CreateChallenge(ctx, Challenge{
+	created, replay, err := s.store.CreateChallenge(ctx, Challenge{
 		ID:             s.ids.Generate(),
 		PostID:         p.ID,
 		PostAuthorID:   p.AuthorID,
@@ -124,10 +144,11 @@ func (s *ChallengeServer) CreateChallenge(ctx context.Context, req *connect.Requ
 		Stage:          ChallengeStageAuthorResponse,
 		CreatedAt:      now,
 		UpdatedAt:      now,
-	})
+	}, func(ctx context.Context, reviewer string) (bool, error) { return s.canSee(ctx, reviewer, p.ID) })
 	if err != nil {
 		return nil, err
 	}
+	opened = !replay
 	return connect.NewResponse(&moderationv1.CreateChallengeResponse{Challenge: created.toProto()}), nil
 }
 
@@ -147,7 +168,7 @@ func (s *ChallengeServer) RespondToChallenge(ctx context.Context, req *connect.R
 	if n := utf8.RuneCountInString(m.GetResponseNote()); n > maxChallengeNoteRunes || !utf8.ValidString(m.GetResponseNote()) {
 		return nil, apierr.Validation("response_note", fmt.Sprintf("response_note must be valid text of at most %d characters", maxChallengeNoteRunes))
 	}
-	updated, err := s.store.RespondToChallenge(ctx, m.GetChallengeId(), uid, m.GetAcceptProposedLabel(), m.GetResponseNote(), s.now())
+	updated, err := s.store.RespondToChallenge(ctx, m.GetChallengeId(), uid, m.GetIdempotencyKey(), m.GetAcceptProposedLabel(), m.GetResponseNote(), s.now())
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +196,16 @@ func (s *ChallengeServer) VoteChallenge(ctx context.Context, req *connect.Reques
 	default:
 		return nil, apierr.Validation("vote", "vote must be UPHOLD or REJECT")
 	}
+	c, err := s.store.GetChallenge(ctx, m.GetChallengeId())
+	if err != nil {
+		return nil, err
+	}
+	// Checked again at the vote: the account may have been blocked, or have left the community, since it was sampled.
+	if ok, err := s.canSee(ctx, uid, c.PostID); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, errChallengeNotFound()
+	}
 	updated, err := s.store.VoteChallenge(ctx, m.GetChallengeId(), uid, vote, s.now())
 	if err != nil {
 		return nil, err
@@ -194,16 +225,19 @@ func (s *ChallengeServer) GetPostModLog(ctx context.Context, req *connect.Reques
 	if _, err := s.posts.GetForViewer(ctx, uid, m.GetPostId()); err != nil {
 		return nil, err
 	}
-	entries, active, err := s.store.GetPostModLog(ctx, m.GetPostId(), int(m.GetPageSize()))
+	page, err := s.store.GetPostModLog(ctx, m.GetPostId(), int(m.GetPageSize()), m.GetPageToken())
+	if errors.Is(err, ErrBadPageToken) {
+		return nil, apierr.Validation("page_token", "page_token is not valid")
+	}
 	if err != nil {
 		return nil, err
 	}
-	resp := &moderationv1.GetPostModLogResponse{}
-	for _, e := range entries {
+	resp := &moderationv1.GetPostModLogResponse{NextPageToken: page.Next}
+	for _, e := range page.Entries {
 		resp.Entries = append(resp.Entries, e.toProto())
 	}
-	if active != nil {
-		resp.ActiveChallenge = active.toProto()
+	if page.Active != nil {
+		resp.ActiveChallenge = page.Active.toProto()
 	}
 	return connect.NewResponse(resp), nil
 }
@@ -219,6 +253,11 @@ func (s *ChallengeServer) ListPendingChallenges(ctx context.Context, req *connec
 	}
 	resp := &moderationv1.ListPendingChallengesResponse{}
 	for _, c := range list {
+		if ok, err := s.canSee(ctx, uid, c.PostID); err != nil {
+			return nil, err
+		} else if !ok {
+			continue
+		}
 		resp.Challenges = append(resp.Challenges, c.toProto())
 	}
 	return connect.NewResponse(resp), nil

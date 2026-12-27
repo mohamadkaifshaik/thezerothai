@@ -470,6 +470,7 @@ func (s *service) RemoveGroupMember(ctx context.Context, uid string, req *messag
 	if err != nil {
 		return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 	}
+	s.forgetGroupMark(ctx, target, gid)
 	if len(g.Members) == 0 {
 		s.deleteEmptyGroup(ctx, gid)
 	}
@@ -729,7 +730,8 @@ func (s *service) groupErr(ctx context.Context, uid, gid string, err error) erro
 	}
 	switch {
 	case errors.Is(err, errNotGroupAdmin):
-		return apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "only group admins can do this")
+		return apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "only group admins can do this").
+			WithMeta("reason", "not_group_admin")
 	case errors.Is(err, errGroupFull):
 		logger.SetRequestField(ctx, "limit_name", limitGroupMembers)
 		return limitReached(limitGroupMembers)

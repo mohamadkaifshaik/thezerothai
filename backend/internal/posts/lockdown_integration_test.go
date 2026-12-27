@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,5 +70,38 @@ func TestIntegration_SetPostLockdownCap(t *testing.T) {
 	cancel()
 	if err := r.SetPostLockdown(gone, id(201), true, "r", later); err == nil {
 		t.Fatal("a count that failed locked the post")
+	}
+}
+
+// Two lockdowns that arrive together cannot both take the last place.
+func TestIntegration_SetPostLockdownCapHoldsUnderRace(t *testing.T) {
+	c := newTestClient(t)
+	r := NewFirestoreRepo(c)
+	ctx := context.Background()
+	later := time.Now().Add(time.Hour)
+	id := func(n int) string { return fmt.Sprintf("89%017d", n) }
+	for i := range MaxLockedPosts + 5 {
+		doc := map[string]any{"authorId": "a"}
+		if i < MaxLockedPosts-1 {
+			doc["lockdown"], doc["lockdownExpiresAt"] = true, later
+		}
+		ref := c.Collection(postsCollection).Doc(id(i + 1))
+		if _, err := ref.Set(ctx, doc); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = ref.Delete(context.Background()) })
+	}
+	var wg sync.WaitGroup
+	var locked atomic.Int64
+	for i := MaxLockedPosts; i < MaxLockedPosts+5; i++ {
+		wg.Go(func() {
+			if err := r.SetPostLockdown(ctx, id(i+1), true, "r", later); err == nil {
+				locked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if locked.Load() != 1 {
+		t.Fatalf("%d lockdowns took the one place left", locked.Load())
 	}
 }

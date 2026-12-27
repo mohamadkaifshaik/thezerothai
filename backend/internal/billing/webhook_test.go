@@ -18,16 +18,17 @@ func TestWebhookRequiresAuthenticationAndDurableCommit(t *testing.T) {
 	const body = `{"event":{"id":"event-1","app_id":"app-test","app_user_id":"private-customer","environment":"SANDBOX","type":"INITIAL_PURCHASE"}}`
 	for _, tc := range []struct {
 		name, auth, body string
-		fail             bool
+		fail             error
 		code, calls      int
 	}{
-		{"valid", auth, body, false, 200, 1},
-		{"forged", "wrong", body, false, 401, 0},
-		{"invalid json", auth, "{", false, 400, 0},
-		{"wrong environment", auth, strings.Replace(body, "SANDBOX", "PRODUCTION", 1), false, 400, 0},
-		{"wrong app", auth, strings.Replace(body, "app-test", "foreign", 1), false, 400, 0},
-		{"commit failed", auth, body, true, 503, 1},
-		{"oversized", auth, strings.Repeat("x", 256*1024+1), false, 413, 0},
+		{"valid", auth, body, nil, 200, 1},
+		{"forged", "wrong", body, nil, 401, 0},
+		{"invalid json", auth, "{", nil, 400, 0},
+		{"wrong environment", auth, strings.Replace(body, "SANDBOX", "PRODUCTION", 1), nil, 400, 0},
+		{"wrong app", auth, strings.Replace(body, "app-test", "foreign", 1), nil, 400, 0},
+		{"commit failed", auth, body, errors.New("storage failure"), 503, 1},
+		{"event id reused for another body", auth, body, ErrInvalidInput, 400, 1},
+		{"oversized", auth, strings.Repeat("x", 256*1024+1), nil, 413, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -36,10 +37,7 @@ func TestWebhookRequiresAuthenticationAndDurableCommit(t *testing.T) {
 				if len(e.BodyHash) != 64 {
 					t.Fatal("missing payload hash")
 				}
-				if tc.fail {
-					return errors.New("storage failure")
-				}
-				return nil
+				return tc.fail
 			}), auth, Sandbox, []string{"app-test"})
 			if err != nil {
 				t.Fatal(err)
