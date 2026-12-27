@@ -293,6 +293,8 @@ jobs:
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
+          bash scripts/promotion/checks/check-rules-closed.sh firebase/firestore.rules firebase/storage.rules
+          bash scripts/promotion/smoke/storage-closed-smoke.sh "${FIREBASE_PROJECT_ID}"
           firebase deploy --only firestore:rules,firestore:indexes \
             --project "${FIREBASE_PROJECT_ID}" --non-interactive
 
@@ -459,6 +461,7 @@ jobs:
           APP_LINK_IDS_REQUIRED: android # "true" once an iPhone build ships
         run: |
           bash ../scripts/promotion/checks/check-recaptcha-site-key.sh
+          bash ../scripts/promotion/checks/check-web-auth-domain.sh
           flutter build web --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" --release \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=prod \

@@ -348,6 +348,8 @@ for wf in deploy-dev promote-prod; do
 done
 expect "authenticated smoke tests" 0 "$here/smoke-test.sh"
 expect "bookmarks smoke tests (dev-only, W2-16)" 0 "$here/bookmarks-smoke-test.sh"
+expect "features smoke tests" 0 "$here/features-smoke-test.sh"
+expect "closed rules and storage tests" 0 "$here/closed-test.sh"
 
 # --- check-until-dates.sh: a time-boxed marker must not outlive its date
 U="$p/checks/check-until-dates.sh"

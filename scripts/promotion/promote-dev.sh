@@ -218,10 +218,13 @@ if [ -n "${SMOKE_EMAIL:-}" ] && [ -n "${SMOKE_PASSWORD:-}" ]; then
   # Dev-only (never prod-smoke.sh): the strict bookmarks leg (List 200 with 0 rows; Add 400 FEATURE_DISABLED, or 404 not_found when the flag is on for the account),
   # same credentials and candidate URL, same fail-closed handling: any mismatch dies here, before traffic moves.
   bash "$here/smoke/bookmarks-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "bookmarks smoke failed"
+  # What a release can break and the two above do not see: the feeds, messages, billing, signing an upload, and a write (a post that is
+  # scheduled and cancelled). prod-canary.sh runs the same on prod's candidate.
+  bash "$here/smoke/features-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "features smoke failed"
 elif [ "$DRY_RUN" = "true" ]; then
-  echo "::notice::authenticated smoke SKIPPED: the smoke secrets are unavailable in this run, so the dev-only bookmarks smoke is skipped with it (expected for a dry run from a branch)"
+  echo "::notice::authenticated smoke SKIPPED: the smoke secrets are unavailable in this run, so the bookmarks and features smokes are skipped with it (expected for a dry run from a branch)"
 else
-  die "authenticated smoke is required when promoting: SMOKE_* secrets are missing (it also gates the dev-only bookmarks smoke)"
+  die "authenticated smoke is required when promoting: SMOKE_* secrets are missing (it also gates the bookmarks and features smokes)"
 fi
 
 if [ "$DRY_RUN" = "true" ]; then
@@ -294,4 +297,11 @@ check "$work/s5.json" "$ceil" "$env" serving || die "final state check failed"
 moved=0 # verified end to end; nothing left to roll back
 clear_marker
 move_serving_tag "$digest"
+# p8-t1 was put on one old revision by hand and nothing uses it. Remove these lines, the name in flag-ceiling.json and the prefix in
+# infra/terraform/envs/dev/main.tf once a deploy has said that it is gone.
+if [ -n "$(tag_revision "$work/s5.json" p8-t1)" ]; then
+  if traffic --remove-tags=p8-t1; then echo "::notice::removed the old traffic tag p8-t1"; else echo "::warning::could not remove the old traffic tag p8-t1"; fi
+else
+  echo "the old traffic tag p8-t1 is gone"
+fi
 echo "promoted $cand (last-good = $prev)"

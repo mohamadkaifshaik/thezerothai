@@ -166,6 +166,18 @@ docs-only #610 merged, and dev stayed on #608 until a manual dispatch). It fails
 `behind`), the compare data is missing or unreadable, or the API lists 300 files or more (its cap). `PATTERNS` in the script must equal
 `on.push.paths-ignore`; `test/run.sh` compares them and covers each case above.
 
+## features-smoke.sh (promote-dev, prod stage 10)
+`features-smoke.sh <base_url>` runs once on the 0% candidate, after the authenticated smoke: the timeline, notifications, messages, billing,
+a signed upload address, and a post that is scheduled for a month later and cancelled at once. Nobody but the smoke account sees any of it. A
+feature that is off passes as "off". If the smoke account itself may not post (email not verified, restricted, over a limit) that step is a
+warning. Try the prod account before a release: `prod-smoke.sh <base_url> 1 features`.
+
+## Rules: no rollback, but a check
+Clients never read or write Firestore or Storage, and the API's identity is not subject to rules, so a rules deploy cannot break a release and
+has nothing to roll back. What it could do is open the data: `check-rules-closed.sh` refuses any rule but `if false` before each deploy.
+`firebase/storage.rules` is not deployed, because no bucket is linked to Firebase Storage and the deploy would fail.
+`storage-closed-smoke.sh <project>` checks from outside that this is still so and that no bucket can be listed.
+
 ## authenticated-smoke.sh and prod-smoke.sh
 `authenticated-smoke.sh <base_url>` signs in as a smoke account and calls GetMe (unauthenticated: must be 401; authenticated: 200 with a
 handle) and GetProfile, printing only step names, HTTP codes and the handle, and ending with `authenticated smoke: PASS` or
