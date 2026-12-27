@@ -30,7 +30,8 @@ adb -s "$device" reverse "tcp:$port" "tcp:$port" || exit 1
 run crypto_engine_test flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/crypto_engine_test.dart -d "$device" "--dart-define=MLS_VECTORS_PORT=$port"
 for t in vault_key_channel_test vault_cipher_test vault_database_test vault_session_test device_keys_test; do
-  run "$t" flutter test "integration_test/$t.dart" -d "$device"
+  # The reporter is named: on GitHub Actions the default one words its last line in another way.
+  run "$t" flutter test --reporter expanded "integration_test/$t.dart" -d "$device"
 done
 
 if [ "${#failed[@]}" -gt 0 ]; then
