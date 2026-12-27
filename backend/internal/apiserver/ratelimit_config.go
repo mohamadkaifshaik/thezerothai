@@ -87,6 +87,14 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// that would block posting; it stays on the default bucket with the other article calls.
 	// ReportContent 5/min per user; the daily bound is the reports quota (20, 5 for new accounts).
 	rlReport := ratelimit.NewLimiter(cfg.RateLimit.ReportPerMinute, idleBucketTTL)
+	// Changes to the account itself (deletion, export, sessions, sign-in methods) share 10/min: each is one deliberate
+	// tap, and several call Firebase Auth. Ending sessions and deletion need a recent sign-in besides.
+	rlAccount := ratelimit.NewLimiter(10, idleBucketTTL)
+	// A device registers for push once per start or token change. UnregisterDevice stays on the default bucket, so
+	// nothing delays a sign-out.
+	rlPushDevice := ratelimit.NewLimiter(20, idleBucketTTL)
+	// A ticket opens one realtime connection.
+	rlRealtimeTicket := ratelimit.NewLimiter(10, idleBucketTTL)
 
 	// LikePost, UnlikePost, RepostPost and UndoRepost share one per-user bucket
 	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). They also share one daily cap, ENGAGEMENT_MUTATIONS_PER_DAY (default 1000;
@@ -328,6 +336,17 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			identityv1connect.IdentityServiceSuggestHandlesProcedure:                rlCheckHandle,
 			identityv1connect.IdentityServiceCreateProfileProcedure:                 rlHandleWrite,
 			identityv1connect.IdentityServiceChangeHandleProcedure:                  rlHandleWrite,
+			identityv1connect.IdentityServiceDeleteAccountProcedure:                 rlAccount,
+			identityv1connect.IdentityServiceRequestAccountExportProcedure:          rlAccount,
+			identityv1connect.IdentityServiceEndOtherSessionsProcedure:              rlAccount,
+			identityv1connect.IdentityServiceEndSessionProcedure:                    rlAccount,
+			identityv1connect.IdentityServiceConfirmSignInMethodsProcedure:          rlAccount,
+			identityv1connect.IdentityServiceRemoveSignInMethodProcedure:            rlAccount,
+			notificationsv1connect.NotificationServiceRegisterDeviceProcedure:       rlPushDevice,
+			messagingv1connect.MessagingServiceCreateRealtimeTicketProcedure:        rlRealtimeTicket,
+			moderationv1connect.ChallengeServiceCreateChallengeProcedure:            rlReport,
+			moderationv1connect.ChallengeServiceRespondToChallengeProcedure:         rlReport,
+			moderationv1connect.ChallengeServiceVoteChallengeProcedure:              rlEngagement,
 			billingv1connect.BillingServiceGetMySubscriptionProcedure:               rlBilling,
 			billingv1connect.BillingServiceGetAvailablePlansProcedure:               rlBilling,
 			billingv1connect.BillingServiceEnsureBillingIdentityProcedure:           rlBilling,

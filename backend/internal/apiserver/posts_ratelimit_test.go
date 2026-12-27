@@ -13,7 +13,10 @@ import (
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
+	identityv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
+	messagingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
 	moderationv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1/moderationv1connect"
+	notificationsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
 	timelinev1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1/timelinev1connect"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
@@ -42,11 +45,16 @@ func TestPostsBuckets_AreWiredAtTheADR0010Rates(t *testing.T) {
 		{"get profile relationship 60/min (ADR-0024 D10, own bucket)", graphv1connect.GraphServiceGetProfileRelationshipProcedure, 60},
 		{"list follow requests 20/min (ADR-0025 D13, the graph list bucket)", graphv1connect.GraphServiceListFollowRequestsProcedure, 20},
 		{"respond to follow request 60/min (ADR-0025 D13, own bucket)", graphv1connect.GraphServiceRespondToFollowRequestProcedure, 60},
+		{"delete account 10/min (account changes)", identityv1connect.IdentityServiceDeleteAccountProcedure, 10},
+		{"register device 20/min", notificationsv1connect.NotificationServiceRegisterDeviceProcedure, 20},
+		{"realtime ticket 10/min", messagingv1connect.MessagingServiceCreateRealtimeTicketProcedure, 10},
+		{"vote on a challenge 30/min (as a like)", moderationv1connect.ChallengeServiceVoteChallengeProcedure, 30},
 		{"get post 60/min (default bucket)", postsv1connect.PostServiceGetPostProcedure, 60},
 	}
 	cfg := defaultRateLimitCfg()
 	cfg.RateLimit.PerUserPerMinute = 60
 	cfg.RateLimit.PerIPPerMinute = 100000
+	cfg.RateLimit.LikesPerUserPerMinute = 30
 	rl := RateLimitConfig(cfg)
 
 	setUID := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
