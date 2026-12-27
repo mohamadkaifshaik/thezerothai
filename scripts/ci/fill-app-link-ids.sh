@@ -6,8 +6,9 @@
 #   APP_LINK_ANDROID_SHA256   comma-separated SHA-256 signing-certificate fingerprints (Play App Signing, and the
 #                             upload key if wanted), each 32 colon-separated hex pairs: AB:CD:...
 #   APP_LINK_APPLE_TEAM_ID    the 10-character Apple Developer Team ID
-#   APP_LINK_IDS_REQUIRED     "true": fail when a value is missing. Otherwise a missing value leaves its placeholder and
-#                             prints a warning (the links then open the browser, not the app).
+#   APP_LINK_IDS_REQUIRED     "true": fail when a value is missing; "android": fail when the Android one is (prod, until an
+#                             iPhone build ships). Otherwise a missing value leaves its placeholder and prints a
+#                             warning (the links then open the browser, not the app).
 #
 # A value that is set but malformed always fails, so a typo never ships.
 set -euo pipefail
@@ -27,10 +28,12 @@ android_placeholder=REPLACE_WITH_PLAY_APP_SIGNING_SHA256_FINGERPRINT
 apple_placeholder=REPLACE_WITH_APPLE_TEAM_ID
 required=${APP_LINK_IDS_REQUIRED:-false}
 missing=0
+case $required in true | false | android) ;; *) echo "fill-app-link-ids: APP_LINK_IDS_REQUIRED must be true, false or android" >&2; exit 1 ;; esac
 
+# warn_missing <variable> <platform>
 warn_missing() {
-	if [ "$required" = true ]; then
-		echo "fill-app-link-ids: $1 is not set (APP_LINK_IDS_REQUIRED=true)" >&2
+	if [ "$required" = true ] || [ "$required" = "$2" ]; then
+		echo "fill-app-link-ids: $1 is not set (APP_LINK_IDS_REQUIRED=$required)" >&2
 		missing=1
 	else
 		echo "::warning::fill-app-link-ids: $1 is not set; shared links will open the browser, not the app"
@@ -53,7 +56,7 @@ if [ -n "$fps" ]; then
 	sed -i.bak "s|\"$android_placeholder\"|$json|" "$assetlinks" && rm -f "$assetlinks.bak"
 	echo "fill-app-link-ids: assetlinks.json now lists ${#list[@]} fingerprint(s)"
 else
-	warn_missing APP_LINK_ANDROID_SHA256
+	warn_missing APP_LINK_ANDROID_SHA256 android
 fi
 
 team=${APP_LINK_APPLE_TEAM_ID:-}
@@ -66,7 +69,7 @@ if [ -n "$team" ]; then
 	sed -i.bak "s|$apple_placeholder|$team|g" "$aasa" && rm -f "$aasa.bak"
 	echo "fill-app-link-ids: apple-app-site-association now names team $team"
 else
-	warn_missing APP_LINK_APPLE_TEAM_ID
+	warn_missing APP_LINK_APPLE_TEAM_ID ios
 fi
 
 exit "$missing"

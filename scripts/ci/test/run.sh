@@ -474,6 +474,12 @@ if grep -q '::warning::' "$tmp/out" && grep -q REPLACE_WITH_APPLE_TEAM_ID "$al/.
 new_web
 expect applinks-required-fails 1 env -u APP_LINK_ANDROID_SHA256 -u APP_LINK_APPLE_TEAM_ID APP_LINK_IDS_REQUIRED=true bash "$ci/fill-app-link-ids.sh" "$al"
 new_web
+expect applinks-android-required-fails 1 env -u APP_LINK_ANDROID_SHA256 APP_LINK_APPLE_TEAM_ID=AB12CD34EF APP_LINK_IDS_REQUIRED=android bash "$ci/fill-app-link-ids.sh" "$al"
+new_web
+expect applinks-android-required-ok 0 env -u APP_LINK_APPLE_TEAM_ID APP_LINK_ANDROID_SHA256="$fp1" APP_LINK_IDS_REQUIRED=android bash "$ci/fill-app-link-ids.sh" "$al"
+new_web
+expect_err applinks-required-typo 'must be true, false or android' env APP_LINK_IDS_REQUIRED=yes bash "$ci/fill-app-link-ids.sh" "$al"
+new_web
 expect applinks-fill 0 env APP_LINK_ANDROID_SHA256="$fp1, $fp2" APP_LINK_APPLE_TEAM_ID=AB12CD34EF APP_LINK_IDS_REQUIRED=true bash "$ci/fill-app-link-ids.sh" "$al"
 if python3 -c '
 import json, sys
