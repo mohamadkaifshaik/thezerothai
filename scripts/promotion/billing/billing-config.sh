@@ -3,8 +3,16 @@
 # calls and no secret contents. References must name pinned Secret Manager versions.
 set -euo pipefail
 fail() { echo "FAIL: billing configuration $*" >&2; exit 2; }
-case ${BILLING_CONFIG_ENABLED:-false} in
-  '' | false) exit 0 ;;
+# "false" is the kill switch: Cloud Run carries settings from revision to revision, so billing stays on until they are removed.
+# Removing one that is not there does nothing. Unset leaves the service as it is (an environment that never had billing).
+case ${BILLING_CONFIG_ENABLED:-} in
+  '') exit 0 ;;
+  false)
+    printf '%s\0' \
+      "--remove-env-vars=BILLING_WEBHOOK_ENABLED,BILLING_SANDBOX_ENABLED,BILLING_PURCHASES_ENABLED,REVENUECAT_PURCHASE_ENVIRONMENT,REVENUECAT_WEBHOOK_APP_IDS,REVENUECAT_PRODUCTS_JSON" \
+      "--remove-secrets=REVENUECAT_SECRET_API_KEY,REVENUECAT_WEBHOOK_AUTHORIZATION,REVENUECAT_WEBHOOK_SIGNING_SECRET"
+    exit 0
+    ;;
   true) ;;
   *) fail "opt-in must be true or false" ;;
 esac

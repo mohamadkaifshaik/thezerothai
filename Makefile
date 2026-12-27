@@ -45,7 +45,7 @@ EMULATOR_PROJECT := demo-dzeroth-local
 # `bash scripts/...` is a single cmd.exe-safe command line (see dev below).
 EMULATOR_TMP := bash scripts/with-private-tmp.sh
 
-.PHONY: proto ci emulators test-int test-int-shard test-int-cover dev cost loadtest fmt vet test test-shard test-cover buf-check lint flutter-analyze flutter-test e2ee-smoke help
+.PHONY: proto ci emulators test-int test-int-shard test-int-cover dev cost loadtest fmt vet test test-shard test-cover buf-check proto-check lint flutter-analyze flutter-test e2ee-smoke help
 
 help:
 	@echo "Targets: proto ci emulators test-int dev cost loadtest fmt vet test"
@@ -120,16 +120,31 @@ test-cover:
 ## under the required check "make ci (...)".
 ci: fmt vet test buf-check lint flutter-analyze flutter-test
 
-## buf-check: buf lint + buf breaking against origin/main (needs full git history for the baseline).
+## buf-check: buf lint, then buf breaking against origin/main and against the newest release tag: main says what this change
+## breaks, the tag what it breaks for the apps people have installed (they are hundreds of commits behind). Needs full history and
+## tags. A missing baseline is skipped on a laptop and fails in CI, where it would mean that nothing was checked.
 buf-check:
 	@echo "==> buf lint"
 	"$(BUF)" lint $(PROTO_DIR)
-	@echo "==> buf breaking (against origin/main, tolerant of a missing ref/baseline e.g. first commit / no remote / proto not pushed yet)"
+	@echo "==> buf breaking (against origin/main)"
 	@if git rev-parse --verify --quiet origin/main >/dev/null 2>&1 && git cat-file -e origin/main:$(PROTO_DIR) 2>/dev/null; then \
 		"$(BUF)" breaking $(PROTO_DIR) --against '.git#branch=origin/main,subdir=proto'; \
-	else \
-		echo "no $(PROTO_DIR)/ found at origin/main - skipping buf breaking"; \
-	fi
+	elif [ -n "$${CI:-}" ]; then echo "::error::no $(PROTO_DIR)/ at origin/main: the API contract was not checked"; exit 1; \
+	else echo "no $(PROTO_DIR)/ found at origin/main - skipping buf breaking"; fi
+	@tag=$$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1); \
+	if [ -n "$$tag" ]; then \
+		echo "==> buf breaking (against the newest release, $$tag)"; \
+		"$(BUF)" breaking $(PROTO_DIR) --against ".git#tag=$$tag,subdir=proto"; \
+	elif [ -n "$${CI:-}" ]; then echo "::error::no release tag in the checkout: the contract with installed apps was not checked"; exit 1; \
+	else echo "no release tag - skipping"; fi
+
+## proto-check: the committed generated code is what `buf generate` makes of proto/ today. app/lib/gen/google is left out: those
+## files come from buf itself and change with its version. Uses the remote plugins (network).
+proto-check:
+	cd $(PROTO_DIR) && "$(BUF)" generate
+	@changed=$$(git status --porcelain -- backend/gen app/lib/gen ':!app/lib/gen/google'); \
+	if [ -n "$$changed" ]; then echo "$$changed"; echo "FAIL: generated code differs from proto/: run make proto and commit the result"; exit 1; fi
+	@git checkout -q -- app/lib/gen/google
 
 ## lint: golangci-lint when it is installed (CI runs it through golangci-lint-action instead).
 lint:
