@@ -27,7 +27,7 @@ String relationshipErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       emailNotVerifiedMessage: 'Please verify your email address to continue.',
-      fallback: error.message,
+      fallback: 'Something went wrong. Please try again.',
     ),
   };
 }

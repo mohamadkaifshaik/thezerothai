@@ -186,9 +186,11 @@ class UserListCubit extends Cubit<UserListState> {
     emit(state.copyWith(items: [item, ...state.items]));
   }
 
-  /// Restores a row removed by [removeUser] (undo, or rollback on failure).
+  /// Restores a row removed by [removeUser] (undo, or rollback on failure),
+  /// unless a load brought it back meanwhile.
   void restoreItem(graph.UserListItem item, int index) {
     if (isClosed) return;
+    if (state.items.any((i) => i.user.userId == item.user.userId)) return;
     final items = [...state.items];
     items.insert(index.clamp(0, items.length), item);
     emit(state.copyWith(items: items));
