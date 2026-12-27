@@ -453,6 +453,7 @@ order promote-prod.yml check-release-commit.sh google-github-actions/auth@ "prod
   "bash scripts/promotion/deploy-media-screen.sh" '=10"' "prod-canary.sh record" "prod-rollback.sh disarm" "if: always()" "prod-rollback.sh recover" \
   "prod-canary.sh verify" "prod-rollback.sh arm 100" '=100"' "prod-canary.sh confirm" "prod-rollback.sh disarm" "if: always()" "prod-rollback.sh recover" \
   "firebase deploy --only hosting"
+expect "hosting smoke" 0 "$here/hosting-smoke-test.sh"
 expect "release commit gate" 0 "$here/release-commit-test.sh"
 expect "prod rollback" 0 "$here/prod-rollback-test.sh"
 expect "wait for composite and single-field indexes" 0 "$here/wait-indexes-test.sh"

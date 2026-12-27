@@ -75,6 +75,7 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 const (
@@ -293,7 +294,8 @@ func (s *OrphanSweeper) Sweep(ctx context.Context, now time.Time, limit int) (Or
 			defer func() {
 				if rec := recover(); rec != nil {
 					if s.d.Log != nil {
-						s.d.Log.ErrorContext(ctx, "media_orphan_sweep_panic", "panic", fmt.Sprintf("%T", rec)) // the type only: a value can carry a uid
+						// The type only: a value can carry a uid.
+						mw.ReportError(ctx, s.d.Log, "media/orphan_sweep", fmt.Errorf("panic of type %T", rec))
 					}
 					record(OrphanSweepResult{}, fmt.Errorf("media: orphan sweep: panic of type %T", rec))
 				}

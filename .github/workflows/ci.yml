@@ -47,8 +47,6 @@ env:
   # Keep in step with crypto/rust-toolchain.toml (.github/actions/setup-rust checks it and fails if they differ).
   RUST_VERSION: "1.100.0"
   BUF_VERSION: "1.47.2"
-  # Keep in step with the npx pin in the Makefile (FIREBASE).
-  FIREBASE_TOOLS_VERSION: "15.32.0"
 
 jobs:
   # Which job groups this change needs. Job-level `if:` only (never `on.pull_request.paths`: a workflow that does not run
@@ -136,6 +134,15 @@ jobs:
 
       - name: make fmt vet buf-check
         run: make fmt vet buf-check
+
+      # Only when the change touches the contract or its generated code: the remote plugins are rate-limited per runner address.
+      - name: Generated code matches proto/
+        run: |
+          if [ "$(git rev-list --parents -n 1 HEAD | wc -w)" = 3 ] && git diff --quiet HEAD^1 HEAD -- proto backend/gen app/lib/gen; then
+            echo "proto/ and the generated code are unchanged"
+          else
+            make proto-check
+          fi
 
       - name: Cache govulncheck binary
         id: govulncheck-cache
@@ -260,7 +267,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.flutter != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 15 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    timeout-minutes: 25 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -272,6 +279,19 @@ jobs:
 
       - name: make flutter-analyze
         run: make flutter-analyze
+
+      # The web build a deploy makes, with made-up public values: a break here otherwise shows first in deploy-dev, after the merge.
+      - name: flutter build web --release, as the deploys do
+        working-directory: app
+        env:
+          APP_LINK_ANDROID_SHA256: "00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF"
+          APP_LINK_IDS_REQUIRED: android
+        run: |
+          set -euo pipefail
+          flutter build web --release --dart-define=USE_EMULATORS=false --dart-define=FIREBASE_ENV=prod \
+            --dart-define=API_BASE_URL=/api --dart-define=RECAPTCHA_SITE_KEY=6LcCI0000000000000000000000000000000000
+          bash ../scripts/prepare-web-landing.sh build/web
+          bash ../scripts/ci/fill-app-link-ids.sh build/web
 
   flutter-test:
     name: flutter test (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
@@ -505,7 +525,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.android != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    timeout-minutes: 60 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -572,6 +592,11 @@ jobs:
         working-directory: app
         run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
 
+      # Notifications and their receiver, on the JVM with Robolectric. The Keystore channel needs a device: nightly.yml crypto-android.
+      - name: Kotlin unit tests
+        working-directory: app/android
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: The APK does not bundle FFmpeg or GPL native codecs
         run: |
           set -euo pipefail
@@ -607,6 +632,22 @@ jobs:
               exit 1
             fi
           done
+
+      # The bundle release-prod.yml builds: R8, obfuscation and the stripped Rust library. Only a tag built it before, so a rule R8 needs
+      # was found in a release. Unsigned, and nothing is sent to Crashlytics.
+      - name: flutter build appbundle --release (R8, obfuscated)
+        working-directory: app
+        env:
+          ORG_GRADLE_PROJECT_dzerothExternalReleaseSigning: "true"
+          ORG_GRADLE_PROJECT_dzerothUploadMapping: "false"
+          CARGO_PROFILE_RELEASE_STRIP: none # Gradle strips the packaged copy; the full one is for reading native crashes
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols
+
+      - name: The release bundle is complete, stripped and readable
+        run: |
+          bash scripts/ci/check-android-bundle.sh app/build/app/outputs/bundle/release/app-release.aab \
+            app/build/app/outputs/symbols app/build/dzmls_flutter/rustJniLibs/release app/build/app/outputs/mapping/release/mapping.txt
 
   # Summary under the required check name. always(): GitHub counts a skipped required check as passed, so this job must
   # run, and fail, when any job above failed or was cancelled. A job is expected to be `skipped` exactly when `changes`
@@ -675,27 +716,8 @@ jobs:
           restore-keys: |
             firebase-emulators-${{ runner.os }}-v15-
 
-      # firebase-tools (about 20 s of npm install) lives in its own npm prefix, cached per Node and firebase-tools version.
-      # The install step still checks the version it finds, so a bad or partial cache restore re-installs instead of failing.
-      - name: Node version (cache key)
-        id: node
-        run: echo "version=$(node --version)" >>"$GITHUB_OUTPUT"
-
-      - name: Cache firebase-tools
-        id: fbt
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/firebase-tools-npm
-          key: firebase-tools-${{ runner.os }}-node${{ steps.node.outputs.version }}-${{ env.FIREBASE_TOOLS_VERSION }}
-
-      - name: Install firebase-tools
-        run: |
-          prefix="$HOME/.cache/firebase-tools-npm"
-          if [ "$(PATH="$prefix/bin:$PATH" firebase --version 2>/dev/null | tail -n 1)" != "$FIREBASE_TOOLS_VERSION" ]; then
-            npm install -g --prefix "$prefix" "firebase-tools@${FIREBASE_TOOLS_VERSION}"
-          fi
-          echo "$prefix/bin" >>"$GITHUB_PATH"
-          PATH="$prefix/bin:$PATH" firebase --version
+      # The release binary, checked against its sha256 (what the deploy workflows use too).
+      - uses: ./.github/actions/setup-firebase
 
       - name: make test-int-shard
         env:
@@ -811,24 +833,7 @@ jobs:
           restore-keys: |
             firebase-emulators-${{ runner.os }}-v15-
 
-      - name: Node version (cache key)
-        id: node
-        run: echo "version=$(node --version)" >>"$GITHUB_OUTPUT"
-
-      - name: Cache firebase-tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/firebase-tools-npm
-          key: firebase-tools-${{ runner.os }}-node${{ steps.node.outputs.version }}-${{ env.FIREBASE_TOOLS_VERSION }}
-
-      - name: Install firebase-tools
-        run: |
-          prefix="$HOME/.cache/firebase-tools-npm"
-          if [ "$(PATH="$prefix/bin:$PATH" firebase --version 2>/dev/null | tail -n 1)" != "$FIREBASE_TOOLS_VERSION" ]; then
-            npm install -g --prefix "$prefix" "firebase-tools@${FIREBASE_TOOLS_VERSION}"
-          fi
-          echo "$prefix/bin" >>"$GITHUB_PATH"
-          PATH="$prefix/bin:$PATH" firebase --version
+      - uses: ./.github/actions/setup-firebase
 
       # Resolve the Dart packages before the timed step, so its budget is the scenario's own (and a pub outage reads as one).
       - name: flutter pub get
@@ -890,7 +895,7 @@ jobs:
 
       - name: shellcheck
         if: steps.gate.outputs.run == 'true'
-        run: shellcheck -x -P SCRIPTDIR -S warning scripts/promotion/*.sh scripts/promotion/checks/*.sh scripts/promotion/smoke/*.sh scripts/promotion/billing/*.sh scripts/promotion/test/*.sh scripts/promotion/test/fakebin/* scripts/ci/*.sh scripts/ci/test/*.sh scripts/auth/*.sh
+        run: shellcheck -x -P SCRIPTDIR -S warning scripts/*.sh scripts/csp/*.sh scripts/crypto/*.sh scripts/promotion/*.sh scripts/promotion/checks/*.sh scripts/promotion/smoke/*.sh scripts/promotion/billing/*.sh scripts/promotion/test/*.sh scripts/promotion/test/fakebin/* scripts/ci/*.sh scripts/ci/test/*.sh scripts/auth/*.sh
 
       - name: actionlint
         if: steps.gate.outputs.run == 'true'

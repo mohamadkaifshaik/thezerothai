@@ -594,8 +594,15 @@ jobs:
           firebase deploy --only hosting \
             --project "${FIREBASE_PROJECT_ID}" --non-interactive
 
+      - name: Smoke the web app through Hosting
+        if: steps.stage.outputs.stage == '100'
+        timeout-minutes: 5
+        env:
+          APP_LINKS_REQUIRED: "true"
+        run: bash scripts/promotion/smoke/hosting-smoke.sh https://dzeroth.com app/build/web
+
       # The API is verified by now, so it stays: only the web app is behind, and the API serves the previous one too.
-      - name: What to do when only the web deploy failed
+      - name: What to do when only the web app failed
         if: failure() && steps.verified_100.outcome == 'success'
         run: |
-          echo "::error title=The API is promoted, the web app is not::Start stage 100 again from this tag with the same canary_run_id (within 24 hours of stage 10). It redeploys the web app."
+          echo "::error title=The API is promoted, the web app is not::To try again, start stage 100 from this tag with the same canary_run_id (within 24 hours of stage 10). To go back, open Firebase console > Hosting > Release history and roll back to the release before this one; the API serves it too."

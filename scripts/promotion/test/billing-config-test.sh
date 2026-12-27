@@ -4,9 +4,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 script=$here/../billing/billing-config.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export BILLING_CONFIG_ENABLED=false
-bash "$script" > "$work/args"
-[ ! -s "$work/args" ] || { echo "disabled billing changed candidate configuration" >&2; exit 1; }
+BILLING_CONFIG_ENABLED='' bash "$script" > "$work/args"
+[ ! -s "$work/args" ] || { echo "unset billing changed candidate configuration" >&2; exit 1; }
+# the kill switch removes every setting that turning billing on writes
+BILLING_CONFIG_ENABLED=false bash "$script" | tr '\0' '\n' > "$work/removed"
+[ "$(wc -l < "$work/removed")" -eq 2 ]
 export BILLING_CONFIG_ENABLED=true
 export BILLING_PURCHASES_ENABLED=false
 export REVENUECAT_PURCHASE_ENVIRONMENT=SANDBOX
@@ -18,6 +20,9 @@ export REVENUECAT_WEBHOOK_SIGNING_SECRET_REF=rc-webhook-signing:3
 bash "$script" > "$work/args"
 tr '\0' '\n' < "$work/args" > "$work/text"
 [ "$(wc -l < "$work/text")" -eq 2 ]
+for name in $(grep -oE '(BILLING|REVENUECAT)_[A-Z_]+=' "$work/text" | tr -d = | sort -u); do
+  grep -qE "[=,]$name(,|\$)" "$work/removed" || { echo "the kill switch leaves $name on the service" >&2; exit 1; }
+done
 grep -qF 'BILLING_PURCHASES_ENABLED=false' "$work/text"
 grep -qF 'REVENUECAT_PURCHASE_ENVIRONMENT=SANDBOX' "$work/text"
 grep -qF 'REVENUECAT_SECRET_API_KEY=rc-api-key:1' "$work/text"

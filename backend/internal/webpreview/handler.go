@@ -17,6 +17,7 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 var (
@@ -252,7 +253,7 @@ func (h *Handler) serveByKey(
 	data, err := fetch(r.Context(), key)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
-			h.log.Warn(logEvent, "err", err)
+			h.log.WarnContext(r.Context(), logEvent, "err", logger.ScrubErr(err).Error())
 		}
 		h.renderNotFound(w, r)
 		return
@@ -293,7 +294,7 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 		cr, err := h.rankings.GetPublicCreatorRank(r.Context(), handle, win)
 		if err != nil || cr == nil {
 			if err != nil && !errors.Is(err, ErrNotFound) {
-				h.log.Warn("webpreview_creator_rank_error", "err", err)
+				h.log.WarnContext(r.Context(), "webpreview_creator_rank_error", "err", logger.ScrubErr(err).Error())
 			}
 			h.renderNotFound(w, r)
 			return
@@ -316,7 +317,7 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 		lb, err := h.rankings.GetPublicLeaderboard(r.Context(), scope, geo, win, cat)
 		if err != nil || lb == nil {
 			if err != nil && !errors.Is(err, ErrNotFound) {
-				h.log.Warn("webpreview_rankings_error", "err", err)
+				h.log.WarnContext(r.Context(), "webpreview_rankings_error", "err", logger.ScrubErr(err).Error())
 			}
 			h.renderNotFound(w, r)
 			return
@@ -446,7 +447,7 @@ func (h *Handler) renderNotFound(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) renderHTML(w http.ResponseWriter, r *http.Request, status int, data pageData) {
 	var buf bytes.Buffer
 	if err := pageTemplates.ExecuteTemplate(&buf, "layout", data); err != nil {
-		h.log.Error("webpreview_template_error", "err", err)
+		h.log.ErrorContext(r.Context(), "webpreview_template_error", "err", logger.ScrubErr(err).Error())
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -504,7 +505,7 @@ func (h *Handler) serveOGMedia(w http.ResponseWriter, r *http.Request, rest stri
 	post, err := h.posts.GetPublicPost(r.Context(), postID)
 	if err != nil || post == nil || idx >= len(post.Media) {
 		if err != nil && !errors.Is(err, ErrNotFound) {
-			h.log.Warn("webpreview_og_media_error", "err", err)
+			h.log.WarnContext(r.Context(), "webpreview_og_media_error", "err", logger.ScrubErr(err).Error())
 		}
 		h.mediaNotFound(w)
 		return

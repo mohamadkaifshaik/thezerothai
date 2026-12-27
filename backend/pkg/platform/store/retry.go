@@ -43,7 +43,7 @@ func IsPreconditionFailed(err error) bool {
 // Wait sleeps for a full-jitter delay in [0, ceiling), returning ctx.Err() if the context ends first. Full
 // jitter de-synchronises concurrent retries that lost the same lock race.
 func Wait(ctx context.Context, ceiling time.Duration) error {
-	t := time.NewTimer(rand.N(max(ceiling, 1)))
+	t := time.NewTimer(rand.N(max(ceiling, 1))) //nolint:gosec // G404: spreads retries, not a secret
 	defer t.Stop()
 	select {
 	case <-ctx.Done():

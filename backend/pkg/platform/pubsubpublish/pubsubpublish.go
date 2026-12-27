@@ -17,6 +17,9 @@ import (
 	pubsub "google.golang.org/api/pubsub/v1"
 
 	"google.golang.org/api/option"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpush"
 )
 
 // publishTimeout bounds every publish (project rule: every outbound call has a deadline).
@@ -68,7 +71,12 @@ func (p *Publisher) Publish(ctx context.Context, data []byte) error {
 	if err != nil {
 		return err
 	}
-	req := &pubsub.PublishRequest{Messages: []*pubsub.PubsubMessage{{Data: base64.StdEncoding.EncodeToString(data)}}}
+	msg := &pubsub.PubsubMessage{Data: base64.StdEncoding.EncodeToString(data)}
+	if trace := logger.TraceFromContext(ctx); trace != "" {
+		// The delivery is a request of its own, with a trace of its own: this names the one that published it.
+		msg.Attributes = map[string]string{pubsubpush.OriginTraceAttribute: trace}
+	}
+	req := &pubsub.PublishRequest{Messages: []*pubsub.PubsubMessage{msg}}
 	resp, err := svc.Projects.Topics.Publish(p.topic, req).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("pubsubpublish: publish: %w", err)

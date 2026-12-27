@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // proxySheets lets a test build the env first and point its maker at a server that reads the env's objects.
@@ -128,6 +130,21 @@ func TestSheetHandler_IgnoresUnknownFields(t *testing.T) {
 	}
 	if got := post(known + `,"added_later":{"a":1}}`); got != want {
 		t.Errorf("with an unknown field: status %d, want %d as without it", got, want)
+	}
+}
+
+// The API's trace reaches media-screen, so the two services' log lines join.
+func TestRemoteSheets_ForwardsTheTrace(t *testing.T) {
+	const trace = "projects/p/traces/0af7651916cd43dd8448eb211c80319c"
+	var got string
+	srv := httptest.NewServer(logger.TraceMiddleware("p", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = logger.TraceFromContext(r.Context())
+		w.WriteHeader(http.StatusInternalServerError)
+	})))
+	defer srv.Close()
+	_, _ = newRemoteSheets(srv.URL, srv.Client()).MakeSheet(logger.WithTrace(context.Background(), trace), SheetRequest{})
+	if got != trace {
+		t.Errorf("trace = %q, want %q", got, trace)
 	}
 }
 

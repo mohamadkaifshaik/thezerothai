@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -22,6 +24,31 @@ fun releaseSigningValue(property: String, envVar: String): String? =
     (releaseKeyProperties.getProperty(property) ?: System.getenv(envVar))
         ?.takeIf { it.isNotBlank() }
 
+// The build's --dart-define values, as the Flutter tool passes them: base64, joined with commas.
+val dartDefines: Map<String, String> =
+    (project.findProperty("dart-defines") as String?).orEmpty()
+        .split(",")
+        .filter { it.isNotEmpty() }
+        .map { String(Base64.getDecoder().decode(it)) }
+        .associate { it.substringBefore("=") to it.substringAfter("=", "") }
+
+// Same rule as AppConfig.resolveFirebaseEnv: anything but "prod" is dev (the app itself refuses a typo).
+val isProdBuild = dartDefines["FIREBASE_ENV"] == "prod"
+
+// Push and Crashlytics read google-services.json, the Dart side reads FIREBASE_ENV. A build that mixes the two projects would sign in
+// to one and register for push in the other.
+run {
+    val expected = if (isProdBuild) "dzeroth-prod" else "dzeroth-dev"
+    val services = JsonSlurper().parse(file("google-services.json")) as Map<*, *>
+    val actual = (services["project_info"] as Map<*, *>)["project_id"]
+    if (actual != expected) {
+        throw GradleException(
+            "android/app/google-services.json is for $actual, but this build is for $expected (--dart-define=FIREBASE_ENV). " +
+                "For a prod build copy android/google-services.prod.json over it, and restore it afterwards."
+        )
+    }
+}
+
 android {
     namespace = "com.dzeroth.dzeroth"
     compileSdk = flutter.compileSdkVersion
@@ -44,6 +71,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The one web address whose links open this build (AndroidManifest.xml).
+        manifestPlaceholders["appLinkHost"] = if (isProdBuild) "dzeroth.com" else "dzeroth-dev.web.app"
     }
 
     signingConfigs {
@@ -77,20 +106,29 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // R8 renames classes, so Crashlytics needs the mapping of each release. The plugin sends it while the bundle is built; CI's
+            // trial build turns that off (-PdzerothUploadMapping=false).
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = project.findProperty("dzerothUploadMapping") != "false"
+            }
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile != null) {
                 signingConfig = releaseSigning
-            } else if (project.findProperty("dzerothRequireReleaseSigning") == "true") {
+            } else if (project.findProperty("dzerothExternalReleaseSigning") == "true") {
+                // Tagged releases sign the AAB on a separate runner holding the upload key.
+                signingConfig = null
+            } else if (
+                project.findProperty("dzerothRequireReleaseSigning") == "true" ||
+                // This block also runs for a debug build, which needs no upload key.
+                (isProdBuild && gradle.startParameter.taskNames.any { it.contains("Release") })
+            ) {
                 throw GradleException(
-                    "Release signing is required (-PdzerothRequireReleaseSigning=true) but no upload " +
-                        "key is configured. Provide android/key.properties (storeFile, storePassword, " +
+                    "A prod release (or -PdzerothRequireReleaseSigning=true) needs the upload key, and none is " +
+                        "configured. Provide android/key.properties (storeFile, storePassword, " +
                         "keyAlias, keyPassword) or set DZEROTH_UPLOAD_STORE_FILE, " +
                         "DZEROTH_UPLOAD_STORE_PASSWORD, DZEROTH_UPLOAD_KEY_ALIAS and " +
                         "DZEROTH_UPLOAD_KEY_PASSWORD. See app/README.md."
                 )
-            } else if (project.findProperty("dzerothExternalReleaseSigning") == "true") {
-                // Tagged releases sign the AAB on a separate runner holding the upload key.
-                signingConfig = null
             } else {
                 logger.warn(
                     "WARNING: no release upload key configured; signing the release build with the " +
@@ -112,8 +150,25 @@ flutter {
     source = "../.."
 }
 
+// Robolectric would download its Android runtime during the tests, outside Gradle's cache and retries. Gradle fetches it instead.
+val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }
+val robolectricRuntimeDir = tasks.register<Copy>("robolectricRuntimeDir") {
+    from(robolectricRuntime)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricRuntimeDir)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
+
 dependencies {
     val media3Version = "1.9.2"
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    // The runtime of the SDK the tests name (@Config(sdk = [34])); the i7 belongs to this Robolectric version.
+    robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
 }

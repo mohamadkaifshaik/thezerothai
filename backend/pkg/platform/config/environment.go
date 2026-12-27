@@ -124,6 +124,12 @@ func loadDeploymentIdentity(env string) (deploymentIdentity, error) {
 		case len(allowedEmails) == 0:
 			return deploymentIdentity{}, fmt.Errorf("config: INTERNAL_OIDC_ALLOWED_EMAILS is required in env %q", env)
 		}
+		if err := checkHTTPSURL(env, "INTERNAL_OIDC_AUDIENCE", internalOIDCAudience); err != nil {
+			return deploymentIdentity{}, err
+		}
+		if err := checkEmails("INTERNAL_OIDC_ALLOWED_EMAILS", allowedEmails); err != nil {
+			return deploymentIdentity{}, err
+		}
 	}
 
 	return deploymentIdentity{emulator: authEmulator, audience: internalOIDCAudience, allowedEmails: allowedEmails}, nil

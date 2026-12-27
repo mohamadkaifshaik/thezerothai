@@ -1,11 +1,13 @@
 package engagement
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"runtime/debug"
 	"sync"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 var errFlightPanic = errors.New("engagement: like flight panicked")
@@ -63,7 +65,7 @@ func (f *flight) do(key string, fn func() (any, error)) (<-chan flightResult, bo
 			if r := recover(); r != nil {
 				// No request ctx here (the flight goroutine outlives it), so this record carries no trace id.
 				// The panic's type only: its value can carry a uid or an id.
-				slog.Error("engagement: like flight panicked", "panic", fmt.Sprintf("%T", r), "stack", string(debug.Stack()))
+				mw.ReportError(context.Background(), slog.Default(), "engagement/like_flight", fmt.Errorf("panic of type %T", r))
 				c.err = fmt.Errorf("%w: %T", errFlightPanic, r)
 			}
 			f.mu.Lock()

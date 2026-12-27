@@ -347,6 +347,11 @@ resource "google_project_iam_custom_role" "tf_plan_reader" {
     "monitoring.dashboards.list",
     "monitoring.uptimeCheckConfigs.get",
     "monitoring.uptimeCheckConfigs.list",
+    // google_monitoring_custom_service and google_monitoring_slo (modules/monitoring/reliability.tf).
+    "monitoring.services.get",
+    "monitoring.services.list",
+    "monitoring.slos.get",
+    "monitoring.slos.list",
 
     // google_logging_metric (auth_admin_mutations). Metric definitions only: NEVER logging.logEntries.* or logging.privateLogEntries.*.
     "logging.logMetrics.get",
