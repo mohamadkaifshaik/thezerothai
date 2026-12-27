@@ -25,7 +25,7 @@ service() { gcloud run services describe "$svc" --project="$PROJECT" --region="$
 revision() { gcloud run revisions describe "$1" --project="$PROJECT" --region="$REGION" --format=json; }
 shift_traffic() { gcloud run services update-traffic "$svc" --project="$PROJECT" --region="$REGION" "$1" --quiet; }
 serving_of() { jqr '[.status.traffic[]? | select((.percent // 0) == 100)] | first | .revisionName // empty'; }
-image_of() { jqr '.spec.containers[0].image // empty'; }
+digest_of() { jqr '.spec.containers[0].image // empty | split("@") | last'; }
 restore() {
   shift_traffic "--to-revisions=$1=100" && [ "$(service | serving_of)" = "$1" ] \
     || { echo "::error::$svc could not be sent back to $1; check it by hand" >&2; return 1; }
@@ -51,6 +51,12 @@ if [[ ! $IMAGE =~ ^[^@[:space:]]+@sha256:[a-f0-9]{64}$ ]]; then
   echo "FAIL: IMAGE must reference an image by digest" >&2
   exit 1
 fi
+# ko prints <repo>:<tag>@<digest>; Cloud Run reports the image without the tag. Drop it here, and compare digests below: they name
+# the image, however the rest is written. A colon before the last slash is a registry port.
+digest=${IMAGE##*@}
+repo=${IMAGE%@*}
+case ${repo##*/} in *:*) repo=${repo%:*} ;; esac
+IMAGE=$repo@$digest
 
 found=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
   --filter="metadata.name=$svc" --format='value(metadata.name)')
@@ -64,7 +70,7 @@ prev=$(serving_of <<<"$before")
 [ -n "$prev" ] || { echo "FAIL: no single revision of $svc serves all traffic; fix that by hand first" >&2; exit 1; }
 
 # The same image may still need a deploy: Terraform changes the shape by making a newer revision.
-if [ "$(jqr '.status.latestCreatedRevisionName // empty' <<<"$before")" = "$prev" ] && [ "$(revision "$prev" | image_of)" = "$IMAGE" ]; then
+if [ "$(jqr '.status.latestCreatedRevisionName // empty' <<<"$before")" = "$prev" ] && [ "$(revision "$prev" | digest_of)" = "$digest" ]; then
   echo "ok: $svc already serves this image ($prev)"
   exit 0
 fi
@@ -73,7 +79,7 @@ gcloud run services update "$svc" --project="$PROJECT" --region="$REGION" --imag
 cand=$(service | jqr '[.status.traffic[]? | select(.tag == "candidate")] | first | .revisionName // empty')
 [ -n "$cand" ] && [ "$cand" != "$prev" ] || { echo "FAIL: no new revision of $svc after the deploy" >&2; exit 1; }
 cand_json=$(revision "$cand")
-[ "$(image_of <<<"$cand_json")" = "$IMAGE" ] || { echo "FAIL: $cand runs another image than the one asked for" >&2; exit 1; }
+[ "$(digest_of <<<"$cand_json")" = "$digest" ] || { echo "FAIL: $cand runs another image than the one asked for" >&2; exit 1; }
 [ "$(jqr '[.status.conditions[]? | select(.type == "Ready")] | first | .status // empty' <<<"$cand_json")" = "True" ] \
   || { echo "FAIL: $cand is not Ready; $prev keeps serving" >&2; exit 1; }
 
@@ -87,7 +93,7 @@ if ! shift_traffic --to-latest || [ "$(service | serving_of)" != "$cand" ]; then
   exit 1
 fi
 if [ "${SERVING_TAG:-false}" = "true" ]; then
-  gcloud artifacts docker tags add "$IMAGE" "${IMAGE%@*}:serving" --quiet \
+  gcloud artifacts docker tags add "$IMAGE" "$repo:serving" --quiet \
     || echo "::warning::could not tag the media-screen image 'serving'; the registry cleanup may delete it"
 fi
 echo "ok: $svc now serves $cand (before: $prev)"
