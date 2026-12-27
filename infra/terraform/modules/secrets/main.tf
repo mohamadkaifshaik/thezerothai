@@ -15,6 +15,11 @@ resource "google_secret_manager_secret" "secrets" {
   }
 
   labels = var.labels
+
+  # Nobody can bring back a deleted secret's versions, and Terraform does not know their values.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "google_secret_manager_secret_iam_member" "runtime_accessor" {
