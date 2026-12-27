@@ -21,9 +21,9 @@ func TestNewCardCanvasMatchesDrawnBase(t *testing.T) {
 	}
 }
 
-// The card font has Latin letters only. Text it cannot write used to come out blank; the card now says what it is.
+// Text the fonts cannot write (Urdu, Chinese, emoji alone) used to come out blank; the card says what it is.
 func TestCards_TextTheFontCannotWrite(t *testing.T) {
-	author := AuthorInfo{Handle: "asha", DisplayName: "\u0906\u0936\u093e"}
+	author := AuthorInfo{Handle: "asha", DisplayName: "\u0622\u0634\u0627"}
 	card := func(b []byte, err error) string {
 		t.Helper()
 		if err != nil {
@@ -31,17 +31,17 @@ func TestCards_TextTheFontCannotWrite(t *testing.T) {
 		}
 		return string(b)
 	}
-	hindi, tamil := "\u0928\u092e\u0938\u094d\u0924\u0947 \u0926\u0941\u0928\u093f\u092f\u093e", "\u0bb5\u0ba3\u0b95\u0bcd\u0b95\u0bae\u0bcd 2026"
+	urdu, chinese := "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627", "\u4f60\u597d\u4e16\u754c 2026"
 	named := AuthorInfo{Handle: "asha"}
-	for _, body := range []string{hindi, tamil, "\U0001f389\U0001f389"} {
+	for _, body := range []string{urdu, chinese, "\U0001f389\U0001f389"} {
 		if card(RenderPostCard(&PostPreview{Text: body, Author: author})) != card(RenderPostCard(&PostPreview{Author: named})) {
 			t.Errorf("a post of %q does not read as \"View this post\" by its author", body)
 		}
 	}
-	if card(RenderCommunityCard(&CommunityPreview{Name: hindi, Description: tamil})) != card(RenderCommunityCard(&CommunityPreview{Name: "A community on Dzeroth"})) {
+	if card(RenderCommunityCard(&CommunityPreview{Name: urdu, Description: chinese})) != card(RenderCommunityCard(&CommunityPreview{Name: "A community on Dzeroth"})) {
 		t.Error("community")
 	}
-	if card(RenderArticleCard(&ArticlePreview{Title: hindi, Excerpt: tamil, Author: named})) != card(RenderArticleCard(&ArticlePreview{Title: "An article on Dzeroth", Author: named})) {
+	if card(RenderArticleCard(&ArticlePreview{Title: urdu, Excerpt: chinese, Author: named})) != card(RenderArticleCard(&ArticlePreview{Title: "An article on Dzeroth", Author: named})) {
 		t.Error("article")
 	}
 	// A few emoji in a sentence only fall out of it, and accents fold to their letter.

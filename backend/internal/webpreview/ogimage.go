@@ -435,30 +435,32 @@ func sanitizeASCII(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-// cardText is s for a card, or instead of it fallback, when the font cannot write most of its letters (Hindi, Tamil,
+// cardText is s for a card, or instead of it fallback, when the fonts cannot write most of its letters (Urdu, Chinese,
 // emoji alone): the card says what it is rather than showing a gap. The page's own title and description carry the text.
 func cardText(s, fallback string) string {
 	kept, lost := 0, 0
 	for _, r := range norm.NFKD.String(s) {
-		switch {
-		case r < 128 && unicode.IsLetter(r):
+		if _, ok := indicScript(r); ok || r < 128 && unicode.IsLetter(r) {
 			kept++
-		case r > 126 && (unicode.IsLetter(r) || unicode.Is(unicode.Mn, r) && r > 0x036f || unicode.Is(unicode.Mc, r)):
+		} else if unicode.IsLetter(r) {
 			lost++
 		}
 	}
-	if lost > kept || sanitizeASCII(s) == "" {
+	if lost > kept || kept == 0 && sanitizeASCII(s) == "" {
 		return fallback
 	}
 	return s
 }
 
-// cardName is how a card names a person: the handle where the font cannot write the display name.
+// cardName is how a card names a person: the handle where the fonts cannot write the display name.
 func cardName(a AuthorInfo) string {
 	return cardText(a.DisplayOrHandle(), AuthorInfo{Handle: a.Handle}.DisplayOrHandle())
 }
 
 func textWidth(s string, scale int) int {
+	if needsShaping(s) {
+		return shapeLine(s, scale).width
+	}
 	clean := sanitizeASCII(s)
 	if len(clean) == 0 {
 		return 0
@@ -467,6 +469,10 @@ func textWidth(s string, scale int) int {
 }
 
 func drawText(img *image.RGBA, x, y int, s string, scale int, col color.RGBA) {
+	if needsShaping(s) {
+		shapeLine(s, scale).draw(img, x, y, scale, col)
+		return
+	}
 	clean := sanitizeASCII(s)
 	cx := x
 	for i := 0; i < len(clean); i++ {
@@ -489,6 +495,9 @@ func drawText(img *image.RGBA, x, y int, s string, scale int, col color.RGBA) {
 }
 
 func drawWrappedText(img *image.RGBA, x, y, maxW int, s string, scale int, col color.RGBA, maxLines int) int {
+	if needsShaping(s) {
+		return drawWrappedShaped(img, x, y, maxW, s, scale, col, maxLines)
+	}
 	clean := sanitizeASCII(s)
 	words := strings.Fields(clean)
 	if len(words) == 0 {
