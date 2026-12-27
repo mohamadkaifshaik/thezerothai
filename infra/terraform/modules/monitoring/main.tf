@@ -207,21 +207,24 @@ resource "google_monitoring_alert_policy" "uptime_failing" {
   combiner     = "OR"
 
   conditions {
-    display_name = "Uptime check failure ratio"
+    display_name = "failing from more than one place"
     condition_threshold {
       filter          = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" resource.type=\"uptime_url\" metric.label.\"check_id\"=\"${google_monitoring_uptime_check_config.healthz.uptime_check_id}\""
-      comparison      = "COMPARISON_LT"
+      comparison      = "COMPARISON_GT"
       threshold_value = 1
       duration        = "300s"
 
+      # Count the places that fail: one of Google's checkers losing its own network used to open an incident.
       aggregations {
-        alignment_period   = "300s"
-        per_series_aligner = "ALIGN_FRACTION_TRUE"
+        alignment_period     = "1200s" # each place's newest answer
+        per_series_aligner   = "ALIGN_NEXT_OLDER"
+        cross_series_reducer = "REDUCE_COUNT_FALSE"
+        group_by_fields      = ["resource.label.host"]
       }
     }
   }
 
-  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+  notification_channels = local.page_channels
 
   alert_strategy {
     auto_close = "1800s"
@@ -234,11 +237,11 @@ resource "google_monitoring_alert_policy" "uptime_failing" {
 resource "google_monitoring_alert_policy" "run_5xx_rate" {
   count        = var.enable_ops_alerts ? 1 : 0
   project      = var.project_id
-  display_name = "api 5xx > ${var.run_5xx_per_10min} in 10 min (${var.env})"
+  display_name = "Cloud Run 5xx > ${var.run_5xx_per_10min} in 10 min (${var.env})"
   combiner     = "OR"
 
   conditions {
-    display_name = "5xx responses, 10 min sum, all revisions"
+    display_name = "5xx responses, 10 min sum, per service"
     condition_threshold {
       filter          = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" metric.label.\"response_code_class\"=\"5xx\""
       comparison      = "COMPARISON_GT"
@@ -249,11 +252,12 @@ resource "google_monitoring_alert_policy" "run_5xx_rate" {
         alignment_period     = "600s"
         per_series_aligner   = "ALIGN_SUM"
         cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["resource.label.service_name"]
       }
     }
   }
 
-  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+  notification_channels = local.page_channels
 
   alert_strategy {
     auto_close = "1800s"
@@ -1071,7 +1075,7 @@ resource "google_monitoring_alert_policy" "moderation_urgent_report" {
     }
   }
 
-  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+  notification_channels = local.page_channels
 
   documentation {
     mime_type = "text/markdown"
