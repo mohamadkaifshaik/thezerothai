@@ -151,8 +151,7 @@ jobs:
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
-          firebase deploy --only firestore:indexes \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          bash scripts/promotion/firebase-deploy.sh firestore:indexes "${FIREBASE_PROJECT_ID}"
 
       # The candidate's smoke below and promote-prod.yml's need them; a slow build of an index shows here, not in the middle of a promotion.
       - name: Wait for Firestore indexes to be READY

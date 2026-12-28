@@ -209,6 +209,11 @@ jobs:
             exit 1
           fi
 
+      - name: The sign-in domain is a host name
+        env:
+          WEB_AUTH_DOMAIN: ${{ vars.DEV_WEB_AUTH_DOMAIN }}
+        run: bash scripts/promotion/checks/check-web-auth-domain.sh
+
       # The web client builds BEFORE anything can be promoted: a failed client build stops the release.
       - name: Build web (not deployed yet)
         working-directory: app
@@ -280,7 +285,7 @@ jobs:
         if: steps.mode.outputs.dry_run == 'false'
         env:
           PROJECT: ${{ vars.DEV_PROJECT_ID }}
-        run: firebase deploy --only firestore:indexes --project "${PROJECT}" --non-interactive
+        run: bash scripts/promotion/firebase-deploy.sh firestore:indexes "${PROJECT}"
 
       - name: Wait for Firestore indexes to be READY (before promotion)
         if: steps.mode.outputs.dry_run == 'false'
@@ -362,7 +367,10 @@ jobs:
         if: success() && steps.mode.outputs.dry_run == 'false'
         env:
           PROJECT: ${{ vars.DEV_PROJECT_ID }}
-        run: firebase deploy --only firestore:rules --project "${PROJECT}" --non-interactive
+        run: |
+          bash scripts/promotion/checks/check-rules-closed.sh firebase/firestore.rules firebase/storage.rules
+          bash scripts/promotion/smoke/storage-closed-smoke.sh "${PROJECT}"
+          bash scripts/promotion/firebase-deploy.sh firestore:rules "${PROJECT}"
 
       - name: Deploy Hosting (dev)
         if: success() && steps.mode.outputs.dry_run == 'false'
@@ -370,7 +378,7 @@ jobs:
           PROJECT: ${{ vars.DEV_PROJECT_ID }}
         # Deploy from the repo root: app/firebase.json (flutterfire metadata only) would otherwise shadow the root
         # firebase.json that defines hosting (public: app/build/web) and the /api/** rewrite.
-        run: firebase deploy --only hosting --project "${PROJECT}" --non-interactive
+        run: bash scripts/promotion/firebase-deploy.sh hosting "${PROJECT}"
 
       - name: Smoke the web app through Hosting
         if: success() && steps.mode.outputs.dry_run == 'false'

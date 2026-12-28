@@ -35,7 +35,9 @@ func TestHubWebSocketAndFanout(t *testing.T) {
 	defer srv.Close()
 
 	// Invalid ticket is rejected with 401.
-	resp, err := http.Get(srv.URL + "?ticket=invalid")
+	req, _ := http.NewRequest(http.MethodGet, srv.URL, nil)
+	req.Header.Set("Sec-WebSocket-Protocol", Subprotocol+", "+TicketPrefix+"invalid")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("GET failed: %v", err)
 	}
@@ -45,13 +47,13 @@ func TestHubWebSocketAndFanout(t *testing.T) {
 	}
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
-	aliceConn, err := websocket.Dial(wsURL+"?ticket=tok-alice", "", srv.URL)
+	aliceConn, err := dialTicket(wsURL, srv.URL, "tok-alice")
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer aliceConn.Close()
 
-	bobConn, err := websocket.Dial(wsURL+"?ticket=tok-bob", "", srv.URL)
+	bobConn, err := dialTicket(wsURL, srv.URL, "tok-bob")
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -147,12 +149,12 @@ func TestHubTypingNeedsAuthorizer(t *testing.T) {
 			srv := httptest.NewServer(hub.WSHandler(verify))
 			defer srv.Close()
 			wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
-			alice, err := websocket.Dial(wsURL+"?ticket=tok-alice", "", srv.URL)
+			alice, err := dialTicket(wsURL, srv.URL, "tok-alice")
 			if err != nil {
 				t.Fatalf("dial alice: %v", err)
 			}
 			defer alice.Close()
-			bob, err := websocket.Dial(wsURL+"?ticket=tok-bob", "", srv.URL)
+			bob, err := dialTicket(wsURL, srv.URL, "tok-bob")
 			if err != nil {
 				t.Fatalf("dial bob: %v", err)
 			}

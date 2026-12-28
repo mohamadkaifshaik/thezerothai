@@ -114,7 +114,7 @@ module "secrets" {
   source                        = "../../modules/secrets"
   project_id                    = var.project_id
   runtime_service_account_email = module.iam.runtime_service_account_email
-  secret_ids                    = []
+  secret_ids                    = var.billing_secret_ids # import_billing_secrets.tf
   # cursor-hmac-key: pure random HMAC signing material (cursors) —
   # Terraform generates and seeds it; nothing to set manually. Prod gets its
   # own independent secret/value from dev's (separate module instance).
@@ -770,6 +770,10 @@ module "monitoring" {
   # Messages P0.6: groups that stop, STALE_EPOCH and read-limit spikes. Free until Google starts to charge for
   # alerting (2027-09-01), then about $2.50/month. The owner approves the cost with the pull request that adds this line.
   enable_messaging_alerts = true
+
+  # Release review 2026-12-27, O-08. Free until 2027-09-01, then about $0.70 a month; the owner approves the cost with the pull request
+  # that adds this line.
+  enable_firestore_health_alert = true
 
   # F2 creator insights: daily budget alert on the extra dailyStats writes (docs/runbooks/creator-insights-rollout.md).
   enable_creator_insights_staging_alert = true # cost-approved: KK 2026-12-12 (creator insights staging budget)
