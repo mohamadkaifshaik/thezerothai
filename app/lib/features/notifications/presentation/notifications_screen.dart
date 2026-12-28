@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
@@ -49,6 +50,7 @@ import 'widgets/push_opt_in_card.dart';
 import 'widgets/notification_settings_action.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../core/session/user_ids.dart';
 
 /// `/notifications`: the cached list renders at once, one
 /// throttled `since_token` refresh follows, and opening it marks everything
@@ -636,7 +638,11 @@ class _NotificationsViewState extends State<_NotificationsView>
     final location = notificationLocation(
       type: notificationTypeWire(n.type),
       postId: n.postId,
-      actorId: n.actor.userId,
+      // A milestone opens the reader's own profile.
+      actorId:
+          n.type == NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE
+          ? context.read<OnboardingBloc>().state.myUserId ?? ''
+          : n.actor.userId,
       beaconId: n.beaconId,
       communityId: n.communityId,
     );

@@ -74,6 +74,11 @@ const kNotificationTypeCommunityJoinApproved = 'community_join_approved';
 const kNotificationTypeCommunityPostApproved = 'community_post_approved';
 const kNotificationTypeCommunityPostDeclined = 'community_post_declined';
 
+/// Wire value of a Full Story milestone (`..._STORY_IMPACT_MILESTONE`): your
+/// notes reached a number of people. Nobody did it and it names nothing; the
+/// row opens your own profile, a push the notifications.
+const kNotificationTypeStoryImpact = 'story_impact';
+
 bool isCommunityNotificationType(String type) =>
     type == kNotificationTypeCommunityBanned ||
     type == kNotificationTypeCommunityUnbanned ||
@@ -135,6 +140,12 @@ String? notificationLocation({
     return isConversationId(conversationId)
         ? AppRouter.messagePath(conversationId)
         : null;
+  }
+  if (type == kNotificationTypeStoryImpact) {
+    // [actorId] is the reader's own id when the caller knows it.
+    return actorId.isEmpty
+        ? AppRouter.notificationsPath
+        : AppRouter.profileByIdPath(actorId);
   }
   if (type == kNotificationTypeFollowRequest) {
     return AppRouter.followRequestsPath;

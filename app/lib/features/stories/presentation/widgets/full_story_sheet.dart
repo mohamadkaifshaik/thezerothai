@@ -10,13 +10,13 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
-import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -114,25 +114,25 @@ class FullStorySheet extends StatelessWidget {
                   ),
                   child: _Header(summary: summary),
                 ),
-                TabBar(
-                  tabs: [
-                    const Tab(
-                      child: AppFocusEdge(
-                        outset: AppFocusEdge.aroundText,
-                        child: Text('Timeline'),
-                      ),
-                    ),
-                    Tab(
-                      child: AppFocusEdge(
-                        outset: AppFocusEdge.aroundText,
-                        child: Text(
-                          state.pending.isEmpty
+                ListenableBuilder(
+                  listenable: DefaultTabController.of(context),
+                  builder: (context, _) {
+                    final controller = DefaultTabController.of(context);
+                    return AppTabBar(
+                      semanticLabel: 'Full story',
+                      controller: controller,
+                      selectedIndex: controller.index,
+                      onChanged: controller.animateTo,
+                      tabs: [
+                        const AppTab(label: 'Timeline'),
+                        AppTab(
+                          label: state.pending.isEmpty
                               ? 'Pending Review'
                               : 'Pending Review (${state.pending.length})',
                         ),
-                      ),
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
                 Flexible(
                   child: ConstrainedBox(

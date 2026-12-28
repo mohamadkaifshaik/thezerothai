@@ -9,9 +9,11 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../beacons/domain/beacon_labels.dart';
@@ -164,8 +166,13 @@ class NotificationRow extends StatelessWidget {
           )
         : null;
     final others = n.actorCount - 1;
+    // Something nobody did: the row says what happened to the reader.
+    final milestone =
+        type == NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE;
     final after = <_Words>[
-      if (planLeads && move != null) ...[
+      if (milestone)
+        (' see the full story', bold: false)
+      else if (planLeads && move != null) ...[
         (' moved to ', bold: false),
         (move.to, bold: true),
         if (move.day.isNotEmpty) (move.day, bold: false),
@@ -203,7 +210,11 @@ class NotificationRow extends StatelessWidget {
             subscriber: actor.subscriptionVerified,
           );
     final created = n.hasCreatedAt() ? n.createdAt.toDateTime() : null;
-    final lead = planLeads ? title : name;
+    final lead = milestone
+        ? 'You helped ${formatFullCount(n.milestone.toInt())} people'
+        : planLeads
+        ? title
+        : name;
     final label = [
       '${verified == null ? lead : '$lead, ${verified.label},'}'
           '${after.map((w) => w.$1).join()}',
@@ -421,13 +432,22 @@ class _Lead extends StatelessWidget {
             top: 14,
             child: _photo(actors[1], 30, ring: 2),
           ),
-        ] else
+        ] else if (type ==
+            NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE)
+          AppIconDisc(
+            icon: DzIcons.book,
+            size: _size,
+            fill: context.appColors.tealTint,
+            ink: context.appColors.accentText,
+          )
+        else
           _photo(actors.first, _size),
-        PositionedDirectional(
-          end: -4 - _Mark.ring,
-          bottom: -4 - _Mark.ring,
-          child: _Mark(type: type),
-        ),
+        if (type != NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE)
+          PositionedDirectional(
+            end: -4 - _Mark.ring,
+            bottom: -4 - _Mark.ring,
+            child: _Mark(type: type),
+          ),
       ],
     ),
   );
@@ -546,5 +566,7 @@ String notificationTypeWire(NotificationType type) => switch (type) {
     kNotificationTypeCommunityPostApproved,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED =>
     kNotificationTypeCommunityPostDeclined,
+  NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE =>
+    kNotificationTypeStoryImpact,
   _ => '',
 };

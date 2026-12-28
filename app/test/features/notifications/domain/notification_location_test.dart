@@ -351,4 +351,24 @@ void main() {
       );
     });
   });
+
+  test('a story milestone opens the own profile, or the notifications when '
+      'the push names nobody', () {
+    expect(
+      notificationLocation(
+        type: kNotificationTypeStoryImpact,
+        postId: '',
+        actorId: 'me1',
+      ),
+      '/u/me1',
+    );
+    expect(
+      notificationLocation(
+        type: kNotificationTypeStoryImpact,
+        postId: '',
+        actorId: '',
+      ),
+      '/notifications',
+    );
+  });
 }

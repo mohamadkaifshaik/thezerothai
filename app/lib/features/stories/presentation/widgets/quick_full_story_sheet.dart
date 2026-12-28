@@ -275,10 +275,18 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
               hint: 'https://',
               helper: 'A note with a link needs fewer ratings to go live.',
               error: _urlError,
-              suffixIcon: AppTextAction(
-                key: const ValueKey('quick-story-paste'),
-                label: 'Paste',
-                onPressed: _paste,
+              suffixIcon: Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.smd),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: AppTextAction(
+                    key: const ValueKey('quick-story-paste'),
+                    label: 'Paste',
+                    semanticsLabel: 'Paste the link',
+                    onPressed: _paste,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
