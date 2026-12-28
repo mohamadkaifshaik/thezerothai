@@ -221,10 +221,11 @@ check "auth smoke pass: promotes" eq "$rc" 0
 check "auth smoke pass: serving is the candidate" eq "$(serving)" api-00002-new
 check "auth smoke pass: step announced" grep -q '4b/8 authenticated smoke' "$tmp/out"
 check "auth smoke pass: PASS line" grep -q 'authenticated smoke: PASS' "$tmp/out"
-# (e) the soak makes no sign-in call: exactly the two smokes sign in (authenticated smoke: 4 curl calls; bookmarks smoke: 3) in a run that soaked
+# (e) the soak makes no sign-in call: exactly the three smokes sign in (authenticated smoke: 4 curl calls; bookmarks smoke: 3; features smoke: 8) in a run that soaked
 check "soak ran" grep -q '7/8 soak' "$tmp/out"
-check "no sign-in during the soak (exactly two sign-ins in the whole run: authenticated smoke + bookmarks smoke)" eq "$(signins)" 2
-check "authenticated smoke ran once (4 calls: sign-in, 401, GetMe, GetProfile) and the bookmarks smoke once (3 calls: sign-in, ListBookmarks, AddBookmark)" eq "$(cat "$FAKE/calls")" 7
+check "no sign-in during the soak (exactly three sign-ins in the whole run, one per smoke)" eq "$(signins)" 3
+check "authenticated smoke ran once (4 calls: sign-in, 401, GetMe, GetProfile) and the bookmarks smoke once (3 calls: sign-in, ListBookmarks, AddBookmark), the features smoke once (8 calls)" eq "$(cat "$FAKE/calls")" 15
+check "features smoke pass: PASS line, after the bookmarks smoke" test "$(out_line 'bookmarks smoke: PASS')" -lt "$(out_line 'features smoke: PASS')"
 check "bookmarks smoke ran after the authenticated smoke" test "$(out_line 'authenticated smoke: PASS')" -lt "$(out_line 'bookmarks smoke: PASS')"
 check "bookmarks smoke pass: PASS line" grep -q 'bookmarks smoke: PASS' "$tmp/out"
 # the dev Referer and the given API key reach the sign-in call
@@ -246,7 +247,7 @@ check "auth smoke: the password did reach curl on stdin (the checks above are no
 setup; run true
 check "auth smoke dry run: completes" eq "$rc" 0
 check "auth smoke dry run: PASS line" grep -q 'authenticated smoke: PASS' "$tmp/out"
-check "auth smoke dry run: two sign-ins (authenticated smoke + bookmarks smoke)" eq "$(signins)" 2
+check "auth smoke dry run: three sign-ins, one per smoke" eq "$(signins)" 3
 check "auth smoke dry run: traffic untouched" no_traffic_change
 
 # (b) the smoke fails: handled like a failed step 4 (die before anything moves, candidate tag removed)
@@ -298,7 +299,7 @@ check "a failed authenticated smoke never reaches the bookmarks smoke" bash -c '
 setup; nosecrets env DRY_RUN=true IMAGE=$IMG_NEW bash "$p/promote-dev.sh" >"$tmp/out" 2>&1; rc=$?
 check "no secrets, dry run: completes" eq "$rc" 0
 check "no secrets, dry run: skipped with a notice" grep -q 'authenticated smoke SKIPPED: the smoke secrets are unavailable' "$tmp/out"
-check "no secrets, dry run: the notice names the dev-only bookmarks smoke too" grep -q 'dev-only bookmarks smoke is skipped' "$tmp/out"
+check "no secrets, dry run: the notice names the other two smokes too" grep -q 'bookmarks and features smokes are skipped' "$tmp/out"
 check "no secrets, dry run: the bookmarks smoke did not run" bash -c '! grep -q "bookmarks smoke:" "$0"' "$tmp/out"
 check "no secrets, dry run: no sign-in attempted" eq "$(signins)" 0
 check "no secrets, dry run: traffic untouched" no_traffic_change

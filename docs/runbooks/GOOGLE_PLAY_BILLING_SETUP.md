@@ -111,8 +111,9 @@ one-time HMAC signing secret; then provision the backend secret versions below.
 
 Store a RevenueCat **V1-compatible secret API key**, webhook Authorization value and webhook
 signing secret in Secret Manager through your own console/terminal. The existing
-Cloud Run runtime identity must be able to access the reviewed versions; review
-any required IAM change separately. Never use `latest` references or copy a
+Cloud Run runtime identity must be able to access the reviewed versions: list the
+three short names in `billing_secret_ids` (`terraform.tfvars`), and Terraform takes
+over the secrets and grants that access. It never sees the values. Never use `latest` references or copy a
 production project's secret reference into dev.
 
 The verifier calls `/v1/subscribers`; select the V1 key version in RevenueCat's

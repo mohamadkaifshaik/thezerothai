@@ -20,7 +20,7 @@
     "dev": {
       "max_instances": 3,
       "min_instances": 0,
-      "allowed_tags": ["cand", "p8-t1", "candidate", "last-good"],
+      "allowed_tags": ["cand", "candidate", "last-good"],
       "flags": {
         "ACCOUNT_LIFECYCLE": {"mode": "on", "max_allowlist": 6, "max_percent": 0},
         "ANALYTICS": {"mode": "on", "max_allowlist": 6, "max_percent": 0},

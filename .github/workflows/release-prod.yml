@@ -101,7 +101,7 @@ jobs:
       - uses: ./.github/actions/setup-firebase
 
       - name: Auth to GCP (WIF)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.PROD_DEPLOY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PROD_CI_DEPLOY_SA_EMAIL }}
@@ -151,8 +151,7 @@ jobs:
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
-          firebase deploy --only firestore:indexes \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          bash scripts/promotion/firebase-deploy.sh firestore:indexes "${FIREBASE_PROJECT_ID}"
 
       # The candidate's smoke below and promote-prod.yml's need them; a slow build of an index shows here, not in the middle of a promotion.
       - name: Wait for Firestore indexes to be READY

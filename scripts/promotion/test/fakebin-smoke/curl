@@ -10,6 +10,8 @@
 #   getprofile-code                      default 200
 #   listbm-code / listbm-body            ListBookmarks, default 200 and {} (protojson omits an empty array)
 #   addbm-code / addbm-body              AddBookmark, default 400 and the FEATURE_DISABLED ErrorDetail of the bookmarks gate (feature=bookmarks, reason as protojson `debug`)
+#   feat-<Method>-code / feat-<Method>-body   features-smoke.sh: GetHomeTimeline, ListNotifications, ListConversations, GetMySubscription,
+#                                        CreateUpload, SchedulePost, CancelScheduledPost; defaults are healthy answers
 #   A bookmark endpoint answers its default body whenever its *-body file is absent, whatever *-code says (so a test can check that only the code decides).
 # Every call is recorded: its own argument list (headers included) in $FAKE/argv.<n>, the argument list in $FAKE/argv.log (the tests assert no secret is ever in it), and whatever curl is fed on
 # stdin in $FAKE/stdin.<n> (the sign-in body and the Authorization header travel there).
@@ -69,6 +71,18 @@ esac
 if [ -n "$ep" ]; then
   code=$(pick "$ep-code" "$dc")
   body=$(pick "$ep-body" "$def")
+fi
+m=${url##*/}
+case $m in
+  GetHomeTimeline | ListNotifications | ListConversations | GetMySubscription) def='{}' ;;
+  CreateUpload) def='{"targets":[{"mediaId":"1","full":{"url":"https://storage.googleapis.com/FAKE-SIGNED"},"thumb":{"url":"https://storage.googleapis.com/FAKE-SIGNED"}}]}' ;;
+  SchedulePost) def='{"scheduledPost":{"scheduledId":"0123456789abcdef0123456789abcdef","status":"SCHEDULED_POST_STATUS_PENDING"}}' ;;
+  CancelScheduledPost) def='{"scheduledPost":{"scheduledId":"0123456789abcdef0123456789abcdef","status":"SCHEDULED_POST_STATUS_CANCELLED"}}' ;;
+  *) m="" ;;
+esac
+if [ -n "$m" ]; then
+  code=$(pick "feat-$m-code" 200)
+  body=$(pick "feat-$m-body" "$def")
 fi
 case $url in
   *:exchangeDebugToken*) ;;
