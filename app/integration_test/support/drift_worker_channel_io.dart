@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart';
+
 bool get crossOriginIsolated => false;
 
-Future<int> valueSeenAfterEarlyWakeUp({required int real}) =>
+QueryExecutor openWithEmptyWakeUps(String name) =>
     throw UnsupportedError('the drift worker is web only');
 
 class FileWorkerChannel {

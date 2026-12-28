@@ -8,10 +8,12 @@
 // talk through a SharedArrayBuffer: store a value, `Atomics.notify`, and the
 // other side returns from `Atomics.wait`. A thread that is preempted between
 // the store and the notify wakes the other side late, when it is already
-// waiting for the NEXT value. sqlite3 3.5.2 takes that wake-up for a request
-// (or a response) and the statement fails with "SQL logic error (code 1)".
+// waiting for the NEXT value. sqlite3 before 3.9.2 took that wake-up for a
+// request (or a response) and the statement failed with "SQL logic error
+// (code 1)".
 // These tests send that late wake-up on purpose, to the checked-in
 // web/drift_worker.js. See web/DRIFT_WEB_SETUP.md.
+import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -41,9 +43,20 @@ void main() {
       expect(await channel.request(FileWorkerChannel.stopServer), 0);
     });
 
-    testWidgets('the sqlite side does not return from a wait before there is '
-        'a response', (tester) async {
-      expect(await valueSeenAfterEarlyWakeUp(real: 7), 7);
+    testWidgets('the cache database opens and keeps rows while both sides are '
+        'woken with nothing to read', (tester) async {
+      final db = AppDatabase(
+        openWithEmptyWakeUps(
+          'dz_wakeups_${DateTime.now().microsecondsSinceEpoch}',
+        ),
+      );
+      addTearDown(db.close);
+      for (var i = 0; i < 20; i++) {
+        await db.writeSetting('wake-up-$i', '$i');
+      }
+      for (var i = 0; i < 20; i++) {
+        expect(await db.readSetting('wake-up-$i'), '$i');
+      }
     });
 
     testWidgets('an error the file worker turns into code 1 is printed, with '

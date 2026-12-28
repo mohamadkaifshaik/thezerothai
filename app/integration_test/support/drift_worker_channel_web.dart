@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:drift/drift.dart';
+import 'package:drift/wasm.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 
 @JS()
@@ -50,14 +52,15 @@ extension type _Directory._(JSObject _) implements JSObject {
 /// "No value yet" in both slots (sqlite3's sync_channel.dart).
 const int _nothing = -1;
 
-/// Starts a worker that runs [before], then the checked-in drift worker.
-_Worker _driftWorker({required String before}) {
+/// The URL of a script that runs [before], then the checked-in drift worker.
+String _driftWorkerScript({required String before}) {
   final script = Uri.base.resolveUri(AppDatabase.driftWorkerUri);
-  final blob = _Blob(
-    ['$before\nimportScripts("$script");'.toJS].toJS,
-    JSObject()..['type'] = 'text/javascript'.toJS,
+  return _createObjectUrl(
+    _Blob(
+      ['$before\nimportScripts("$script");'.toJS].toJS,
+      JSObject()..['type'] = 'text/javascript'.toJS,
+    ),
   );
-  return _Worker(_createObjectUrl(blob));
 }
 
 /// Notifies slot [index] until somebody was waiting on it.
@@ -71,39 +74,50 @@ Future<void> _wake(_Int32View view, int index) async {
   }
 }
 
-/// A worker with the drift worker's `Atomics.wait` waits for a value; it is
-/// woken once with none and then gets [real]. Returns what it found when its
-/// wait returned.
-Future<int> valueSeenAfterEarlyWakeUp({required int real}) async {
-  final shared = _SharedBuffer(8);
-  final view = _Int32View(shared);
-  _Atomics.store(view, 0, _nothing);
-  final worker = _driftWorker(
-    // Registered before drift's own listener, which does not know the message.
+/// A drift database on `opfsLocks` whose two workers are woken all the time
+/// without a request or a response, for five seconds from the open on. The
+/// workers are the checked-in ones; only the notifies are added.
+QueryExecutor openWithEmptyWakeUps(String name) {
+  const wake = """
+    onmessage = (event) => {
+      const view = new Int32Array(event.data);
+      const end = Date.now() + 5000;
+      while (Date.now() < end) {
+        Atomics.notify(view, 0);
+        Atomics.notify(view, 1);
+      }
+      close();
+    };
+  """;
+  final script = _driftWorkerScript(
     before:
         '''
-      self.addEventListener('message', (event) => {
-        event.stopImmediatePropagation();
-        const view = new Int32Array(event.data);
-        Atomics.wait(view, 0, $_nothing);
-        postMessage(Atomics.load(view, 0));
-      }, true);
+      if (self.Worker) {
+        const RealWorker = self.Worker;
+        self.Worker = class extends RealWorker {
+          postMessage(message, transfer) {
+            const shared = message?.payload?.synchronizationBuffer;
+            if (shared) {
+              const waker = new RealWorker(
+                URL.createObjectURL(new Blob([`$wake`])));
+              waker.postMessage(shared);
+            }
+            super.postMessage(message, transfer);
+          }
+        };
+      }
     ''',
   );
-  try {
-    final seen = Completer<int>();
-    worker.onmessage = (JSObject event) {
-      seen.complete((event['data'] as JSNumber).toDartInt);
-    }.toJS;
-    worker.postMessage(shared);
-    await _wake(view, 0);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    _Atomics.store(view, 0, real);
-    _Atomics.notify(view, 0);
-    return await seen.future.timeout(const Duration(seconds: 10));
-  } finally {
-    worker.terminate();
-  }
+  return DatabaseConnection.delayed(
+    Future(() async {
+      final probed = await WasmDatabase.probe(
+        sqlite3Uri: Uri.base.resolveUri(AppDatabase.sqlite3WasmUri),
+        driftWorkerUri: Uri.parse(script),
+        databaseName: name,
+      );
+      return probed.open(WasmStorageImplementation.opfsLocks, name);
+    }),
+  );
 }
 
 /// The drift worker hosting a throwaway OPFS directory, with this page in the
@@ -131,12 +145,14 @@ class FileWorkerChannel {
     final view = _Int32View(sync);
     _Atomics.store(view, _request, _nothing);
     final root = 'dz_channel_test_${DateTime.now().microsecondsSinceEpoch}';
-    final worker = _driftWorker(
-      // Still printed too: the driver shows these lines after the run.
-      before: '''
+    final worker = _Worker(
+      _driftWorkerScript(
+        // Still printed too: the driver shows these lines after the run.
+        before: '''
         const print = console.log.bind(console);
         console.log = (line) => { print(line); postMessage(String(line)); };
       ''',
+      ),
     );
     final channel = FileWorkerChannel._(worker, root, view);
     final ready = Completer<void>();

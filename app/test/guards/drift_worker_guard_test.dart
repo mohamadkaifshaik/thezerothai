@@ -66,9 +66,8 @@ void main() {
 
   test('the drift worker names the errors its file worker swallows', () {
     // Both strings exist only in a build with sqlite3's
-    // `sqlite3.wasm.worker.debug` and the entry point tool/drift_worker.dart
-    // (which also repairs `Atomics.wait`). Behaviour:
-    // integration_test/drift_worker_channel_test.dart.
+    // `sqlite3.wasm.worker.debug` and the entry point tool/drift_worker.dart.
+    // Behaviour: integration_test/drift_worker_channel_test.dart.
     final worker = File('web/drift_worker.js').readAsStringSync();
     expect(worker, contains(' while handling '), reason: _fix);
     expect(worker, contains('[drift worker] '), reason: _fix);

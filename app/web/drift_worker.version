@@ -1,7 +1,7 @@
 # Written by `make drift-worker` (app/tool/build_drift_worker.dart). Do not edit;
 # test/guards/drift_worker_guard_test.dart checks it against pubspec.lock.
 drift=2.36.0
-sqlite3=3.5.2
+sqlite3=3.9.4
 dart=3.14.0
-drift_worker.js.sha256=b0cd06f8848c67d54df77c5a8929b824443dac9b111271e29ef6f6b76f9e7ff3
-sqlite3.wasm.sha256=13d3f11d05b39ba0618a7115fb41640a5d48b6300f5d3f325f554b42bd6688a4
+drift_worker.js.sha256=736c28e8717fce8d5aae3eac9d7f5ed5c591a327ca4c52816fa82ba1eac9c877
+sqlite3.wasm.sha256=fec1762150ee9d59a31c164b3b045fdf03f21e11420cb23c6ab174170e7918ca
