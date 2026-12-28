@@ -35,6 +35,9 @@ type legacyVaultFile struct {
 	} `json:"accounts"`
 }
 
+// currentClientHeader is the x-dz-client value of today's web app (kClientLevel in app/lib/core/app_build.dart).
+const currentClientHeader = "web/2"
+
 // DefaultProfiles returns sensible starting profiles for emulator, dev, and prod.
 func DefaultProfiles() map[EnvName]EnvProfile {
 	return map[EnvName]EnvProfile{
@@ -44,7 +47,7 @@ func DefaultProfiles() map[EnvName]EnvProfile {
 			ProjectID:       "demo-dzeroth-local", // the project of every local emulator run (Makefile, EMULATOR_PROJECT)
 			WebAPIKey:       "fake-emulator-api-key",
 			AuthEmulatorURL: "http://127.0.0.1:9099",
-			ClientHeader:    "web/1",
+			ClientHeader:    currentClientHeader,
 			PaceMillis:      100,
 		},
 		EnvDev: {
@@ -52,7 +55,7 @@ func DefaultProfiles() map[EnvName]EnvProfile {
 			APIURL:       "https://dev.dzeroth.com/api",
 			ProjectID:    "dzeroth-dev",
 			WebAPIKey:    "",
-			ClientHeader: "web/1",
+			ClientHeader: currentClientHeader,
 			PaceMillis:   350,
 		},
 		EnvProd: {
@@ -60,7 +63,7 @@ func DefaultProfiles() map[EnvName]EnvProfile {
 			APIURL:       "https://dzeroth.com/api",
 			ProjectID:    "dzeroth-prod",
 			WebAPIKey:    "",
-			ClientHeader: "web/1",
+			ClientHeader: currentClientHeader,
 			PaceMillis:   500,
 		},
 	}
@@ -300,7 +303,7 @@ func (v *Vault) SetEnv(active EnvName, profile *EnvProfile, mediaRootDir string)
 		prev := v.data.Profiles[profile.Name]
 		next := *profile
 		if next.ClientHeader == "" {
-			next.ClientHeader = "web/1"
+			next.ClientHeader = currentClientHeader
 		}
 		// Preserve stored WebAPIKey and keychain AppCheckDebugToken when left blank in Settings.
 		if strings.TrimSpace(next.WebAPIKey) == "" {

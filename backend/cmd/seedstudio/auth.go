@@ -548,7 +548,7 @@ func (a *AuthManager) ClientFor(ctx context.Context, prof EnvProfile, accountKey
 
 	clientHeader := prof.ClientHeader
 	if clientHeader == "" {
-		clientHeader = "web/1"
+		clientHeader = currentClientHeader
 	}
 
 	interceptor := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {

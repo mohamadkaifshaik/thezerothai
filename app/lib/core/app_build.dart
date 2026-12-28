@@ -10,9 +10,9 @@ import 'package:flutter/foundation.dart';
 /// with no crypto engine (`createCryptoEngine` throws; iOS today) report 0 via
 /// [clientLevelFor], so the one constant is the only place a level is written.
 /// A guard (`test/guards/client_capability_guard_test.dart`) keeps it that way.
-const int kClientLevel = 1;
+const int kClientLevel = 2;
 
-/// The request header carrying `<platform>/<level>`, for example `web/1`.
+/// The request header carrying `<platform>/<level>`, for example `web/2`.
 /// Lowercase so Connect's header map and the server read the same key. It
 /// carries no user data: a platform word and a small integer.
 ///
@@ -56,6 +56,6 @@ String clientPlatformName({bool? isWeb, TargetPlatform? platform}) {
 int clientLevelFor(String platform) =>
     (platform == 'web' || platform == 'android') ? kClientLevel : 0;
 
-/// The header value for [platform], for example `android/1`.
+/// The header value for [platform], for example `android/2`.
 String clientHeaderValue(String platform) =>
     '$platform/${clientLevelFor(platform)}';

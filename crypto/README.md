@@ -44,6 +44,10 @@ with X25519 **and** ML-KEM-768, so an attacker has to break both. The rest is wh
 - **No negotiation, no fallback.** One constant (`CIPHERSUITE` in `dzmls/src/lib.rs`). A key package or Welcome in another
   suite is `bad_input`, and stored group state in another suite is `corrupt_state`, so neither a server nor a peer can talk a
   device down, and a chat from before the change cannot go on unprotected.
+- **Client level 2.** A build with this suite reports `x-dz-client` level 2 (`kClientLevel`, `app/lib/core/app_build.dart`); one with
+  the classical suite reports 1. The server cannot see which suite a build uses, so this is how it can tell them apart. Once the
+  level 2 builds are out, the owner raises `CLIENT_FLOOR_WEB` and `CLIENT_FLOOR_ANDROID` to 2, which takes messaging away from
+  older ones. iOS reports 0. Raise the level again with any later suite change.
 - **Still a draft.** Before launch, check that the draft was approved with this number and key derivation unchanged and that
   the pinned OpenMLS matches it. If either changes later, every chat has to restart its encryption.
 - **Bigger keys.** A key package is about 2.7 KB (it was 286 bytes) and a private one takes about 10 KiB of device state. The

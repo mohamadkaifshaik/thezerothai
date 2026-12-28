@@ -6,7 +6,7 @@ void main() {
   test('the capability level is pinned: a bump is a deliberate edit', () {
     // Raise it by hand only when a later change makes older builds unsafe
     // (plan 6 section 3.1), and change this expectation in the same PR.
-    expect(kClientLevel, 1);
+    expect(kClientLevel, 2);
     expect(kClientHeader, 'x-dz-client');
   });
 

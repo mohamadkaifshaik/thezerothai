@@ -423,7 +423,7 @@ $("btnEnvSettings").addEventListener("click", () => {
   $("chkClearAppCheckDebug").checked = false;
   $("clearAppCheckRow").classList.toggle("hidden", !p.hasAppCheckDebugToken);
   $("cfgAuthEmu").value = p.authEmulatorUrl || "";
-  $("cfgClientHeader").value = p.clientHeader || "web/1";
+  $("cfgClientHeader").value = p.clientHeader || "web/2";
   $("cfgPaceMs").value = p.paceMillis ?? 300;
   $("appCheckTestResult").classList.add("hidden");
   $("appCheckTestResult").textContent = "";
@@ -496,7 +496,7 @@ $("btnSaveEnvCfg").addEventListener("click", async () => {
           appCheckDebugToken: clearDebug ? "" : $("cfgAppCheckDebug").value.trim(),
           clearAppCheckDebugToken: clearDebug,
           authEmulatorUrl: $("cfgAuthEmu").value.trim(),
-          clientHeader: $("cfgClientHeader").value.trim() || "web/1",
+          clientHeader: $("cfgClientHeader").value.trim() || "web/2",
           paceMillis: parseInt($("cfgPaceMs").value, 10) || 200,
         },
       }),
