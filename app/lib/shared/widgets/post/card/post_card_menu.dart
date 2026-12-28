@@ -212,7 +212,7 @@ class _PostMenu extends StatefulWidget {
   /// "Remove from Community" for a moderator, or null for none.
   final PostModerationControl? moderationControl;
 
-  /// "Add Missing Context" (Full Story), or null for none.
+  /// "Add Full Story", or null for none.
   final VoidCallback? onAddContext;
 
   /// "Rate Full Story context", or null for none.
@@ -367,8 +367,8 @@ class _PostMenuState extends State<_PostMenu> {
           _item(
             context,
             _MenuAction.addContext,
-            DzIcons.reply,
-            'Add Missing Context',
+            DzIcons.book,
+            'Add Full Story',
           ),
         if (showLog)
           _item(context, _MenuAction.log, DzIcons.clock, kPostLogTitle),

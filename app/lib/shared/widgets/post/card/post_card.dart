@@ -34,6 +34,7 @@ import '../../../../features/posts/domain/reply_audience.dart'
     show heldByCommunity;
 import '../../../../features/profile/presentation/bloc/profile_cubit.dart';
 import '../../../../features/profile/presentation/bloc/user_summary_cubit.dart';
+import '../../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../../features/engagement/domain/engagement_entry.dart';
 import '../../../../features/engagement/domain/impression_target.dart';
 import '../../../../features/engagement/presentation/widgets/impression_detector.dart';
@@ -55,10 +56,11 @@ import '../../../../features/search/domain/search_routes.dart';
 import '../../../../features/search/domain/search_results_tab.dart';
 import '../../../../features/stories/data/stories_repository.dart';
 import '../../../../features/stories/domain/stories_feature_flag.dart';
+import '../../../../features/stories/domain/full_story_action.dart';
 import '../../../../features/stories/domain/story_labels.dart';
-import '../../../../features/stories/presentation/widgets/add_context_sheet.dart';
 import '../../../../features/stories/presentation/widgets/full_story_pill.dart';
 import '../../../../features/stories/presentation/widgets/full_story_sheet.dart';
+import '../../../../features/stories/presentation/widgets/quick_full_story_sheet.dart';
 import '../../../../features/stories/presentation/widgets/story_guards.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -470,6 +472,8 @@ class PostCard extends StatelessWidget {
     final links = linkInfo.links;
     final linkOnly = linkInfo.linkOnly;
     final previewOnly = linkOnly && !showsMedia && communityReferenceStyle;
+    // An action row, which holds the Full Story button.
+    final hasRow = !previewOnly && (actions != null || engagementEnabled);
     final createdAt = isRepost
         ? (embedded!.hasCreatedAt() ? embedded.createdAt : null)
         : (_post.hasCreatedAt() ? _post.createdAt : null);
@@ -680,8 +684,8 @@ class PostCard extends StatelessWidget {
       pinControl: pinControl,
       moderationControl: moderationControl,
       onRelationshipChanged: onRelationshipChanged,
-      onAddContext: _addContextAction(context),
-      onRateContext: _rateContextAction(context),
+      onAddContext: _addContextAction(context, hasRow: hasRow),
+      onRateContext: _rateContextAction(context, hasRow: hasRow),
     );
     final spokenPosition = threadPosition?.replaceFirst('/', ' of ');
     final header = Row(
@@ -785,7 +789,7 @@ class PostCard extends StatelessWidget {
             onHashtagTap: onHashtagTap ?? (tag) => _openHashtag(context, tag),
           ),
         ),
-      ?_storyPill(context),
+      ?_storyPill(context, hasRow: hasRow),
       for (final link in links)
         Padding(
           padding: EdgeInsets.only(top: inConversation ? AppSpacing.sm : 10),
@@ -880,6 +884,7 @@ class PostCard extends StatelessWidget {
             liked: view.likedByViewer,
             reposted: view.repostedByViewer,
             actions: actions!,
+            fullStory: _storyAction(context),
             iconSize: asFocal
                 ? AppFocalPost.actionIcon
                 : AppIconSize.postAction,
@@ -889,6 +894,7 @@ class PostCard extends StatelessWidget {
         ? PostEngagementBar(
             view: view,
             onBeforeShare: _beforeShare(context),
+            fullStory: _storyAction(context),
             showReply: showReply,
             bookmarkEnabled: bookmarkEnabled,
             onReply: onReply,

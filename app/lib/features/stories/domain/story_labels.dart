@@ -75,6 +75,8 @@ String storyErrorMessage(AppException error) => switch (error) {
     'story_mismatch' => 'This post already belongs to another story.',
     'post_kind' => 'Add context to the original post, not the repost.',
     'already_added' => 'You already added context to this part of the story.',
+    'daily_limit' =>
+      "You've reached today's limit for adding context. Try again tomorrow.",
     'story_full' => "This story can't take any more notes.",
     'own_node' => "You can't rate or report your own note.",
     'node_closed' => 'This note is closed.',
@@ -101,15 +103,23 @@ String storyErrorMessage(AppException error) => switch (error) {
 /// Maximum summary length, in characters (the server counts code points).
 const kStorySummaryMax = 280;
 
+/// Minimum summary length, in characters: enough to say something, far from an
+/// essay.
+const kStorySummaryMin = 15;
+
+/// Whether [raw] says enough to be sent (counted as the server counts it).
+bool storySummaryLongEnough(String raw) =>
+    raw.trim().runes.length >= kStorySummaryMin;
+
 /// Maximum title length, in characters.
 const kStoryTitleMax = 160;
 
-/// The client's half of the server's source rule: an absolute http(s) URL
-/// naming a website, no user name or password. The server re-checks it and
+/// The client's half of the server's source rule: nothing at all, or an
+/// absolute http(s) URL naming a website, no user name or password. The server re-checks it and
 /// also refuses shorteners, redirect chains and very new sites.
 String? sourceUrlError(String raw) {
   final s = raw.trim();
-  if (s.isEmpty) return 'A source link is required.';
+  if (s.isEmpty) return null;
   if (s.length > 2048) return 'That link is too long.';
   final uri = Uri.tryParse(s);
   if (uri == null ||

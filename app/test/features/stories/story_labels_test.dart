@@ -82,8 +82,9 @@ void main() {
     );
   });
 
-  test('source links must be full http(s) links to a site', () {
-    expect(sourceUrlError(''), isNotNull);
+  test('a source link is optional, or a full http(s) link to a site', () {
+    expect(sourceUrlError(''), isNull);
+    expect(sourceUrlError('  '), isNull);
     expect(sourceUrlError('example.org/a'), isNotNull);
     expect(sourceUrlError('javascript:alert(1)'), isNotNull);
     expect(sourceUrlError('ftp://example.org/a'), isNotNull);

@@ -26,8 +26,10 @@ abstract class StoriesRepository {
     required String storyId,
   });
 
-  /// Adds one context node to [postId]'s story (creating the story, named
-  /// [title], when the post has none). [idempotencyKey] is made once per
+  /// Adds one context node to [postId]'s story (creating the story when the
+  /// post has none, named [title], or after [reason] when that is empty).
+  /// [sourceUrl] is optional; [showAuthor] puts the viewer's name on the note
+  /// once it is published. [idempotencyKey] is made once per
   /// form, so a retry after a lost answer never adds the note twice.
   Future<pb.AddStoryNodeResponse> addNode({
     required String postId,
@@ -35,8 +37,10 @@ abstract class StoriesRepository {
     String title = '',
     StoryType type = StoryType.STORY_TYPE_EVENT,
     required StoryPhase phase,
+    StoryReason reason = StoryReason.STORY_REASON_UNSPECIFIED,
     required String summary,
-    required String sourceUrl,
+    String sourceUrl = '',
+    bool showAuthor = false,
     String? idempotencyKey,
   });
 
@@ -47,6 +51,16 @@ abstract class StoriesRepository {
   });
 
   Future<void> report({required String postId, required String nodeId});
+
+  /// Tells the server that a published timeline was shown (`story_rewards`).
+  /// Best effort: it never fails the reader.
+  Future<void> recordRead({required String postId, required String storyId});
+
+  /// The Full Story impact of [userId], or of the viewer when it is empty.
+  Future<pb.ContributorStats> contributorStats({String userId = ''});
+
+  /// The viewer's own notes, newest first.
+  Future<pb.ListMyStoryNodesResponse> myNodes({String pageToken = ''});
 
   /// A fresh key for one add intent.
   static String newIdempotencyKey() => 'story_add_${_randomString(24)}';
@@ -110,8 +124,10 @@ class ApiStoriesRepository implements StoriesRepository {
     String title = '',
     StoryType type = StoryType.STORY_TYPE_EVENT,
     required StoryPhase phase,
+    StoryReason reason = StoryReason.STORY_REASON_UNSPECIFIED,
     required String summary,
-    required String sourceUrl,
+    String sourceUrl = '',
+    bool showAuthor = false,
     String? idempotencyKey,
   }) => guardApiCall(
     () => _api.stories.addStoryNode(
@@ -123,6 +139,8 @@ class ApiStoriesRepository implements StoriesRepository {
         phase: phase,
         summary: summary.trim(),
         sourceUrl: sourceUrl.trim(),
+        reason: reason,
+        showAuthor: showAuthor,
         idempotencyKey: idempotencyKey ?? _idemKey('story_add'),
       ),
     ),
@@ -157,4 +175,33 @@ class ApiStoriesRepository implements StoriesRepository {
           ),
         );
       });
+
+  @override
+  Future<void> recordRead({
+    required String postId,
+    required String storyId,
+  }) async {
+    try {
+      await _api.stories.recordStoryRead(
+        pb.RecordStoryReadRequest(storyId: storyId, postId: postId),
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<pb.ContributorStats> contributorStats({String userId = ''}) =>
+      guardApiCall(() async {
+        final r = await _api.stories.getContributorStats(
+          pb.GetContributorStatsRequest(userId: userId),
+        );
+        return r.stats;
+      });
+
+  @override
+  Future<pb.ListMyStoryNodesResponse> myNodes({String pageToken = ''}) =>
+      guardApiCall(
+        () => _api.stories.listMyStoryNodes(
+          pb.ListMyStoryNodesRequest(pageToken: pageToken),
+        ),
+      );
 }
