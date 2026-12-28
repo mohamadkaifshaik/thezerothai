@@ -223,7 +223,7 @@ jobs:
       - uses: ./.github/actions/setup-firebase
 
       - name: Auth to GCP (WIF)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.PROD_DEPLOY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PROD_CI_DEPLOY_SA_EMAIL }}
@@ -293,8 +293,9 @@ jobs:
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
-          firebase deploy --only firestore:rules,firestore:indexes \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          bash scripts/promotion/checks/check-rules-closed.sh firebase/firestore.rules firebase/storage.rules
+          bash scripts/promotion/smoke/storage-closed-smoke.sh "${FIREBASE_PROJECT_ID}"
+          bash scripts/promotion/firebase-deploy.sh firestore:rules,firestore:indexes "${FIREBASE_PROJECT_ID}"
 
       - name: Wait for Firestore indexes to be READY (before promotion)
         timeout-minutes: 12
@@ -459,6 +460,7 @@ jobs:
           APP_LINK_IDS_REQUIRED: android # "true" once an iPhone build ships
         run: |
           bash ../scripts/promotion/checks/check-recaptcha-site-key.sh
+          bash ../scripts/promotion/checks/check-web-auth-domain.sh
           flutter build web --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" --release \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=prod \
@@ -591,8 +593,7 @@ jobs:
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
-          firebase deploy --only hosting \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          bash scripts/promotion/firebase-deploy.sh hosting "${FIREBASE_PROJECT_ID}"
 
       - name: Smoke the web app through Hosting
         if: steps.stage.outputs.stage == '100'

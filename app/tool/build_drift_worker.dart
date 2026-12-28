@@ -37,6 +37,9 @@ Future<void> main() async {
       'js',
       '-O4',
       '--no-source-maps',
+      // Prints the exceptions its file worker otherwise swallows; the lock
+      // lines it adds are dropped in tool/drift_worker.dart.
+      '-Dsqlite3.wasm.worker.debug=true',
       '-o',
       compiled,
       'tool/drift_worker.dart',

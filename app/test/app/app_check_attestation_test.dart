@@ -56,6 +56,23 @@ void main() {
     expect(of(isWeb: true, siteKey: 'key'), AppCheckAttestation.store);
   });
 
+  test('a prod web release without a site key is refused, not sent out with '
+      'App Check off', () {
+    expect(
+      () => of(isWeb: true, env: FirebaseEnv.prod),
+      throwsA(isA<AppConfigError>()),
+    );
+    expect(
+      of(isWeb: true, env: FirebaseEnv.prod, siteKey: 'key'),
+      AppCheckAttestation.store,
+    );
+    // Someone running the prod web app from source.
+    expect(
+      of(isWeb: true, env: FirebaseEnv.prod, debugMode: true),
+      AppCheckAttestation.off,
+    );
+  });
+
   test('the local emulators have no App Check', () {
     expect(
       of(useEmulators: true, token: 'dev-token', debugMode: true),

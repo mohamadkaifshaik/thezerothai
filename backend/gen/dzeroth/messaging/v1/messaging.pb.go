@@ -2864,7 +2864,8 @@ func (*CreateRealtimeTicketRequest) Descriptor() ([]byte, []int) {
 
 type CreateRealtimeTicketResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Opaque short-lived HMAC-signed ticket valid for /ws/messaging?ticket=...
+	// Opaque short-lived ticket for /ws/messaging, sent as the WebSocket subprotocol "ticket.<ticket>" next to "dzeroth.v1". Never put it in
+	// the address: request logs keep addresses.
 	Ticket string `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
 	// Ticket lifetime in seconds.
 	ExpiresInSeconds int64 `protobuf:"varint,2,opt,name=expires_in_seconds,json=expiresInSeconds,proto3" json:"expires_in_seconds,omitempty"`

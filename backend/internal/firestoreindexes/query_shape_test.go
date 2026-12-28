@@ -22,9 +22,10 @@ import (
 //
 // and one the other way round: a field exempted from indexing must not be filtered or ordered on by itself.
 //
-// It sees one method chain at a time, r.client.Collection(c).Where(...).OrderBy(...). A chain it cannot tie to a collection
-// or a literal field is skipped, and parts added later (q = q.Where(...)) are not joined on, so it can miss a query. Query
-// Explain on a real project is the only complete check (docs/audits/firestore-performance-2026-12-23.md).
+// It reads single method chains, r.client.Collection(c).Where(...).OrderBy(...), and queries a function builds in steps
+// (query_steps_test.go). A chain it cannot tie to a collection or a literal field is skipped, and so is a query passed on to another
+// function, so it can miss one. Query Explain on a real project is the only complete check
+// (docs/audits/firestore-performance-2026-12-23.md).
 
 // queryChain is one method chain on a Firestore collection.
 type queryChain struct {
@@ -62,7 +63,9 @@ func TestDeclaredIndexesCoverTheQueries(t *testing.T) {
 	if len(chains) < 60 {
 		t.Fatalf("found only %d query chains; the scan is broken", len(chains))
 	}
-	for _, msg := range checkChains(chains, readComposites(t, path), readOverrides(t, path)) {
+	msgs := checkChains(chains, readComposites(t, path), readOverrides(t, path))
+	slices.Sort(msgs)
+	for _, msg := range slices.Compact(msgs) { // a single chain is read both ways
 		t.Error(msg)
 	}
 }
@@ -309,7 +312,7 @@ func chainsOf(fset *token.FileSet, base string, files []*ast.File) []queryChain 
 			return true
 		})
 	}
-	return out
+	return append(out, stepChains(fset, base, files, consts, helpers)...)
 }
 
 // readChain reads a chain from its last call back to its collection; ok is false when there is no filter or order on a
