@@ -79,7 +79,7 @@ dependencies:
     path: plugins/dzeroth_engine_hook
   flutter_rust_bridge: 2.13.0
   video_player: ^2.14.1
-  emoji_picker_flutter: ^4.5.4
+  emoji_picker_flutter: ^5.0.1
   # Voice messages: recording (BSD-3-Clause) and playing from memory (MIT).
   record: ^7.2.0
   audioplayers: ^6.8.1
