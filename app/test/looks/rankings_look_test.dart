@@ -153,6 +153,18 @@ void main() {
     looks: [kPhoneDark, kDesktopDark],
   );
   pictureScreen(
+    'rankings_points_rules',
+    (tester, look) async {
+      await open(tester, look, location: '/rankings/creator/ananya/week');
+      final button = find.text('How points work');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    },
+    looks: [kPhoneLight, kDesktopDark, kPhoneLargeText],
+  );
+  pictureScreen(
     'creator_rank',
     (tester, look) =>
         open(tester, look, location: '/rankings/creator/ananya/week'),

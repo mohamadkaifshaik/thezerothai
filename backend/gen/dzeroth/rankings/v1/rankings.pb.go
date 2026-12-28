@@ -754,7 +754,7 @@ type GetLeaderboardResponse struct {
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// When the boards are next recomputed (daily, shortly after 02:30 IST). Clients may cache the board until then.
 	NextRefreshAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=next_refresh_at,json=nextRefreshAt,proto3" json:"next_refresh_at,omitempty"`
-	// How many opted-in creators of the region have points on this board, and how many it needs before it is
+	// How many opted-in creators of the region have points on this board from 10 or more people, and how many it needs before it is
 	// shown. entries is empty while scored_creators < min_creators.
 	ScoredCreators     int32                  `protobuf:"varint,10,opt,name=scored_creators,json=scoredCreators,proto3" json:"scored_creators,omitempty"`
 	MinCreators        int32                  `protobuf:"varint,11,opt,name=min_creators,json=minCreators,proto3" json:"min_creators,omitempty"`

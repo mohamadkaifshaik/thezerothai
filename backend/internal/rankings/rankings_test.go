@@ -63,7 +63,7 @@ type memRepo struct {
 	idem      map[string]string
 	events    map[string]LedgerEntry
 	caps      map[string]int
-	pairPts   map[string]int64
+	pairDays  map[string]map[string]PairDay
 	orgPlans  map[string][]string
 	daily     map[string]DailyScore
 	snapshots map[string]BoardSnapshot
@@ -86,7 +86,7 @@ func newMemRepo() *memRepo {
 		idem:      map[string]string{},
 		events:    map[string]LedgerEntry{},
 		caps:      map[string]int{},
-		pairPts:   map[string]int64{},
+		pairDays:  map[string]map[string]PairDay{},
 		orgPlans:  map[string][]string{},
 		daily:     map[string]DailyScore{},
 		snapshots: map[string]BoardSnapshot{},
@@ -185,7 +185,7 @@ func (m *memRepo) RecordScoreEvent(_ context.Context, p RecordEventParams) (bool
 	if le, ok := m.events[p.EventKey]; ok {
 		ledger = &le
 	}
-	caps := CapState{Daily: m.caps[p.DailyCapKey], Plan: m.caps[p.PlanCapKey], PairPoints: m.pairPts[p.PairCapKey], OrgPlans: m.orgPlans[p.OrgCapKey]}
+	caps := CapState{Daily: m.caps[p.DailyCapKey], Plan: m.caps[p.PlanCapKey], PairDays: m.pairDays[p.PairCapKey], OrgPlans: m.orgPlans[p.OrgCapKey]}
 	if !AwardAllowed(p, creator, ledger, caps) {
 		return false, nil
 	}
@@ -197,7 +197,7 @@ func (m *memRepo) RecordScoreEvent(_ context.Context, p RecordEventParams) (bool
 		m.caps[p.PlanCapKey]++
 	}
 	if p.PairCapKey != "" {
-		m.pairPts[p.PairCapKey] += p.Delta.TotalPoints
+		m.pairDays[p.PairCapKey] = pairAfter(m.pairDays[p.PairCapKey], p)
 	}
 	if p.OrgCapKey != "" && !containsStr(m.orgPlans[p.OrgCapKey], p.ContentID) {
 		m.orgPlans[p.OrgCapKey] = append(m.orgPlans[p.OrgCapKey], p.ContentID)
@@ -206,7 +206,7 @@ func (m *memRepo) RecordScoreEvent(_ context.Context, p RecordEventParams) (bool
 	ds := m.daily[key]
 	ds.UID, ds.Day = p.CreatorUID, p.Day
 	ds.CountryCode, ds.StateCode, ds.CityCode = creator.CountryCode, creator.StateCode, creator.CityCode
-	ds.Breakdown.Add(p.Delta)
+	ds.award(p)
 	ds.UpdatedAt = p.Now
 	m.daily[key] = ds
 	return true, nil
@@ -216,7 +216,7 @@ func (m *memRepo) revoke(key string) bool {
 	le := m.events[key]
 	dk := fmt.Sprintf("%s_%s", le.CreatorUID, le.Day)
 	if ds, ok := m.daily[dk]; ok {
-		ds.Breakdown.Sub(le.Delta)
+		ds.revoke(le)
 		m.daily[dk] = ds
 	}
 	le.Revoked = true
@@ -450,6 +450,7 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 		Now:       func() time.Time { return now },
 		// Two creators: the publish threshold has its own test.
 		MinCreatorsPerBoard: 1,
+		MinPeopleForRank:    1,
 	})
 
 	ctx := context.Background()

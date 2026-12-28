@@ -195,15 +195,17 @@ func (p RankingProfile) RegionLabelFor(scope Scope) string {
 
 // DailyScore is stored at rankingsDaily/{uid}_{yyyymmdd}.
 type DailyScore struct {
-	RegionEpoch string         `firestore:"regionEpoch,omitempty"`
-	UID         string         `firestore:"uid"`
-	Day         string         `firestore:"day"` // YYYYMMDD in IST
-	CountryCode string         `firestore:"countryCode"`
-	StateCode   string         `firestore:"stateCode"`
-	CityCode    string         `firestore:"cityCode"`
-	Breakdown   ScoreBreakdown `firestore:"breakdown"`
-	UpdatedAt   time.Time      `firestore:"updatedAt"`
-	ExpireAt    time.Time      `firestore:"expireAt"`
+	RegionEpoch string `firestore:"regionEpoch,omitempty"`
+	UID         string `firestore:"uid"`
+	Day         string `firestore:"day"` // YYYYMMDD in IST
+	CountryCode string `firestore:"countryCode"`
+	StateCode   string `firestore:"stateCode"`
+	CityCode    string `firestore:"cityCode"`
+	// Breakdown is what counts: the plans and the best MaxItemsPerDay posts, videos and articles of Tally.
+	Breakdown ScoreBreakdown `firestore:"breakdown"`
+	Tally     Tally          `firestore:"tally" json:"-"`
+	UpdatedAt time.Time      `firestore:"updatedAt"`
+	ExpireAt  time.Time      `firestore:"expireAt"`
 }
 
 // SnapshotEntry is one Top-10 ranked creator in a materialized board snapshot.
@@ -233,7 +235,7 @@ type BoardSnapshot struct {
 	Entries     []SnapshotEntry `firestore:"entries"`
 	CutoffScore int64           `firestore:"cutoffScore"`
 	UpdatedAt   time.Time       `firestore:"updatedAt"`
-	// ScoredCreators is how many opted-in creators of the region have points on this board. Below
+	// ScoredCreators is how many opted-in creators of the region have points on this board from enough people. Below
 	// MinCreatorsPerBoard the board is not published (no entries) so a lone creator never "tops" a region.
 	ScoredCreators int32 `firestore:"scoredCreators"`
 	// ContentHash excludes publication metadata so unchanged content can be counted across editions.
@@ -292,9 +294,8 @@ type RecordEventParams struct {
 	DailyCapLimit int    // >0 enforces max awards per day on DailyCapKey
 	PlanCapKey    string // optional per-plan max attendee check-ins key
 	PlanCapLimit  int
-	// PairCapKey caps the points one actor can give one creator in a day (PairCapLimit points).
-	PairCapKey   string
-	PairCapLimit int64
+	// PairCapKey is the document of what the actor gave the creator in the last days (pairAllows).
+	PairCapKey string
 	// OrgCapKey caps how many distinct plans of one organiser score in a day (OrgCapLimit plans).
 	OrgCapKey   string
 	OrgCapLimit int
@@ -327,7 +328,7 @@ type LedgerEntry struct {
 // CapState is what the caps of one award read in its transaction. Zero values mean the cap doc does not exist.
 type CapState struct {
 	Daily, Plan int
-	PairPoints  int64
+	PairDays    map[string]PairDay
 	OrgPlans    []string
 }
 
@@ -346,7 +347,7 @@ func AwardAllowed(p RecordEventParams, creator *RankingProfile, ledger *LedgerEn
 	if p.PlanCapKey != "" && p.PlanCapLimit > 0 && caps.Plan >= p.PlanCapLimit {
 		return false
 	}
-	if p.PairCapKey != "" && p.PairCapLimit > 0 && caps.PairPoints+p.Delta.TotalPoints > p.PairCapLimit {
+	if p.PairCapKey != "" && !pairAllows(caps.PairDays, p) {
 		return false
 	}
 	if p.OrgCapKey != "" && p.OrgCapLimit > 0 && len(caps.OrgPlans) >= p.OrgCapLimit && !containsStr(caps.OrgPlans, p.ContentID) {

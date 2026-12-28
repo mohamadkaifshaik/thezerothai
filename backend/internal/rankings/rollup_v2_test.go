@@ -69,7 +69,7 @@ func rollupFixture(t *testing.T, minCreators int, points []int) (*Service, *memR
 		uid := fmt.Sprintf("c%02d", i)
 		repo.profiles[uid] = RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", CityName: "Hyderabad"}
 		for j := 0; j < pts/int(PointsPostLike); j++ {
-			if err := svc.RecordEngagement(ctx, EngagementInput{CreatorUID: uid, ActorUID: fmt.Sprintf("fan%d", j), ContentID: fmt.Sprintf("p-%s-%d", uid, j), Kind: EventPostLike, At: at}); err != nil {
+			if err := svc.RecordEngagement(ctx, EngagementInput{CreatorUID: uid, ActorUID: fmt.Sprintf("fan%d", j), ContentID: "p-" + uid, Kind: EventPostLike, At: at}); err != nil {
 				t.Fatal(err)
 			}
 		}

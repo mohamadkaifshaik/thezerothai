@@ -39,26 +39,28 @@ func TestScoring_OnlyOptedInCreatorsAccumulate(t *testing.T) {
 
 func TestScoring_PairCapPerActorPerCreatorPerDay(t *testing.T) {
 	svc, repo := scoringSvc(t)
-	ctx := context.Background()
 	at := svc.now()
-	// One fan comments on 10 posts: 3 pts each, capped at 20 for the day (6 comments = 18, the 7th would be 21).
-	for i := 0; i < 10; i++ {
-		_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "fan", ContentID: fmt.Sprintf("p%d", i), Kind: EventPostComment, At: at})
+	// One fan comments on 10 posts: 3 pts each, for the first 3 posts.
+	for i := range 10 {
+		give(t, svc, "u1", "fan", fmt.Sprintf("p%d", i), EventPostComment, at)
 	}
-	if got := dayTotal(repo, "u1", at); got != 18 {
-		t.Fatalf("one fan's day = %d, want 18 (cap %d)", got, MaxPointsPerActorPerCreatorPerDay)
+	if got := dayTotal(repo, "u1", at); got != 9 {
+		t.Fatalf("comments on 10 posts = %d, want 9 (%d posts)", got, MaxItemsPerDay)
 	}
-	// A like (2 pts) still fits under the cap; the next does not.
-	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "fan", ContentID: "p0", Kind: EventPostLike, At: at})
-	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "fan", ContentID: "p1", Kind: EventPostLike, At: at})
-	if got := dayTotal(repo, "u1", at); got != 20 {
-		t.Fatalf("after likes = %d, want 20", got)
+	// More from the same fan on those posts counts up to 20 points: 9 + 2 saves + a like = 19, and a third save would pass it.
+	for i := range 2 {
+		give(t, svc, "u1", "fan", fmt.Sprintf("p%d", i), EventPostSave, at)
 	}
-	// Another fan is not affected, and the cap resets the next IST day.
-	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "fan2", ContentID: "p1", Kind: EventPostLike, At: at})
+	give(t, svc, "u1", "fan", "p0", EventPostLike, at)
+	give(t, svc, "u1", "fan", "p2", EventPostSave, at)
+	if got := dayTotal(repo, "u1", at); got != 19 {
+		t.Fatalf("one fan's day = %d, want 19 (cap %d)", got, MaxPointsPerActorPerCreatorPerDay)
+	}
+	// Another fan is not affected, and the day's cap resets the next IST day.
+	give(t, svc, "u1", "fan2", "p1", EventPostLike, at)
 	next := at.Add(24 * time.Hour)
-	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "fan", ContentID: "p2", Kind: EventPostLike, At: next})
-	if dayTotal(repo, "u1", at) != 22 || dayTotal(repo, "u1", next) != PointsPostLike {
+	give(t, svc, "u1", "fan", "p2", EventPostLike, next)
+	if dayTotal(repo, "u1", at) != 21 || dayTotal(repo, "u1", next) != PointsPostLike {
 		t.Fatalf("other fan / next day not scored: today=%d tomorrow=%d", dayTotal(repo, "u1", at), dayTotal(repo, "u1", next))
 	}
 }

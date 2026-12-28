@@ -3,11 +3,13 @@
 package rankings
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"math/rand"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -243,12 +245,12 @@ func TestFirestoreRepo_ScoringV2(t *testing.T) {
 		t.Fatalf("stranger day = %+v", s)
 	}
 
-	// Pair cap: 7 comments x 3 pts from one fan stop at 18 (the 7th would make 21 > 20).
+	// One fan comments on 7 posts at 3 pts each: only the first 3 posts take points from them in a day.
 	for i := 0; i < 7; i++ {
 		record(EngagementInput{CreatorUID: creator, ActorUID: fan, ContentID: fmt.Sprintf("p%d", i), SourceID: fmt.Sprintf("r%d", i), Kind: EventPostComment})
 	}
-	if got := day(); got != 18 {
-		t.Fatalf("pair-capped day = %d, want 18", got)
+	if got := day(); got != 9 {
+		t.Fatalf("pair-capped day = %d, want 9", got)
 	}
 
 	// Revoke: deleting reply r0 takes its 3 points back; a second revoke is a no-op.
@@ -258,8 +260,8 @@ func TestFirestoreRepo_ScoringV2(t *testing.T) {
 	if n, _ := repo.RevokeContentEvents(ctx, "r0"); n != 0 {
 		t.Fatalf("second revoke = %d", n)
 	}
-	if got := day(); got != 15 {
-		t.Fatalf("after reply delete = %d, want 15", got)
+	if got := day(); got != 6 {
+		t.Fatalf("after reply delete = %d, want 6", got)
 	}
 
 	// Unlike: another fan's like is taken back, and a re-like scores again.
@@ -269,10 +271,10 @@ func TestFirestoreRepo_ScoringV2(t *testing.T) {
 	if ok, err := repo.RevokeScoreEvent(ctx, keys, kinds); err != nil || !ok {
 		t.Fatalf("RevokeScoreEvent = %v, %v", ok, err)
 	}
-	if got := day(); got != 15 {
-		t.Fatalf("after unlike = %d, want 15", got)
+	if got := day(); got != 6 {
+		t.Fatalf("after unlike = %d, want 6", got)
 	}
-	if !record(EngagementInput{CreatorUID: creator, ActorUID: fan2, ContentID: "p1", Kind: EventPostLike}) || day() != 17 {
+	if !record(EngagementInput{CreatorUID: creator, ActorUID: fan2, ContentID: "p1", Kind: EventPostLike}) || day() != 8 {
 		t.Fatalf("re-like not scored: day = %d", day())
 	}
 
@@ -372,7 +374,7 @@ func TestPublicationAndSameDayMove(t *testing.T) {
 		return p
 	}
 	old := score("before")
-	svc := NewService(Deps{Repo: r, Now: func() time.Time { return now }, MinCreatorsPerBoard: 1})
+	svc := NewService(Deps{Repo: r, Now: func() time.Time { return now }, MinCreatorsPerBoard: 1, MinPeopleForRank: 1})
 	if _, err := svc.RunRollup(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -473,5 +475,104 @@ func TestDeletedActorAwardErasure(t *testing.T) {
 	score, err := r.GetCreatorWindowScore(ctx, uid, []string{ISTDay(now)})
 	if err != nil || score.TotalPoints != 0 {
 		t.Fatalf("erased actor still counted %+v %v", score, err)
+	}
+}
+
+// The week's limit, the best 3 of a day and the people behind them, as stored and read back.
+func TestFirestoreRepo_FairScoring(t *testing.T) {
+	repo, _ := newIntegrationRepo(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	creator, fan := itUID("c"), itUID("fan")
+	optIn(t, repo, creator, now)
+	record := func(actor, content string, kind EventKind, at time.Time) bool {
+		t.Helper()
+		p, _ := ScoreDeltaFor(EngagementInput{CreatorUID: creator, ActorUID: actor, ContentID: content, Kind: kind, At: at})
+		ok, err := repo.RecordScoreEvent(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+
+	// One fan: 25 for a check-in and 8 for a video leave 7 of the 40, on any day of the 7.
+	if !record(fan, itUID("b"), EventPlanCheckIn, now) || !record(fan, itUID("v"), EventVideoWatch, now) {
+		t.Fatal("first awards not scored")
+	}
+	if record(fan, itUID("v"), EventVideoWatch, now.AddDate(0, 0, 6)) || record(fan, itUID("b"), EventPlanCheckIn, now.AddDate(0, 0, 6)) {
+		t.Fatal("scored past the week's limit")
+	}
+	if !record(fan, itUID("v"), EventVideoWatch, now.AddDate(0, 0, 7)) {
+		t.Fatal("the room did not come back after 7 days")
+	}
+
+	// Four posts with 4, 3, 2 and 1 likes on another day: the best three count.
+	day := now.AddDate(0, 0, 1)
+	var best string
+	for likes := 4; likes > 0; likes-- {
+		post := itUID("p")
+		if likes == 4 {
+			best = post
+		}
+		for range likes {
+			record(itUID("liker"), post, EventPostLike, day)
+		}
+	}
+	total := func() int64 {
+		b, err := repo.GetCreatorWindowScore(ctx, creator, []string{ISTDay(day)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.TotalPoints
+	}
+	if got := total(); got != 18 {
+		t.Fatalf("best three = %d, want 18", got)
+	}
+
+	// The rollup's read has the people and leaves the posts out.
+	people := func() (n int) {
+		err := repo.StreamDailyScoresInDays(ctx, []string{ISTDay(day)}, func(d DailyScore) error {
+			if d.UID == creator {
+				n = len(d.Tally.People)
+				if len(d.Tally.Items) != 0 || d.Breakdown.TotalPoints == 0 || d.CityCode == "" || d.UpdatedAt.IsZero() {
+					t.Fatalf("streamed day = %+v", d)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if got := people(); got != 10 {
+		t.Fatalf("people = %d, want 10", got)
+	}
+	if n, err := repo.RevokeContentEvents(ctx, best); err != nil || n != 4 {
+		t.Fatalf("RevokeContentEvents = %d, %v", n, err)
+	}
+	if total() != 12 || people() != 6 {
+		t.Fatalf("after the best was deleted = %d points from %d people, want 12 from 6", total(), people())
+	}
+
+	// The creator's export does not say who watched.
+	var out bytes.Buffer
+	if err := repo.ExportUser(ctx, creator, &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), fan) || !strings.Contains(out.String(), "dailyScores") {
+		t.Fatalf("export = %s", out.String())
+	}
+	// An erased fan is gone from the creator's days.
+	if err := repo.PurgeUser(ctx, fan); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.StreamDailyScoresInDays(ctx, []string{ISTDay(now)}, func(d DailyScore) error {
+		if _, ok := d.Tally.People[fan]; ok {
+			t.Fatal("the erased fan is still named")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

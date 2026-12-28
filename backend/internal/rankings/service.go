@@ -43,6 +43,8 @@ type Deps struct {
 	// MinCreatorsPerBoard overrides the publish threshold (0 = MinCreatorsPerBoard). Dev only, to see boards with
 	// a handful of test accounts.
 	MinCreatorsPerBoard int
+	// MinPeopleForRank overrides how many people a place needs (0 = MinPeopleForRank). Dev and tests only.
+	MinPeopleForRank int
 }
 
 // Service implements rankings reads, opt-in region management, and engagement scoring.
@@ -59,6 +61,7 @@ type Service struct {
 	snapCache    *cache.LRU[string, BoardSnapshot]
 	now          func() time.Time
 	minCreators  int
+	minPeople    int
 	disqualified Disqualifier
 	blocks       BlockFilter
 }
@@ -88,6 +91,10 @@ func NewService(d Deps) *Service {
 	if minCreators <= 0 {
 		minCreators = MinCreatorsPerBoard
 	}
+	minPeople := d.MinPeopleForRank
+	if minPeople <= 0 {
+		minPeople = MinPeopleForRank
+	}
 	return &Service{
 		repo:         d.Repo,
 		geo:          d.Geo,
@@ -101,6 +108,7 @@ func NewService(d Deps) *Service {
 		blocks:       d.Blocks,
 		now:          nowFn,
 		minCreators:  minCreators,
+		minPeople:    minPeople,
 	}
 }
 

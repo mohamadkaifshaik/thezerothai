@@ -65,7 +65,7 @@ func (h *Handler) GetLeaderboard(ctx context.Context, req *connect.Request[ranki
 		SnapshotId:         view.SnapshotID,
 		ComputedAt:         computed,
 		IsStale:            view.Stale,
-		ScorePolicyVersion: 1,
+		ScorePolicyVersion: ScorePolicyVersion,
 		Scope:              toProtoScope(view.Scope),
 		GeoCode:            view.GeoCode,
 		RegionLabel:        view.RegionLabel,

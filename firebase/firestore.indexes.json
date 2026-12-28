@@ -594,6 +594,8 @@
 
     { "collectionGroup": "rankingsSnapshots", "fieldPath": "entries", "indexes": [] },
     { "collectionGroup": "rankingsDaily", "fieldPath": "breakdown", "indexes": [] },
+    { "collectionGroup": "rankingsDaily", "fieldPath": "tally", "indexes": [] },
+    { "collectionGroup": "rankingsEvents", "fieldPath": "days", "indexes": [] },
     { "collectionGroup": "rankingsEvents", "fieldPath": "delta", "indexes": [] },
     { "collectionGroup": "rankingsUserRanks", "fieldPath": "ranks", "indexes": [] },
 
