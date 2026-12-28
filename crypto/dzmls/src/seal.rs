@@ -58,7 +58,7 @@ pub fn seal(key: &[u8], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, MlsErro
         .map_err(|_| MlsError::internal("the random source failed"))?;
     let ciphertext = cipher
         .encrypt(
-            Nonce::from_slice(&nonce),
+            &Nonce::from(nonce),
             Payload {
                 msg: plaintext,
                 aad,
@@ -82,10 +82,12 @@ pub fn open(key: &[u8], aad: &[u8], sealed: &[u8]) -> Result<Vec<u8>, MlsError> 
             MAX_SEAL_PLAINTEXT + OVERHEAD
         )));
     }
-    let (nonce, ciphertext) = sealed.split_at(SEAL_NONCE_BYTES);
+    let (nonce, ciphertext) = sealed
+        .split_first_chunk::<SEAL_NONCE_BYTES>()
+        .ok_or_else(|| MlsError::bad_input("sealed value does not open"))?;
     cipher
         .decrypt(
-            Nonce::from_slice(nonce),
+            &Nonce::from(*nonce),
             Payload {
                 msg: ciphertext,
                 aad,

@@ -13,14 +13,18 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
-const testPerTargetCap = 20
+// The shipped limits: another person's devices, and the caller's own.
+const (
+	testPerTargetCap = 5
+	testOwnCap       = 20
+)
 
-// newCapRig is newClaimRig with the per-(caller, target) claim cap at 20 on the rig's clock.
-func newCapRig(t *testing.T) (*claimRig, *ratelimit.DailyCap) {
+// newCapRig is newClaimRig with both claim caps at their shipped limits on the rig's clock.
+func newCapRig(t *testing.T) (*claimRig, ClaimCaps) {
 	t.Helper()
 	r := newClaimRig(t)
-	c := ratelimit.NewDailyCap(testPerTargetCap).WithClock(r.clk.now)
-	r.svc = New(Deps{Repo: r.repo, Now: r.clk.now, Permission: r.perm, Flags: r.flags, ClaimCap: c, ConversationID: fakeConvID})
+	c := ClaimCaps{Others: ratelimit.NewDailyCap(testPerTargetCap).WithClock(r.clk.now), Own: ratelimit.NewDailyCap(testOwnCap).WithClock(r.clk.now)}
+	r.svc = New(Deps{Repo: r.repo, Now: r.clk.now, Permission: r.perm, Flags: r.flags, ClaimCaps: c, ConversationID: fakeConvID})
 	return r, c
 }
 
@@ -29,10 +33,10 @@ func wantPerTargetCap(t *testing.T, err error) {
 	wantErr(t, err, connect.CodeResourceExhausted, commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED, "limit", LimitClaimsPerTargetDaily)
 }
 
-// The 21st claim of one target in a day is refused with the standard RATE_LIMITED daily-cap error, without asking the
+// The sixth claim of one target in a day is refused with the standard RATE_LIMITED daily-cap error, without asking the
 // permission seam or touching the pool; another target is still allowed for the same caller, and another caller for
 // the same target.
-func TestClaimPerTargetCap_21stRefusedOtherTargetAllowed(t *testing.T) {
+func TestClaimPerTargetCap_SixthRefusedOtherTargetAllowed(t *testing.T) {
 	r, _ := newCapRig(t)
 	r.seed(t, uidBob, devB1, 2, pkgs(0, 50), nil)
 	r.seed(t, uidCarol, "device-carol-0000001", 3, pkgs(100, 5), nil)
@@ -104,21 +108,53 @@ func TestClaimPerTargetCap_SameAnswerForEveryTarget(t *testing.T) {
 	wantPerTargetCap(t, err)
 }
 
-// Claims for the caller's own other devices count against the (caller, caller) pair like any other target.
-func TestClaimPerTargetCap_SelfClaimsCount(t *testing.T) {
+// A call sent again after a lost answer (the same key) gets its packages back and costs nothing more, so the retries of
+// four claims leave the fifth. Once all five are spent, a retry is refused like any other call: the cap is asked first.
+func TestClaimPerTargetCap_ARetryIsNotCountedTwice(t *testing.T) {
+	r, c := newCapRig(t)
+	r.seed(t, uidBob, devB1, 2, pkgs(0, 50), nil)
+	for i := 0; i < testPerTargetCap; i++ {
+		ctx := withClaimKey(context.Background(), uidA, fmt.Sprintf("claim-key-%08d", i))
+		tries := 2
+		if i == testPerTargetCap-1 {
+			tries = 1
+		}
+		for try := 0; try < tries; try++ {
+			if _, _, err := r.svc.Claim(ctx, uidA, uidBob, ""); err != nil {
+				t.Fatalf("claim %d, try %d: %v", i+1, try+1, err)
+			}
+		}
+	}
+	if got := c.Others.Spent(claimCapKey(uidA, uidBob)); got != testPerTargetCap {
+		t.Fatalf("spent = %d, want %d", got, testPerTargetCap)
+	}
+}
+
+// Claims for the caller's own other devices have a counter and a limit of their own: every new chat makes one, so they
+// outnumber the claims of any one other person. Neither takes from the other.
+func TestClaimPerTargetCap_OwnClaimsHaveTheirOwnLimit(t *testing.T) {
 	r, c := newCapRig(t)
 	r.seed(t, uidA, devID, 1, nil, nil)
 	r.seed(t, uidA, devID2, 5, pkgs(0, 50), nil)
 	ctx := context.Background()
+	r.seed(t, uidBob, devB1, 2, pkgs(100, 50), nil)
 	for i := 0; i < testPerTargetCap; i++ {
+		if _, _, err := r.svc.Claim(ctx, uidA, uidBob, ""); err != nil {
+			t.Fatalf("claim %d of another person: %v", i+1, err)
+		}
+	}
+	for i := 0; i < testOwnCap; i++ {
 		if _, _, err := r.svc.Claim(ctx, uidA, uidA, devID); err != nil {
 			t.Fatalf("own claim %d: %v", i+1, err)
 		}
 	}
 	_, _, err := r.svc.Claim(ctx, uidA, uidA, devID)
 	wantPerTargetCap(t, err)
-	if got := c.Spent(claimCapKey(uidA, uidA)); got != testPerTargetCap {
-		t.Fatalf("spent = %d, want %d", got, testPerTargetCap)
+	if got := c.Own.Spent(claimCapKey(uidA, uidA)); got != testOwnCap {
+		t.Fatalf("spent = %d, want %d", got, testOwnCap)
+	}
+	if got := c.Others.Spent(claimCapKey(uidA, uidBob)); got != testPerTargetCap {
+		t.Fatalf("spent on another person = %d, want %d", got, testPerTargetCap)
 	}
 }
 
@@ -130,7 +166,7 @@ func TestClaimPerTargetCap_ValidationDoesNotCountAndKeyIsHashed(t *testing.T) {
 		_, _, err := r.svc.Claim(ctx, uidA, uidBob, "bad id!")
 		wantValidation(t, err, "exclude_device_id")
 	}
-	if got := c.Spent(claimCapKey(uidA, uidBob)); got != 0 {
+	if got := c.Others.Spent(claimCapKey(uidA, uidBob)); got != 0 {
 		t.Fatalf("validation failures spent %d", got)
 	}
 	k := claimCapKey(uidA, uidBob)

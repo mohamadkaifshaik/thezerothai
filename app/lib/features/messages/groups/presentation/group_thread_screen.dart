@@ -681,7 +681,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                   ),
                                 )
                               else
-                                const _Notice(text: kGroupWaitingForWelcome),
+                                _Notice(text: groupNotJoinedText(thread.group)),
                             if (thread.encrypted &&
                                 thread.joined &&
                                 !(thread.trust?.trusted ?? true))

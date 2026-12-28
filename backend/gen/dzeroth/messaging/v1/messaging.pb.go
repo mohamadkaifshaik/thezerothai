@@ -249,7 +249,7 @@
 //   reconciles them by message id with the server's records (state REMOVED or DELETED_ACCOUNT => delete the local copy
 //   of that message at that sync). DeleteConversation also deletes the device's local copies, and a conversation
 //   recreated later does not bring them back. The server never returns old text to restore from.
-// - Limits: ciphertext 1-8192 bytes; report_commitment exactly 32 bytes; commit 1-16384 bytes; welcome 1-65536
+// - Limits: ciphertext 1-8192 bytes; report_commitment exactly 32 bytes; commit 1-65536 bytes; welcome 1-65536
 //   bytes; 1-10 distinct welcome_device_ids per call, each [A-Za-z0-9_-]{16,64}; AckWelcomes 1-50 ids; page_size of
 //   ListConversationCommits and ListEpochMessages 0 or negative => 20, max 50 (clamped), the rule of the two existing
 //   lists; page_size of ListWelcomes 0 or negative => 10, max 10 (clamped: a welcome is up to 64 KiB);
@@ -2921,7 +2921,7 @@ func (x *CreateRealtimeTicketResponse) GetExpiresInSeconds() int64 {
 // commit built on generation 1, epoch 0; the conversation then stands at (1, 1), the pair of the accompanying message.
 type MlsInit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The MLS commit that creates the group, 1-16384 bytes (VALIDATION "commit"). Stored as the commit record (1, 0).
+	// The MLS commit that creates the group, 1-65536 bytes (VALIDATION "commit"). Stored as the commit record (1, 0).
 	Commit []byte `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
 	// The MLS Welcome for the members, 1-65536 bytes (VALIDATION "welcome"). Stored once per welcome_device_ids entry,
 	// replacing that device's earlier welcome for this conversation if any (at most one per conversation per device).
@@ -3887,7 +3887,7 @@ type CommitConversationRequest struct {
 	// replaced (the current one; else STALE_EPOCH) and mls_epoch is ignored.
 	MlsGeneration uint64 `protobuf:"varint,3,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
 	MlsEpoch      uint64 `protobuf:"varint,4,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
-	// The MLS commit, 1-16384 bytes. For a reset: the commit that creates the fresh group.
+	// The MLS commit, 1-65536 bytes. For a reset: the commit that creates the fresh group.
 	Commit []byte `protobuf:"bytes,5,opt,name=commit,proto3" json:"commit,omitempty"`
 	// The MLS Welcome for the devices the commit adds, 1-65536 bytes; empty when it adds none. Required with reset.
 	Welcome []byte `protobuf:"bytes,6,opt,name=welcome,proto3" json:"welcome,omitempty"`
@@ -4937,7 +4937,7 @@ type GroupMlsChange struct {
 	Commit []byte `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
 	// Up to 65536 bytes; empty when the commit adds no device.
 	Welcome []byte `protobuf:"bytes,2,opt,name=welcome,proto3" json:"welcome,omitempty"`
-	// 1-100 distinct device ids exactly when welcome is set: active devices of members (after the change).
+	// 1-19 distinct device ids exactly when welcome is set: active devices of members (after the change).
 	WelcomeDeviceIds []string `protobuf:"bytes,3,rep,name=welcome_device_ids,json=welcomeDeviceIds,proto3" json:"welcome_device_ids,omitempty"`
 	// The caller's encryption device that built the commit (a registered device of the caller, else VALIDATION
 	// "sender_device_id"). The server records which devices each member has in the group, so the devices of someone who

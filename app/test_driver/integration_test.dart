@@ -47,7 +47,7 @@ Future<void> _printDriftWorkerErrors() async {
 Future<void> main() async {
   // The driver runs on the VM with `app/` as its working directory, so it reads
   // the one committed copy of the vectors, in the repo's testdata/.
-  final vectors = File('../testdata/mls/vectors-v1.json');
+  final vectors = File('../testdata/mls/vectors-v2.json');
   if (!vectors.existsSync()) {
     throw StateError('run flutter drive from app/: ${vectors.path} not found');
   }

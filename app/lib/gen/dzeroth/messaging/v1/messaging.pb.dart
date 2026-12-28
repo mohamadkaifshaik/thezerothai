@@ -2725,7 +2725,7 @@ class MlsInit extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<MlsInit>(MlsInit.$_createMessage);
   static MlsInit? _defaultInstance;
 
-  /// The MLS commit that creates the group, 1-16384 bytes (VALIDATION "commit"). Stored as the commit record (1, 0).
+  /// The MLS commit that creates the group, 1-65536 bytes (VALIDATION "commit"). Stored as the commit record (1, 0).
   @$pb.TagNumber(1)
   $core.List<$core.int> get commit => $_getN(0);
   @$pb.TagNumber(1)
@@ -4110,7 +4110,7 @@ class CommitConversationRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearMlsEpoch() => $_clearField(4);
 
-  /// The MLS commit, 1-16384 bytes. For a reset: the commit that creates the fresh group.
+  /// The MLS commit, 1-65536 bytes. For a reset: the commit that creates the fresh group.
   @$pb.TagNumber(5)
   $core.List<$core.int> get commit => $_getN(4);
   @$pb.TagNumber(5)
@@ -5544,7 +5544,7 @@ class GroupMlsChange extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearWelcome() => $_clearField(2);
 
-  /// 1-100 distinct device ids exactly when welcome is set: active devices of members (after the change).
+  /// 1-19 distinct device ids exactly when welcome is set: active devices of members (after the change).
   @$pb.TagNumber(3)
   $pb.PbList<$core.String> get welcomeDeviceIds => $_getList(2);
 
@@ -12176,7 +12176,7 @@ class MessagingServiceApi {
   ///    the same user with identical commit bytes is a retry: it returns the current pair (possibly later than
   ///    (generation, epoch + 1) by then) and writes nothing, before every check below. A record for that pair with other
   ///    bytes or from the other user is not a retry: the request goes on to 4 and 5 (at the latest STALE_EPOCH).
-  /// 4. Field validation: commit 1-16384 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
+  /// 4. Field validation: commit 1-65536 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
   ///    "welcome"); welcome and welcome_device_ids go together and the ids are 1-10, distinct, well-formed (VALIDATION
   ///    "welcome_device_ids"); a reset requires both (VALIDATION "welcome_device_ids"). Then the welcome-device
   ///    (active) check, which runs during the transaction, after the conversation read that names the peer (its
@@ -12403,7 +12403,7 @@ class MessagingServiceApi {
       _client.invoke<UpdateChatSettingsResponse>(ctx, 'MessagingService',
           'UpdateChatSettings', request, UpdateChatSettingsResponse());
 
-  /// Creates a group with the caller (admin) and 1-31 other people, 1-63 with "groups_large" on (member_ids, deduplicated, never the caller).
+  /// Creates a group with the caller (admin) and 1-19 other people (member_ids, deduplicated, never the caller).
   /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
   /// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
   $async.Future<CreateGroupResponse> createGroup(
@@ -12429,7 +12429,7 @@ class MessagingServiceApi {
       _client.invoke<RenameGroupResponse>(ctx, 'MessagingService',
           'RenameGroup', request, RenameGroupResponse());
 
-  /// Adds 1-31 people, 1-63 with "groups_large" on (admins only, else PERMISSION_DENIED).
+  /// Adds 1-19 people (admins only, else PERMISSION_DENIED).
   /// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
   $async.Future<AddGroupMembersResponse> addGroupMembers(
           $pb.ClientContext? ctx, AddGroupMembersRequest request) =>

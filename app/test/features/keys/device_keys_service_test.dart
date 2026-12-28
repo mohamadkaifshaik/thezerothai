@@ -37,8 +37,8 @@ void main() {
 
   group('first run', () {
     test('creates a random device, persists id, state and key in ONE '
-        'transaction, THEN registers; generates 50 + a last-resort package, '
-        'persists the new state, THEN uploads 51', () async {
+        'transaction, THEN registers; generates a full pool + a last-resort one, '
+        'persists the new state, THEN uploads them', () async {
       await rig.signIn(_a);
 
       expect(rig.service.status.value, DeviceKeysStatus.ready);
@@ -46,10 +46,10 @@ void main() {
       expect(rig.engine.createdIds, hasLength(1));
       // The device row existed when RegisterKeyDevice reached the server.
       expect(rig.deviceAtRegister, [true]);
-      // The engine was asked for 50 one-time packages and a last-resort one.
-      expect(rig.engine.generated, [(50, true)]);
+      // The engine was asked for a full pool of one-time packages and a last-resort one.
+      expect(rig.engine.generated, [(kKeyPackagePoolTarget, true)]);
       final upload = rig.server.uploads.single;
-      expect(upload.keyPackages, hasLength(50));
+      expect(upload.keyPackages, hasLength(kKeyPackagePoolTarget));
       expect(upload.lastResortKeyPackage, isNotEmpty);
       expect(
         upload.lastResortKeyPackage,
@@ -63,13 +63,13 @@ void main() {
         'engine.random:16',
         'engine.create',
         'rpc.register',
-        'engine.generate:50:true',
+        'engine.generate:$kKeyPackagePoolTarget:true',
         'rpc.upload',
       ]);
 
       final id = rig.storedId()!;
       final dev = rig.devices[id]!;
-      expect(dev.pool, hasLength(50));
+      expect(dev.pool, hasLength(kKeyPackagePoolTarget));
       expect(dev.lastResort, isNotNull);
       expect(
         dev.signatureKey,
@@ -136,27 +136,28 @@ void main() {
       expect(rig.service.status.value, DeviceKeysStatus.ready);
     });
 
-    test('top-up thresholds: 19 left -> generate and upload 31; 20 left -> '
-        'nothing', () async {
+    test('top-up threshold: kKeyPackageTopUpBelow left -> nothing; one fewer '
+        '-> generate and upload what a full pool misses', () async {
       await rig.signIn(_a);
       final dev = rig.devices[rig.storedId()]!;
-      dev.pool.removeRange(0, 30); // 20 left
+      dev.pool.removeRange(0, kKeyPackagePoolTarget - kKeyPackageTopUpBelow);
       rig.advance(_hour);
       var before = rig.server.calls.length;
       await rig.service.ensureReady();
       expect(rig.rpcs(before), ['list']);
 
-      dev.pool.removeAt(0); // 19 left
+      dev.pool.removeAt(0); // one under the threshold
       rig.advance(_hour);
       before = rig.server.calls.length;
       await rig.service.ensureReady();
       expect(rig.rpcs(before), ['list', 'upload']);
       final upload = rig.server.uploads.last;
-      expect(upload.keyPackages, hasLength(31));
+      const missing = kKeyPackagePoolTarget - kKeyPackageTopUpBelow + 1;
+      expect(upload.keyPackages, hasLength(missing));
       expect(upload.lastResortKeyPackage, isEmpty);
-      expect(rig.engine.generated.last, (31, false));
+      expect(rig.engine.generated.last, (missing, false));
       expect(rig.stateAtUpload.last, rig.engine.lastGenerated!.deviceState);
-      expect(dev.pool, hasLength(50));
+      expect(dev.pool, hasLength(kKeyPackagePoolTarget));
     });
 
     test('the last-resort package is replaced once it is 30 days old, not '
@@ -239,9 +240,12 @@ void main() {
       expect(rig.storedId(), id);
       expect(rig.engine.createdIds, hasLength(1));
       expect(rig.devices.keys, [id]);
-      expect(rig.devices[id]!.pool, hasLength(50));
+      expect(rig.devices[id]!.pool, hasLength(kKeyPackagePoolTarget));
       expect(rig.devices[id]!.lastResort, isNotNull);
-      expect(rig.server.uploads.last.keyPackages, hasLength(50));
+      expect(
+        rig.server.uploads.last.keyPackages,
+        hasLength(kKeyPackagePoolTarget),
+      );
       expect(rig.stateAtUpload.last, rig.engine.lastGenerated!.deviceState);
       expect(rig.service.status.value, DeviceKeysStatus.ready);
     });
@@ -264,7 +268,7 @@ void main() {
       expect(rig.engine.createdIds, hasLength(1));
       expect(rig.rpcs(1), ['list', 'register', 'upload']);
       expect(rig.devices.keys, [id]);
-      expect(rig.devices[id]!.pool, hasLength(50));
+      expect(rig.devices[id]!.pool, hasLength(kKeyPackagePoolTarget));
     });
 
     test(
@@ -322,7 +326,7 @@ void main() {
         expect(fresh, isNot(old));
         expect(fresh, matches(_serverIdPattern));
         expect(rig.server.registrations.last.deviceId, fresh);
-        expect(rig.devices[fresh]!.pool, hasLength(50));
+        expect(rig.devices[fresh]!.pool, hasLength(kKeyPackagePoolTarget));
       },
     );
 
@@ -496,7 +500,10 @@ void main() {
       expect(uploads[1].keyPackages, uploads[0].keyPackages);
       expect(uploads[1].lastResortKeyPackage, uploads[0].lastResortKeyPackage);
       expect(rig.rpcs(), ['register', 'upload', 'list', 'upload']);
-      expect(rig.devices[rig.storedId()!]!.pool, hasLength(50));
+      expect(
+        rig.devices[rig.storedId()!]!.pool,
+        hasLength(kKeyPackagePoolTarget),
+      );
       expect(rig.service.status.value, DeviceKeysStatus.ready);
     });
 
@@ -505,7 +512,10 @@ void main() {
       await rig.signIn(_a);
       expect(rig.server.uploads, hasLength(1));
       expect(rig.rpcs(), ['register', 'upload', 'list']);
-      expect(rig.devices[rig.storedId()!]!.pool, hasLength(50));
+      expect(
+        rig.devices[rig.storedId()!]!.pool,
+        hasLength(kKeyPackagePoolTarget),
+      );
       expect(rig.service.status.value, DeviceKeysStatus.ready);
 
       // Nothing is left to resend: the next run only lists.
@@ -647,7 +657,7 @@ void main() {
 
       expect(rig.storedId(), id);
       expect(rig.devices.keys, [id]);
-      expect(rig.devices[id]!.pool, hasLength(50));
+      expect(rig.devices[id]!.pool, hasLength(kKeyPackagePoolTarget));
       expect(rig.devices[id]!.lastResort, isNotNull);
       expect(rig.server.registrations.last.deviceId, id);
       expect(rig.engine.createdIds, hasLength(1));
@@ -1138,7 +1148,7 @@ void main() {
       expect(rig.session.status.value, VaultStatus.ready);
       expect(rig.storedId(), id);
       expect(rig.devices.keys, [id]);
-      expect(rig.devices[id]!.pool, hasLength(50));
+      expect(rig.devices[id]!.pool, hasLength(kKeyPackagePoolTarget));
       expect(rig.engine.createdIds, hasLength(1));
       expect(rig.service.status.value, DeviceKeysStatus.ready);
     });

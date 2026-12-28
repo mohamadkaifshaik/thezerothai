@@ -36,9 +36,11 @@ pub use group::{
 pub use message::{Encrypted, Event, Processed, encrypt, process, wire_epoch};
 pub use seal::{MAX_SEAL_PLAINTEXT, SEAL_KEY_BYTES, SEAL_NONCE_BYTES, open, random_bytes, seal};
 
-/// The one cipher suite this engine speaks.
+/// The one cipher suite this engine speaks: a hybrid key exchange (X25519 + ML-KEM-768), so a message recorded today
+/// stays secret unless both are broken. Signatures (Ed25519) are classical. There is no negotiation and no fallback:
+/// a key package, a Welcome or stored group state in any other suite is refused.
 pub(crate) const CIPHERSUITE: Ciphersuite =
-    Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
+    Ciphersuite::MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519;
 
 /// Lifetime of every key package and of a group creator's leaf: five years (365-day years), in seconds.
 ///
@@ -47,7 +49,7 @@ pub(crate) const CIPHERSUITE: Ciphersuite =
 /// carry no update path, so a leaf keeps its key package lifetime until its device commits with one ([`self_update`]
 /// does; calling it periodically is a later plan). OpenMLS sets `not_before` one hour before the moment of creation,
 /// so device clocks more than an hour behind the creator's refuse the package (`not valid yet`) when joining or
-/// adding. OpenMLS 0.9.2 never enforces a maximum lifetime range (`Lifetime::has_acceptable_range` has no caller), so five years is accepted everywhere.
+/// adding. OpenMLS 0.10.0 never enforces a maximum lifetime range (`Lifetime::has_acceptable_range` has no caller), so five years is accepted everywhere.
 pub(crate) const LIFETIME_SECONDS: u64 = 157_680_000;
 
 /// Largest wire input (key package, Welcome, message) accepted before parsing.

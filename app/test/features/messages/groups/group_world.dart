@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -17,6 +18,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_cod
 import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart';
+import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as cpb;
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -188,6 +190,7 @@ class GroupWorld {
       now: () => clock,
       ackDelay: (delay) async => server.delays.add(delay),
       welcomeDevicesMax: () => welcomeDevicesMax,
+      maxDevices: maxDevices,
       ownDeviceIds: () async {
         listCalls++;
         return [for (final d in keys.byUser[_owner[name]!]!) d.id];
@@ -197,6 +200,9 @@ class GroupWorld {
 
   /// The most devices one commit welcomes.
   int welcomeDevicesMax = kGroupWelcomeDevicesMax;
+
+  /// The most devices a group holds, for the cryptos made from now on.
+  int maxDevices = kMaxGroupDevices;
 
   /// How many `ListMyKeyDevices` reads the cryptos made.
   var listCalls = 0;
@@ -244,6 +250,24 @@ class FlakyCryptoEngine extends FakeCryptoEngine {
   /// The bytes each member of the tree takes in a welcome.
   int welcomePerMember = 0;
 
+  /// The size of every commit, when not 0.
+  int commitSize = 0;
+
+  CommitResult _sized(CommitResult r) => commitSize == 0
+      ? r
+      : CommitResult(
+          groupState: r.groupState,
+          commit: Uint8List(commitSize),
+          welcome: r.welcome,
+          epoch: r.epoch,
+        );
+
+  @override
+  Future<CommitResult> selfUpdate(
+    Uint8List deviceState,
+    Uint8List groupState,
+  ) async => _sized(await super.selfUpdate(deviceState, groupState));
+
   @override
   Future<CommitResult> commitChange(
     Uint8List deviceState,
@@ -251,11 +275,13 @@ class FlakyCryptoEngine extends FakeCryptoEngine {
     List<Uint8List> addKeyPackages = const [],
     List<Uint8List> removeDeviceIds = const [],
   }) async {
-    final built = await super.commitChange(
-      deviceState,
-      groupState,
-      addKeyPackages: addKeyPackages,
-      removeDeviceIds: removeDeviceIds,
+    final built = _sized(
+      await super.commitChange(
+        deviceState,
+        groupState,
+        addKeyPackages: addKeyPackages,
+        removeDeviceIds: removeDeviceIds,
+      ),
     );
     final welcome = built.welcome;
     if (welcomePerMember == 0 || welcome == null) return built;
@@ -874,6 +900,21 @@ class FakeGroupServer {
     epoch: g.epoch,
   );
 
+  /// The most devices a group ever had, those waiting for removal included, and
+  /// the largest commit or welcome that got here.
+  int mostDevices = 0;
+  int largestWire = 0;
+
+  void _measure(FakeGroup g, pb.GroupMlsChange c) {
+    final tree = {for (final d in g.devices.values) ...d, ...g.pending};
+    mostDevices = math.max(mostDevices, tree.length);
+    largestWire = [
+      largestWire,
+      c.commit.length,
+      c.welcome.length,
+    ].reduce(math.max);
+  }
+
   void _welcome(FakeGroup g, pb.GroupMlsChange c, int builtOn) {
     for (final d in c.welcomeDeviceIds) {
       // The newest welcome of a device to a group replaces an older one.
@@ -899,6 +940,7 @@ class FakeGroupServer {
     final senderOwner = deviceOwner[c.senderDeviceId]!;
     final own = g.devices[senderOwner] ??= [];
     if (!own.contains(c.senderDeviceId)) own.add(c.senderDeviceId);
+    _measure(g, c);
   }
 
   void _applyCommit(

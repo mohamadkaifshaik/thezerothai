@@ -130,7 +130,7 @@ func validateCommitForm(req *messagingv1.CommitConversationRequest) (gen, epoch 
 }
 
 // commitFieldErr is the verdict of step 4's field rules, computed here (pure, no read) and answered by the transaction
-// only after retry recognition: commit 1-16384 bytes (VALIDATION commit); the welcome and its device ids (validateWelcome:
+// only after retry recognition: commit 1-65536 bytes (VALIDATION commit); the welcome and its device ids (validateWelcome:
 // at most 65536 bytes, together, 1-10 distinct well-formed ids); a reset requires both (VALIDATION welcome_device_ids).
 func commitFieldErr(req *messagingv1.CommitConversationRequest) error {
 	if n := len(req.GetCommit()); n < 1 || n > MaxCommitBytes {

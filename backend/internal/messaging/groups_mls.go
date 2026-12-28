@@ -23,13 +23,13 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
-// Group encryption limits. A Connect request is at most 256 KiB, so a commit and its welcome fit in one request; a
-// larger add is split by the client into several commits. Both byte limits are what a device's engine can process
+// Group encryption limits. A Connect request is at most 256 KiB, so a commit and its welcome fit in one request. One commit
+// welcomes at most a whole group but its sender (MaxGroupDevices). Both byte limits are what a device's engine can process
 // (MAX_WIRE_LEN in crypto/dzmls): a larger commit would be stored and then stop every member.
 const (
 	MaxGroupCommitBytes    = 64 * 1024
 	MaxGroupWelcomeBytes   = 64 * 1024
-	MaxGroupWelcomeDevices = 100
+	MaxGroupWelcomeDevices = MaxGroupDevices - 1
 	groupEncMLS            = "mls"
 	// groupFirstGen is the generation a group is created at; each ResetGroupEncryption starts the next one.
 	groupFirstGen int64 = 1
@@ -48,6 +48,7 @@ var (
 	errGroupNotEncrypted  = errors.New("messaging: group is not end-to-end encrypted")
 	errGroupEncrypted     = errors.New("messaging: group is end-to-end encrypted")
 	errMembershipPending  = errors.New("messaging: a removal commit is pending")
+	errGroupDevicesFull   = errors.New("messaging: group has no room for another device")
 	errGroupWelcomeTarget = errors.New("messaging: welcome devices are not active devices of the group's members")
 )
 
@@ -207,7 +208,7 @@ func (s *service) resolveGroupDevices(ctx context.Context, uid string, m *groupM
 	left := slices.Clone(m.DeviceIDs)
 	m.Targets = m.Targets[:0]
 	more := each != nil
-	// Read a few members at a time: one by one, a commit in the largest group waits for 64 lookups in a row.
+	// Read a few members at a time: one by one, a commit in the largest group waits for 20 lookups in a row.
 	devices := make([][]string, len(candidates))
 	read := 0
 	for i, c := range candidates {
@@ -275,7 +276,8 @@ func commitRemovalsAllowed(g *GroupDoc, uid string, removed []string) bool {
 // MLS group (a group from before MlsGroupID was stored is not checked: its id is not known, and taking it from the next
 // commit would let one bad commit lock everyone out), every welcome target a member, and (needEach) every member in
 // needEach welcomed on at least one device. It records the sender device and the welcomed devices per member, drops the
-// removed devices from the record and from the pending removals, and moves the group to epoch + 1.
+// removed devices from the record and from the pending removals, and moves the group to epoch + 1. A commit that welcomes
+// someone may not leave the group with more than MaxGroupDevices; one that only removes or renews keys always may.
 func applyGroupCommit(g *GroupDoc, uid string, m *groupMLS, needEach []string) error {
 	if g.Enc != groupEncMLS {
 		return errGroupNotEncrypted
@@ -318,8 +320,25 @@ func applyGroupCommit(g *GroupDoc, uid string, m *groupMLS, needEach []string) e
 		g.clearRejoin(t.Owner, t.DeviceID)
 	}
 	g.PendingDevices = slices.DeleteFunc(slices.Clone(g.PendingDevices), func(d string) bool { return slices.Contains(m.Removed, d) })
+	if len(m.Targets) > 0 && g.treeDevices() > MaxGroupDevices {
+		return errGroupDevicesFull
+	}
 	g.MlsEpoch++
 	return nil
+}
+
+// treeDevices is how many devices the group's MLS tree holds as recorded: the members' and those that wait for removal.
+func (g *GroupDoc) treeDevices() int {
+	all := map[string]bool{}
+	for _, devs := range g.Devices {
+		for _, d := range devs {
+			all[d] = true
+		}
+	}
+	for _, d := range g.PendingDevices {
+		all[d] = true
+	}
+	return len(all)
 }
 
 // groupMlsWrite is what a commit stores besides the group: the commit record, the welcome data and pointers.

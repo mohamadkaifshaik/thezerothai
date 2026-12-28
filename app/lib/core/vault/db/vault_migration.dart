@@ -229,7 +229,7 @@ Uint8List _flag(bool value) => Uint8List.fromList([value ? 1 : 0]);
 bool _readFlag(Uint8List bytes) => bytes.length == 1 && bytes[0] == 1;
 Uint8List _text(String value) => Uint8List.fromList(utf8.encode(value));
 
-/// [ArgumentError] unless [p] is within the wire limits: commit 1-16384
+/// [ArgumentError] unless [p] is within the wire limits: commit 1-65536
 /// bytes; a welcome 1-65536 bytes with 1-10 device ids, and no device ids
 /// without a welcome; `builtOn` within the pair range (the decoder refuses
 /// anything else).
@@ -238,7 +238,7 @@ void _requirePendingLimits(PendingCommit p) {
   final welcome = p.welcome;
   final ok =
       p.commit.isNotEmpty &&
-      p.commit.length <= 16384 &&
+      p.commit.length <= 65536 &&
       (welcome == null
           ? p.welcomeDeviceIds.isEmpty
           : welcome.isNotEmpty &&

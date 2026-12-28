@@ -91,9 +91,11 @@
 // - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_KEYS_WRITE_PER_MIN (20: RegisterKeyDevice, RemoveKeyDevice,
 //   UploadKeyPackages), RATE_LIMIT_KEYS_READ_PER_MIN (60: ListMyKeyDevices, ListMyKeyPackages, GetKeyDevices), RATE_LIMIT_KEYS_CLAIM_PER_MIN
 //   (70: ClaimKeyPackages, one call per person of a new group), per uid per instance; the daily cap KEYS_CLAIMS_PER_DAY (300 per uid) on
-//   ClaimKeyPackages, metadata["limit"] = "keys_claims_daily"; and the daily cap KEYS_CLAIMS_PER_TARGET_PER_DAY (20 per
-//   caller and target user, the caller's own id included) on ClaimKeyPackages, metadata["limit"] =
-//   "keys_claims_per_target_daily". The daily caps are per instance too and reset at midnight IST. The per-target cap
+//   ClaimKeyPackages, metadata["limit"] = "keys_claims_daily"; and two daily caps per caller and target user on
+//   ClaimKeyPackages, both with metadata["limit"] = "keys_claims_per_target_daily": KEYS_CLAIMS_PER_TARGET_PER_DAY (5) for
+//   another user, and KEYS_OWN_CLAIMS_PER_DAY (20) for the caller's own id, which every new chat claims. A call sent again
+//   that gets back the packages it already took is not counted twice, but one over the cap is refused, sent again or not.
+//   The daily caps are per instance too and reset at midnight IST. The per-target cap
 //   is counted for every well-formed request before the send-rules check, so its refusal is the same for a blocked,
 //   unknown or real target.
 

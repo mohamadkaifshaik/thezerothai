@@ -28,6 +28,11 @@ void main() {
   test('the limits leave room under the 1 MiB seal, the soft one first', () {
     expect(kDeviceStateSoftLimit, lessThan(kDeviceStateHardLimit));
     expect(kDeviceStateHardLimit, lessThan(1024 * 1024));
+    // One whole batch added just under the soft limit stays under the hard
+    // one: a private package takes about 10.3 KB (measured on the real engine
+    // in crypto/dzmls/tests/post_quantum.rs).
+    const batch = (kKeyPackagePoolTarget + 1) * 10400;
+    expect(kDeviceStateSoftLimit + batch, lessThan(kDeviceStateHardLimit));
   });
 
   test('past the soft limit only a last-resort package is generated and '
@@ -77,8 +82,11 @@ void main() {
   test('under the limits generation is unchanged', () async {
     rig.launch();
     await rig.signIn(_a);
-    expect(rig.engine.generated, [(50, true)]);
-    expect(rig.server.uploads.single.keyPackages, hasLength(50));
+    expect(rig.engine.generated, [(kKeyPackagePoolTarget, true)]);
+    expect(
+      rig.server.uploads.single.keyPackages,
+      hasLength(kKeyPackagePoolTarget),
+    );
     expect(reported(), isEmpty);
   });
 }

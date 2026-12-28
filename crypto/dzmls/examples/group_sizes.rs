@@ -1,7 +1,7 @@
 //! What a group costs by its size: `cargo run --release --example group_sizes`.
 //!
 //! One line per number of devices: the bytes on the wire and in the vault, and the time of each step on this machine.
-//! The plan for larger groups (docs/audits/messages-larger-groups-2026-12-22.md) quotes a run.
+//! A dash means the Welcome is over the 64 KiB limit. The plan for larger groups (docs/audits/messages-larger-groups-2026-12-22.md) quotes a run.
 
 use std::time::Instant;
 
@@ -31,7 +31,7 @@ fn main() {
     println!(
         "devices | commit KiB | welcome KiB | group state KiB | add all ms | join ms | send ms | read ms | update ms | update KiB"
     );
-    for total in [32usize, 64, 100, 128, 160, 256, 320] {
+    for total in [2usize, 4, 10, 32, 64, 100, 128, 160, 256, 320] {
         let devs: Vec<Dev> = (0..total).map(device).collect();
         let (owner, rest) = devs.split_first().unwrap();
         let mut group = dzmls::create_group(&owner.state, b"size-of-a-group-").unwrap();
@@ -45,15 +45,23 @@ fn main() {
             group = dzmls::confirm_commit(&owner.state, &c.group_state).unwrap();
         }
         let newest = devs.last().unwrap();
-        let (joined, join) = timed(|| dzmls::join_from_welcome(&newest.state, &last.3).unwrap());
+        // The engine refuses a Welcome over 64 KiB, so nobody can join a group this large in one step: no join or read.
+        let (joined, join) = timed(|| dzmls::join_from_welcome(&newest.state, &last.3));
+        assert_eq!(joined.is_ok(), last.3.len() <= 65536);
         let (sent, send) = timed(|| dzmls::encrypt(&owner.state, &group, &[7u8; 512]).unwrap());
-        let (_, read) = timed(|| {
-            dzmls::process(&joined.device_state, &joined.group_state, &sent.ciphertext).unwrap()
-        });
+        let (join, read) = match &joined {
+            Ok(j) => {
+                let (_, read) = timed(|| {
+                    dzmls::process(&j.device_state, &j.group_state, &sent.ciphertext).unwrap()
+                });
+                (format!("{join:.1}"), format!("{read:.1}"))
+            }
+            Err(_) => ("-".into(), "-".into()),
+        };
         let (up, update) = timed(|| dzmls::self_update(&owner.state, &sent.group_state).unwrap());
         let k = |n: usize| n as f64 / 1024.0;
         println!(
-            "{total:7} | {:10.1} | {:11.1} | {:15.1} | {:10.1} | {join:7.1} | {send:7.1} | {read:7.1} | {update:9.1} | {:10.1}",
+            "{total:7} | {:10.1} | {:11.1} | {:15.1} | {:10.1} | {join:>7} | {send:7.1} | {read:>7} | {update:9.1} | {:10.1}",
             k(last.1),
             k(last.2),
             k(group.len()),

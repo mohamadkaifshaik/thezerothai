@@ -498,5 +498,48 @@ new_web
 expect_err applinks-bad-team 'not a 10-character Apple Team ID' env APP_LINK_APPLE_TEAM_ID='AB12"; x' bash "$ci/fill-app-link-ids.sh" "$al"
 expect_err applinks-no-dir 'missing' bash "$ci/fill-app-link-ids.sh" "$tmp/nowhere"
 
+# --- crypto/build-web.sh: the tool versions it accepts (stub tools, a throwaway tree) ---
+bw=$tmp/build-web
+mkdir -p "$bw/scripts/crypto" "$bw/crypto" "$bw/bin" "$bw/opt"
+cp "$ci/../crypto/build-web.sh" "$bw/scripts/crypto/"
+cat >"$bw/bin/wasm-bindgen" <<'STUB'
+#!/usr/bin/env bash
+[ "$1" = --version ] && { echo "wasm-bindgen 0.2.130"; exit 0; }
+while [ $# -gt 0 ]; do [ "$1" = --out-dir ] && out=$2; shift; done
+echo js >"$out/dzmls_web.js"; echo wasm >"$out/dzmls_web_bg.wasm"
+STUB
+printf '#!/usr/bin/env bash\ntouch "%s/built"\n' "$bw" >"$bw/bin/cargo"
+cat >"$bw/opt/wasm-opt" <<'STUB'
+#!/usr/bin/env bash
+[ "$1" = --version ] && { echo "$WASM_OPT_SAYS"; exit 0; }
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+echo optimized >"$out"
+STUB
+chmod +x "$bw"/bin/* "$bw"/opt/*
+for t in bash env dirname awk mkdir wc tr gzip cat mv touch; do ln -s "$(command -v "$t")" "$bw/bin/$t"; done
+# build_web <what wasm-opt --version says, or '' for no wasm-opt> [NAME=value...]
+build_web() {
+	local says=$1 path=$bw/bin
+	shift
+	rm -f "$bw/built"
+	[ -n "$says" ] && path=$bw/opt:$path
+	env -u WASM_OPT_REQUIRED PATH="$path" WASM_OPT_SAYS="$says" "$@" bash "$bw/scripts/crypto/build-web.sh"
+}
+expect build-web-wasm-opt-pinned 0 build_web 'wasm-opt version 120 (version_120)'
+if [ "$(cat "$bw/app/web/mls/dzmls_web_bg.wasm")" = optimized ]; then pass=$((pass + 1)); else echo "FAIL build-web-optimizes"; failed=$((failed + 1)); fi
+for v in 'wasm-opt version 108' 'wasm-opt version 121 (version_121)' 'wasm-opt version 1200' 'something else'; do
+	expect_err "build-web-refuses: $v" 'pins 120' build_web "$v"
+	if [ ! -e "$bw/built" ]; then pass=$((pass + 1)); else echo "FAIL build-web-refuses-before-building: $v"; failed=$((failed + 1)); fi
+done
+expect build-web-no-wasm-opt-warns 0 build_web ''
+if grep -q 'warning: wasm-opt not found' "$tmp/err"; then pass=$((pass + 1)); else echo "FAIL build-web-no-wasm-opt-warns: no warning"; failed=$((failed + 1)); fi
+expect_err build-web-no-wasm-opt-in-ci 'wasm-opt not found in CI' build_web '' WASM_OPT_REQUIRED=1
+# The pins are written twice, in the script and in the action that installs the tools: they must agree.
+action=$ci/../../.github/actions/setup-rust/action.yml
+for tool in WASM_BINDGEN_VERSION WASM_OPT_VERSION; do
+	a=$(sed -n "s/^ *$tool: \"\(.*\)\"\$/\1/p" "$action") b=$(sed -n "s/^$tool=\"\(.*\)\"\$/\1/p" "$ci/../crypto/build-web.sh")
+	if [ -n "$a" ] && [ "$a" = "$b" ]; then pass=$((pass + 1)); else echo "FAIL $tool: setup-rust has '$a', build-web.sh '$b'"; failed=$((failed + 1)); fi
+done
+
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]

@@ -487,7 +487,7 @@ void main() {
 
       // A normal run registered the new id (registered-once 0x00 is absent).
       expect(rig.server.registrations.last.deviceId, fresh);
-      expect(rig.devices[fresh]!.pool, hasLength(50));
+      expect(rig.devices[fresh]!.pool, hasLength(kKeyPackagePoolTarget));
       expect(rig.setting(kVaultSettingRegisteredOnce), '\u0001');
       expect(rig.service.status.value, DeviceKeysStatus.ready);
     });

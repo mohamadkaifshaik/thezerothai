@@ -77,7 +77,7 @@ func TestKeysPermission_SharesEncryptedConversation(t *testing.T) {
 // TestNewKeysModule_RequiresConversationID: a nil conversation id function fails the wiring (keys never imports messaging,
 // so the composition root injects messaging.ConversationID).
 func TestNewKeysModule_RequiresConversationID(t *testing.T) {
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, nil, ratelimit.NewDailyCap(2), keysLookupCap(4, 3, func(string) bool { return false }), testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, nil, testClaimCaps(), keysLookupCap(4, 3, func(string) bool { return false }), testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
 		t.Fatal("a nil conversation id function was accepted")
 	}
 }
@@ -88,7 +88,7 @@ const testKeysReauth = 5 * time.Minute
 // TestNewKeysModule_RequiresReauthMaxAge: a zero reauth window fails the wiring (it would refuse every REMOTE removal).
 func TestNewKeysModule_RequiresReauthMaxAge(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, 0, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(), lookup, 0, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
 		t.Fatal("a zero reauth max age was accepted")
 	}
 }
@@ -249,7 +249,7 @@ func TestSessionRevokeCutAgeCoversMarkTTL(t *testing.T) {
 // could not cut, keys never imports identity).
 func TestNewKeysModule_RequiresSessionCutter(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, nil, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(), lookup, testKeysReauth, nil, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
 		t.Fatal("a nil session cutter was accepted")
 	}
 }
@@ -299,7 +299,7 @@ func TestKeysRevokeCappedLogMatchesIdentityAudit(t *testing.T) {
 		t.Fatal("pre-spending cap unit failed")
 	}
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	mod, err := newKeysModule(cappedAuditRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2),
+	mod, err := newKeysModule(cappedAuditRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(),
 		lookup, testKeysReauth, stubCutter{}, uidCap, stubPush{}, stubGroupDevices{}, slog.New(slog.NewJSONHandler(&logs, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -377,7 +377,7 @@ func (stubGroupDevices) RemoveGroupDevice(context.Context, string, string) (int,
 // encrypted groups, audit P0).
 func TestNewKeysModule_RequiresGroupDevices(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, nil, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, nil, nil); err == nil {
 		t.Fatal("newKeysModule without group devices: want error")
 	}
 }
@@ -386,7 +386,7 @@ func TestNewKeysModule_RequiresGroupDevices(t *testing.T) {
 // drop the lost phone's push registrations; keys never imports notifications).
 func TestNewKeysModule_RequiresPushRegistrations(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, nil, stubGroupDevices{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(), lookup, testKeysReauth, stubCutter{}, nil, nil, stubGroupDevices{}, nil); err == nil {
 		t.Fatal("a nil push registrations seam was accepted")
 	}
 }
@@ -433,7 +433,7 @@ type unusedKeysRepo struct{ keys.Repo }
 func TestKeysLookupDailyCap(t *testing.T) {
 	isNew := true
 	cap := keysLookupCap(4, 3, func(string) bool { return isNew })
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), cap, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil)
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(), cap, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,16 +472,24 @@ func TestKeysLookupDailyCap(t *testing.T) {
 	}
 }
 
+// testClaimCaps is a claim cap of 2 a day, for others' devices and for one's own.
+func testClaimCaps() keys.ClaimCaps {
+	return keys.ClaimCaps{Others: ratelimit.NewDailyCap(2), Own: ratelimit.NewDailyCap(2)}
+}
+
 // TestNewKeysModule_PerTargetClaimCapIsWired: the cap handed to newKeysModule is the one the service draws on (through
 // the real adapter), before the permission check: with a cap of 2 the third claim of one target is RATE_LIMITED
 // keys_claims_per_target_daily although every claim was refused; and a nil cap fails the wiring.
 func TestNewKeysModule_PerTargetClaimCapIsWired(t *testing.T) {
 	perm := stubMessagingPermission{err: messaging.ErrCannotMessage}
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, nil, lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
-		t.Fatal("a nil per-target claim cap was accepted")
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, keys.ClaimCaps{Others: ratelimit.NewDailyCap(2)}, lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
+		t.Fatal("a missing cap on the caller's own devices was accepted")
 	}
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil)
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, keys.ClaimCaps{Own: ratelimit.NewDailyCap(2)}, lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil); err == nil {
+		t.Fatal("a missing per-target claim cap was accepted")
+	}
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, testClaimCaps(), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

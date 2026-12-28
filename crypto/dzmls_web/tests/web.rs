@@ -1,6 +1,6 @@
 //! Runs in headless Chrome: `cargo test -p dzmls_web --target wasm32-unknown-unknown` (see crypto/README.md).
 //!
-//! Replays the frozen `testdata/mls/vectors-v1.json` through the exported JS-facing functions, the same
+//! Replays the frozen `testdata/mls/vectors-v2.json` through the exported JS-facing functions, the same
 //! deterministic steps the host replay (`dzmls/tests/vectors.rs`) runs, and checks the error shape.
 #![cfg(target_arch = "wasm32")]
 
@@ -12,7 +12,7 @@ use wasm_bindgen_test::*;
 
 wasm_bindgen_test_configure!(run_in_browser);
 
-const VECTORS: &str = include_str!("../../../testdata/mls/vectors-v1.json");
+const VECTORS: &str = include_str!("../../../testdata/mls/vectors-v2.json");
 
 fn unhex(v: &Value) -> Vec<u8> {
     let s = v.as_str().expect("hex string");

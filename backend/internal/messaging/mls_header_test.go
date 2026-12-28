@@ -8,10 +8,17 @@ import (
 	"testing"
 )
 
-// The real engine's commits (testdata/mls/vectors-v1.json, the vectors every binding is tested against) pass the header
-// check at their epoch, and its application messages, welcomes and junk do not.
+// The real engine's commits (testdata/mls: v1 in the classical cipher suite, v2 in the hybrid one, which every binding is
+// tested against) pass the header check at their epoch, and its application messages, welcomes and junk do not. The
+// header is the same in both: it does not name the suite.
 func TestCheckCommitHeader_RealVectors(t *testing.T) {
-	raw, err := os.ReadFile("../../../testdata/mls/vectors-v1.json")
+	for _, name := range []string{"vectors-v1.json", "vectors-v2.json"} {
+		t.Run(name, func(t *testing.T) { checkRealVectors(t, name) })
+	}
+}
+
+func checkRealVectors(t *testing.T, name string) {
+	raw, err := os.ReadFile("../../../testdata/mls/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

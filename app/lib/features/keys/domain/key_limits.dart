@@ -3,11 +3,14 @@
 library;
 
 /// One-time key packages uploaded at first registration, and the level a
-/// top-up restores.
-const int kKeyPackagePoolTarget = 50;
+/// top-up restores. A private package takes about 10 KiB of device state
+/// (the hybrid cipher suite), so a full pool is about 212 KiB: below
+/// [kKeyPruneFrom], and a batch added just under [kDeviceStateSoftLimit]
+/// still fits the 1 MiB seal.
+const int kKeyPackagePoolTarget = 20;
 
 /// A top-up runs when the server reports fewer than this many.
-const int kKeyPackageTopUpBelow = 20;
+const int kKeyPackageTopUpBelow = 8;
 
 /// The most one-time key packages the directory stores per device (the
 /// backend's `keys.MaxPoolSize`).
@@ -28,9 +31,9 @@ const int kMaxKeyPackageBytes = 4096;
 /// generated and counted past the cap, up to [kMaxLastResortOnlyPerDay]
 /// more: otherwise the device would be unreachable until IST midnight.
 ///
-/// The bound per IST day is therefore at most 4 batches of 51 packages
-/// (50 one-time + 1 last-resort) plus 24 single last-resort packages:
-/// 4 * 51 + 24 = 228 private packages a day.
+/// The bound per IST day is therefore at most 4 batches of 21 packages
+/// (20 one-time + 1 last-resort) plus 24 single last-resort packages:
+/// 4 * 21 + 24 = 108 private packages a day.
 const int kMaxKeyBatchesPerDay = 4;
 
 /// The single last-resort packages generated per IST day once the stored
@@ -50,7 +53,10 @@ const int kMaxLastResortOnlyPerDay = 24;
 /// last-resort package when the server has none, so the state stops
 /// growing well before the seal would refuse it. Peers then join through
 /// the last-resort package, which answers any number of claims.
-const int kDeviceStateSoftLimit = 768 * 1024;
+///
+/// One whole batch (about 211 KiB) added just under it stays under
+/// [kDeviceStateHardLimit].
+const int kDeviceStateSoftLimit = 720 * 1024;
 
 /// Past this, nothing is generated at all, a last-resort package included:
 /// the margin left under the seal's 1 MiB is kept for the group and
@@ -58,7 +64,7 @@ const int kDeviceStateSoftLimit = 768 * 1024;
 const int kDeviceStateHardLimit = 960 * 1024;
 
 /// Below this the device state is not looked at for packages to delete (a full
-/// pool of 50 is about 100 KiB; each private package takes about 2 KiB): the
+/// pool is about 212 KiB; each private package takes about 10 KiB): the
 /// check costs the server one read per stored package.
 const int kKeyPruneFrom = 256 * 1024;
 

@@ -243,13 +243,17 @@ fn parse_protocol_message(wire: &[u8]) -> Result<ProtocolMessage, MlsError> {
 }
 
 /// Reports and merges a verified commit, after checking the identities it brings in (see
-/// [`check_commit_identities`]) before anything is merged.
+/// [`check_commit_identities`]) before anything is merged. A commit that reinitializes the group is refused: dzmls
+/// never makes one, and merging it would suspend the group, which then reads as `evicted` with nobody removed.
 fn merge_commit(
     provider: &OpenMlsRustCrypto,
     group: &mut MlsGroup,
     staged: StagedCommit,
     committer: LeafNodeIndex,
 ) -> Result<Event, MlsError> {
+    if staged.reinit_proposal().is_some() {
+        return Err(MlsError::bad_input("commit reinitializes the group"));
+    }
     check_commit_identities(group, &staged, committer)?;
     let committer_device_id = group
         .member(committer)
@@ -470,8 +474,9 @@ impl fmt::Debug for Processed {
 mod tests {
     use super::*;
     use openmls::prelude::{
-        BasicCredential, CredentialWithKey, GroupId, KeyPackage, LeafNodeParameters,
+        BasicCredential, CredentialWithKey, Extensions, GroupId, KeyPackage, LeafNodeParameters,
         MlsGroupCreateConfig, OpenMlsProvider as _, PURE_PLAINTEXT_WIRE_FORMAT_POLICY,
+        ProtocolVersion, ReInitProposal,
     };
     use openmls_basic_credential::SignatureKeyPair;
 
@@ -714,6 +719,32 @@ mod tests {
                 assert_eq!(r.unwrap_err().code, ErrorCode::BadInput);
             }
         }
+    }
+
+    #[test]
+    fn a_reinit_commit_is_bad_input_and_the_group_keeps_working() {
+        // Merging one would suspend the group: this device would read as evicted though nobody removed it.
+        let ([alice, bob, _], [a2, b2, _]) = trio();
+        let reinit = ReInitProposal::new(
+            GroupId::from_slice(&[0xCD; 32]),
+            ProtocolVersion::Mls10,
+            CIPHERSUITE,
+            Extensions::empty(),
+        );
+        let ((proposal, commit), _) = raw(&alice, &a2, |provider, signer, group| {
+            let (proposal, _) = group.propose_reinit(provider, reinit, signer).unwrap();
+            let (commit, _, _) = group.commit_to_pending_proposals(provider, signer).unwrap();
+            (
+                proposal.tls_serialize_detached().unwrap(),
+                commit.tls_serialize_detached().unwrap(),
+            )
+        });
+        // The commit names the proposal by reference, so bob must hold it for the commit to get as far as this check.
+        let b2 = raw_store_proposal(&bob, &b2, &proposal);
+        let r = process(&bob.state, &b2, &commit);
+        assert_eq!(r.unwrap_err().code, ErrorCode::BadInput);
+        let sent = encrypt(&alice.state, &a2, b"still here").unwrap();
+        assert!(process(&bob.state, &b2, &sent.ciphertext).is_ok());
     }
 
     #[test]

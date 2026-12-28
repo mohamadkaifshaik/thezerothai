@@ -39,6 +39,7 @@ const (
 	opGroupWrite      = "group_write"
 	fieldGroupHash    = "group_hash"
 	limitGroupMembers = "group_members"
+	limitGroupDevices = "group_devices"
 	limitGroupAdmins  = "group_admins"
 )
 
@@ -718,8 +719,8 @@ func (s *service) MarkGroupRead(ctx context.Context, uid string, req *messagingv
 	return &messagingv1.MarkGroupReadResponse{}, nil
 }
 
-// groupErr maps a group error to the wire: PERMISSION_DENIED for a non-admin, LIMIT_REACHED for a full group or the last
-// admin, LIMIT_REACHED "edit_window", then the shared tail (NOT_FOUND, busy, ...), the group id hashed out of the text.
+// groupErr maps a group error to the wire: PERMISSION_DENIED for a non-admin, LIMIT_REACHED for a full group (of people or
+// of devices) or the last admin, LIMIT_REACHED "edit_window", then the shared tail (NOT_FOUND, busy, ...), the group id hashed out of the text.
 func (s *service) groupErr(ctx context.Context, uid, gid string, err error) error {
 	if errors.Is(err, errRequiredPolicy) {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeEncryptionRequired)
@@ -735,6 +736,9 @@ func (s *service) groupErr(ctx context.Context, uid, gid string, err error) erro
 	case errors.Is(err, errGroupFull):
 		logger.SetRequestField(ctx, "limit_name", limitGroupMembers)
 		return limitReached(limitGroupMembers)
+	case errors.Is(err, errGroupDevicesFull):
+		logger.SetRequestField(ctx, "limit_name", limitGroupDevices)
+		return limitReached(limitGroupDevices)
 	case errors.Is(err, errLastGroupAdmin):
 		logger.SetRequestField(ctx, "limit_name", limitGroupAdmins)
 		return limitReached(limitGroupAdmins)

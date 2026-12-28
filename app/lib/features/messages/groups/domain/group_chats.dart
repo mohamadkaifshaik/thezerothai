@@ -839,6 +839,11 @@ class GroupChats {
     unawaited(
       crypto
           .addOwnDevices(groupId, group)
+          // No room for them: the rest of the upkeep still goes on.
+          .onError<GroupCryptoException>(
+            (_, _) => 0,
+            test: (e) => e.failure == GroupCryptoFailure.groupFull,
+          )
           .then((_) => crypto.addRejoinDevices(groupId, group))
           .then((_) => trust.trusted ? crypto.selfUpdateIfDue(groupId) : false)
           .then((_) {}, onError: (Object _) {}),

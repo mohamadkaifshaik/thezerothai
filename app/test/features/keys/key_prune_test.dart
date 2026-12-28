@@ -132,7 +132,7 @@ void main() {
         'last-resort one stay', () async {
       rig.launch();
       await rig.signIn(_a);
-      expect(await held(), hasLength(51));
+      expect(await held(), hasLength(kKeyPackagePoolTarget + 1));
       final claimed = claim(5);
       await run(const Duration(days: 7));
       for (var week = 2; week <= 7; week++) {
@@ -205,9 +205,10 @@ void main() {
       () async {
         rig.launch();
         await rig.signIn(_a);
-        claim(50);
-        // Full from here on: no new one-time packages.
-        rig.stateSoftLimit = rig.file()!.deviceState!.length - 100;
+        claim(kKeyPackagePoolTarget);
+        // Full from here on: no new one-time packages. The fake engine keeps a
+        // package in two or three bytes, so a full pool gone frees about 50.
+        rig.stateSoftLimit = rig.file()!.deviceState!.length - 20;
         rig.launch();
         await rig.signIn(_a);
         final before = rig.engine.generated.length;
@@ -216,7 +217,10 @@ void main() {
         expect(rig.engine.generated, hasLength(before));
         await run(const Duration(days: 46));
         expect(deletes(), 1);
-        expect(rig.devices.values.single.pool, hasLength(50));
+        expect(
+          rig.devices.values.single.pool,
+          hasLength(kKeyPackagePoolTarget),
+        );
       },
     );
 
@@ -234,9 +238,9 @@ void main() {
         'does not hold up the pool', () async {
       rig.launch();
       await rig.signIn(_a);
-      claim(40);
+      claim(kKeyPackagePoolTarget - 5);
       await run(const Duration(hours: 2));
-      expect(rig.devices.values.single.pool, hasLength(50));
+      expect(rig.devices.values.single.pool, hasLength(kKeyPackagePoolTarget));
       final before = await held();
       rig.server.failNext['packages'] = [
         keyServerUnavailable(),
@@ -247,10 +251,13 @@ void main() {
         ),
       ];
       for (var i = 0; i < 2; i++) {
-        claim(40);
+        claim(kKeyPackagePoolTarget - 5);
         await run(const Duration(days: 50));
         expect(await held(), containsAll(before));
-        expect(rig.devices.values.single.pool, hasLength(50));
+        expect(
+          rig.devices.values.single.pool,
+          hasLength(kKeyPackagePoolTarget),
+        );
       }
       expect(rig.gate.enabled, isTrue, reason: 'e2ee_dm is not switched off');
       expect(rig.service.status.value, DeviceKeysStatus.ready);

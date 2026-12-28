@@ -76,14 +76,14 @@ void main() {
   test('the largest record encode() can write decodes', () {
     final max = Uint8List(kMaxKeyPackageBytes)..fillRange(0, 4096, 255);
     final p = PendingUpload(
-      List.filled(50, max),
+      List.filled(kKeyPackagePoolTarget, max),
       max,
       100,
       failed: true,
       lastResortMicros: 1 << 62,
     );
     final back = _decode(p.encode());
-    expect(back.oneTime, hasLength(50));
+    expect(back.oneTime, hasLength(kKeyPackagePoolTarget));
     expect(back.lastResort, hasLength(kMaxKeyPackageBytes));
   });
 
@@ -102,9 +102,12 @@ void main() {
     );
   });
 
-  test('more than 50 one-time packages is unreadable', () {
-    final ok = List.filled(50, 'AQ==');
-    expect(_decode(_json(_record(oneTime: ok))).oneTime, hasLength(50));
+  test('more than $kKeyPackagePoolTarget one-time packages is unreadable', () {
+    final ok = List.filled(kKeyPackagePoolTarget, 'AQ==');
+    expect(
+      _decode(_json(_record(oneTime: ok))).oneTime,
+      hasLength(kKeyPackagePoolTarget),
+    );
     expect(
       () => _decode(_json(_record(oneTime: [...ok, 'AQ==']))),
       throwsFormatException,

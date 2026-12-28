@@ -430,6 +430,17 @@ func TestCommit_Retry(t *testing.T) {
 	})
 }
 
+// The hybrid cipher suite: a key update in a chat of ten devices is about 17 KB, a commit that adds nine about 24 KB.
+func TestCommit_HybridSuiteCommitIsStored(t *testing.T) {
+	r, convID := commitRig(t, 1, 1, nil)
+	req := commitReq(ckey(1), convID, 1, 1, "a")
+	req.Commit = bytes.Repeat([]byte{1}, 30_000)
+	wantPair(t, r.mustCommit(t, alice, req), 1, 2)
+	if got := r.repo.commits[convID+"/"+commitDocID(1, 1)].Data; !bytes.Equal(got, req.Commit) {
+		t.Errorf("stored %d commit bytes, want the %d sent", len(got), len(req.Commit))
+	}
+}
+
 // Step 4 then 5: the field verdict answers after step 2 and retry recognition but before the device check and the pair;
 // the device check answers before STALE_EPOCH.
 func TestCommit_FieldsAnswerAfterRetryAndBeforeThePair(t *testing.T) {

@@ -8,11 +8,9 @@ part of 'group_crypto.dart';
 /// failed on for a reason that may pass.
 const Duration kGroupRetrySpacing = Duration(minutes: 1);
 
-/// The devices one commit can welcome (the server's `MaxGroupWelcomeDevices`).
-const int kGroupWelcomeDevicesMax = 50;
-
-/// The same with `groups_large` on: a server that knows the flag takes them.
-const int kGroupWelcomeDevicesLarge = 100;
+/// The devices one commit can welcome (the server's `MaxGroupWelcomeDevices`):
+/// a whole group but the device that commits.
+const int kGroupWelcomeDevicesMax = kMaxGroupDevices - 1;
 
 enum _Opened { stored, skipped, later, engineDown, lost }
 
@@ -395,7 +393,7 @@ enum _Applied { applied, removed, lost, later, bad }
 extension GroupReset on GroupCrypto {
   /// Starts [groupId]'s next generation: a new MLS group made by this device
   /// that welcomes the members' devices (one of each member first, up to
-  /// one commit takes; the server lists the rest for rejoining).
+  /// [kMaxGroupDevices]; the server lists the rest for rejoining).
   /// The history on every device stays; messages of the old generation that a
   /// device had not opened stay unreadable on it.
   ///
@@ -463,17 +461,13 @@ extension GroupReset on GroupCrypto {
     if (others.isEmpty) {
       throw const GroupCryptoException(GroupCryptoFailure.nobodyToAdd);
     }
-    final (packages, _) = _firstWelcomes([...others, ...own]);
+    final (first, _) = _firstWelcomes([...others, ...own], _maxDevices - 1);
     final engine = _engine();
     final empty = await engine.createGroup(
       device.state,
       await engine.randomBytes(32),
     );
-    final built = await engine.commitChange(
-      device.state,
-      empty,
-      addKeyPackages: [for (final p in packages) p.keyPackage],
-    );
+    final (built, packages) = await _commitAdding(device.state, empty, first);
     return GroupPendingReset(
       request: pb.ResetGroupEncryptionRequest(
         idempotencyKey: await _newKey(),

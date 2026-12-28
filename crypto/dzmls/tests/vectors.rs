@@ -1,12 +1,14 @@
-// FROZEN: `testdata/mls/vectors-v1.json` is committed once and never regenerated.
+// FROZEN: the `testdata/mls/vectors-v*.json` files are committed once and never regenerated.
 //
-// State blobs live on users' devices across OpenMLS upgrades. This file holds state written by one build, and this
-// test proves that the current build still reads it and gets the same answers. Regenerating it would defeat that.
-// A format or library change adds `testdata/mls/vectors-v2.json` beside it (via `dzmls_vectors`), and this test
-// replays every `vectors-v*.json` it finds. Web, Android and iOS replay the same files.
+// State blobs live on users' devices across OpenMLS upgrades. A file holds state written by one build, and this test
+// proves that the current build still reads it and gets the same answers. Regenerating it would defeat that. A format
+// or library change adds the next file beside them (via `dzmls_vectors`). Web and Android replay the newest file.
 //
-// OpenMLS checks key package and leaf lifetimes against the wall clock. The key packages in `vectors-v1.json` are valid
-// until 2031-11-17 07:11:12 UTC (five years, see `LIFETIME_SECONDS`); after that its join steps fail by design.
+// `vectors-v1.json` is in the classical suite this engine no longer speaks. It is not replayed: it is the proof that
+// old messages and old state are refused, so nobody is left in a chat without the hybrid key exchange.
+//
+// OpenMLS checks key package and leaf lifetimes against the wall clock. The key packages in `vectors-v2.json` are valid
+// until 2031-12-27 06:53:42 UTC (five years, see `LIFETIME_SECONDS`); after that its join steps fail by design.
 
 use dzmls::{Event, Party};
 use serde_json::Value;
@@ -140,25 +142,110 @@ fn replay_step(i: usize, step: &Value) {
     }
 }
 
+const CLASSICAL: &str = "vectors-v1.json";
+
+fn vectors_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/mls")
+}
+
+fn read(path: &std::path::Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap())
+        .unwrap_or_else(|e| panic!("{}: not JSON: {e}", path.display()))
+}
+
+#[test]
+fn the_classical_vectors_are_refused() {
+    let doc = read(&vectors_dir().join(CLASSICAL));
+    let (mut welcomes, mut states) = (0, 0);
+    for (i, step) in doc["steps"].as_array().expect("steps").iter().enumerate() {
+        let input = &step["in"];
+        let (code, want) = match step["op"].as_str().expect("op") {
+            "join_from_welcome" => {
+                welcomes += 1;
+                let r = dzmls::join_from_welcome(
+                    &unhex(&input["device_state"]),
+                    &unhex(&input["welcome"]),
+                );
+                (r.err().map(|e| e.code), "bad_input")
+            }
+            "describe" => {
+                states += 1;
+                let r = dzmls::describe(&unhex(&input["group_state"]));
+                (r.err().map(|e| e.code), "corrupt_state")
+            }
+            "process" => {
+                states += 1;
+                let r = dzmls::process(
+                    &unhex(&input["device_state"]),
+                    &unhex(&input["group_state"]),
+                    &unhex(&input["wire"]),
+                );
+                // A message that is no MLS message is refused before the state is read.
+                let garbage = step["out"]["error"] == "bad_input";
+                let want = if garbage {
+                    "bad_input"
+                } else {
+                    "corrupt_state"
+                };
+                (r.err().map(|e| e.code), want)
+            }
+            _ => continue,
+        };
+        assert_eq!(code.map(|c| c.as_str()), Some(want), "step {i}");
+    }
+    assert!(
+        welcomes >= 2 && states >= 10,
+        "{welcomes} welcomes, {states} states"
+    );
+
+    // Nor can an old group be written to: every call that takes a device and a group blob refuses it.
+    for (name, st) in doc["final_states"].as_object().expect("final_states") {
+        let (device, group) = (unhex(&st["device_state"]), unhex(&st["group_state"]));
+        for (call, code) in [
+            (
+                "encrypt",
+                dzmls::encrypt(&device, &group, b"x").err().map(|e| e.code),
+            ),
+            (
+                "self_update",
+                dzmls::self_update(&device, &group).err().map(|e| e.code),
+            ),
+            (
+                "confirm_commit",
+                dzmls::confirm_commit(&device, &group).err().map(|e| e.code),
+            ),
+            (
+                "discard_commit",
+                dzmls::discard_commit(&device, &group).err().map(|e| e.code),
+            ),
+        ] {
+            assert_eq!(
+                code.map(|c| c.as_str()),
+                Some("corrupt_state"),
+                "{name}: {call}"
+            );
+        }
+    }
+}
+
 #[test]
 fn committed_vectors_replay() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/mls");
+    let dir = vectors_dir();
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()))
         .map(|e| e.unwrap().path())
         .filter(|p| {
             let name = p.file_name().unwrap().to_string_lossy();
-            name.starts_with("vectors-v") && name.ends_with(".json")
+            name.starts_with("vectors-v") && name.ends_with(".json") && name != CLASSICAL
         })
         .collect();
     files.sort();
     assert!(
-        files.iter().any(|p| p.ends_with("vectors-v1.json")),
-        "vectors-v1.json is missing"
+        files.iter().any(|p| p.ends_with("vectors-v2.json")),
+        "vectors-v2.json is missing"
     );
     for path in files {
-        let doc: Value = serde_json::from_slice(&std::fs::read(&path).unwrap())
-            .unwrap_or_else(|e| panic!("{}: not JSON: {e}", path.display()));
+        let doc = read(&path);
         assert!(doc["version"].as_u64().is_some(), "{}", path.display());
         let steps = doc["steps"].as_array().expect("steps");
         for (i, step) in steps.iter().enumerate() {

@@ -18,7 +18,7 @@ extension type _Response._(JSObject _) implements JSObject {
 
 /// The vectors file the driver serves on 127.0.0.1:[vectorsPort].
 Future<String> loadVectorsText() async {
-  final response = await _fetch('http://127.0.0.1:$vectorsPort/vectors-v1.json')
+  final response = await _fetch('http://127.0.0.1:$vectorsPort/vectors-v2.json')
       .toDart;
   if (!response.ok) throw StateError('the driver did not serve the vectors');
   return (await response.text().toDart).toDart;

@@ -150,7 +150,7 @@ extension _KnownRestart on GroupStarter {
       // Review N3. Decision: one new start per conversation at a time; a
       // trigger that comes while one runs starts nothing and leaves its row
       // as it is. Why: each start claims the peer's one-time packages and
-      // counts against the 20 claims per target per day, and the second
+      // counts against the 5 claims per target per day, and the second
       // claim is always wasted (the lock then finds the first one's group).
       // Taken only here, after the checks above, with no await before
       // [_begin]: a row that is the sender's is never answered

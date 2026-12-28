@@ -357,9 +357,7 @@ pub struct GroupInfo {
 /// state.
 pub fn describe(group_state: &[u8]) -> Result<GroupInfo, MlsError> {
     with_group_storage(group_state, |provider, group_id| {
-        let group = MlsGroup::load(provider.storage(), &GroupId::from_slice(group_id))
-            .map_err(|_| MlsError::corrupt_state("group state does not decode"))?
-            .ok_or_else(|| MlsError::corrupt_state("group missing from group state"))?;
+        let group = load_stored_group(provider, group_id)?;
         let mut members: Vec<Member> = group
             .members()
             .map(|m| Member {
@@ -377,6 +375,20 @@ pub fn describe(group_state: &[u8]) -> Result<GroupInfo, MlsError> {
     })
 }
 
+/// Loads a group from the provider's storage. A group in another cipher suite is `corrupt_state`: without this check a
+/// chat left over from the classical suite would keep working, unprotected, and nobody would be told.
+fn load_stored_group(provider: &OpenMlsRustCrypto, group_id: &[u8]) -> Result<MlsGroup, MlsError> {
+    let group = MlsGroup::load(provider.storage(), &GroupId::from_slice(group_id))
+        .map_err(|_| MlsError::corrupt_state("group state does not decode"))?
+        .ok_or_else(|| MlsError::corrupt_state("group missing from group state"))?;
+    if group.ciphersuite() != CIPHERSUITE {
+        return Err(MlsError::corrupt_state(
+            "group state uses another cipher suite",
+        ));
+    }
+    Ok(group)
+}
+
 /// The group named by the group blob's header, loaded from the provider's storage, and bound to the device blob:
 /// the group's own leaf must carry the device's id and signature key, or the pair is `corrupt_state` (two blobs of
 /// different devices). Every call that takes both blobs loads the group here, so the check runs before anything is
@@ -391,9 +403,7 @@ pub(crate) fn load_group(
     let group_id = header
         .group_id()
         .ok_or_else(|| MlsError::internal("no group id"))?;
-    let group = MlsGroup::load(provider.storage(), &GroupId::from_slice(&group_id))
-        .map_err(|_| MlsError::corrupt_state("group state does not decode"))?
-        .ok_or_else(|| MlsError::corrupt_state("group missing from group state"))?;
+    let group = load_stored_group(provider, &group_id)?;
     if group.is_active() {
         let leaf = group
             .own_leaf_node()
@@ -547,6 +557,7 @@ fn map_commit_error(e: CreateCommitError) -> MlsError {
         | CreateCommitError::SignatureError(_)
         | CreateCommitError::OwnKeyNotFound
         | CreateCommitError::MissingCredential
+        | CreateCommitError::ApplyOwnUpdatePath(_)
         | CreateCommitError::PskError(_) => MlsError::internal("building the commit failed"),
         _ => MlsError::bad_input("the requested change is invalid"),
     }
@@ -943,9 +954,10 @@ mod tests {
         }
     }
 
-    /// Another suite with the same signature scheme, so only the suite check can refuse it.
+    /// The classical suite this engine spoke before the hybrid one. It has the same signature scheme, so only the
+    /// suite check can refuse it: the tests below prove there is no downgrade.
     const OTHER_SUITE: openmls::prelude::Ciphersuite =
-        openmls::prelude::Ciphersuite::MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519;
+        openmls::prelude::Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
 
     /// A raw OpenMLS key package in [`OTHER_SUITE`], with its private parts in `provider`.
     fn other_suite_key_package(provider: &OpenMlsRustCrypto, identity: u8) -> KeyPackage {

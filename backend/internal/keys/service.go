@@ -60,15 +60,31 @@ const LimitClaimsPerTargetDaily = "keys_claims_per_target_daily"
 // instances; until then this cap is in-memory and per instance.
 const RevokesPerCutPerDay int64 = 3
 
-// Deps wires the service. A nil Permission refuses every other user; a nil Flags is off for every target; a nil ClaimCap
-// leaves claims uncapped per target (the composition root always sets it).
+// ClaimCaps are the daily caps on Claim per (caller, target), both keyed by claimCapKey and both reported as
+// LimitClaimsPerTargetDaily. A nil one leaves its claims uncapped (the composition root always sets both).
+type ClaimCaps struct {
+	// Others counts the claims of another person's devices (KEYS_CLAIMS_PER_TARGET_PER_DAY). A claimed package nobody
+	// joins with stays in the target device's state for 45 days, about 10 KiB each, so this is what keeps one account
+	// from filling another's device.
+	Others *ratelimit.DailyCap
+	// Own counts the claims of the caller's own other devices (KEYS_OWN_CLAIMS_PER_DAY): every new chat makes one.
+	Own *ratelimit.DailyCap
+}
+
+func (c ClaimCaps) of(self bool) *ratelimit.DailyCap {
+	if self {
+		return c.Own
+	}
+	return c.Others
+}
+
+// Deps wires the service. A nil Permission refuses every other user; a nil Flags is off for every target.
 type Deps struct {
 	Repo       Repo
 	Now        func() time.Time
 	Permission Permission
 	Flags      FlagChecker
-	// ClaimCap is the per-(caller, target) daily cap on Claim (KEYS_CLAIMS_PER_TARGET_PER_DAY), keyed by claimCapKey.
-	ClaimCap *ratelimit.DailyCap
+	ClaimCaps  ClaimCaps
 	// ChargeLookups reserves one unit per validated target before any permission or device read.
 	ChargeLookups func(context.Context, string, int) error
 	// ConversationID is messaging.ConversationID, injected by the composition root (keys never imports messaging).
@@ -106,7 +122,7 @@ type service struct {
 	now           func() time.Time
 	perm          Permission
 	flags         FlagChecker
-	claimCap      *ratelimit.DailyCap
+	claimCaps     ClaimCaps
 	chargeLookups func(context.Context, string, int) error
 	convID        func(callerUID, targetUID string) string
 	log           *slog.Logger
@@ -130,7 +146,7 @@ func New(d Deps) Service {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &service{repo: d.Repo, now: now, perm: d.Permission, flags: d.Flags, claimCap: d.ClaimCap, chargeLookups: d.ChargeLookups,
+	return &service{repo: d.Repo, now: now, perm: d.Permission, flags: d.Flags, claimCaps: d.ClaimCaps, chargeLookups: d.ChargeLookups,
 		convID: d.ConversationID, log: log, reauthMaxAge: d.ReauthMaxAge, sessions: d.Sessions, revoke: d.Revoke, revokeCap: d.RevokeCap,
 		cutCap: ratelimit.NewDailyCap(RevokesPerCutPerDay).WithClock(now), push: d.Push, groups: d.Groups, signInTrust: d.SignInTrust}
 }
@@ -897,9 +913,10 @@ func (s *service) Claim(ctx context.Context, uid, targetUID, excludeDeviceID str
 	}
 	// The per-(caller, target) daily cap: counted for every well-formed request, self included, before the permission
 	// check, the target's flag or any read, so a capped answer is the same for a blocked, unknown or real target.
-	if s.claimCap != nil && !s.claimCap.AllowCtx(ctx, claimCapKey(uid, targetUID)) {
+	claimCap := s.claimCaps.of(self)
+	if claimCap != nil && !claimCap.AllowCtx(ctx, claimCapKey(uid, targetUID)) {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeRejected+"rate_limited")
-		return nil, "", s.claimCap.ExceededError(ctx, LimitClaimsPerTargetDaily)
+		return nil, "", claimCap.ExceededError(ctx, LimitClaimsPerTargetDaily)
 	}
 	exclude, convID := "", ""
 	if self {
@@ -941,8 +958,8 @@ func (s *service) Claim(ctx context.Context, uid, targetUID, excludeDeviceID str
 	logger.SetRequestField(ctx, fieldDevices, len(out))
 	logger.SetRequestField(ctx, fieldPackages, consumed)
 	logger.SetRequestField(ctx, fieldLRUsed, lastResort)
-	if s.claimCap != nil && replayed > 0 && consumed == 0 {
-		s.claimCap.RefundCtx(ctx, claimCapKey(uid, targetUID), 1) // sent again: the first send was counted
+	if claimCap != nil && replayed > 0 && consumed == 0 {
+		claimCap.RefundCtx(ctx, claimCapKey(uid, targetUID), 1) // sent again: the first send was counted
 	}
 	return out, convID, nil
 }

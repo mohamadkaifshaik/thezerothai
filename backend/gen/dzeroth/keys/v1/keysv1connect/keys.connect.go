@@ -89,9 +89,11 @@
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_KEYS_WRITE_PER_MIN (20: RegisterKeyDevice, RemoveKeyDevice,
 //     UploadKeyPackages), RATE_LIMIT_KEYS_READ_PER_MIN (60: ListMyKeyDevices, ListMyKeyPackages, GetKeyDevices), RATE_LIMIT_KEYS_CLAIM_PER_MIN
 //     (70: ClaimKeyPackages, one call per person of a new group), per uid per instance; the daily cap KEYS_CLAIMS_PER_DAY (300 per uid) on
-//     ClaimKeyPackages, metadata["limit"] = "keys_claims_daily"; and the daily cap KEYS_CLAIMS_PER_TARGET_PER_DAY (20 per
-//     caller and target user, the caller's own id included) on ClaimKeyPackages, metadata["limit"] =
-//     "keys_claims_per_target_daily". The daily caps are per instance too and reset at midnight IST. The per-target cap
+//     ClaimKeyPackages, metadata["limit"] = "keys_claims_daily"; and two daily caps per caller and target user on
+//     ClaimKeyPackages, both with metadata["limit"] = "keys_claims_per_target_daily": KEYS_CLAIMS_PER_TARGET_PER_DAY (5) for
+//     another user, and KEYS_OWN_CLAIMS_PER_DAY (20) for the caller's own id, which every new chat claims. A call sent again
+//     that gets back the packages it already took is not counted twice, but one over the cap is refused, sent again or not.
+//     The daily caps are per instance too and reset at midnight IST. The per-target cap
 //     is counted for every well-formed request before the send-rules check, so its refusal is the same for a blocked,
 //     unknown or real target.
 package keysv1connect
@@ -251,8 +253,8 @@ type KeyServiceClient interface {
 	// new key takes fresh packages. Records what it took: per device at most 1 more read and 1 more write. Claiming for the caller's own user id requires exclude_device_id to be
 	// one of the caller's devices, an inactive one included (VALIDATION "exclude_device_id"); that device is left out.
 	// For another user exclude_device_id must be empty or a well-formed device id (VALIDATION "exclude_device_id") and
-	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
-	// KEYS_CLAIMS_PER_TARGET_PER_DAY (see Errors).
+	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY,
+	// KEYS_CLAIMS_PER_TARGET_PER_DAY and KEYS_OWN_CLAIMS_PER_DAY (see Errors).
 	ClaimKeyPackages(context.Context, *connect.Request[v1.ClaimKeyPackagesRequest]) (*connect.Response[v1.ClaimKeyPackagesResponse], error)
 	// Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
 	// caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /
@@ -495,8 +497,8 @@ type KeyServiceHandler interface {
 	// new key takes fresh packages. Records what it took: per device at most 1 more read and 1 more write. Claiming for the caller's own user id requires exclude_device_id to be
 	// one of the caller's devices, an inactive one included (VALIDATION "exclude_device_id"); that device is left out.
 	// For another user exclude_device_id must be empty or a well-formed device id (VALIDATION "exclude_device_id") and
-	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
-	// KEYS_CLAIMS_PER_TARGET_PER_DAY (see Errors).
+	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY,
+	// KEYS_CLAIMS_PER_TARGET_PER_DAY and KEYS_OWN_CLAIMS_PER_DAY (see Errors).
 	ClaimKeyPackages(context.Context, *connect.Request[v1.ClaimKeyPackagesRequest]) (*connect.Response[v1.ClaimKeyPackagesResponse], error)
 	// Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
 	// caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /

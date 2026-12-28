@@ -290,12 +290,16 @@ type RateLimitConfig struct {
 	// packages one caller can drain from other users' pools in a day (each claim takes at most one per device, at most
 	// 5 devices). Per instance, so the effective limit is x max-instances.
 	KeysClaimsPerDay int64
-	// KeysClaimsPerTargetPerDay is the in-memory daily cap on ClaimKeyPackages per caller and target (ratelimit.DailyCap
-	// keyed by a hash of the pair), env KEYS_CLAIMS_PER_TARGET_PER_DAY, default 20, logged as limit_name
-	// "keys_claims_per_target_daily". It bounds how fast one caller can drain one user's pools. The keys service draws on
-	// it for every well-formed target before the permission check, so a refusal says nothing about the target. Per
-	// instance, so the effective limit is x max-instances.
+	// KeysClaimsPerTargetPerDay is the in-memory daily cap on ClaimKeyPackages per caller and other person
+	// (ratelimit.DailyCap keyed by a hash of the pair), env KEYS_CLAIMS_PER_TARGET_PER_DAY, default 5, logged as limit_name
+	// "keys_claims_per_target_daily". It bounds how fast one caller can drain one user's pools, and how fast claimed but
+	// unused packages fill a device: each stays there for 45 days at about 10 KiB. A new chat, a reset and each group
+	// the person is added to take one. The keys service draws on it for every well-formed target before the permission
+	// check, so a refusal says nothing about the target. Per instance, so the effective limit is x max-instances.
 	KeysClaimsPerTargetPerDay int64
+	// KeysOwnClaimsPerDay is the same cap for the caller's own other devices, env KEYS_OWN_CLAIMS_PER_DAY, default 20, under
+	// the same limit_name. It is larger because every new chat claims them, whoever it is with.
+	KeysOwnClaimsPerDay int64
 	// GetKeyDevices charges one unit per requested target to the caller's per-instance IST-day counter.
 	KeysDeviceLookupsPerDay, KeysNewAccountDeviceLookupsPerDay int64
 	// KeysSessionRevokesPerDay is the in-memory per-uid daily backstop on the Firebase Admin refresh-token revoke a REMOTE

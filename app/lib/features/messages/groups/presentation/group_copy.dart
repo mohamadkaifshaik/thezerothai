@@ -7,6 +7,7 @@ import '../../presentation/messaging_error_messages.dart';
 import '../../domain/message_controls.dart' show messageTimerLabel;
 import '../domain/group_chats.dart' show GroupLocalPreview, GroupThreadItem;
 import '../domain/group_crypto.dart';
+import '../groups_feature_flag.dart';
 import '../domain/group_crypto_ports.dart'
     show GroupMessageLocalState, GroupRepair;
 
@@ -35,6 +36,25 @@ const kGroupEncryptedNote =
 const kGroupPlainNote = 'Messages in this group are not end-to-end encrypted.';
 const kGroupWaitingForWelcome =
     'This device is waiting to be added to the group\'s encryption. Messages appear once a member\'s app adds it.';
+const kGroupNoRoomForDevice =
+    'This group is full, so this device can\'t join it yet. A group can have up to $kMaxGroupDevices devices in total. It joins once there is room.';
+
+/// Why this device is not in [group]'s encryption: a member's app adds it, or
+/// the group has no room for it.
+String groupNotJoinedText(pb.Group group) {
+  final devices = {
+    for (final m in group.members) ...m.deviceIds,
+    ...group.pendingRemovalDeviceIds,
+  };
+  return devices.length < kMaxGroupDevices
+      ? kGroupWaitingForWelcome
+      : kGroupNoRoomForDevice;
+}
+
+const kGroupFullOfDevices =
+    'This group is full. A group can have up to $kMaxGroupDevices devices in total.';
+const kGroupFullOfPeople =
+    'This group is full. A group can have up to $kMaxGroupMembers people.';
 const kGroupUntrusted =
     'This group\'s encryption includes a device that belongs to no member. Sending is paused until it is removed.';
 const kGroupMessageUnsent = kMessageUnsentPeerText;
@@ -138,7 +158,14 @@ String groupErrorMessage(Object error) {
       GroupCryptoFailure.busy => 'The group changed while sending. Try again.',
       GroupCryptoFailure.editLimit => kMessageEditLimitText,
       GroupCryptoFailure.nobodyToAdd => 'No one else here can receive encrypted messages yet. Try again when another member has the app open.',
+      GroupCryptoFailure.groupFull => kGroupFullOfDevices,
     };
+  }
+  switch (error) {
+    case LimitReachedException(quota: kLimitGroupDevices):
+      return kGroupFullOfDevices;
+    case LimitReachedException(quota: kLimitGroupMembers):
+      return kGroupFullOfPeople;
   }
   if (error case StateConflictException(reason: kNotGroupAdminReason)) {
     return 'Only group admins can do this.';

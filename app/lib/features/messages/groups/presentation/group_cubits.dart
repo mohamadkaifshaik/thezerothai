@@ -17,7 +17,6 @@ import '../../domain/message_pins.dart';
 import '../../domain/thread_poller.dart';
 import '../domain/group_chats.dart';
 import '../domain/group_crypto.dart' show GroupOutboxEvent;
-import '../groups_feature_flag.dart' show kMaxGroupMembers;
 import 'group_copy.dart';
 
 /// The groups of the Messages inbox: every loaded `ListGroups` page (most
@@ -303,9 +302,12 @@ const Duration kGroupBehindSyncEvery = Duration(seconds: 20);
 /// Pushes for an open group within this window cause one refresh.
 const Duration kGroupRefreshCoalesce = Duration(milliseconds: 300);
 
+/// The largest group whose members all tell at once that they read a message.
+const int _readAtOnce = 32;
+
 /// Over how long the members of a group of [members] tell that they read a new
 /// message: at once up to 32, then an eighth of a second for each.
-Duration groupReadSpread(int members) => members <= kMaxGroupMembers
+Duration groupReadSpread(int members) => members <= _readAtOnce
     ? Duration.zero
     : Duration(milliseconds: members * 125);
 

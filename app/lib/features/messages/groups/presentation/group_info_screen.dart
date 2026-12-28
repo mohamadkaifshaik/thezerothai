@@ -793,9 +793,9 @@ class _SecuritySheet extends StatelessWidget {
               ),
             ),
             if (!thread.joined)
-              const ListTile(
-                leading: DzIcon(DzIcons.clock),
-                title: Text(kGroupWaitingForWelcome),
+              ListTile(
+                leading: const DzIcon(DzIcons.clock),
+                title: Text(groupNotJoinedText(group)),
               ),
             const Divider(),
             for (final m in group.members)

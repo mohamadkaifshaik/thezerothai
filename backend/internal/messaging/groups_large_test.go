@@ -29,7 +29,7 @@ func largeRig(t *testing.T, n int) (*groupRig, []string) {
 	return r, people
 }
 
-func TestLargeGroups_SixtyFourPeople(t *testing.T) {
+func TestLargeGroups_AFullGroup(t *testing.T) {
 	r, people := largeRig(t, MaxLargeGroupMembers)
 	g := r.create(t, people[:MaxLargeGroupMembers-1]...)
 	if g.GetMemberCount() != MaxLargeGroupMembers || len(g.GetMembers()) != MaxLargeGroupMembers {
@@ -52,20 +52,23 @@ func TestLargeGroups_SixtyFourPeople(t *testing.T) {
 	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED)
 }
 
-func TestLargeGroups_OnlyWithTheFlag(t *testing.T) {
+// The flag adds nothing while MaxLargeGroupMembers is MaxGroupMembers: with it or without, a group takes the same people.
+func TestLargeGroups_TheFlagDoesNotGoPastTheCap(t *testing.T) {
 	r, people := largeRig(t, MaxGroupMembers)
-	create := func(uid string) error {
-		_, err := r.svc.CreateGroup(verifiedCtx(), uid, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "Big", MemberIds: people})
-		return err
+	for _, uid := range []string{alice, bob} {
+		create := func(members []string) error {
+			_, err := r.svc.CreateGroup(verifiedCtx(), uid, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "Big", MemberIds: members})
+			return err
+		}
+		if err := create(people[:MaxGroupMembers-1]); err != nil {
+			t.Fatalf("%s, %d people: %v", uid, MaxGroupMembers, err)
+		}
+		wantValidation(t, create(people), "member_ids")
 	}
-	if err := create(alice); err != nil {
-		t.Fatalf("with the flag: %v", err)
-	}
-	wantValidation(t, create(bob), "member_ids")
 }
 
-// Everyone of a new group is welcomed by its first commit, so one commit takes 63 people at least.
-func TestLargeGroups_OneCommitWelcomesAHundredDevices(t *testing.T) {
+// Everyone of a new group is welcomed by its first commit, so one commit takes a whole group and not a device more.
+func TestLargeGroups_OneCommitWelcomesAWholeGroup(t *testing.T) {
 	r, people := largeRig(t, MaxLargeGroupMembers-1)
 	var devs []string
 	for i, u := range people {
@@ -84,6 +87,6 @@ func TestLargeGroups_OneCommitWelcomesAHundredDevices(t *testing.T) {
 	if n := len(resp.GetGroup().GetMembers()); n != MaxLargeGroupMembers {
 		t.Fatalf("members = %d", n)
 	}
-	_, err = r.svc.CreateGroup(verifiedCtx(), alice, req(append(devs, devOf(people[62], 2))))
+	_, err = r.svc.CreateGroup(verifiedCtx(), alice, req(append(devs, devOf(people[len(people)-1], 2))))
 	wantValidation(t, err, "welcome_device_ids")
 }
