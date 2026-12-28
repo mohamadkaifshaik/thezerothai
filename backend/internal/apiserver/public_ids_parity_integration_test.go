@@ -92,6 +92,8 @@ func pubChainCfg(mode flags.Mode, allow, creators []string) func(*config.Config)
 		c.FeatureReports = flags.Spec{Name: "reports", Mode: flags.On} // ReportContent's gate (an ACCOUNT target is a user id)
 		c.FeatureE2EEDM = flags.Spec{Name: "e2ee_dm", Mode: flags.On}  // GetKeyDevices' and ClaimKeyPackages' gate
 		c.FeatureRankings = flags.Spec{Name: "rankings", Mode: flags.On}
+		c.FeatureFullStory = flags.Spec{Name: "full_story", Mode: flags.On}
+		c.FeatureStoryRewards = flags.Spec{Name: "story_rewards", Mode: flags.On}
 		c.FeatureGroups = flags.Spec{Name: "groups", Mode: flags.On} // the group RPCs' gate
 		c.Communities.Creators = creators
 		pubRelaxAllLimits(c)
@@ -561,6 +563,9 @@ var pubUnknownAnswer = map[string]pubAnswer{
 	"/dzeroth.moderation.v1.ModerationService/ReportContent target_id": pubNotFound,
 	// rankings/service.go GetCreatorBreakdown: unknown or inactive creator is NOT_FOUND.
 	"/dzeroth.rankings.v1.RankingService/GetCreatorBreakdown creator_user_id": pubNotFound,
+	// stories/server_rewards.go GetContributorStats: someone the caller may not see (unknown, gone, blocked) answers empty
+	// stats, exactly like an account without signed notes, so the answer never tells them apart.
+	"/dzeroth.stories.v1.StoryService/GetContributorStats user_id": pubOK,
 }
 
 // pubCheckAnswer asserts the flag-off baseline is the documented unknown-user answer.

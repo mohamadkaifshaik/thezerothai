@@ -122,7 +122,7 @@ class FullStoryImpactCard extends StatelessWidget {
       key: const ValueKey('full-story-impact'),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: colors.onSurface.withValues(alpha: 0.08)),
       ),
       child: Padding(
@@ -370,7 +370,7 @@ class FullStoryInvitation extends StatelessWidget {
         color: theme.brightness == Brightness.dark
             ? AppPalette.navy2
             : theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(
           color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
         ),

@@ -35,6 +35,9 @@ const Map<String, String> _allowlist = {
       'stubs',
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
+  'looks/full_story_look_test.dart':
+      'the cards and the milestone row are given their own now, which the '
+      "account's age is counted from too",
   'looks/encryption_look_test.dart':
       'the page is given its own clock; the days of the devices are printed',
   'features/graph/presentation/managed_accounts_screen_test.dart':
