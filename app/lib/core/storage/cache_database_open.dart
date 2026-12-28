@@ -66,6 +66,10 @@ class OpenedCacheDatabase {
 /// deleted or renamed, so the next launch tries the disk again. The caller
 /// hands the failure on once ([OpenedCacheDatabase.reportFallback]).
 ///
+/// Only start-up falls back: a statement that fails later fails alone, and the
+/// database is not reopened mid-session (the decision and its reasons:
+/// web/DRIFT_WEB_SETUP.md, "The `opfsLocks` file channel").
+///
 /// When the in-memory database fails too (on the web it needs `sqlite3.wasm`,
 /// which a failed fetch, a blocked request or a missing file keeps away), it
 /// is closed the same way and the app starts on [AppDatabase.keepingNothing]:
