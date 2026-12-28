@@ -59,7 +59,8 @@ func readWindowOf(t time.Time) int64 { return t.Unix() / int64(readWindow/time.S
 
 func (r *firestoreRepo) addRead(ctx context.Context, storyID string, now time.Time) error {
 	w := readWindowOf(now)
-	id := strconv.FormatInt(w, 10) + "_" + storyID + "_" + strconv.Itoa(rand.IntN(readShards))
+	shard := rand.IntN(readShards) //nolint:gosec // G404: spreads writes over documents, nothing secret
+	id := strconv.FormatInt(w, 10) + "_" + storyID + "_" + strconv.Itoa(shard)
 	_, err := r.client.Collection(readCountsCollection).Doc(id).Set(ctx,
 		map[string]any{"storyId": storyID, "window": w, "count": firestore.Increment(1)}, firestore.MergeAll)
 	if err != nil {
@@ -178,7 +179,8 @@ type ReadRollupResult struct {
 	More bool
 }
 
-// Run folds every closed window, at most readRollupPages pages of it.
+// Run folds every closed window, at most readRollupPages pages of it. A story that fails is left for the next run and does
+// not hold up the others of its page; the run then stops there with the errors.
 func (r ReadRollup) Run(ctx context.Context) (ReadRollupResult, error) {
 	var res ReadRollupResult
 	if r.ReadOnly || (r.Off != nil && r.Off()) {
@@ -197,10 +199,12 @@ func (r ReadRollup) Run(ctx context.Context) (ReadRollupResult, error) {
 		}
 		byStory := map[string][]*firestore.DocumentRef{}
 		var order []string
+		var errs []error
 		for _, d := range docs {
 			var c readCountDoc
 			if err = d.DataTo(&c); err != nil {
-				return res, fmt.Errorf("stories: read rollup: decode count: %w", err)
+				errs = append(errs, fmt.Errorf("stories: read rollup: decode count: %w", err))
+				continue
 			}
 			if _, ok := byStory[c.StoryID]; !ok {
 				order = append(order, c.StoryID)
@@ -209,8 +213,11 @@ func (r ReadRollup) Run(ctx context.Context) (ReadRollupResult, error) {
 		}
 		for _, id := range order {
 			if err = r.fold(ctx, id, byStory[id], now().UTC(), &res); err != nil {
-				return res, err
+				errs = append(errs, err)
 			}
+		}
+		if len(errs) > 0 {
+			return res, errors.Join(errs...)
 		}
 		if len(docs) < readRollupPage {
 			return res, nil

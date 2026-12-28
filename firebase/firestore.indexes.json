@@ -547,7 +547,6 @@
     { "collectionGroup": "storyNodes", "fieldPath": "recentHelpfulAt", "indexes": [] },
     { "collectionGroup": "storyNodes", "fieldPath": "reportNetworks", "indexes": [] },
     { "collectionGroup": "storyNodes", "fieldPath": "helpfulNetworks", "indexes": [] },
-    { "collectionGroup": "storyContributors", "fieldPath": "recent", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "author", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "media", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "embedded", "indexes": [] },

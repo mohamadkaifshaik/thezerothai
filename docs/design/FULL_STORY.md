@@ -1,6 +1,6 @@
 # Full Story readiness
 
-Full Story lets people add sourced context to a post: what happened before it and what happened after. Context notes
+Full Story lets people add context to a post, with a source link when they have one: what happened before it and what happened after. Context notes
 ("nodes") join a story; the community rates each note, and a note that enough independent, established accounts rate
 helpful is published on the story's timeline. A story is DEVELOPING, VERIFIED (a published AFTER note), DISPUTED (a
 published note was frozen by reports and waits for an operator) or a SCAM_WARNING that an operator set. The feature is
@@ -10,16 +10,74 @@ rules the backend enforces, how an operator works the queue, and what still hold
 ## What shipped
 
 PR #1233 (`feat/full-story`), merged to main on 2026-12-11 (commit f6f2769a) and still off in every environment.
-The production-readiness audit of 2026-12-19 hardened it in four phases (A to D); the rules below are as of Phase D.
+The production-readiness audit of 2026-12-19 hardened it in four phases (A to D). The discovery, quick form and rewards
+upgrade of 2026-12-28 moved the entry point into the post's action row, made the source link and the title optional and
+added contributor recognition behind its own flag, `FEATURE_STORY_REWARDS` (wire name `story_rewards`, off everywhere).
+The rules below are as of that upgrade.
 
-- `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode).
-  Every call names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
-  a `StorySummary` (id, title, status) on every post producer.
+- `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode,
+  and behind `story_rewards` GetContributorStats, ListMyStoryNodes, RecordStoryRead).
+  Every call on a story names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
+  a `StorySummary` (id, title, status, published and pending note counts) on every post producer.
 - `backend/internal/stories`: Firestore layout `stories/{id}`, `storyNodes/{id}`, `storyNodeVotes/{nodeId}_{uid}`,
-  `storyVoters/{uid}`, `storyVoteClaims/{d_|s_}{hash}`; the state machine (`rules.go`, `decide.go`), the Firestore
+  `storyVoters/{uid}`, `storyVoteClaims/{d_|s_}{hash}`, and for recognition `storyRewardEvents/{nodeId}_{seq}`,
+  `storyContributors/{uid}`, `storyReadCounts/{window}_{storyId}_{shard}`; the state machine (`rules.go`, `decide.go`), the Firestore
   repository, the source checks, the operator levers and the account eraser and export sections.
 - `backend/cmd/opsctl`: `opsctl story` (below).
-- `app/`: the Full Story pill, sheet, add form and votes, behind `enabled_features` `full_story`.
+- `app/`: the button in the action row, the timeline sheet, the quick form and votes, behind `enabled_features`
+  `full_story`; the badge, the impact card, the list of own notes and the milestone row, behind `story_rewards` too.
+
+## The button and the quick form
+
+- **One button, before Save** (`FullStoryActionButton`). No story: a quiet book that opens the form. Notes in review: the
+  same with a teal dot, only for accounts old enough to rate (30 days; younger ones are not shown notes in review), and
+  it opens Pending Review. Something published: a filled pill that opens the timeline, teal, or violet while disputed. A
+  scam warning has no button: its red pill stays under the text.
+- The row measures itself: "Full Story", then "Story", then the glyph, then no views stat, so it stays on one line. The
+  tooltip and the spoken label never change.
+- Replies show the button only where there is context; elsewhere, and on a card without an action row, "Add Full Story"
+  is in the menu. A repost row adds to and reads its original's story.
+- **The form** (`QuickFullStorySheet`) needs a quick reason (preset) and 15 characters. The reason settles the story type
+  and the side of the timeline:
+
+| Reason | Type | Side |
+|---|---|---|
+| Missing context | event | after |
+| Old clip | event | before |
+| Misleading | claim | before |
+| Edited / AI | claim | before |
+| Scam / Fake | claim | after |
+| Later update | event | after |
+
+- A story started without a title is named after the reason. Like any title it stays hidden until an operator approves it.
+- **Only a later update is an outcome.** A published AFTER note makes the story VERIFIED ("Outcome added") only when its
+  reason is Later update or unset (`givesOutcome`). One account may add one outcome and one other note on that side.
+- **Notes are anonymous unless their author says otherwise.** "Show my name on this note" is off by default. The name is
+  sent only on a PUBLISHED note, so nobody rates a person, and only to a viewer who may see the author (active, no block
+  or mute). A failed lookup leaves the note anonymous.
+
+## Contributor recognition (`story_rewards`)
+
+- **Points exist while a note is published.** 0 for submitting, 10 once it is published, 15 with a source link. A freeze,
+  an operator's rejection or a rejection for a scam link takes them back; publishing it again awards them again. There is
+  no early bonus: stories have no signal for a fast-rising post, and it would reward speed.
+- **One ledger record per change**, written in the transaction that moved the note. The note keeps what it was settled as
+  (`outcome`, `rewardPoints`, `rewardSeq`), so a retry or a second run changes nothing, and the ledger always adds up to
+  the totals. It is kept whether or not the flag is on: the flag decides who sees it.
+- **Accuracy** is published / (published + rejected). Notes in review and frozen ones are undecided. A note rejected
+  because its link was flagged as a scam *later* loses its points but does not count against its author.
+- **Tiers:** Contributor 3 at 70 %, Context Builder 15 at 80 %, Trusted Contributor 50 at 88 %. A tier follows the
+  numbers down as well as up. No tier is called verified or wears a check mark.
+- **Guardrail:** fewer than 6 helpful among the last 10 rated notes hold the tier where it is and allow 5 notes a day
+  (`daily_limit`) instead of 20.
+- **What others see** counts only notes the author put their name on, so a public number never gives away who wrote an
+  anonymous one.
+- **People helped** is about how many people opened a published timeline that shows one of the account's notes. The
+  authors of a story's notes do not count, a repeat within a day usually does not, and nothing about who read what is
+  stored, so it is an estimate. Counts are folded into the totals on the existing cron ticks (`/internal/cron/story-reads`
+  runs it alone).
+- **Milestones** at 10, 50, 250, 1,000 and 10,000 people send one notification each, ever, through the outbox. It names
+  nobody. Nothing else about recognition notifies.
 
 ## Who can see, add, link and vote
 
@@ -34,7 +92,7 @@ The production-readiness audit of 2026-12-19 hardened it in four phases (A to D)
   approves it (`opsctl story title`) or marks the story a scam: until then the pill and sheet say "Full Story · N notes".
 - **What readers are told.** The wire's VERIFIED means a published AFTER note says how it ended. It is community-rated,
   so the app labels it "Full Story · Outcome added" with a timeline icon, never "Verified" or a check mark (which would
-  read as the account badge). A disputed story has its own violet pill with a discussion icon, so it never reads
+  read as the account badge). A disputed story is violet everywhere, so it never reads
   as one still developing; a note still being rated is labelled "PROPOSED · <act>" in Pending Review. The pill's tap
   target is 48 dp (its drawn height stays 36 dp).
 - **Scam warnings are the operators' word.** A SCAM_WARNING story takes no new notes (`FAILED_PRECONDITION`
@@ -58,10 +116,11 @@ The production-readiness audit of 2026-12-19 hardened it in four phases (A to D)
   (`MaxCountedPerSubnet`, a /24 or /48). Device and network are stored only as keyed hashes salted with the note id,
   never raw; the claims expire after 90 days (`ClaimTTL`, Terraform `story_vote_claims_expire_at`).
 - **Velocity breaker.** Only counted helpful votes enter the window (throwaway accounts can't trip it). 15 of them within
-  2 minutes on a pending note, or a promotion whose whole quorum (5) arrived within 2 minutes, hold it as
+  2 minutes on a pending note, or a promotion whose whole quorum (5, or 10 without a link) arrived within 2 minutes, hold it as
   FLAGGED_FOR_REVIEW for an operator. Flipping a vote back and forth does not count twice.
-- **Promotion and dismissal.** A pending note is published at 5 counted helpful votes and a helpful share of at least
-  3/4, once those votes come from at least 3 networks (`PromoteMinNetworks`; a quorum from one or two networks waits).
+- **Promotion and dismissal.** A pending note with a source link is published at 5 counted helpful votes and a helpful
+  share of at least 3/4, once those votes come from at least 3 networks (`PromoteMinNetworks`; a quorum from one or two
+  networks waits). One without a link needs 10 votes, 4/5 and 4 networks (`Unlinked*`): only its raters vouch for it.
   A pending note that reports would already freeze is held as FLAGGED_FOR_REVIEW instead of published. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
   handful of votes cannot bury a note that most people found helpful.
 - **Reports freeze.** Counted reports take a published note off the timeline (frozen) and mark the story DISPUTED once
@@ -79,7 +138,8 @@ The production-readiness audit of 2026-12-19 hardened it in four phases (A to D)
 
 ## Source checks
 
-A source link must be `http` or `https`. Link shorteners are refused. The link is followed by the server with at most
+A note may have no source link: the sheet then says "No link attached" and it needs more ratings. A link that is given
+is checked in full. It must be `http` or `https`. Link shorteners are refused. The link is followed by the server with at most
 3 redirects in 3 seconds, and every hop is refused if it resolves to a private, loopback, link-local, metadata, NAT64,
 Teredo or IPv4-compatible address (SSRF guard). A link that can't be opened is refused (`source_unreachable`), and so
 is one on the platform's scam-link list (`scam_source`; a list read error refuses rather than lets it through).
@@ -114,8 +174,8 @@ for confirmation on prod and prints an audit line (`audit: story <sub> project=.
 ## Privacy and erasure
 
 The account eraser withdraws the account's votes and reports from the counts, deletes its notes (unfreezing a frozen
-one first), deletes its device and network claims and its voter standing, and clears its id from the stories it
-created and from notes added to its posts. The export section lists the stories the account started, its notes and its votes. No raw IP address
+one first), deletes its device and network claims, its voter standing, its context-point ledger and its totals, and clears its id from the stories it
+created and from notes added to its posts. The export section lists the stories the account started, its notes, its votes, its context points and its totals. No raw IP address
 or device token is stored anywhere.
 
 ## Verification
@@ -126,11 +186,15 @@ or device token is stored anywhere.
   replay, promotion, the network cap and its claim TTL, a freeze and the DISPUTED status, an operator rejection run
   twice, the queue, counts, unlink, title, the link rule and claim erasure, the scam backfill and source rejection, a
   scam mark racing new notes, and a vote racing its voter's erasure.
+- `internal/stories/rewards_integration_test.go`: the award, freeze, republish and reject cycle with the ledger checked
+  against the totals at every step, votes arriving together on the boundary, the fold of opens run twice, a milestone
+  whose notification failed, paging, the guardrail, erasure and export.
 - `backend/e2e/client_rules_test.go` seeds every story collection and checks that no client can read, write or query
   them.
 - Explore's misleading filter, including its fail-closed path: `internal/search/explore_misleading_test.go`.
-- App: `test/features/stories/` (labels, tones, the 48 dp pill, loading, offline retry, a 320 dp screen, the add form's
-  keys) and `test/features/articles/data/rpc_articles_repository_test.dart` (an Article's scam story).
+- App: `test/features/stories/` (labels, tones, the button's states and fit, loading, offline retry, a 320 dp screen, the
+  quick form, recognition), `test/looks/full_story_look_test.dart` (pictures on phone, tablet and desktop, large text,
+  contrast, spoken labels, keyboard focus) and `test/features/articles/data/rpc_articles_repository_test.dart` (an Article's scam story).
 - Load: `loadtest/scenarios/full_story.js` (k6 against the emulators; not run in CI).
 - `TestStoryVoteClaimsTTLFieldIsInTerraform` keeps the Terraform TTL entry and the code in step.
 
@@ -164,8 +228,16 @@ or device token is stored anywhere.
 - Scam-link matching covers `http(s)://` and `www.` links in posts and Articles. Direct messages and bare domains
   (`example.com` with no scheme) are not matched.
 
+- Someone who just added context still sees the plain book on that post until the feed refreshes.
+- People helped can be raised by many accounts opening one story: each counts once a day per instance. It moves no points
+  and no tier, only the milestones.
+
 ## Open decisions (owner)
 
+- Deploying the composite index `storyNodes (authorId, createdAt desc)` before `story_rewards` turns on: "View stories"
+  fails without it.
+- The `FEATURE_STORY_REWARDS` ceiling (`off` in prod) and the Terraform `feature_story_rewards*` variables (default `off`).
+- Whether the privacy page should name context points and people helped before `story_rewards` turns on for real users.
 - The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment). The Terraform
   `feature_full_story*` variables exist and default to `off`; `terraform_data.full_story_ttl_guard` refuses a plan above
   `off` while the `storyVoteClaims` TTL policy is missing.

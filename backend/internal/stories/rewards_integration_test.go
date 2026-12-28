@@ -288,3 +288,62 @@ func TestFirestoreRewardErasureAndExport(t *testing.T) {
 		t.Fatalf("left behind: totals %v ledger %d (%v %v)", got, len(docs), err, qerr)
 	}
 }
+
+// One unreadable count fails the run, so that it is reported, but every other story of the page is still credited.
+func TestFirestoreReadRollupSkipsABadCount(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	added := e.add(t, "writer", e.seedPost(t, "author"), "", phaseBefore)
+	if _, err := e.op.ReviewNode(ctx, added.Node.ID, ReviewPublish); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.client.Collection(readCountsCollection).Doc("bad").Set(ctx, map[string]any{"window": 1, "storyId": 7}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.repo.addRead(ctx, added.Story.ID, e.now); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ReadRollup{Client: e.client, Now: func() time.Time { return e.now.Add(3 * readWindow) }}.Run(ctx)
+	if err == nil || res.Credited != 1 {
+		t.Fatalf("run: %+v %v", res, err)
+	}
+	if c, _ := e.totals(t, "writer"); c.All.PeopleHelped != 1 {
+		t.Fatalf("totals: %+v", c)
+	}
+}
+
+// The quick form's note, without a link, against Firestore: the five votes that publish a linked note leave it waiting,
+// the tenth publishes it for 10 points, and enough reports take note and points back.
+func TestFirestoreUnlinkedNoteLifecycle(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	res, err := e.repo.add(ctx, addInput{UID: "writer", PostID: e.seedPost(t, "author"), PostAuthorID: "author", Type: typeEvent,
+		Phase: phaseAfter, Reason: whyMissingContext, Summary: "The clip is from the 2019 floods.",
+		NewStoryID: e.id(), NewNodeID: e.id(), IdemKey: "it-unlinked", RequestHash: "h", Now: e.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range UnlinkedMinHelpful {
+		if s := e.story(t, res.Story.ID); s.PublishedNodeCount != 0 {
+			t.Fatalf("published after %d votes", i)
+		}
+		e.vote(t, "v"+strconv.Itoa(i), res.Node.ID, voteHelpful, "d"+strconv.Itoa(i), "s"+strconv.Itoa(i))
+	}
+	s := e.story(t, res.Story.ID)
+	if s.PublishedNodeCount != 1 || s.Status != storyDeveloping || pendingCount(s) != 0 {
+		t.Fatalf("after ten votes: %+v (missing context is no outcome)", s)
+	}
+	if c, _ := e.totals(t, "writer"); c.All.Points != PointsHelpful {
+		t.Fatalf("points: %+v", c.All)
+	}
+	for i := range FreezeMinReports {
+		k := strconv.Itoa(i)
+		e.now = e.now.Add(time.Minute)
+		if _, err = e.repo.report(ctx, voteInput{UID: "r" + k, NodeID: res.Node.ID, Eligible: true, DeviceHash: "rd" + k, SubnetHash: "rs" + k, Now: e.now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c, n := e.totals(t, "writer"); c.All.Points != 0 || n != 2 || e.story(t, res.Story.ID).Status != storyDisputed {
+		t.Fatalf("after the freeze: %+v, %d records", c.All, n)
+	}
+}
