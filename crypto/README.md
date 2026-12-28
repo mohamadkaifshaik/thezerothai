@@ -3,7 +3,8 @@
 Rust workspace for Dzeroth's end-to-end encryption core.
 
 - `dzmls/`: the MLS (RFC 9420) engine. It wraps the official `openmls` crate behind pure functions over opaque,
-  versioned state blobs (`DZS1`). It has one cipher suite, `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519`. Nothing
+  versioned state blobs (`DZS1`). It has one cipher suite, `MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519`, a hybrid of
+  a classical and a post-quantum key exchange (see "The hybrid cipher suite"). Nothing
   else in the repo calls it directly: the app reaches it only through the web binding and the Android binding below,
   and the server never runs it (see "Where this fits in Dzeroth").
 - `dzmls_web/`: the wasm-bindgen binding (one exported function per `dzmls` function), run by `app/web/mls_worker.js`.
@@ -28,6 +29,32 @@ encrypted by this code.
 The threat model is "the server is the adversary": a device trusts only what it pinned in its own vault, and the
 server is trusted for availability and ordering, not for content or membership. Several limits that follow from that
 are listed under "Message pipeline" (stated limits R7, R17, L4, M6, M11 and others). Read them before you "fix" one.
+
+### The hybrid cipher suite
+
+The suite is `MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519` (0x0010, `draft-ietf-mls-pq-ciphersuites`). Keys are agreed
+with X25519 **and** ML-KEM-768, so an attacker has to break both. The rest is what it was: AES-128-GCM, SHA-256, Ed25519.
+
+- **What it protects:** the content of messages, against someone who records traffic or server data now and gets a quantum
+  computer later.
+- **What it does not protect:** who sent a message. Signatures (Ed25519) are classical, so someone who has a quantum
+  computer *at the time* could forge one. Nor does it hide who talks to whom.
+- **What to say in the product:** "protected against future quantum computers". Never "quantum-proof", "quantum-safe" or
+  "fully post-quantum".
+- **No negotiation, no fallback.** One constant (`CIPHERSUITE` in `dzmls/src/lib.rs`). A key package or Welcome in another
+  suite is `bad_input`, and stored group state in another suite is `corrupt_state`, so neither a server nor a peer can talk a
+  device down, and a chat from before the change cannot go on unprotected.
+- **Still a draft.** Before launch, check that the draft was approved with this number and key derivation unchanged and that
+  the pinned OpenMLS matches it. If either changes later, every chat has to restart its encryption.
+- **Bigger keys.** A key package is about 2.7 KB (it was 286 bytes) and a private one takes about 10 KiB of device state. The
+  largest one-to-one chat, ten devices: a commit that adds nine is 24 KB, a key update 17 KB, a Welcome 25 KB, the group
+  state at most 317 KiB. The limits are 65,536 bytes for a commit and for a Welcome (`MaxCommitBytes`, `MaxWelcomeBytes`,
+  `MAX_WIRE_LEN`, `_requirePendingLimits` in the vault) and 1 MiB for one sealed value.
+  `dzmls/tests/post_quantum.rs` holds these; all measurements are in
+  [the before and after note](../docs/audits/messages-quantum-resistant-baseline-2026-12-28.md).
+- **Group chats do not fit yet.** With 64 KiB limits a group can be created with about 25 devices, and a device can be added
+  to one of about 24 once its members have updated their keys (both estimates; at 32 devices the measured Welcome is
+  already 80 KiB). Keep `groups` and `groups_large` off until that has its own change.
 
 ### The parts and who owns what
 
@@ -115,7 +142,8 @@ snippet. See the proto header for the full list.
   plaintext, ids, keys or wire bytes. `app/test/guards/vault_guard_test.dart` and `pipeline_guard_test.dart` scan the
   source for this; do not weaken a guard to make a change pass.
 - **Only `VaultSession` wipes** a vault or deletes a key. A key loss is acted on only after two launches at least an hour apart.
-- **Never regenerate `testdata/mls/vectors-v1.json`**; state on users' devices must keep loading after any OpenMLS bump.
+- **Never regenerate a committed `testdata/mls/vectors-v*.json`**; state on users' devices must keep loading after any
+  OpenMLS bump. `vectors-v1.json` is the classical suite and must keep being refused.
 - **Dependency and flag changes are ask-first:** OpenMLS bumps, `deny.toml` ignores and the `e2ee_dm` /
   `e2ee_required` flags are the owner's decisions. Turning `e2ee_dm` off does not stop an already-encrypted
   conversation; the rollback lever is the server's global-off.
@@ -144,8 +172,9 @@ snippet. See the proto header for the full list.
 
 iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`), so `scripts/promotion/checks/check-ios-crypto.sh`
 stops an iOS release build while prod may require encryption. Encryption covers 1:1 direct messages and, behind the
-server flag `groups`, group chats of up to 32 members, or 64 with `groups_large`: the most whose welcome fits in 64 KiB
-when everyone has five devices ([measurements](../docs/audits/messages-larger-groups-2026-12-22.md)). The history
+server flag `groups`, group chats of up to 32 members, or 64 with `groups_large`: the most whose welcome fitted in 64 KiB
+when everyone has five devices ([measurements](../docs/audits/messages-larger-groups-2026-12-22.md)) with the classical
+suite. With the hybrid one far fewer devices fit, so both flags stay off (see "The hybrid cipher suite"). The history
 transfer (`history_transfer`) and the backup (`encrypted_backup`) need an outside security review before they are on for
 people. Firefox and Safari are not run. See the "Not yet proven" and stated-limit lists below.
 
@@ -204,6 +233,7 @@ Pinned versions (bump each with the file named beside it, and re-run the checks)
 | Rust | 1.100.0 (stable, with `rustfmt` and `clippy`) | `rust-toolchain.toml` |
 | Rust target for the web build | `wasm32-unknown-unknown` | `rustup target add wasm32-unknown-unknown` |
 | wasm-bindgen CLI | 0.2.130, exactly the version of the `wasm-bindgen` crate | `=0.2.130` in `dzmls_web/Cargo.toml`, `WASM_BINDGEN_VERSION` in `../scripts/crypto/build-web.sh` (the script refuses another CLI) |
+| wasm-opt (Binaryen) | 120 is what CI's runner installs | not enforced. 108 (Ubuntu 24.04) writes a file that does not start ("the mls module failed to load"), and the wasm binding test does not notice, because it does not use that file |
 | cargo-deny | 0.21.0 is what the checks were run with (`cargo install --locked cargo-deny`) | not enforced; the policy is `deny.toml` |
 | OpenMLS | `openmls =0.10.0` and its siblings (see below) | `=` versions in `dzmls/Cargo.toml`, `Cargo.lock` committed |
 
@@ -237,10 +267,13 @@ a scan of `Cargo.lock` to CI needs the owner's decision in `osv-scanner.toml`.
    together, and `aes-gcm` and `aes` follow the versions they lock)
    and run `cargo update -p openmls` (or the sibling crates) so `Cargo.lock` follows.
 3. Run `make crypto-test` and `make crypto-web`, then the browser tests below. `cargo test -p dzmls` replays
-   `testdata/mls/vectors-v*.json`: state written by the old version must still load and every expected event must come out.
-4. **Never regenerate `vectors-v1.json`.** If the replay fails, the new version cannot read state that devices already hold:
-   stop and ask. A deliberate format change adds `vectors-v2.json` beside it (see "Test vectors").
-5. Commit `Cargo.toml`, `Cargo.lock` and the README together; dependency bumps are ask-first in this repo.
+   `testdata/mls/vectors-v*.json` (all but v1): state written by the old version must still load and every expected event
+   must come out.
+4. **Never regenerate a committed vectors file.** If the replay fails, the new version cannot read state that devices already
+   hold: stop and ask. A deliberate format change adds the next `vectors-vN.json` (see "Test vectors").
+5. Check the post-quantum suites in the release notes: their numbers and key derivation can still change with the draft, and
+   0.9.x and 0.10.0 cannot read each other's groups for that reason.
+6. Commit `Cargo.toml`, `Cargo.lock` and the README together; dependency bumps are ask-first in this repo.
 
 ## Browser tests
 
@@ -271,7 +304,7 @@ integration" (the engine, drift and video tests); both run when the crypto, vaul
 counted by `make ci`, so a red one blocks merging. Firefox and Safari are not run.
 
 `flutter test integration_test -d chrome` is not supported on Flutter 3.50 ("Web devices are not supported for
-integration tests yet"), hence `flutter drive`. The driver (run from `app/`) serves `../testdata/mls/vectors-v1.json`, the
+integration tests yet"), hence `flutter drive`. The driver (run from `app/`) serves `../testdata/mls/vectors-v2.json`, the
 one committed copy, on 127.0.0.1:8089 for the run, so the file is not an app asset and release builds do not ship it.
 
 ## Android
@@ -370,15 +403,16 @@ environment variable `MLS_VECTORS_PORT=n` for the driver and `--dart-define=MLS_
 `bash scripts/ci/android-crypto-tests.sh <serial>` runs this file and the other encryption tests that need a real device (the Keystore
 channel, the vault cipher, database and session, the device keys). `nightly.yml` runs it on an emulator, on a debug build.
 
-Sizes of `libdzmls_flutter.so` in the release app bundle (measured 2026-11-18, stripped; compressed in the bundle):
+Sizes of `libdzmls_flutter.so` in the release app bundle, stripped (2026-11-18 with the classical suite, 2026-12-28 with the
+hybrid one, from CI's release bundle):
 
-| ABI | Size | Compressed |
-|---|---|---|
-| `arm64-v8a` | 1,705,816 B | 937,690 B |
-| `armeabi-v7a` | 1,297,384 B | 859,334 B |
-| `x86_64` | 2,039,488 B | 979,880 B |
+| ABI | Classical | Compressed | Hybrid |
+|---|---|---|---|
+| `arm64-v8a` | 1,705,816 B | 937,690 B | 1,890,512 B |
+| `armeabi-v7a` | 1,297,384 B | 859,334 B | 1,371,720 B |
+| `x86_64` | 2,039,488 B | 979,880 B | 2,235,544 B |
 
-The release `.aab` grew by 3,637,650 B (96,259,678 → 99,897,328). That is the three libraries, plus a second copy of
+When the library was first added, the release `.aab` grew by 3,637,650 B (96,259,678 → 99,897,328). That is the three libraries, plus a second copy of
 the `armeabi-v7a` one that the bundle keeps as debug-symbol metadata. The Dart code (`libapp.so`) is unchanged. A
 device downloads only its own ABI. Two release builds from the same sources produced byte-identical libraries.
 
@@ -613,11 +647,11 @@ that miss this device): a lying server can make a device stop. Nothing is delete
 
 **Key packages under a hostile server (Task 14 audit M1, code M-3).** With `key_prune` off (or below
 256 KiB, `kKeyPruneFrom`) nothing deletes the private part of a package that was claimed and never joined with. A server that keeps answering "too few packages" or "no last-resort package" makes a
-device publish about 4 batches per IST day: about 204 packages, at most 228 (each `!hasLastResort` answer can add one
+device publish about 4 batches per IST day: about 84 packages, at most 108 (each `!hasLastResort` answer can add one
 counted package even at the cap, about 24 a day). The daily cap is never reset by a clock moved back; a clock set
-back a day keeps the forward day's count (fail closed, like `DailyLedger`). The other way round, about 10 accounts
-starting conversations can drain a device's one-time pool in a day, leaving only the last-resort package until the
-next IST day.
+back a day keeps the forward day's count (fail closed, like `DailyLedger`). The other way round, about 4
+accounts starting conversations (each may make 20 claims a day against one person) can drain a device's one-time pool in a
+day, leaving only the last-resort package until the next IST day.
 
 **Pruning (flag `key_prune`).** A device whose state is 256 KiB or more asks `ListMyKeyPackages` once a week (daily past
 the 768 KiB soft limit) which of its packages the directory still holds. The private part of one that has not been listed
@@ -625,7 +659,7 @@ for 45 days, by the server's clock **and** by the device's own, is deleted, the 
 replaced. The wait counts from when the package was first missed, not from its age: an old package can be claimed today,
 and its Welcome waits on the server for 30 days. A server that lies about the list can make a device delete packages it
 still hands out, 45 days later; a Welcome made with one then does not open, which is what the server could cause anyway
-by dropping it. One private package takes about 2 KiB, so a pool of 50 is about 100 KiB.
+by dropping it. One private package takes about 10 KiB, so a full pool of 20 is about 212 KiB.
 
 **Other accepted limits.**
 
@@ -714,16 +748,19 @@ Consequences:
 
 ## Test vectors (frozen)
 
-`../testdata/mls/vectors-v1.json` records one scripted run (device states, group states, wire messages, expected
-events, two security codes). Web, Android and iOS replay it to prove every platform reads the same bytes, and
-`cargo test -p dzmls` replays every `testdata/mls/vectors-v*.json`.
+`../testdata/mls/vectors-v2.json` records one scripted run in the hybrid suite (device states, group states, wire messages,
+expected events, two security codes). Web and Android replay it to prove every platform reads the same bytes, and
+`cargo test -p dzmls` replays every `testdata/mls/vectors-v*.json` except v1.
 
-**`vectors-v1.json` is frozen once committed.** Its key packages expire on 2031-11-17 07:11:12 UTC (their
+`vectors-v1.json` is the same script in the classical suite the engine no longer speaks. `the_classical_vectors_are_refused`
+uses it as the proof that there is no downgrade: its Welcomes are `bad_input` and its group states `corrupt_state`.
+
+**A vectors file is frozen once committed.** The key packages of `vectors-v2.json` expire on 2031-12-27 06:53:42 UTC (their
 `not_after`; the creator's leaf was made in the same run). After that date its join and add steps no longer validate
-and the replay fails; that is expected, and the fix is a new vectors file, not a regenerated one. State blobs live on users' devices across OpenMLS upgrades, so this
-file is the guard that a newer build still reads state written by an older one. Never regenerate it. A format or
-library change adds `vectors-v2.json` beside it:
-`cargo run -p dzmls --features vectors --bin dzmls_vectors -- ../testdata/mls/vectors-v2.json`. The keys are random, so every
+and the replay fails; that is expected, and the fix is a new vectors file, not a regenerated one. State blobs live on users'
+devices across OpenMLS upgrades, so this file is the guard that a newer build still reads state written by an older one. A
+format or library change adds the next file beside it, here v3:
+`cargo run -p dzmls --features vectors --bin dzmls_vectors -- ../testdata/mls/vectors-v3.json`. The keys are random, so every
 generator run writes a different file.
 
 ## OpenMLS version and audit (settled 2026-11-18, versions updated 2026-12-28)
@@ -760,6 +797,12 @@ reinitializes the group now suspends it, so `process` refuses one (`bad_input`).
 - **Is 0.10.0 in the audited line?** No release was audited as such. 0.10.0 comes from the same repository after
   the audited commit, and after the fix releases. Nothing we found says 0.10.0 is outside that line or drops the
   fixes.
+
+- **The post-quantum suites were not audited.** They came after the audited commit, and crypto providers were never in the
+  audit's scope. The key exchange comes from RustCrypto's `ml-kem` 0.3.8 and `x-wing` 0.1.1, whose authors state they have
+  never been independently audited. (The formally verified libcrux is another provider, which this app does not use; only its
+  SHA-3 crate is in the build, through `hpke-rs`.) A cryptography review of `dzmls`, the pipeline and these crates is a
+  launch gate.
 
 ### How the audit notes apply to this crate
 

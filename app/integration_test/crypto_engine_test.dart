@@ -252,6 +252,62 @@ void main() {
     );
   });
 
+  testWidgets('ten devices, the most a one-to-one chat has: the commits stay '
+      'within what the server takes, and everyone reads a message', (
+    tester,
+  ) async {
+    // The backend's MaxCommitBytes and MaxWelcomeBytes, and the engine's own
+    // limit on what it reads.
+    const maxWire = 65536;
+    final engine = newEngine();
+    final creator = await engine.createDevice(_bytes(1, 32));
+    final states = [creator.deviceState];
+    final packages = <Uint8List>[];
+    for (var n = 2; n <= 10; n++) {
+      final device = await engine.createDevice(_bytes(n, 32));
+      final k = await engine.generateKeyPackages(
+        device.deviceState,
+        count: 1,
+        lastResort: false,
+      );
+      states.add(k.deviceState);
+      packages.add(k.keyPackages.single);
+    }
+
+    final group = await engine.createGroup(states[0], _bytes(0xAB, 32));
+    final add = await engine.commitChange(
+      states[0],
+      group,
+      addKeyPackages: packages,
+    );
+    expect(add.commit.length, lessThanOrEqualTo(maxWire));
+    expect(add.welcome!.length, lessThanOrEqualTo(maxWire));
+    final groups = [await engine.confirmCommit(states[0], add.groupState)];
+    for (var i = 1; i < 10; i++) {
+      final joined = await engine.joinFromWelcome(states[i], add.welcome!);
+      states[i] = joined.deviceState;
+      groups.add(joined.groupState);
+    }
+
+    // The largest key update: nobody else has updated yet.
+    final update = await engine.selfUpdate(states[0], groups[0]);
+    expect(update.commit.length, lessThanOrEqualTo(maxWire));
+    groups[0] = await engine.confirmCommit(states[0], update.groupState);
+    for (var i = 1; i < 10; i++) {
+      final p = await engine.process(states[i], groups[i], update.commit);
+      expect((p.event as MlsCommitEvent).epoch, 2, reason: 'device $i');
+      groups[i] = p.groupState;
+    }
+
+    final sent = await engine.encrypt(states[0], groups[0], _utf8('hello ten'));
+    for (var i = 1; i < 10; i++) {
+      final p = await engine.process(states[i], groups[i], sent.ciphertext);
+      final message = p.event as MlsMessageEvent;
+      expect(utf8.decode(message.plaintext), 'hello ten', reason: 'device $i');
+      expect(message.senderDeviceId, _bytes(1, 32), reason: 'device $i');
+    }
+  });
+
   testWidgets('three devices: add, message, add, message, remove, evicted', (
     tester,
   ) async {

@@ -6,7 +6,7 @@ phases compare against these numbers. OpenMLS is 0.9.2 and the suite is
 
 ## Checks
 
-Linux x86_64 cloud container, 4 cores. Rust 1.100.0, wasm-bindgen CLI 0.2.130, cargo-deny 0.21.0, wasm-opt 108,
+Linux x86_64 cloud container, 4 cores. Rust 1.100.0, wasm-bindgen CLI 0.2.130, cargo-deny 0.21.0, wasm-opt 120,
 cargo-ndk 4.1.2, NDK 28.2.13676358, Chrome and ChromeDriver 159.
 
 | Check | Result |
@@ -20,7 +20,7 @@ Not run here: the Flutter browser tests, the APK build, `make ci`, `make test-in
 
 ## Web binding size
 
-`dzmls_web_bg.wasm` after `wasm-opt -Oz`: **1,128,240 bytes raw, 447,612 bytes gzip**. The budget for the hybrid suite is
+`dzmls_web_bg.wasm` after `wasm-opt -Oz`: **1,123,201 bytes raw, 447,990 bytes gzip**. The budget for the hybrid suite is
 200 KB more gzip.
 
 ## Sizes and times by group size
@@ -71,7 +71,7 @@ passed the 1 MiB one sealed value may hold.
 
 ## Web binding size
 
-**1,145,331 bytes raw, 469,999 bytes gzip**: 22,387 bytes more gzip than the baseline, of a 200 KB budget.
+**1,139,642 bytes raw, 470,121 bytes gzip**: 22,131 bytes more gzip than the baseline, of a 200 KB budget.
 
 ## By group size
 
