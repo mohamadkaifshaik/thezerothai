@@ -7,7 +7,7 @@ the upgrade (M1–M7) no Scheduler job called the rollup and prod had no flag at
 
 | Piece | How it runs | Cost |
 |---|---|---|
-| Scoring | Inline on engagement and post events (likes, reposts, comments, shares, plan check-ins, watch/read signals). Capped per actor→creator pair per day (20 pts), and per organiser (3 scored plans/day). Unlikes and deletes are revoked. | 1 Firestore transaction per scored event. No-op (1 read) when the creator is not opted in. |
+| Scoring | Inline on engagement and post events (likes, reposts, comments, shares, plan check-ins, watch/read signals). Capped per actor→creator pair (20 pts a day without plans, 40 pts in any 7 days with them), per creator (the best 3 posts, videos or articles of a day) and per organiser (3 scored plans/day). The rules and why: [fair scoring](../design/RANKINGS.md). Unlikes and deletes are revoked. | 1 Firestore transaction per scored event. No-op (1 read) when the creator is not opted in. |
 | Daily rollup | It runs on the existing hourly `trends-refresh` Scheduler tick (`withRankingsRollup`), at most once a day from 02:30 IST, and is protected by a 10-minute lease in `rankingsMeta/rollupLock`. | It streams `rankingsDaily` for 30 days, rewrites only boards whose content hash changed, and writes one `rankingsUserRanks/{uid}` per opted-in creator. The first run of a week also notes each creator's place in their city in `rankingsUserRanks/weeks_{uid}`, the last six weeks of it. It uses no new Scheduler job, which keeps us inside the free tier of 3 jobs. |
 | Reads | `GetLeaderboard` reads 1 snapshot + 1 rank doc + the profile. The app caches boards on the device until `next_refresh_at`. | About 3 reads per board open, and 0 on a repeat open the same day. |
 | Alert | `rankings_rollup_missing` (logs metric `rankings_rollup_success`), behind `enable_rankings_rollup_alert` (default false). | About $0.35 per month. Needs cost approval in prod. |
@@ -15,18 +15,21 @@ the upgrade (M1–M7) no Scheduler job called the rollup and prod had no flag at
 ## 1. Dev validation (`dzeroth-dev`)
 
 1. Deploy the indexes and field overrides: `firebase deploy --only firestore:indexes --project dzeroth-dev`. Confirm
-   that `check-field-overrides.sh` passes in CI (78 overrides).
+   that `check-field-overrides.sh` passes in CI (159 overrides). `rankingsDaily.tally` and `rankingsEvents.days` should be exempt before the
+   server that writes them serves traffic.
 2. Set `feature_rankings = "allowlist"` and `feature_rankings_allowlist` (at most 6 uids, per the dev ceiling) in the dev
    tfvars. Then run `terraform plan` (it should show only the env var change) and `apply`.
 3. With 3 or more allowlisted test accounts in the same city:
    - [ ] Join from Rankings. The consent dialog appears, and the city is the catalogue city (no GPS stored: check
      `rankingsProfiles/{uid}` holds only area id, city, state and country codes).
    - [ ] Cross-engage (like, comment, share, plan check-in). `rankingsEvents` gets ledger docs, and the pair cap stops
-     at 20 pts.
+     at 20 pts a day (posts, videos, articles) and at 40 pts in 7 days. A 4th post liked by one account the same day adds
+     nothing.
    - [ ] Self-engagement, accounts younger than 7 days and non-opted-in creators score nothing.
    - [ ] Unlike or delete a post. The points are revoked (`rankingsDaily` total goes down).
    - [ ] Wait for the 02:30 IST tick (or the next hourly tick after it). Logs show `rankings_rollup_success` with the
-     board counts. A city with fewer than 3 scored creators shows "Not enough creators yet".
+     board counts. A city with fewer than 3 scored creators shows "Not enough creators yet". A creator counts
+     once 10 different accounts responded in the window: any account 7 days old can respond, it need not be allowlisted.
    - [ ] Ties show as `=N`. Movement arrows appear on the second day.
    - [ ] Change city: the 24 h free correction works, then the 30-day cooldown message shows the date. Leave: the
      account disappears from boards right away.

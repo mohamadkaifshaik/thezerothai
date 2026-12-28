@@ -111,7 +111,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the board says how points work', (tester) async {
+    await open(tester);
+    await tester.scrollUntilVisible(
+      find.text('How points work'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('How points work'));
+    await tester.pumpAndSettle();
+    expect(find.text('Checks in at your plan'), findsOneWidget);
+    expect(
+      find.textContaining('up to 40 points in any 7 days'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('at least 10 different people'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   group('your place', () {
+    testWidgets('points from too few people say what a place needs', (
+      tester,
+    ) async {
+      repo.viewer = const ViewerRank(
+        optedIn: true,
+        totalPoints: 243,
+        geoCode: 'in.hyd',
+        regionLabel: 'Hyderabad',
+      );
+      await open(tester);
+      expect(find.text('No place in Hyderabad yet'), findsOneWidget);
+      expect(
+        find.text('A place needs responses from 10 people.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('is one line and what to do about it', (tester) async {
       repo.viewer = const ViewerRank(
         optedIn: true,

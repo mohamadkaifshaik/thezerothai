@@ -30,6 +30,7 @@ import '../bloc/creator_rank_cubit.dart';
 import '../bloc/rankings_cubit.dart';
 import '../widgets/place_history.dart';
 import '../widgets/rankings_header.dart' show rankingWindowLabel;
+import '../widgets/points_rules.dart';
 import '../widgets/score_parts.dart';
 
 /// One person's place in their city: where they stand, what earned it, the
@@ -199,6 +200,11 @@ class CreatorRankScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.smd),
         ScoreParts(breakdown: rank.breakdown),
+        const SizedBox(height: AppSpacing.xs),
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: PointsRulesButton(),
+        ),
       ]),
       if (rank.activePlan case final plan?) ...[
         heading('Join in'),

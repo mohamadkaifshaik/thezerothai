@@ -20,14 +20,26 @@ const (
 	// Anti-gaming limits.
 	MaxPlanCheckInsPerAttendeePerDay = 3
 	MaxPlanCheckInsPerBeacon         = 10
-	// MaxPointsPerActorPerCreatorPerDay stops one fan (or one sock puppet) from carrying a creator: likes, saves,
-	// comments and reposts from one actor to one creator stop scoring at this many points per IST day.
+	// MaxPointsPerActorPerCreatorPerDay stops one fan (or one sock puppet) from carrying a creator: everything one actor
+	// gives one creator, plan check-ins aside, stops scoring at this many points per IST day.
 	MaxPointsPerActorPerCreatorPerDay int64 = 20
+	// MaxPointsPerActorPerCreatorPerWeek is the same over any 7 IST days, plan check-ins included, so that a place comes
+	// from many people and not from a few who come back every day.
+	MaxPointsPerActorPerCreatorPerWeek int64 = 40
+	// MaxItemsPerDay stops flooding: only a creator's best posts, videos and articles of an IST day count, and one actor
+	// can give points to as many of them (a fan who likes everything keeps their week's points for what counts).
+	MaxItemsPerDay = 3
+	// MinPeopleForRank: a creator gets a place only when this many different people responded in the board's window.
+	MinPeopleForRank = 10
 	// MaxScoredPlansPerOrganiserPerDay stops plan spam: only this many distinct plans per organiser score per day.
 	MaxScoredPlansPerOrganiserPerDay = 3
 	// MinActorAccountAge: engagement from accounts younger than this never earns points (fresh sock puppets).
 	MinActorAccountAge = 7 * 24 * time.Hour
 	GeoChangeCooldown  = 30 * 24 * time.Hour
+
+	// ScorePolicyVersion goes up when the rules above change what the same responses are worth. 2: the week's limit, the
+	// best 3 a day and the 10 people of a place.
+	ScorePolicyVersion = 2
 
 	// Retention TTLs.
 	EventLedgerTTL = 35 * 24 * time.Hour
@@ -133,10 +145,7 @@ func ScoreDeltaFor(in EngagementInput) (RecordEventParams, bool) {
 	default:
 		return RecordEventParams{}, false
 	}
-	if in.Kind != EventPlanCheckIn {
-		p.PairCapKey = fmt.Sprintf("cap_pair_%s_%s_%s", in.ActorUID, in.CreatorUID, day)
-		p.PairCapLimit = MaxPointsPerActorPerCreatorPerDay
-	}
+	p.PairCapKey = fmt.Sprintf("cap_pair_%s_%s", in.ActorUID, in.CreatorUID)
 
 	p.Delta = p.Delta.counted()
 

@@ -90,7 +90,7 @@ func TestIntegration_CityNames_OldDataReadsAndMigrates(t *testing.T) {
 	}
 
 	// The rollup publishes under the new keys and keeps the previous rank; then the old boards can go.
-	svc := NewService(Deps{Repo: r, Now: func() time.Time { return now.Add(time.Minute) }, MinCreatorsPerBoard: 1})
+	svc := NewService(Deps{Repo: r, Now: func() time.Time { return now.Add(time.Minute) }, MinCreatorsPerBoard: 1, MinPeopleForRank: 1})
 	if _, err := svc.RunRollup(ctx); err != nil {
 		t.Fatal(err)
 	}

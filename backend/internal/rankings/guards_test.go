@@ -32,6 +32,7 @@ func newGuardTestService(t *testing.T, repo *memRepo) *Service {
 		Now:   func() time.Time { return now },
 		// Most tests rank one or two creators; the publish threshold has its own test.
 		MinCreatorsPerBoard: 1,
+		MinPeopleForRank:    1,
 	})
 }
 

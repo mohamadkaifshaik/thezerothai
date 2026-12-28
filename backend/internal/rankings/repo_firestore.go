@@ -250,9 +250,10 @@ func (r *FirestoreRepo) ClearProfile(ctx context.Context, uid, idemKey, reqHash 
 
 type eventCapDoc struct {
 	Count    int       `firestore:"count"`
-	Points   int64     `firestore:"points,omitempty"`
 	Beacons  []string  `firestore:"beacons,omitempty"`
 	ExpireAt time.Time `firestore:"expireAt"`
+	// Days is what one person gave one creator, by IST day.
+	Days map[string]PairDay `firestore:"days,omitempty"`
 }
 
 // RecordScoreEvent awards one deduplicated, capped event in one transaction. The creator's profile is read first: a
@@ -317,7 +318,7 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 		if err != nil {
 			return err
 		}
-		pairRef, pairCap, err := readCap(capKeyIf(p.PairCapKey, p.PairCapLimit > 0))
+		pairRef, pairCap, err := readCap(p.PairCapKey)
 		if err != nil {
 			return err
 		}
@@ -325,7 +326,7 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 		if err != nil {
 			return err
 		}
-		caps = CapState{Daily: dailyCap.Count, Plan: planCap.Count, PairPoints: pairCap.Points, OrgPlans: orgCap.Beacons}
+		caps = CapState{Daily: dailyCap.Count, Plan: planCap.Count, PairDays: pairCap.Days, OrgPlans: orgCap.Beacons}
 		if !AwardAllowed(p, creator, ledger, caps) {
 			return nil
 		}
@@ -343,7 +344,7 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 		daily.UID, daily.Day = p.CreatorUID, p.Day
 		// The profile was just read: tag the day with the creator's current region.
 		daily.CountryCode, daily.StateCode, daily.CityCode = creator.CountryCode, creator.StateCode, creator.CityCode
-		daily.Breakdown.Add(p.Delta)
+		daily.award(p)
 		daily.UpdatedAt = p.Now.UTC()
 		daily.ExpireAt = p.Now.UTC().Add(DailyScoreTTL)
 
@@ -367,7 +368,7 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 		}
 		if pairRef != nil {
 			// Revocations never refund the pair cap: like/unlike loops burn it instead of farming points.
-			if err := tx.Set(pairRef, eventCapDoc{Points: pairCap.Points + p.Delta.TotalPoints, ExpireAt: now.Add(48 * time.Hour)}); err != nil {
+			if err := tx.Set(pairRef, eventCapDoc{Days: pairAfter(pairCap.Days, p), ExpireAt: now.Add(pairLimitTTL)}); err != nil {
 				return err
 			}
 		}
@@ -547,7 +548,10 @@ func (r *FirestoreRepo) StreamDailyScoresInDays(ctx context.Context, days []stri
 		minDay = min(day, minDay)
 		maxDay = max(day, maxDay)
 	}
-	q := r.client.Collection(colDaily).Where("day", ">=", minDay).Where("day", "<=", maxDay).OrderBy("day", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
+	q := r.client.Collection(colDaily).Where("day", ">=", minDay).Where("day", "<=", maxDay).OrderBy("day", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc).
+		// Everything but the tally's posts, which only a scoring write needs.
+		Select("regionEpoch", "uid", "day", "countryCode", "stateCode", "cityCode", legacyCityCode, "breakdown", "updatedAt",
+			"tally.people", "tally.partial")
 	return eachPage(ctx, q, func(d *firestore.DocumentSnapshot) error {
 		row, err := decodeDaily(d)
 		if err != nil {
@@ -944,7 +948,7 @@ func (r *FirestoreRepo) subtractAward(tx *firestore.Transaction, le LedgerEntry)
 		if err != nil {
 			return err
 		}
-		daily.Breakdown.Sub(le.Delta)
+		daily.revoke(le)
 		if err := tx.Set(dailyRef, daily); err != nil {
 			return err
 		}

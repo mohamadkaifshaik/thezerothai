@@ -154,7 +154,7 @@ message GetLeaderboardResponse {
   google.protobuf.Timestamp updated_at = 8;
   // When the boards are next recomputed (daily, shortly after 02:30 IST). Clients may cache the board until then.
   google.protobuf.Timestamp next_refresh_at = 9;
-  // How many opted-in creators of the region have points on this board, and how many it needs before it is
+  // How many opted-in creators of the region have points on this board from 10 or more people, and how many it needs before it is
   // shown. entries is empty while scored_creators < min_creators.
   int32 scored_creators = 10;
   int32 min_creators = 11;

@@ -26,7 +26,8 @@ var (
 	}
 )
 
-// MinCreatorsPerBoard: a board is published only when at least this many creators of the region have points on it.
+// MinCreatorsPerBoard: a board is published only when at least this many creators of the region have points on it from
+// enough people (MinPeopleForRank).
 const MinCreatorsPerBoard = 3
 
 // MaxEntriesPerBoard bounds a board when creators tie at the Top-10 cutoff: everyone ranked 10th is shown, up to here.
@@ -196,7 +197,11 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	type standing struct {
 		b    ScoreBreakdown
 		last time.Time
+		// people responded; unknown when a day's were not kept, which passes: those days leave the window by themselves.
+		people  map[string]struct{}
+		unknown bool
 	}
+	enoughPeople := func(st standing) bool { return st.unknown || len(st.people) >= s.minPeople }
 	weekByUID := make(map[string]standing, len(profByUID))
 	monthByUID := make(map[string]standing, len(profByUID))
 	if len(profByUID) > 0 {
@@ -208,6 +213,15 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 			add := func(m map[string]standing) {
 				st := m[row.UID]
 				st.b.Add(row.Breakdown)
+				st.unknown = st.unknown || row.hasUnknownPeople()
+				if !enoughPeople(st) {
+					if st.people == nil {
+						st.people = make(map[string]struct{}, s.minPeople)
+					}
+					for uid := range row.Tally.People {
+						st.people[uid] = struct{}{}
+					}
+				}
 				if row.UpdatedAt.After(st.last) {
 					st.last = row.UpdatedAt
 				}
@@ -290,9 +304,14 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 						return res, err
 					}
 					cands := make([]rollupCandidate, 0, len(members))
+					var short []string // creators with points from too few people: no place
 					for _, uid := range members {
 						st := scores[uid]
 						if pts := st.b.CategoryScore(cat); pts > 0 {
+							if !enoughPeople(st) {
+								short = append(short, uid)
+								continue
+							}
 							cands = append(cands, rollupCandidate{uid: uid, score: pts, breakdown: st.b, lastScored: st.last})
 						}
 					}
@@ -353,6 +372,10 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 							place.toNext, place.next = cands[above].score-c.score, ranks[above]
 						}
 						placements[c.uid] = append(placements[c.uid], place)
+						res.UserRanksWritten++
+					}
+					for _, uid := range short {
+						placements[uid] = append(placements[uid], placement{board: &snap})
 						res.UserRanksWritten++
 					}
 				}

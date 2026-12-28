@@ -15,9 +15,7 @@ import '../../domain/ranking_models.dart';
 import '../bloc/rankings_cubit.dart';
 import '../bloc/rankings_state.dart';
 import '../region_flow.dart';
-
-/// Points one person's check-in at your plan is worth, as the server scores.
-const kPlanCheckInPoints = 25;
+import 'points_rules.dart';
 
 typedef _Place = ({String title, String line, bool joined});
 
@@ -34,7 +32,9 @@ _Place _placeOf(ViewerRank viewer) {
   if (viewer.rank <= 0) {
     return (
       title: 'No place in $where yet',
-      line: 'Each check-in at your plan is $kPlanCheckInPoints points.',
+      line: viewer.totalPoints > 0
+          ? 'A place needs responses from $kPeopleForPlace people.'
+          : 'Each check-in at your plan is $kPlanCheckInPoints points.',
       joined: true,
     );
   }

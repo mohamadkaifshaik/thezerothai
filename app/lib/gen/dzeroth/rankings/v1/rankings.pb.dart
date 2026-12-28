@@ -921,7 +921,7 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(9)
   $0.Timestamp ensureNextRefreshAt() => $_ensure(8);
 
-  /// How many opted-in creators of the region have points on this board, and how many it needs before it is
+  /// How many opted-in creators of the region have points on this board from 10 or more people, and how many it needs before it is
   /// shown. entries is empty while scored_creators < min_creators.
   @$pb.TagNumber(10)
   $core.int get scoredCreators => $_getIZ(9);

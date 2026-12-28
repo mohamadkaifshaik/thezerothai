@@ -25,6 +25,7 @@ import '../bloc/rankings_cubit.dart';
 import '../bloc/rankings_state.dart';
 import '../region_flow.dart';
 import '../widgets/podium.dart';
+import '../widgets/points_rules.dart';
 import '../widgets/rank_row.dart';
 import '../widgets/rankings_header.dart';
 import '../widgets/your_place.dart';
@@ -229,7 +230,14 @@ class _RankingsScreenState extends State<RankingsScreen> {
         one(
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: _empty(context, state),
+            child: Column(
+              spacing: AppSpacing.sm,
+              children: [
+                _empty(context, state),
+                if (state.status == RankingsStatus.ready)
+                  const PointsRulesButton(),
+              ],
+            ),
           ),
         )
       else ...[
@@ -242,6 +250,12 @@ class _RankingsScreenState extends State<RankingsScreen> {
             tied: isTiedIn(entries, rows[i]),
             marked: ownHandle.isNotEmpty && rows[i].handle == ownHandle,
             onTap: () => open(rows[i]),
+          ),
+        ),
+        one(
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.sm),
+            child: Center(child: PointsRulesButton()),
           ),
         ),
       ],
@@ -293,7 +307,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
         title: 'Not enough creators yet',
         subtitle:
             'This board appears once $need creators'
-            '${region.isEmpty ? '' : ' in $region'} have points. '
+            '${region.isEmpty ? '' : ' in $region'} have points from '
+            '$kPeopleForPlace people each. '
             '${have == 0 ? 'None' : '$have'} so far.',
         action: widerAction,
       );
