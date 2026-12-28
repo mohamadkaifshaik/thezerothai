@@ -32,6 +32,7 @@ import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 import '../../domain/e2ee/sender/encrypted_sender.dart'
     show sendErrorName, sendOutcomeUnknown;
 import '../../domain/e2ee/sender/message_content_codec.dart';
+import '../groups_feature_flag.dart' show kMaxGroupDevices;
 import 'group_crypto_ports.dart';
 
 part 'group_outbox.dart';
@@ -89,6 +90,11 @@ enum GroupCryptoFailure {
   /// A reset is not possible now: no other member has a device that can
   /// receive encrypted messages.
   nobodyToAdd,
+
+  /// The group has [kMaxGroupDevices] devices, or the change would need a
+  /// commit or welcome larger than a device can process ([kGroupWireMax]).
+  /// Nothing was sent.
+  groupFull,
 }
 
 class GroupCryptoException implements Exception {
@@ -208,6 +214,7 @@ class GroupCrypto {
     void Function()? onExpiringStored,
     Future<void> Function(Duration) ackDelay = Future<void>.delayed,
     int Function()? welcomeDevicesMax,
+    int maxDevices = kMaxGroupDevices,
   }) : _welcomes = _WelcomeInbox(store, engine, api, newKey, ackDelay),
        _store = store,
        _onExpiringStored = onExpiringStored,
@@ -217,6 +224,7 @@ class GroupCrypto {
        _keys = keys,
        _welcomeDevicesMax =
            welcomeDevicesMax ?? (() => kGroupWelcomeDevicesMax),
+       _maxDevices = maxDevices,
        _ownUserId = ownUserId,
        _newKey = newKey,
        _now = now;
@@ -229,6 +237,9 @@ class GroupCrypto {
 
   /// The most devices one commit welcomes: what the server takes.
   final int Function() _welcomeDevicesMax;
+
+  /// The most devices a group holds ([kMaxGroupDevices]).
+  final int _maxDevices;
   final String Function() _ownUserId;
   final Future<String> Function() _newKey;
   final DateTime Function() _now;
@@ -275,8 +286,10 @@ class GroupCrypto {
 
   /// Creates an encrypted group of [memberIds] (not the caller) named [name].
   /// Every member must have at least one device that can receive encrypted
-  /// messages ([GroupCryptoFailure.memberHasNoDevice] otherwise); the
-  /// caller's other devices are added when they can be.
+  /// messages ([GroupCryptoFailure.memberHasNoDevice] otherwise); their
+  /// other devices and the caller's are added while there is room
+  /// ([kMaxGroupDevices]). [GroupCryptoFailure.groupFull] when the people alone
+  /// do not fit.
   ///
   /// A create whose answer never came is settled first. When it was for the
   /// same group (the person tapped Create again), its group is the answer, not
@@ -301,6 +314,10 @@ class GroupCrypto {
     }
     final device = await _device();
     final ownId = utf8.decode(device.id);
+    final room = _maxDevices - 1;
+    if (memberIds.length > room) {
+      throw const GroupCryptoException(GroupCryptoFailure.groupFull);
+    }
     final lists = await _usableDevicesOrThrow(memberIds);
     final claimed = await _claimNew(memberIds, lists);
     final own = await _claim(
@@ -309,15 +326,16 @@ class GroupCrypto {
       optional: true,
       lists: lists,
     );
-    final (packages, rest) = _firstWelcomes([...claimed, own]);
+    final (first, rest) = _firstWelcomes([...claimed, own], room);
 
     final engine = _engine();
     final groupId = await engine.randomBytes(32);
     final empty = await engine.createGroup(device.state, groupId);
-    final built = await engine.commitChange(
+    final (built, packages) = await _commitAdding(
       device.state,
       empty,
-      addKeyPackages: [for (final p in packages) p.keyPackage],
+      first,
+      needed: memberIds.length,
     );
     final request = pb.CreateGroupRequest(
       idempotencyKey: await _newKey(),
@@ -337,7 +355,7 @@ class GroupCrypto {
       ),
     );
     final group = await _finishCreate(request, built.groupState);
-    _addRest(group.id, rest);
+    _addRest(group.id, [...first.skip(packages.length), ...rest]);
     return group;
   });
 
@@ -396,19 +414,34 @@ class GroupCrypto {
 
   /// Adds [userIds] (an admin's call). Catches up first and removes the
   /// devices of people who left, so the add is built on the current epoch.
+  /// [GroupCryptoFailure.groupFull] when the group has no room for a device of
+  /// each.
   Future<pb.Group> addMembers(String groupId, List<String> userIds) async {
     var rest = const <_Claimed>[];
     final changed = await _locks.run(groupId, () async {
-      // New members are not in the group yet: no group id on these calls.
-      final lists = await _usableDevicesOrThrow(userIds);
-      final (packages, left) = _firstWelcomes(await _claimNew(userIds, lists));
-      rest = left;
+      List<List<_Claimed>>? claimed;
       return _changeLocked(groupId, (local, group, device) async {
-        final built = await _engine().commitChange(
+        // Asked here, after the removals, where the tree is the one the add is
+        // built on; and before the claims, so a full group costs no one a
+        // package.
+        final room = _maxDevices - (await _treeDevices(local.state)).length;
+        if (userIds.length > room) {
+          throw const GroupCryptoException(GroupCryptoFailure.groupFull);
+        }
+        // New members are not in the group yet: no group id on these calls.
+        // Claimed once: another try after a race uses the same packages.
+        final perPerson = claimed ??= await _claimNew(
+          userIds,
+          await _usableDevicesOrThrow(userIds),
+        );
+        final (first, left) = _firstWelcomes(perPerson, room);
+        final (built, packages) = await _commitAdding(
           device.state,
           local.state,
-          addKeyPackages: [for (final p in packages) p.keyPackage],
+          first,
+          needed: userIds.length,
         );
+        rest = [...first.skip(packages.length), ...left];
         return _Step(
           built,
           (change, key) => _api.addMembers(
@@ -461,16 +494,48 @@ class GroupCrypto {
 
   /// What one commit welcomes, and what is left for the next ones: a device
   /// of each person first (the server wants everyone welcomed), then their
-  /// others.
+  /// others, [room] at most. A device past that is left out: the group cannot
+  /// hold it.
   (List<_Claimed>, List<_Claimed>) _firstWelcomes(
     List<List<_Claimed>> perPerson,
+    int room,
   ) {
     final all = [
       for (final p in perPerson) ...p.take(1),
       for (final p in perPerson) ...p.skip(1),
-    ];
+    ].take(room);
     final max = _welcomeDevicesMax();
     return (all.take(max).toList(), all.skip(max).toList());
+  }
+
+  static bool _fits(CommitResult built) =>
+      math.max(built.commit.length, built.welcome?.length ?? 0) <=
+      kGroupWireMax;
+
+  /// Builds the commit that adds [packages], or fewer of them when a device
+  /// could not process it ([kGroupWireMax]); the first [needed] are never left
+  /// out. Answers it with the ones it adds.
+  /// [GroupCryptoFailure.groupFull] when even those are too many.
+  Future<(CommitResult, List<_Claimed>)> _commitAdding(
+    Uint8List deviceState,
+    Uint8List groupState,
+    List<_Claimed> packages, {
+    int needed = 1,
+  }) async {
+    var add = packages;
+    while (true) {
+      final built = await _engine().commitChange(
+        deviceState,
+        groupState,
+        addKeyPackages: [for (final p in add) p.keyPackage],
+      );
+      if (_fits(built)) return (built, add);
+      if (add.length <= needed) {
+        throw const GroupCryptoException(GroupCryptoFailure.groupFull);
+      }
+      // The welcome holds the whole tree: a large group leaves less room.
+      add = add.sublist(0, math.max(needed, add.length ~/ 2));
+    }
   }
 
   /// Adds the devices that did not fit the first commit, meanwhile. Best
@@ -507,28 +572,23 @@ class GroupCrypto {
       var add = const <_Claimed>[];
       try {
         await _changeLocked(groupId, (local, g, device) async {
-          // After the removals: only what is still wanted and not in the tree.
+          // After the removals: only what is still wanted, not in the tree, and
+          // has room there.
           final tree = await _treeDevices(local.state);
-          add = [
+          final room = math.max(0, _maxDevices - tree.length);
+          final fitting = [
             for (final p in left)
               if (wanted(g, p) && !tree.contains(p.deviceId)) p,
-          ].take(_welcomeDevicesMax()).toList();
-          if (add.isEmpty) {
+          ].take(math.min(room, _welcomeDevicesMax())).toList();
+          if (fitting.isEmpty) {
             throw const GroupCryptoException(GroupCryptoFailure.busy);
           }
-          Future<CommitResult> build() => _engine().commitChange(
+          final CommitResult built;
+          (built, add) = await _commitAdding(
             device.state,
             local.state,
-            addKeyPackages: [for (final p in add) p.keyPackage],
+            fitting,
           );
-          var built = await build();
-          // The welcome holds the whole tree: a large group leaves less room.
-          while (add.length > 1 &&
-              math.max(built.commit.length, built.welcome?.length ?? 0) >
-                  kGroupWireMax) {
-            add = add.sublist(0, add.length ~/ 2);
-            built = await build();
-          }
           return _Step(built, (change, key) async {
             await _api.commit(
               pb.CommitGroupRequest(
@@ -569,6 +629,9 @@ class GroupCrypto {
   /// [ownDevicesTtl]; key packages are claimed only when a device is
   /// missing. Answers how many devices were added (0 when nothing was
   /// missing, the claim found no package, or upkeep is off).
+  /// [GroupCryptoFailure.groupFull] when one is missing and the group has no
+  /// room: asked before the claim, or every opening of the group would cost
+  /// the caller's devices a package.
   Future<int> addOwnDevices(String groupId, pb.Group group) =>
       _locks.run(groupId, () async {
         final list = _ownDeviceIds;
@@ -601,7 +664,10 @@ class GroupCrypto {
             if (!known.contains(d)) d,
         };
         if (missing.isEmpty) return 0;
-        final packages = [
+        if (_roomIn(tree, group) <= 0) {
+          throw const GroupCryptoException(GroupCryptoFailure.groupFull);
+        }
+        final claimed = [
           for (final c in await _claim(
             me,
             excludeDeviceId: ownId,
@@ -609,12 +675,18 @@ class GroupCrypto {
           ))
             if (missing.contains(c.deviceId)) c,
         ];
-        if (packages.isEmpty) return 0;
+        if (claimed.isEmpty) return 0;
+        var packages = claimed;
         await _changeLocked(groupId, (local, g, device) async {
-          final built = await _engine().commitChange(
+          final room = _maxDevices - (await _treeDevices(local.state)).length;
+          if (room <= 0) {
+            throw const GroupCryptoException(GroupCryptoFailure.groupFull);
+          }
+          final CommitResult built;
+          (built, packages) = await _commitAdding(
             device.state,
             local.state,
-            addKeyPackages: [for (final p in packages) p.keyPackage],
+            claimed.take(room).toList(),
           );
           return _Step(built, (change, key) async {
             await _api.commit(
@@ -631,6 +703,11 @@ class GroupCrypto {
         });
         return packages.length;
       });
+
+  /// How many devices fit in [group], whose tree is [tree], once those of
+  /// people who left are gone (they go before any other change).
+  int _roomIn(Set<String> tree, pb.Group group) =>
+      _maxDevices - tree.difference({...group.pendingRemovalDeviceIds}).length;
 
   /// Asks the members to add this device to [groupId] again (audit P0-4, PR
   /// 1.5) when [group] says its owner is a member and the device is not
@@ -687,35 +764,63 @@ class GroupCrypto {
   /// (as [_changeLocked] removes pending devices before any change).
   ///
   /// [group] is the group as just read, so nothing more is read when no one
-  /// waits. Answers how many devices were added.
-  Future<int> addRejoinDevices(String groupId, pb.Group group) =>
-      _locks.run(groupId, () async {
-        if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return 0;
-        final waiting = <String, Set<String>>{
-          for (final m in group.members)
-            if (m.user.userId.isNotEmpty && m.rejoinDeviceIds.isNotEmpty)
-              m.user.userId: {...m.rejoinDeviceIds},
-        };
-        if (waiting.isEmpty) return 0;
-        final local = await _store.group(groupId);
-        if (local == null) return 0;
-        final ownId = utf8.decode((await _device()).id, allowMalformed: true);
-        final packages = <_Claimed>[];
-        for (final MapEntry(key: uid, value: devices) in waiting.entries) {
-          devices.remove(ownId);
-          if (devices.isEmpty) continue;
-          for (final c in await _claim(uid, optional: true, groupId: groupId)) {
-            if (devices.contains(c.deviceId)) packages.add(c);
-          }
-        }
-        if (packages.isEmpty) return 0;
-        return _addLocked(
-          groupId,
-          packages,
-          (g, p) =>
-              g.members.any((m) => m.rejoinDeviceIds.contains(p.deviceId)),
-        );
-      });
+  /// waits. Nor is a package claimed for a device that cannot be added now
+  /// (the group is full, or the directory lists it as inactive or not at all):
+  /// it may wait for long, and every opening of the group asks. Answers how
+  /// many devices were added.
+  Future<int> addRejoinDevices(
+    String groupId,
+    pb.Group group,
+  ) => _locks.run(groupId, () async {
+    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return 0;
+    final waiting = <String, Set<String>>{
+      for (final m in group.members)
+        if (m.user.userId.isNotEmpty && m.rejoinDeviceIds.isNotEmpty)
+          m.user.userId: {...m.rejoinDeviceIds},
+    };
+    if (waiting.isEmpty) return 0;
+    final local = await _store.group(groupId);
+    if (local == null) return 0;
+    final ownId = utf8.decode((await _device()).id, allowMalformed: true);
+    for (final devices in waiting.values) {
+      devices.remove(ownId);
+    }
+    waiting.removeWhere((_, devices) => devices.isEmpty);
+    final room = _roomIn(await _treeDevices(local.state), group);
+    if (waiting.isEmpty || room <= 0) return 0;
+    final Map<String, DeviceList> lists;
+    try {
+      lists = await _lookUp([...waiting.keys, _ownUserId()], groupId: groupId);
+    } on AppException {
+      return 0;
+    }
+    final packages = <_Claimed>[];
+    for (final MapEntry(key: uid, value: devices) in waiting.entries) {
+      if (packages.length >= room) break;
+      final usable =
+          lists[uid]?.devices.any(
+            (d) =>
+                !d.inactive &&
+                devices.contains(utf8.decode(d.deviceId, allowMalformed: true)),
+          ) ??
+          false;
+      if (!usable) continue;
+      for (final c in await _claim(
+        uid,
+        optional: true,
+        groupId: groupId,
+        lists: lists,
+      )) {
+        if (devices.contains(c.deviceId)) packages.add(c);
+      }
+    }
+    if (packages.isEmpty) return 0;
+    return _addLocked(
+      groupId,
+      packages,
+      (g, p) => g.members.any((m) => m.rejoinDeviceIds.contains(p.deviceId)),
+    );
+  });
 
   /// Removes [userId] (an admin's call): a commit that removes every device
   /// of theirs in the tree.
@@ -1681,6 +1786,11 @@ class GroupCrypto {
       if (!_isCurrent(group, local)) continue;
       final device = await _device();
       final step = await build(local, group, device);
+      // The last word on size, for every kind of commit: one no device can
+      // process would stop the group for everyone.
+      if (!_fits(step.built)) {
+        throw const GroupCryptoException(GroupCryptoFailure.groupFull);
+      }
       final change = pb.GroupMlsChange(
         commit: step.built.commit,
         welcome: step.built.welcome,

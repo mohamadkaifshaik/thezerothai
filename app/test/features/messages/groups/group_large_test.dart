@@ -16,8 +16,8 @@ import '../../../support/fakes/scheduled_flags.dart';
 import 'fake_group_chats.dart';
 import 'group_world.dart';
 
-/// Groups with more devices than one commit takes, and of up to 64 people
-/// (messages plan P3.4).
+/// Groups with more devices than one commit takes, and how many people one
+/// takes with and without `groups_large` (messages plan P3.4).
 void main() {
   group('more devices than one commit welcomes', () {
     late FakeGroupServer server;
@@ -160,10 +160,13 @@ void main() {
     }
 
     for (final (flags, room) in [
-      (const <String>{}, 31),
-      (const {kFeatureGroupsLarge}, 63),
+      (const <String>{}, 19),
+      // Nothing more until larger groups fit the hybrid cipher suite.
+      (const {kFeatureGroupsLarge}, 19),
     ]) {
-      testWidgets('a new group takes $room others', (tester) async {
+      testWidgets('a new group takes $room others, flags $flags', (
+        tester,
+      ) async {
         await pump(
           tester,
           flags,

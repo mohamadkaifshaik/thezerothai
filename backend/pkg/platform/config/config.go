@@ -474,8 +474,9 @@ type Config struct {
 	// FeatureTimerChoices is the flag (wire name `timer_choices`) of more disappearing-message timers in encrypted chats:
 	// the app offers them. FEATURE_TIMER_CHOICES[_ALLOWLIST|_PERCENT]; default off.
 	FeatureTimerChoices flags.Spec
-	// FeatureGroupsLarge is the flag (wire name `groups_large`) of group chats of up to 64 people: for whoever makes or grows
-	// one. FEATURE_GROUPS_LARGE[_ALLOWLIST|_PERCENT]; default off.
+	// FeatureGroupsLarge is the flag (wire name `groups_large`) of larger group chats: for whoever makes or grows one. It adds
+	// nothing until they fit the hybrid cipher suite (messaging.MaxLargeGroupMembers). FEATURE_GROUPS_LARGE[_ALLOWLIST|_PERCENT];
+	// default off.
 	FeatureGroupsLarge flags.Spec
 	// FeatureHistoryTransfer is the flag (wire name `history_transfer`) of message archives between the devices of one person
 	// (CreateArchiveUpload, OfferArchive, ListArchives, GetArchiveDownload, DeleteArchive). It needs an outside security review

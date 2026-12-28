@@ -93,5 +93,15 @@ A dash means the Welcome is over the engine's 64 KiB limit, so nobody can join. 
 
 A send in a 10-device chat where everyone has updated takes about 2.1 ms here (0.6 ms when nobody has).
 
-**Group chats of 32 devices or more do not work with this suite and today's limits.** Keep `groups` and `groups_large` off
-until that has its own change.
+**Group chats of 32 devices or more do not work with this suite and today's limits**, so a group is capped at 20 devices.
+Measured around the cap (32-byte device ids; "last" is the device that joins after every member updated its keys):
+
+| Devices | Commit, all at once | Welcome, all at once | Welcome, last | Largest key update | Group state, adding the last |
+|---:|---:|---:|---:|---:|---:|
+| 18 | 45,675 B | 45,725 B | 46,720 B | 26,437 B | 456 KiB |
+| **20** | 51,025 B | 50,911 B | **52,036 B** | 28,779 B | 507 KiB |
+| 22 | 56,375 B | 56,097 B | 57,348 B | 31,121 B | 553 KiB |
+| 24 | 61,725 B | 61,283 B | 62,664 B | 33,463 B | 604 KiB |
+| 25 | 64,400 B | 63,876 B | 65,312 B | 34,634 B | 618 KiB |
+
+The limit is 65,536 B. 25 devices fit by 224 bytes, which leaves nothing for longer ids or another extension.

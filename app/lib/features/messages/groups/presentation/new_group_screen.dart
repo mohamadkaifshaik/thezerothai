@@ -33,8 +33,8 @@ import 'group_picture.dart';
 /// Asks which of the viewer's plans the group is about; null when closed.
 typedef PickPlan = Future<beacons.BeaconView?> Function(BuildContext context);
 
-/// The seats drawn while a group is small: a group of up to 32 is not a row
-/// of 32 rings.
+/// The seats drawn while a group is small: a group of up to 20 is not a row
+/// of 20 rings.
 const _kSeats = 8;
 
 /// Makes a group: its name, the people, who take their seats under it as they

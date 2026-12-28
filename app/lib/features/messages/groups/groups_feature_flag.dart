@@ -14,8 +14,20 @@ const kFeatureGroupsReset = 'groups_reset';
 const kFeatureGroupsOutbox = 'groups_outbox';
 
 /// The most people in one group, the creator included (the server's
-/// `MaxGroupMembers`).
-const kMaxGroupMembers = 32;
+/// `MaxGroupMembers`). Each needs a device in it, so no more than
+/// [kMaxGroupDevices].
+const kMaxGroupMembers = 20;
+
+/// The most devices of all its people in one encrypted group (the server's
+/// `MaxGroupDevices`). With the hybrid cipher suite a welcome carries about
+/// 2.6 KB per device, and a device can process 64 KB: crypto/README.md, "The
+/// hybrid cipher suite".
+const kMaxGroupDevices = 20;
+
+/// The `limit` of the server's LIMIT_REACHED for a group with
+/// [kMaxGroupMembers] people or [kMaxGroupDevices] devices.
+const kLimitGroupMembers = 'group_members';
+const kLimitGroupDevices = 'group_devices';
 
 /// The flag of larger groups (`FEATURE_GROUPS_LARGE`): whether this person may
 /// make and grow a group to [kMaxLargeGroupMembers]. Being in one needs
@@ -23,8 +35,9 @@ const kMaxGroupMembers = 32;
 const kFeatureGroupsLarge = 'groups_large';
 
 /// The most people in one group with [kFeatureGroupsLarge] on (the server's
-/// `MaxLargeGroupMembers`).
-const kMaxLargeGroupMembers = 64;
+/// `MaxLargeGroupMembers`): no more than without it, until larger groups fit
+/// the hybrid cipher suite.
+const kMaxLargeGroupMembers = kMaxGroupMembers;
 
 /// The most characters in a group name (the server's rule).
 const kMaxGroupNameLength = 64;

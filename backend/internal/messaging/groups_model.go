@@ -13,15 +13,19 @@ import (
 // GetMe.enabled_features. Every group RPC checks it after FlagName.
 const GroupsFlagName = "groups"
 
-// LargeGroupsFlagName is the wire name of FEATURE_GROUPS_LARGE: whoever it is on for may make and grow a group past
-// MaxGroupMembers, to MaxLargeGroupMembers. A group that is that large already works for every member all the same.
+// LargeGroupsFlagName is the wire name of FEATURE_GROUPS_LARGE: whoever it is on for may make and grow a group to
+// MaxLargeGroupMembers. That is no more than anyone may until large groups fit the hybrid cipher suite.
 const LargeGroupsFlagName = "groups_large"
 
-// Group limits, the caller included. MaxLargeGroupMembers is what the encryption takes: the welcome of a group with 64
-// people on 5 devices each is just under MaxGroupWelcomeBytes (docs/audits/messages-larger-groups-2026-12-22.md).
+// Group limits, the caller included. MaxGroupDevices is what the encryption takes: with the hybrid cipher suite a welcome
+// carries about 2.6 KB per device, and one to a group of 20 whose members have all updated their keys is 52 KB of the 64 KB
+// a device can process (MaxGroupWelcomeBytes; crypto/dzmls/tests/post_quantum.rs holds it). Everyone needs a device in the
+// group, so it takes no more people either. The app's copy: kMaxGroupMembers and kMaxGroupDevices. Larger groups
+// need a design of their own first (crypto/README.md, "The hybrid cipher suite").
 const (
-	MaxGroupMembers      = 32
-	MaxLargeGroupMembers = 64
+	MaxGroupMembers      = 20
+	MaxLargeGroupMembers = MaxGroupMembers
+	MaxGroupDevices      = 20
 	// maxProfileBatch is the most ids one GetProfiles takes (identity.Directory).
 	maxProfileBatch     = 50
 	maxGroupNameRunes   = 64

@@ -1,5 +1,5 @@
-//! The hybrid suite (X25519 + ML-KEM-768): that it is the one on the wire, and that a one-to-one chat of the largest
-//! size still fits the limits the server, the vault and the app hold these bytes to.
+//! The hybrid suite (X25519 + ML-KEM-768): that it is the one on the wire, and that a one-to-one chat and a group chat of
+//! the largest size still fit the limits the server, the vault and the app hold these bytes to.
 
 mod common;
 
@@ -19,6 +19,8 @@ const POOL_TARGET: u32 = 20;
 const DEVICE_STATE_SOFT_LIMIT: usize = 720 * 1024;
 /// `kDeviceStateHardLimit` in the app: past it a device generates nothing, not even a last-resort package.
 const DEVICE_STATE_HARD_LIMIT: usize = 960 * 1024;
+/// `MaxGroupDevices` in the backend, `kMaxGroupDevices` in the app.
+const MAX_GROUP_DEVICES: u8 = 20;
 /// Half of the 1 MiB one sealed vault value may hold.
 const MAX_GROUP_STATE: usize = 512 * 1024;
 
@@ -53,13 +55,18 @@ struct InGroup {
 fn self_update(all: &mut [InGroup], from: usize) -> usize {
     let c = dzmls::self_update(&all[from].dev.state, &all[from].group).unwrap();
     all[from].group = dzmls::confirm_commit(&all[from].dev.state, &c.group_state).unwrap();
-    for (i, d) in all.iter_mut().enumerate() {
-        if i != from {
-            d.group = dzmls::process(&d.dev.state, &d.group, &c.commit)
-                .unwrap()
-                .group_state;
+    // Each device on its own thread: this is most of the time these tests take.
+    std::thread::scope(|scope| {
+        for (i, d) in all.iter_mut().enumerate() {
+            if i != from {
+                scope.spawn(|| {
+                    d.group = dzmls::process(&d.dev.state, &d.group, &c.commit)
+                        .unwrap()
+                        .group_state;
+                });
+            }
         }
-    }
+    });
     c.commit.len()
 }
 
@@ -116,6 +123,83 @@ fn a_ten_device_chat_fits_the_wire_limits() {
         assert!(
             matches!(p.event, Event::Message { plaintext, .. } if plaintext == b"still talking")
         );
+    }
+}
+
+/// The group cap: every way to reach [`MAX_GROUP_DEVICES`] fits. The largest welcome is the one to a group whose members
+/// have all updated their keys, since each update fills in keys of the tree that a fresh group leaves out.
+#[test]
+fn a_full_group_fits_the_wire_limits() {
+    let creator = device(1);
+    let mut others: Vec<Dev> = (2..=MAX_GROUP_DEVICES).map(device).collect();
+    let kps: Vec<Vec<u8>> = others.iter_mut().map(kp).collect();
+    let g = dzmls::create_group(&creator.state, &[0xAB; 32]).unwrap();
+    let fits = |what: &str, bytes: &[u8]| {
+        assert!(bytes.len() <= MAX_WIRE, "{what}: {} bytes", bytes.len());
+    };
+
+    // All at once: a new group, and a reset.
+    let whole = dzmls::commit_change(&creator.state, &g, &kps, &[]).unwrap();
+    fits("the commit of a whole group", &whole.commit);
+    fits("the welcome of a whole group", &whole.welcome.unwrap());
+
+    // All but one, who comes last.
+    let last = others.pop().unwrap();
+    let (last_kp, kps) = kps.split_last().unwrap();
+    let add = dzmls::commit_change(&creator.state, &g, kps, &[]).unwrap();
+    let welcome = add.welcome.unwrap();
+    let group = dzmls::confirm_commit(&creator.state, &add.group_state).unwrap();
+    let mut all = vec![InGroup {
+        dev: creator,
+        group,
+    }];
+    for mut dev in others {
+        let j = dzmls::join_from_welcome(&dev.state, &welcome).unwrap();
+        dev.state = j.device_state;
+        all.push(InGroup {
+            dev,
+            group: j.group_state,
+        });
+    }
+    for from in 0..all.len() {
+        let len = self_update(&mut all, from);
+        assert!(len <= MAX_WIRE, "update by {from}: {len} bytes");
+    }
+
+    let add = dzmls::commit_change(
+        &all[0].dev.state,
+        &all[0].group,
+        std::slice::from_ref(last_kp),
+        &[],
+    )
+    .unwrap();
+    fits("the commit of the last device", &add.commit);
+    let welcome = add.welcome.unwrap();
+    fits("the welcome of the last device", &welcome);
+    let sender = dzmls::confirm_commit(&all[0].dev.state, &add.group_state).unwrap();
+    let joined = dzmls::join_from_welcome(&last.state, &welcome).unwrap();
+    assert_eq!(
+        dzmls::describe(&joined.group_state).unwrap().members.len(),
+        usize::from(MAX_GROUP_DEVICES)
+    );
+    // Sealed as one value, with room for a commit of its own.
+    assert!(
+        add.group_state.len() < dzmls::MAX_SEAL_PLAINTEXT * 3 / 4,
+        "{} bytes",
+        add.group_state.len()
+    );
+
+    let sent = dzmls::encrypt(&all[0].dev.state, &sender, b"all twenty").unwrap();
+    let read = |device: &[u8], group: &[u8]| {
+        let p = dzmls::process(device, group, &sent.ciphertext).unwrap();
+        assert!(matches!(p.event, Event::Message { plaintext, .. } if plaintext == b"all twenty"));
+    };
+    read(&joined.device_state, &joined.group_state);
+    for d in &all[1..] {
+        let g = dzmls::process(&d.dev.state, &d.group, &add.commit)
+            .unwrap()
+            .group_state;
+        read(&d.dev.state, &g);
     }
 }
 

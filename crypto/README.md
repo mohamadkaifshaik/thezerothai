@@ -56,9 +56,14 @@ with X25519 **and** ML-KEM-768, so an attacker has to break both. The rest is wh
   `MAX_WIRE_LEN`, `_requirePendingLimits` in the vault) and 1 MiB for one sealed value.
   `dzmls/tests/post_quantum.rs` holds these; all measurements are in
   [the before and after note](../docs/audits/messages-quantum-resistant-baseline-2026-12-28.md).
-- **Group chats do not fit yet.** With 64 KiB limits a group can be created with about 25 devices, and a device can be added
-  to one of about 24 once its members have updated their keys (both estimates; at 32 devices the measured Welcome is
-  already 80 KiB). Keep `groups` and `groups_large` off until that has its own change.
+- **Group chats are capped at 20 people and 20 devices in total** (`MaxGroupMembers` and `MaxGroupDevices` in the backend,
+  `kMaxGroupMembers` and `kMaxGroupDevices` in the app; `groups_large` adds nothing). A Welcome carries the whole tree, about
+  2.6 KB per device. The largest, to a group whose members have all updated their keys, is 52 KB at 20 devices and 65.3 KB at
+  25, of the 65.5 KB a device can process. `a_full_group_fits_the_wire_limits` holds it on the real engine. The app welcomes one
+  device of each person first and then others while there is room, refuses what does not fit (`GroupCryptoFailure.groupFull`)
+  before it claims a key package, and never sends a commit or Welcome over 64 KiB. The server refuses a device past the cap
+  too (LIMIT_REACHED, `group_devices`). Larger groups need a design of their own: state stored compactly, and the tree
+  sent apart from the Welcome.
 
 ### The parts and who owns what
 
@@ -176,9 +181,8 @@ snippet. See the proto header for the full list.
 
 iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`), so `scripts/promotion/checks/check-ios-crypto.sh`
 stops an iOS release build while prod may require encryption. Encryption covers 1:1 direct messages and, behind the
-server flag `groups`, group chats of up to 32 members, or 64 with `groups_large`: the most whose welcome fitted in 64 KiB
-when everyone has five devices ([measurements](../docs/audits/messages-larger-groups-2026-12-22.md)) with the classical
-suite. With the hybrid one far fewer devices fit, so both flags stay off (see "The hybrid cipher suite"). The history
+server flag `groups`, group chats of up to 20 people and 20 devices (see "The hybrid cipher suite"; the 64 people of
+[the earlier measurements](../docs/audits/messages-larger-groups-2026-12-22.md) were with the classical suite). The history
 transfer (`history_transfer`) and the backup (`encrypted_backup`) need an outside security review before they are on for
 people. Firefox and Safari are not run. See the "Not yet proven" and stated-limit lists below.
 

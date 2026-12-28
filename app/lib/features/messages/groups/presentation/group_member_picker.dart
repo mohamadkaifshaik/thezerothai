@@ -28,7 +28,7 @@ typedef PickPeople = Future<List<String>?> Function(
 
 /// A [PickPeople] over [source] (the people the caller follows).
 PickPeople peoplePickerOver(PeopleSource source) =>
-    (context, {exclude = const {}, max = 31}) =>
+    (context, {exclude = const {}, max = kMaxGroupMembers - 1}) =>
         Navigator.of(context, rootNavigator: true).push<List<String>>(
           messageDialogRoute(
             context,
