@@ -297,11 +297,4 @@ check "$work/s5.json" "$ceil" "$env" serving || die "final state check failed"
 moved=0 # verified end to end; nothing left to roll back
 clear_marker
 move_serving_tag "$digest"
-# p8-t1 was put on one old revision by hand and nothing uses it. Remove these lines, the name in flag-ceiling.json and the prefix in
-# infra/terraform/envs/dev/main.tf once a deploy has said that it is gone.
-if [ -n "$(tag_revision "$work/s5.json" p8-t1)" ]; then
-  if traffic --remove-tags=p8-t1; then echo "::notice::removed the old traffic tag p8-t1"; else echo "::warning::could not remove the old traffic tag p8-t1"; fi
-else
-  echo "the old traffic tag p8-t1 is gone"
-fi
 echo "promoted $cand (last-good = $prev)"
