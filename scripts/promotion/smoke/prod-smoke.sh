@@ -2,7 +2,9 @@
 # The founder's terminal wrapper around authenticated-smoke.sh for PROD. Run it from your OWN terminal: never through the assistant's
 # `!` prefix, never in CI.
 #
-# Usage: prod-smoke.sh <base_url> [1|2]        (account 1 by default)
+# Usage: prod-smoke.sh <base_url> [1|2] [features]        (account 1 by default)
+#   features  also runs features-smoke.sh, which writes: it schedules a post and cancels it. Do this once before a release, to see that the
+#             smoke account itself is fit for it (verified email, not restricted).
 # Env file (default ~/.dzeroth-smoke/prod.env, override with SMOKE_ENV_FILE) defines SMOKE_EMAIL_1, SMOKE_PASSWORD_1, SMOKE_EMAIL_2,
 # SMOKE_PASSWORD_2, and SMOKE_APP_CHECK_DEBUG_TOKEN once prod enforces App Check (smoke-lib.sh; the app id is read from the same options
 # file as the API key). It lives outside the repo with a user-only ACL, and its contents are never echoed.
@@ -18,10 +20,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 die() { echo "FAIL: $*" >&2; exit 2; }
 
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then die "usage: prod-smoke.sh <base_url> [1|2]"; fi
+if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then die "usage: prod-smoke.sh <base_url> [1|2] [features]"; fi
 base=$1
 account=${2:-1}
 case $account in 1 | 2) ;; *) die "account must be 1 or 2" ;; esac
+case ${3:-} in '' | features) ;; *) die "the third argument can only be: features" ;; esac
 
 env_file=${SMOKE_ENV_FILE:-$HOME/.dzeroth-smoke/prod.env}
 [ -f "$env_file" ] || die "env file not found: $env_file"
@@ -68,4 +71,8 @@ if [ -n "${SMOKE_APP_CHECK_DEBUG_TOKEN:-}" ]; then
   export SMOKE_APP_CHECK_DEBUG_TOKEN FIREBASE_APP_ID
 fi
 
+if [ "${3:-}" = features ]; then
+  bash "$here/authenticated-smoke.sh" "$base"
+  exec bash "$here/features-smoke.sh" "$base"
+fi
 exec bash "$here/authenticated-smoke.sh" "$base"

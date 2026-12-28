@@ -1349,7 +1349,8 @@ message TombstoneOwnMessageResponse {}
 message CreateRealtimeTicketRequest {}
 
 message CreateRealtimeTicketResponse {
-  // Opaque short-lived HMAC-signed ticket valid for /ws/messaging?ticket=...
+  // Opaque short-lived ticket for /ws/messaging, sent as the WebSocket subprotocol "ticket.<ticket>" next to "dzeroth.v1". Never put it in
+  // the address: request logs keep addresses.
   string ticket = 1;
   // Ticket lifetime in seconds.
   int64 expires_in_seconds = 2;

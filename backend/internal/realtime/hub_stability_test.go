@@ -29,9 +29,19 @@ func stabilityServer(t *testing.T, hub *Hub) (wsURL, origin string) {
 	return "ws" + strings.TrimPrefix(srv.URL, "http"), srv.URL
 }
 
+// dialTicket connects as an app does: the ticket travels as a second subprotocol, never in the address.
+func dialTicket(wsURL, origin, ticket string) (*websocket.Conn, error) {
+	cfg, err := websocket.NewConfig(wsURL, origin)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Protocol = []string{Subprotocol, TicketPrefix + ticket}
+	return websocket.DialConfig(cfg)
+}
+
 func dial(t *testing.T, wsURL, origin, ticket string) *websocket.Conn {
 	t.Helper()
-	c, err := websocket.Dial(wsURL+"?ticket="+ticket, "", origin)
+	c, err := dialTicket(wsURL, origin, ticket)
 	if err != nil {
 		t.Fatalf("dial %s: %v", ticket, err)
 	}
@@ -118,5 +128,38 @@ func TestHubTypingThrottleCoversRejectedFrames(t *testing.T) {
 	}
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("authorizer ran %d times for 50 frames inside one interval, want 1", got)
+	}
+}
+
+// The request line is in Cloud Run's request log, so a ticket there is as good as no ticket.
+func TestHubTakesTheTicketFromTheProtocolHeaderOnly(t *testing.T) {
+	hub := NewHub(nil, nil, nil)
+	wsURL, origin := stabilityServer(t, hub)
+	if c, err := websocket.Dial(wsURL+"?ticket=tok-alice", "", origin); err == nil {
+		_ = c.Close()
+		t.Error("a ticket in the address was accepted")
+	}
+	for name, protocols := range map[string][]string{
+		"no protocol name": {TicketPrefix + "tok-alice"},
+		"no ticket":        {Subprotocol},
+		"a bad ticket":     {Subprotocol, TicketPrefix + "nope"},
+		"two tickets":      {Subprotocol, TicketPrefix + "tok-alice", TicketPrefix + "tok-bob"},
+		"an empty ticket":  {Subprotocol, TicketPrefix},
+		"another protocol": {"chat", TicketPrefix + "tok-alice"},
+	} {
+		cfg, err := websocket.NewConfig(wsURL, origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Protocol = protocols
+		if c, err := websocket.DialConfig(cfg); err == nil {
+			_ = c.Close()
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	c := dial(t, wsURL, origin, "tok-alice")
+	// The answer names the protocol and does not repeat the ticket.
+	if got := c.Config().Protocol; len(got) != 1 || got[0] != Subprotocol {
+		t.Errorf("chosen protocol = %q", got)
 	}
 }

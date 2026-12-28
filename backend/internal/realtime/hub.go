@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -261,11 +262,36 @@ func (h *Hub) PubSubPushHandler() http.Handler {
 	})
 }
 
-// WSHandler upgrades /ws/messaging?ticket=... after verifying the HMAC ticket.
+// A client connects with two subprotocols: Subprotocol, and TicketPrefix followed by its ticket. It is the one header a browser lets a
+// page set on a WebSocket. The ticket is never read from the address: Cloud Run logs every address.
+const (
+	Subprotocol  = "dzeroth.v1"
+	TicketPrefix = "ticket."
+)
+
+// ticketFrom returns the ticket of a handshake, or "" unless it offers Subprotocol and exactly one ticket.
+func ticketFrom(r *http.Request) string {
+	ticket, named := "", false
+	for p := range strings.SplitSeq(strings.Join(r.Header.Values("Sec-WebSocket-Protocol"), ","), ",") {
+		p = strings.TrimSpace(p)
+		if t, ok := strings.CutPrefix(p, TicketPrefix); ok {
+			if ticket != "" {
+				return ""
+			}
+			ticket = t
+		}
+		named = named || p == Subprotocol
+	}
+	if !named {
+		return ""
+	}
+	return ticket
+}
+
+// WSHandler upgrades /ws/messaging after verifying the ticket of ticketFrom.
 func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ticket := r.URL.Query().Get("ticket")
-		uid, err := verify(ticket, h.now())
+		uid, err := verify(ticketFrom(r), h.now())
 		if err != nil || uid == "" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -278,7 +304,10 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 			return
 		}
 		wsServer := websocket.Server{
-			Handshake: func(_ *websocket.Config, _ *http.Request) error { return nil },
+			Handshake: func(c *websocket.Config, _ *http.Request) error {
+				c.Protocol = []string{Subprotocol} // the answer never repeats the ticket
+				return nil
+			},
 			Handler: func(conn *websocket.Conn) {
 				conn.MaxPayloadBytes = MaxFrameBytes
 				// Clear any http.Server ReadTimeout/WriteTimeout deadlines inherited across Hijack.

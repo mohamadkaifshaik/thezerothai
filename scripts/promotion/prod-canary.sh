@@ -25,6 +25,8 @@ case "$1" in
       {revision:$rev,digest:$digest,sha:$sha,tag:$tag,baseline:$stable[0].revision}' > "$file"
     echo "Rollback revision before canary: $(jq -r .baseline "$file")." >> "$GITHUB_STEP_SUMMARY"
     bash "$(dirname "$0")/smoke/authenticated-smoke.sh" "$candidate"
+    # Once per release, before any traffic moves: it also writes (an upload address, a scheduled post it cancels).
+    bash "$(dirname "$0")/smoke/features-smoke.sh" "$candidate"
     ;;
   record|verify)
     jq -e --arg rev "$REVISION" --arg digest "$DIGEST" --arg sha "$GITHUB_SHA" --arg tag "$GITHUB_REF" '

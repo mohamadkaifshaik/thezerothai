@@ -26,7 +26,9 @@ func TestHub_PerUIDConnectionCapAndLastSeen(t *testing.T) {
 	// WSHandler rejects excess connections with 429 Too Many Requests before upgrading.
 	h := hub.WSHandler(func(_ string, _ time.Time) (string, error) { return "u1", nil })
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ws/messaging?ticket=ok", nil))
+	req := httptest.NewRequest(http.MethodGet, "/ws/messaging", nil)
+	req.Header.Set("Sec-WebSocket-Protocol", Subprotocol+", "+TicketPrefix+"ok")
+	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, want 429", rec.Code)
 	}

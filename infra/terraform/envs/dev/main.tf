@@ -117,7 +117,7 @@ module "secrets" {
   source                        = "../../modules/secrets"
   project_id                    = var.project_id
   runtime_service_account_email = module.iam.runtime_service_account_email
-  secret_ids                    = []
+  secret_ids                    = var.billing_secret_ids # import_billing_secrets.tf
   # cursor-hmac-key: pure random HMAC signing material (cursors) —
   # Terraform generates and seeds it; nothing to set manually.
   generated_secret_ids = ["cursor-hmac-key"]
@@ -809,7 +809,7 @@ module "firebase" {
   android_sha1_hashes   = ["052eaf6cbad3268095eaa12f529ea6d36fe8d4b6"]
   android_sha256_hashes = ["cdb0dd6327ee7302fc56163440afafb964cf3d36d107d9f5f07c254cbb1beed6"]
 
-  # dev.dzeroth.com serves the dev web app. DNS is at Squarespace (manual); see the
+  # dev.dzeroth.com also serves the dev web app, whose address is dzeroth-dev.web.app (see browser_allowed_referrers). DNS is at Squarespace (manual); see the
   # custom_domain_dns_records output.
   custom_domains = {
     "dev.dzeroth.com" = {}
@@ -832,9 +832,9 @@ module "apikeys" {
   android_key_uid = var.android_key_uid
   ios_key_uid     = var.ios_key_uid
 
-  # dev.dzeroth.com is the real domain; the *.web.app / *.firebaseapp.com
-  # fallbacks stay allowed (Firebase Auth's popup/iframe runs on
-  # firebaseapp.com, and .web.app is the Hosting default URL). localhost
+  # Dev's address is dzeroth-dev.web.app: links the app shares, web previews
+  # and App Links all use it. dev.dzeroth.com serves the same site, for trying
+  # sign-in on an own domain (WEB_AUTH_DOMAIN). firebaseapp.com runs Firebase Auth's popup/iframe. localhost
   # entries are dev-only, for `flutter run -d chrome` / `flutter build web`
   # served locally -- ports match cors_origins' default
   # (http://localhost:5000, http://localhost:8080).
