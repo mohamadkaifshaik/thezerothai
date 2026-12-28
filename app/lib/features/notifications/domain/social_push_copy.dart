@@ -114,5 +114,10 @@ import 'notification_location.dart';
     action: "Didn't approve your post in a community",
     icon: DzIcons.people,
   ),
+  kNotificationTypeStoryImpact => (
+    title: 'Your context is helping people',
+    action: 'Your Full Story notes reached a new milestone',
+    icon: DzIcons.book,
+  ),
   _ => (title: 'New notification', action: 'Tap to view', icon: DzIcons.bell),
 };

@@ -51,7 +51,7 @@ under `backend/internal/`), one proto package (`proto/dzeroth/<pkg>/v1`) and, on
 | Safety | Report content, see your account status and appeal; staff work cases in the app's moderation console or with `opsctl` | `moderation` | `moderation` |
 | Creator tools | Creator Studio with an account overview and insights | `identity` (`GetCreatorInsights`) | `creator_studio`, `creator_insights` |
 | Premium | Subscription status, authoritative on the server; checkout is not open yet | `billing` | `premium` |
-| Full Story | Sourced context added to a post by the community. Off in every environment (`full_story`) | `stories` | `stories` |
+| Full Story | Context added to a post and rated by the community, with contributor recognition. Off in every environment (`full_story`, `story_rewards`) | `stories` | `stories` |
 | Public web | Landing page and app waitlist; server-rendered previews and social cards for public pages | `waitlist`, `webpreview` | `app/web/landing.html` |
 
 Encrypted messages are the one area with their own Rust code. `crypto/README.md` explains where it sits in the

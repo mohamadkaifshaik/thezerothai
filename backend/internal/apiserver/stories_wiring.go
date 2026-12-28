@@ -75,6 +75,7 @@ type storiesDeps struct {
 	postsSvc   posts.Service
 	directory  identity.Directory
 	graph      graph.Reader
+	blocks     graph.BlockLookup
 	flags      posts.FlagChecker
 	ids        stories.IDs
 }
@@ -103,6 +104,8 @@ func registerStories(routes *routeTable, cfg config.Config, d storiesDeps, produ
 		// A scam-listed link is never evidence; adding context takes the same verified identity as posting.
 		stories.WithScamLinks(stories.NewScamLinks(d.fsClient)),
 		stories.WithVerifiedEmail(cfg.AuthEmulator),
+		// Authors who chose to be named on their published notes.
+		stories.WithPeople(storyPeople{dir: d.directory, graph: d.graph, blocks: d.blocks}),
 	)
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return storiesv1connect.NewStoryServiceHandler(server, o...)

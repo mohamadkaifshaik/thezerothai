@@ -104,6 +104,10 @@ const (
 	NotificationType_NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED NotificationType = 22
 	// actor (the owner or a moderator) declined your post waiting in a community (community_id, post_id). One row per post.
 	NotificationType_NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED NotificationType = 23
+	// The caller's Full Story notes reached a fixed milestone of people helped (milestone: 10, 50, 250, 1,000 or 10,000).
+	// Nobody did it: actor is unset and actor_count is 0; post_id is empty. One row per milestone, ever. Tapping opens the
+	// caller's own profile.
+	NotificationType_NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE NotificationType = 24
 )
 
 // Enum value maps for NotificationType.
@@ -133,6 +137,7 @@ var (
 		21: "NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED",
 		22: "NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED",
 		23: "NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED",
+		24: "NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE",
 	}
 	NotificationType_value = map[string]int32{
 		"NOTIFICATION_TYPE_UNSPECIFIED":                 0,
@@ -159,6 +164,7 @@ var (
 		"NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED":     21,
 		"NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED":     22,
 		"NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED":     23,
+		"NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE":      24,
 	}
 )
 
@@ -328,8 +334,10 @@ type Notification struct {
 	// 5:00 PM"). Unset for a change of duration or cost, for every other type, and on rows that predate the fields.
 	PreviousStartAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=previous_start_at,json=previousStartAt,proto3" json:"previous_start_at,omitempty"`
 	StartAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=start_at,json=startAt,proto3" json:"start_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The people-helped milestone reached (STORY_IMPACT_MILESTONE only; 0 otherwise).
+	Milestone     int64 `protobuf:"varint,12,opt,name=milestone,proto3" json:"milestone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Notification) Reset() {
@@ -437,6 +445,13 @@ func (x *Notification) GetStartAt() *timestamppb.Timestamp {
 		return x.StartAt
 	}
 	return nil
+}
+
+func (x *Notification) GetMilestone() int64 {
+	if x != nil {
+		return x.Milestone
+	}
+	return 0
 }
 
 type ListNotificationsRequest struct {
@@ -1245,7 +1260,7 @@ var File_dzeroth_notifications_v1_notifications_proto protoreflect.FileDescripto
 
 const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
-	",dzeroth/notifications/v1/notifications.proto\x12\x18dzeroth.notifications.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8c\x04\n" +
+	",dzeroth/notifications/v1/notifications.proto\x12\x18dzeroth.notifications.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaa\x04\n" +
 	"\fNotification\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x02R\x02id\x12>\n" +
 	"\x04type\x18\x02 \x01(\x0e2*.dzeroth.notifications.v1.NotificationTypeR\x04type\x127\n" +
@@ -1260,7 +1275,8 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\fcommunity_id\x18\t \x01(\tR\vcommunityId\x12F\n" +
 	"\x11previous_start_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\x0fpreviousStartAt\x125\n" +
-	"\bstart_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\astartAt\"w\n" +
+	"\bstart_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\astartAt\x12\x1c\n" +
+	"\tmilestone\x18\f \x01(\x03R\tmilestone\"w\n" +
 	"\x18ListNotificationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1316,7 +1332,7 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12A\n" +
 	"\x05prefs\x18\x02 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs\"d\n" +
 	"\x1fUpdateNotificationPrefsResponse\x12A\n" +
-	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xae\a\n" +
+	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xdc\a\n" +
 	"\x10NotificationType\x12!\n" +
 	"\x1dNOTIFICATION_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18NOTIFICATION_TYPE_FOLLOW\x10\x01\x12\x1d\n" +
@@ -1342,7 +1358,8 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"(NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST\x10\x14\x12-\n" +
 	")NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED\x10\x15\x12-\n" +
 	")NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED\x10\x16\x12-\n" +
-	")NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED\x10\x17*\x80\x01\n" +
+	")NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED\x10\x17\x12,\n" +
+	"(NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE\x10\x18*\x80\x01\n" +
 	"\x0eDevicePlatform\x12\x1f\n" +
 	"\x1bDEVICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DEVICE_PLATFORM_IOS\x10\x01\x12\x1b\n" +

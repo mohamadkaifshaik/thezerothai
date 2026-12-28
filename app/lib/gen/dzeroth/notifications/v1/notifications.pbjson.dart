@@ -48,6 +48,7 @@ const NotificationType$json = {
     {'1': 'NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED', '2': 21},
     {'1': 'NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED', '2': 22},
     {'1': 'NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED', '2': 23},
+    {'1': 'NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE', '2': 24},
   ],
 };
 
@@ -69,7 +70,8 @@ final $typed_data.Uint8List notificationTypeDescriptor = $convert.base64Decode(
     '9USUZJQ0FUSU9OX1RZUEVfQ09NTVVOSVRZX09XTkVSEBMSLAooTk9USUZJQ0FUSU9OX1RZUEVf'
     'Q09NTVVOSVRZX0pPSU5fUkVRVUVTVBAUEi0KKU5PVElGSUNBVElPTl9UWVBFX0NPTU1VTklUWV'
     '9KT0lOX0FQUFJPVkVEEBUSLQopTk9USUZJQ0FUSU9OX1RZUEVfQ09NTVVOSVRZX1BPU1RfQVBQ'
-    'Uk9WRUQQFhItCilOT1RJRklDQVRJT05fVFlQRV9DT01NVU5JVFlfUE9TVF9ERUNMSU5FRBAX');
+    'Uk9WRUQQFhItCilOT1RJRklDQVRJT05fVFlQRV9DT01NVU5JVFlfUE9TVF9ERUNMSU5FRBAXEi'
+    'wKKE5PVElGSUNBVElPTl9UWVBFX1NUT1JZX0lNUEFDVF9NSUxFU1RPTkUQGA==');
 
 @$core.Deprecated('Use devicePlatformDescriptor instead')
 const DevicePlatform$json = {
@@ -161,6 +163,7 @@ const Notification$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'startAt'
     },
+    {'1': 'milestone', '3': 12, '4': 1, '5': 3, '10': 'milestone'},
   ],
 };
 
@@ -175,7 +178,7 @@ final $typed_data.Uint8List notificationDescriptor = $convert.base64Decode(
     'bW9uLnYxLkF1dGhvclNuYXBzaG90UgZhY3RvcnMSIQoMY29tbXVuaXR5X2lkGAkgASgJUgtjb2'
     '1tdW5pdHlJZBJGChFwcmV2aW91c19zdGFydF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5U'
     'aW1lc3RhbXBSD3ByZXZpb3VzU3RhcnRBdBI1CghzdGFydF9hdBgLIAEoCzIaLmdvb2dsZS5wcm'
-    '90b2J1Zi5UaW1lc3RhbXBSB3N0YXJ0QXQ=');
+    '90b2J1Zi5UaW1lc3RhbXBSB3N0YXJ0QXQSHAoJbWlsZXN0b25lGAwgASgDUgltaWxlc3RvbmU=');
 
 @$core.Deprecated('Use listNotificationsRequestDescriptor instead')
 const ListNotificationsRequest$json = {

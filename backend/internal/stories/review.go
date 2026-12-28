@@ -42,10 +42,7 @@ func applyReview(n *nodeDoc, s *storyDoc, r Review, now time.Time) (bool, error)
 	was, wasFrozen := n.Status, n.Frozen
 	unpublish := func() {
 		if was == nodePublished {
-			s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
-			if n.Phase == phaseAfter {
-				s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
-			}
+			unpublishFrom(n, s)
 			s.Status = statusAfterPublish(s)
 		}
 	}
@@ -59,10 +56,7 @@ func applyReview(n *nodeDoc, s *storyDoc, r Review, now time.Time) (bool, error)
 		}
 		unfreeze(n, s)
 		n.Status = nodePublished
-		s.PublishedNodeCount++
-		if n.Phase == phaseAfter {
-			s.PublishedAfterCount++
-		}
+		publishInto(n, s)
 		s.Status = statusAfterPublish(s)
 	case ReviewReject:
 		if was == nodeRejected {
@@ -82,6 +76,7 @@ func applyReview(n *nodeDoc, s *storyDoc, r Review, now time.Time) (bool, error)
 	default:
 		return false, ErrUnknownReview
 	}
+	n.NeutralReject = false // the operator judged the note itself (rejectNode sets it again for a scam link)
 	n.UpdatedAt, s.UpdatedAt = now, now
 	return true, nil
 }
@@ -116,10 +111,7 @@ func (o *Operator) ReviewNode(ctx context.Context, nodeID string, r Review) (mut
 		if changed, err = applyReview(n, st, r, now); err != nil || !changed {
 			return err
 		}
-		if err = tx.Set(repo.nodeRef(nodeID), n); err != nil {
-			return err
-		}
-		return tx.Set(repo.storyRef(st.ID), st)
+		return repo.stageReviewed(tx, n, st, now)
 	})
 	if err != nil || r != ReviewReject {
 		return 0, err

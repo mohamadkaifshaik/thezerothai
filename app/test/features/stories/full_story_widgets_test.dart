@@ -6,7 +6,7 @@ import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
-import 'package:dzeroth/features/stories/presentation/widgets/add_context_sheet.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/quick_full_story_sheet.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/full_story_pill.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/full_story_sheet.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/story_guards.dart';
@@ -284,29 +284,36 @@ void main() {
     expect(find.text('Helpful · 1'), findsOneWidget);
     expect(repo.votes.single.$2, StoryVote.STORY_VOTE_HELPFUL);
 
-    // Add Missing Context from the sticky button.
+    // Add context from the sticky button. The place on the timeline is
+    // under the options.
     await tester.tap(find.byKey(const ValueKey('full-story-add')));
     await tester.pumpAndSettle();
-    expect(find.byType(AddContextForm), findsOneWidget);
+    expect(find.byType(QuickFullStorySheet), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('add-context-title')),
+      find.byKey(const ValueKey('quick-story-title')),
       findsNothing,
       reason: 'the story already has a title',
     );
-    await tester.tap(find.text('After'));
+    await tester.tap(find.byKey(const ValueKey('quick-story-options')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Before'));
+    await tester.pump();
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-summary')),
+      find.byKey(const ValueKey('quick-story-summary')),
       'The city repaired it the next year.',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-url')),
+      find.byKey(const ValueKey('quick-story-url')),
       'https://example.org/repair',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-story-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pumpAndSettle();
-    expect(find.byType(AddContextForm), findsNothing);
-    expect(repo.adds.single['phase'], StoryPhase.STORY_PHASE_AFTER);
+    expect(find.byType(QuickFullStorySheet), findsNothing);
+    expect(repo.adds.single['phase'], StoryPhase.STORY_PHASE_BEFORE);
     expect(repo.adds.single['storyId'], 's1');
     expect(find.text('Your note. Others rate it.'), findsOneWidget);
   });
@@ -469,7 +476,7 @@ void main() {
     pb.AddStoryNodeResponse? result;
     await tester.pumpWidget(
       _host((c) async {
-        result = await showAddContextSheet(
+        result = await showQuickFullStorySheet(
           c,
           repository: repo,
           postId: 'post1',
@@ -479,25 +486,30 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    // No story yet: the form asks for a title.
-    expect(find.byKey(const ValueKey('add-context-title')), findsOneWidget);
+    // A title is optional, and out of the way.
+    expect(find.byKey(const ValueKey('quick-story-title')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('quick-story-options')));
+    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-title')),
+      find.byKey(const ValueKey('quick-story-title')),
       'Free phone giveaway',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-summary')),
+      find.byKey(const ValueKey('quick-story-summary')),
       'x' * 300,
     );
     await tester.pump();
     expect(find.text('280 / 280'), findsOneWidget);
 
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-url')),
+      find.byKey(const ValueKey('quick-story-url')),
       'not a link',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-story-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pump();
     expect(
       find.text('Paste a full link starting with https:// or http://'),
@@ -506,11 +518,14 @@ void main() {
     expect(repo.adds, isEmpty);
 
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-url')),
+      find.byKey(const ValueKey('quick-story-url')),
       'https://bit.ly/abc',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-story-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pumpAndSettle();
     expect(
       find.text('Link shorteners are not accepted. Paste the full link.'),
@@ -530,7 +545,7 @@ void main() {
       ..addError = const NetworkException('Check your connection.');
     await tester.pumpWidget(
       _host(
-        (c) => showAddContextSheet(
+        (c) => showQuickFullStorySheet(
           c,
           repository: repo,
           postId: 'post1',
@@ -541,15 +556,18 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-summary')),
+      find.byKey(const ValueKey('quick-story-summary')),
       'The clip is from 2019.',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-url')),
+      find.byKey(const ValueKey('quick-story-url')),
       'https://news.example.com/bridge',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-story-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pumpAndSettle();
     expect(find.text('Check your connection.'), findsOneWidget);
 
@@ -557,13 +575,13 @@ void main() {
       "We couldn't open this link.",
       field: 'source_url',
     );
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pumpAndSettle();
     expect(repo.adds, hasLength(2));
     expect(repo.adds[0]['idempotencyKey'], isNotNull);
     expect(repo.adds[1]['idempotencyKey'], repo.adds[0]['idempotencyKey']);
     final url = tester.widget<AppTextField>(
-      find.byKey(const ValueKey('add-context-url')),
+      find.byKey(const ValueKey('quick-story-url')),
     );
     expect(url.error, "We couldn't open this link.");
   });
@@ -576,7 +594,7 @@ void main() {
       ..addError = const NetworkException('Check your connection.');
     await tester.pumpWidget(
       _host(
-        (c) => showAddContextSheet(
+        (c) => showQuickFullStorySheet(
           c,
           repository: repo,
           postId: 'post1',
@@ -587,22 +605,28 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-summary')),
+      find.byKey(const ValueKey('quick-story-summary')),
       'The clip is from 2019.',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-url')),
+      find.byKey(const ValueKey('quick-story-url')),
       'https://news.example.com/bridge',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-story-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('add-context-summary')),
+      find.byKey(const ValueKey('quick-story-summary')),
       'The clip is from March 2019.',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-story-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
     await tester.pumpAndSettle();
     expect(repo.adds, hasLength(2));
     expect(

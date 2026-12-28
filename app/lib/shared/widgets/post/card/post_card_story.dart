@@ -1,12 +1,12 @@
 part of 'post_card.dart';
 
-/// Full Story on a post card (behind the `full_story` flag): the pill under
-/// the text, "Add Missing Context" and, while all of it is still in review,
-/// "Rate Full Story context" in the menu, the scam-link warning and
-/// the nudge before sharing a post whose story is still developing. A REPOST
-/// row shows its original's story (from the embed), read through the
-/// original; it offers no "Add Missing Context" (context goes on the
-/// original itself).
+/// Full Story on a post card (behind the `full_story` flag): the button in the
+/// action row (add, review or read context), the red pill of a scam warning
+/// under the text and the warning before its links, and the nudge before
+/// sharing a post whose story is still developing. Where a row has no button
+/// (no action row, or a reply nobody added context to) the menu offers the same.
+/// A REPOST row stands for its original: it shows, reads and adds the
+/// original's context.
 extension _PostCardStory on PostCard {
   /// Reactive: only from build.
   bool _fullStoryOn(BuildContext context) {
@@ -117,9 +117,56 @@ extension _PostCardStory on PostCard {
     await _launchLink(context, uri);
   }
 
-  Widget? _storyPill(BuildContext context) {
+  /// The button of the action row, or null for none.
+  FullStoryAction? _storyAction(BuildContext context) {
+    if (!_fullStoryOn(context) || _storyPostId.isEmpty) return null;
+    // The server takes no context on a post still waiting for approval.
+    if (heldByCommunity(_post) || _storiesRepository(context) == null) {
+      return null;
+    }
+    final story = _rowStory;
+    final state = fullStoryActionState(story, canRate: _canRate(context));
+    if (state == null) return null; // the red pill says it
+    if (inConversation && !focal && state == FullStoryActionState.none) {
+      return null; // a page of replies stays calm: the menu offers it
+    }
+    return FullStoryAction(
+      state: state,
+      onPressed: switch (state) {
+        FullStoryActionState.none => () => unawaited(_addContext(context)),
+        FullStoryActionState.pending => () => _openStory(
+          context,
+          story!,
+          pending: true,
+        ),
+        FullStoryActionState.approved ||
+        FullStoryActionState.disputed => () => _openStory(context, story!),
+      },
+    );
+  }
+
+  /// Whether the viewer's account is old enough for its ratings to count.
+  /// Reactive: only from build.
+  bool _canRate(BuildContext context) {
+    try {
+      return context.select((OnboardingBloc bloc) {
+        final profile = bloc.state.profile;
+        return profile != null &&
+            profile.hasCreatedAt() &&
+            (now ?? DateTime.now()).difference(profile.createdAt.toDateTime()) >
+                kStoryRaterMinAge;
+      });
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
+  /// The pill under the text: a scam warning's only. Other stories are read
+  /// from the action row, or from here when there is none ([hasRow]).
+  Widget? _storyPill(BuildContext context, {required bool hasRow}) {
     final story = _visibleStory;
     if (story == null || !_fullStoryOn(context)) return null;
+    if (hasRow && _storyAction(context) != null) return null;
     return Padding(
       // The pill's own tap slop already adds space above it.
       padding: const EdgeInsets.only(
@@ -132,15 +179,18 @@ extension _PostCardStory on PostCard {
     );
   }
 
-  /// The menu's "Rate Full Story context", or null when it is not on offer: a
-  /// story with nothing published has no pill, and its notes are published by
-  /// the people who rate them.
-  VoidCallback? _rateContextAction(BuildContext context) {
+  /// The menu's "Rate Full Story context", or null when it is not on offer or
+  /// the action row's button already offers it.
+  VoidCallback? _rateContextAction(
+    BuildContext context, {
+    bool hasRow = false,
+  }) {
     final story = _rowStory;
-    if (story == null || story.storyId.isEmpty || _visibleStory != null) {
+    if (story == null || story.pendingNodeCount == 0 || _visibleStory != null) {
       return null;
     }
-    if (!_fullStoryOn(context)) return null;
+    if (!_fullStoryOn(context) || !_canRate(context)) return null;
+    if (hasRow && _storyAction(context) != null) return null;
     if (_storiesRepository(context) == null) return null;
     return () => _openStory(context, story, pending: true);
   }
@@ -163,12 +213,15 @@ extension _PostCardStory on PostCard {
     );
   }
 
-  /// The menu's "Add Missing Context", or null when it is not on offer (a
-  /// scam warning takes none).
-  VoidCallback? _addContextAction(BuildContext context) {
-    if (!_isOwnRow || _post.postId.isEmpty) return null;
-    if (_post.hasStory() && storyIsScam(_post.story)) return null;
+  /// The menu's "Add Full Story", or null when it is not on offer (a scam
+  /// warning takes none) or the action row has the button. The story sheet it
+  /// opens for a story with notes has its own way to add one.
+  VoidCallback? _addContextAction(BuildContext context, {bool hasRow = false}) {
+    if (_storyPostId.isEmpty || heldByCommunity(_post)) return null;
+    final story = _rowStory;
+    if (story != null && storyIsScam(story)) return null;
     if (!_fullStoryOn(context)) return null;
+    if (hasRow && _storyAction(context) != null) return null;
     if (_storiesRepository(context) == null) return null;
     return () => unawaited(_addContext(context));
   }
@@ -176,14 +229,13 @@ extension _PostCardStory on PostCard {
   Future<void> _addContext(BuildContext context) async {
     final repo = _storiesRepository(context);
     if (repo == null) return;
-    final story = _post.hasStory() && _post.story.storyId.isNotEmpty
-        ? _post.story
-        : null;
+    final row = _rowStory;
+    final story = row != null && row.storyId.isNotEmpty ? row : null;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final r = await showAddContextSheet(
+    final r = await showQuickFullStorySheet(
       context,
       repository: repo,
-      postId: _post.postId,
+      postId: _storyPostId,
       story: story,
     );
     if (r == null) return;

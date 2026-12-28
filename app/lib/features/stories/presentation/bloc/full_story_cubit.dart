@@ -69,6 +69,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     required StoriesRepository repository,
     required this.postId,
     required this.storyId,
+    this.recordReads = false,
     pb.StorySummary? initial,
   }) : _repository = repository,
        super(FullStoryState(summary: initial));
@@ -80,6 +81,11 @@ class FullStoryCubit extends Cubit<FullStoryState> {
 
   /// '' when the post has no story yet (the sheet only offers to add one).
   final String storyId;
+
+  /// Tell the server once that the published timeline was shown
+  /// (`story_rewards`): its authors' "people helped".
+  final bool recordReads;
+  bool _readRecorded = false;
 
   final Set<String> _inFlight = {};
 
@@ -119,6 +125,10 @@ class FullStoryCubit extends Cubit<FullStoryState> {
           pending: d.pending.map(_merge).toList(),
         ),
       );
+      if (recordReads && !_readRecorded && d.published.isNotEmpty) {
+        _readRecorded = true;
+        unawaited(_repository.recordRead(postId: postId, storyId: storyId));
+      }
     } on FeatureDisabledException {
       if (!isClosed && generation == _generation) {
         emit(state.copyWith(status: FullStoryStatus.failed, featureOff: true));

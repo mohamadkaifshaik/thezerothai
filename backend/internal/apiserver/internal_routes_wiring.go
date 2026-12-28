@@ -47,6 +47,7 @@ type internalRouteDeps struct {
 	beaconsRepo     *beacons.FirestoreRepo
 	beaconsSvc      beacons.Service
 	realtimeHub     *realtime.Hub
+	notifSlot       *emitterSlot
 }
 
 func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Logger, d internalRouteDeps) {
@@ -95,6 +96,9 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// The fold of the hot social counters (hot_counter_wiring.go) rides this hourly tick too: it is the only job dev has.
 	hotStep := newHotCounterStep(d.fsClient, cfg.Degraded == config.DegradedReadonly, log)
 	trendsTick = withHotCounterFold(trendsTick, hotStep, cfg.ProjectID, time.Now)
+	// So does the fold of Full Story opens into its contributors' totals (story_rewards_wiring.go), for the same reason.
+	storyStep := newStoryReadsStep(d.fsClient, ob, d.notifSlot, featureFlags, cfg.Degraded == config.DegradedReadonly, log)
+	trendsTick = withStoryReads(trendsTick, storyStep, cfg.ProjectID, time.Now)
 	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(trendsTick, ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, cfg.Degraded == config.DegradedReadonly, log, cfg.ProjectID))
 	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
@@ -111,11 +115,12 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// cannot starve the downstream outbox sweep (6 s max), billing webhook recovery (12 s max, >10 s provider budget),
 	// and view rollup steps.
 	const chainedPublishSweepDeadline = 10 * time.Second
-	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withHotCounterFold(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), hotStep, cfg.ProjectID, time.Now), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
+	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withStoryReads(withHotCounterFold(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), hotStep, cfg.ProjectID, time.Now), storyStep, cfg.ProjectID, time.Now), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
 	// The fold of the hot social counters alone, for an operator (dev folds only once an hour otherwise).
 	routes.internal("/internal/cron/hot-counter-fold", cronStepHandler(hotStep.run, hotCounterOp, viewRollupRouteDeadline, log, cfg.ProjectID))
+	routes.internal("/internal/cron/story-reads", cronStepHandler(storyStep.run, storyReadsOp, storyReadsRouteDeadline, log, cfg.ProjectID))
 	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep, log, cfg.ProjectID))
 	// The notifications-fanout push endpoint. Behind the OIDC verifier like every /internal/* route; the
 	// FEATURE_NOTIFICATIONS flag and DEGRADED_MODE=readonly are checked per event inside the handler, which then

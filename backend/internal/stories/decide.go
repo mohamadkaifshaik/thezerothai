@@ -25,6 +25,8 @@ const (
 	reasonNodeClosed    = "node_closed"
 	reasonCircular      = "circular_source"
 	reasonSourceTooNew  = "source_too_new"
+	// reasonDailyLimit: the guardrail of rewards.go (most of the account's last notes were not helpful).
+	reasonDailyLimit = "daily_limit"
 	// reasonLinkNotAllowed: only the post's own author may link it to an existing story, and never to a SCAM_WARNING one.
 	reasonLinkNotAllowed = "link_not_allowed"
 	// reasonStoryLocked: a SCAM_WARNING story takes no community context (its warning carries only what operators wrote).
@@ -79,9 +81,18 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 	if target == "" {
 		target = in.StoryID
 	}
+	node := &nodeDoc{
+		ID: in.NewNodeID, AuthorID: in.UID, Phase: in.Phase, Summary: in.Summary,
+		SourceURL: in.SourceURL, Status: nodePending, CreatedAt: in.Now, UpdatedAt: in.Now, RequestHash: in.RequestHash,
+		PostID: in.PostID, PostAuthorID: in.PostAuthorID, SourceKeys: posts.LinkKeys(in.SourceURL),
+		Reason: in.Reason, ShowAuthor: in.ShowAuthor,
+	}
 	plan := addPlan{Link: current == ""}
 	switch {
 	case target == "":
+		if in.Title == "" {
+			in.Title = titleOf(in.Reason)
+		}
 		if in.Title == "" {
 			return addPlan{}, apierr.Validation("title", "title is required for a new story")
 		}
@@ -104,7 +115,9 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 			return addPlan{}, precondition(reasonStoryFull, "this story has reached its limit of 100 context notes")
 		}
 		for _, n := range mine {
-			if n.Phase == in.Phase {
+			// One note per part of the story. "What happened later" is a part of its own: someone who added missing context
+			// can still come back with how it ended.
+			if n.Phase == in.Phase && givesOutcome(n) == givesOutcome(node) {
 				return addPlan{}, precondition(reasonAlreadyAdded, "you already added context to this part of the story")
 			}
 		}
@@ -113,12 +126,29 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 	}
 	plan.Story.NodeCount++
 	plan.Story.UpdatedAt = in.Now
-	plan.Node = &nodeDoc{
-		ID: in.NewNodeID, StoryID: plan.Story.ID, AuthorID: in.UID, Phase: in.Phase, Summary: in.Summary,
-		SourceURL: in.SourceURL, Status: nodePending, CreatedAt: in.Now, UpdatedAt: in.Now, RequestHash: in.RequestHash,
-		PostID: in.PostID, PostAuthorID: in.PostAuthorID, SourceKeys: posts.LinkKeys(in.SourceURL),
-	}
+	node.StoryID = plan.Story.ID
+	plan.Node = node
 	return plan, nil
+}
+
+// titleOf names a new story after the reason its first note was added for ("" for none). Like every title, it reaches
+// readers only once an operator approved it.
+func titleOf(reason string) string {
+	switch reason {
+	case whyMissingContext:
+		return "Missing context"
+	case whyOldClip:
+		return "Old clip"
+	case whyMisleading:
+		return "Misleading"
+	case whyEditedOrAI:
+		return "Edited or AI"
+	case whyScamOrFake:
+		return "Scam or fake"
+	case whyLaterUpdate:
+		return "Later update"
+	}
+	return ""
 }
 
 // voteInput is one VoteStoryNode call after the reads outside the transaction.

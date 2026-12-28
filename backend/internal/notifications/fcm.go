@@ -80,6 +80,8 @@ func pushText(t Type) (title, body string) {
 		return "Post approved", "A moderator approved your post. It's now in the community"
 	case TypeCommunityPostDeclined:
 		return "Post not approved", "A moderator didn't approve your post for a community"
+	case TypeStoryImpact:
+		return "Your context is helping people", "Your Full Story notes reached a new milestone"
 	}
 	return "Notification", "You have a new notification"
 }
@@ -247,6 +249,10 @@ func buildMessage(token string, p Push) *messaging.Message {
 	case p.Type.needsCommunity():
 		// A community push names the community instead of a post (no name, no text); the app deep-links to it.
 		data = map[string]string{"type": string(p.Type), "notificationId": notificationID, "communityId": p.CommunityID, "actorId": actorID}
+	}
+	if p.Type.actorless() {
+		// Names nothing but its own row; the app opens the recipient's own profile.
+		data = map[string]string{"type": string(p.Type), "notificationId": notificationID}
 	}
 	if p.PublicIDs && actorID == "" {
 		delete(data, "actorId")

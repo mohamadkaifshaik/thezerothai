@@ -1903,6 +1903,34 @@ variable "feature_full_story_percent" {
   }
 }
 
+variable "feature_story_rewards" {
+  description = "FEATURE_STORY_REWARDS rollout mode for Full Story contributor recognition (context points, tiers, impact card, milestones; needs FEATURE_FULL_STORY): off | allowlist | percent | on. Default off in every environment; ramp deliberately."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_story_rewards)
+    error_message = "feature_story_rewards must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_story_rewards_allowlist" {
+  description = "FEATURE_STORY_REWARDS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_story_rewards_percent" {
+  description = "FEATURE_STORY_REWARDS_PERCENT: integer 0-100, the share of users enabled in percent mode."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_story_rewards_percent >= 0 && var.feature_story_rewards_percent <= 100 && floor(var.feature_story_rewards_percent) == var.feature_story_rewards_percent
+    error_message = "feature_story_rewards_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_article_images" {
   description = "FEATURE_ARTICLE_IMAGES rollout mode for image blocks inside articles: off | allowlist | percent | on. Default off in every environment; ramp deliberately."
   type        = string

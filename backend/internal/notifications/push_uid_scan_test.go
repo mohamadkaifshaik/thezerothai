@@ -48,6 +48,8 @@ func scanEvent(ty Type) Event {
 		ev.CommunityID = communityA
 	case ty.needsPost():
 		ev.PostID = postA
+	case ty.actorless():
+		ev.Milestone = 10 // delivered once per recipient, about themselves (see the test)
 	}
 	return ev
 }
@@ -65,9 +67,9 @@ func TestUIDScan_PushPayloadsPerRecipient(t *testing.T) {
 			r.addDevice(scanUnflaggedUID, "dev-u", "tok-unflagged")
 
 			var out Outcome
-			if ty == TypeBadgeSync {
+			if ty == TypeBadgeSync || ty.actorless() {
 				for _, u := range []string{scanFlaggedUID, scanUnflaggedUID} {
-					o, err := r.f.Deliver(context.Background(), Event{Type: ty, ActorID: u, RecipientIDs: []string{u}, At: t0})
+					o, err := r.f.Deliver(context.Background(), Event{Type: ty, ActorID: u, RecipientIDs: []string{u}, Milestone: scanEvent(ty).Milestone, At: t0})
 					mustNoErr(t, err)
 					out.Pushed += o.Pushed
 				}
@@ -99,7 +101,11 @@ func TestUIDScan_PushPayloadsPerRecipient(t *testing.T) {
 				t.Errorf("flagged recipient: the actor has a public id, so the tombstone must not appear: %s", raw)
 			}
 			if !ty.pushOnly() {
-				if got := flagged.Data["actorId"]; got != wirePubID {
+				if got, named := flagged.Data["actorId"]; ty.actorless() {
+					if named {
+						t.Errorf("flagged recipient: an actorless push names %q", got)
+					}
+				} else if got != wirePubID {
 					t.Errorf("flagged recipient: actorId = %q, want the actor's public id", got)
 				}
 				stored := notificationID(ty, wireActorUID, scanEvent(ty).subject(), t0)
@@ -122,7 +128,11 @@ func TestUIDScan_PushPayloadsPerRecipient(t *testing.T) {
 				t.Errorf("unflagged recipient: the FCM message carries a public id: %s", raw)
 			}
 			if !ty.pushOnly() {
-				if got := unflagged.Data["actorId"]; got != wireActorUID {
+				if got, named := unflagged.Data["actorId"]; ty.actorless() {
+					if named {
+						t.Errorf("unflagged recipient: an actorless push names %q", got)
+					}
+				} else if got != wireActorUID {
 					t.Errorf("unflagged recipient: actorId = %q, want the stored uid", got)
 				}
 				if ty.ActorKeyedID() && !strings.HasSuffix(unflagged.Data["notificationId"], wireActorUID) {

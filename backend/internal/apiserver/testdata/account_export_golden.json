@@ -299,6 +299,8 @@
     "userId": "<uid:A>"
   },
   "stories": {
+    "contextPoints": [],
+    "contributor": [],
     "nodes": [],
     "stories": [],
     "votes": []

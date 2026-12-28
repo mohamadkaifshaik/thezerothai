@@ -314,10 +314,12 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			articlesv1connect.ArticleServicePublishArticleProcedure:    rlPostCreate,
 			articlesv1connect.ArticleServiceUpdateArticleProcedure:     rlPostCreate,
 			// Full Story: adding context shares the CreatePost budget, a vote the likes bucket, a report the report bucket;
-			// GetStory is a read on the default bucket.
+			// GetStory, GetContributorStats and ListMyStoryNodes are reads on the default bucket, and an open of a
+			// timeline (RecordStoryRead) shares the impressions bucket.
 			storiesv1connect.StoryServiceAddStoryNodeProcedure:                      rlPostCreate,
 			storiesv1connect.StoryServiceVoteStoryNodeProcedure:                     rlEngagement,
 			storiesv1connect.StoryServiceReportStoryNodeProcedure:                   rlReport,
+			storiesv1connect.StoryServiceRecordStoryReadProcedure:                   rlImpressions,
 			moderationv1connect.ModerationServiceReportContentProcedure:             rlReport,
 			engagementv1connect.EngagementServiceLikePostProcedure:                  rlEngagement,
 			engagementv1connect.EngagementServiceUnlikePostProcedure:                rlEngagement,

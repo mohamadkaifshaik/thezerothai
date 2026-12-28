@@ -72,6 +72,8 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/session/user_ids.dart';
 import '../../timeline/presentation/widgets/feed_end_marker.dart';
+import '../../stories/domain/stories_feature_flag.dart';
+import '../../stories/presentation/widgets/full_story_impact_card.dart';
 
 part 'profile_scroll_scaffold.dart';
 part 'profile_tabs_body.dart';
@@ -548,8 +550,8 @@ Future<void> _editProfile(BuildContext context) async {
   if (saved != null && !cubit.isClosed) cubit.profileUpdated(saved);
 }
 
-/// The header, with the non-blocking notice banner under it while there is
-/// one ([ProfileState.notice]): a saved copy shown offline, a failed refresh,
+/// The header, the person's Full Story impact (`story_rewards`), and between
+/// them the non-blocking notice banner while there is one ([ProfileState.notice]): a saved copy shown offline, a failed refresh,
 /// or a relationship that did not load. Its Retry refreshes the profile.
 Widget _header(
   BuildContext context,
@@ -567,21 +569,32 @@ Widget _header(
   );
   final notice = state.notice;
   final error = state.error;
-  if (notice == null || error == null) return header;
+  final impact =
+      isFeatureEnabled(context, kFeatureFullStory) &&
+      isFeatureEnabled(context, kFeatureStoryRewards);
+  if ((notice == null || error == null) && !impact) return header;
   final cubit = context.read<ProfileCubit>();
+  final userId = state.profile!.userId;
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       header,
-      AppNoticeBanner(
-        key: const ValueKey('profile-notice'),
-        message: profileNoticeMessage(notice, error),
-        retrying: state.refreshing,
-        onRetry: noticeCanRetry(error)
-            ? () => unawaited(cubit.refresh())
-            : null,
-      ),
+      if (notice != null && error != null)
+        AppNoticeBanner(
+          key: const ValueKey('profile-notice'),
+          message: profileNoticeMessage(notice, error),
+          retrying: state.refreshing,
+          onRetry: noticeCanRetry(error)
+              ? () => unawaited(cubit.refresh())
+              : null,
+        ),
+      if (impact)
+        FullStoryImpact(
+          key: ValueKey('full-story-impact-$userId'),
+          userId: userId,
+          own: state.isOwnProfile,
+        ),
     ],
   );
 }

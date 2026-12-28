@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -29,6 +31,10 @@ type memRepo struct {
 	posts   map[string]*memPost
 	voters  map[string]*voterDoc
 	claims  map[string]*claimDoc
+	// contributor totals, the ledger by record id, and the counted opens per story.
+	totals map[string]*contributorDoc
+	events map[string]*rewardEventDoc
+	reads  map[string]int
 }
 
 type memPost struct {
@@ -39,7 +45,8 @@ type memPost struct {
 }
 
 func newMemRepo() *memRepo {
-	return &memRepo{stories: map[string]*storyDoc{}, byNode: map[string]*nodeDoc{}, votesBy: map[string]*voteDoc{}, idem: map[string][2]string{}, posts: map[string]*memPost{}, voters: map[string]*voterDoc{}, claims: map[string]*claimDoc{}}
+	return &memRepo{stories: map[string]*storyDoc{}, byNode: map[string]*nodeDoc{}, votesBy: map[string]*voteDoc{}, idem: map[string][2]string{}, posts: map[string]*memPost{}, voters: map[string]*voterDoc{}, claims: map[string]*claimDoc{},
+		totals: map[string]*contributorDoc{}, events: map[string]*rewardEventDoc{}, reads: map[string]int{}}
 }
 
 func (m *memRepo) story(_ context.Context, id string) (*storyDoc, error) {
@@ -122,6 +129,11 @@ func (m *memRepo) add(_ context.Context, in addInput) (addResult, error) {
 	if err != nil {
 		return addResult{}, err
 	}
+	c := m.contributor(in.UID)
+	if err = c.countAdd(in.Now); err != nil {
+		return addResult{}, err
+	}
+	m.totals[in.UID] = c
 	m.stories[plan.Story.ID] = plan.Story
 	m.byNode[plan.Node.ID] = plan.Node
 	if plan.Link {
@@ -155,7 +167,70 @@ func (m *memRepo) state(uid, nodeID string) (*nodeDoc, *storyDoc, *voteDoc, erro
 	return n, m.stories[n.StoryID], m.votesBy[voteDocID(nodeID, uid)], nil
 }
 
+// contributor is a copy of uid's totals (empty when it has none).
+func (m *memRepo) contributor(uid string) *contributorDoc {
+	if c, ok := m.totals[uid]; ok {
+		cp := *c
+		return &cp
+	}
+	return &contributorDoc{}
+}
+
+func (m *memRepo) contributors(_ context.Context, uids []string) (map[string]*contributorDoc, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]*contributorDoc{}
+	for _, uid := range uids {
+		if _, ok := m.totals[uid]; ok {
+			out[uid] = m.contributor(uid)
+		}
+	}
+	return out, nil
+}
+
+func (m *memRepo) myNodes(_ context.Context, uid, after string, limit int) ([]*nodeDoc, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if n, ok := m.byNode[after]; after != "" && (!ok || n.AuthorID != uid) {
+		return nil, ErrNodeNotFound
+	}
+	var out []*nodeDoc
+	for _, n := range m.byNode {
+		if n.AuthorID == uid && (after == "" || n.ID < after) { // the test ids grow with time
+			cp := *n
+			out = append(out, &cp)
+		}
+	}
+	slices.SortFunc(out, func(a, b *nodeDoc) int { return strings.Compare(b.ID, a.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
+func (m *memRepo) wroteIn(_ context.Context, uid, storyID string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, n := range m.byNode {
+		if n.StoryID == storyID && n.AuthorID == uid {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (m *memRepo) addRead(_ context.Context, storyID string, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reads[storyID]++
+	return nil
+}
+
 func (m *memRepo) commit(res voteResult, uid, nodeID string) {
+	if res.Transition != transitionNone && needsSettle(res.Node) {
+		c := m.contributor(res.Node.AuthorID)
+		if ev := settle(res.Node, c, res.Node.UpdatedAt); ev != nil {
+			m.events[ev.id()] = ev
+		}
+		m.totals[res.Node.AuthorID] = c
+	}
 	m.votesBy[voteDocID(nodeID, uid)] = res.Mine
 	m.byNode[nodeID] = res.Node
 	m.stories[res.Story.ID] = res.Story
@@ -298,7 +373,7 @@ func newTestServer(t *testing.T) (*Server, *memRepo) {
 			verified bool
 		}{created: old}
 	}
-	s := &Server{repo: repo, audience: fakeAudience{repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock()}
+	s := &Server{repo: repo, audience: fakeAudience{repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock(), readers: newReaders()}
 	return s, repo
 }
 

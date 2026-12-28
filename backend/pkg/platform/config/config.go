@@ -508,6 +508,11 @@ type Config struct {
 	// post producer, the create-time scam-link check and Explore's misleading filter. FEATURE_FULL_STORY[_ALLOWLIST|_PERCENT],
 	// default off in every environment; globally off is the kill switch (no pill, no link check).
 	FeatureFullStory flags.Spec
+	// FeatureStoryRewards is the flag (wire name `story_rewards`) of Full Story contributor recognition: who sees context
+	// points, tiers, the impact card and milestone notifications, and whose opens count as people helped. It needs
+	// FeatureFullStory. The points themselves are kept whenever notes are, so turning it on later shows the true history.
+	// FEATURE_STORY_REWARDS[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureStoryRewards flags.Spec
 	// FeaturePublicIDs is the flag (wire name `public_ids`) for the opaque public user id ("u" + 26 base32 characters)
 	// that replaces the Firebase uid on the wire. FEATURE_PUBLIC_IDS[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Not globally off (on or any rollout): identity mints an id for every account at signup and lazily on
@@ -1619,6 +1624,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureStoryRewards, err := flags.LoadSpec("STORY_REWARDS", "story_rewards", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureGroups, err := flags.LoadSpec("GROUPS", "groups", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1917,6 +1926,7 @@ func Load() (Config, error) {
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,
 		ChatMediaBucket:              getenv("CHAT_MEDIA_BUCKET", projectID+"-chat-media"),
 		FeatureFullStory:             featureFullStory,
+		FeatureStoryRewards:          featureStoryRewards,
 		FeaturePublicIDs:             featurePublicIDs,
 		FeaturePolls:                 featurePolls,
 		FeatureDrafts:                featureDrafts,

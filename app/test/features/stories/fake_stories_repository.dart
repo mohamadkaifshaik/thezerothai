@@ -4,12 +4,20 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Full Story button's tooltip. `find.byTooltip` skips one that is left out
+/// of the semantics (the button's own label says it).
+Finder findStoryTooltip(String message) =>
+    find.byWidgetPredicate((w) => w is Tooltip && w.message == message);
 
 pb.StorySummary storySummary({
   String id = 's1',
   StoryStatus status = StoryStatus.STORY_STATUS_DEVELOPING,
   StoryType type = StoryType.STORY_TYPE_EVENT,
   int published = 1,
+  int pending = 0,
   String title = 'Bridge collapse clip',
 }) => pb.StorySummary(
   storyId: id,
@@ -17,6 +25,7 @@ pb.StorySummary storySummary({
   status: status,
   storyType: type,
   publishedNodeCount: published,
+  pendingNodeCount: pending,
 );
 
 pb.StoryNode storyNode(
@@ -56,6 +65,16 @@ class FakeStoriesRepository implements StoriesRepository {
   final votes = <(String, StoryVote)>[];
   final reports = <String>[];
   final adds = <Map<String, Object>>[];
+  final reads = <(String, String)>[];
+
+  /// What contributorStats answers per user id ('' is the viewer), else
+  /// [statsError] or an empty answer.
+  final stats = <String, pb.ContributorStats>{};
+  AppException? statsError;
+
+  /// The pages of myNodes, by token.
+  final myPages = <String, pb.ListMyStoryNodesResponse>{};
+  AppException? myNodesError;
 
   /// The post each call named (getStory, vote, report), in order.
   final postIds = <String>[];
@@ -81,8 +100,10 @@ class FakeStoriesRepository implements StoriesRepository {
     String title = '',
     StoryType type = StoryType.STORY_TYPE_EVENT,
     required StoryPhase phase,
+    StoryReason reason = StoryReason.STORY_REASON_UNSPECIFIED,
     required String summary,
-    required String sourceUrl,
+    String sourceUrl = '',
+    bool showAuthor = false,
     String? idempotencyKey,
   }) async {
     adds.add({
@@ -94,6 +115,8 @@ class FakeStoriesRepository implements StoriesRepository {
       'phase': phase,
       'summary': summary,
       'sourceUrl': sourceUrl,
+      'reason': reason,
+      'showAuthor': showAuthor,
     });
     final e = addError;
     if (e != null) throw e;
@@ -129,5 +152,25 @@ class FakeStoriesRepository implements StoriesRepository {
     reports.add(nodeId);
     final e = reportError;
     if (e != null) throw e;
+  }
+
+  @override
+  Future<void> recordRead({
+    required String postId,
+    required String storyId,
+  }) async => reads.add((postId, storyId));
+
+  @override
+  Future<pb.ContributorStats> contributorStats({String userId = ''}) async {
+    final e = statsError;
+    if (e != null) throw e;
+    return stats[userId] ?? pb.ContributorStats();
+  }
+
+  @override
+  Future<pb.ListMyStoryNodesResponse> myNodes({String pageToken = ''}) async {
+    final e = myNodesError;
+    if (e != null) throw e;
+    return myPages[pageToken] ?? pb.ListMyStoryNodesResponse();
   }
 }

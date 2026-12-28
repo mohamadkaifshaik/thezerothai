@@ -425,7 +425,7 @@ func uidScanCaseTable() map[string]uidScanCase {
 		storiesv1connect.StoryServiceAddStoryNodeProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story is off on the emulator chain and the scanner may be too new to add context; either answer is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &storiesv1.AddStoryNodeRequest{PostId: w.APost, Title: "Scan story", StoryType: storiesv1.StoryType_STORY_TYPE_EVENT,
-					Phase: storiesv1.StoryPhase_STORY_PHASE_BEFORE, Summary: "Scan context", SourceUrl: "https://example.org/scan", IdempotencyKey: uidScanKey("snode")}
+					Phase: storiesv1.StoryPhase_STORY_PHASE_BEFORE, Summary: "Scan context note", SourceUrl: "https://example.org/scan", IdempotencyKey: uidScanKey("snode")}
 			}},
 		storiesv1connect.StoryServiceVoteStoryNodeProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story is off on the emulator chain and the world seeds no story node; either answer is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
@@ -434,6 +434,18 @@ func uidScanCaseTable() map[string]uidScanCase {
 		storiesv1connect.StoryServiceReportStoryNodeProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story is off on the emulator chain and the world seeds no story node; either answer is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &storiesv1.ReportStoryNodeRequest{NodeId: "uidscan-node", IdempotencyKey: uidScanKey("sreport")}
+			}},
+		storiesv1connect.StoryServiceGetContributorStatsProcedure: {Phase: uidScanRead, Want: "any", Why: "full_story and story_rewards are off on the emulator chain; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.GetContributorStatsRequest{UserId: v.id(w.F)}
+			}},
+		storiesv1connect.StoryServiceListMyStoryNodesProcedure: {Phase: uidScanRead, Want: "any", Why: "full_story and story_rewards are off on the emulator chain; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.ListMyStoryNodesRequest{PageSize: 20}
+			}},
+		storiesv1connect.StoryServiceRecordStoryReadProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story and story_rewards are off on the emulator chain and the world seeds no story; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.RecordStoryReadRequest{StoryId: "uidscan-story", PostId: w.APost}
 			}},
 
 		// ---- identity ----

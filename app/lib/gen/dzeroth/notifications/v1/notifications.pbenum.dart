@@ -142,6 +142,13 @@ class NotificationType extends $pb.ProtobufEnum {
       NotificationType._(23,
           _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED');
 
+  /// The caller's Full Story notes reached a fixed milestone of people helped (milestone: 10, 50, 250, 1,000 or 10,000).
+  /// Nobody did it: actor is unset and actor_count is 0; post_id is empty. One row per milestone, ever. Tapping opens the
+  /// caller's own profile.
+  static const NotificationType NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE =
+      NotificationType._(
+          24, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE');
+
   static const $core.List<NotificationType> values = <NotificationType>[
     NOTIFICATION_TYPE_UNSPECIFIED,
     NOTIFICATION_TYPE_FOLLOW,
@@ -167,10 +174,11 @@ class NotificationType extends $pb.ProtobufEnum {
     NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED,
     NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED,
     NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED,
+    NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE,
   ];
 
   static final $core.List<NotificationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 23);
+      $pb.ProtobufEnum.$_initByValueList(values, 24);
   static NotificationType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

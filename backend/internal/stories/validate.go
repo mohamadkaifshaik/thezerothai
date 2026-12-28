@@ -27,7 +27,7 @@ func cleanText(s string) (string, bool) {
 	return s, true
 }
 
-// validateSummary is the node text rule: 1-280 code points of plain text, trimmed.
+// validateSummary is the node text rule: 15-280 code points of plain text, trimmed.
 func validateSummary(raw string) (string, error) {
 	s, ok := cleanText(raw)
 	switch n := utf8.RuneCountInString(s); {
@@ -35,6 +35,8 @@ func validateSummary(raw string) (string, error) {
 		return "", apierr.Validation("summary", "summary contains characters that are not allowed")
 	case n == 0:
 		return "", apierr.Validation("summary", "summary is required")
+	case n < MinSummaryRunes:
+		return "", apierr.Validation("summary", "summary must be at least 15 characters")
 	case n > MaxSummaryRunes:
 		return "", apierr.Validation("summary", "summary must be at most 280 characters")
 	}

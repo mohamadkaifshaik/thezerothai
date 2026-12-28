@@ -120,6 +120,10 @@ const (
 	// author's own and stays on their profile) and follow the rules of the types above.
 	TypeCommunityPostApproved Type = "community_post_approved"
 	TypeCommunityPostDeclined Type = "community_post_declined"
+	// TypeStoryImpact tells an account that its Full Story notes reached a fixed milestone of people helped
+	// (Event.Milestone). Nobody did it: ActorID is the recipient itself, and neither the row nor the push names an actor.
+	// One row per milestone ever (at most five an account), normal priority.
+	TypeStoryImpact Type = "story_impact"
 )
 
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName). notifications cannot import messaging,
@@ -135,7 +139,7 @@ var allTypes = []Type{
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
 	TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved,
-	TypeCommunityPostApproved, TypeCommunityPostDeclined,
+	TypeCommunityPostApproved, TypeCommunityPostDeclined, TypeStoryImpact,
 }
 
 // Valid reports whether t is a known type.
@@ -212,7 +216,7 @@ func WireNotificationID(storedID string, t Type, actorPublicID string) string {
 
 // needsPost reports whether events of type t must name a post.
 func (t Type) needsPost() bool {
-	return !t.needsBeacon() && !t.needsCommunity() && !t.pushOnly() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
+	return !t.needsBeacon() && !t.needsCommunity() && !t.pushOnly() && !t.actorless() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
 }
 
 // needsBeacon reports whether events of type t must name a beacon (and never a post).
@@ -227,6 +231,10 @@ func (t Type) needsCommunity() bool {
 		t == TypeCommunityJoinRequest || t == TypeCommunityJoinApproved || t == TypeCommunityPostApproved ||
 		t == TypeCommunityPostDeclined
 }
+
+// actorless reports whether type t is something nobody did: the event names its one recipient as the actor, and the row
+// and the push name no one.
+func (t Type) actorless() bool { return t == TypeStoryImpact }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
 func (t Type) pushOnly() bool {
@@ -250,7 +258,7 @@ func (t Type) silentPush() bool {
 // allowsSelfRecipient reports whether events of type t may target the actor's own other devices (e.g., an MLS
 // commit/welcome adding one of the caller's own devices).
 func (t Type) allowsSelfRecipient() bool {
-	return t == TypeMessageSync || t == TypeGroupSync || t == TypeBadgeSync
+	return t == TypeMessageSync || t == TypeGroupSync || t == TypeBadgeSync || t.actorless()
 }
 
 // postBearing reports whether a row of type t exposes a post of the actor to the recipient, so an actor the recipient
@@ -289,6 +297,8 @@ type Event struct {
 	BeaconID string
 	// CommunityID is the 19-digit community (the community types only; additive, wire v stays 1).
 	CommunityID string
+	// Milestone is the people-helped total reached (TypeStoryImpact only; additive, wire v stays 1).
+	Milestone int64
 	// PreviousStartAt and StartAt say that a TypeBeaconUpdated moved the plan's start, and from when to when; both zero
 	// for a change of duration or cost and for every other type (additive, wire v stays 1). Never in a push.
 	PreviousStartAt, StartAt time.Time
@@ -320,7 +330,7 @@ type Notification struct {
 	ID   string
 	Type Type
 	// Actor is the most recent actor; ActorIDs are the last MaxActorIDs distinct actors folded into the row (>= 1, but
-	// none on a row whose actor was already gone: Actor is then goneHost, without an id).
+	// none on a row whose actor was already gone: Actor is then goneHost, without an id; and none on an actorless row).
 	Actor    Actor
 	ActorIDs []string
 	// ActorCount is every distinct actor folded in (>= len(ActorIDs); 0 on rows written before the field).
@@ -330,6 +340,8 @@ type Notification struct {
 	BeaconID string
 	// CommunityID is the subject community of a community-type row (empty otherwise).
 	CommunityID string
+	// Milestone is the people-helped total of a TypeStoryImpact row (0 otherwise).
+	Milestone int64
 	// PreviousStartAt and StartAt are the plan's start before and after the edit of a TypeBeaconUpdated row that moved it
 	// (both zero otherwise, and on rows written before the fields).
 	PreviousStartAt, StartAt time.Time

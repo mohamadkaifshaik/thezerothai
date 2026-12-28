@@ -9,7 +9,8 @@ import (
 var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 func pendingNode(phase string) *nodeDoc {
-	return &nodeDoc{ID: "1000000000000000001", StoryID: "2000000000000000001", AuthorID: "author", Phase: phase, Status: nodePending}
+	return &nodeDoc{ID: "1000000000000000001", StoryID: "2000000000000000001", AuthorID: "author", Phase: phase, Status: nodePending,
+		SourceURL: "https://news.example.com/bridge"}
 }
 
 func newStory() *storyDoc { return &storyDoc{ID: "2000000000000000001", Status: storyDeveloping} }
@@ -43,7 +44,7 @@ func TestPromotableBoundary(t *testing.T) {
 		{100, 34, false},
 	}
 	for _, c := range cases {
-		n := &nodeDoc{Helpful: c.helpful, Unhelpful: c.unhelpful}
+		n := &nodeDoc{Helpful: c.helpful, Unhelpful: c.unhelpful, SourceURL: "https://news.example.com/bridge"}
 		if got := promotable(n); got != c.want {
 			t.Errorf("promotable(helpful=%d, unhelpful=%d) = %v, want %v", c.helpful, c.unhelpful, got, c.want)
 		}

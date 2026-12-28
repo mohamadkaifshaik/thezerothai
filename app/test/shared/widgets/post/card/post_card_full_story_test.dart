@@ -5,17 +5,20 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
-import 'package:dzeroth/features/stories/presentation/widgets/add_context_sheet.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/quick_full_story_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as st;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../../features/stories/fake_stories_repository.dart';
 
@@ -63,6 +66,11 @@ void main() {
     WidgetTester tester,
     pb.PostView v, {
     Set<String> flags = const {'posts', 'full_story'},
+    Duration accountAge = const Duration(days: 90),
+    PostActions? actions,
+    bool inConversation = false,
+    double width = 415,
+    double textScale = 1,
   }) async {
     final onboarding = _MockOnboardingBloc();
     whenListen(
@@ -71,10 +79,19 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         enabledFeatures: flags,
+        // Old enough for its ratings to count.
+        profile: identity.Profile(
+          userId: 'me',
+          createdAt: Timestamp.fromDateTime(
+            DateTime.now().subtract(accountAge),
+          ),
+        ),
       ),
     );
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.6;
+    tester.view.physicalSize = Size(width * 2, 920 * 2);
+    tester.view.devicePixelRatio = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MultiRepositoryProvider(
@@ -95,6 +112,8 @@ void main() {
                   now: DateTime.now(),
                   viewerUserId: 'me',
                   onOpenLink: opened.add,
+                  actions: actions,
+                  inConversation: inConversation,
                 ),
               ),
             ),
@@ -126,21 +145,18 @@ void main() {
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
     }
-    expect(find.text('Add Missing Context'), findsNothing);
+    expect(find.text('Add Full Story'), findsNothing);
   });
 
-  testWidgets('the menu offers Add Missing Context', (tester) async {
+  testWidgets('without an action row the menu offers Add Full Story', (
+    tester,
+  ) async {
     await pumpCard(tester, view());
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add Missing Context'));
+    await tester.tap(find.text('Add Full Story'));
     await tester.pumpAndSettle();
-    expect(find.byType(AddContextForm), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('add-context-title')),
-      findsOneWidget,
-      reason: 'the post has no story yet',
-    );
+    expect(find.byType(QuickFullStorySheet), findsOneWidget);
   });
 
   testWidgets('context all in review opens from the menu, to be rated', (
@@ -151,7 +167,10 @@ void main() {
       published: const [],
       pending: [storyNode('n1', summary: 'Filmed in 2019.')],
     );
-    await pumpCard(tester, view(story: storySummary(published: 0, title: '')));
+    await pumpCard(
+      tester,
+      view(story: storySummary(published: 0, pending: 1, title: '')),
+    );
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rate Full Story context'));
@@ -166,7 +185,7 @@ void main() {
       await pumpCard(tester, view(story: story));
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
-      expect(find.text('Add Missing Context'), findsOneWidget);
+      expect(find.text('Add Full Story'), findsOneWidget);
       expect(find.text('Rate Full Story context'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     }
@@ -183,7 +202,7 @@ void main() {
     if (find.byTooltip('More options').evaluate().isNotEmpty) {
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
-      expect(find.text('Add Missing Context'), findsNothing);
+      expect(find.text('Add Full Story'), findsNothing);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
     }
@@ -330,5 +349,164 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Read before you open this link'), findsNothing);
     expect(opened.single.host, 'news.example.com');
+  });
+
+  group('the action row button', () {
+    PostActions row() => PostActions(
+      onReply: () {},
+      onRepost: () {},
+      onLike: () {},
+      onBookmark: () {},
+      onShare: () {},
+    );
+    final button = find.byKey(const ValueKey('full-story-action'));
+
+    testWidgets('no story: a quiet book that opens the quick form, and no '
+        'second entry in the menu', (tester) async {
+      await pumpCard(tester, view(), actions: row());
+      expect(findStoryTooltip('Add Full Story'), findsOneWidget);
+      expect(find.byKey(const ValueKey('full-story-dot')), findsNothing);
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Full Story'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuickFullStorySheet), findsOneWidget);
+    });
+
+    testWidgets('notes in review: a dot, and a tap goes straight to rating', (
+      tester,
+    ) async {
+      repo.detail = StoryDetail(
+        summary: storySummary(published: 0, pending: 1, title: ''),
+        published: const [],
+        pending: [storyNode('n1', summary: 'Filmed in 2019.')],
+      );
+      final v = view(story: storySummary(published: 0, pending: 1, title: ''));
+      await pumpCard(tester, v, actions: row());
+      expect(findStoryTooltip('Review Full Story'), findsOneWidget);
+      final dot = find.byKey(const ValueKey('full-story-dot'));
+      expect(tester.getSize(dot), const Size.square(7));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Filmed in 2019.'), findsOneWidget);
+    });
+
+    testWidgets('an account too new to rate is asked to add, not to review', (
+      tester,
+    ) async {
+      final v = view(story: storySummary(published: 0, pending: 1, title: ''));
+      await pumpCard(
+        tester,
+        v,
+        actions: row(),
+        accountAge: const Duration(days: 8),
+      );
+      expect(findStoryTooltip('Add Full Story'), findsOneWidget);
+      expect(find.byKey(const ValueKey('full-story-dot')), findsNothing);
+    });
+
+    testWidgets('published context: one pill, in the row, that opens the '
+        'timeline', (tester) async {
+      await pumpCard(tester, view(story: storySummary()), actions: row());
+      expect(findStoryTooltip('Read Full Story'), findsOneWidget);
+      expect(find.byKey(const ValueKey('full-story-pill')), findsNothing);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+    });
+
+    testWidgets('a scam warning keeps its red pill and has no button', (
+      tester,
+    ) async {
+      final scam = storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING);
+      await pumpCard(tester, view(story: scam), actions: row());
+      expect(button, findsNothing);
+      expect(find.byKey(const ValueKey('full-story-pill')), findsOneWidget);
+    });
+
+    testWidgets('a repost adds and reads through its original', (tester) async {
+      final repost = pb.PostView(
+        post: pb.Post(
+          postId: '0000000000000000002',
+          kind: PostKind.POST_KIND_REPOST,
+          author: common.AuthorSnapshot(userId: 'u1', handle: 'alice'),
+          embedded: pb.EmbeddedPost(
+            postId: '0000000000000000001',
+            text: 'original',
+            author: common.AuthorSnapshot(userId: 'u2', handle: 'bob'),
+          ),
+        ),
+      );
+      await pumpCard(tester, repost, actions: row());
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('quick-story-summary')),
+        'Filmed in 2019, not now.',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('quick-story-submit')));
+      await tester.pumpAndSettle();
+      expect(repo.adds.single['postId'], '0000000000000000001');
+    });
+
+    testWidgets('replies stay calm: a button only where there is context, the '
+        'menu elsewhere', (tester) async {
+      await pumpCard(tester, view(), actions: row(), inConversation: true);
+      expect(button, findsNothing);
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Full Story'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await pumpCard(
+        tester,
+        view(story: storySummary()),
+        actions: row(),
+        inConversation: true,
+      );
+      expect(button, findsOneWidget);
+    });
+
+    testWidgets('flag off: no button', (tester) async {
+      await pumpCard(tester, view(), actions: row(), flags: const {'posts'});
+      expect(button, findsNothing);
+    });
+
+    for (final inConversation in [false, true]) {
+      for (final width in const [320.0, 360.0, 390.0, 600.0, 1280.0]) {
+        testWidgets('${inConversation ? 'a reply' : 'a feed row'} at $width: '
+            'nothing overflows, and the row stays on one line from 360', (
+          tester,
+        ) async {
+          await pumpCard(
+            tester,
+            view(story: storySummary()),
+            actions: row(),
+            width: width,
+            inConversation: inConversation,
+          );
+          expect(tester.takeException(), isNull);
+          final bar = tester.getRect(find.byType(PostActionBar));
+          final pill = tester.getRect(button);
+          expect(pill.right, lessThanOrEqualTo(width));
+          if (width >= 360) expect(bar.height, lessThanOrEqualTo(48));
+        });
+      }
+    }
+
+    testWidgets('large text on a phone: nothing overflows', (tester) async {
+      await pumpCard(
+        tester,
+        view(story: storySummary()),
+        actions: row(),
+        width: 360,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(button, findsOneWidget);
+    });
   });
 }

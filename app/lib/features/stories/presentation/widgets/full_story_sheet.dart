@@ -10,24 +10,25 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
-import '../../../../shared/widgets/primitives/buttons/app_focus_edge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_focus_ring.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
 import '../bloc/full_story_cubit.dart';
-import 'add_context_sheet.dart';
+import 'contributor_badge.dart';
 import 'full_story_pill.dart';
+import 'quick_full_story_sheet.dart';
 import 'story_guards.dart';
 
 /// Opens [postId]'s Full Story: the Timeline (BEFORE / this post / AFTER)
-/// and Pending Review, where people rate new notes, with "+ Add Missing
-/// Context" at the bottom. [summary] is what the feed already knows; the
+/// and Pending Review, where people rate new notes, with "Add context" at the
+/// bottom. [summary] is what the feed already knows; the
 /// sheet loads the rest. [pending] opens it on Pending Review.
 Future<void> showFullStorySheet(
   BuildContext context, {
@@ -35,23 +36,28 @@ Future<void> showFullStorySheet(
   required String postId,
   required pb.StorySummary summary,
   bool pending = false,
-}) => showAppSheet<void>(
-  context: context,
-  semanticLabel: 'Full story',
-  builder: (_) => BlocProvider(
-    create: (_) => FullStoryCubit(
-      repository: repository,
-      postId: postId,
-      storyId: summary.storyId,
-      initial: summary,
-    )..load(),
-    child: FullStorySheet(
-      repository: repository,
-      postId: postId,
-      pending: pending,
+}) {
+  // Opened to rate, not to read.
+  final recordReads = !pending && storyRewardsOn(context);
+  return showAppSheet<void>(
+    context: context,
+    semanticLabel: 'Full story',
+    builder: (_) => BlocProvider(
+      create: (_) => FullStoryCubit(
+        repository: repository,
+        postId: postId,
+        storyId: summary.storyId,
+        recordReads: recordReads,
+        initial: summary,
+      )..load(),
+      child: FullStorySheet(
+        repository: repository,
+        postId: postId,
+        pending: pending,
+      ),
     ),
-  ),
-);
+  );
+}
 
 class FullStorySheet extends StatelessWidget {
   const FullStorySheet({
@@ -70,7 +76,7 @@ class FullStorySheet extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     final cubit = context.read<FullStoryCubit>();
     final tabs = DefaultTabController.maybeOf(context);
-    final r = await showAddContextSheet(
+    final r = await showQuickFullStorySheet(
       context,
       repository: repository,
       postId: postId,
@@ -108,25 +114,25 @@ class FullStorySheet extends StatelessWidget {
                   ),
                   child: _Header(summary: summary),
                 ),
-                TabBar(
-                  tabs: [
-                    const Tab(
-                      child: AppFocusEdge(
-                        outset: AppFocusEdge.aroundText,
-                        child: Text('Timeline'),
-                      ),
-                    ),
-                    Tab(
-                      child: AppFocusEdge(
-                        outset: AppFocusEdge.aroundText,
-                        child: Text(
-                          state.pending.isEmpty
+                ListenableBuilder(
+                  listenable: DefaultTabController.of(context),
+                  builder: (context, _) {
+                    final controller = DefaultTabController.of(context);
+                    return AppTabBar(
+                      semanticLabel: 'Full story',
+                      controller: controller,
+                      selectedIndex: controller.index,
+                      onChanged: controller.animateTo,
+                      tabs: [
+                        const AppTab(label: 'Timeline'),
+                        AppTab(
+                          label: state.pending.isEmpty
                               ? 'Pending Review'
                               : 'Pending Review (${state.pending.length})',
                         ),
-                      ),
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
                 Flexible(
                   child: ConstrainedBox(
@@ -161,7 +167,7 @@ class FullStorySheet extends StatelessWidget {
                         ),
                         child: AppPillButton(
                           key: const ValueKey('full-story-add'),
-                          label: 'Add Missing Context',
+                          label: 'Add context',
                           icon: DzIcons.plus,
                           stretch: true,
                           onPressed: postId.isEmpty
@@ -361,7 +367,7 @@ class _Pending extends StatelessWidget {
   Widget build(BuildContext context) {
     if (state.pending.isEmpty) {
       return const AppEmptyView(
-        title: 'No notes are waiting for review. Add missing context below.',
+        title: 'No notes are waiting for review. Add context below.',
         centered: true,
       );
     }
@@ -531,33 +537,40 @@ class _NodeCard extends StatelessWidget {
               padding: const EdgeInsets.only(right: AppSpacing.sm),
               child: Text(node.summary, style: theme.textTheme.bodyMedium),
             ),
+            if (!pending) _Byline(node: node),
             const SizedBox(height: AppSpacing.sm),
-            AppFocusRing(
-              child: ActionChip(
-                key: ValueKey('story-source-${node.nodeId}'),
-                avatar: _lookalike
-                    ? DzIcon(
-                        DzIcons.warning,
-                        key: ValueKey('story-source-lookalike-${node.nodeId}'),
-                        size: 16,
-                        color: theme.colorScheme.error,
-                        semanticLabel: 'Address can imitate another site',
-                      )
-                    : const DzIcon(DzIcons.link, size: 16),
-                label: ConstrainedBox(
-                  // A long host ends in an ellipsis instead of running off a
-                  // 320 dp screen; the full address is the tooltip.
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(
-                    sourceChipLabel(node),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            _SourceTag(linked: node.sourceUrl.isNotEmpty),
+            if (node.sourceUrl.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              AppFocusRing(
+                child: ActionChip(
+                  key: ValueKey('story-source-${node.nodeId}'),
+                  avatar: _lookalike
+                      ? DzIcon(
+                          DzIcons.warning,
+                          key: ValueKey(
+                            'story-source-lookalike-${node.nodeId}',
+                          ),
+                          size: 16,
+                          color: theme.colorScheme.error,
+                          semanticLabel: 'Address can imitate another site',
+                        )
+                      : const DzIcon(DzIcons.link, size: 16),
+                  label: ConstrainedBox(
+                    // A long host ends in an ellipsis instead of running off a
+                    // 320 dp screen; the full address is the tooltip.
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Text(
+                      sourceChipLabel(node),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
+                  tooltip: node.sourceUrl,
+                  onPressed: () => _openSource(context),
                 ),
-                tooltip: node.sourceUrl,
-                onPressed: () => _openSource(context),
               ),
-            ),
+            ],
             if (pending) ...[
               const SizedBox(height: AppSpacing.sm),
               if (node.authoredByViewer)
@@ -581,6 +594,76 @@ class _NodeCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Whether a note cites something: raters weigh one that does not more
+/// carefully (and it needs more of them).
+class _SourceTag extends StatelessWidget {
+  const _SourceTag({required this.linked});
+
+  final bool linked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = linked
+        ? context.appColors.accentText
+        : theme.colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DzIcon(
+          linked ? DzIcons.checkCircle : DzIcons.info,
+          size: 14,
+          color: color,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Flexible(
+          child: Text(
+            linked ? 'Source linked' : 'No link attached',
+            style: theme.textTheme.labelMedium?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Who a published note is from: its author when they chose to be named, else
+/// a community member.
+class _Byline extends StatelessWidget {
+  const _Byline({required this.node});
+
+  final pb.StoryNode node;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs, right: AppSpacing.sm),
+      child: node.hasAuthor()
+          ? Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Context by @${node.author.handle}', style: style),
+                if (node.authorTier !=
+                    ContributorTier.CONTRIBUTOR_TIER_UNSPECIFIED)
+                  ContributorBadge(tier: node.authorTier, compact: true),
+              ],
+            )
+          : Text(
+              node.authoredByViewer
+                  ? 'Your note, shown without your name'
+                  : 'Context by a community member',
+              style: style,
+            ),
     );
   }
 }

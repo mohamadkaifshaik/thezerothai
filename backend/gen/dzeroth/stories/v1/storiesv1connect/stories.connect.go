@@ -44,6 +44,15 @@ const (
 	// StoryServiceReportStoryNodeProcedure is the fully-qualified name of the StoryService's
 	// ReportStoryNode RPC.
 	StoryServiceReportStoryNodeProcedure = "/dzeroth.stories.v1.StoryService/ReportStoryNode"
+	// StoryServiceGetContributorStatsProcedure is the fully-qualified name of the StoryService's
+	// GetContributorStats RPC.
+	StoryServiceGetContributorStatsProcedure = "/dzeroth.stories.v1.StoryService/GetContributorStats"
+	// StoryServiceListMyStoryNodesProcedure is the fully-qualified name of the StoryService's
+	// ListMyStoryNodes RPC.
+	StoryServiceListMyStoryNodesProcedure = "/dzeroth.stories.v1.StoryService/ListMyStoryNodes"
+	// StoryServiceRecordStoryReadProcedure is the fully-qualified name of the StoryService's
+	// RecordStoryRead RPC.
+	StoryServiceRecordStoryReadProcedure = "/dzeroth.stories.v1.StoryService/RecordStoryRead"
 )
 
 // StoryServiceClient is a client for the dzeroth.stories.v1.StoryService service.
@@ -56,14 +65,16 @@ type StoryServiceClient interface {
 	// named title, or, for the post's own author only, to story_id (an existing story of the same incident; never a
 	// SCAM_WARNING story, which only operators link). The link and the node are written in one transaction.
 	//
-	// Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
-	// URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
+	// Errors: VALIDATION for a bad field (field = "summary" (15-280 code points), "source_url" (empty, or an absolute http
+	// or https URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created without a reason), "phase", "story_id",
 	// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
 	// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
 	// "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
 	// not write, or a SCAM_WARNING story), "story_locked" (the post's story is a SCAM_WARNING: it takes no community
 	// context), "post_kind" (a REPOST row: add context to the
-	// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+	// original), "already_added" (the caller already has a node in this phase of this story; in AFTER, one that says how it ended
+	// and one that does not), "daily_limit" (the account's recent notes were mostly not helpful, so it may add 5 a day),
+	// "story_full" (100 nodes),
 	// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
 	// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
 	// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
@@ -95,6 +106,16 @@ type StoryServiceClient interface {
 	// NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
 	// Reported nodes are listed for operators (opsctl story queue).
 	ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error)
+	// An account's Full Story impact. The caller's own answer counts every note they wrote. Another account's counts only
+	// the notes it chose to put its name on, so a public number never hints at who wrote an anonymous note; it is empty
+	// for an account that has none, does not exist, or is blocked in either direction.
+	GetContributorStats(context.Context, *connect.Request[v1.GetContributorStatsRequest]) (*connect.Response[v1.GetContributorStatsResponse], error)
+	// The caller's own notes, newest first, in every status (REJECTED ones included).
+	ListMyStoryNodes(context.Context, *connect.Request[v1.ListMyStoryNodesRequest]) (*connect.Response[v1.ListMyStoryNodesResponse], error)
+	// Records that the caller was shown a story's published timeline ("people helped" of its notes' authors). Best effort:
+	// a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
+	// who read what is stored. NOT_FOUND as GetStory.
+	RecordStoryRead(context.Context, *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error)
 }
 
 // NewStoryServiceClient constructs a client for the dzeroth.stories.v1.StoryService service. By
@@ -133,15 +154,38 @@ func NewStoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(storyServiceMethods.ByName("ReportStoryNode")),
 			connect.WithClientOptions(opts...),
 		),
+		getContributorStats: connect.NewClient[v1.GetContributorStatsRequest, v1.GetContributorStatsResponse](
+			httpClient,
+			baseURL+StoryServiceGetContributorStatsProcedure,
+			connect.WithSchema(storyServiceMethods.ByName("GetContributorStats")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listMyStoryNodes: connect.NewClient[v1.ListMyStoryNodesRequest, v1.ListMyStoryNodesResponse](
+			httpClient,
+			baseURL+StoryServiceListMyStoryNodesProcedure,
+			connect.WithSchema(storyServiceMethods.ByName("ListMyStoryNodes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		recordStoryRead: connect.NewClient[v1.RecordStoryReadRequest, v1.RecordStoryReadResponse](
+			httpClient,
+			baseURL+StoryServiceRecordStoryReadProcedure,
+			connect.WithSchema(storyServiceMethods.ByName("RecordStoryRead")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // storyServiceClient implements StoryServiceClient.
 type storyServiceClient struct {
-	getStory        *connect.Client[v1.GetStoryRequest, v1.GetStoryResponse]
-	addStoryNode    *connect.Client[v1.AddStoryNodeRequest, v1.AddStoryNodeResponse]
-	voteStoryNode   *connect.Client[v1.VoteStoryNodeRequest, v1.VoteStoryNodeResponse]
-	reportStoryNode *connect.Client[v1.ReportStoryNodeRequest, v1.ReportStoryNodeResponse]
+	getStory            *connect.Client[v1.GetStoryRequest, v1.GetStoryResponse]
+	addStoryNode        *connect.Client[v1.AddStoryNodeRequest, v1.AddStoryNodeResponse]
+	voteStoryNode       *connect.Client[v1.VoteStoryNodeRequest, v1.VoteStoryNodeResponse]
+	reportStoryNode     *connect.Client[v1.ReportStoryNodeRequest, v1.ReportStoryNodeResponse]
+	getContributorStats *connect.Client[v1.GetContributorStatsRequest, v1.GetContributorStatsResponse]
+	listMyStoryNodes    *connect.Client[v1.ListMyStoryNodesRequest, v1.ListMyStoryNodesResponse]
+	recordStoryRead     *connect.Client[v1.RecordStoryReadRequest, v1.RecordStoryReadResponse]
 }
 
 // GetStory calls dzeroth.stories.v1.StoryService.GetStory.
@@ -164,6 +208,21 @@ func (c *storyServiceClient) ReportStoryNode(ctx context.Context, req *connect.R
 	return c.reportStoryNode.CallUnary(ctx, req)
 }
 
+// GetContributorStats calls dzeroth.stories.v1.StoryService.GetContributorStats.
+func (c *storyServiceClient) GetContributorStats(ctx context.Context, req *connect.Request[v1.GetContributorStatsRequest]) (*connect.Response[v1.GetContributorStatsResponse], error) {
+	return c.getContributorStats.CallUnary(ctx, req)
+}
+
+// ListMyStoryNodes calls dzeroth.stories.v1.StoryService.ListMyStoryNodes.
+func (c *storyServiceClient) ListMyStoryNodes(ctx context.Context, req *connect.Request[v1.ListMyStoryNodesRequest]) (*connect.Response[v1.ListMyStoryNodesResponse], error) {
+	return c.listMyStoryNodes.CallUnary(ctx, req)
+}
+
+// RecordStoryRead calls dzeroth.stories.v1.StoryService.RecordStoryRead.
+func (c *storyServiceClient) RecordStoryRead(ctx context.Context, req *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error) {
+	return c.recordStoryRead.CallUnary(ctx, req)
+}
+
 // StoryServiceHandler is an implementation of the dzeroth.stories.v1.StoryService service.
 type StoryServiceHandler interface {
 	// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
@@ -174,14 +233,16 @@ type StoryServiceHandler interface {
 	// named title, or, for the post's own author only, to story_id (an existing story of the same incident; never a
 	// SCAM_WARNING story, which only operators link). The link and the node are written in one transaction.
 	//
-	// Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
-	// URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
+	// Errors: VALIDATION for a bad field (field = "summary" (15-280 code points), "source_url" (empty, or an absolute http
+	// or https URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created without a reason), "phase", "story_id",
 	// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
 	// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
 	// "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
 	// not write, or a SCAM_WARNING story), "story_locked" (the post's story is a SCAM_WARNING: it takes no community
 	// context), "post_kind" (a REPOST row: add context to the
-	// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+	// original), "already_added" (the caller already has a node in this phase of this story; in AFTER, one that says how it ended
+	// and one that does not), "daily_limit" (the account's recent notes were mostly not helpful, so it may add 5 a day),
+	// "story_full" (100 nodes),
 	// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
 	// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
 	// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
@@ -213,6 +274,16 @@ type StoryServiceHandler interface {
 	// NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
 	// Reported nodes are listed for operators (opsctl story queue).
 	ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error)
+	// An account's Full Story impact. The caller's own answer counts every note they wrote. Another account's counts only
+	// the notes it chose to put its name on, so a public number never hints at who wrote an anonymous note; it is empty
+	// for an account that has none, does not exist, or is blocked in either direction.
+	GetContributorStats(context.Context, *connect.Request[v1.GetContributorStatsRequest]) (*connect.Response[v1.GetContributorStatsResponse], error)
+	// The caller's own notes, newest first, in every status (REJECTED ones included).
+	ListMyStoryNodes(context.Context, *connect.Request[v1.ListMyStoryNodesRequest]) (*connect.Response[v1.ListMyStoryNodesResponse], error)
+	// Records that the caller was shown a story's published timeline ("people helped" of its notes' authors). Best effort:
+	// a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
+	// who read what is stored. NOT_FOUND as GetStory.
+	RecordStoryRead(context.Context, *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error)
 }
 
 // NewStoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -247,6 +318,26 @@ func NewStoryServiceHandler(svc StoryServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(storyServiceMethods.ByName("ReportStoryNode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	storyServiceGetContributorStatsHandler := connect.NewUnaryHandler(
+		StoryServiceGetContributorStatsProcedure,
+		svc.GetContributorStats,
+		connect.WithSchema(storyServiceMethods.ByName("GetContributorStats")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	storyServiceListMyStoryNodesHandler := connect.NewUnaryHandler(
+		StoryServiceListMyStoryNodesProcedure,
+		svc.ListMyStoryNodes,
+		connect.WithSchema(storyServiceMethods.ByName("ListMyStoryNodes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	storyServiceRecordStoryReadHandler := connect.NewUnaryHandler(
+		StoryServiceRecordStoryReadProcedure,
+		svc.RecordStoryRead,
+		connect.WithSchema(storyServiceMethods.ByName("RecordStoryRead")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.stories.v1.StoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StoryServiceGetStoryProcedure:
@@ -257,6 +348,12 @@ func NewStoryServiceHandler(svc StoryServiceHandler, opts ...connect.HandlerOpti
 			storyServiceVoteStoryNodeHandler.ServeHTTP(w, r)
 		case StoryServiceReportStoryNodeProcedure:
 			storyServiceReportStoryNodeHandler.ServeHTTP(w, r)
+		case StoryServiceGetContributorStatsProcedure:
+			storyServiceGetContributorStatsHandler.ServeHTTP(w, r)
+		case StoryServiceListMyStoryNodesProcedure:
+			storyServiceListMyStoryNodesHandler.ServeHTTP(w, r)
+		case StoryServiceRecordStoryReadProcedure:
+			storyServiceRecordStoryReadHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -280,4 +377,16 @@ func (UnimplementedStoryServiceHandler) VoteStoryNode(context.Context, *connect.
 
 func (UnimplementedStoryServiceHandler) ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.stories.v1.StoryService.ReportStoryNode is not implemented"))
+}
+
+func (UnimplementedStoryServiceHandler) GetContributorStats(context.Context, *connect.Request[v1.GetContributorStatsRequest]) (*connect.Response[v1.GetContributorStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.stories.v1.StoryService.GetContributorStats is not implemented"))
+}
+
+func (UnimplementedStoryServiceHandler) ListMyStoryNodes(context.Context, *connect.Request[v1.ListMyStoryNodesRequest]) (*connect.Response[v1.ListMyStoryNodesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.stories.v1.StoryService.ListMyStoryNodes is not implemented"))
+}
+
+func (UnimplementedStoryServiceHandler) RecordStoryRead(context.Context, *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.stories.v1.StoryService.RecordStoryRead is not implemented"))
 }

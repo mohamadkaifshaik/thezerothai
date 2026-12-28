@@ -65,7 +65,7 @@ Most folders have `data/` (repositories, stores), `domain/` (models, flags, rule
 | `search`, `rankings`, `notifications`, `moderation` | Search and explore, rankings, notification list, push and settings, reports, account status and appeals, and the staff moderation console |
 | `creator_studio`, `creator_insights` | The Creator Studio page (behind the `shells` client flag) and the insights it shows |
 | `premium` | Subscription plans and status. The page is behind `shells`; an in-app "Upgrade" opens it without the flag |
-| `stories` | Full Story: sourced context on a post, behind `full_story` (off in every environment) |
+| `stories` | Full Story: context on a post, behind `full_story`; contributor recognition, behind `story_rewards` (both off in every environment) |
 
 `lib/shared/` holds UI and helpers used by several features (`widgets/post/` is the post card). `lib/core/`:
 

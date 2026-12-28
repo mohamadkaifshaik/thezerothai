@@ -13,10 +13,12 @@
 import 'dart:async' as $async;
 import 'dart:core' as $core;
 
+import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $0;
 
+import '../../common/v1/common.pb.dart' as $1;
 import 'stories.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -32,6 +34,7 @@ class StorySummary extends $pb.GeneratedMessage {
     StoryType? storyType,
     $core.int? publishedNodeCount,
     $core.bool? isMisleading,
+    $core.int? pendingNodeCount,
   }) {
     final result = StorySummary._();
     if (storyId != null) result.storyId = storyId;
@@ -41,6 +44,7 @@ class StorySummary extends $pb.GeneratedMessage {
     if (publishedNodeCount != null)
       result.publishedNodeCount = publishedNodeCount;
     if (isMisleading != null) result.isMisleading = isMisleading;
+    if (pendingNodeCount != null) result.pendingNodeCount = pendingNodeCount;
     return result;
   }
 
@@ -66,6 +70,7 @@ class StorySummary extends $pb.GeneratedMessage {
         enumValues: StoryType.values)
     ..aI(5, _omitFieldNames ? '' : 'publishedNodeCount')
     ..aOB(6, _omitFieldNames ? '' : 'isMisleading')
+    ..aI(7, _omitFieldNames ? '' : 'pendingNodeCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -146,9 +151,20 @@ class StorySummary extends $pb.GeneratedMessage {
   $core.bool hasIsMisleading() => $_has(5);
   @$pb.TagNumber(6)
   void clearIsMisleading() => $_clearField(6);
+
+  /// Notes still in review (a frozen one, which only an operator settles, is not counted). Clients draw the "needs votes"
+  /// dot from it, only for accounts old enough to rate (30 days).
+  @$pb.TagNumber(7)
+  $core.int get pendingNodeCount => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set pendingNodeCount($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPendingNodeCount() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPendingNodeCount() => $_clearField(7);
 }
 
-/// One sourced piece of context. Nodes are anonymous on the wire: the author is never named.
+/// One piece of context. Nodes are anonymous unless their author chose to show their name (author).
 class StoryNode extends $pb.GeneratedMessage {
   factory StoryNode({
     $core.String? nodeId,
@@ -164,6 +180,9 @@ class StoryNode extends $pb.GeneratedMessage {
     StoryVote? viewerVote,
     $core.bool? reportedByViewer,
     $core.String? sourceDomain,
+    StoryReason? reason,
+    $1.AuthorSnapshot? author,
+    ContributorTier? authorTier,
   }) {
     final result = StoryNode._();
     if (nodeId != null) result.nodeId = nodeId;
@@ -180,6 +199,9 @@ class StoryNode extends $pb.GeneratedMessage {
     if (viewerVote != null) result.viewerVote = viewerVote;
     if (reportedByViewer != null) result.reportedByViewer = reportedByViewer;
     if (sourceDomain != null) result.sourceDomain = sourceDomain;
+    if (reason != null) result.reason = reason;
+    if (author != null) result.author = author;
+    if (authorTier != null) result.authorTier = authorTier;
     return result;
   }
 
@@ -214,6 +236,12 @@ class StoryNode extends $pb.GeneratedMessage {
         enumValues: StoryVote.values)
     ..aOB(12, _omitFieldNames ? '' : 'reportedByViewer')
     ..aOS(13, _omitFieldNames ? '' : 'sourceDomain')
+    ..aE<StoryReason>(14, _omitFieldNames ? '' : 'reason',
+        enumValues: StoryReason.values)
+    ..aOM<$1.AuthorSnapshot>(15, _omitFieldNames ? '' : 'author',
+        subBuilder: $1.AuthorSnapshot.$_createMessage)
+    ..aE<ContributorTier>(16, _omitFieldNames ? '' : 'authorTier',
+        enumValues: ContributorTier.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -255,7 +283,7 @@ class StoryNode extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearPhase() => $_clearField(2);
 
-  /// 1-280 code points, plain text.
+  /// At most 280 code points, plain text.
   @$pb.TagNumber(3)
   $core.String get summary => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -265,7 +293,7 @@ class StoryNode extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearSummary() => $_clearField(3);
 
-  /// An absolute http or https URL, checked by the server.
+  /// An absolute http or https URL, checked by the server; empty when the note has no source link.
   @$pb.TagNumber(4)
   $core.String get sourceUrl => $_getSZ(3);
   @$pb.TagNumber(4)
@@ -362,6 +390,38 @@ class StoryNode extends $pb.GeneratedMessage {
   $core.bool hasSourceDomain() => $_has(12);
   @$pb.TagNumber(13)
   void clearSourceDomain() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  StoryReason get reason => $_getN(13);
+  @$pb.TagNumber(14)
+  set reason(StoryReason value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasReason() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearReason() => $_clearField(14);
+
+  /// The author, only on a PUBLISHED note whose author chose to show their name and whom the caller may see. Never on a
+  /// note still in review, so nobody rates a person.
+  @$pb.TagNumber(15)
+  $1.AuthorSnapshot get author => $_getN(14);
+  @$pb.TagNumber(15)
+  set author($1.AuthorSnapshot value) => $_setField(15, value);
+  @$pb.TagNumber(15)
+  $core.bool hasAuthor() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearAuthor() => $_clearField(15);
+  @$pb.TagNumber(15)
+  $1.AuthorSnapshot ensureAuthor() => $_ensure(14);
+
+  /// The author's public tier, set only with author and while FEATURE_STORY_REWARDS is on for the caller.
+  @$pb.TagNumber(16)
+  ContributorTier get authorTier => $_getN(15);
+  @$pb.TagNumber(16)
+  set authorTier(ContributorTier value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasAuthorTier() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearAuthorTier() => $_clearField(16);
 }
 
 class Story extends $pb.GeneratedMessage {
@@ -609,6 +669,8 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
     $core.String? summary,
     $core.String? sourceUrl,
     $core.String? idempotencyKey,
+    StoryReason? reason,
+    $core.bool? showAuthor,
   }) {
     final result = AddStoryNodeRequest._();
     if (postId != null) result.postId = postId;
@@ -619,6 +681,8 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
     if (summary != null) result.summary = summary;
     if (sourceUrl != null) result.sourceUrl = sourceUrl;
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (reason != null) result.reason = reason;
+    if (showAuthor != null) result.showAuthor = showAuthor;
     return result;
   }
 
@@ -646,6 +710,9 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'summary')
     ..aOS(7, _omitFieldNames ? '' : 'sourceUrl')
     ..aOS(8, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aE<StoryReason>(9, _omitFieldNames ? '' : 'reason',
+        enumValues: StoryReason.values)
+    ..aOB(10, _omitFieldNames ? '' : 'showAuthor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -692,7 +759,8 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearStoryId() => $_clearField(2);
 
-  /// The new story's title, 1-160 code points. Required when the post has no story and story_id is empty.
+  /// The new story's title, 1-160 code points. When the post has no story and story_id is empty it may be left empty with a
+  /// reason: the server names the story after it.
   @$pb.TagNumber(3)
   $core.String get title => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -730,6 +798,7 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearSummary() => $_clearField(6);
 
+  /// Optional. A note without one needs more helpful votes to publish and earns fewer points.
   @$pb.TagNumber(7)
   $core.String get sourceUrl => $_getSZ(6);
   @$pb.TagNumber(7)
@@ -747,6 +816,25 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
   $core.bool hasIdempotencyKey() => $_has(7);
   @$pb.TagNumber(8)
   void clearIdempotencyKey() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  StoryReason get reason => $_getN(8);
+  @$pb.TagNumber(9)
+  set reason(StoryReason value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasReason() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearReason() => $_clearField(9);
+
+  /// Show the caller's name on the note once it is published. Default false: the note is anonymous.
+  @$pb.TagNumber(10)
+  $core.bool get showAuthor => $_getBF(9);
+  @$pb.TagNumber(10)
+  set showAuthor($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasShowAuthor() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearShowAuthor() => $_clearField(10);
 }
 
 class AddStoryNodeResponse extends $pb.GeneratedMessage {
@@ -1157,6 +1245,687 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
   static ReportStoryNodeResponse? _defaultInstance;
 }
 
+class GetContributorStatsRequest extends $pb.GeneratedMessage {
+  factory GetContributorStatsRequest({
+    $core.String? userId,
+  }) {
+    final result = GetContributorStatsRequest._();
+    if (userId != null) result.userId = userId;
+    return result;
+  }
+
+  GetContributorStatsRequest._();
+
+  factory GetContributorStatsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetContributorStatsRequest()..mergeFromBuffer(data, registry);
+  factory GetContributorStatsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetContributorStatsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetContributorStatsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: GetContributorStatsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'userId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetContributorStatsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetContributorStatsRequest copyWith(
+          void Function(GetContributorStatsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetContributorStatsRequest))
+          as GetContributorStatsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetContributorStatsRequest() / GetContributorStatsRequest.new instead')
+  static GetContributorStatsRequest create() => GetContributorStatsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetContributorStatsRequest._();
+  @$core.override
+  GetContributorStatsRequest createEmptyInstance() =>
+      GetContributorStatsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetContributorStatsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetContributorStatsRequest>(
+          GetContributorStatsRequest.$_createMessage);
+  static GetContributorStatsRequest? _defaultInstance;
+
+  /// Empty for the caller.
+  @$pb.TagNumber(1)
+  $core.String get userId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set userId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+}
+
+class GetContributorStatsResponse extends $pb.GeneratedMessage {
+  factory GetContributorStatsResponse({
+    ContributorStats? stats,
+  }) {
+    final result = GetContributorStatsResponse._();
+    if (stats != null) result.stats = stats;
+    return result;
+  }
+
+  GetContributorStatsResponse._();
+
+  factory GetContributorStatsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetContributorStatsResponse()..mergeFromBuffer(data, registry);
+  factory GetContributorStatsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetContributorStatsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetContributorStatsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: GetContributorStatsResponse.$_createMessage)
+    ..aOM<ContributorStats>(1, _omitFieldNames ? '' : 'stats',
+        subBuilder: ContributorStats.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetContributorStatsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetContributorStatsResponse copyWith(
+          void Function(GetContributorStatsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetContributorStatsResponse))
+          as GetContributorStatsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetContributorStatsResponse() / GetContributorStatsResponse.new instead')
+  static GetContributorStatsResponse create() =>
+      GetContributorStatsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetContributorStatsResponse._();
+  @$core.override
+  GetContributorStatsResponse createEmptyInstance() =>
+      GetContributorStatsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetContributorStatsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetContributorStatsResponse>(
+          GetContributorStatsResponse.$_createMessage);
+  static GetContributorStatsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  ContributorStats get stats => $_getN(0);
+  @$pb.TagNumber(1)
+  set stats(ContributorStats value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStats() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStats() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ContributorStats ensureStats() => $_ensure(0);
+}
+
+class ContributorStats extends $pb.GeneratedMessage {
+  factory ContributorStats({
+    $core.int? helpfulCount,
+    $core.int? ratedCount,
+    $core.int? accuracyPercent,
+    $fixnum.Int64? contextPoints,
+    $fixnum.Int64? peopleHelped,
+    ContributorTier? tier,
+    ContributorTier? nextTier,
+    $core.int? nextTierHelpfulCount,
+    $core.int? nextTierAccuracyPercent,
+    $core.bool? tierPaused,
+    $core.bool? hasNotes,
+  }) {
+    final result = ContributorStats._();
+    if (helpfulCount != null) result.helpfulCount = helpfulCount;
+    if (ratedCount != null) result.ratedCount = ratedCount;
+    if (accuracyPercent != null) result.accuracyPercent = accuracyPercent;
+    if (contextPoints != null) result.contextPoints = contextPoints;
+    if (peopleHelped != null) result.peopleHelped = peopleHelped;
+    if (tier != null) result.tier = tier;
+    if (nextTier != null) result.nextTier = nextTier;
+    if (nextTierHelpfulCount != null)
+      result.nextTierHelpfulCount = nextTierHelpfulCount;
+    if (nextTierAccuracyPercent != null)
+      result.nextTierAccuracyPercent = nextTierAccuracyPercent;
+    if (tierPaused != null) result.tierPaused = tierPaused;
+    if (hasNotes != null) result.hasNotes = hasNotes;
+    return result;
+  }
+
+  ContributorStats._();
+
+  factory ContributorStats.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContributorStats()..mergeFromBuffer(data, registry);
+  factory ContributorStats.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContributorStats()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContributorStats',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: ContributorStats.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'helpfulCount')
+    ..aI(2, _omitFieldNames ? '' : 'ratedCount')
+    ..aI(3, _omitFieldNames ? '' : 'accuracyPercent')
+    ..aInt64(4, _omitFieldNames ? '' : 'contextPoints')
+    ..aInt64(5, _omitFieldNames ? '' : 'peopleHelped')
+    ..aE<ContributorTier>(6, _omitFieldNames ? '' : 'tier',
+        enumValues: ContributorTier.values)
+    ..aE<ContributorTier>(7, _omitFieldNames ? '' : 'nextTier',
+        enumValues: ContributorTier.values)
+    ..aI(8, _omitFieldNames ? '' : 'nextTierHelpfulCount')
+    ..aI(9, _omitFieldNames ? '' : 'nextTierAccuracyPercent')
+    ..aOB(10, _omitFieldNames ? '' : 'tierPaused')
+    ..aOB(11, _omitFieldNames ? '' : 'hasNotes')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContributorStats clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContributorStats copyWith(void Function(ContributorStats) updates) =>
+      super.copyWith((message) => updates(message as ContributorStats))
+          as ContributorStats;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContributorStats() / ContributorStats.new instead')
+  static ContributorStats create() => ContributorStats._();
+  static $pb.GeneratedMessage $_createMessage() => ContributorStats._();
+  @$core.override
+  ContributorStats createEmptyInstance() => ContributorStats._();
+  @$core.pragma('dart2js:noInline')
+  static ContributorStats getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContributorStats>(
+          ContributorStats.$_createMessage);
+  static ContributorStats? _defaultInstance;
+
+  /// Notes that are published now.
+  @$pb.TagNumber(1)
+  $core.int get helpfulCount => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set helpfulCount($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHelpfulCount() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHelpfulCount() => $_clearField(1);
+
+  /// helpful_count plus the notes that were dismissed or rejected.
+  @$pb.TagNumber(2)
+  $core.int get ratedCount => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set ratedCount($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRatedCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRatedCount() => $_clearField(2);
+
+  /// 0-100, rounded down. Set once rated_count >= 5.
+  @$pb.TagNumber(3)
+  $core.int get accuracyPercent => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set accuracyPercent($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAccuracyPercent() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAccuracyPercent() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get contextPoints => $_getI64(3);
+  @$pb.TagNumber(4)
+  set contextPoints($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasContextPoints() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearContextPoints() => $_clearField(4);
+
+  /// About how many people opened a timeline that shows one of these notes. It never goes down.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get peopleHelped => $_getI64(4);
+  @$pb.TagNumber(5)
+  set peopleHelped($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPeopleHelped() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPeopleHelped() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  ContributorTier get tier => $_getN(5);
+  @$pb.TagNumber(6)
+  set tier(ContributorTier value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTier() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTier() => $_clearField(6);
+
+  /// The rest is set only in the caller's own answer.
+  ///
+  /// The next tier and what it takes; UNSPECIFIED at the top.
+  @$pb.TagNumber(7)
+  ContributorTier get nextTier => $_getN(6);
+  @$pb.TagNumber(7)
+  set nextTier(ContributorTier value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasNextTier() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearNextTier() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get nextTierHelpfulCount => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set nextTierHelpfulCount($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasNextTierHelpfulCount() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearNextTierHelpfulCount() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get nextTierAccuracyPercent => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set nextTierAccuracyPercent($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNextTierAccuracyPercent() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNextTierAccuracyPercent() => $_clearField(9);
+
+  /// Fewer than 60 % of the last 10 rated notes were helpful: the tier cannot rise for now.
+  @$pb.TagNumber(10)
+  $core.bool get tierPaused => $_getBF(9);
+  @$pb.TagNumber(10)
+  set tierPaused($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTierPaused() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTierPaused() => $_clearField(10);
+
+  /// Notes of any status the caller added.
+  @$pb.TagNumber(11)
+  $core.bool get hasNotes => $_getBF(10);
+  @$pb.TagNumber(11)
+  set hasNotes($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasHasNotes() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearHasNotes() => $_clearField(11);
+}
+
+class ListMyStoryNodesRequest extends $pb.GeneratedMessage {
+  factory ListMyStoryNodesRequest({
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListMyStoryNodesRequest._();
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListMyStoryNodesRequest._();
+
+  factory ListMyStoryNodesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyStoryNodesRequest()..mergeFromBuffer(data, registry);
+  factory ListMyStoryNodesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyStoryNodesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMyStoryNodesRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: ListMyStoryNodesRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyStoryNodesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyStoryNodesRequest copyWith(
+          void Function(ListMyStoryNodesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListMyStoryNodesRequest))
+          as ListMyStoryNodesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMyStoryNodesRequest() / ListMyStoryNodesRequest.new instead')
+  static ListMyStoryNodesRequest create() => ListMyStoryNodesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListMyStoryNodesRequest._();
+  @$core.override
+  ListMyStoryNodesRequest createEmptyInstance() => ListMyStoryNodesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListMyStoryNodesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMyStoryNodesRequest>(
+          ListMyStoryNodesRequest.$_createMessage);
+  static ListMyStoryNodesRequest? _defaultInstance;
+
+  /// 0 => 20; max 50 (clamped).
+  @$pb.TagNumber(1)
+  $core.int get pageSize => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set pageSize($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPageSize() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPageSize() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageToken() => $_clearField(2);
+}
+
+class MyStoryNode extends $pb.GeneratedMessage {
+  factory MyStoryNode({
+    StoryNode? node,
+    $core.String? postId,
+    $core.int? contextPoints,
+    $core.bool? showsAuthor,
+  }) {
+    final result = MyStoryNode._();
+    if (node != null) result.node = node;
+    if (postId != null) result.postId = postId;
+    if (contextPoints != null) result.contextPoints = contextPoints;
+    if (showsAuthor != null) result.showsAuthor = showsAuthor;
+    return result;
+  }
+
+  MyStoryNode._();
+
+  factory MyStoryNode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MyStoryNode()..mergeFromBuffer(data, registry);
+  factory MyStoryNode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MyStoryNode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MyStoryNode',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: MyStoryNode.$_createMessage)
+    ..aOM<StoryNode>(1, _omitFieldNames ? '' : 'node',
+        subBuilder: StoryNode.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'postId')
+    ..aI(3, _omitFieldNames ? '' : 'contextPoints')
+    ..aOB(4, _omitFieldNames ? '' : 'showsAuthor')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MyStoryNode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MyStoryNode copyWith(void Function(MyStoryNode) updates) =>
+      super.copyWith((message) => updates(message as MyStoryNode))
+          as MyStoryNode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MyStoryNode() / MyStoryNode.new instead')
+  static MyStoryNode create() => MyStoryNode._();
+  static $pb.GeneratedMessage $_createMessage() => MyStoryNode._();
+  @$core.override
+  MyStoryNode createEmptyInstance() => MyStoryNode._();
+  @$core.pragma('dart2js:noInline')
+  static MyStoryNode getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MyStoryNode>(
+          MyStoryNode.$_createMessage);
+  static MyStoryNode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  StoryNode get node => $_getN(0);
+  @$pb.TagNumber(1)
+  set node(StoryNode value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNode() => $_clearField(1);
+  @$pb.TagNumber(1)
+  StoryNode ensureNode() => $_ensure(0);
+
+  /// The post the note was added from (it may be gone).
+  @$pb.TagNumber(2)
+  $core.String get postId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set postId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPostId() => $_clearField(2);
+
+  /// The context points the note holds now.
+  @$pb.TagNumber(3)
+  $core.int get contextPoints => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set contextPoints($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasContextPoints() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearContextPoints() => $_clearField(3);
+
+  /// The author's name shows on the note while it is published.
+  @$pb.TagNumber(4)
+  $core.bool get showsAuthor => $_getBF(3);
+  @$pb.TagNumber(4)
+  set showsAuthor($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasShowsAuthor() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearShowsAuthor() => $_clearField(4);
+}
+
+class ListMyStoryNodesResponse extends $pb.GeneratedMessage {
+  factory ListMyStoryNodesResponse({
+    $core.Iterable<MyStoryNode>? nodes,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListMyStoryNodesResponse._();
+    if (nodes != null) result.nodes.addAll(nodes);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListMyStoryNodesResponse._();
+
+  factory ListMyStoryNodesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyStoryNodesResponse()..mergeFromBuffer(data, registry);
+  factory ListMyStoryNodesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyStoryNodesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMyStoryNodesResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: ListMyStoryNodesResponse.$_createMessage)
+    ..pPM<MyStoryNode>(1, _omitFieldNames ? '' : 'nodes',
+        subBuilder: MyStoryNode.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyStoryNodesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyStoryNodesResponse copyWith(
+          void Function(ListMyStoryNodesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListMyStoryNodesResponse))
+          as ListMyStoryNodesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMyStoryNodesResponse() / ListMyStoryNodesResponse.new instead')
+  static ListMyStoryNodesResponse create() => ListMyStoryNodesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListMyStoryNodesResponse._();
+  @$core.override
+  ListMyStoryNodesResponse createEmptyInstance() =>
+      ListMyStoryNodesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListMyStoryNodesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMyStoryNodesResponse>(
+          ListMyStoryNodesResponse.$_createMessage);
+  static ListMyStoryNodesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<MyStoryNode> get nodes => $_getList(0);
+
+  /// "" => no older notes.
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+class RecordStoryReadRequest extends $pb.GeneratedMessage {
+  factory RecordStoryReadRequest({
+    $core.String? storyId,
+    $core.String? postId,
+  }) {
+    final result = RecordStoryReadRequest._();
+    if (storyId != null) result.storyId = storyId;
+    if (postId != null) result.postId = postId;
+    return result;
+  }
+
+  RecordStoryReadRequest._();
+
+  factory RecordStoryReadRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordStoryReadRequest()..mergeFromBuffer(data, registry);
+  factory RecordStoryReadRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordStoryReadRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordStoryReadRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: RecordStoryReadRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'storyId')
+    ..aOS(2, _omitFieldNames ? '' : 'postId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordStoryReadRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordStoryReadRequest copyWith(
+          void Function(RecordStoryReadRequest) updates) =>
+      super.copyWith((message) => updates(message as RecordStoryReadRequest))
+          as RecordStoryReadRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecordStoryReadRequest() / RecordStoryReadRequest.new instead')
+  static RecordStoryReadRequest create() => RecordStoryReadRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RecordStoryReadRequest._();
+  @$core.override
+  RecordStoryReadRequest createEmptyInstance() => RecordStoryReadRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RecordStoryReadRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecordStoryReadRequest>(
+          RecordStoryReadRequest.$_createMessage);
+  static RecordStoryReadRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get storyId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set storyId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStoryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStoryId() => $_clearField(1);
+
+  /// The post the reader opened the story from (as GetStoryRequest.post_id). Required.
+  @$pb.TagNumber(2)
+  $core.String get postId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set postId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPostId() => $_clearField(2);
+}
+
+class RecordStoryReadResponse extends $pb.GeneratedMessage {
+  factory RecordStoryReadResponse() => RecordStoryReadResponse._();
+
+  RecordStoryReadResponse._();
+
+  factory RecordStoryReadResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordStoryReadResponse()..mergeFromBuffer(data, registry);
+  factory RecordStoryReadResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordStoryReadResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordStoryReadResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: RecordStoryReadResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordStoryReadResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordStoryReadResponse copyWith(
+          void Function(RecordStoryReadResponse) updates) =>
+      super.copyWith((message) => updates(message as RecordStoryReadResponse))
+          as RecordStoryReadResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecordStoryReadResponse() / RecordStoryReadResponse.new instead')
+  static RecordStoryReadResponse create() => RecordStoryReadResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RecordStoryReadResponse._();
+  @$core.override
+  RecordStoryReadResponse createEmptyInstance() => RecordStoryReadResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RecordStoryReadResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecordStoryReadResponse>(
+          RecordStoryReadResponse.$_createMessage);
+  static RecordStoryReadResponse? _defaultInstance;
+}
+
 /// Full Story: a shared, sourced three-act timeline (Before -> this post -> After) attached to posts that need context.
 /// Many posts of the same incident (re-uploads, cropped clips) point at one story, so the context is written once.
 ///
@@ -1178,8 +1947,9 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
 /// Community review (the state machine, decided in one Firestore transaction per vote or report):
 /// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
-/// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its counted helpful
-///   votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by one. A node
+/// - Promotion: a PENDING node with a source link, helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its
+///   counted helpful votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by
+///   one. A node without a source link needs more: 10 votes, 0.8 and 4 networks. A node
 ///   that reports would already freeze is held as FLAGGED_FOR_REVIEW instead, and a node of a SCAM_WARNING story is never
 ///   published by votes.
 /// - Dismissal: a PENDING node with no_context_needed_count >= 3, and no-context votes at least two thirds of the
@@ -1188,8 +1958,13 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
 /// - Reports: one report per account per node. A PUBLISHED node with report_count >= 3 is frozen back to PENDING, the
 ///   story's published_node_count goes down by one, and the story becomes DISPUTED. It stays DISPUTED while any frozen
 ///   node waits for an operator.
-/// - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
-///   otherwise.
+/// - Story status after a promotion: VERIFIED once it has a published AFTER node that says how it ended (its reason is
+///   LATER_UPDATE or unset), DEVELOPING otherwise.
+///
+/// Contributor recognition (FEATURE_STORY_REWARDS, wire name "story_rewards", off by default): a note earns context points
+/// only while it is PUBLISHED (10, or 15 with a source link), never for being submitted, and loses them when reports freeze
+/// it or an operator rejects it. Tiers need both a number of published notes and an accuracy. GetContributorStats,
+/// ListMyStoryNodes and RecordStoryRead answer FEATURE_DISABLED (feature=story_rewards) while it is off for the caller.
 ///
 /// Scam, fake promo and phishing protection: operators mark a story SCAM_WARNING with the links it is about (stored as
 /// normalized keys: host and parent domains, and host + path, without scheme, www., query or fragment, so ?utm_ tracking
@@ -1212,14 +1987,16 @@ class StoryServiceApi {
   /// named title, or, for the post's own author only, to story_id (an existing story of the same incident; never a
   /// SCAM_WARNING story, which only operators link). The link and the node are written in one transaction.
   ///
-  /// Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
-  /// URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
+  /// Errors: VALIDATION for a bad field (field = "summary" (15-280 code points), "source_url" (empty, or an absolute http
+  /// or https URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created without a reason), "phase", "story_id",
   /// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   /// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
   /// "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
   /// not write, or a SCAM_WARNING story), "story_locked" (the post's story is a SCAM_WARNING: it takes no community
   /// context), "post_kind" (a REPOST row: add context to the
-  /// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+  /// original), "already_added" (the caller already has a node in this phase of this story; in AFTER, one that says how it ended
+  /// and one that does not), "daily_limit" (the account's recent notes were mostly not helpful, so it may add 5 a day),
+  /// "story_full" (100 nodes),
   /// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
   /// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
   /// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
@@ -1262,6 +2039,28 @@ class StoryServiceApi {
           $pb.ClientContext? ctx, ReportStoryNodeRequest request) =>
       _client.invoke<ReportStoryNodeResponse>(ctx, 'StoryService',
           'ReportStoryNode', request, ReportStoryNodeResponse());
+
+  /// An account's Full Story impact. The caller's own answer counts every note they wrote. Another account's counts only
+  /// the notes it chose to put its name on, so a public number never hints at who wrote an anonymous note; it is empty
+  /// for an account that has none, does not exist, or is blocked in either direction.
+  $async.Future<GetContributorStatsResponse> getContributorStats(
+          $pb.ClientContext? ctx, GetContributorStatsRequest request) =>
+      _client.invoke<GetContributorStatsResponse>(ctx, 'StoryService',
+          'GetContributorStats', request, GetContributorStatsResponse());
+
+  /// The caller's own notes, newest first, in every status (REJECTED ones included).
+  $async.Future<ListMyStoryNodesResponse> listMyStoryNodes(
+          $pb.ClientContext? ctx, ListMyStoryNodesRequest request) =>
+      _client.invoke<ListMyStoryNodesResponse>(ctx, 'StoryService',
+          'ListMyStoryNodes', request, ListMyStoryNodesResponse());
+
+  /// Records that the caller was shown a story's published timeline ("people helped" of its notes' authors). Best effort:
+  /// a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
+  /// who read what is stored. NOT_FOUND as GetStory.
+  $async.Future<RecordStoryReadResponse> recordStoryRead(
+          $pb.ClientContext? ctx, RecordStoryReadRequest request) =>
+      _client.invoke<RecordStoryReadResponse>(ctx, 'StoryService',
+          'RecordStoryRead', request, RecordStoryReadResponse());
 }
 
 const $core.bool _omitFieldNames =

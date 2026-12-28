@@ -50,6 +50,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
+	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/internal/timeline"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
@@ -351,6 +352,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	engagementRetry := newEngagementNoticeRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
 	// P1-1: every other row-bearing notification event whose publish failed is staged the same way.
 	if err := ob.Handle(notificationEventOutboxKind, notificationEventOutboxHandler(notifSlot, log)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
+	// A Full Story milestone whose notification was not handed off (story_rewards_wiring.go).
+	if err := ob.Handle(stories.MilestoneOutboxKind, milestoneOutboxHandler(notifSlot, log)); err != nil {
 		return nil, nil, fmt.Errorf("outbox: %w", err)
 	}
 	notifSlot.retry = newNotificationEventRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
@@ -811,7 +816,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// and the create-time scam-link check. Its lifecycle step is appended after rankings.
 	storiesMod, err := registerStories(routes, cfg, storiesDeps{
 		fsClient: fsClient, postsRepo: postsRepo, postsCache: postsCache, postsSvc: postsSvc,
-		directory: identitySvc.(identity.Directory), graph: graphSvc, flags: featureFlags, ids: snowflakeNode,
+		directory: identitySvc.(identity.Directory), graph: graphSvc, blocks: graphSvc, flags: featureFlags, ids: snowflakeNode,
 	}, postsServer, timelineServer, engagementServer, articlesServer)
 	if err != nil {
 		return nil, nil, err
@@ -910,7 +915,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		lifecycle: lifecycle, messagingRepo: messagingRepo, engagementRepo: engagementRepo, trendsRefresher: trendsRefresher,
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
 		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,
-		beaconsRepo: beaconsRepo, beaconsSvc: beaconsSvc, realtimeHub: realtimeHub,
+		beaconsRepo: beaconsRepo, beaconsSvc: beaconsSvc, realtimeHub: realtimeHub, notifSlot: notifSlot,
 	})
 
 	registerWebPreview(routes, cfg, log, webPreviewDeps{
