@@ -125,7 +125,7 @@ jobs:
       # M7: `make lint` only runs golangci-lint if it's already on PATH (see Makefile), so install + run it here and CI
       # actually enforces backend/.golangci.yml instead of silently skipping.
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           # v2 config format. Release binaries must be built with a Go >= go.mod's (1.26); v1.x can't lint it.
           version: v2.14.0
