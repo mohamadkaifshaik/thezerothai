@@ -379,7 +379,7 @@ extension type MessagingServiceClient (connect.Transport _transport) {
   ///    the same user with identical commit bytes is a retry: it returns the current pair (possibly later than
   ///    (generation, epoch + 1) by then) and writes nothing, before every check below. A record for that pair with other
   ///    bytes or from the other user is not a retry: the request goes on to 4 and 5 (at the latest STALE_EPOCH).
-  /// 4. Field validation: commit 1-16384 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
+  /// 4. Field validation: commit 1-65536 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
   ///    "welcome"); welcome and welcome_device_ids go together and the ids are 1-10, distinct, well-formed (VALIDATION
   ///    "welcome_device_ids"); a reset requires both (VALIDATION "welcome_device_ids"). Then the welcome-device
   ///    (active) check, which runs during the transaction, after the conversation read that names the peer (its

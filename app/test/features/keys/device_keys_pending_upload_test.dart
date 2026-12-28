@@ -21,6 +21,13 @@ const _b = 'user-b';
 const _hour = Duration(hours: 1);
 const _day = Duration(days: 1);
 
+/// A pool low enough for a top-up, and the packages that top-up brings.
+const _low = kKeyPackageTopUpBelow - 3;
+const _topUp = kKeyPackagePoolTarget - _low;
+
+/// Added to a full pool, one more than the directory may hold.
+const _overMax = kMaxKeyPackagePool + 1 - kKeyPackagePoolTarget;
+
 void main() {
   late DeviceKeysRig rig;
 
@@ -205,13 +212,13 @@ void main() {
       rig.toNextIstDay(); // the three batches fall on one IST day
       await rig.signIn(_a);
       final device = rig.devices.values.single;
-      device.pool.removeRange(0, 40); // 10 left: a top-up of 40, no LR
+      device.pool.removeRange(0, _topUp); // a top-up, no last-resort one
       rig.server.failNext['upload'] = [refused()];
       await nextRun();
       expect(saved()['outcome'], 'failed');
       expect(saved()['lastResort'], isNull);
       final oneTime = rig.server.uploads.last.keyPackages;
-      expect(oneTime, hasLength(40));
+      expect(oneTime, hasLength(_topUp));
       device.lastResort = null;
 
       await nextRun();
@@ -219,7 +226,11 @@ void main() {
       expect(up.keyPackages, oneTime);
       expect(up.lastResortKeyPackage, isNotEmpty);
       expect(device.lastResort, up.lastResortKeyPackage);
-      expect(rig.engine.generated, [(50, true), (40, false), (0, true)]);
+      expect(rig.engine.generated, [
+        (kKeyPackagePoolTarget, true),
+        (_topUp, false),
+        (0, true),
+      ]);
       expect(rig.stateAtUpload.last, rig.engine.lastGenerated!.deviceState);
       final day = jsonDecode(rig.setting(kVaultSettingKeyBatchDay)) as Map;
       expect(day['n'], 3);
@@ -243,11 +254,11 @@ void main() {
       rig.toNextIstDay(); // Keep both hourly retries inside the capped day.
       await rig.signIn(_a);
       final device = rig.devices.values.single;
-      device.pool.removeRange(0, 40);
+      device.pool.removeRange(0, _topUp);
       rig.server.failNext['upload'] = [refused()];
       await nextRun();
       final oneTime = rig.server.uploads.last.keyPackages;
-      expect(oneTime, hasLength(40));
+      expect(oneTime, hasLength(_topUp));
       device.lastResort = null;
       atLastResortBound();
       final generated = rig.engine.generated.length;
@@ -272,11 +283,11 @@ void main() {
       rig.toNextIstDay();
       await rig.signIn(_a);
       final device = rig.devices.values.single;
-      device.pool.removeRange(10, device.pool.length);
+      device.pool.removeRange(_low, device.pool.length);
       loseAnswerAndCount();
       await nextRun();
       expect(saved()['outcome'], 'unknown');
-      expect(saved()['countBefore'], 10);
+      expect(saved()['countBefore'], _low);
       expect(saved()['lastResort'], isNull);
       device
         ..pool.removeRange(0, 5)
@@ -313,13 +324,13 @@ void main() {
     test('after a timeout, a lower pool count clears the saved batch, uploads none of its one-time packages, and the next run generates a fresh batch', () async {
       await rig.signIn(_a);
       final pool = rig.devices.values.single.pool;
-      pool.removeRange(10, pool.length);
+      pool.removeRange(_low, pool.length);
       loseAnswerAndCount();
       await nextRun();
-      expect(saved()['countBefore'], 10);
+      expect(saved()['countBefore'], _low);
       final old = rig.server.uploads.last.keyPackages.map(base64Encode).toSet();
       final privateState = rig.file()!.deviceState!;
-      pool.removeRange(0, pool.length - 8);
+      pool.removeRange(0, pool.length - (_low - 2));
       await nextRun();
       expect(rig.server.uploads, hasLength(2));
       expect(saved()['oneTime'], isEmpty);
@@ -327,7 +338,7 @@ void main() {
       await nextRun();
       expect(rig.server.uploads, hasLength(3));
       final fresh = rig.server.uploads.last.keyPackages;
-      expect(fresh, hasLength(42));
+      expect(fresh, hasLength(_topUp + 2));
       expect(fresh.map(base64Encode).where(old.contains), isEmpty);
     });
 
@@ -337,14 +348,14 @@ void main() {
           '$claimed)', () async {
         await rig.signIn(_a);
         final pool = rig.devices.values.single.pool;
-        pool.removeRange(10, pool.length);
+        pool.removeRange(_low, pool.length);
         // The batch lands, its answer and the count after it are lost: the
-        // pool is at 50.
+        // pool is full.
         loseAnswerAndCount();
         await nextRun();
         expect(saved()['outcome'], 'unknown');
-        expect(saved()['countBefore'], 10);
-        expect(pool, hasLength(50));
+        expect(saved()['countBefore'], _low);
+        expect(pool, hasLength(kKeyPackagePoolTarget));
         final old = rig.server.uploads.last.keyPackages
             .map(base64Encode)
             .toSet();
@@ -361,25 +372,25 @@ void main() {
         expect(rig.engine.generated, hasLength(2));
 
         // A later top-up sends fresh packages only.
-        pool.removeRange(0, pool.length - 15);
+        pool.removeRange(0, pool.length - _low);
         await nextRun();
         final fresh = rig.server.uploads.last.keyPackages;
-        expect(fresh, hasLength(35));
+        expect(fresh, hasLength(_topUp));
         expect(fresh.map(base64Encode).where(old.contains), isEmpty);
       });
     }
 
     test('after a timeout, a changed pool count resends only the saved '
         'last-resort package and generates nothing in that run', () async {
-      // The sign-in batch (50 + a last-resort package) lands, its answer and
-      // the count after it are lost: the count went from 0 to 50.
+      // The sign-in batch (a full pool + a last-resort one) lands, its answer and
+      // the count after it are lost: the count went from 0 to full.
       loseAnswerAndCount();
       await rig.signIn(_a);
       final generatedAt = rig.now.microsecondsSinceEpoch;
       final first = rig.server.uploads.first;
       expect(saved()['lastResort'], base64Encode(first.lastResortKeyPackage));
       final state = rig.file()!.deviceState!;
-      rig.devices.values.single.pool.removeRange(0, 40); // 10 left
+      rig.devices.values.single.pool.removeRange(0, _topUp);
 
       await nextRun();
       expect(rig.server.uploads, hasLength(2));
@@ -424,7 +435,7 @@ void main() {
         'generated, saved or sent, and it is reported every run', () async {
       await rig.signIn(_a);
       rig.devices.values.single.pool.addAll(
-        List.generate(51, (i) => Uint8List.fromList([9, 9, i])),
+        List.generate(_overMax, (i) => Uint8List.fromList([9, 9, i])),
       );
       final state = rig.file()!.deviceState;
       final record = rig.setting(setting);
@@ -448,9 +459,9 @@ void main() {
         'generated or sent, and it is reported', () async {
       await rig.signIn(_a);
       final device = rig.devices.values.single..lastResort = null;
-      // The list answers 50; the register (stay active) answers 101.
+      // The list answers a full pool; the register (stay active) 101.
       rig.server.onCall['register'] = () async => device.pool.addAll(
-        List.generate(51, (i) => Uint8List.fromList([9, 9, i])),
+        List.generate(_overMax, (i) => Uint8List.fromList([9, 9, i])),
       );
       final state = rig.file()!.deviceState;
       final record = rig.setting(setting);
@@ -474,7 +485,7 @@ void main() {
     test('a refusal on the retry does not resolve the first timeout', () async {
       await rig.signIn(_a);
       final pool = rig.devices.values.single.pool;
-      pool.removeRange(10, pool.length);
+      pool.removeRange(_low, pool.length);
       var calls = 0;
       rig.server.onCall['upload'] = () async {
         if (++calls == 2) rig.server.failNext['upload'] = [refused()];
@@ -500,7 +511,7 @@ void main() {
       final pool = rig.devices.values.single.pool..clear();
       rig.file()!.rows[setting] = '{';
       await nextRun();
-      expect(pool, hasLength(50));
+      expect(pool, hasLength(kKeyPackagePoolTarget));
       // Still unreadable on the next run of the same vault: not reported
       // again.
       rig.file()!.rows[setting] = '{';
@@ -585,7 +596,7 @@ void main() {
         pool.clear();
         await nextRun();
         expect(rig.engine.generated, hasLength(i));
-        expect(pool, hasLength(50));
+        expect(pool, hasLength(kKeyPackagePoolTarget));
       }
       final state = rig.file()!.deviceState;
       final uploads = rig.server.uploads.length;
@@ -613,8 +624,11 @@ void main() {
       toNextIstDay();
       await rig.service.onAppResumed();
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay + 1));
-      expect(rig.server.uploads.last.keyPackages, hasLength(50));
-      expect(pool, hasLength(50));
+      expect(
+        rig.server.uploads.last.keyPackages,
+        hasLength(kKeyPackagePoolTarget),
+      );
+      expect(pool, hasLength(kKeyPackagePoolTarget));
       expect(rig.service.status.value, DeviceKeysStatus.ready);
     });
 
@@ -717,14 +731,14 @@ void main() {
         await nextRun();
       }
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay));
-      expect(device.pool, hasLength(50));
+      expect(device.pool, hasLength(kKeyPackagePoolTarget));
       device.lastResort = null;
 
       await nextRun();
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay + 1));
       expect(rig.engine.generated.last, (0, true));
       expect(device.lastResort, isNotNull);
-      expect(device.pool, hasLength(50));
+      expect(device.pool, hasLength(kKeyPackagePoolTarget));
       expect(rig.service.status.value, DeviceKeysStatus.ready);
       expect(reported(), isEmpty);
     });
@@ -744,7 +758,7 @@ void main() {
       loseAnswerAndCount();
       await nextRun();
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay));
-      expect(rig.engine.generated.last, (50, false));
+      expect(rig.engine.generated.last, (kKeyPackagePoolTarget, false));
 
       // Claims moved the count, and the server lost its last-resort one.
       device
@@ -784,7 +798,7 @@ void main() {
 
       // The count changed (claims): the one-time packages are dropped, the
       // saved last-resort package alone is sent, at the cap.
-      device.pool.removeRange(0, 45);
+      device.pool.removeRange(0, _topUp);
       final uploads = rig.server.uploads.length;
       await nextRun();
       expect(rig.server.uploads, hasLength(uploads + 1));
@@ -836,7 +850,7 @@ void main() {
       rig.advance(const Duration(minutes: 2));
       await rig.service.ensureReady();
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay + 1));
-      expect(pool, hasLength(50));
+      expect(pool, hasLength(kKeyPackagePoolTarget));
     });
 
     test('a counter row that does not open (corrupt) counts as the cap for '

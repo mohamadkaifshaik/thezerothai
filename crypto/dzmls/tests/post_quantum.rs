@@ -15,6 +15,8 @@ const OLD_MAX_COMMIT: usize = 16384;
 /// `kKeyPruneFrom` and `kKeyPackagePoolTarget` in the app.
 const KEY_PRUNE_FROM: usize = 256 * 1024;
 const POOL_TARGET: u32 = 20;
+/// `kDeviceStateSoftLimit` in the app: below it a device still generates a whole batch.
+const DEVICE_STATE_SOFT_LIMIT: usize = 768 * 1024;
 /// Half of the 1 MiB one sealed vault value may hold.
 const MAX_GROUP_STATE: usize = 512 * 1024;
 
@@ -123,5 +125,11 @@ fn a_full_pool_stays_below_the_prune_point() {
         k.device_state.len() < KEY_PRUNE_FROM,
         "{} bytes",
         k.device_state.len()
+    );
+    // A batch added just under the soft limit must still fit the seal, or the device could not save its state.
+    let batch = k.device_state.len() - d.state.len();
+    assert!(
+        DEVICE_STATE_SOFT_LIMIT + batch <= dzmls::MAX_SEAL_PLAINTEXT,
+        "{batch} bytes"
     );
 }

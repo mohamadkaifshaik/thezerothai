@@ -50,8 +50,7 @@ The same machine and checks after OpenMLS 0.10.0 and `MLS_128_MLKEM768X25519_AES
 
 ## Sizes for one-to-one chats
 
-Measured with 36-byte device ids, the length of a UUID (with the shortest allowed, 16 bytes, each is slightly smaller).
-Limits are the ones in the code on this date.
+Measured with 36-byte device ids, a little longer than the app's 32. Limits are the ones before this change.
 
 | Item | Classical | Hybrid | Limit | Fits |
 |---|---:|---:|---:|---|
@@ -66,8 +65,9 @@ Limits are the ones in the code on this date.
 | Group state, 10 devices, everyone updated three times | – | 265 KiB | 1 MiB | Yes |
 | The same while an own commit is pending | – | 317 KiB | 1 MiB | Yes |
 
-The two rows over 16,384 bytes need the commit limit raised to 65,536 on the server and in the vault. Until then a chat of
-eight or more devices cannot be started, and a key update in one of ten fails.
+The two rows over 16,384 bytes are why the commit limit is now 65,536 bytes on the server and in the vault. The device state
+rows are why the key package pool went from 50 to 20: with 50, a batch added just under the 768 KiB stop would also have
+passed the 1 MiB one sealed value may hold.
 
 ## Web binding size
 

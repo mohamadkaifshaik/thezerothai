@@ -77,8 +77,11 @@ void main() {
   test('under the limits generation is unchanged', () async {
     rig.launch();
     await rig.signIn(_a);
-    expect(rig.engine.generated, [(50, true)]);
-    expect(rig.server.uploads.single.keyPackages, hasLength(50));
+    expect(rig.engine.generated, [(kKeyPackagePoolTarget, true)]);
+    expect(
+      rig.server.uploads.single.keyPackages,
+      hasLength(kKeyPackagePoolTarget),
+    );
     expect(reported(), isEmpty);
   });
 }

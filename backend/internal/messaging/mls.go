@@ -23,10 +23,12 @@ const (
 	// terminator) followed by the exact MessageContent bytes (messaging.proto Message.report_commitment, moderation.proto
 	// ReportContentRequest.message_payload). The one definition; ReportCommitment uses it.
 	ReportCommitmentPrefix = "dz-report-v1"
-	MaxCommitBytes         = 16384
-	MaxWelcomeBytes        = 65536
-	MaxWelcomeDevices      = 10
-	CiphertextRetention    = 30 * 24 * time.Hour
+	// MaxCommitBytes is what a device's engine can process (MAX_WIRE_LEN in crypto/dzmls), as MaxGroupCommitBytes is. With the
+	// hybrid cipher suite a commit that adds nine devices is about 24 KB.
+	MaxCommitBytes      = 65536
+	MaxWelcomeBytes     = 65536
+	MaxWelcomeDevices   = 10
+	CiphertextRetention = 30 * 24 * time.Hour
 	// CommitRetention and WelcomeRetention set expireAt on commit and welcome documents (creation + 30 days; global
 	// constraints, "Retention"): the TTL field of a policy the owner applies.
 	CommitRetention  = 30 * 24 * time.Hour

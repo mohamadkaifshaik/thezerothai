@@ -249,7 +249,7 @@
 //     reconciles them by message id with the server's records (state REMOVED or DELETED_ACCOUNT => delete the local copy
 //     of that message at that sync). DeleteConversation also deletes the device's local copies, and a conversation
 //     recreated later does not bring them back. The server never returns old text to restore from.
-//   - Limits: ciphertext 1-8192 bytes; report_commitment exactly 32 bytes; commit 1-16384 bytes; welcome 1-65536
+//   - Limits: ciphertext 1-8192 bytes; report_commitment exactly 32 bytes; commit 1-65536 bytes; welcome 1-65536
 //     bytes; 1-10 distinct welcome_device_ids per call, each [A-Za-z0-9_-]{16,64}; AckWelcomes 1-50 ids; page_size of
 //     ListConversationCommits and ListEpochMessages 0 or negative => 20, max 50 (clamped), the rule of the two existing
 //     lists; page_size of ListWelcomes 0 or negative => 10, max 10 (clamped: a welcome is up to 64 KiB);
@@ -676,7 +676,7 @@ type MessagingServiceClient interface {
 	//     the same user with identical commit bytes is a retry: it returns the current pair (possibly later than
 	//     (generation, epoch + 1) by then) and writes nothing, before every check below. A record for that pair with other
 	//     bytes or from the other user is not a retry: the request goes on to 4 and 5 (at the latest STALE_EPOCH).
-	//  4. Field validation: commit 1-16384 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
+	//  4. Field validation: commit 1-65536 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
 	//     "welcome"); welcome and welcome_device_ids go together and the ids are 1-10, distinct, well-formed (VALIDATION
 	//     "welcome_device_ids"); a reset requires both (VALIDATION "welcome_device_ids"). Then the welcome-device
 	//     (active) check, which runs during the transaction, after the conversation read that names the peer (its
@@ -1811,7 +1811,7 @@ type MessagingServiceHandler interface {
 	//     the same user with identical commit bytes is a retry: it returns the current pair (possibly later than
 	//     (generation, epoch + 1) by then) and writes nothing, before every check below. A record for that pair with other
 	//     bytes or from the other user is not a retry: the request goes on to 4 and 5 (at the latest STALE_EPOCH).
-	//  4. Field validation: commit 1-16384 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
+	//  4. Field validation: commit 1-65536 bytes (VALIDATION "commit"); welcome at most 65536 bytes (VALIDATION
 	//     "welcome"); welcome and welcome_device_ids go together and the ids are 1-10, distinct, well-formed (VALIDATION
 	//     "welcome_device_ids"); a reset requires both (VALIDATION "welcome_device_ids"). Then the welcome-device
 	//     (active) check, which runs during the transaction, after the conversation read that names the peer (its

@@ -146,7 +146,7 @@ void main() {
       } catch (_) {}
     });
 
-    testWidgets('first run: a random device registered, 50 one-time packages '
+    testWidgets('first run: a random device registered, a full package pool '
         'and a last-resort one uploaded, their private parts in the vault; '
         'a second ensureReady sends nothing', (tester) async {
       final server = FakeKeyServer();
@@ -167,11 +167,11 @@ void main() {
       expect(id, isNot(contains(uid)));
       expect(server.devices.keys, [id]);
       final device = server.devices[id]!;
-      expect(device.pool, hasLength(50));
+      expect(device.pool, hasLength(kKeyPackagePoolTarget));
       expect(device.lastResort, isNotNull);
       expect(device.signatureKey, hasLength(32));
       final upload = server.uploads.single;
-      expect(upload.keyPackages, hasLength(50));
+      expect(upload.keyPackages, hasLength(kKeyPackagePoolTarget));
 
       // The private parts are in the vault: a peer adds this device with an
       // uploaded one-time package, and with the last-resort one, and the
@@ -233,7 +233,7 @@ void main() {
       final fresh = utf8.decode((await s.vault!.deviceId())!);
       expect(fresh, isNot(id));
       expect(server.devices.keys, [fresh]);
-      expect(server.devices[fresh]!.pool, hasLength(50));
+      expect(server.devices[fresh]!.pool, hasLength(kKeyPackagePoolTarget));
       expect(service.status.value, DeviceKeysStatus.ready);
     });
   });

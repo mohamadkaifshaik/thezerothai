@@ -1750,7 +1750,7 @@ void main() {
           );
       final refused = <String, PendingCommit>{
         'empty commit': pending(commit: 0),
-        'commit over 16384': pending(commit: 16385),
+        'commit over 65536': pending(commit: 65537),
         'empty welcome': pending(welcome: 0, ids: 1),
         'welcome over 65536': pending(welcome: 65537, ids: 1),
         'welcome without ids': pending(welcome: 5),
@@ -1778,7 +1778,7 @@ void main() {
       // The edges are accepted.
       final accepted = [
         pending(commit: 1),
-        pending(commit: 16384),
+        pending(commit: 65536),
         pending(welcome: 1, ids: 1),
         pending(welcome: 65536, ids: 10),
       ];

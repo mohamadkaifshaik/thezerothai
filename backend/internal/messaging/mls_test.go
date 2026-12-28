@@ -155,6 +155,15 @@ func TestValidateEncrypted_ExactLimitsPass(t *testing.T) {
 	}
 }
 
+// The hybrid cipher suite: a commit that adds nine devices is about 24 KB (docs/audits,
+// messages-quantum-resistant-baseline-2026-12-28.md).
+func TestValidateEncrypted_HybridSuiteCommitPasses(t *testing.T) {
+	got, err := validateEncrypted(initReq(func(r *messagingv1.SendMessageRequest) { r.MlsInit.Commit = make([]byte, 30_000) }))
+	if err != nil || got == nil || got.Init == nil || len(got.Init.Commit) != 30_000 {
+		t.Fatalf("got %v, %v; want a valid init with the whole commit", got, err)
+	}
+}
+
 func TestValidateWelcome(t *testing.T) {
 	eleven := elevenDevices()
 	tests := []struct {
