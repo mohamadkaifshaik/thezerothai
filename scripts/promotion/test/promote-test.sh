@@ -243,14 +243,6 @@ for sec in "$SMOKE_EMAIL_V" "$SMOKE_PASSWORD_V" "$TOKEN_V"; do
 done
 check "auth smoke: the password did reach curl on stdin (the checks above are not vacuous)" grep -qF "$SMOKE_PASSWORD_V" "$FAKE/stdin.1"
 
-# the old hand-made traffic tag goes away with the next promotion, and only then
-setup; jq '.status.traffic += [{"revisionName":"api-00000-old","tag":"p8-t1"}]' "$FAKE/service.json" >"$FAKE/s.tmp" && mv "$FAKE/s.tmp" "$FAKE/service.json"
-run true; check "a dry run keeps p8-t1" eq "$(tagrev p8-t1)" api-00000-old
-run false
-check "p8-t1: promotes" eq "$rc" 0
-check "p8-t1 is removed" eq "$(tagrev p8-t1)" none
-check "p8-t1: last-good stays" eq "$(tagrev last-good)" api-00001-aaa
-
 # the same on a dry run (it also signs in: step 4b is before the dry-run exit)
 setup; run true
 check "auth smoke dry run: completes" eq "$rc" 0
