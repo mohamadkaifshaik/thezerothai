@@ -2,8 +2,8 @@
 //!
 //! One scripted run (alice creates a group and adds bob, bob joins, a message each way, alice adds carol, a message,
 //! alice removes bob, a message), recorded as JSON with every binary value hex-encoded. Keys are random, so every
-//! run writes a different file. `testdata/mls/vectors-v1.json` is frozen: never regenerate it (see
-//! `tests/vectors.rs`).
+//! run writes a different file. The committed files in `testdata/mls/` are frozen: never regenerate one, add the next
+//! number (see `tests/vectors.rs`).
 //!
 //! The consumer replays only the deterministic operations (`join_from_welcome`, `process`, `describe`,
 //! `wire_epoch`, `security_code`). Steps that produced the wires (`create_device`, `create_group`,

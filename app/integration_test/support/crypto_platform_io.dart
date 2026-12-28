@@ -20,7 +20,7 @@ Future<String> loadVectorsText() async {
     while (true) {
       try {
         final request = await client.getUrl(
-          Uri.parse('http://127.0.0.1:$vectorsPort/vectors-v1.json'),
+          Uri.parse('http://127.0.0.1:$vectorsPort/vectors-v2.json'),
         );
         final response = await request.close();
         if (response.statusCode != HttpStatus.ok) {

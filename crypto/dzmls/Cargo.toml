@@ -11,9 +11,10 @@ description = "Dzeroth MLS (RFC 9420) core: pure functions over opaque state blo
 # RustCrypto stack that OpenMLS uses so we do not ship two AES/GHASH implementations.
 aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 aes-openmls = { package = "aes", version = "=0.9.4", default-features = false, features = ["zeroize"] }
-openmls = "=0.10.0"
+# The hybrid suite (X25519 + ML-KEM-768) is still an IETF draft, hence the feature name; both crates need it.
+openmls = { version = "=0.10.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
 openmls_basic_credential = "=0.7.0"
-openmls_rust_crypto = "=0.7.0"
+openmls_rust_crypto = { version = "=0.7.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
 # The Signer trait for device approvals (already in the graph through openmls).
 openmls_traits = "=0.7.0"
 # How OpenMLS's memory storage writes its entries (already in the graph through it); `prune_key_packages` reads them.

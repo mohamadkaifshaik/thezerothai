@@ -1,6 +1,6 @@
-# Quantum-resistant messages: baseline before the change (2026-12-28)
+# Quantum-resistant messages: before and after the hybrid suite (2026-12-28)
 
-Measured on unchanged code at `63eefe5`, before OpenMLS 0.10.0 and the hybrid suite (X25519 + ML-KEM-768). Later
+The first part was measured on unchanged code at `63eefe5`, before OpenMLS 0.10.0 and the hybrid suite (X25519 + ML-KEM-768). Later
 phases compare against these numbers. OpenMLS is 0.9.2 and the suite is
 `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (0x0001).
 
@@ -43,3 +43,54 @@ Not run here: the Flutter browser tests, the APK build, `make ci`, `make test-in
 
 The sizes from 32 devices up match [the larger-groups measurements](messages-larger-groups-2026-12-22.md). The committed
 example starts at 32; 2, 4 and 10 (a one-to-one chat has at most 10) were run with a temporary copy.
+
+# With the hybrid suite (2026-12-28)
+
+The same machine and checks after OpenMLS 0.10.0 and `MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519` (0x0010).
+
+## Sizes for one-to-one chats
+
+Measured with 36-byte device ids, the length of a UUID (with the shortest allowed, 16 bytes, each is slightly smaller).
+Limits are the ones in the code on this date.
+
+| Item | Classical | Hybrid | Limit | Fits |
+|---|---:|---:|---:|---|
+| Key package | 286 B | 2,676 B | 4,096 B | Yes |
+| Commit adding 1 / 3 / 6 / 9 devices | 0.5 KB / – / – / 2.7 KB | 2,875 / 8,233 / 16,270 / 24,311 B | 16,384 B | **Not from 7 added devices** |
+| Largest key update in a 10-device chat | 1.2 KB | 17,022 B | 16,384 B | **No** |
+| Removing one of 10 devices, after everyone updated | – | 11,172 B | 16,384 B | Yes |
+| Welcome for a 10-device chat | 3.1 KB | 25,011 B | 65,536 B | Yes |
+| One private key package in the device state | 1.9 KB | 10,303 B | – | – |
+| Device state with 50 + 1 key packages | about 100 KB | 516 KiB | pruned from 256 KiB | **Too close to the 768 KiB stop** |
+| Device state with 20 + 1 key packages | – | 212 KiB | pruned from 256 KiB | Yes |
+| Group state, 10 devices, everyone updated three times | – | 265 KiB | 1 MiB | Yes |
+| The same while an own commit is pending | – | 317 KiB | 1 MiB | Yes |
+
+The two rows over 16,384 bytes need the commit limit raised to 65,536 on the server and in the vault. Until then a chat of
+eight or more devices cannot be started, and a key update in one of ten fails.
+
+## Web binding size
+
+**1,145,331 bytes raw, 469,999 bytes gzip**: 22,387 bytes more gzip than the baseline, of a 200 KB budget.
+
+## By group size
+
+A dash means the Welcome is over the engine's 64 KiB limit, so nobody can join. The classical numbers are in the table above.
+
+| Devices | Commit KiB | Welcome KiB | Group state KiB | Add all ms | Join ms | Send ms | Read ms | Update ms | Update KiB |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 2.8 | 4.1 | 25.0 | 5.3 | 7.1 | 0.3 | 2.3 | 1.5 | 3.9 |
+| 4 | 8.0 | 9.1 | 35.1 | 14.7 | 11.8 | 0.4 | 2.3 | 2.0 | 7.3 |
+| 10 | 23.5 | 24.2 | 65.4 | 43.5 | 24.8 | 0.6 | 2.6 | 2.9 | 16.6 |
+| 32 | 80.7 | 79.6 | 176.0 | 147.4 | - | 1.2 | - | 6.2 | 42.9 |
+| 64 | 33.9 | 101.2 | 569.2 | 67.4 | - | 4.7 | - | 12.2 | 80.7 |
+| 100 | 127.4 | 191.8 | 751.6 | 242.9 | - | 5.7 | - | 17.6 | 123.1 |
+| 128 | 70.3 | 203.3 | 1,348.0 | 145.5 | - | 11.8 | - | 25.8 | 155.1 |
+| 160 | 23.5 | 224.9 | 2,189.8 | 67.2 | - | 21.6 | - | 37.0 | 192.9 |
+| 256 | 13.2 | 348.6 | 4,016.6 | 71.3 | - | 38.1 | - | 61.8 | 302.7 |
+| 320 | 49.5 | 450.8 | 5,022.7 | 159.4 | - | 48.0 | - | 81.6 | 377.1 |
+
+A send in a 10-device chat where everyone has updated takes about 2.1 ms here (0.6 ms when nobody has).
+
+**Group chats of 32 devices or more do not work with this suite and today's limits.** Keep `groups` and `groups_large` off
+until that has its own change.
