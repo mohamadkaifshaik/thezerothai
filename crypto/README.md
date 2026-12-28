@@ -237,7 +237,7 @@ Pinned versions (bump each with the file named beside it, and re-run the checks)
 | Rust | 1.100.0 (stable, with `rustfmt` and `clippy`) | `rust-toolchain.toml` |
 | Rust target for the web build | `wasm32-unknown-unknown` | `rustup target add wasm32-unknown-unknown` |
 | wasm-bindgen CLI | 0.2.130, exactly the version of the `wasm-bindgen` crate | `=0.2.130` in `dzmls_web/Cargo.toml`, `WASM_BINDGEN_VERSION` in `../scripts/crypto/build-web.sh` (the script refuses another CLI) |
-| wasm-opt (Binaryen) | 120 is what CI's runner installs | not enforced. 108 (Ubuntu 24.04) writes a file that does not start ("the mls module failed to load"), and the wasm binding test does not notice, because it does not use that file |
+| wasm-opt (Binaryen) | 120, or none on a developer machine (a larger file and a warning; CI fails) | `WASM_OPT_VERSION` in `../scripts/crypto/build-web.sh` (the script refuses another version) and in `../.github/actions/setup-rust`. 108 (Ubuntu 24.04) writes a file that does not start ("the mls module failed to load"), and the wasm binding test does not notice, because it does not use that file |
 | cargo-deny | 0.21.0 is what the checks were run with (`cargo install --locked cargo-deny`) | not enforced; the policy is `deny.toml` |
 | OpenMLS | `openmls =0.10.0` and its siblings (see below) | `=` versions in `dzmls/Cargo.toml`, `Cargo.lock` committed |
 
