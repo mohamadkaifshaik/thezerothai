@@ -89,14 +89,14 @@ jobs:
       #   CKV_GCP_83, _84   customer-managed keys for Pub/Sub and Artifact Registry: Google's default encryption is enough here
       #   CKV_GCP_125  the GitHub OIDC condition: checkov cannot evaluate modules/iam's expression, which pins repository, workflow and ref
       - name: checkov (dev)
-        uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
+        uses: bridgecrewio/checkov-action@13f0728da4f4b0f911cd01a766dd929ba15d6604 # v12.3153.0
         with:
           directory: infra/terraform/envs/dev
           skip_check: CKV_GCP_62,CKV_GCP_78,CKV_GCP_83,CKV_GCP_84,CKV_GCP_125
           framework: terraform
 
       - name: checkov (prod)
-        uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
+        uses: bridgecrewio/checkov-action@13f0728da4f4b0f911cd01a766dd929ba15d6604 # v12.3153.0
         with:
           directory: infra/terraform/envs/prod
           skip_check: CKV_GCP_62,CKV_GCP_78,CKV_GCP_83,CKV_GCP_84,CKV_GCP_125
@@ -203,7 +203,7 @@ jobs:
       - name: Auth to GCP (WIF, read-only plan SA)
         if: steps.gate.outputs.run == 'true'
         id: auth
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ secrets[format('{0}_PLAN_WORKLOAD_IDENTITY_PROVIDER', matrix.prefix)] }}
           service_account: ${{ secrets[format('{0}_PLAN_SA_EMAIL', matrix.prefix)] }}
