@@ -5,8 +5,8 @@ use std::fmt;
 use openmls::prelude::OpenMlsProvider as _;
 use openmls::prelude::tls_codec::Serialize as _;
 use openmls::prelude::{
-    BasicCredential, Capabilities, CredentialWithKey, ExtensionType, HashType, KeyPackage,
-    KeyPackageBundle, Lifetime, OpenMlsCrypto as _,
+    BasicCredential, Capabilities, CredentialType, CredentialWithKey, ExtensionType, HashType,
+    KeyPackage, KeyPackageBundle, Lifetime, OpenMlsCrypto as _,
 };
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_rust_crypto::OpenMlsRustCrypto;
@@ -229,13 +229,14 @@ pub(crate) fn credential(header: &Header) -> CredentialWithKey {
     }
 }
 
-/// The leaf capabilities every key package of this device advertises: our one cipher suite, and the last-resort
-/// extension, which RFC 9420 requires a leaf to list before a key package may carry it (receivers refuse the
-/// package otherwise).
+/// The leaf capabilities every key package of this device advertises: our one cipher suite, the basic credential
+/// (OpenMLS refuses to build a leaf that does not list what it uses), and the last-resort extension, which RFC 9420
+/// requires a leaf to list before a key package may carry it (receivers refuse the package otherwise).
 // One-time and last-resort packages, and every group leaf, share these capabilities on purpose.
 pub(crate) fn capabilities() -> Capabilities {
     Capabilities::builder()
         .ciphersuites(vec![CIPHERSUITE])
+        .credentials(vec![CredentialType::Basic])
         .extensions(vec![ExtensionType::LastResort])
         .build()
 }

@@ -547,6 +547,7 @@ fn map_commit_error(e: CreateCommitError) -> MlsError {
         | CreateCommitError::SignatureError(_)
         | CreateCommitError::OwnKeyNotFound
         | CreateCommitError::MissingCredential
+        | CreateCommitError::ApplyOwnUpdatePath(_)
         | CreateCommitError::PskError(_) => MlsError::internal("building the commit failed"),
         _ => MlsError::bad_input("the requested change is invalid"),
     }

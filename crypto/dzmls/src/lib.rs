@@ -47,7 +47,7 @@ pub(crate) const CIPHERSUITE: Ciphersuite =
 /// carry no update path, so a leaf keeps its key package lifetime until its device commits with one ([`self_update`]
 /// does; calling it periodically is a later plan). OpenMLS sets `not_before` one hour before the moment of creation,
 /// so device clocks more than an hour behind the creator's refuse the package (`not valid yet`) when joining or
-/// adding. OpenMLS 0.9.2 never enforces a maximum lifetime range (`Lifetime::has_acceptable_range` has no caller), so five years is accepted everywhere.
+/// adding. OpenMLS 0.10.0 never enforces a maximum lifetime range (`Lifetime::has_acceptable_range` has no caller), so five years is accepted everywhere.
 pub(crate) const LIFETIME_SECONDS: u64 = 157_680_000;
 
 /// Largest wire input (key package, Welcome, message) accepted before parsing.

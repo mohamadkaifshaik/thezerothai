@@ -205,42 +205,36 @@ Pinned versions (bump each with the file named beside it, and re-run the checks)
 | Rust target for the web build | `wasm32-unknown-unknown` | `rustup target add wasm32-unknown-unknown` |
 | wasm-bindgen CLI | 0.2.130, exactly the version of the `wasm-bindgen` crate | `=0.2.130` in `dzmls_web/Cargo.toml`, `WASM_BINDGEN_VERSION` in `../scripts/crypto/build-web.sh` (the script refuses another CLI) |
 | cargo-deny | 0.21.0 is what the checks were run with (`cargo install --locked cargo-deny`) | not enforced; the policy is `deny.toml` |
-| OpenMLS | `openmls =0.9.2` and its siblings (see below) | `=` versions in `dzmls/Cargo.toml`, `Cargo.lock` committed |
+| OpenMLS | `openmls =0.10.0` and its siblings (see below) | `=` versions in `dzmls/Cargo.toml`, `Cargo.lock` committed |
 
 `cargo deny check` (policy in `deny.toml`) fails on a known advisory, a licence outside the allow-list, a yanked crate or
 any source but crates.io. A finding is fixed by a dependency change or goes to the owner; an ignore entry is added only on
 the owner's decision, with a reason and a review date.
 
-**Accepted findings.** `deny.toml` ignores three advisories, each with the owner's decision and a review date. Once a date
+**Accepted findings.** `deny.toml` ignores one advisory, with the owner's decision and a review date. Once the date
 has passed, `scripts/crypto/check-advisory-policy.py` fails (it runs in `make crypto-test` and in the weekly
 `rust-policy.yml`).
 
-- RUSTSEC-2026-0387 (`crypto-bigint` 0.5.5, operations meant to be constant-time can leak timing; fixed in 0.7.6, but
-  `elliptic-curve` 0.13 requires `^0.5`). It is reached only through the NIST-curve crates (`p256`, `p384`, `k256`,
-  `ecdsa`). The one suite this workspace uses is X25519 + Ed25519, whose crates do not depend on it, and `dzmls` refuses
-  every other suite. Check with `cargo tree -p dzmls -i crypto-bigint --edges normal`. Remove the entry when
-  `elliptic-curve` can take the fixed version, and re-check it if another cipher suite is ever enabled. Accepted
-  2026-11-18, review by 2027-02-16.
 - RUSTSEC-2026-0173 (`proc-macro-error2` is unmaintained; a build-time macro crate reached through `hpke-rs`, no fixed
   version). It is not in any shipped binary. Accepted 2026-11-18, review by 2027-02-16.
-- RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3, wrong arithmetic in the AVX-512 backend). It needs nightly Rust on an
-  AVX-512 processor, and every build here uses stable Rust. `ed25519-dalek` 2.2.0 and `x25519-dalek` 2.0.1 still require
-  `^4`, which has no patch. Accepted 2026-11-30, review by 2027-02-27.
+
+RUSTSEC-2026-0387 (`crypto-bigint`) and RUSTSEC-2026-0620 (`curve25519-dalek`) were on this list until OpenMLS 0.10.0, which
+brought the fixed versions (0.7.12 and 5.1.0).
 
 Do not extend the review date or add an entry without asking the owner again.
 
-RUSTSEC-2026-0330 and RUSTSEC-2026-0331 (`libcrux-kem` 0.0.9, fix 0.0.10) are not in that list: the crate is in
-`Cargo.lock` but not in the build graph of the web or Android target, so cargo-deny does not see it, and
-`check-advisory-policy.py` fails if it ever enters one.
+RUSTSEC-2026-0330 and RUSTSEC-2026-0331 (`libcrux-kem` 0.0.9) are fixed in the 0.0.12 the lockfiles hold now. The crate is
+not in the build graph of the web or Android target; `check-advisory-policy.py` still fails if 0.0.9 ever enters one.
 
 CI runs `make crypto-test`, cargo-deny included, when the Rust code changes, and `cargo deny` again every week for both
-lockfiles. Its `osv-scanner` step reads only `backend/go.mod` and `app/pubspec.lock`. A scan of `Cargo.lock` with it also
-reports 0330 and 0331; adding one to CI needs the owner's decision in `osv-scanner.toml`.
+lockfiles. Its `osv-scanner` step reads only `backend/go.mod` and `app/pubspec.lock`. Adding
+a scan of `Cargo.lock` to CI needs the owner's decision in `osv-scanner.toml`.
 
 ### Updating OpenMLS
 
 1. Read the OpenMLS release notes and RustSec/GitHub advisories for the new version, and update the audit notes below.
-2. Change the `=` pins in `dzmls/Cargo.toml` (`openmls`, `openmls_rust_crypto`, `openmls_basic_credential` move together)
+2. Change the `=` pins in `dzmls/Cargo.toml` (`openmls`, `openmls_rust_crypto`, `openmls_basic_credential`, `openmls_traits` move
+   together, and `aes-gcm` and `aes` follow the versions they lock)
    and run `cargo update -p openmls` (or the sibling crates) so `Cargo.lock` follows.
 3. Run `make crypto-test` and `make crypto-web`, then the browser tests below. `cargo test -p dzmls` replays
    `testdata/mls/vectors-v*.json`: state written by the old version must still load and every expected event must come out.
@@ -699,7 +693,7 @@ Every key package (one-time and last-resort) and a group creator's leaf carry a 
 `not_after` five years after it. OpenMLS checks the lifetime against the device clock when a key package is added to a
 group, and when a device joins from a Welcome, for every leaf that still carries its key package lifetime. Add-only
 commits do not refresh leaves, so a leaf keeps its key package lifetime until it commits with an update path (a
-removal does, and so does `self_update`). OpenMLS 0.9.2 enforces no maximum range (`Lifetime::has_acceptable_range`
+removal does, and so does `self_update`). OpenMLS 0.10.0 enforces no maximum range (`Lifetime::has_acceptable_range`
 has no caller).
 
 `self_update` builds a commit with only an update path (OpenMLS `commit_builder()` with `force_self_update(true)`,
@@ -732,11 +726,14 @@ library change adds `vectors-v2.json` beside it:
 `cargo run -p dzmls --features vectors --bin dzmls_vectors -- ../testdata/mls/vectors-v2.json`. The keys are random, so every
 generator run writes a different file.
 
-## OpenMLS version and audit (settled 2026-11-18)
+## OpenMLS version and audit (settled 2026-11-18, versions updated 2026-12-28)
 
-**Pinned here:** `openmls =0.9.2`, `openmls_rust_crypto =0.6.0`, `openmls_basic_credential =0.6.0`. `Cargo.lock` is
-committed. It resolves `openmls_traits 0.6.0`, `openmls_memory_storage 0.6.0`, `hpke-rs` and
-`hpke-rs-rust-crypto 0.7.0`, and `tls_codec 0.5.0`.
+**Pinned here:** `openmls =0.10.0`, `openmls_rust_crypto =0.7.0`, `openmls_basic_credential =0.7.0`, `openmls_traits =0.7.0`.
+`Cargo.lock` is committed. It resolves `openmls_memory_storage 0.7.0`, `hpke-rs 0.8.3`, `hpke-rs-rust-crypto 0.8.1` and
+`tls_codec 0.5.0`.
+
+What changed for this crate from 0.9.2: a leaf's capabilities must list the basic credential, and a commit that
+reinitializes the group now suspends it, so `process` refuses one (`bad_input`).
 
 ### The SRLabs audit
 
@@ -758,10 +755,10 @@ committed. It resolves `openmls_traits 0.6.0`, `openmls_memory_storage 0.6.0`, `
   and 7.3 with the exception of one 'Low' rated issue the fix for which is still in the works." It does not spell
   out the crate versions. The S3-7 high finding (MAC compare accepts truncated tags) appears to be advisory
   GHSA-8x3w-qj7j-gqhf, patched in 0.7.2. The advisory describes the same missing length check but does not name the
-  audit. We checked the `openmls 0.9.2` source we build against: `equal_ct` in
+  audit. We checked the `openmls 0.10.0` source we build against: `equal_ct` in
   `src/ciphersuite/mod.rs` refuses unequal lengths before comparing.
-- **Is 0.9.x in the audited line?** No release was audited as such. 0.9.x comes from the same repository after
-  the audited commit, and after the fix releases. Nothing we found says 0.9.x is outside that line or drops the
+- **Is 0.10.0 in the audited line?** No release was audited as such. 0.10.0 comes from the same repository after
+  the audited commit, and after the fix releases. Nothing we found says 0.10.0 is outside that line or drops the
   fixes.
 
 ### How the audit notes apply to this crate
@@ -786,15 +783,15 @@ are fixed in the versions pinned here.
 | GHSA-rrmv-c79f-cf5r: out-of-bounds panic in manual `DeserializeBytes` | medium | < 0.9.0 | 0.9.0 |
 | GHSA-8x3w-qj7j-gqhf: improper tag validation (appears to be audit S3-7) | high | < 0.7.2 | 0.7.2 |
 | GHSA-qr9h-x63w-vqfm: improper persistence of the secret tree | medium | 0.7.0 | 0.7.1 |
-| RUSTSEC-2026-0069/0070/0071 (`hpke-rs`) | — | < 0.6.0 | 0.6.0 (we lock 0.7.0) |
-| RUSTSEC-2026-0072 (`hpke-rs-rust-crypto`, all-zero X25519 secret) | — | ≤ 0.5.0 | 0.6.0 (we lock 0.7.0) |
+| RUSTSEC-2026-0069/0070/0071 (`hpke-rs`) | — | < 0.6.0 | 0.6.0 (we lock 0.8.3) |
+| RUSTSEC-2026-0072 (`hpke-rs-rust-crypto`, all-zero X25519 secret) | — | ≤ 0.5.0 | 0.6.0 (we lock 0.8.1) |
 
 Only the `openmls*` and `hpke-rs*` crates were looked up in RustSec by hand. The whole locked tree can be checked with
 `cargo deny check` (RustSec) and `osv-scanner scan --config=osv-scanner.toml -L crypto/Cargo.lock` (run from the repo root);
 see "Build and check" for the open findings.
 
-0.8.3 is an older release line that is patched for the same advisories. We stay on 0.9.2 because it is the version
-the MLS spike proved. The owner may want to weigh this choice.
+We moved from 0.9.2 to 0.10.0 for its current post-quantum suites: 0.9.2 has them under provisional numbers and an older key
+derivation, and the two versions cannot read each other's post-quantum groups.
 
 ## Licences
 
@@ -802,10 +799,10 @@ the MLS spike proved. The owner may want to weigh this choice.
 else fails the check. These crates are covered by the MPL-2.0 entry; all other locked crates are under the
 other, permissive licences (most dual MIT or Apache-2.0):
 
-- `hpke-rs` 0.7.0
-- `hpke-rs-crypto` 0.7.0
-- `hpke-rs-rust-crypto` 0.7.0
-- `hpke-rs-libcrux` 0.7.0 (an optional provider: in `Cargo.lock`, not in the build)
+- `hpke-rs` 0.8.3
+- `hpke-rs-crypto` 0.8.1
+- `hpke-rs-rust-crypto` 0.8.1
+- `hpke-rs-libcrux` 0.8.3 (an optional provider: in `Cargo.lock`, not in the build)
 
 MPL-2.0 is file-level copyleft: changes to those crates' own files must be published under MPL-2.0, and linking them
 into a larger work does not extend the licence to it. We use them unmodified from crates.io. **The owner's counsel should
