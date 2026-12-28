@@ -36,9 +36,12 @@ type addInput struct {
 	// Title is the validated title ("" when none was sent), Type the stored story type.
 	Title, Type               string
 	Phase, Summary, SourceURL string
-	NewStoryID, NewNodeID     string
-	IdemKey, RequestHash      string
-	Now                       time.Time
+	// Reason is why the note was added ("" for none), ShowAuthor whether its author is named once it is published.
+	Reason                string
+	ShowAuthor            bool
+	NewStoryID, NewNodeID string
+	IdemKey, RequestHash  string
+	Now                   time.Time
 }
 
 // addResult is what AddStoryNode wrote (or found, for a replay).
@@ -71,6 +74,15 @@ type repository interface {
 	vote(ctx context.Context, in voteInput) (voteResult, error)
 	report(ctx context.Context, in voteInput) (voteResult, error)
 	summaries(ctx context.Context, ids []string) (map[string]*storyDoc, error)
+	// contributors is the totals of the accounts that have any (an account without a note is absent).
+	contributors(ctx context.Context, uids []string) (map[string]*contributorDoc, error)
+	// myNodes is a page of uid's notes in every status, newest first, after the note after ("" for the first page). An
+	// after that is not one of uid's notes is ErrNodeNotFound.
+	myNodes(ctx context.Context, uid, after string, limit int) ([]*nodeDoc, error)
+	// wroteIn reports whether uid has a note in the story, of any status.
+	wroteIn(ctx context.Context, uid, storyID string) (bool, error)
+	// addRead counts one more person who opened the story (reads.go).
+	addRead(ctx context.Context, storyID string, now time.Time) error
 }
 
 type firestoreRepo struct {
@@ -247,7 +259,15 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 		if err != nil {
 			return err
 		}
+		totals := &contributorDoc{}
+		if _, err = getOptional(tx, r.contributorRef(in.UID), totals); err != nil {
+			return fmt.Errorf("stories: get contributor: %w", err)
+		}
+		if err = totals.countAdd(in.Now); err != nil {
+			return err
+		}
 		b := store.NewFirestoreTxBatch(tx)
+		b.Set(r.contributorRef(in.UID), totals)
 		if plan.NewStory {
 			b.Create(r.storyRef(plan.Story.ID), plan.Story)
 		} else {
@@ -504,7 +524,15 @@ func (r *firestoreRepo) earnedTx(
 		if !changed {
 			return nil
 		}
+		// The author's totals move in the same transaction as the note that moved them.
+		stageRewards := func(store.Batch) {}
+		if res.Transition != transitionNone {
+			if stageRewards, err = r.settleTx(tx, res.Node, in.Now); err != nil {
+				return err
+			}
+		}
 		b := store.NewFirestoreTxBatch(tx)
+		stageRewards(b)
 		b.Set(r.voteRef(in.NodeID, in.UID), res.Mine)
 		// The node doc is the hot document of a busy note (Firestore sustains about one write a second per document):
 		// it is written only when the act moved it, never for a recorded-only (weight 0, shadow-muted) vote or report.

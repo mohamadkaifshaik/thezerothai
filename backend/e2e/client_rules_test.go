@@ -135,6 +135,11 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 		fmt.Sprintf("storyNodeVotes/rules-node-%d_%s", suffix, uid),
 		"storyVoters/" + uid,
 		fmt.Sprintf("storyVoteClaims/d_rules%d", suffix),
+		// Contributor recognition: a client that could write these could give itself points, a tier or an audience; one that
+		// could read the ledger could learn who wrote an anonymous note.
+		fmt.Sprintf("storyRewardEvents/rules-node-%d_1", suffix),
+		"storyContributors/" + uid,
+		fmt.Sprintf("storyReadCounts/1_rules-story-%d_0", suffix),
 	}
 	for _, path := range docs {
 		if _, err := fs.Doc(path).Set(ctx, map[string]any{"uid": uid, "note": "seeded by the rules test"}); err != nil {
@@ -182,6 +187,8 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 			body: `{"structuredQuery":{"from":[{"collectionId":"storyVoteClaims"}],"limit":5}}`},
 		rulesCall{name: "query every note vote", method: http.MethodPost, url: base + ":runQuery",
 			body: `{"structuredQuery":{"from":[{"collectionId":"storyNodeVotes"}],"limit":5}}`},
+		rulesCall{name: "query the context point ledger", method: http.MethodPost, url: base + ":runQuery",
+			body: `{"structuredQuery":{"from":[{"collectionId":"storyRewardEvents"}],"limit":5}}`},
 		rulesCall{name: "create location consent", method: http.MethodPost,
 			url:  base + "/users/" + uid + "/locationConsents?documentId=" + url.QueryEscape(fmt.Sprintf("forged-%d", suffix)),
 			body: `{"fields":{"purpose":{"stringValue":"plans_nearby"},"action":{"stringValue":"grant"}}}`},

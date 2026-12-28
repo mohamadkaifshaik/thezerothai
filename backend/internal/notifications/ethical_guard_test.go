@@ -39,6 +39,9 @@ func TestNotificationType_EthicalAllowlist(t *testing.T) {
 		notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED:     true,
 		notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED:     true,
 		notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED:     true,
+		// Reviewed 2026-12-28: tells people their notes helped others, at five fixed totals in an account's whole life. It
+		// never nags, counts down or names a loss.
+		notificationsv1.NotificationType_NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE: true,
 	}
 
 	forbiddenKeywords := []string{"TRENDING", "VIRAL", "OUTRAGE", "STREAK_LOST", "COME_BACK", "MISS_YOU"}

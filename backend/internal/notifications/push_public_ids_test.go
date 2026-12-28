@@ -23,6 +23,8 @@ func legacyData(p Push) map[string]string {
 		return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID, "beaconId": p.BeaconID, "actorId": p.ActorID}
 	case p.Type.needsCommunity():
 		return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID, "communityId": p.CommunityID, "actorId": p.ActorID}
+	case p.Type.actorless():
+		return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID}
 	}
 	return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID, "postId": p.PostID, "actorId": p.ActorID}
 }
@@ -70,7 +72,7 @@ func TestBuildMessage_PublicIDsPerRecipient(t *testing.T) {
 			on.PublicIDs, on.ActorPublicID = true, wirePubID
 			got := buildMessage("tok", on).Data
 			want := legacyData(base)
-			if !ty.pushOnly() {
+			if !ty.pushOnly() && !ty.actorless() {
 				want["actorId"] = wirePubID
 				want["notificationId"] = WireNotificationID(base.NotificationID, ty, wirePubID)
 			}

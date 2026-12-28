@@ -140,6 +140,10 @@ enum NotificationType {
   NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED = 22;
   // actor (the owner or a moderator) declined your post waiting in a community (community_id, post_id). One row per post.
   NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED = 23;
+  // The caller's Full Story notes reached a fixed milestone of people helped (milestone: 10, 50, 250, 1,000 or 10,000).
+  // Nobody did it: actor is unset and actor_count is 0; post_id is empty. One row per milestone, ever. Tapping opens the
+  // caller's own profile.
+  NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE = 24;
 }
 
 enum DevicePlatform {
@@ -182,6 +186,8 @@ message Notification {
   // 5:00 PM"). Unset for a change of duration or cost, for every other type, and on rows that predate the fields.
   google.protobuf.Timestamp previous_start_at = 10;
   google.protobuf.Timestamp start_at = 11;
+  // The people-helped milestone reached (STORY_IMPACT_MILESTONE only; 0 otherwise).
+  int64 milestone = 12;
 }
 
 message ListNotificationsRequest {

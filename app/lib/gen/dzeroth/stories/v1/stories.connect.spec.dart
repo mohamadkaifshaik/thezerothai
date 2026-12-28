@@ -23,8 +23,9 @@ import "stories.pb.dart" as dzerothstoriesv1stories;
 /// Community review (the state machine, decided in one Firestore transaction per vote or report):
 /// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
-/// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its counted helpful
-///   votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by one. A node
+/// - Promotion: a PENDING node with a source link, helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its
+///   counted helpful votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by
+///   one. A node without a source link needs more: 10 votes, 0.8 and 4 networks. A node
 ///   that reports would already freeze is held as FLAGGED_FOR_REVIEW instead, and a node of a SCAM_WARNING story is never
 ///   published by votes.
 /// - Dismissal: a PENDING node with no_context_needed_count >= 3, and no-context votes at least two thirds of the
@@ -33,8 +34,12 @@ import "stories.pb.dart" as dzerothstoriesv1stories;
 /// - Reports: one report per account per node. A PUBLISHED node with report_count >= 3 is frozen back to PENDING, the
 ///   story's published_node_count goes down by one, and the story becomes DISPUTED. It stays DISPUTED while any frozen
 ///   node waits for an operator.
-/// - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
-///   otherwise.
+/// - Story status after a promotion: VERIFIED once it has a published AFTER node that says how it ended (its reason is
+///   LATER_UPDATE or unset), DEVELOPING otherwise.
+/// Contributor recognition (FEATURE_STORY_REWARDS, wire name "story_rewards", off by default): a note earns context points
+/// only while it is PUBLISHED (10, or 15 with a source link), never for being submitted, and loses them when reports freeze
+/// it or an operator rejects it. Tiers need both a number of published notes and an accuracy. GetContributorStats,
+/// ListMyStoryNodes and RecordStoryRead answer FEATURE_DISABLED (feature=story_rewards) while it is off for the caller.
 /// Scam, fake promo and phishing protection: operators mark a story SCAM_WARNING with the links it is about (stored as
 /// normalized keys: host and parent domains, and host + path, without scheme, www., query or fragment, so ?utm_ tracking
 /// variants match). A post created with a matching link in its text is linked to that story at creation (no later scan),
@@ -57,14 +62,16 @@ abstract final class StoryService {
   /// Adds one PENDING node to the story of post_id. When the post has no story yet, the call links it: to a new story
   /// named title, or, for the post's own author only, to story_id (an existing story of the same incident; never a
   /// SCAM_WARNING story, which only operators link). The link and the node are written in one transaction.
-  /// Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
-  /// URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
+  /// Errors: VALIDATION for a bad field (field = "summary" (15-280 code points), "source_url" (empty, or an absolute http
+  /// or https URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created without a reason), "phase", "story_id",
   /// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   /// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
   /// "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
   /// not write, or a SCAM_WARNING story), "story_locked" (the post's story is a SCAM_WARNING: it takes no community
   /// context), "post_kind" (a REPOST row: add context to the
-  /// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+  /// original), "already_added" (the caller already has a node in this phase of this story; in AFTER, one that says how it ended
+  /// and one that does not), "daily_limit" (the account's recent notes were mostly not helpful, so it may add 5 a day),
+  /// "story_full" (100 nodes),
   /// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
   /// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
   /// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
@@ -110,5 +117,35 @@ abstract final class StoryService {
     connect.StreamType.unary,
     dzerothstoriesv1stories.ReportStoryNodeRequest.new,
     dzerothstoriesv1stories.ReportStoryNodeResponse.new,
+  );
+
+  /// An account's Full Story impact. The caller's own answer counts every note they wrote. Another account's counts only
+  /// the notes it chose to put its name on, so a public number never hints at who wrote an anonymous note; it is empty
+  /// for an account that has none, does not exist, or is blocked in either direction.
+  static const getContributorStats = connect.Spec(
+    '/$name/GetContributorStats',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.GetContributorStatsRequest.new,
+    dzerothstoriesv1stories.GetContributorStatsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// The caller's own notes, newest first, in every status (REJECTED ones included).
+  static const listMyStoryNodes = connect.Spec(
+    '/$name/ListMyStoryNodes',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.ListMyStoryNodesRequest.new,
+    dzerothstoriesv1stories.ListMyStoryNodesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Records that the caller was shown a story's published timeline ("people helped" of its notes' authors). Best effort:
+  /// a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
+  /// who read what is stored. NOT_FOUND as GetStory.
+  static const recordStoryRead = connect.Spec(
+    '/$name/RecordStoryRead',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.RecordStoryReadRequest.new,
+    dzerothstoriesv1stories.RecordStoryReadResponse.new,
   );
 }

@@ -24,6 +24,7 @@ type StorySummary struct {
 	Status             storiesv1.StoryStatus
 	Type               storiesv1.StoryType
 	PublishedNodeCount int32
+	PendingNodeCount   int32
 	IsMisleading       bool
 }
 
@@ -141,7 +142,7 @@ func summaryProto(storyID string, vs ViewerSet) *storiesv1.StorySummary {
 	}
 	out := &storiesv1.StorySummary{
 		StoryId: s.StoryID, Title: s.Title, Status: s.Status, StoryType: s.Type,
-		PublishedNodeCount: s.PublishedNodeCount, IsMisleading: s.IsMisleading,
+		PublishedNodeCount: s.PublishedNodeCount, PendingNodeCount: s.PendingNodeCount, IsMisleading: s.IsMisleading,
 	}
 	if s.PublishedNodeCount <= 0 && s.Status != storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING {
 		out.Title = ""

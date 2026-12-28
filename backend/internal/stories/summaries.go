@@ -66,7 +66,8 @@ func (s summaries) Summaries(ctx context.Context, storyIDs []string) (map[string
 			w := summaryToWire(d)
 			c = cachedSummary{ok: true, s: posts.StorySummary{
 				StoryID: id, Title: w.GetTitle(), Status: w.GetStatus(), Type: w.GetStoryType(),
-				PublishedNodeCount: w.GetPublishedNodeCount(), IsMisleading: w.GetIsMisleading(),
+				PublishedNodeCount: w.GetPublishedNodeCount(), PendingNodeCount: w.GetPendingNodeCount(),
+				IsMisleading: w.GetIsMisleading(),
 			}}
 			out[id] = c.s
 		}

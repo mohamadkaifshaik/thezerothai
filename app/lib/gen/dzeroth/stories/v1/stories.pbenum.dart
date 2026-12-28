@@ -14,6 +14,78 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+/// Why someone added a note (the quick reason they tapped).
+class StoryReason extends $pb.ProtobufEnum {
+  static const StoryReason STORY_REASON_UNSPECIFIED =
+      StoryReason._(0, _omitEnumNames ? '' : 'STORY_REASON_UNSPECIFIED');
+  static const StoryReason STORY_REASON_MISSING_CONTEXT =
+      StoryReason._(1, _omitEnumNames ? '' : 'STORY_REASON_MISSING_CONTEXT');
+  static const StoryReason STORY_REASON_OLD_CLIP =
+      StoryReason._(2, _omitEnumNames ? '' : 'STORY_REASON_OLD_CLIP');
+  static const StoryReason STORY_REASON_MISLEADING =
+      StoryReason._(3, _omitEnumNames ? '' : 'STORY_REASON_MISLEADING');
+  static const StoryReason STORY_REASON_EDITED_OR_AI =
+      StoryReason._(4, _omitEnumNames ? '' : 'STORY_REASON_EDITED_OR_AI');
+  static const StoryReason STORY_REASON_SCAM_OR_FAKE =
+      StoryReason._(5, _omitEnumNames ? '' : 'STORY_REASON_SCAM_OR_FAKE');
+
+  /// What happened later. The only reason whose published AFTER note makes the story VERIFIED ("Outcome added").
+  static const StoryReason STORY_REASON_LATER_UPDATE =
+      StoryReason._(6, _omitEnumNames ? '' : 'STORY_REASON_LATER_UPDATE');
+
+  static const $core.List<StoryReason> values = <StoryReason>[
+    STORY_REASON_UNSPECIFIED,
+    STORY_REASON_MISSING_CONTEXT,
+    STORY_REASON_OLD_CLIP,
+    STORY_REASON_MISLEADING,
+    STORY_REASON_EDITED_OR_AI,
+    STORY_REASON_SCAM_OR_FAKE,
+    STORY_REASON_LATER_UPDATE,
+  ];
+
+  static final $core.List<StoryReason?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static StoryReason? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const StoryReason._(super.value, super.name);
+}
+
+/// A contributor's standing: a number of helpful (published) notes and an accuracy, helpful / (helpful + not helpful).
+/// Community-rated: clients never label a tier as a verification.
+class ContributorTier extends $pb.ProtobufEnum {
+  static const ContributorTier CONTRIBUTOR_TIER_UNSPECIFIED = ContributorTier._(
+      0, _omitEnumNames ? '' : 'CONTRIBUTOR_TIER_UNSPECIFIED');
+
+  /// 3 helpful notes, 70 %.
+  static const ContributorTier CONTRIBUTOR_TIER_CONTRIBUTOR = ContributorTier._(
+      1, _omitEnumNames ? '' : 'CONTRIBUTOR_TIER_CONTRIBUTOR');
+
+  /// 15 helpful notes, 80 %.
+  static const ContributorTier CONTRIBUTOR_TIER_CONTEXT_BUILDER =
+      ContributorTier._(
+          2, _omitEnumNames ? '' : 'CONTRIBUTOR_TIER_CONTEXT_BUILDER');
+
+  /// 50 helpful notes, 88 %.
+  static const ContributorTier CONTRIBUTOR_TIER_TRUSTED_CONTRIBUTOR =
+      ContributorTier._(
+          3, _omitEnumNames ? '' : 'CONTRIBUTOR_TIER_TRUSTED_CONTRIBUTOR');
+
+  static const $core.List<ContributorTier> values = <ContributorTier>[
+    CONTRIBUTOR_TIER_UNSPECIFIED,
+    CONTRIBUTOR_TIER_CONTRIBUTOR,
+    CONTRIBUTOR_TIER_CONTEXT_BUILDER,
+    CONTRIBUTOR_TIER_TRUSTED_CONTRIBUTOR,
+  ];
+
+  static final $core.List<ContributorTier?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static ContributorTier? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ContributorTier._(super.value, super.name);
+}
+
 class StoryType extends $pb.ProtobufEnum {
   static const StoryType STORY_TYPE_UNSPECIFIED =
       StoryType._(0, _omitEnumNames ? '' : 'STORY_TYPE_UNSPECIFIED');
@@ -48,7 +120,7 @@ class StoryStatus extends $pb.ProtobufEnum {
   static const StoryStatus STORY_STATUS_DEVELOPING =
       StoryStatus._(1, _omitEnumNames ? '' : 'STORY_STATUS_DEVELOPING');
 
-  /// A published AFTER node says how it ended (teal). Community-rated, not checked by the platform: clients label it
+  /// A published AFTER node (reason LATER_UPDATE or unset) says how it ended (teal). Community-rated, not checked by the platform: clients label it
   /// "Outcome added", never as a verification.
   static const StoryStatus STORY_STATUS_VERIFIED =
       StoryStatus._(2, _omitEnumNames ? '' : 'STORY_STATUS_VERIFIED');

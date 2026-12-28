@@ -1,6 +1,8 @@
 syntax = "proto3";
 package dzeroth.stories.v1;
 
+import "dzeroth/common/v1/common.proto";
+import "dzeroth/common/v1/options.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;storiesv1";
@@ -26,8 +28,9 @@ option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;s
 // Community review (the state machine, decided in one Firestore transaction per vote or report):
 // - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 //   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
-// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its counted helpful
-//   votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by one. A node
+// - Promotion: a PENDING node with a source link, helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its
+//   counted helpful votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by
+//   one. A node without a source link needs more: 10 votes, 0.8 and 4 networks. A node
 //   that reports would already freeze is held as FLAGGED_FOR_REVIEW instead, and a node of a SCAM_WARNING story is never
 //   published by votes.
 // - Dismissal: a PENDING node with no_context_needed_count >= 3, and no-context votes at least two thirds of the
@@ -36,8 +39,13 @@ option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;s
 // - Reports: one report per account per node. A PUBLISHED node with report_count >= 3 is frozen back to PENDING, the
 //   story's published_node_count goes down by one, and the story becomes DISPUTED. It stays DISPUTED while any frozen
 //   node waits for an operator.
-// - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
-//   otherwise.
+// - Story status after a promotion: VERIFIED once it has a published AFTER node that says how it ended (its reason is
+//   LATER_UPDATE or unset), DEVELOPING otherwise.
+//
+// Contributor recognition (FEATURE_STORY_REWARDS, wire name "story_rewards", off by default): a note earns context points
+// only while it is PUBLISHED (10, or 15 with a source link), never for being submitted, and loses them when reports freeze
+// it or an operator rejects it. Tiers need both a number of published notes and an accuracy. GetContributorStats,
+// ListMyStoryNodes and RecordStoryRead answer FEATURE_DISABLED (feature=story_rewards) while it is off for the caller.
 //
 // Scam, fake promo and phishing protection: operators mark a story SCAM_WARNING with the links it is about (stored as
 // normalized keys: host and parent domains, and host + path, without scheme, www., query or fragment, so ?utm_ tracking
@@ -54,14 +62,16 @@ service StoryService {
   // named title, or, for the post's own author only, to story_id (an existing story of the same incident; never a
   // SCAM_WARNING story, which only operators link). The link and the node are written in one transaction.
   //
-  // Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
-  // URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
+  // Errors: VALIDATION for a bad field (field = "summary" (15-280 code points), "source_url" (empty, or an absolute http
+  // or https URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created without a reason), "phase", "story_id",
   // "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   // metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
   // "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
   // not write, or a SCAM_WARNING story), "story_locked" (the post's story is a SCAM_WARNING: it takes no community
 // context), "post_kind" (a REPOST row: add context to the
-  // original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+  // original), "already_added" (the caller already has a node in this phase of this story; in AFTER, one that says how it ended
+  // and one that does not), "daily_limit" (the account's recent notes were mostly not helpful, so it may add 5 a day),
+  // "story_full" (100 nodes),
   // "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
   // source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
   // "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
@@ -93,6 +103,44 @@ service StoryService {
   // NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
   // Reported nodes are listed for operators (opsctl story queue).
   rpc ReportStoryNode(ReportStoryNodeRequest) returns (ReportStoryNodeResponse);
+  // An account's Full Story impact. The caller's own answer counts every note they wrote. Another account's counts only
+  // the notes it chose to put its name on, so a public number never hints at who wrote an anonymous note; it is empty
+  // for an account that has none, does not exist, or is blocked in either direction.
+  rpc GetContributorStats(GetContributorStatsRequest) returns (GetContributorStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The caller's own notes, newest first, in every status (REJECTED ones included).
+  rpc ListMyStoryNodes(ListMyStoryNodesRequest) returns (ListMyStoryNodesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Records that the caller was shown a story's published timeline ("people helped" of its notes' authors). Best effort:
+  // a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
+  // who read what is stored. NOT_FOUND as GetStory.
+  rpc RecordStoryRead(RecordStoryReadRequest) returns (RecordStoryReadResponse);
+}
+
+// Why someone added a note (the quick reason they tapped).
+enum StoryReason {
+  STORY_REASON_UNSPECIFIED = 0;
+  STORY_REASON_MISSING_CONTEXT = 1;
+  STORY_REASON_OLD_CLIP = 2;
+  STORY_REASON_MISLEADING = 3;
+  STORY_REASON_EDITED_OR_AI = 4;
+  STORY_REASON_SCAM_OR_FAKE = 5;
+  // What happened later. The only reason whose published AFTER note makes the story VERIFIED ("Outcome added").
+  STORY_REASON_LATER_UPDATE = 6;
+}
+
+// A contributor's standing: a number of helpful (published) notes and an accuracy, helpful / (helpful + not helpful).
+// Community-rated: clients never label a tier as a verification.
+enum ContributorTier {
+  CONTRIBUTOR_TIER_UNSPECIFIED = 0;
+  // 3 helpful notes, 70 %.
+  CONTRIBUTOR_TIER_CONTRIBUTOR = 1;
+  // 15 helpful notes, 80 %.
+  CONTRIBUTOR_TIER_CONTEXT_BUILDER = 2;
+  // 50 helpful notes, 88 %.
+  CONTRIBUTOR_TIER_TRUSTED_CONTRIBUTOR = 3;
 }
 
 enum StoryType {
@@ -107,7 +155,7 @@ enum StoryStatus {
   STORY_STATUS_UNSPECIFIED = 0;
   // Context exists but the outcome is not known yet (amber).
   STORY_STATUS_DEVELOPING = 1;
-  // A published AFTER node says how it ended (teal). Community-rated, not checked by the platform: clients label it
+  // A published AFTER node (reason LATER_UPDATE or unset) says how it ended (teal). Community-rated, not checked by the platform: clients label it
   // "Outcome added", never as a verification.
   STORY_STATUS_VERIFIED = 2;
   // A published node was frozen by reports.
@@ -153,16 +201,19 @@ message StorySummary {
   // Set by operators for rage-bait, and always true for a SCAM_WARNING story; such posts are left out of Explore's Viral
   // and Recommended sources (followers still see them).
   bool is_misleading = 6;
+  // Notes still in review (a frozen one, which only an operator settles, is not counted). Clients draw the "needs votes"
+  // dot from it, only for accounts old enough to rate (30 days).
+  int32 pending_node_count = 7;
 }
 
-// One sourced piece of context. Nodes are anonymous on the wire: the author is never named.
+// One piece of context. Nodes are anonymous unless their author chose to show their name (author).
 message StoryNode {
   // 19-digit Snowflake.
   string node_id = 1;
   StoryPhase phase = 2;
-  // 1-280 code points, plain text.
+  // At most 280 code points, plain text.
   string summary = 3;
-  // An absolute http or https URL, checked by the server.
+  // An absolute http or https URL, checked by the server; empty when the note has no source link.
   string source_url = 4;
   StoryNodeStatus status = 5;
   int32 helpful_count = 6;
@@ -178,6 +229,12 @@ message StoryNode {
   // source_domain is the registrable root domain of source_url (for example "reuters.com" for
   // https://www.reuters.com/world/...), shown on every source chip so a look-alike domain is visible.
   string source_domain = 13;
+  StoryReason reason = 14;
+  // The author, only on a PUBLISHED note whose author chose to show their name and whom the caller may see. Never on a
+  // note still in review, so nobody rates a person.
+  dzeroth.common.v1.AuthorSnapshot author = 15;
+  // The author's public tier, set only with author and while FEATURE_STORY_REWARDS is on for the caller.
+  ContributorTier author_tier = 16;
 }
 
 message Story {
@@ -203,14 +260,19 @@ message AddStoryNodeRequest {
   // An existing story to link the post to (the same incident). When the post already has a story, story_id must be empty
   // or that story's id ("story_mismatch" otherwise).
   string story_id = 2;
-  // The new story's title, 1-160 code points. Required when the post has no story and story_id is empty.
+  // The new story's title, 1-160 code points. When the post has no story and story_id is empty it may be left empty with a
+  // reason: the server names the story after it.
   string title = 3;
   // The new story's type; UNSPECIFIED is EVENT. Only read when a new story is created.
   StoryType story_type = 4;
   StoryPhase phase = 5;
   string summary = 6;
+  // Optional. A note without one needs more helpful votes to publish and earns fewer points.
   string source_url = 7;
   string idempotency_key = 8;
+  StoryReason reason = 9;
+  // Show the caller's name on the note once it is published. Default false: the note is anonymous.
+  bool show_author = 10;
 }
 message AddStoryNodeResponse {
   StorySummary story = 1;
@@ -241,3 +303,61 @@ message ReportStoryNodeRequest {
   string post_id = 4;
 }
 message ReportStoryNodeResponse {}
+
+message GetContributorStatsRequest {
+  // Empty for the caller.
+  string user_id = 1 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+}
+message GetContributorStatsResponse {
+  ContributorStats stats = 1;
+}
+
+message ContributorStats {
+  // Notes that are published now.
+  int32 helpful_count = 1;
+  // helpful_count plus the notes that were dismissed or rejected.
+  int32 rated_count = 2;
+  // 0-100, rounded down. Set once rated_count >= 5.
+  optional int32 accuracy_percent = 3;
+  int64 context_points = 4;
+  // About how many people opened a timeline that shows one of these notes. It never goes down.
+  int64 people_helped = 5;
+  ContributorTier tier = 6;
+  // The rest is set only in the caller's own answer.
+  //
+  // The next tier and what it takes; UNSPECIFIED at the top.
+  ContributorTier next_tier = 7;
+  int32 next_tier_helpful_count = 8;
+  int32 next_tier_accuracy_percent = 9;
+  // Fewer than 60 % of the last 10 rated notes were helpful: the tier cannot rise for now.
+  bool tier_paused = 10;
+  // Notes of any status the caller added.
+  bool has_notes = 11;
+}
+
+message ListMyStoryNodesRequest {
+  // 0 => 20; max 50 (clamped).
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message MyStoryNode {
+  StoryNode node = 1;
+  // The post the note was added from (it may be gone).
+  string post_id = 2;
+  // The context points the note holds now.
+  int32 context_points = 3;
+  // The author's name shows on the note while it is published.
+  bool shows_author = 4;
+}
+message ListMyStoryNodesResponse {
+  repeated MyStoryNode nodes = 1;
+  // "" => no older notes.
+  string next_page_token = 2;
+}
+
+message RecordStoryReadRequest {
+  string story_id = 1;
+  // The post the reader opened the story from (as GetStoryRequest.post_id). Required.
+  string post_id = 2;
+}
+message RecordStoryReadResponse {}

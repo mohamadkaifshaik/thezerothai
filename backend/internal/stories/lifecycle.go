@@ -17,7 +17,7 @@ import (
 
 // Lifecycle is the account erasure step and export section "stories", independent of the flag. Erasure takes the
 // account's votes and reports out of each node's counts, deletes the account's nodes (and the votes on them) with
-// their story's counts, deletes its vote-dedup claims and its voter standing, clears it from other accounts' nodes
+// their story's counts, deletes its vote-dedup claims, its voter standing, its context points and totals, clears it from other accounts' nodes
 // added from its posts, and clears it from the stories it named (the title stays: other people's context hangs on it).
 // Every call does one bounded page and reports whether more may remain. The export leaves out the anti-brigading
 // fields (vote weight, the dedup hashes, the voter standing): trust-and-safety state, not the account's content.
@@ -85,6 +85,24 @@ func (l *Lifecycle) Run(ctx context.Context, uid string, _ []byte) ([]byte, bool
 	}
 	if _, err = l.client.Collection(votersCollection).Doc(uid).Delete(ctx); err != nil && status.Code(err) != codes.NotFound {
 		return nil, false, fmt.Errorf("stories: erase voter: %w", err)
+	}
+	// The ledger and the totals, after the nodes: with those gone nothing settles into the account any more.
+	events, err := l.client.Collection(rewardEventsCollection).Where("userId", "==", uid).Limit(eraseVotePage).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, false, fmt.Errorf("stories: erase list reward events %s: %w", logger.HashUID(uid), err)
+	}
+	if len(events) > 0 {
+		b := store.NewFirestoreBatch(l.client)
+		for _, e := range events {
+			b.Delete(e.Ref)
+		}
+		if err = b.Commit(ctx); err != nil {
+			return nil, false, fmt.Errorf("stories: erase reward events: %w", err)
+		}
+		return nil, false, nil
+	}
+	if _, err = r.contributorRef(uid).Delete(ctx); err != nil && status.Code(err) != codes.NotFound {
+		return nil, false, fmt.Errorf("stories: erase contributor: %w", err)
 	}
 	// Other accounts' nodes added from the account's posts keep no reference to it.
 	fromPosts, err := l.client.Collection(nodesCollection).Where("postAuthorId", "==", uid).Limit(eraseVotePage).Documents(ctx).GetAll()
@@ -214,10 +232,10 @@ func (l *Lifecycle) deleteNode(ctx context.Context, r *firestoreRepo, nodeID str
 	})
 }
 
-// WriteSection implements identity's export section: the stories the account named, its nodes and its votes and
-// reports. Never another account's data (nodes are the account's own; votes name only node ids).
+// WriteSection implements identity's export section: the stories the account named, its nodes, its votes and
+// reports, its context-point ledger and its totals. Never another account's data (nodes are the account's own; votes name only node ids).
 func (l *Lifecycle) WriteSection(ctx context.Context, uid string, w io.Writer) error {
-	out := map[string][]map[string]any{"stories": {}, "nodes": {}, "votes": {}}
+	out := map[string][]map[string]any{"stories": {}, "nodes": {}, "votes": {}, "contextPoints": {}, "contributor": {}}
 	type pageFn func(d *firestore.DocumentSnapshot) (map[string]any, error)
 	collect := func(coll, field, key string, fn pageFn) error {
 		after := ""
@@ -257,7 +275,8 @@ func (l *Lifecycle) WriteSection(ctx context.Context, uid string, w io.Writer) e
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"nodeId": n.ID, "storyId": n.StoryID, "phase": n.Phase, "summary": n.Summary, "sourceUrl": n.SourceURL, "status": n.Status, "createdAt": n.CreatedAt}, nil
+		return map[string]any{"nodeId": n.ID, "storyId": n.StoryID, "phase": n.Phase, "summary": n.Summary, "sourceUrl": n.SourceURL, "status": n.Status,
+			"reason": n.Reason, "showsAuthor": n.ShowAuthor, "contextPoints": n.RewardPoints, "createdAt": n.CreatedAt}, nil
 	}); err != nil {
 		return err
 	}
@@ -269,6 +288,26 @@ func (l *Lifecycle) WriteSection(ctx context.Context, uid string, w io.Writer) e
 		return map[string]any{"nodeId": v.NodeID, "vote": v.Vote, "reported": v.Reported, "updatedAt": v.UpdatedAt}, nil
 	}); err != nil {
 		return err
+	}
+	if err := collect(rewardEventsCollection, "userId", "contextPoints", func(d *firestore.DocumentSnapshot) (map[string]any, error) {
+		var e rewardEventDoc
+		if err := d.DataTo(&e); err != nil {
+			return nil, err
+		}
+		return map[string]any{"nodeId": e.NodeID, "storyId": e.StoryID, "points": e.Points, "createdAt": e.CreatedAt}, nil
+	}); err != nil {
+		return err
+	}
+	totals, err := (&firestoreRepo{client: l.client}).contributors(ctx, []string{uid})
+	if err != nil {
+		return err
+	}
+	if c := totals[uid]; c != nil {
+		// The guardrail's inputs (recent window, daily count) stay out: trust-and-safety state, like the vote weights.
+		out["contributor"] = append(out["contributor"], map[string]any{
+			"helpfulNotes": c.All.Helpful, "notHelpfulNotes": c.All.NotHelpful, "contextPoints": c.All.Points,
+			"peopleHelped": c.All.PeopleHelped, "tier": c.All.Tier, "notesAdded": c.Added,
+		})
 	}
 	return json.NewEncoder(w).Encode(out)
 }

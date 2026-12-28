@@ -13,6 +13,7 @@
 import 'dart:async' as $async;
 import 'dart:core' as $core;
 
+import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $1;
@@ -37,6 +38,7 @@ class Notification extends $pb.GeneratedMessage {
     $core.String? communityId,
     $1.Timestamp? previousStartAt,
     $1.Timestamp? startAt,
+    $fixnum.Int64? milestone,
   }) {
     final result = Notification._();
     if (id != null) result.id = id;
@@ -50,6 +52,7 @@ class Notification extends $pb.GeneratedMessage {
     if (communityId != null) result.communityId = communityId;
     if (previousStartAt != null) result.previousStartAt = previousStartAt;
     if (startAt != null) result.startAt = startAt;
+    if (milestone != null) result.milestone = milestone;
     return result;
   }
 
@@ -84,6 +87,7 @@ class Notification extends $pb.GeneratedMessage {
         subBuilder: $1.Timestamp.$_createMessage)
     ..aOM<$1.Timestamp>(11, _omitFieldNames ? '' : 'startAt',
         subBuilder: $1.Timestamp.$_createMessage)
+    ..aInt64(12, _omitFieldNames ? '' : 'milestone')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -229,6 +233,16 @@ class Notification extends $pb.GeneratedMessage {
   void clearStartAt() => $_clearField(11);
   @$pb.TagNumber(11)
   $1.Timestamp ensureStartAt() => $_ensure(10);
+
+  /// The people-helped milestone reached (STORY_IMPACT_MILESTONE only; 0 otherwise).
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get milestone => $_getI64(11);
+  @$pb.TagNumber(12)
+  set milestone($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMilestone() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMilestone() => $_clearField(12);
 }
 
 class ListNotificationsRequest extends $pb.GeneratedMessage {

@@ -15,31 +15,43 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'stories.pb.dart' as $1;
+import 'stories.pb.dart' as $2;
 import 'stories.pbjson.dart';
 
 export 'stories.pb.dart';
 
 abstract class StoryServiceBase extends $pb.GeneratedService {
-  $async.Future<$1.GetStoryResponse> getStory(
-      $pb.ServerContext ctx, $1.GetStoryRequest request);
-  $async.Future<$1.AddStoryNodeResponse> addStoryNode(
-      $pb.ServerContext ctx, $1.AddStoryNodeRequest request);
-  $async.Future<$1.VoteStoryNodeResponse> voteStoryNode(
-      $pb.ServerContext ctx, $1.VoteStoryNodeRequest request);
-  $async.Future<$1.ReportStoryNodeResponse> reportStoryNode(
-      $pb.ServerContext ctx, $1.ReportStoryNodeRequest request);
+  $async.Future<$2.GetStoryResponse> getStory(
+      $pb.ServerContext ctx, $2.GetStoryRequest request);
+  $async.Future<$2.AddStoryNodeResponse> addStoryNode(
+      $pb.ServerContext ctx, $2.AddStoryNodeRequest request);
+  $async.Future<$2.VoteStoryNodeResponse> voteStoryNode(
+      $pb.ServerContext ctx, $2.VoteStoryNodeRequest request);
+  $async.Future<$2.ReportStoryNodeResponse> reportStoryNode(
+      $pb.ServerContext ctx, $2.ReportStoryNodeRequest request);
+  $async.Future<$2.GetContributorStatsResponse> getContributorStats(
+      $pb.ServerContext ctx, $2.GetContributorStatsRequest request);
+  $async.Future<$2.ListMyStoryNodesResponse> listMyStoryNodes(
+      $pb.ServerContext ctx, $2.ListMyStoryNodesRequest request);
+  $async.Future<$2.RecordStoryReadResponse> recordStoryRead(
+      $pb.ServerContext ctx, $2.RecordStoryReadRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'GetStory':
-        return $1.GetStoryRequest();
+        return $2.GetStoryRequest();
       case 'AddStoryNode':
-        return $1.AddStoryNodeRequest();
+        return $2.AddStoryNodeRequest();
       case 'VoteStoryNode':
-        return $1.VoteStoryNodeRequest();
+        return $2.VoteStoryNodeRequest();
       case 'ReportStoryNode':
-        return $1.ReportStoryNodeRequest();
+        return $2.ReportStoryNodeRequest();
+      case 'GetContributorStats':
+        return $2.GetContributorStatsRequest();
+      case 'ListMyStoryNodes':
+        return $2.ListMyStoryNodesRequest();
+      case 'RecordStoryRead':
+        return $2.RecordStoryReadRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -49,13 +61,20 @@ abstract class StoryServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'GetStory':
-        return getStory(ctx, request as $1.GetStoryRequest);
+        return getStory(ctx, request as $2.GetStoryRequest);
       case 'AddStoryNode':
-        return addStoryNode(ctx, request as $1.AddStoryNodeRequest);
+        return addStoryNode(ctx, request as $2.AddStoryNodeRequest);
       case 'VoteStoryNode':
-        return voteStoryNode(ctx, request as $1.VoteStoryNodeRequest);
+        return voteStoryNode(ctx, request as $2.VoteStoryNodeRequest);
       case 'ReportStoryNode':
-        return reportStoryNode(ctx, request as $1.ReportStoryNodeRequest);
+        return reportStoryNode(ctx, request as $2.ReportStoryNodeRequest);
+      case 'GetContributorStats':
+        return getContributorStats(
+            ctx, request as $2.GetContributorStatsRequest);
+      case 'ListMyStoryNodes':
+        return listMyStoryNodes(ctx, request as $2.ListMyStoryNodesRequest);
+      case 'RecordStoryRead':
+        return recordStoryRead(ctx, request as $2.RecordStoryReadRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

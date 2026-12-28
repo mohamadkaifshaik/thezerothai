@@ -455,7 +455,8 @@ func (o *Operator) RejectScamSources(ctx context.Context, storyID string) (int, 
 }
 
 // rejectNode applies an operator rejection to one node and its story in one transaction (true when it changed), without
-// ReviewNode's count against the node's helpful raters.
+// ReviewNode's count against the node's helpful raters, or against its author's accuracy (nobody knew the link was a scam
+// when the note was added). The author does lose the note's context points.
 func (o *Operator) rejectNode(ctx context.Context, repo *firestoreRepo, nodeID string) (bool, error) {
 	changed := false
 	err := o.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
@@ -479,13 +480,12 @@ func (o *Operator) rejectNode(ctx context.Context, repo *firestoreRepo, nodeID s
 		if err != nil {
 			return err
 		}
-		if changed, err = applyReview(n, s, ReviewReject, o.now().UTC()); err != nil || !changed {
+		now := o.now().UTC()
+		if changed, err = applyReview(n, s, ReviewReject, now); err != nil || !changed {
 			return err
 		}
-		if err = tx.Set(repo.nodeRef(nodeID), n); err != nil {
-			return err
-		}
-		return tx.Set(repo.storyRef(s.ID), s)
+		n.NeutralReject = true
+		return repo.stageReviewed(tx, n, s, now)
 	})
 	return changed, err
 }

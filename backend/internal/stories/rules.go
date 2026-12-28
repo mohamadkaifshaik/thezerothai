@@ -26,6 +26,14 @@ const (
 	typeEvent = "event"
 	typeClaim = "claim"
 
+	// Why a note was added (nodeDoc.Reason; "" for a note with none).
+	whyMissingContext = "missing_context"
+	whyOldClip        = "old_clip"
+	whyMisleading     = "misleading"
+	whyEditedOrAI     = "edited_or_ai"
+	whyScamOrFake     = "scam_or_fake"
+	whyLaterUpdate    = "later_update"
+
 	voteNone      = ""
 	voteHelpful   = "helpful"
 	voteUnhelpful = "unhelpful"
@@ -45,7 +53,8 @@ type storyDoc struct {
 	IsMisleading bool `firestore:"isMisleading"`
 	// PublishedNodeCount is the number of PUBLISHED nodes: the feed shows the pill only when it is above 0.
 	PublishedNodeCount int64 `firestore:"publishedNodeCount"`
-	// PublishedAfterCount is the number of PUBLISHED AFTER nodes: the story is VERIFIED while it is above 0.
+	// PublishedAfterCount is the number of PUBLISHED AFTER nodes that say how it ended (givesOutcome): the story is
+	// VERIFIED while it is above 0.
 	PublishedAfterCount int64 `firestore:"publishedAfterCount"`
 	// FlaggedURLs are the normalized link keys of a SCAM_WARNING story (posts.LinkKeys: "host:<domain>" and
 	// "url:<host><path>"), written by operators only. A new post whose text carries a matching link is linked to the
@@ -67,17 +76,22 @@ type storyDoc struct {
 
 // nodeDoc is storyNodes/{nodeId}.
 type nodeDoc struct {
-	ID        string `firestore:"-"`
-	StoryID   string `firestore:"storyId"`
-	AuthorID  string `firestore:"authorId"`
-	Phase     string `firestore:"phase"`
-	Summary   string `firestore:"summary"`
+	ID       string `firestore:"-"`
+	StoryID  string `firestore:"storyId"`
+	AuthorID string `firestore:"authorId"`
+	Phase    string `firestore:"phase"`
+	Summary  string `firestore:"summary"`
+	// SourceURL is "" for a note without a source link.
 	SourceURL string `firestore:"sourceUrl"`
-	Status    string `firestore:"status"`
-	Helpful   int64  `firestore:"helpfulCount"`
-	Unhelpful int64  `firestore:"unhelpfulCount"`
-	NoContext int64  `firestore:"noContextNeededCount"`
-	Reports   int64  `firestore:"reportCount"`
+	// Reason is why the author added it (why* above; "" for none).
+	Reason string `firestore:"reason,omitempty"`
+	// ShowAuthor is the author's choice to be named on the note once it is PUBLISHED. Never changes.
+	ShowAuthor bool   `firestore:"showAuthor,omitempty"`
+	Status     string `firestore:"status"`
+	Helpful    int64  `firestore:"helpfulCount"`
+	Unhelpful  int64  `firestore:"unhelpfulCount"`
+	NoContext  int64  `firestore:"noContextNeededCount"`
+	Reports    int64  `firestore:"reportCount"`
 	// Frozen is set when reports pulled a PUBLISHED node back to PENDING: votes never promote or dismiss it again (an
 	// operator decides).
 	Frozen bool `firestore:"frozen"`
@@ -103,6 +117,15 @@ type nodeDoc struct {
 	NetworksTracked bool      `firestore:"networksTracked,omitempty"`
 	CreatedAt       time.Time `firestore:"createdAt"`
 	UpdatedAt       time.Time `firestore:"updatedAt"`
+	// Outcome, RewardPoints and RewardSeq are what the note has been settled as in its author's totals (rewards.go): the
+	// outcome counted ("" while undecided), the context points it holds now and the number of its last ledger record. They
+	// are written in the transaction that moves the author's totals, so an award or a reversal happens exactly once.
+	Outcome      string `firestore:"outcome,omitempty"`
+	RewardPoints int64  `firestore:"rewardPoints,omitempty"`
+	RewardSeq    int64  `firestore:"rewardSeq,omitempty"`
+	// NeutralReject marks a rejection that says nothing about the author's judgement: the note's link was flagged as a scam
+	// after it was added.
+	NeutralReject bool `firestore:"neutralReject,omitempty"`
 	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
 	RequestHash string `firestore:"requestHash"`
 }
@@ -210,19 +233,64 @@ func unfreeze(n *nodeDoc, s *storyDoc) {
 	s.Status = statusAfterPublish(s)
 }
 
-// promotable is the promotion rule: at least PromoteMinHelpful HELPFUL votes and helpful / (helpful + unhelpful) >= 3/4,
-// in integers (no float rounding at the boundary).
-func promotable(n *nodeDoc) bool {
-	return n.Helpful >= PromoteMinHelpful && n.Helpful*PromoteRatioDen >= (n.Helpful+n.Unhelpful)*PromoteRatioNum
+// publishBar is what a note needs to be published by votes.
+type publishBar struct {
+	minHelpful, ratioNum, ratioDen int64
+	networks                       int
 }
 
-// maxHelpfulNetworks bounds nodeDoc.HelpfulNetworks (only PromoteMinNetworks distinct ones are ever needed).
+// barOf is n's bar: higher for a note without a source link.
+func barOf(n *nodeDoc) publishBar {
+	if n.SourceURL == "" {
+		return publishBar{UnlinkedMinHelpful, UnlinkedRatioNum, UnlinkedRatioDen, UnlinkedMinNetworks}
+	}
+	return publishBar{PromoteMinHelpful, PromoteRatioNum, PromoteRatioDen, PromoteMinNetworks}
+}
+
+// promotable is the promotion rule: n's bar of HELPFUL votes and its share of helpful / (helpful + unhelpful), in
+// integers (no float rounding at the boundary).
+func promotable(n *nodeDoc) bool {
+	bar := barOf(n)
+	return n.Helpful >= bar.minHelpful && n.Helpful*bar.ratioDen >= (n.Helpful+n.Unhelpful)*bar.ratioNum
+}
+
+// givesOutcome reports whether n says how the story ended: an AFTER note about what happened later, or one without a
+// reason (every note was one before reasons existed). A "Missing context" or "Scam / Fake" note sits in AFTER too, but
+// publishing it must not label the story "Outcome added".
+func givesOutcome(n *nodeDoc) bool {
+	return n.Phase == phaseAfter && (n.Reason == "" || n.Reason == whyLaterUpdate)
+}
+
+// publishInto and unpublishFrom move n in and out of its story's published counts.
+func publishInto(n *nodeDoc, s *storyDoc) {
+	s.PublishedNodeCount++
+	if givesOutcome(n) {
+		s.PublishedAfterCount++
+	}
+}
+
+func unpublishFrom(n *nodeDoc, s *storyDoc) {
+	s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
+	if givesOutcome(n) {
+		s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
+	}
+}
+
+// pendingCount is the notes votes can still move: every live one that is neither published nor frozen.
+func pendingCount(s *storyDoc) int64 {
+	if s.Status == storyScam {
+		return 0
+	}
+	return max(s.NodeCount-s.RejectedCount-s.PublishedNodeCount-s.FrozenCount, 0)
+}
+
+// maxHelpfulNetworks bounds nodeDoc.HelpfulNetworks (only publishBar.networks distinct ones are ever needed).
 const maxHelpfulNetworks = 8
 
 // networksDiverse is the network-diversity half of promotion: once the node tracks networks, its counted helpful votes
-// come from at least PromoteMinNetworks distinct networks.
+// come from at least its bar's number of distinct networks.
 func networksDiverse(n *nodeDoc) bool {
-	return !n.NetworksTracked || len(n.HelpfulNetworks) >= PromoteMinNetworks
+	return !n.NetworksTracked || len(n.HelpfulNetworks) >= barOf(n).networks
 }
 
 // recordHelpfulNetwork notes the network of a counted helpful vote ("" when unknown: nothing to note).
@@ -249,7 +317,7 @@ func (n *nodeDoc) adjust(v string, delta int64) {
 }
 
 // statusAfterPublish is the story status once its published or frozen set changed: SCAM_WARNING stays, DISPUTED while a
-// frozen node waits, VERIFIED while a published AFTER node says how it ended, DEVELOPING otherwise.
+// frozen node waits, VERIFIED while a published node says how it ended, DEVELOPING otherwise.
 func statusAfterPublish(s *storyDoc) string {
 	if s.Status == storyScam {
 		return storyScam
@@ -267,7 +335,7 @@ func statusAfterPublish(s *storyDoc) string {
 // counted prevWeight) to its new vote next (counting weight): an upsert, so the same vote twice changes nothing. An
 // account's first COUNTED helpful vote on the node (firstHelpful, and weight > 0) enters the velocity window first. On
 // a PENDING node the breaker then holds it as FLAGGED_FOR_REVIEW when either VelocityMaxHelpful counted helpful votes
-// arrived within VelocityWindow, or the node would be promoted while its whole promoting quorum (PromoteMinHelpful
+// arrived within VelocityWindow, or the node would be promoted while its whole promoting quorum (barOf: 5 or 10
 // counted helpful votes) arrived within VelocityWindow (the circuit breaker wins over promotion). Otherwise promotion
 // and dismissal apply (a dismissal frees the node's slot: RejectedCount). A frozen node is never promoted or dismissed
 // by votes: only an operator settles it. A node that
@@ -293,7 +361,7 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 	case burst >= VelocityMaxHelpful:
 		n.Status = nodeFlagged
 		return transitionFlagged
-	case !n.Frozen && promotable(n) && burst >= PromoteMinHelpful:
+	case !n.Frozen && promotable(n) && int64(burst) >= barOf(n).minHelpful:
 		n.Status = nodeFlagged
 		return transitionFlagged
 	case !n.Frozen && promotable(n) && s.Status != storyScam && freezable(n):
@@ -302,10 +370,7 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 		return transitionFlagged
 	case !n.Frozen && promotable(n) && s.Status != storyScam && networksDiverse(n):
 		n.Status = nodePublished
-		s.PublishedNodeCount++
-		if n.Phase == phaseAfter {
-			s.PublishedAfterCount++
-		}
+		publishInto(n, s)
 		s.Status = statusAfterPublish(s)
 		s.UpdatedAt = now
 		return transitionPromoted
@@ -374,10 +439,7 @@ func applyReport(n *nodeDoc, s *storyDoc, network string, now time.Time) transit
 	n.Status = nodePending
 	n.Frozen = true
 	s.FrozenCount++
-	s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
-	if n.Phase == phaseAfter {
-		s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
-	}
+	unpublishFrom(n, s)
 	s.Status = statusAfterPublish(s)
 	s.UpdatedAt = now
 	return transitionFrozen
@@ -394,10 +456,7 @@ func removeNode(n *nodeDoc, s *storyDoc, now time.Time) {
 		s.RejectedCount = max(s.RejectedCount-1, 0)
 	}
 	if n.Status == nodePublished {
-		s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
-		if n.Phase == phaseAfter {
-			s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
-		}
+		unpublishFrom(n, s)
 		if s.Status == storyVerified && s.PublishedAfterCount == 0 {
 			s.Status = storyDeveloping
 		}

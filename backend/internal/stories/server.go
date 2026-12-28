@@ -19,6 +19,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -52,6 +53,10 @@ type Server struct {
 	// redirects resolves source links to their final page (WithRedirects); nil keeps the typed link (the shortener
 	// denylist still applies).
 	redirects Redirects
+	// people names the authors who chose to be named (WithPeople); nil names nobody.
+	people People
+	// readers remembers who opened which story lately, so a repeat counts once (reads.go).
+	readers *cache.LRU[string, struct{}]
 }
 
 // Option configures the anti-brigading seams of the Server.
@@ -83,7 +88,7 @@ var _ storiesv1connect.StoryServiceHandler = (*Server)(nil)
 // NewServer builds StoryService on Firestore. links is the posts repo (the story link), audience the posts service
 // (who may see the post), accounts the identity adapter (the troll gate).
 func NewServer(client *firestore.Client, links PostLinker, audience Audience, accounts Accounts, fc posts.FlagChecker, idGen IDs, opts ...Option) *Server {
-	s := &Server{repo: newFirestoreRepo(client, links), audience: audience, accounts: accounts, flags: fc, ids: idGen, now: time.Now}
+	s := &Server{repo: newFirestoreRepo(client, links), audience: audience, accounts: accounts, flags: fc, ids: idGen, now: time.Now, readers: newReaders()}
 	for _, o := range opts {
 		o(s)
 	}
@@ -183,10 +188,12 @@ func (s *Server) GetStory(ctx context.Context, req *connect.Request[sv.GetStoryR
 	// note's author, and anyone who already voted on or reported it (so an excluded voter still sees its own vote).
 	// Every other reader sees only the published timeline (Full Story audit P2-1).
 	rater := s.canRate(ctx, uid)
+	names := s.names(ctx, uid, nodes)
 	for _, n := range orderNodes(nodes) {
 		w := nodeToWire(n, mine[n.ID], uid)
 		switch {
 		case n.Status == nodePublished:
+			names.sign(w, n)
 			out.Published = append(out.Published, w)
 		case rater || n.AuthorID == uid || mine[n.ID] != nil:
 			out.Pending = append(out.Pending, w)
@@ -275,12 +282,14 @@ func (s *Server) AddStoryNode(ctx context.Context, req *connect.Request[sv.AddSt
 	if p.Kind == posts.KindRepost {
 		return nil, precondition(reasonPostKind, "add context to the original post, not the repost")
 	}
-	// The source is judged, and stored, as the page it finally lands on (no shorteners, redirects followed).
-	if in.SourceURL, err = s.resolveSource(ctx, in.SourceURL); err != nil {
-		return nil, err
-	}
-	if err = s.checkSource(ctx, in.SourceURL, p.Text); err != nil {
-		return nil, err
+	if in.SourceURL != "" {
+		// The source is judged, and stored, as the page it finally lands on (no shorteners, redirects followed).
+		if in.SourceURL, err = s.resolveSource(ctx, in.SourceURL); err != nil {
+			return nil, err
+		}
+		if err = s.checkSource(ctx, in.SourceURL, p.Text); err != nil {
+			return nil, err
+		}
 	}
 	in.PostAuthorID = p.AuthorID
 	in.Now = s.now().UTC()
@@ -322,18 +331,33 @@ func (s *Server) validateAdd(m *sv.AddStoryNodeRequest) (addInput, error) {
 	if in.Summary, err = validateSummary(m.GetSummary()); err != nil {
 		return in, err
 	}
-	if in.SourceURL, err = validateSourceURL(m.GetSourceUrl()); err != nil {
+	// The link is optional; one that is given is checked in full.
+	if strings.TrimSpace(m.GetSourceUrl()) != "" {
+		if in.SourceURL, err = validateSourceURL(m.GetSourceUrl()); err != nil {
+			return in, err
+		}
+	}
+	if in.Reason, err = reasonFromWire(m.GetReason()); err != nil {
 		return in, err
 	}
+	in.ShowAuthor = m.GetShowAuthor()
 	if strings.TrimSpace(m.GetTitle()) != "" {
 		if in.Title, err = validateTitle(m.GetTitle()); err != nil {
 			return in, err
 		}
 	}
-	in.RequestHash = idempotency.HashRequest(strings.Join([]string{
+	parts := []string{
 		"post=" + in.PostID, "story=" + in.StoryID, "title=" + in.Title, "type=" + in.Type, "phase=" + in.Phase,
 		"summary=" + in.Summary, "source=" + in.SourceURL,
-	}, "\x00"))
+	}
+	// Only when set, so a request without them hashes as it did before they existed (a retry across a deploy).
+	if in.Reason != "" {
+		parts = append(parts, "reason="+in.Reason)
+	}
+	if in.ShowAuthor {
+		parts = append(parts, "named=1")
+	}
+	in.RequestHash = idempotency.HashRequest(strings.Join(parts, "\x00"))
 	return in, nil
 }
 
@@ -517,7 +541,7 @@ func visibleTitle(s *storyDoc) string {
 func summaryToWire(s *storyDoc) *sv.StorySummary {
 	return &sv.StorySummary{
 		StoryId: s.ID, Title: visibleTitle(s), Status: storyStatusToWire(s.Status), StoryType: storyTypeToWire(s.Type),
-		PublishedNodeCount: clampInt32(s.PublishedNodeCount), IsMisleading: s.IsMisleading || s.Status == storyScam,
+		PublishedNodeCount: clampInt32(s.PublishedNodeCount), PendingNodeCount: clampInt32(pendingCount(s)), IsMisleading: s.IsMisleading || s.Status == storyScam,
 	}
 }
 
@@ -537,7 +561,8 @@ func voteToWire(v string) sv.StoryVote {
 	return sv.StoryVote_STORY_VOTE_UNSPECIFIED
 }
 
-// nodeToWire is a node for viewer uid, with the viewer's own vote (mine nil: none). The author is never on the wire.
+// nodeToWire is a node for viewer uid, with the viewer's own vote (mine nil: none). It never names the author: only GetStory
+// does, on a published note whose author asked for it (authorNames.sign).
 func nodeToWire(n *nodeDoc, mine *voteDoc, uid string) *sv.StoryNode {
 	helpful, unhelpful, noContext := n.Helpful, n.Unhelpful, n.NoContext
 	if mine != nil && mine.Weight == 0 {
@@ -555,6 +580,7 @@ func nodeToWire(n *nodeDoc, mine *voteDoc, uid string) *sv.StoryNode {
 		NodeId: n.ID, Summary: n.Summary, SourceUrl: n.SourceURL, SourceDomain: DisplayDomain(RootDomain(n.SourceURL)),
 		HelpfulCount: clampInt32(helpful), UnhelpfulCount: clampInt32(unhelpful), NoContextNeededCount: clampInt32(noContext),
 		CreatedAt: timestamppb.New(n.CreatedAt), AuthoredByViewer: n.AuthorID == uid,
+		Reason: reasonToWire(n.Reason),
 	}
 	if n.Phase == phaseAfter {
 		out.Phase = sv.StoryPhase_STORY_PHASE_AFTER

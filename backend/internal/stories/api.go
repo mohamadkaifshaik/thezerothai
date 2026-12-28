@@ -1,11 +1,16 @@
 // Package stories is Full Story (FEATURE_FULL_STORY): a shared, sourced three-act timeline (Before -> this post ->
 // After) that the community attaches to posts that need context, reviewed by votes and reports (dzeroth.stories.v1).
 //
-// The module owns three collections:
+// The module owns these collections:
 //   - stories/{storyId}: the story (title, type, status, the operator-set misleading mark and its counters);
 //   - storyNodes/{nodeId}: one sourced piece of context, PENDING until the community promotes it;
 //   - storyNodeVotes/{nodeId}_{uid}: one account's vote and report on one node (a natural key, so a vote is an upsert
 //     and a report is counted once).
+//
+// and, for contributor recognition (rewards.go, reads.go):
+//   - storyRewardEvents/{nodeId}_{seq}: the append-only ledger of context points awarded and taken back;
+//   - storyContributors/{uid}: an account's running totals, always equal to the sum of its settled notes;
+//   - storyReadCounts/{window}_{storyId}_{shard}: opens of a story not yet credited to its authors.
 //
 // The post side of the link (posts/{id}.storyId) belongs to posts: this module reads and stages it through PostLinker
 // inside its own transaction ("posts appends, stories commits"). Feeds never read nodes: posts hydrates Post.story
@@ -29,14 +34,20 @@ const FlagName = "full_story"
 
 // The review thresholds (the state machine of rules.go).
 const (
-	// PromoteMinHelpful and the ratio PromoteRatioNum/PromoteRatioDen: a PENDING node with at least 5 HELPFUL votes and
-	// helpful / (helpful + unhelpful) >= 0.75 is PUBLISHED.
+	// PromoteMinHelpful and the ratio PromoteRatioNum/PromoteRatioDen: a PENDING node that links a source, with at least 5
+	// HELPFUL votes and helpful / (helpful + unhelpful) >= 0.75, is PUBLISHED.
 	PromoteMinHelpful = 5
 	PromoteRatioNum   = 3
 	PromoteRatioDen   = 4
 	// PromoteMinNetworks: once a node's counted votes carry networks, its counted helpful votes must come from at least
 	// this many distinct networks (/24 or /48) before it is PUBLISHED, so a quorum from one or two networks waits.
 	PromoteMinNetworks = 3
+	// The same rule for a node without a source link: nothing but the raters vouches for it, so it needs more of them (10
+	// votes, 0.8, 4 networks).
+	UnlinkedMinHelpful  = 10
+	UnlinkedRatioNum    = 4
+	UnlinkedRatioDen    = 5
+	UnlinkedMinNetworks = 4
 	// DismissMinNoContext and the ratio DismissRatioNum/DismissRatioDen: a PENDING node with at least 3 votes against it
 	// (NO_CONTEXT_NEEDED or UNHELPFUL), and against / (helpful + against) >= 2/3, is REJECTED.
 	DismissMinNoContext = 3
@@ -91,7 +102,9 @@ type DomainAges interface {
 const (
 	MaxNodesPerStory = 100
 	// MaxNodesEver bounds every node a story ever takes, dismissed ones included (the nodes read of GetStory).
-	MaxNodesEver      = 2 * MaxNodesPerStory
+	MaxNodesEver = 2 * MaxNodesPerStory
+	// MinSummaryRunes keeps "lol" and "fake" out of the review queue.
+	MinSummaryRunes   = 15
 	MaxSummaryRunes   = 280
 	MaxTitleRunes     = 160
 	MaxSourceURLBytes = 2048

@@ -45,8 +45,10 @@ type wireEvent struct {
 	// PreviousStartAt and StartAt (Unix ms) are additive in the same way (a TypeBeaconUpdated that moved the start).
 	PreviousStartAt int64 `json:"previousStartAt,omitempty"`
 	StartAt         int64 `json:"startAt,omitempty"`
-	ActorGone       bool  `json:"actorGone,omitempty"`
-	AtMillis        int64 `json:"at"`
+	// Milestone is additive in the same way (TypeStoryImpact).
+	Milestone int64 `json:"milestone,omitempty"`
+	ActorGone bool  `json:"actorGone,omitempty"`
+	AtMillis  int64 `json:"at"`
 }
 
 // millisOrZero is t in Unix ms, 0 for the zero time (an absent wire field).
@@ -66,7 +68,7 @@ func timeOrZero(ms int64) time.Time {
 }
 
 func encodeEvent(e Event) ([]byte, error) {
-	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, PreviousStartAt: millisOrZero(e.PreviousStartAt), StartAt: millisOrZero(e.StartAt), ActorGone: e.ActorGone, AtMillis: e.At.UnixMilli()})
+	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, Milestone: e.Milestone, PreviousStartAt: millisOrZero(e.PreviousStartAt), StartAt: millisOrZero(e.StartAt), ActorGone: e.ActorGone, AtMillis: e.At.UnixMilli()})
 }
 
 // validateEvent reports why e can never become deliverable ("" when it is valid).
@@ -82,8 +84,10 @@ func validateEvent(e Event) string {
 		return "invalid_post"
 	case e.Type.messaging() && !validConversationID(e.ConversationID):
 		return "invalid_conversation"
-	case e.Type == TypeBadgeSync && (len(e.RecipientIDs) != 1 || e.RecipientIDs[0] != e.ActorID):
-		return "invalid_recipients" // only the caller's own devices
+	case (e.Type == TypeBadgeSync || e.Type.actorless()) && (len(e.RecipientIDs) != 1 || e.RecipientIDs[0] != e.ActorID):
+		return "invalid_recipients" // only the caller's own devices, or the one account it is about
+	case e.Type == TypeStoryImpact && e.Milestone <= 0:
+		return "invalid_milestone"
 	case e.Type.needsBeacon() && !ids.ValidBeaconID(e.BeaconID):
 		return "invalid_beacon"
 	case e.ActorGone && e.Type != TypeBeaconCancelled:
@@ -134,8 +138,11 @@ func actorFromProfile(p identity.Profile) Actor {
 }
 
 // subject is the id the row id is keyed on: the post for post types, the beacon for beacon types, the community for
-// community types.
+// community types, and the milestone for a story impact.
 func (e Event) subject() string {
+	if e.Type == TypeStoryImpact {
+		return strconv.FormatInt(e.Milestone, 10)
+	}
 	if e.Type.needsBeacon() {
 		return e.BeaconID
 	}
@@ -163,7 +170,7 @@ func notificationID(t Type, actorID, subject string, at time.Time) string {
 		return "like_" + subject + "_" + at.UTC().Format("2006010215")
 	case TypeBeaconRequest:
 		return "beacon_request_" + subject + "_" + actorID // one row per requester per beacon; a re-request inside the TTL is AlreadyExists
-	case TypeBeaconAccepted, TypeBeaconCancelled:
+	case TypeBeaconAccepted, TypeBeaconCancelled, TypeStoryImpact:
 		return string(t) + "_" + subject // one per beacon in the recipient's own subtree
 	case TypeCommunityJoinRequest:
 		return string(t) + "_" + subject + "_" + at.UTC().Format("2006010215") // one per community per hour
@@ -394,6 +401,10 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 	if e.ActorGone {
 		actor, actorIDs, ap = goneHost, []string{}, identity.Profile{}
 	}
+	actorCount := 1
+	if e.Type.actorless() {
+		actor, actorIDs, ap, actorCount = Actor{}, []string{}, identity.Profile{}, 0
+	}
 
 	// The collapse bucket comes from the event time, so a redelivery that crosses an hour boundary still folds into
 	// the same row; createdAt is the commit time (D3), taken per recipient immediately before its write so that
@@ -473,7 +484,7 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 		now := f.d.Now().UTC().Truncate(time.Microsecond)
 		n := Notification{
 			ID: notificationID(e.Type, e.ActorID, e.subject(), bucketAt), Type: e.Type, Actor: actor,
-			ActorIDs: actorIDs, ActorCount: 1, PostID: e.PostID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, CreatedAt: now,
+			ActorIDs: actorIDs, ActorCount: actorCount, PostID: e.PostID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, Milestone: e.Milestone, CreatedAt: now,
 			PreviousStartAt: e.PreviousStartAt, StartAt: e.StartAt,
 		}
 		created, err := f.d.Repo.Create(ctx, r, n)
@@ -579,7 +590,7 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 // FEATURE_PUBLIC_IDS on (from the profile already loaded, no read).
 func (f *Fanout) rowPush(e Event, rowID, r string, ap identity.Profile) Push {
 	p := Push{Type: e.Type, NotificationID: rowID, PostID: e.PostID, ActorID: e.ActorID, BeaconID: e.BeaconID, CommunityID: e.CommunityID}
-	if e.ActorGone {
+	if e.ActorGone || e.Type.actorless() {
 		p.ActorID = ""
 	}
 	if f.publicIDsOn(r) {
@@ -729,7 +740,7 @@ func (f *Fanout) Handler() http.Handler {
 		started := f.d.Now()
 		// A push that reached no device asks for a redelivery only on the early attempts (MaxPushRetryAttempts). An
 		// unknown attempt (0: no dead-letter policy) is the first.
-		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, PreviousStartAt: timeOrZero(m.PreviousStartAt), StartAt: timeOrZero(m.StartAt), ActorGone: m.ActorGone, At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
+		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, Milestone: m.Milestone, PreviousStartAt: timeOrZero(m.PreviousStartAt), StartAt: timeOrZero(m.StartAt), ActorGone: m.ActorGone, At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt, "origin_trace", d.OriginTrace,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,
