@@ -8,8 +8,8 @@ files from `app/web/`, and both are **checked in** because `pubspec.lock` does n
   `dart compile js -O4 --no-source-maps` in the `app` package, so it uses the locked `drift` and `sqlite3` sources
   from the pub cache. Nothing is downloaded. Last built with Dart 3.14.0 (bundled with Flutter 3.50.0). Use the `dart` that ships with the pinned Flutter (first on `PATH`): another
   SDK builds a different file, and the version file records which one built it (Linux and Windows build the same one).
-  The entry point adds two things to drift's own worker, both described in "The `opfsLocks` file channel" below.
-- `sqlite3.wasm`: the `sqlite3.wasm` release asset of sqlite3 3.5.2 (matches `sqlite3` in `app/pubspec.lock`). Its
+  The entry point only filters what the worker prints ("The `opfsLocks` file channel" below).
+- `sqlite3.wasm`: the `sqlite3.wasm` release asset of sqlite3 3.9.4 (matches `sqlite3` in `app/pubspec.lock`). Its
   SHA-256 equals the hash the locked package pins for that release in `lib/src/hook/asset_hashes.dart`;
   `make drift-worker` checks this and fails on a mismatch.
 - `drift_worker.version`: written by `make drift-worker`: the drift and sqlite3 versions built against, the Dart
@@ -25,7 +25,15 @@ With `sharedIndexedDb`, the storage Chrome uses on this site (it sends no cross-
 worker flushed writes made inside a transaction to IndexedDB only at the next write outside a transaction or a clean
 close, so a reload, tab close or crash lost them (drift #3864, fixed in 2.35.1).
 
+`firebase.json` lets browsers keep `sqlite3.wasm` for a day but not `drift_worker.js`, so after a release that changes both,
+a returning browser can run the new worker with the old `sqlite3.wasm`. For 3.5.2 to 3.9.4 this was run in Chrome on
+`sharedIndexedDb` and `opfsLocks`: that mix, the full upgrade and a rollback all opened the same database and kept its rows.
+Check it again for the next change.
+
 ## Refresh when `drift` or `sqlite3` changes in `pubspec.lock`
+
+Dependabot does not propose `sqlite3`: it is not in `pubspec.yaml`. Bump it by hand, with the packages it needs, for
+example `flutter pub upgrade sqlite3 hooks record_use` (`flutter pub add sqlite3:<version> --dry-run` lists them).
 
 1. `cd app && flutter pub get`, then from the repo root `make drift-worker`. Commit `app/web/drift_worker.js` and
    `app/web/drift_worker.version`.
@@ -62,15 +70,14 @@ and `flutter run --wasm`, not the production site (`firebase.json` sends no `Cro
 
 **The failure (CI run 52138848891, 2026-12-27).** `vault_session_test` (wasm) failed at the first statement of its cache
 with `SqliteException(1): SQL logic error` and passed on a re-run. The storage was `opfsLocks`, and no browser exception
-was behind it. sqlite3 3.5.2 (`lib/src/wasm/vfs/async_opfs/sync_channel.dart`) calls `Atomics.wait` once and takes any
+was behind it. sqlite3 3.5.2 (`lib/src/wasm/vfs/async_opfs/sync_channel.dart`) called `Atomics.wait` once and took any
 return for a value. A thread preempted between its store and its notify wakes the other side late, when that already waits
 for the next value: the file worker then answers a request nobody made with code 1, or sqlite reads a missing response. The
 CI log cannot say which of the two it was (the error was not printed then); looping the test under load gave the same
 kinds of failure, with `RangeError ... -1` and a null check in `xUnlock` as the hidden errors.
 
-**The fix.** `tool/drift_worker.dart` makes `Atomics.wait` re-check the value in this worker. sqlite3 3.9.2 does the same
-in the package; remove ours when `pubspec.lock` gets there. `integration_test/drift_worker_channel_test.dart` sends the late
-wake-up on purpose.
+**The fix.** sqlite3 3.9.2 re-checks the value after every wake-up (#1612 did the same in our worker until the bump to
+3.9.4). `integration_test/drift_worker_channel_test.dart` sends such wake-ups on purpose, to both sides.
 
 **Seeing the next one.** The worker is built with `sqlite3.wasm.worker.debug`, so an exception the file worker turns into a
 bare code is printed to the browser console as `[drift worker] Caught <exception> while handling <operation>`, and
