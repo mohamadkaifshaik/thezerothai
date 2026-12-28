@@ -186,8 +186,8 @@ extension type KeyServiceClient (connect.Transport _transport) {
   /// new key takes fresh packages. Records what it took: per device at most 1 more read and 1 more write. Claiming for the caller's own user id requires exclude_device_id to be
   /// one of the caller's devices, an inactive one included (VALIDATION "exclude_device_id"); that device is left out.
   /// For another user exclude_device_id must be empty or a well-formed device id (VALIDATION "exclude_device_id") and
-  /// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
-  /// KEYS_CLAIMS_PER_TARGET_PER_DAY (see Errors).
+  /// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY,
+  /// KEYS_CLAIMS_PER_TARGET_PER_DAY and KEYS_OWN_CLAIMS_PER_DAY (see Errors).
   Future<dzerothkeysv1keys.ClaimKeyPackagesResponse> claimKeyPackages(
     dzerothkeysv1keys.ClaimKeyPackagesRequest input, {
     connect.Headers? headers,

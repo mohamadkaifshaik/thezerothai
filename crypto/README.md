@@ -653,12 +653,19 @@ that miss this device): a lying server can make a device stop. Nothing is delete
 256 KiB, `kKeyPruneFrom`) nothing deletes the private part of a package that was claimed and never joined with. A server that keeps answering "too few packages" or "no last-resort package" makes a
 device publish about 4 batches per IST day: about 84 packages, at most 108 (each `!hasLastResort` answer can add one
 counted package even at the cap, about 24 a day). The daily cap is never reset by a clock moved back; a clock set
-back a day keeps the forward day's count (fail closed, like `DailyLedger`). The other way round, about 4
-accounts starting conversations (each may make 20 claims a day against one person) can drain a device's one-time pool in a
-day, leaving only the last-resort package until the next IST day.
+back a day keeps the forward day's count (fail closed, like `DailyLedger`).
+
+The other way round, other accounts can use a device's one-time packages up without ever joining with them. An account may
+claim one person's packages 5 times a day (`KEYS_CLAIMS_PER_TARGET_PER_DAY`), so four accounts can drain a full pool in a
+day. The device tops it up again, but the private part of every claimed package stays in its state, about 10 KiB each, until
+the prune deletes it after 45 days. Past the 720 KiB soft limit the device makes no more one-time packages. **That does not
+recover the next day:** until the prune has made room (never, with `key_prune` off), new chats use the last-resort package,
+which any number of senders share, so the first messages of those chats lose the protection of a key used once. From a full pool one
+account gets there in about 10 days, four in about 3. The daily cap slows this down; it does not close it. The full fix is
+to store the private packages compactly (as JSON they take almost four times their size), which is for a later change.
 
 **Pruning (flag `key_prune`).** A device whose state is 256 KiB or more asks `ListMyKeyPackages` once a week (daily past
-the 768 KiB soft limit) which of its packages the directory still holds. The private part of one that has not been listed
+the 720 KiB soft limit) which of its packages the directory still holds. The private part of one that has not been listed
 for 45 days, by the server's clock **and** by the device's own, is deleted, the last-resort one included once it was
 replaced. The wait counts from when the package was first missed, not from its age: an old package can be claimed today,
 and its Welcome waits on the server for 30 days. A server that lies about the list can make a device delete packages it

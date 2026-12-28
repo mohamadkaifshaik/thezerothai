@@ -42,6 +42,8 @@ type fakeRepo struct {
 	listCalls, activeCalls int
 	// ops is every repository call in order (by method name).
 	ops []string
+	// took is what each claim call took, per device: the same call again gets it back.
+	took map[claimKey]map[string][]byte
 }
 
 func newFakeRepo() *fakeRepo {
@@ -341,7 +343,7 @@ func (f *fakeRepo) ActiveDevices(_ context.Context, uid string, now time.Time) (
 // else ErrExcludeNotFound with nothing consumed; per remaining active device one pool package is consumed (which one is
 // unspecified, as in the repository; here the oldest), else the last-resort package is returned (kept), else
 // HasKeyPackage is false. LastSeenAt is untouched.
-func (f *fakeRepo) Claim(_ context.Context, targetUID, excludeDeviceID string, now time.Time) ([]Claimed, error) {
+func (f *fakeRepo) Claim(ctx context.Context, targetUID, excludeDeviceID string, now time.Time) ([]Claimed, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
@@ -358,9 +360,21 @@ func (f *fakeRepo) Claim(_ context.Context, targetUID, excludeDeviceID string, n
 		}
 		k := devKey(targetUID, d.ID)
 		c := Claimed{DeviceID: d.ID, SignatureKey: cloneBytes(d.SignatureKey)}
-		if pool := f.pool[k]; len(pool) > 0 {
+		call, _ := ctx.Value(claimKeyCtx{}).(claimKey)
+		if took := f.took[call][k]; call.key != "" && took != nil {
+			c.KeyPackage, c.HasKeyPackage, c.Replayed = cloneBytes(took), true, true // claim_replay.go
+		} else if pool := f.pool[k]; len(pool) > 0 {
 			c.KeyPackage, c.HasKeyPackage = cloneBytes(pool[0]), true
 			f.pool[k] = pool[1:]
+			if call.key != "" {
+				if f.took == nil {
+					f.took = map[claimKey]map[string][]byte{}
+				}
+				if f.took[call] == nil {
+					f.took[call] = map[string][]byte{}
+				}
+				f.took[call][k] = pool[0]
+			}
 		} else if lr := f.lastResort[k]; len(lr) > 0 {
 			c.KeyPackage, c.HasKeyPackage, c.LastResort = cloneBytes(lr), true, true
 		}

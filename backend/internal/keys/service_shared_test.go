@@ -283,7 +283,7 @@ func TestClaim_ConversationID(t *testing.T) {
 	})
 	t.Run("per-target cap carries no id", func(t *testing.T) {
 		r := newRig(t)
-		r.svc = New(Deps{Repo: r.repo, Now: r.clk.now, Permission: r.perm, Flags: r.flags, ConversationID: fakeConvID, ClaimCap: ratelimit.NewDailyCap(1)})
+		r.svc = New(Deps{Repo: r.repo, Now: r.clk.now, Permission: r.perm, Flags: r.flags, ConversationID: fakeConvID, ClaimCaps: ClaimCaps{Others: ratelimit.NewDailyCap(1), Own: ratelimit.NewDailyCap(1)}})
 		if _, _, err := r.svc.Claim(ctx, uidA, uidBob, ""); err != nil {
 			t.Fatal(err)
 		}

@@ -23,8 +23,8 @@ func TestLoad_KeysRateLimitDefaults(t *testing.T) {
 	if rl.KeysClaimsPerDay != 300 {
 		t.Errorf("KeysClaimsPerDay = %d, want 300", rl.KeysClaimsPerDay)
 	}
-	if rl.KeysClaimsPerTargetPerDay != 20 {
-		t.Errorf("KeysClaimsPerTargetPerDay = %d, want 20", rl.KeysClaimsPerTargetPerDay)
+	if rl.KeysClaimsPerTargetPerDay != 5 || rl.KeysOwnClaimsPerDay != 20 {
+		t.Errorf("claims of another person = %d, of the caller's own devices = %d; want 5 and 20", rl.KeysClaimsPerTargetPerDay, rl.KeysOwnClaimsPerDay)
 	}
 	if rl.KeysSessionRevokesPerDay != 50 {
 		t.Errorf("KeysSessionRevokesPerDay = %d, want 50", rl.KeysSessionRevokesPerDay)
@@ -68,7 +68,7 @@ func TestLoad_KeysRateLimitOverridesAndValidation(t *testing.T) {
 		clearEnv(t)
 		for k, v := range map[string]string{
 			"RATE_LIMIT_KEYS_WRITE_PER_MIN": "7", "RATE_LIMIT_KEYS_READ_PER_MIN": "8", "RATE_LIMIT_KEYS_CLAIM_PER_MIN": "9",
-			"KEYS_CLAIMS_PER_DAY": "11", "KEYS_CLAIMS_PER_TARGET_PER_DAY": "12",
+			"KEYS_CLAIMS_PER_DAY": "11", "KEYS_CLAIMS_PER_TARGET_PER_DAY": "12", "KEYS_OWN_CLAIMS_PER_DAY": "13",
 			"KEYS_DEVICE_LOOKUPS_PER_DAY": "19", "KEYS_NEW_ACCOUNT_DEVICE_LOOKUPS_PER_DAY": "7",
 		} {
 			t.Setenv(k, v)
@@ -82,14 +82,14 @@ func TestLoad_KeysRateLimitOverridesAndValidation(t *testing.T) {
 			t.Errorf("device lookup overrides = %d/%d, want 19/7", rl.KeysDeviceLookupsPerDay, rl.KeysNewAccountDeviceLookupsPerDay)
 		}
 		if rl.KeysWritePerUserPerMinute != 7 || rl.KeysReadPerUserPerMinute != 8 || rl.KeysClaimPerUserPerMinute != 9 || rl.KeysClaimsPerDay != 11 ||
-			rl.KeysClaimsPerTargetPerDay != 12 {
-			t.Errorf("override = %d/%d/%d/%d/%d", rl.KeysWritePerUserPerMinute, rl.KeysReadPerUserPerMinute, rl.KeysClaimPerUserPerMinute,
-				rl.KeysClaimsPerDay, rl.KeysClaimsPerTargetPerDay)
+			rl.KeysClaimsPerTargetPerDay != 12 || rl.KeysOwnClaimsPerDay != 13 {
+			t.Errorf("override = %d/%d/%d/%d/%d/%d", rl.KeysWritePerUserPerMinute, rl.KeysReadPerUserPerMinute, rl.KeysClaimPerUserPerMinute,
+				rl.KeysClaimsPerDay, rl.KeysClaimsPerTargetPerDay, rl.KeysOwnClaimsPerDay)
 		}
 	})
 	for _, key := range []string{
 		"RATE_LIMIT_KEYS_WRITE_PER_MIN", "RATE_LIMIT_KEYS_READ_PER_MIN", "RATE_LIMIT_KEYS_CLAIM_PER_MIN", "KEYS_CLAIMS_PER_DAY",
-		"KEYS_CLAIMS_PER_TARGET_PER_DAY",
+		"KEYS_CLAIMS_PER_TARGET_PER_DAY", "KEYS_OWN_CLAIMS_PER_DAY",
 		"KEYS_DEVICE_LOOKUPS_PER_DAY", "KEYS_NEW_ACCOUNT_DEVICE_LOOKUPS_PER_DAY",
 	} {
 		for _, val := range []string{"0", "-1", "many"} {

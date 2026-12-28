@@ -79,8 +79,8 @@ final Duration kInitResendMargin = kRequestInFlightMargin;
 /// the peer's one-time packages and the claim caps.
 const Duration kRebuildSpacing = Duration(hours: 1);
 
-/// The `limit_name` of the two daily claim caps (KP): 20 claims per target,
-/// 300 claims in all.
+/// The `limit_name` of the daily claim caps (KP): 5 claims per other person
+/// (20 of the caller's own devices, the same name), 300 claims in all.
 const String kLimitClaimsPerTargetDaily = 'keys_claims_per_target_daily';
 const String kLimitClaimsDaily = 'keys_claims_daily';
 
@@ -754,7 +754,7 @@ class GroupStarter {
     // peer whose routing runs waits for it and is then routed afresh (the
     // conversation is then known, so its row goes to the sender). Why: two
     // fresh starts for one peer each claimed the peer's one-time packages
-    // (and one of the 20 claims per target a day), and the second claim
+    // (and one of the 5 claims per target a day), and the second claim
     // was always wasted: the lock then found the first one's group. Keyed
     // on the reference exactly as given (another id kind of the same
     // person is not joined). Every routing of the peer waits, not only a

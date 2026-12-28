@@ -30,7 +30,7 @@ extension _Start on GroupStarter {
     // Task 8 audit L1. Decision: what the creating body would refuse
     // without the server's help is read here, before any lookup or claim,
     // and refused as it would be there (`unavailable`). Why: a claim spends
-    // the peer's one-time packages and one of the 20 claims per target a
+    // the peer's one-time packages and one of the 5 claims per target a
     // day; one made for a start the local state refuses anyway is wasted,
     // and a rebuild would repeat it at every resume. The body reads it all
     // again under the lock (the state can change in between).
@@ -92,7 +92,7 @@ extension _Start on GroupStarter {
     // must be checked against the two raw uids (2b below), and without the
     // own uid it cannot be: refused here, before the claim. Why: the
     // refusal was certain either way, and a claim made first spent the
-    // peer's one-time packages and one of the 20 claims per target a day.
+    // peer's one-time packages and one of the 5 claims per target a day.
     final me = _ownUserId();
     final verified = _publicIdsOff();
     if (verified && (me == null || me.isEmpty)) {

@@ -67,7 +67,8 @@ Measured with 36-byte device ids, a little longer than the app's 32. Limits are 
 
 The two rows over 16,384 bytes are why the commit limit is now 65,536 bytes on the server and in the vault. The device state
 rows are why the key package pool went from 50 to 20: with 50, a batch added just under the 768 KiB stop would also have
-passed the 1 MiB one sealed value may hold.
+passed the 1 MiB one sealed value may hold. The stop itself is now 720 KiB, so one batch cannot jump past the 960 KiB hard
+limit.
 
 ## Web binding size
 

@@ -24,7 +24,6 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/clientinfo"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/degraded"
-	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
 // The app version floor's stamp (plan 6 section 3.1, Task 3.B: "an apiserver chain test that the stamp runs before the
@@ -114,7 +113,7 @@ func TestChain_TheClientStampRunsBeforeTheHandlersAndAddsNoRead(t *testing.T) {
 // below it gets FEATURE_DISABLED update_required before the flag class, here a nil checker that would say e2ee_dm).
 func TestNewKeysModule_PassesTheClientFloor(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil,
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, testClaimCaps(), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, stubGroupDevices{}, nil,
 		keys.WithClientFloor(clientinfo.Floors{Android: 1}))
 	if err != nil {
 		t.Fatalf("newKeysModule: %v", err)

@@ -53,7 +53,10 @@ const int kMaxLastResortOnlyPerDay = 24;
 /// last-resort package when the server has none, so the state stops
 /// growing well before the seal would refuse it. Peers then join through
 /// the last-resort package, which answers any number of claims.
-const int kDeviceStateSoftLimit = 768 * 1024;
+///
+/// One whole batch (about 211 KiB) added just under it stays under
+/// [kDeviceStateHardLimit].
+const int kDeviceStateSoftLimit = 720 * 1024;
 
 /// Past this, nothing is generated at all, a last-resort package included:
 /// the margin left under the seal's 1 MiB is kept for the group and
