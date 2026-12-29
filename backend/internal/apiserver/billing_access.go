@@ -50,14 +50,6 @@ func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Ti
 	return tier, nil
 }
 
-func (a verifiedBillingAccess) postTextLimit(ctx context.Context, uid string) (int, error) {
-	tier, err := a.tier(ctx, uid)
-	if err != nil {
-		return 0, err
-	}
-	return billing.CapabilitiesFor(tier, billing.LaunchFeatures).MaxPostRunes, nil
-}
-
 // schedulePosts guards SchedulePost and UpdateScheduledPost (posts.Deps.ScheduleAccess).
 func (a verifiedBillingAccess) schedulePosts(ctx context.Context, uid string) error {
 	tier, err := a.tier(ctx, uid)
@@ -68,6 +60,14 @@ func (a verifiedBillingAccess) schedulePosts(ctx context.Context, uid string) er
 		return apierr.SubscriptionRequired(posts.ScheduledPostsPlusFeature)
 	}
 	return nil
+}
+
+func (a verifiedBillingAccess) postTextLimit(ctx context.Context, uid string) (int, error) {
+	tier, err := a.tier(ctx, uid)
+	if err != nil {
+		return 0, err
+	}
+	return billing.CapabilitiesFor(tier, billing.LaunchFeatures).MaxPostRunes, nil
 }
 
 func (a verifiedBillingAccess) publishArticle(ctx context.Context, uid string) error {
