@@ -37,6 +37,9 @@ func defaultScheduleLimits() ScheduleLimits {
 	}
 }
 
+// allowScheduling is the ScheduleAccess of a caller with Plus.
+func allowScheduling(context.Context, string) error { return nil }
+
 func newSchedSvcEnv(ps ...*ScheduledPost) *schedSvcEnv {
 	e := &schedSvcEnv{
 		repo:  newFakeSchedRepo(ps...),
@@ -48,7 +51,7 @@ func newSchedSvcEnv(ps ...*ScheduledPost) *schedSvcEnv {
 	e.svc = New(Deps{
 		Repo: newFakeRepo(), Cache: NewCache(time.Minute, 0, 0), Directory: e.dir,
 		CursorKey: schedKey,
-		Scheduled: e.repo, Schedule: defaultScheduleLimits(),
+		Scheduled: e.repo, Schedule: defaultScheduleLimits(), ScheduleAccess: allowScheduling,
 		Now: func() time.Time { return e.clock },
 	}).(*service)
 	return e

@@ -131,6 +131,10 @@ func TestScheduledPostRoutingAndGracefulFallback(t *testing.T) {
 			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "scheduled_posts disabled").WithMeta("feature", "scheduled_posts")),
 		},
 		{
+			name: "subscription_required_scheduled_posts",
+			err:  apierr.ToConnect(apierr.SubscriptionRequired("scheduled_posts")),
+		},
+		{
 			name: "limit_reached",
 			err:  apierr.ToConnect(apierr.New(connect.CodeResourceExhausted, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED, "too many scheduled posts")),
 		},
@@ -177,6 +181,10 @@ func TestScheduledPostRoutingAndGracefulFallback(t *testing.T) {
 		{
 			name: "feature_disabled_media",
 			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "media disabled").WithMeta("feature", "media")),
+		},
+		{
+			name: "subscription_required_other",
+			err:  apierr.ToConnect(apierr.SubscriptionRequired("articles")),
 		},
 		{
 			name: "feature_disabled_posts",

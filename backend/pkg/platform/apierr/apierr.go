@@ -60,9 +60,10 @@ func Validation(field, message string) *Error {
 }
 
 // SubscriptionRequired is the PERMISSION_DENIED answer for an action that needs an active Plus subscription the caller
-// does not have (or that cannot be verified because billing is not configured). feature names the action ("articles").
+// does not have (or that cannot be verified because billing is not configured). feature names the action ("articles",
+// "scheduled_posts").
 func SubscriptionRequired(feature string) *Error {
-	return New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED, "publishing requires a Plus subscription").WithMeta("feature", feature)
+	return New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED, "this needs a Plus subscription").WithMeta("feature", feature)
 }
 
 // ToConnect converts err into a *connect.Error with an attached ErrorDetail. Unknown errors (not built

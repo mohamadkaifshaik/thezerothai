@@ -128,6 +128,29 @@ func TestPostsContract_ScheduledPostsHappyPath(t *testing.T) {
 	}
 }
 
+// TestPostsContract_ScheduledPostsNeedPlus: with the flag on and no subscription, SchedulePost is PERMISSION_DENIED +
+// SUBSCRIPTION_REQUIRED and stores nothing, while the list still answers.
+func TestPostsContract_ScheduledPostsNeedPlus(t *testing.T) {
+	ctx := context.Background()
+	env := newChainWith(t, func(cfg *config.Config) {
+		cfg.FeatureScheduledPosts = flags.Spec{Name: "scheduled_posts", Mode: flags.On}
+	}, nil, needsPlus)
+	token, _ := mintToken(t, "")
+	env.createProfile(t, token)
+
+	_, err := env.posts.SchedulePost(ctx, authed(token, &postsv1.SchedulePostRequest{
+		IdempotencyKey: contractKey("free"), Text: "later", PublishAt: timestamppb.New(time.Now().Add(2 * time.Hour))}))
+	d := wireError(t, err, connect.CodePermissionDenied)
+	assertReason(t, d, commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED)
+	if d.GetMetadata()["feature"] != "scheduled_posts" {
+		t.Errorf("metadata = %v, want feature=scheduled_posts", d.GetMetadata())
+	}
+	list, err := env.posts.ListScheduledPosts(ctx, authed(token, &postsv1.ListScheduledPostsRequest{}))
+	if err != nil || len(list.Msg.GetScheduledPosts()) != 0 {
+		t.Fatalf("list = %v, %v; want an empty list", list, err)
+	}
+}
+
 // TestPostsContract_ScheduledPostsAllowlistCohort (security review L-A, option b): with the flag in allowlist mode a
 // caller outside the allowlist cannot SchedulePost (FEATURE_DISABLED, feature=scheduled_posts) but can still list and
 // cancel their own items (an unknown id is NOT_FOUND, never FEATURE_DISABLED), so a user removed from the allowlist
