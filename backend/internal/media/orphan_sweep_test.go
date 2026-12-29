@@ -534,3 +534,23 @@ func TestOrphanedDocsAreRefused(t *testing.T) {
 		t.Fatal("a claimed image must not be a usable cover")
 	}
 }
+
+func TestOrphanSweep_ScheduledPhotoHoldReleased(t *testing.T) {
+	e := newOrphanEnv(t, config.ProfileMediaRetireOff)
+	id := e.seed(uidA, PurposeScheduled, sweepNow.Add(-time.Minute))
+	e.doc(id).ScheduledID = "schedule"
+	e.drafts.held[uidA] = map[string]bool{id: true}
+	if res := e.sweep(t, sweepNow, 10); res.Held != 1 || res.Marked != 0 {
+		t.Fatalf("pending: %+v", res)
+	}
+	// Cancellation and failure drop the draft. A reservation alone cannot
+	// retain an otherwise unreferenced photo.
+	delete(e.drafts.held[uidA], id)
+	due := sweepNow.Add(OrphanAfter + time.Minute)
+	if res := e.sweep(t, due, 10); res.Marked != 1 || res.Deleted != 0 {
+		t.Fatalf("released: %+v", res)
+	}
+	if res := e.sweep(t, due.Add(OrphanGrace+time.Minute), 10); res.Deleted != 1 || e.publicCount(id) != 0 {
+		t.Fatalf("after grace: %+v", res)
+	}
+}

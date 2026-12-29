@@ -67,8 +67,8 @@ type ScheduledRepo interface {
 	// on purpose (see CreateScheduled).
 	CountPending(ctx context.Context, uid string, limit int) (int64, error)
 	// CreateScheduled runs the schedule transaction. It reads, in this order: quotas/{uid} (the per-user serialization point, below), the window count() (PENDING items
-	// within +/-ScheduledWindowRadius of PublishAt, limit WindowCap+1), then the media (MediaIDs); it writes the
-	// document and rewrites quotas/{uid} unchanged. Every one of those reads repeats on each retry of a conflicted attempt.
+	// within +/-ScheduledWindowRadius of PublishAt, limit WindowCap+1), then the media (MediaIDs). It reserves
+	// each private photo, creates the draft and rewrites quotas/{uid} unchanged. Every one of those reads repeats on each retry of a conflicted attempt.
 	//
 	// The window cap is EXACT, because of how racing transactions conflict, not because of the count itself: the count
 	// runs inside the transaction AFTER the quotas read, and every schedule by one user reads and writes quotas/{uid}, so
@@ -295,8 +295,7 @@ type ScheduledCreateParams struct {
 	// WindowCap is the most PENDING items allowed within +/-ScheduledWindowRadius of PublishAt (SCHEDULED_PER_AUTHOR_PER_RUN,
 	// validated >= 1 at startup). It is required: a value below 1 is refused, never read as "unchecked".
 	WindowCap int
-	// MediaIDs are validated inside the transaction (owned, READY or READY_UNSCREENED, unattached) but not attached
-	// or reserved; the claim's refs, with MediaAlts applied, become Draft.Media.
+	// MediaIDs are validated inside the transaction (owned, READY or READY_UNSCREENED, unattached) and reserved exclusively for this schedule; the claim's refs, with MediaAlts applied, become Draft.Media.
 	MediaIDs  []string
 	MediaAlts []string
 }
@@ -340,26 +339,33 @@ func (r *FirestoreRepo) CreateScheduled(ctx context.Context, p ScheduledCreatePa
 		if err != nil {
 			return fmt.Errorf("posts: window count: %w", err)
 		}
-		if inWindow >= int64(p.WindowCap) {
-			// A document of this very id exists when a concurrent first call of the same idempotency key won: that is a
-			// replay (the caller answers from it), not a full window. The count includes it only while it is PENDING and
-			// inside the window, so this read is what decides, not the count. Rejection path only.
-			_, serr := tx.Get(ref)
+		// A concurrent retry can see either a full window or an already
+		// reserved photo. In both cases the winning document decides replay.
+		reject := func(cause error) error {
+			_, err := tx.Get(ref)
 			switch {
-			case serr == nil:
+			case err == nil:
 				return ErrScheduledExists
-			case status.Code(serr) != codes.NotFound:
-				return fmt.Errorf("posts: window check document: %w", serr)
+			case status.Code(err) == codes.NotFound:
+				return cause
+			default:
+				return fmt.Errorf("posts: check competing schedule: %w", err)
 			}
-			return ErrScheduledWindowFull
+		}
+		if inWindow >= int64(p.WindowCap) {
+			return reject(ErrScheduledWindowFull)
 		}
 		draft := p.Draft
+		b := store.NewFirestoreTxBatch(tx)
 		if len(p.MediaIDs) > 0 {
 			if r.w.Media == nil {
 				return ErrMediaNotReady
 			}
-			// Reads before the first write (a Firestore transaction rule); no Attach: media are validated, not reserved.
-			claim, err := r.w.Media.LoadForPost(ctx, tx, p.UID, p.MediaIDs)
+			// Reads before the first write (a Firestore transaction rule); reservation and draft commit together.
+			claim, err := r.w.Media.LoadForSchedule(ctx, tx, p.UID, p.MediaIDs, "")
+			if errors.Is(err, ErrMediaNotReady) {
+				return reject(err)
+			}
 			if err != nil {
 				return err
 			}
@@ -367,13 +373,13 @@ func (r *FirestoreRepo) CreateScheduled(ctx context.Context, p ScheduledCreatePa
 				return ErrGifNotSchedulable
 			}
 			draft.Media = mediaWithAlts(claim.Refs(), p.MediaAlts)
+			claim.ReserveSchedule(b, p.ID)
 		}
 		post := &ScheduledPost{
 			ID: p.ID, UID: p.UID, SchemaVersion: ScheduledSchemaVersion, Draft: &draft,
 			PublishAt: publishAt, Status: ScheduledPending, RequestHash: p.RequestHash,
 			CreatedAt: p.Now.UTC(), UpdatedAt: p.Now.UTC(),
 		}
-		b := store.NewFirestoreTxBatch(tx)
 		// Nothing is counted: the rewrite only makes two racing schedules by one user conflict, which keeps the window cap exact.
 		quota.Touch(b, r.w.Quotas.Ref(p.UID), qrec)
 		b.Create(ref, toScheduledDoc(post))

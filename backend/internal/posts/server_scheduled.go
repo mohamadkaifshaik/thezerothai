@@ -205,6 +205,10 @@ func ScheduledToProto(p *ScheduledPost) *postsv1.ScheduledPost {
 	if d := p.Draft; d != nil {
 		out.Text = d.Text
 		out.Media = mediaRefsToProto(d.Media)
+		// Strip legacy references too, before the response signing interceptor.
+		for _, m := range out.Media {
+			m.Url, m.ThumbUrl = "", ""
+		}
 		out.ReplyPolicy = policyToProto(d.ReplyPolicy)
 		out.PaidPartnership = d.PaidPartnership
 		out.MadeWithAi = d.MadeWithAI

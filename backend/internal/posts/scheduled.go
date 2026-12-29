@@ -87,7 +87,7 @@ const (
 type ScheduledDraft struct {
 	// Text is the normalised (NFC) post text.
 	Text string
-	// Media are the MediaRef copies from the media module with their alt texts; validated, not reserved.
+	// Media are the MediaRef copies from the media module with their alt texts; reserved, not attached.
 	Media           []MediaRef
 	ReplyPolicy     ReplyPolicy
 	PaidPartnership bool

@@ -59,6 +59,21 @@ void main() {
   });
 
   group('createUpload', () {
+    test('scheduled photos require server confirmation before PUT', () async {
+      answer = (_, _) => pb.CreateUploadResponse(targets: [uploadTarget('m1')]);
+      await expectLater(
+        repo.createUpload(
+          idempotencyKey: 'k',
+          purpose: pb.MediaPurpose.MEDIA_PURPOSE_POST,
+          scheduled: true,
+          images: [fakeProcessed('a')],
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(transport.calledOptions.single?.headers?['X-Dz-Scheduled'], '1');
+      expect(puts, isEmpty);
+    });
+
     test('sends sizes, types and md5 and returns the targets', () async {
       answer = (_, _) => pb.CreateUploadResponse(targets: [uploadTarget('m1')]);
 

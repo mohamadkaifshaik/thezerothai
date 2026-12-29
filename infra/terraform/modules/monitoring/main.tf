@@ -960,13 +960,13 @@ resource "google_monitoring_alert_policy" "rankings_rollup_missing" {
 // F2 creator insights staging cost (identity/daily_stats.go, stage report). dailyStats is written for every author once
 // FEATURE_CREATOR_INSIGHTS leaves off, not only for the authors who can see insights, so they have history when they get
 // it. Each api instance logs creator_insights_stats_staged once per 1000 dailyStats writes of an audience (enabled or
-// not_enabled): this metric x 1000 is about the extra Firestore writes. The metric is free. The budget alert below is
+// not_enabled): this metric x 1000 estimates staging attempts. The metric is free. The budget alert below is
 // on in prod (enable_creator_insights_staging_alert); the go/no-go numbers for the global rollout are in
 // docs/runbooks/creator-insights-rollout.md.
 resource "google_logging_metric" "creator_insights_stats_staged" {
   project     = var.project_id
   name        = "creator_insights_stats_staged"
-  description = "Batches of 1000 creator dailyStats writes, by whether the author can see insights."
+  description = "Estimated staging volume by audience. One event per 1000 attempted dailyStats writes per process."
   filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"creator_insights_stats_staged\""
 
   metric_descriptor {
@@ -987,16 +987,16 @@ resource "google_logging_metric" "creator_insights_stats_staged" {
 }
 
 // F2 creator insights staging budget (P1-5). Fires when the api staged more than creator_insights_staged_per_day x 1000
-// extra dailyStats writes in a day, across both audiences: the rollout runbook's stop line. ~$0.20/month (one
+// dailyStats staging attempts in a day across both audiences, subject to rounding and retries. ~$0.20/month (one
 // condition), prod only: enable_creator_insights_staging_alert defaults to false and prod turns it on.
 resource "google_monitoring_alert_policy" "creator_insights_stats_staged_budget" { # cost-approved: KK 2026-12-12 (creator insights staging budget)
   count        = var.enable_creator_insights_staging_alert ? 1 : 0
   project      = var.project_id
-  display_name = "Creator insights staging > ${var.creator_insights_staged_per_day}k writes/day (${var.env})"
+  display_name = "Creator insights staging estimate > ${var.creator_insights_staged_per_day}k writes/day (${var.env})"
   combiner     = "OR"
 
   conditions {
-    display_name = "creator_insights_stats_staged, 24 h sum > ${var.creator_insights_staged_per_day}"
+    display_name = "Estimated staging batches, 24 h sum > ${var.creator_insights_staged_per_day}"
     condition_threshold {
       filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.creator_insights_stats_staged.name}\" resource.type=\"cloud_run_revision\""
       comparison      = "COMPARISON_GT"
@@ -1015,7 +1015,7 @@ resource "google_monitoring_alert_policy" "creator_insights_stats_staged_budget"
 
   documentation {
     mime_type = "text/markdown"
-    content   = "Creator insights staged more extra Firestore writes than the rollout budget allows (each point is 1000 dailyStats writes; audience=not_enabled are writes for authors who cannot see insights yet). Follow docs/runbooks/creator-insights-rollout.md: hold the ramp, or set FEATURE_CREATOR_INSIGHTS globally off to stop all staging (CREATOR_INSIGHTS_STATS_SINCE must then move to the day it resumes)."
+    content   = "The dailyStats staging estimate crossed the review threshold. Each event counts 1000 attempts per process and audience. Retries can inflate it and restarts can lose partial counts. Hold expansion and reconcile with committed operations and Firestore write_count using docs/runbooks/creator-insights-rollout.md before changing the flag."
   }
 
   alert_strategy {

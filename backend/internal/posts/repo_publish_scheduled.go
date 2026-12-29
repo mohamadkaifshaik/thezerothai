@@ -205,7 +205,7 @@ func (r *FirestoreRepo) publishAttempt(ctx context.Context, tx *firestore.Transa
 	// (c) The images, read before the first write: one GetAll of len(ids) reads.
 	var claim MediaClaim
 	if len(p.MediaIDs) > 0 {
-		claim, err = r.w.Media.LoadForPost(ctx, tx, p.UID, p.MediaIDs)
+		claim, err = r.w.Media.LoadForSchedule(ctx, tx, p.UID, p.MediaIDs, p.ID)
 		if errors.Is(err, ErrMediaNotReady) {
 			return r.stageEnd(b, p, ScheduledFailed, FailureMediaUnavailable)
 		}

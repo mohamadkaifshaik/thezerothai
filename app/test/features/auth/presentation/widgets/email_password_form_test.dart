@@ -97,6 +97,24 @@ void main() {
     expect(at(tester, 2).obscureText, isFalse);
   });
 
+  for (final length in [14, 15, 64]) {
+    testWidgets('sign up with $length code points', (tester) async {
+      await pump(tester, signUp: true);
+      final password = '${'x' * (length - 1)}🙂';
+      await type(tester, 0, 'a@b.co');
+      await type(tester, 1, password);
+      await type(tester, 2, password);
+      await tester.tap(find.text('Go'));
+      await tester.pump();
+      if (length < 15) {
+        expect(sent, isEmpty);
+        expect(find.text('Use at least 15 characters'), findsWidgets);
+      } else {
+        expect(sent, [('a@b.co', password)]);
+      }
+    });
+  }
+
   testWidgets('Enter goes on to the next field and sends from the last', (
     tester,
   ) async {
@@ -105,10 +123,10 @@ void main() {
     expect(at(tester, 1).textInputAction, TextInputAction.next);
     expect(at(tester, 2).textInputAction, TextInputAction.done);
     await type(tester, 0, ' a@b.co ');
-    await type(tester, 1, 'password1');
-    await type(tester, 2, 'password1');
+    await type(tester, 1, 'password1 long enough');
+    await type(tester, 2, 'password1 long enough');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    expect(sent, [('a@b.co', 'password1')]);
+    expect(sent, [('a@b.co', 'password1 long enough')]);
   });
 
   testWidgets('a field says what is wrong once it was typed in, not before', (
@@ -141,10 +159,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, signUp: true);
-    await type(tester, 1, 'password1');
-    await type(tester, 2, 'password1');
+    await type(tester, 1, 'password1 long enough');
+    await type(tester, 2, 'password1 long enough');
     expect(find.text('Passwords match'), findsOneWidget);
-    await type(tester, 1, 'password12');
+    await type(tester, 1, 'password1 long enough2');
     expect(find.text('Passwords match'), findsNothing);
     expect(find.text('Passwords do not match'), findsOneWidget);
   });
@@ -162,7 +180,7 @@ void main() {
   ) async {
     await pump(tester, signUp: true);
     await type(tester, 0, 'a');
-    await type(tester, 1, 'password1');
+    await type(tester, 1, 'password1 long enough');
     await type(tester, 2, 'password');
     expect(find.text('Passwords do not match'), findsOneWidget);
     expect(pages, 1);

@@ -504,3 +504,62 @@ func docNames(t *testing.T, repo Repo, id, ext string) (full, thumb string) {
 	}
 	return publicObject(id, docs[id].NameSuffix, ext), publicThumbObject(id, docs[id].NameSuffix, ext)
 }
+
+func TestIntegration_ScheduledPhotoReservation(t *testing.T) {
+	ctx := context.Background()
+	e := newIntEnv(t, envOpts{})
+	target := e.upload(t, uidA, PurposeScheduled, "private")
+	ids := []string{target.MediaID}
+	res, err := e.svc.FinalizeUpload(ctx, uidA, []FinalizeItem{{MediaID: target.MediaID}})
+	if err != nil || res[0].Ref == nil || res[0].Ref.URL != "" || res[0].Ref.ThumbURL != "" {
+		t.Fatalf("private finalize: %v", err)
+	}
+	aborted := errors.New("simulated rollback")
+	attempt := func(schedule string, rollback bool) error {
+		_, err := store.RunTransaction(ctx, e.client, func(ctx context.Context, tx *firestore.Transaction) error {
+			if _, err := e.lib.LoadForPost(ctx, tx, uidA, ids); !errors.Is(err, ErrNotReady) {
+				return fmt.Errorf("ordinary post got %v", err)
+			}
+			if _, err := e.lib.LoadForArticle(ctx, tx, uidA, ids); !errors.Is(err, ErrNotReady) {
+				return fmt.Errorf("article got %v", err)
+			}
+			claim, err := e.lib.LoadForSchedule(ctx, tx, uidA, ids, schedule)
+			if err != nil {
+				return err
+			}
+			b := store.NewFirestoreTxBatch(tx)
+			ref := claim.Refs[0]
+			if schedule == "" {
+				if ref.URL != "" || ref.ThumbURL != "" {
+					return errors.New("reservation released links")
+				}
+				claim.ReserveSchedule(b, "mine")
+			} else {
+				if ref.URL == "" || ref.ThumbURL == "" {
+					return errors.New("publisher lost media")
+				}
+				claim.Attach(b, postP)
+			}
+			if err := b.Err(); err != nil {
+				return err
+			}
+			if rollback {
+				return aborted
+			}
+			return nil
+		})
+		return err
+	}
+	for _, tc := range []struct {
+		id       string
+		rollback bool
+		want     error
+	}{
+		{"", true, aborted}, {"", false, nil}, {"", false, ErrNotReady}, {"other", false, ErrNotReady},
+		{"mine", true, aborted}, {"mine", false, nil}, {"mine", false, ErrNotReady},
+	} {
+		if err := attempt(tc.id, tc.rollback); !errors.Is(err, tc.want) {
+			t.Fatalf("schedule %q rollback=%v: %v, want %v", tc.id, tc.rollback, err, tc.want)
+		}
+	}
+}

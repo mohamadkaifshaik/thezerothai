@@ -10,15 +10,15 @@
 # Policy:
 #   - email enumeration protection on (emailPrivacyConfig.enableImprovedEmailPrivacy): sign-in errors no longer say
 #     whether an address has an account, and fetchSignInMethodsForEmail returns nothing;
-#   - password policy ENFORCE with a minimum of 8 characters, the same minimum the app's forms check
-#     (app/lib/features/auth/presentation/widgets/email_password_form.dart). forceUpgradeOnSignin stays false, so an
+#   - password policy ENFORCE with a minimum of 15 characters, the same minimum the app's forms check
+#     (app/lib/features/auth/domain/password_policy.dart). forceUpgradeOnSignin stays false, so an
 #     existing shorter password still signs in; it must meet the policy the next time it changes.
 #
 # Needs gcloud credentials with firebaseauth.configs.update (apply) or .get (check). Prints no credentials and no
 # user data.
 set -euo pipefail
 
-min_length=8
+min_length=15
 api=https://identitytoolkit.googleapis.com/admin/v2
 
 usage() {
@@ -29,7 +29,7 @@ usage() {
 # verify <json>: exit 1 with one line per problem.
 verify() {
   local json=$1 bad=0
-  if [ "$(jq -r '.emailPrivacyConfig.enableImprovedEmailPrivacy // false' <<<"$json")" != "true" ]; then
+  if ! jq -e '.emailPrivacyConfig.enableImprovedEmailPrivacy == true' <<<"$json" >/dev/null; then
     echo "drift: email enumeration protection is off (emailPrivacyConfig.enableImprovedEmailPrivacy)" >&2
     bad=1
   fi
@@ -37,10 +37,17 @@ verify() {
     echo "drift: the password policy is not enforced (passwordPolicyConfig.passwordPolicyEnforcementState)" >&2
     bad=1
   fi
-  local got
-  got=$(jq -r '[.passwordPolicyConfig.passwordPolicyVersions[0].customStrengthOptions.minPasswordLength // 0] | .[0]' <<<"$json")
-  if [ "$got" -lt "$min_length" ]; then
-    echo "drift: the minimum password length is $got, want at least $min_length" >&2
+  if ! jq -e --argjson min "$min_length" '
+    .passwordPolicyConfig.passwordPolicyVersions[0].customStrengthOptions |
+    (.minPasswordLength | type == "number" and floor == . and . >= $min) and
+    (.maxPasswordLength | type == "number" and floor == . and . >= 64) and
+    .minPasswordLength <= .maxPasswordLength
+  ' <<<"$json" >/dev/null; then
+    echo "drift: require a password minimum of at least $min_length and a maximum of at least 64" >&2
+    bad=1
+  fi
+  if ! jq -e '.passwordPolicyConfig.forceUpgradeOnSignin | . == null or . == false' <<<"$json" >/dev/null; then
+    echo "drift: existing passwords must still work at sign-in during migration" >&2
     bad=1
   fi
   if [ "$(jq -r '.signIn.anonymous.enabled // false' <<<"$json")" = "true" ]; then
@@ -50,7 +57,7 @@ verify() {
   if [ "$bad" -ne 0 ]; then
     return 1
   fi
-  echo "auth policy ok: enumeration protection on, password policy enforced (min $got), anonymous sign-in off"
+  echo "auth policy ok: enumeration protection on, password policy enforced (min >= $min_length, max >= 64), anonymous sign-in off"
 }
 
 [ $# -eq 2 ] || usage

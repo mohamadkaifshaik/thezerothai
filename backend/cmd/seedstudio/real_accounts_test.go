@@ -120,11 +120,11 @@ func TestSetPasswordUpdatesFirebaseThenTheVault(t *testing.T) {
 	_ = v.UpsertAccount(EnvEmulator, acc)
 	_, h := newServerWithVault(t, v)
 
-	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"longenough1"}`); rec.Code != http.StatusOK {
+	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"long enough now"}`); rec.Code != http.StatusOK {
 		t.Fatalf("set password: %d %s", rec.Code, rec.Body.String())
 	}
 	acc, _ = v.GetAccount(EnvEmulator, "acc01")
-	if f.updateCount() != 1 || f.updates[0]["password"] != "longenough1" || acc.Password != "longenough1" || acc.IDToken != "" {
+	if f.updateCount() != 1 || f.updates[0]["password"] != "long enough now" || acc.Password != "long enough now" || acc.IDToken != "" {
 		t.Fatalf("updates %v, vault %+v: want both on the new password and no cached token", f.updates, acc)
 	}
 }
@@ -136,7 +136,7 @@ func TestSetPasswordRefusesAShortPassword(t *testing.T) {
 	seedVaultAccount(t, v, "u1", "vault-pw")
 	_, h := newServerWithVault(t, v)
 
-	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"1234567"}`); rec.Code != http.StatusBadRequest {
+	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"12345678901234"}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("short password: %d, want 400", rec.Code)
 	}
 	if acc, _ := v.GetAccount(EnvEmulator, "acc01"); f.updateCount() != 0 || acc.Password != "vault-pw" {
@@ -152,7 +152,7 @@ func TestSetPasswordKeepsTheVaultWhenFirebaseFails(t *testing.T) {
 	seedVaultAccount(t, v, "u1", "vault-pw")
 	_, h := newServerWithVault(t, v)
 
-	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"longenough1"}`); rec.Code != http.StatusBadGateway || f.updateCount() != 1 {
+	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"long enough now"}`); rec.Code != http.StatusBadGateway || f.updateCount() != 1 {
 		t.Fatalf("set password: %d (firebase updates %d), want 502 after one refused update", rec.Code, f.updateCount())
 	}
 	if acc, _ := v.GetAccount(EnvEmulator, "acc01"); acc.Password != "vault-pw" {
@@ -169,7 +169,7 @@ func TestSetPasswordNeedsProdUnlocked(t *testing.T) {
 	_ = v.SetEnv(EnvProd, nil, "")
 	_, h := newServerWithVault(t, v)
 
-	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"longenough1"}`); rec.Code != http.StatusForbidden {
+	if rec := postJSON(t, h, "/api/accounts/password", `{"accountKey":"acc01","password":"long enough now"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("locked prod: %d, want 403", rec.Code)
 	}
 	if acc, _ := v.GetAccount(EnvProd, "acc01"); f.updateCount() != 0 || acc.Password != "vault-pw" {

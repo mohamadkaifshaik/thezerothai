@@ -17,7 +17,8 @@
 //
 // Holders that do not write the media document are checked from fresh reads at sweep time, grouped by owner:
 //
-//	POST            a PENDING scheduled post's draft, an unpublished article draft's cover   DraftHolds
+//	POST            a legacy scheduled draft or an unpublished article cover                 DraftHolds
+//	SCHEDULED_POST  a PENDING scheduled post                                                DraftHolds
 //	AVATAR          the image users/{uid} shows now                                          ProfileImages
 //	COMMUNITY_AVATAR  none: UpdateCommunity attaches it on the document itself (communityId), so a due one is free
 //	GROUP_AVATAR      none: UpdateGroupSettings attaches it the same way (groupId)
@@ -343,7 +344,7 @@ func (s *OrphanSweeper) readHolders(ctx context.Context, uid string, docs []*Doc
 	for _, d := range docs {
 		switch {
 		case d.Deleting(), !candidate(d):
-		case d.Purpose == string(PurposePost):
+		case d.Purpose == string(PurposePost), d.Purpose == string(PurposeScheduled):
 			postIDs = append(postIDs, d.ID)
 		case isProfilePurpose(d.Purpose):
 			needProfile = true
@@ -419,7 +420,7 @@ func (s *OrphanSweeper) verdictOf(d *Doc, h holderReads) verdict {
 		return verdictDeleting
 	case !candidate(d):
 		return verdictAttached
-	case d.Purpose == string(PurposePost):
+	case d.Purpose == string(PurposePost), d.Purpose == string(PurposeScheduled):
 		if h.draftsErr != nil {
 			return verdictUnknown
 		}

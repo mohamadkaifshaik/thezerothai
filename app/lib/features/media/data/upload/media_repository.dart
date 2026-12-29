@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:connectrpc/connect.dart' as connect;
 import 'package:fixnum/fixnum.dart';
 import 'package:http/http.dart' as http;
 
@@ -116,6 +117,7 @@ class MediaRepository {
     required pb.MediaPurpose purpose,
     required List<ProcessedImage> images,
     List<VideoParts?>? parts,
+    bool scheduled = false,
   }) async {
     // With `gif` off no GIF RPC is sent (the server would answer
     // FEATURE_DISABLED feature=gif, 0 reads).
@@ -125,6 +127,8 @@ class MediaRepository {
         feature: kFeatureGif,
       );
     }
+    const header = 'X-Dz-Scheduled';
+    var privateUpload = false;
     final response = await _run(
       () => _apiClient.media.createUpload(
         pb.CreateUploadRequest(
@@ -153,8 +157,21 @@ class MediaRepository {
               ),
           ],
         ),
+        headers: scheduled ? (connect.Headers()..[header] = '1') : null,
+        onHeader: scheduled
+            ? (headers) {
+                privateUpload = headers[header] == '1';
+              }
+            : null,
       ),
     );
+    // Do not PUT any bytes when a legacy API or proxy missed the request.
+    if (scheduled && !privateUpload) {
+      throw const ValidationException(
+        'Private photo scheduling is unavailable. Try again later.',
+        field: 'media',
+      );
+    }
     if (response.targets.length != images.length ||
         [
           for (final (i, t) in response.targets.indexed)

@@ -1,21 +1,58 @@
 # Release readiness records
 
-`promote-prod.yml` refuses to shift prod traffic for tag `vX.Y.Z` unless
-`releases/vX.Y.Z-readiness.md` exists on that tag and contains a line that is exactly:
+## 1. Decide before tagging
 
+Record the pre-release checks, the reviewer, rollback target and decision in
+`releases/vX.Y.Z-readiness.md`. Leave `VERDICT: PENDING` in an unfinished record.
+The production reviewer changes it to a single `VERDICT: GO` line only when those checks pass.
+Merge the record before tagging. A GO authorizes building the candidate. Promotion also needs the evidence below.
+
+## 2. Check the merged commit
+
+Run the full `CI` workflow manually on the merged commit on `main`. Wait for green, then tag that
+exact commit. Both release and promotion verify membership on main and the latest full CI result.
+If the commit was already tagged, run CI on that tag and rerun the release job. Keep the tag immutable.
+
+## 3. Verify after the tagged build
+
+Wait for `release-prod.yml` to finish. Save dated evidence in a restricted release record outside the tagged
+tree. Include the CI and release run URLs, image digest, Android artifact name and archive digest.
+Confirm all of the following before either promotion stage.
+
+- Verify the signed Android bundle from this run on two real phones. Test registration, messages both ways
+  with the app closed, a notification reply and a shared link. If selling Plus, test purchase, restore and
+  cancellation with a license tester following [the sandbox checklist](../docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
+- Check the Dart and Rust symbol job. Confirm the release test crash is readable in Crashlytics, including Kotlin frames.
+- Verify migrations and backfills since the previous production release and record the result.
+  Confirm the staged Firestore indexes are ready. Promotion rechecks readiness before shifting traffic.
+- Review the [sign-in checks](../docs/runbooks/auth-production-signoff.md) and
+  [retention evidence](../docs/runbooks/media-gc-rollout.md). Keep account data and credentials out of the record.
+
+Set the GitHub **prod environment secret** `PROD_RELEASE_EVIDENCE` to a single JSON object like the template below,
+replacing all placeholders and setting the booleans only after verification. Use the GitHub Actions artifact API's
+`digest` of the archive named `android-aab-<tag>-attempt-<run_attempt>` for `android_digest`. Use the deployed
+candidate image's `sha256:…` for `image_digest`. If a partial rerun has no signed artifact for that attempt,
+rerun the full build and repeat verification. Restrict secret administration to release owners.
+
+```json
+{
+  "tag": "vX.Y.Z",
+  "sha": "<40 lowercase hex digits>",
+  "image_digest": "sha256:<64 lowercase hex digits>",
+  "run_id": 0,
+  "android_digest": "sha256:<64 lowercase hex digits>",
+  "reviewer": "<reviewer>",
+  "device_record": "<restricted record reference>",
+  "crash_record": "<restricted record reference>",
+  "migrations_record": "<restricted record reference>",
+  "auth_record": "<restricted record reference>",
+  "retention_record": "<restricted record reference>",
+  "devices_passed": false,
+  "crash_readable": false,
+  "approved": false
+}
 ```
-VERDICT: GO
-```
 
-Write the record (what was checked, by whom, the verdict) and merge it before tagging the release.
-
-Then, before the tag:
-
-1. Run the `CI` workflow by hand on `main` (Actions > CI > Run workflow) while the merged record is its newest commit, and
-   wait until it is green. CI does not run on `main` by itself.
-2. Tag exactly that commit.
-
-`release-prod.yml` and `promote-prod.yml` refuse a commit that is not on `main` or has no such green run. If you tagged first,
-run CI on the tag, then re-run the failed release job.
-
-A record that is still being worked on ends with `VERDICT: PENDING`; the tag cannot be promoted until that line changes.
+Run the manual promotion for 10%, observe the canary, then repeat for 100%. Both stages validate the protected
+attestation, release run, symbol job, signed artifact and candidate digest before traffic changes. The reviewer
+is responsible for the contents of the referenced records. The workflow checks their presence.

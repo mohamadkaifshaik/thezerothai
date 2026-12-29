@@ -270,6 +270,24 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Verified candidate revision ${revision} (image ${image}) matches tag ${RELEASE_TAG}"
 
+      # Both stages check the protected record against the actual tagged build.
+      - name: Require post-tag production evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.tagname.outputs.tag }}
+          DIGEST: ${{ steps.rc_rev.outputs.digest }}
+          PROD_RELEASE_EVIDENCE: ${{ secrets.PROD_RELEASE_EVIDENCE }}
+        run: |
+          set -euo pipefail
+          run_id=$(jq -er '.run_id | numbers' <<<"$PROD_RELEASE_EVIDENCE")
+          [[ $run_id =~ ^[1-9][0-9]*$ ]] || { echo "::error::Missing release run ID"; exit 1; }
+          base="repos/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          gh api "$base" > "$RUNNER_TEMP/release-run.json"
+          gh api "$base/jobs?filter=latest&per_page=100" > "$RUNNER_TEMP/release-jobs.json"
+          gh api "$base/artifacts?per_page=100" > "$RUNNER_TEMP/release-artifacts.json"
+          bash scripts/promotion/checks/check-release-evidence.sh "$RELEASE_TAG" "$GITHUB_SHA" "$DIGEST" \
+            "$RUNNER_TEMP/release-run.json" "$RUNNER_TEMP/release-jobs.json" "$RUNNER_TEMP/release-artifacts.json"
+
       - name: Validate candidate revision (flags, E2EE couplings, scaling ceiling)
         run: |
           set -euo pipefail

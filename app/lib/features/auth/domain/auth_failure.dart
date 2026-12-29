@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/network/app_exception.dart';
+import 'password_policy.dart';
 
 part 'auth_failure.freezed.dart';
 
@@ -32,8 +33,10 @@ sealed class AuthFailure with _$AuthFailure {
 
 /// Records an error nothing above it expected, with its stack. Bootstrap passes
 /// the app's crash-reporting sink; tests pass nothing or a recorder.
-typedef UnexpectedAuthErrorReporter =
-    void Function(Object error, StackTrace stack);
+typedef UnexpectedAuthErrorReporter = void Function(
+  Object error,
+  StackTrace stack,
+);
 
 /// The only text shown for a failure that has no message of its own. Raw SDK
 /// and exception text never reaches the user (audit P2-2): it goes to the
@@ -50,7 +53,8 @@ extension AuthFailureMessage on AuthFailure {
   String get message => switch (this) {
     AuthInvalidCredentials() => 'Incorrect email or password.',
     AuthEmailAlreadyInUse() => 'An account with this email already exists.',
-    AuthWeakPassword() => 'Choose a stronger password (at least 8 characters).',
+    AuthWeakPassword() =>
+      'Choose a stronger password (at least $kMinNewPasswordLength characters).',
     AuthAccountExistsWithDifferentMethod() =>
       'This email is already used with another sign-in method. Sign in the '
           'way you did before, and this method will be added to your account.',

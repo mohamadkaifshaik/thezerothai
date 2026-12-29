@@ -14,12 +14,8 @@ import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/inputs/app_pickers.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 
-/// The L-9 note (security review, founder-approved): shown only when
-/// photos are attached, because an uploaded image has a public URL before the
-/// post goes out.
-const kScheduleImagesNote =
-    'Images are uploaded now and can be reached by anyone with the link '
-    'before the post goes out.';
+/// Shown before confirmation and when photos are added after choosing a time.
+const kScheduleImagesNote = 'Photos stay private until the post is published.';
 
 /// [kScheduleImagesNote] with its info icon: in the Schedule dialog and, so
 /// that adding photos after choosing a time cannot skip it, under the

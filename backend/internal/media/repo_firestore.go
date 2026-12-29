@@ -71,6 +71,7 @@ type Doc struct {
 	// all derive every name from the document, so the suffix is never sent in a message or logged.
 	NameSuffix      string `firestore:"nameSuffix,omitempty"`
 	RejectionReason string `firestore:"rejectionReason,omitempty"`
+	ScheduledID     string `firestore:"scheduledId,omitempty"`
 	PostID          string `firestore:"postId,omitempty"`
 	// CommunityID is the community a COMMUNITY_AVATAR is attached to (UpdateCommunity, in its transaction). Set once,
 	// never cleared: a replaced avatar keeps it, so the retire step can tell it belonged to that community.

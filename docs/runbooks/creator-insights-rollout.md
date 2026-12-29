@@ -36,9 +36,39 @@ day. The api logs `creator_insights_stats_staged` once per 1,000 staged writes, 
 the same name is on the monitoring module.
 
 The budget alert `creator_insights_stats_staged_budget` fires when one day's sum is above
-`creator_insights_staged_per_day` batches (default 20, so 20,000 extra writes a day, the size of the whole Firestore
-free write quota). It is created only where `enable_creator_insights_staging_alert` is true, since its cost (about $0.20 a month
+`creator_insights_staged_per_day` batches (default 20, so about 20,000 staging attempts a day). It is created only where `enable_creator_insights_staging_alert` is true, since its cost (about $0.20 a month
 for one condition) is approved. KK approved it on 2026-12-12 and prod turns it on; dev leaves it off.
+
+### Reconcile before changing the rollout
+
+Pause expansion on an estimate alert. For the same project, database and complete UTC day, record all of the following.
+
+- Sum the staging events across revisions and both audiences and multiply by 1,000. Processes can restart
+  with up to 999 unreported attempts per audience. Failed transactions and retries inflate the count.
+- Count successful, distinct operations that actually stage statistics, including rollup commits.
+  Exclude aborted transactions, replayed requests and no-ops. Use commit evidence for attribution.
+- Sum `firestore.googleapis.com/document/write_count` over the same period, and compare with the
+  previous seven comparable days. This counts the whole database. Explain changes in unrelated traffic,
+  workload mix, failed batches and restarts before attributing any difference to Insights.
+
+Run `jq -ef scripts/promotion/checks/reconcile-insights.jq daily.json` on a redacted summary.
+This example uses synthetic counts. Set `budget_batches` from the active Terraform threshold.
+Only enter `confirmed_stats_writes` with independent commit evidence. Never substitute the project total
+or zero for a missing count. `scripts/cost-firestore.sh` gives a whole-project rolling comparison only.
+
+```json
+{
+  "staged_events": 2,
+  "confirmed_stats_writes": 1850,
+  "database_writes": 11500,
+  "previous_days": [9600, 9800, 9400, 9500, 9900, 9700, 9650],
+  "budget_batches": 20
+}
+```
+
+Attach the figures, window, explanation and reviewer decision to the rollout record. If commit evidence is
+unavailable or the estimates disagree materially, hold expansion and investigate. A quiet estimate alone
+cannot authorize an increase. Recheck the verified spend against the approved budget before each change.
 
 ## Go / no-go
 
@@ -59,8 +89,8 @@ Go only when all of these hold:
 
 | Signal | Action |
 | --- | --- |
-| Budget alert fires once | Check whether the day was unusual (a viral post). Hold any further ramp. |
-| Budget alert fires two days in a row | Set `FEATURE_CREATOR_INSIGHTS=off`. Staging stops at once. |
+| Staging estimate alert fires | Hold expansion and reconcile the day as above. |
+| Confirmed committed spend exceeds budget two days in a row | Set `FEATURE_CREATOR_INSIGHTS=off`. Staging stops at once. |
 | Likes or follows failing with ABORTED or UNAVAILABLE above 0.1% of calls in an hour | Set the flag `off`, then follow the hot-creator section below. |
 
 When the flag goes back on after a stop, move `CREATOR_INSIGHTS_STATS_SINCE` to the day it resumes, so no window

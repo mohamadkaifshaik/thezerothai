@@ -11,7 +11,12 @@ import 'video_parts.dart';
 
 /// One image to upload. [id] is the caller's stable local id.
 class UploadJob {
-  const UploadJob({required this.id, required this.image});
+  const UploadJob({
+    required this.id,
+    required this.image,
+    this.scheduled = false,
+  });
+  final bool scheduled;
   final String id;
   final ProcessedImage image;
 }
@@ -394,8 +399,12 @@ class MediaUploader {
     for (final batch in batches) {
       // The key covers the exact image set (by local id and MD5), so the
       // same retry replays and a changed set mints a new key.
+      final scheduled = batch.first.scheduled;
+      if (batch.any((job) => job.scheduled != scheduled)) {
+        throw StateError('Cannot mix scheduled and ordinary photos.');
+      }
       final intent =
-          'c|${purpose.value}|'
+          'c|${scheduled ? 'scheduled|' : ''}${purpose.value}|'
           '${[for (final j in batch) '${j.id}:${j.image.fullMd5}:${j.image.thumbMd5}:'
                 '${j.image.fullBytes.length}:${j.image.thumbBytes.length}:'
                 '${j.image.width}x${j.image.height}'
@@ -405,6 +414,7 @@ class MediaUploader {
       check();
       final targets = await _repository.createUpload(
         idempotencyKey: _key(intent),
+        scheduled: scheduled,
         purpose: purpose,
         images: [for (final job in batch) job.image],
         parts: parts.any((p) => p != null) ? parts : null,

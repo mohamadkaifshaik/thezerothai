@@ -14,7 +14,8 @@ they were done, plus what to do when an account is taken over.
 | Identity Platform config matches Terraform | `terraform plan` in `infra/terraform/envs/<env>` | No changes to `module.firebase.google_identity_platform_config.default` |
 | Providers | Firebase console > Authentication > Sign-in method | Email/Password (no email link), Google, Apple on. Phone and Anonymous off. |
 | One account per email | Authentication > Settings > User account linking | "Link accounts that use the same email" |
-| Password policy and enumeration protection | `bash scripts/auth/auth-policy.sh check <project>` | `auth policy ok` |
+| Password policy and enumeration protection | `bash scripts/auth/auth-policy.sh check <project>` | `auth policy ok` with a minimum of at least 15 and a maximum of at least 64 |
+| Password-only flows | Synthetic registration, change and hosted reset in dev, plus a production configuration check | Reject 14, accept 15 and 64. Verify older credentials still sign in. |
 | Authorized domains | Authentication > Settings > Authorized domains | Only the project's own domains and custom domains. No `localhost` in prod. |
 | Request logging | `auth_request_logging` in `envs/<env>/main.tf` | Unset or `false` (its lines carry email addresses) |
 

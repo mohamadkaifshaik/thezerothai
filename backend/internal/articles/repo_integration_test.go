@@ -417,3 +417,8 @@ func TestFirestoreListNewestFirst(t *testing.T) {
 		t.Fatalf("order = %v, want a d c b", got)
 	}
 }
+
+func (a testMediaAttacher) LoadForSchedule(context.Context, *firestore.Transaction, string, []string, string) (posts.MediaClaim, error) {
+	panic("unexpected schedule")
+}
+func (testMediaClaim) ReserveSchedule(store.Batch, string) { panic("unexpected schedule") }

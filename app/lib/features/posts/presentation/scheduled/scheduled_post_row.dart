@@ -6,7 +6,6 @@ import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../post_error_messages.dart';
 import '../shared/unsent_post_layout.dart';
 
@@ -16,7 +15,7 @@ bool scheduledPostFailed(pb.ScheduledPost item) =>
 
 /// A scheduled post, under the heading of its day.
 ///
-/// - PENDING: its text, the clock, a photo count and the first photo, and a
+/// - PENDING: its text, the clock, a photo count and a
 ///   menu with Edit and Post now (when given: the `scheduled_posts` flag) and
 ///   "Cancel scheduled post".
 /// - FAILED: when it was due and why it was not sent (the server clears the
@@ -75,7 +74,6 @@ class ScheduledPostRow extends StatelessWidget {
       1 => ', 1 photo',
       final n => ', $n photos',
     };
-    final thumb = item.media.isEmpty ? '' : item.media.first.thumbUrl;
     return UnsentRow(
       text: item.text.trim(),
       icon: DzIcons.clock,
@@ -85,13 +83,6 @@ class ScheduledPostRow extends StatelessWidget {
       spokenWhen: due == null
           ? null
           : '${willSendOnText(due, use24Hour: use24Hour)}$photos',
-      thumbnail: thumb.isEmpty
-          ? null
-          : AppNetworkImage(
-              thumb,
-              expand: true,
-              decodeWidth: UnsentRow.pictureWidth(context),
-            ),
       selected: selected,
       onTap: selected != null ? onSelect : onEdit,
       menu: UnsentMenu(

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -130,7 +131,23 @@ type InsightsDeps struct {
 	CacheTTL time.Duration
 }
 
+// A refresh can bypass an ordinary read already in flight. The newer successful
+// read supersedes the older one even if its cache entry is later evicted.
+type insightsFlight struct {
+	done       chan struct{}
+	out        CreatorInsights
+	err        error
+	superseded bool
+}
+
+type insightsLoad struct {
+	insightsKey
+	refresh bool
+}
+
 type creatorInsights struct {
+	mu      sync.Mutex
+	loading map[insightsLoad]*insightsFlight
 	d       InsightsDeps
 	answers *cache.LRU[insightsKey, insightsEntry]
 }
@@ -156,6 +173,7 @@ type insightsKey struct {
 func NewCreatorInsights(d InsightsDeps) CreatorInsightsService {
 	s := &creatorInsights{d: d}
 	if d.CacheTTL > 0 {
+		s.loading = make(map[insightsLoad]*insightsFlight)
 		s.answers = cache.New[insightsKey, insightsEntry](insightsCacheCapacity, d.CacheTTL)
 	}
 	return s
@@ -182,24 +200,62 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 	if s.d.Now != nil {
 		now = s.d.Now
 	}
-	t := now()
-	key := insightsKey{uid: uid, window: window, day: StatsDay(t)}
+	if s.answers == nil {
+		return s.read(ctx, uid, window, now())
+	}
 	refresh := isInsightsRefresh(ctx)
-	if s.answers != nil {
+	for {
+		t := now()
+		key := insightsKey{uid: uid, window: window, day: StatsDay(t)}
+		load := insightsLoad{key, refresh}
+		s.mu.Lock()
 		if e, ok := s.answers.Get(key); ok && t.Sub(e.at) < s.d.CacheTTL && !t.Before(e.at) && (!refresh || e.refreshed) {
+			s.mu.Unlock()
 			return e.out, nil
 		}
+		if f := s.loading[load]; f != nil && !f.superseded {
+			s.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return CreatorInsights{}, ctx.Err()
+			case <-f.done:
+				// A cancelled leader must not cancel an unrelated request.
+				if ctx.Err() == nil && (errors.Is(f.err, context.Canceled) || errors.Is(f.err, context.DeadlineExceeded)) {
+					continue
+				}
+				return f.out, f.err
+			}
+		}
+		other := s.loading[insightsLoad{key, !refresh}]
+		f := &insightsFlight{done: make(chan struct{})}
+		s.loading[load] = f
+		s.mu.Unlock()
+
+		// Release waiters even if the RPC panic handler has to take over.
+		defer s.finishLoad(load, t, f, other)
+		f.err = errInsightsInterrupted
+		f.out, f.err = s.read(ctx, uid, window, t)
+		return f.out, f.err
 	}
-	out, err := s.read(ctx, uid, window, t)
-	if err != nil {
-		return CreatorInsights{}, err
+}
+
+var errInsightsInterrupted = errors.New("identity: insights load interrupted")
+
+func (s *creatorInsights) finishLoad(load insightsLoad, t time.Time, f, older *insightsFlight) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	defer close(f.done)
+	if s.loading[load] == f {
+		delete(s.loading, load)
 	}
-	if s.answers != nil {
-		// The cached value shares its slices with every later caller: they are read-only (the handler only copies
-		// them into the response).
-		s.answers.Set(key, insightsEntry{out: out, at: t, refreshed: refresh})
+	if f.err != nil || f.superseded {
+		return
 	}
-	return out, nil
+	if older != nil {
+		older.superseded = true
+	}
+	// All callers treat the shared slices as read-only.
+	s.answers.Set(load.insightsKey, insightsEntry{out: f.out, at: t, refreshed: load.refresh})
 }
 
 // read builds the answer from Firestore: the daily stats of 2 x window days ending at now's IST day, then the top

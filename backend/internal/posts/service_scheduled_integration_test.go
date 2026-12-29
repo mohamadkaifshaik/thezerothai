@@ -141,7 +141,7 @@ func TestSchedulerIT_MediaAndNoDailyCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(p.Draft.Media) != 4 || p.Draft.Media[0].AltText != "a" || e.media.attached != 0 {
-		t.Errorf("media = %+v attached = %d (validated, never reserved)", p.Draft.Media, e.media.attached)
+		t.Errorf("media = %+v attached = %d (reserved, not attached)", p.Draft.Media, e.media.attached)
 	}
 
 	// Someone else's and unknown images are MEDIA_NOT_READY with nothing written.

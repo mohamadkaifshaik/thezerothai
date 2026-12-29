@@ -4,10 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
-
-/// The shortest password the app accepts (the sign-up rule and the weak
-/// password message).
-const kMinNewPasswordLength = 8;
+import '../../../auth/domain/password_policy.dart';
 
 /// Asks for a new password twice. Returns it when both fields match and it is
 /// at least [kMinNewPasswordLength] characters, or null when the user cancels.
@@ -41,7 +38,7 @@ class _NewPasswordDialogState extends State<_NewPasswordDialog> {
 
   void _submit() {
     final value = _password.text;
-    if (value.length < kMinNewPasswordLength) {
+    if (!meetsPasswordMinimum(value)) {
       setState(
         () => _error = 'Use at least $kMinNewPasswordLength characters.',
       );

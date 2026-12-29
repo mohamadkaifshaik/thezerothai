@@ -165,7 +165,7 @@ func (p *Purger) WriteSection(ctx context.Context, uid string, w io.Writer) erro
 				r := d.RetiredAt.UTC()
 				e.RetiredAt = &r
 			}
-			if d.Published() {
+			if d.Published() && (d.Purpose != string(PurposeScheduled) || d.PostID != "") {
 				e.URL, e.ThumbURL = p.publicBaseURL+"/"+d.PublicPath, p.publicBaseURL+"/"+d.ThumbPath
 				if p.signExport != nil {
 					if e.URL, err = p.signExport(ctx, d.PublicPath); err != nil {

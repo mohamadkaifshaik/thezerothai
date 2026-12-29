@@ -36,8 +36,12 @@ const (
 type Purpose string
 
 const (
-	PurposePost   Purpose = "POST"
-	PurposeAvatar Purpose = "AVATAR"
+	PurposePost Purpose = "POST"
+	// PurposeScheduled is a still image reserved exclusively for a scheduled
+	// post. The serving bucket is private. Never issue a draft read URL.
+	PurposeScheduled      Purpose = "SCHEDULED_POST"
+	ScheduledUploadHeader         = "X-Dz-Scheduled"
+	PurposeAvatar         Purpose = "AVATAR"
 	// PurposeCommunityAvatar is a community's avatar: uploaded like AVATAR (one image, the stricter Racy rule), attached
 	// to one community by UpdateCommunity (Doc.CommunityID) and retired by the same job when replaced or removed.
 	PurposeCommunityAvatar Purpose = "COMMUNITY_AVATAR"

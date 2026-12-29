@@ -14,8 +14,8 @@ import (
 // signing in there takes: the account's email and password, and a way to change the password in Firebase and the
 // vault together, so the app and Seed Studio keep agreeing.
 
-// minPasswordLength is the app's password rule (app/lib/features/auth/presentation/widgets/email_password_form.dart).
-const minPasswordLength = 8
+// minPasswordLength is the app's password rule (app/lib/features/auth/domain/password_policy.dart).
+const minPasswordLength = 15
 
 // SetPassword sets accountKey's password in Firebase first and then in the vault, dropping the cached ID token. If
 // Firebase refuses, the vault keeps the old password, so both still agree.

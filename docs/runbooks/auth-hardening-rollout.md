@@ -36,8 +36,11 @@ bash scripts/auth/auth-policy.sh check dzeroth-prod
 bash scripts/auth/auth-policy.sh apply dzeroth-prod
 ```
 
-**Policy:** enumeration protection is on, and the password policy is ENFORCE with an 8-character minimum (the same
-minimum as the app's forms). Existing shorter passwords still sign in.
+**Policy:** enumeration protection is on, and the password policy is ENFORCE with a 15-character minimum for new passwords.
+Password sign-in can be used alone. Keep the provider maximum at 4096 and allow at least 64 characters.
+Leave forced upgrades off so existing shorter passwords still work. Roll out the client guidance first,
+then verify registration, password changes and the hosted reset flow with synthetic 14-, 15- and
+64-character values in dev. Check production policy separately and record the result before sign-off.
 
 **Effect:** with enumeration protection on, a wrong email and a wrong password give the same error. Sign-up still
 reports an address already in use, because Firebase cannot hide that from the sign-up call.

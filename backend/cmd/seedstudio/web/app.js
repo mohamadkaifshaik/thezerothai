@@ -308,8 +308,8 @@ $("passwordForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const accountKey = $("passwordDialog").dataset.account;
   const pw = $("passwordNew").value;
-  if (pw.length < 8) {
-    showToast("Use at least 8 characters (the app's rule).", true);
+  if (Array.from(pw).length < 15) {
+    showToast("Use at least 15 characters (the app's rule).", true);
     return;
   }
   if (pw !== $("passwordRepeat").value) {

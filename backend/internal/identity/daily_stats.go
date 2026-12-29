@@ -168,7 +168,7 @@ type DailyStatsRepo struct {
 // one extra Firestore write per staged cause for everyone. StageDaily counts its writes per instance, split by whether
 // the author can see insights, and logs StagedReportEvent once per StagedReportEvery writes of an audience; the
 // log-based metric creator_insights_stats_staged (infra/terraform/modules/monitoring) counts those lines, so the
-// metric x StagedReportEvery is about the extra writes (a partial batch per instance is never logged).
+// metric x StagedReportEvery estimates attempts. Failed commits and retries count, and a restart loses partial batches.
 // InsightsDocsReadField is the request-log count of dailyStats shard docs a GetCreatorInsights call read.
 const InsightsDocsReadField = "insights_stats_docs"
 

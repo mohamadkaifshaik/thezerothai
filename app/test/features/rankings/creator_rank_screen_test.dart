@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
@@ -7,6 +9,7 @@ import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
+import 'package:dzeroth/features/rankings/presentation/bloc/creator_rank_cubit.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
 import 'package:dzeroth/features/rankings/presentation/screens/creator_rank_screen.dart';
 import 'package:dzeroth/features/rankings/presentation/widgets/place_history.dart';
@@ -20,6 +23,20 @@ import '../../support/fakes/fake_rankings_repository.dart';
 import '../../support/fakes/lists_flags_support.dart';
 import '../../support/fixtures/beacons_fixtures.dart';
 import '../../support/rigs/theme_harness.dart';
+
+class _PendingRanks extends FakeRankingsRepository {
+  final week = Completer<CreatorRank>();
+  final month = Completer<CreatorRank>();
+
+  @override
+  Future<CreatorRank> getCreatorRank({
+    required String userId,
+    required RankingWindow window,
+  }) {
+    ranksAsked.add((userId, window));
+    return (window == RankingWindow.week ? week : month).future;
+  }
+}
 
 class _MockIdentity extends Mock implements IdentityRepository {}
 
@@ -155,13 +172,80 @@ void main() {
     expect(repo.ranksAsked, [('u-link', RankingWindow.week)]);
   });
 
+  for (final lateError in [false, true]) {
+    test(
+      'week-month-week shares a load, late month error = $lateError',
+      () async {
+        final pending = _PendingRanks();
+        var lookups = 0;
+        final cubit = CreatorRankCubit(
+          repository: pending,
+          userId: () async {
+            lookups++;
+            return 'u';
+          },
+        );
+        addTearDown(cubit.close);
+        final first = cubit.load();
+        final other = cubit.show(RankingWindow.month);
+        final again = cubit.show(RankingWindow.week);
+        pending.week.complete(rank('u', RankingWindow.week));
+        await Future.wait([first, again]);
+        if (lateError) {
+          pending.month.completeError(const NetworkException('offline'));
+        } else {
+          pending.month.complete(rank('u', RankingWindow.month));
+        }
+        await other;
+        expect(cubit.state.rank?.rank, 1);
+        expect(cubit.state.error, isNull);
+        expect(lookups, 1);
+        expect(pending.ranksAsked, [
+          ('u', RankingWindow.week),
+          ('u', RankingWindow.month),
+        ]);
+        if (!lateError) {
+          await cubit.show(RankingWindow.month);
+          await cubit.show(RankingWindow.week);
+          expect(cubit.state.rank?.rank, 1);
+          expect(pending.ranksAsked, hasLength(2));
+        }
+      },
+    );
+  }
+
+  testWidgets('ranked dates span a missing week and a year boundary', (
+    tester,
+  ) async {
+    final first = DateTime(2026, 12, 21);
+    final last = DateTime(2027, 1, 4);
+    expect(rankedDaysBetween(first, last), 14);
+    expect(rankedDaysBetween(first, DateTime(2026, 12, 28)), 7);
+    await pumpThemed(
+      tester,
+      Scaffold(
+        body: PlaceHistory(
+          weeks: [(monday: first, rank: 9), (monday: last, rank: 2)],
+        ),
+      ),
+    );
+    expect(
+      find.bySemanticsLabel(
+        'Ranked weeks. Dec 21, 2026, 9th. Jan 4, 2027, 2nd',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the month has the weeks before; each period is asked for once', (
     tester,
   ) async {
     await open(tester, window: RankingWindow.month);
-    expect(find.text('Last three weeks'), findsOneWidget);
+    expect(find.text('Recent ranked weeks'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Place over 3 weeks: 9th, 7th, 1st'),
+      find.bySemanticsLabel(
+        'Ranked weeks. Nov 30, 2026, 9th. Dec 7, 2026, 7th. Dec 14, 2026, 1st',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('This week'));

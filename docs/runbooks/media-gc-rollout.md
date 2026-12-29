@@ -37,3 +37,51 @@ by a run at least 12 h after they were marked.
 - Sweep: set `media_orphan_sweep` to `"mark"` or `"off"`.
 - Avatars: set `profile_media_retire` to `"off"`. An avatar that is already tagged still goes when the lifecycle rule
   runs. Clearing its `customTime` is the only way to save it.
+
+## 4. Collect release evidence
+
+Use a read-only operator session in each target project. Keep unredacted JSON outside the repository.
+The checker expects Firestore Admin field resources for the default database and raw Storage JSON metadata.
+The default serving bucket is `<project>-media`.
+
+```bash
+umask 077
+evidence=$(mktemp -d)
+gcloud firestore fields ttls list --project="$PROJECT" --database='(default)' --format=json > "$evidence/ttl.json"
+gcloud storage buckets describe "gs://$PROJECT-media" --raw --format=json > "$evidence/bucket.json"
+python3 scripts/promotion/checks/check-retention.py "$PROJECT" "$evidence/ttl.json" "$evidence/bucket.json"
+```
+
+Record the environment, UTC observation time and checker result. Review any override or extra policy before
+continuing. The checker compares all module defaults with ACTIVE fields and checks uniform bucket access,
+public access prevention, soft delete and the one-day custom-time deletion rule. Also verify the upload bucket
+is private, the storage rules are closed and neither bucket has public grants. Check the actual deployed
+`MEDIA_ORPHAN_SWEEP` and `PROFILE_MEDIA_RETIRE` values, including the scheduled job configuration.
+
+Keep seven daily rows of due, marked, restored and deleted counts with the backlog trend. Document deviations,
+including retries, before advancing. With synthetic data, observe expiry of a disposable document and retirement
+of both avatar sizes. Verify that a pending photo survives GC across a reschedule and becomes eligible for the
+normal orphan process after cancellation or failure. A clean configuration check alone cannot prove deletion.
+Record mark-only operation as a pending deletion check. Follow the soak above before enabling deletion.
+
+## 5. Private scheduled photos
+
+The app requests `X-Dz-Scheduled: 1` on CreateUpload and waits for the same response header before sending
+photo bytes. The server records a distinct purpose, screens photos as usual and keeps the two processed objects
+in the private serving bucket. Finalization, draft responses and exports of unpublished media omit read links.
+Schedule creation reserves each photo in the draft transaction. Only the matching publish transaction can
+attach it to the post. Ordinary post, article and avatar paths reject the dedicated purpose. The usual post
+audience checks then govern signed reads. Pending rows display the photo count.
+
+**Cutover.** Keep photo scheduling unavailable during mixed-version operation. Drain old API, scheduler and
+export workers before enabling new clients. Confirm proxies forward the header. Legacy uploads have no
+private reservation and cannot be promoted by the new publisher. Inventory existing pending photo schedules
+before cutover. Let them finish under their original terms or coordinate cancellation and fresh uploads with
+their authors. Never relabel an old upload as private. Previously issued links can remain readable until expiry,
+and copies already downloaded cannot be recalled. Older clients must update to schedule photos.
+
+Rehearse in dev with synthetic photos. Verify no full or thumbnail read URL on finalize or replay, listing,
+editing, rescheduling or export. Include adding a photo after picking a time, editing the time and switching
+back to immediate post. Verify cancel and failed publish clear the hold and leave no post or reusable image.
+Check normal publication and Post now as an allowed viewer and a viewer outside the audience.
+Verify that rollback does not route staged media to an older URL signer.

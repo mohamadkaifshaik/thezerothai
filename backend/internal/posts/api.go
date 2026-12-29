@@ -591,6 +591,7 @@ type MediaClaim interface {
 	HasGIF() bool
 	// Attach marks every image as belonging to postID in the same batch that creates the post.
 	Attach(b store.Batch, postID string)
+	ReserveSchedule(b store.Batch, id string)
 }
 
 // MediaAttacher is the consumer-side seam to the media module; apiserver adapts media.Library.
@@ -598,6 +599,9 @@ type MediaAttacher interface {
 	// LoadForPost reads ids inside tx (before the transaction's first write) and returns the
 	// claim, or ErrMediaNotReady.
 	LoadForPost(ctx context.Context, tx *firestore.Transaction, uid string, ids []string) (MediaClaim, error)
+	// Empty scheduledID requires an unreserved private upload. Only the
+	// matching schedule may load the final references during publication.
+	LoadForSchedule(ctx context.Context, tx *firestore.Transaction, uid string, ids []string, scheduledID string) (MediaClaim, error)
 }
 
 // PostDeleteJobs publishes the post_delete background job (media, likes/reposts/quotes). It is
