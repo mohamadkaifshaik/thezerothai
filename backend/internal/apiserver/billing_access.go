@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,10 +22,32 @@ type verifiedBillingAccess struct {
 	verifier    billingVerificationSource
 	now         func() time.Time
 	environment billing.Environment
+	log         *slog.Logger
 }
+
+// observe writes one billing_verification line per paid check of an account that has a subscription record: how the
+// answer was found, and nothing about who asked or what for. The log metric of the same name and its production alert
+// read it (infra/terraform/modules/monitoring). An account that never subscribed is checked against nothing: no line.
+func (a verifiedBillingAccess) observe(ctx context.Context, outcome string) {
+	if a.log == nil {
+		return
+	}
+	level := slog.LevelInfo
+	if outcome == verificationUnavailable {
+		level = slog.LevelWarn
+	}
+	a.log.LogAttrs(ctx, level, "billing_verification", slog.String("outcome", outcome))
+}
+
+const (
+	verificationReused      = "reused"      // the last committed verification is still fresh
+	verificationVerified    = "verified"    // read back from the provider now
+	verificationUnavailable = "unavailable" // neither: the person is told to try again
+)
 
 func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Tier, error) {
 	unavailable := func() (billing.Tier, error) {
+		a.observe(ctx, verificationUnavailable)
 		return billing.TierFree, connect.NewError(connect.CodeUnavailable, errors.New("subscription verification unavailable"))
 	}
 	ctx, cancel := context.WithTimeout(ctx, billing.RecoveryAttemptBudget)
@@ -36,16 +59,19 @@ func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Ti
 	if err != nil || b.UID != uid || b.Environment != a.environment || a.verifier == nil {
 		return unavailable()
 	}
+	outcome := verificationReused
 	// A committed verification under billing.FreshFor old answers without a provider call (Premium audit P2-1).
 	if !billing.Reusable(b, snapshot, a.now()) {
 		if snapshot, err = a.verifier.Refresh(ctx, uid); err != nil {
 			return unavailable()
 		}
+		outcome = verificationVerified
 	}
 	tier, err := billing.EffectiveTier(b, snapshot, a.now())
 	if err != nil {
 		return unavailable()
 	}
+	a.observe(ctx, outcome)
 	return tier, nil
 }
 

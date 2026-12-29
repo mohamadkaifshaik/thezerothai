@@ -117,7 +117,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 			server.EnableStorePurchases(products)
 		}
 		billingServer = server
-		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment}
+		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment, log: log}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
 		processor, e := billing.NewWebhookProcessor(billingBindings, reconciler)
@@ -154,7 +154,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 			return billingModule{}, fmt.Errorf("billing reconciliation configuration invalid")
 		}
 		server := billing.NewServer(identities, bindings, reconciler)
-		access := verifiedBillingAccess{bindings: bindings, verifier: reconciler, now: time.Now, environment: billing.Sandbox}
+		access := verifiedBillingAccess{bindings: bindings, verifier: reconciler, now: time.Now, environment: billing.Sandbox, log: log}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
 		server.EnableSandboxPurchases()

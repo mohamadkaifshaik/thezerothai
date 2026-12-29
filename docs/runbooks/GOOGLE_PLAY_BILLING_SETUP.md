@@ -123,10 +123,16 @@ separate credentials. See the [V1 API reference](https://www.revenuecat.com/docs
 The promotion script applies only validated billing environment values and secret
 references to a **new zero-traffic candidate**. It preserves unrelated settings,
 traffic validation, flag/scaling ceilings, authenticated smoke, soak and rollback.
-An unset/false `DEV_BILLING_CONFIG_ENABLED` leaves existing configuration alone;
-it is not an instruction to remove previously configured billing. To stop new
-sales while preserving verification, keep configuration enabled and set
-`DEV_BILLING_PURCHASES_ENABLED=false`, then redeploy through the same path.
+An **unset** `DEV_BILLING_CONFIG_ENABLED` leaves existing configuration alone.
+**`false` removes it**: the next deploy takes the billing variables and secret
+references off the service, nobody can be verified, and everyone who paid loses
+Plus until they are back. To stop new sales while preserving verification, keep
+configuration enabled and set `DEV_BILLING_PURCHASES_ENABLED=false`, then
+redeploy through the same path. All the switches are in
+[Running Dzeroth Plus](PLUS_OPERATIONS.md).
+
+Checkout also needs the `plus_sales` flag for the person (`feature_plus_sales`
+in Terraform, off by default).
 
 Dev checkout accepts the configured receipt environment. Production checkout
 requires production receipts and its own release configuration (section 7). Verified subscription status,
@@ -227,5 +233,7 @@ Set `PROD_BILLING_CONFIG_ENABLED=true` to apply billing configuration to the
 zero-traffic candidate. Keep `PROD_BILLING_PURCHASES_ENABLED=false` until the
 webhook and store verification work on the intended environment. To open or
 pause checkout, set the purchases flag and release through the normal staged
-promotion. Leaving configuration disabled preserves inherited Cloud Run
-settings, so use the purchases flag explicitly to pause existing sales.
+promotion. Leaving `PROD_BILLING_CONFIG_ENABLED` unset preserves the running
+service's settings, so it does not pause sales; setting it to `false` removes
+them and takes Plus from everyone who paid. Use the purchases variable, or the
+`plus_sales` flag, to pause sales.
