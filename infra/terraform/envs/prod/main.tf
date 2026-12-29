@@ -545,6 +545,9 @@ locals {
     { name = "FEATURE_STORY_REWARDS", value = var.feature_story_rewards },
     { name = "FEATURE_STORY_REWARDS_ALLOWLIST", value = var.feature_story_rewards_allowlist },
     { name = "FEATURE_STORY_REWARDS_PERCENT", value = tostring(var.feature_story_rewards_percent) },
+    { name = "FEATURE_PLUS_SALES", value = var.feature_plus_sales },
+    { name = "FEATURE_PLUS_SALES_ALLOWLIST", value = var.feature_plus_sales_allowlist },
+    { name = "FEATURE_PLUS_SALES_PERCENT", value = tostring(var.feature_plus_sales_percent) },
     // In dev only so far; off here, as when unset.
     { name = "FEATURE_REPORT_INTEGRITY", value = var.feature_report_integrity },
     { name = "FEATURE_REPORT_INTEGRITY_ALLOWLIST", value = var.feature_report_integrity_allowlist },

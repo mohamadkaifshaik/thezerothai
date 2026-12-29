@@ -693,7 +693,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if e := apilifecycle.RegisterDailyStatsLifecycle(lifecycle, dailyStats); e != nil {
 		return nil, nil, fmt.Errorf("daily stats lifecycle registry: %w", e)
 	}
-	billingMod, err := wireBilling(cfg, log, routes, billingBindings)
+	billingMod, err := wireBilling(cfg, log, routes, billingBindings, func(uid string) bool { return featureFlags.Enabled(uid, plusSalesFlag) })
 	if err != nil {
 		return nil, nil, err
 	}

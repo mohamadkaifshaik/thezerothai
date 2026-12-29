@@ -1931,6 +1931,34 @@ variable "feature_story_rewards_percent" {
   }
 }
 
+variable "feature_plus_sales" {
+  description = "FEATURE_PLUS_SALES rollout mode for who may buy Dzeroth Plus (needs the store configuration too): off | allowlist | percent | on. Default off. Off closes the checkout only: anyone who already pays keeps Plus."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_plus_sales)
+    error_message = "feature_plus_sales must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_plus_sales_allowlist" {
+  description = "FEATURE_PLUS_SALES_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_plus_sales_percent" {
+  description = "FEATURE_PLUS_SALES_PERCENT: 0-100, only meaningful when feature_plus_sales = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_plus_sales_percent >= 0 && var.feature_plus_sales_percent <= 100 && floor(var.feature_plus_sales_percent) == var.feature_plus_sales_percent
+    error_message = "feature_plus_sales_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_article_images" {
   description = "FEATURE_ARTICLE_IMAGES rollout mode for image blocks inside articles: off | allowlist | percent | on. Default off in every environment; ramp deliberately."
   type        = string

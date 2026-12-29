@@ -513,6 +513,10 @@ type Config struct {
 	// FeatureFullStory. The points themselves are kept whenever notes are, so turning it on later shows the true history.
 	// FEATURE_STORY_REWARDS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureStoryRewards flags.Spec
+	// FeaturePlusSales is the flag (wire name `plus_sales`) deciding who may buy Dzeroth Plus. It needs the store
+	// configuration as well (BILLING_PURCHASES_ENABLED), which stays the deployment's own switch. It only opens the checkout:
+	// off takes nothing from anyone who already pays. FEATURE_PLUS_SALES[_ALLOWLIST|_PERCENT], default off everywhere.
+	FeaturePlusSales flags.Spec
 	// FeaturePublicIDs is the flag (wire name `public_ids`) for the opaque public user id ("u" + 26 base32 characters)
 	// that replaces the Firebase uid on the wire. FEATURE_PUBLIC_IDS[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Not globally off (on or any rollout): identity mints an id for every account at signup and lazily on
@@ -1628,6 +1632,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featurePlusSales, err := flags.LoadSpec("PLUS_SALES", "plus_sales", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureGroups, err := flags.LoadSpec("GROUPS", "groups", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1927,6 +1935,7 @@ func Load() (Config, error) {
 		ChatMediaBucket:              getenv("CHAT_MEDIA_BUCKET", projectID+"-chat-media"),
 		FeatureFullStory:             featureFullStory,
 		FeatureStoryRewards:          featureStoryRewards,
+		FeaturePlusSales:             featurePlusSales,
 		FeaturePublicIDs:             featurePublicIDs,
 		FeaturePolls:                 featurePolls,
 		FeatureDrafts:                featureDrafts,
