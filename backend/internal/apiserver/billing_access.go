@@ -54,7 +54,7 @@ func (a verifiedBillingAccess) postTextLimit(ctx context.Context, uid string) (i
 	if err != nil {
 		return 0, err
 	}
-	return billing.CapabilitiesFor(tier, billing.FeatureAvailability{LongPosts: true}).MaxPostRunes, nil
+	return billing.CapabilitiesFor(tier, billing.LaunchFeatures).MaxPostRunes, nil
 }
 
 func (a verifiedBillingAccess) publishArticle(ctx context.Context, uid string) error {
@@ -62,7 +62,7 @@ func (a verifiedBillingAccess) publishArticle(ctx context.Context, uid string) e
 	if err != nil {
 		return err
 	}
-	if !billing.CapabilitiesFor(tier, billing.FeatureAvailability{Articles: true}).PublishArticle {
+	if !billing.CapabilitiesFor(tier, billing.LaunchFeatures).PublishArticle {
 		return apierr.SubscriptionRequired("articles")
 	}
 	return nil

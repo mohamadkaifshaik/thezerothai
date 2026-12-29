@@ -25,7 +25,7 @@ func withDevPlus(m billingModule, uids []string) (billingModule, func(string) bo
 		set[uid] = struct{}{}
 	}
 	granted := func(uid string) bool { _, ok := set[uid]; return ok }
-	plus := billing.CapabilitiesFor(billing.TierPlus, billing.FeatureAvailability{LongPosts: true, Articles: true})
+	plus := billing.CapabilitiesFor(billing.TierPlus, billing.LaunchFeatures)
 
 	postLimit, publish := m.postLimit, m.publishArticle
 	m.postLimit = func(ctx context.Context, uid string) (int, error) {
@@ -33,7 +33,7 @@ func withDevPlus(m billingModule, uids []string) (billingModule, func(string) bo
 		case granted(uid):
 			return plus.MaxPostRunes, nil
 		case postLimit == nil:
-			return billing.CapabilitiesFor(billing.TierFree, billing.FeatureAvailability{}).MaxPostRunes, nil
+			return billing.CapabilitiesFor(billing.TierFree, billing.LaunchFeatures).MaxPostRunes, nil
 		}
 		return postLimit(ctx, uid)
 	}
