@@ -1,8 +1,46 @@
+import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/features/premium/data/connect_subscription_status_source.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
+import 'package:dzeroth/gen/dzeroth/billing/v1/billing.pb.dart' as wire;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fakes/fake_transport.dart';
+
 void main() {
+  group('capabilities', () {
+    Future<SubscriptionAccess> read(wire.GetMySubscriptionResponse answer) =>
+        ConnectSubscriptionStatusSource(
+          api: ApiClient.withTransport(FakeTransport((_, _) async => answer)),
+          currentUid: () => 'a',
+        ).getAccess();
+
+    test("are the server's, whatever the app shipped with", () async {
+      final access = await read(
+        wire.GetMySubscriptionResponse(
+          capabilities: wire.PlanCapabilities(
+            maxPostRunes: 9000,
+            publishArticles: true,
+          ),
+        ),
+      );
+      expect(access.capabilities?.maxPostRunes, 9000);
+      expect(access.capabilities?.publishArticles, isTrue);
+      expect(access.capabilities?.schedulePosts, isFalse);
+    });
+
+    test('are absent from an older server', () async {
+      final access = await read(wire.GetMySubscriptionResponse());
+      expect(access.capabilities, isNull);
+    });
+
+    test('without a post limit are ignored, not a limit of zero', () async {
+      final access = await read(
+        wire.GetMySubscriptionResponse(capabilities: wire.PlanCapabilities()),
+      );
+      expect(access.capabilities, isNull);
+    });
+  });
+
   group('deviceAnchoredWindow (Premium audit P2-5)', () {
     // Every time below is relative to this one, so it can be the real clock.
     final server = DateTime.now().toUtc();

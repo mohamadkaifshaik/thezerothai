@@ -2,12 +2,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../premium/domain/subscription_models.dart';
 import '../../../premium/presentation/plus_upsell.dart';
 import '../../domain/post_text_rules.dart';
 import '../post_subscription_policy.dart';
-
-/// The Plus post limit, for the composers.
-const kPlusPostCodePoints = 15000;
 
 /// What to say when a post is past its length limit ([problem] is
 /// [PostDraftProblem.tooLong]; otherwise nothing). Under the Plus limit, and
@@ -18,7 +16,7 @@ class PostLimitHint extends StatelessWidget {
 
   final PostDraftProblem? problem;
 
-  /// The draft's current limit in characters (280 on Free, 15,000 on Plus).
+  /// The draft's current limit in characters (`subscriptionPostLimit`).
   final int limit;
 
   @override
@@ -26,7 +24,8 @@ class PostLimitHint extends StatelessWidget {
     if (problem != PostDraftProblem.tooLong) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final style = theme.textTheme.bodySmall;
-    if (limit < kPlusPostCodePoints && subscriptionCanUpsell(context)) {
+    if (limit < SubscriptionCapabilities.plus.maxPostRunes &&
+        subscriptionCanUpsell(context)) {
       return Expanded(
         child: Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,

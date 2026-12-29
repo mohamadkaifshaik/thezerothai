@@ -12,6 +12,17 @@ import '../../premium/presentation/bloc/subscription_cubit.dart';
 /// subscription status from going stale while one is open.
 int subscriptionPostLimit(BuildContext context) {
   refreshSubscriptionIfStale(context);
+  return _capabilities(context).maxPostRunes;
+}
+
+/// Whether the signed-in account's status, as last loaded, lets it schedule a
+/// post. False also when the status is unknown.
+bool subscriptionCanSchedule(BuildContext context) =>
+    _capabilities(context).schedulePosts;
+
+/// What the signed-in account's own loaded status allows now; Free's limits
+/// for another account's status or none.
+SubscriptionCapabilities _capabilities(BuildContext context) {
   final state = context.read<SubscriptionCubit?>()?.state;
   // The subscription session is bound to the signed-in Firebase account
   // (authentication identity), not to the API user id, which is a
@@ -21,13 +32,9 @@ int subscriptionPostLimit(BuildContext context) {
       uid.isEmpty ||
       state?.uid != uid ||
       state?.access?.uid != uid) {
-    return 280;
+    return SubscriptionCapabilities.free;
   }
-  return switch (state?.access?.effectiveTier(DateTime.now())) {
-    SubscriptionTier.premium => 15000,
-    SubscriptionTier.plus => 15000,
-    _ => 280,
-  };
+  return state!.access!.capabilitiesAt(DateTime.now());
 }
 
 Stream<Object?>? subscriptionPostChanges(BuildContext context) =>
