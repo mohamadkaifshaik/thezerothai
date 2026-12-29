@@ -20,10 +20,10 @@ type Lookup interface {
 
 // NewInterceptor fills the ticks of every account in a unary response: it finds every dzeroth.common.v1.AuthorSnapshot
 // and dzeroth.identity.v1.Profile at any depth, looks up the ticks of their user ids in one call, and sets verified
-// (brand, teal) and subscription_verified (person, blue). It must see Firebase uids, so it runs inside the public-id
+// (brand, gold) and subscription_verified (Plus, teal). It must see Firebase uids, so it runs inside the public-id
 // translation.
 //
-//   - Ticks are served only to a request that is Capable (CapabilityHeader exactly "1") and for which enabled says
+//   - Ticks are served only to a request that is Capable (CapabilityHeader exactly capabilityValue) and for which enabled says
 //     ticks are on for the caller (read from ctx). Not capable, off (or nil, or a nil lookup) sets both fields false on
 //     every account and reads nothing, which also clears any stale stored verified.
 //   - The lookup gets at most lookupTimeout of its own, so a slow store delays a response by that much at most.
@@ -36,15 +36,19 @@ func NewInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog
 	return newInterceptor(lookup, enabled, log, lookupTimeout)
 }
 
-// CapabilityHeader is the request header an app build sends when it draws ticks correctly (brand teal, person blue).
-// Older builds draw verified and subscription_verified in the wrong colours, so a request without it is served exactly
-// as with the flag off. It carries no user data. The app sends it lowercase (x-dz-ticks); Go canonicalises the key.
+// CapabilityHeader is the request header an app build sends when it draws ticks correctly (brand gold, Plus teal).
+// Older builds draw verified and subscription_verified in the wrong colours, so a request without capabilityValue is
+// served exactly as with the flag off. It carries no user data. The app sends it lowercase (x-dz-ticks); Go canonicalises the key.
 const CapabilityHeader = "X-Dz-Ticks"
 
-// Capable reports whether h says its app understands ticks: CapabilityHeader is exactly "1". Absent, empty or any
-// other value is not capable.
+// capabilityValue goes up when the meaning of the colours changes. "1" was brand teal and Plus blue: a build that sends it
+// would now paint Plus in the colour kept for a checked person, and a brand in the colour of Plus.
+const capabilityValue = "2"
+
+// Capable reports whether h says its app understands ticks: CapabilityHeader is exactly capabilityValue. Absent, empty,
+// or any other value, an older or a newer one included, is not capable.
 func Capable(h http.Header) bool {
-	return h.Get(CapabilityHeader) == "1"
+	return h.Get(CapabilityHeader) == capabilityValue
 }
 
 // lookupTimeout bounds one response's tick lookup. It runs after the handler has finished, and lookup failures are

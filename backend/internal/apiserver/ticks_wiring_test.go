@@ -106,7 +106,7 @@ func testTicksInsidePublicIDs(t *testing.T, capable bool) {
 	req := connect.NewRequest(&timelinev1.GetUserTimelineRequest{UserId: pidPub(2)})
 	req.Header().Set("Authorization", "Bearer "+tok)
 	if capable {
-		req.Header().Set("x-dz-ticks", "1") // as the app sends it
+		req.Header().Set("x-dz-ticks", "2") // as the app sends it
 	}
 	resp, err := c.CallUnary(context.Background(), req)
 	if err != nil {
@@ -129,7 +129,7 @@ func testTicksInsidePublicIDs(t *testing.T, capable bool) {
 		t.Errorf("lookup asked about %q, want only the Firebase uid %q", got, author)
 	}
 	if !a.GetSubscriptionVerified() || a.GetVerified() {
-		t.Errorf("client saw verified=%v subscription_verified=%v, want the blue tick only", a.GetVerified(), a.GetSubscriptionVerified())
+		t.Errorf("client saw verified=%v subscription_verified=%v, want the Plus tick only", a.GetVerified(), a.GetSubscriptionVerified())
 	}
 }
 

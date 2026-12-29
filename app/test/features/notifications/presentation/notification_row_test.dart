@@ -622,7 +622,7 @@ void main() {
     }
 
     for (final (brand, subscriber, kind) in const [
-      (false, true, VerifiedKind.person),
+      (false, true, VerifiedKind.plus),
       (true, false, VerifiedKind.brand),
       (true, true, VerifiedKind.brand),
       (false, false, null),
@@ -668,7 +668,7 @@ void main() {
         expect(sentence(tester), 'Alice[tick] and 2 others followed you');
         expect(
           tester.getSemantics(find.byType(NotificationRow)).label,
-          'Alice, Verified subscriber, and 2 others followed you, '
+          'Alice, Plus subscriber, and 2 others followed you, '
           '5 minutes ago',
         );
         handle.dispose();

@@ -571,7 +571,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(shownTick(tester, within: header()), VerifiedKind.person);
+      expect(shownTick(tester, within: header()), VerifiedKind.plus);
       expectTickAfterName(tester, find.text('@kaif'), 800);
     });
 

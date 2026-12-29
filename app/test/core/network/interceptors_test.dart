@@ -351,10 +351,10 @@ void main() {
 
     // The server fills the verified ticks only for a build that says it
     // draws them; an old build without the header gets none.
-    test('every request carries x-dz-ticks: 1', () async {
+    test('every request carries x-dz-ticks: 2', () async {
       for (final platform in [_android, _web, _ios]) {
         final sent = await send(RequestMetadataInterceptor(platform: platform));
-        expect(sent.headers['x-dz-ticks'], '1');
+        expect(sent.headers['x-dz-ticks'], '2');
       }
     });
 

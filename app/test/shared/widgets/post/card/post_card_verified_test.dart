@@ -90,7 +90,7 @@ void main() {
     group(focal ? 'opened post' : 'feed row', () {
       testWidgets('person for author.subscriptionVerified', (tester) async {
         await open(tester, _view(subscriber: true), focal: focal);
-        expect(shownKind(tester), VerifiedKind.person);
+        expect(shownKind(tester), VerifiedKind.plus);
       });
 
       testWidgets('brand for author.verified', (tester) async {
@@ -142,11 +142,11 @@ void main() {
   });
 
   group('the author button reads the tick', () {
-    testWidgets('Verified subscriber', (tester) async {
+    testWidgets('Plus subscriber', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(tester, _view(subscriber: true));
       expect(
-        find.bySemanticsLabel(RegExp(r'^Acme, Verified subscriber, @acme')),
+        find.bySemanticsLabel(RegExp(r'^Acme, Plus subscriber, @acme')),
         findsOneWidget,
       );
       expect(find.bySemanticsLabel(RegExp(r'\bverified\b')), findsNothing);
@@ -161,7 +161,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(RegExp('Verified subscriber')),
+        find.bySemanticsLabel(RegExp('Plus subscriber')),
         findsNothing,
       );
       semantics.dispose();

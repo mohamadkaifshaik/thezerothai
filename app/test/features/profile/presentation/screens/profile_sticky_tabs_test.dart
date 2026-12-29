@@ -589,7 +589,7 @@ void main() {
 
       expect(
         shownTick(tester, within: find.byType(AppBar)),
-        VerifiedKind.person,
+        VerifiedKind.plus,
       );
     });
 
