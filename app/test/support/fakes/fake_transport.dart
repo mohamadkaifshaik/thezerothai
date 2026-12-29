@@ -8,9 +8,11 @@ import 'package:connectrpc/connect.dart' as connect;
 /// [handler] returns the decoded response message, or throws (typically a
 /// `connect.ConnectException`) to simulate a server error.
 class FakeTransport implements connect.Transport {
-  FakeTransport(this.handler);
+  FakeTransport(this.handler, {this.responseHeaders});
 
   final Future<Object> Function(String procedure, Object input) handler;
+  final connect.Headers Function(String procedure, Object input)?
+  responseHeaders;
 
   final List<String> calledProcedures = [];
 
@@ -27,9 +29,11 @@ class FakeTransport implements connect.Transport {
     calledProcedures.add(spec.procedure);
     calledOptions.add(options);
     final result = await handler(spec.procedure, input);
+    final headers =
+        responseHeaders?.call(spec.procedure, input) ?? connect.Headers();
     return connect.UnaryResponse<I, O>(
       spec,
-      connect.Headers(),
+      headers,
       result as O,
       connect.Headers(),
     );

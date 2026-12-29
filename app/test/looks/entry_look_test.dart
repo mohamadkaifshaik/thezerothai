@@ -225,8 +225,8 @@ void main() {
     await openAuth(tester, look, const AuthScreen(signUp: true));
     for (final (i, text) in const [
       'ira@example.com',
-      'sunrise-walk',
-      'sunrise-walk',
+      'sunrise-walk-by-lake',
+      'sunrise-walk-by-lake',
     ].indexed) {
       await tester.enterText(find.byType(TextField).at(i), text);
     }

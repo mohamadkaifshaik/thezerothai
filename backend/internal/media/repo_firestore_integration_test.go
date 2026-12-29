@@ -563,3 +563,50 @@ func TestIntegration_ScheduledPhotoReservation(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegration_LoadForScheduleGIFContract(t *testing.T) {
+	ctx := context.Background()
+	e := newIntEnv(t, envOpts{})
+	seedDoc := func(id, owner, contentType string) {
+		t.Helper()
+		d := Doc{
+			OwnerID: owner, Purpose: string(PurposePost), Status: string(StatusReady),
+			ContentType: contentType, ThumbContentType: ContentTypeJPEG,
+			Bytes: 1000, ThumbBytes: 100, Width: 400, Height: 400,
+			PublicPath: "m/" + id + ".gif", ThumbPath: "m/" + id + "_t.jpg", CreatedAt: time.Now().UTC(),
+		}
+		if _, err := e.client.Collection("media").Doc(id).Set(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := &seqIDs{n: rand.IntN(1 << 30)}
+	ownGIF := ids.Generate()
+	otherGIF := ids.Generate()
+	ownPostPhoto := ids.Generate()
+	seedDoc(ownGIF, uidA, ContentTypeGIF)
+	seedDoc(otherGIF, uidB, ContentTypeGIF)
+	seedDoc(ownPostPhoto, uidA, ContentTypeJPEG)
+
+	for _, tc := range []struct {
+		name     string
+		ids      []string
+		schedule string
+		want     error
+	}{
+		{"own ready gif on new schedule", []string{ownGIF}, "", ErrGifNotSchedulable},
+		{"own ready gif on publish", []string{ownGIF}, "mine", ErrNotReady},
+		{"stranger gif is not ready", []string{otherGIF}, "", ErrNotReady},
+		{"own post photo is not ready", []string{ownPostPhoto}, "", ErrNotReady},
+		{"own gif plus stranger gif is not ready", []string{ownGIF, otherGIF}, "", ErrNotReady},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := store.RunTransaction(ctx, e.client, func(ctx context.Context, tx *firestore.Transaction) error {
+				_, err := e.lib.LoadForSchedule(ctx, tx, uidA, tc.ids, tc.schedule)
+				return err
+			})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("LoadForSchedule(%v, %q) = %v, want %v", tc.ids, tc.schedule, err, tc.want)
+			}
+		})
+	}
+}

@@ -135,6 +135,9 @@ var (
 	ErrNotReady = errors.New("media: not ready")
 	// ErrInvalidID is returned for an id that is not a media id.
 	ErrInvalidID = errors.New("media: invalid media id")
+	// ErrGifNotSchedulable is returned by LoadForSchedule when an owned, ready,
+	// unattached GIF is passed to SchedulePost (VALIDATION media_ids).
+	ErrGifNotSchedulable = errors.New("media: gif cannot be scheduled")
 )
 
 // Likelihood mirrors Vision's likelihood scale.

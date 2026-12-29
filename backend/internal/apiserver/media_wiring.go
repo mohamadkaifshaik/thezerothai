@@ -254,6 +254,8 @@ func (a postsMediaAttacher) LoadForSchedule(ctx context.Context, tx *firestore.T
 
 func adaptMediaClaim(c *media.Claim, err error) (posts.MediaClaim, error) {
 	switch {
+	case errors.Is(err, media.ErrGifNotSchedulable):
+		return nil, posts.ErrGifNotSchedulable
 	case media.IsNotReady(err):
 		return nil, posts.ErrMediaNotReady
 	case err != nil:

@@ -241,6 +241,7 @@ void main() {
             () => media.createUpload(
               idempotencyKey: any(named: 'idempotencyKey'),
               purpose: any(named: 'purpose'),
+              scheduled: cell.$1 == _Kind.schedule,
               images: any(named: 'images'),
             ),
           ).called(1);
@@ -278,6 +279,7 @@ void main() {
             () => media.createUpload(
               idempotencyKey: any(named: 'idempotencyKey'),
               purpose: any(named: 'purpose'),
+              scheduled: cell.$1 == _Kind.schedule,
               images: any(named: 'images'),
             ),
           ).called(1);

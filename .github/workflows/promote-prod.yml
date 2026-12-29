@@ -279,8 +279,8 @@ jobs:
           PROD_RELEASE_EVIDENCE: ${{ secrets.PROD_RELEASE_EVIDENCE }}
         run: |
           set -euo pipefail
-          run_id=$(jq -er '.run_id | numbers' <<<"$PROD_RELEASE_EVIDENCE")
-          [[ $run_id =~ ^[1-9][0-9]*$ ]] || { echo "::error::Missing release run ID"; exit 1; }
+          run_id=$(jq -er '.run_id | numbers' <<<"$PROD_RELEASE_EVIDENCE" 2>/dev/null || true)
+          [[ $run_id =~ ^[1-9][0-9]*$ ]] || { echo "::error::Missing or invalid release run ID in PROD_RELEASE_EVIDENCE"; exit 1; }
           base="repos/$GITHUB_REPOSITORY/actions/runs/$run_id"
           gh api "$base" > "$RUNNER_TEMP/release-run.json"
           gh api "$base/jobs?filter=latest&per_page=100" > "$RUNNER_TEMP/release-jobs.json"

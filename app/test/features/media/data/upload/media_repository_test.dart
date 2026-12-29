@@ -21,6 +21,7 @@ const _finalize = '/dzeroth.media.v1.MediaService/FinalizeUpload';
 void main() {
   late FakeTransport transport;
   late Object Function(String procedure, Object input) answer;
+  connect.Headers Function(String procedure, Object input)? responseHeaders;
   late List<Object> requests;
   late List<http.BaseRequest> puts;
   late int putStatus;
@@ -38,13 +39,18 @@ void main() {
     puts = [];
     disabledCalls = 0;
     reported = [];
+    responseHeaders = null;
     answer = (_, _) => throw StateError('unscripted');
-    transport = FakeTransport((procedure, input) async {
-      requests.add(input);
-      final r = answer(procedure, input);
-      if (r is Exception) throw r;
-      return r;
-    });
+    transport = FakeTransport(
+      (procedure, input) async {
+        requests.add(input);
+        final r = answer(procedure, input);
+        if (r is Exception) throw r;
+        return r;
+      },
+      responseHeaders: (procedure, input) =>
+          responseHeaders?.call(procedure, input) ?? connect.Headers(),
+    );
     repo = MediaRepository(
       apiClient: ApiClient.withTransport(transport),
       httpClient: MockClient((request) async {
@@ -73,6 +79,28 @@ void main() {
       expect(transport.calledOptions.single?.headers?['X-Dz-Scheduled'], '1');
       expect(puts, isEmpty);
     });
+
+    for (final headerName in ['X-Dz-Scheduled', 'x-dz-scheduled']) {
+      test(
+        'scheduled photos succeed when server confirms via $headerName',
+        () async {
+          answer = (_, _) =>
+              pb.CreateUploadResponse(targets: [uploadTarget('m1')]);
+          responseHeaders = (_, _) => connect.Headers()..[headerName] = '1';
+          final targets = await repo.createUpload(
+            idempotencyKey: 'k',
+            purpose: pb.MediaPurpose.MEDIA_PURPOSE_POST,
+            scheduled: true,
+            images: [fakeProcessed('a')],
+          );
+          expect(targets.single.mediaId, 'm1');
+          expect(
+            transport.calledOptions.single?.headers?['X-Dz-Scheduled'],
+            '1',
+          );
+        },
+      );
+    }
 
     test('sends sizes, types and md5 and returns the targets', () async {
       answer = (_, _) => pb.CreateUploadResponse(targets: [uploadTarget('m1')]);

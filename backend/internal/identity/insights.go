@@ -19,6 +19,9 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -137,6 +140,7 @@ type insightsFlight struct {
 	done       chan struct{}
 	out        CreatorInsights
 	err        error
+	canceled   bool
 	superseded bool
 }
 
@@ -220,7 +224,7 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 				return CreatorInsights{}, ctx.Err()
 			case <-f.done:
 				// A cancelled leader must not cancel an unrelated request.
-				if ctx.Err() == nil && (errors.Is(f.err, context.Canceled) || errors.Is(f.err, context.DeadlineExceeded)) {
+				if ctx.Err() == nil && f.canceled {
 					continue
 				}
 				return f.out, f.err
@@ -232,7 +236,7 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 		s.mu.Unlock()
 
 		// Release waiters even if the RPC panic handler has to take over.
-		defer s.finishLoad(load, t, f, other)
+		defer s.finishLoad(ctx, load, t, f, other)
 		f.err = errInsightsInterrupted
 		f.out, f.err = s.read(ctx, uid, window, t)
 		return f.out, f.err
@@ -241,7 +245,23 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 
 var errInsightsInterrupted = errors.New("identity: insights load interrupted")
 
-func (s *creatorInsights) finishLoad(load insightsLoad, t time.Time, f, older *insightsFlight) {
+func isInsightsCanceled(leaderCtx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+	if leaderCtx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var grpcErr interface{ GRPCStatus() *status.Status }
+	if errors.As(err, &grpcErr) {
+		c := grpcErr.GRPCStatus().Code()
+		return c == codes.Canceled || c == codes.DeadlineExceeded
+	}
+	return false
+}
+
+func (s *creatorInsights) finishLoad(leaderCtx context.Context, load insightsLoad, t time.Time, f, older *insightsFlight) {
+	f.canceled = isInsightsCanceled(leaderCtx, f.err)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer close(f.done)

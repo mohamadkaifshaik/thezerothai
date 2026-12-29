@@ -93,6 +93,11 @@ func attachable(d *Doc, uid string, purpose Purpose, scheduledID string) bool {
 		(purpose != PurposeScheduled || isStill(d.ContentType))
 }
 
+func isOwnedReadyGIF(d *Doc, uid string) bool {
+	return d.OwnerID == uid && d.Purpose == string(PurposePost) && d.Published() &&
+		d.PostID == "" && !d.Orphaned() && d.ScheduledID == "" && d.ContentType == ContentTypeGIF
+}
+
 func (l *Library) loadForPost(tx *firestore.Transaction, uid string, ids []string, purpose Purpose, scheduledID string) (*Claim, error) {
 	refs := make([]*firestore.DocumentRef, len(ids))
 	for i, id := range ids {
@@ -106,6 +111,7 @@ func (l *Library) loadForPost(tx *firestore.Transaction, uid string, ids []strin
 		return nil, fmt.Errorf("media: load %d media for post: %w", len(ids), err)
 	}
 	c := &Claim{Refs: make([]Ref, 0, len(ids)), refs: refs}
+	hasGIF := false
 	for _, s := range snaps {
 		if !s.Exists() {
 			return nil, ErrNotReady
@@ -115,6 +121,10 @@ func (l *Library) loadForPost(tx *firestore.Transaction, uid string, ids []strin
 			return nil, err
 		}
 		if !attachable(d, uid, purpose, scheduledID) {
+			if purpose == PurposeScheduled && scheduledID == "" && isOwnedReadyGIF(d, uid) {
+				hasGIF = true
+				continue
+			}
 			return nil, ErrNotReady
 		}
 		if d.ContentType == ContentTypeMP4 && len(ids) != 1 {
@@ -125,6 +135,9 @@ func (l *Library) loadForPost(tx *firestore.Transaction, uid string, ids []strin
 			ref.URL, ref.ThumbURL = "", ""
 		}
 		c.Refs = append(c.Refs, ref)
+	}
+	if hasGIF {
+		return nil, ErrGifNotSchedulable
 	}
 	return c, nil
 }
