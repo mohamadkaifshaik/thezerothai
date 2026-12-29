@@ -335,6 +335,17 @@ final class NetworkException extends AppException {
   final Duration? retryAfter;
 }
 
+/// The server could not check the caller's subscription, so it did not do an
+/// action that needs Plus (UNAVAILABLE, `metadata["unavailable"] ==
+/// "subscription"`). Nothing was created. Never "you need Plus". A
+/// [NetworkException], so whatever retries one retries this too.
+final class SubscriptionCheckUnavailableException extends NetworkException {
+  const SubscriptionCheckUnavailableException(
+    super.message, {
+    super.retryAfter,
+  });
+}
+
 /// A photo upload to storage did not complete (the signed URL expired or was
 /// refused, or storage had a transient fault). Retrying re-signs the URLs
 /// under the same key; it never burns upload quota. Already reported where it

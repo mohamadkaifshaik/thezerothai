@@ -6,6 +6,8 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -21,6 +23,10 @@ import 'package:dzeroth/features/posts/domain/schedule_rules.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
 import 'package:dzeroth/features/posts/presentation/scheduled/schedule_dialog.dart';
+import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
+import 'package:dzeroth/features/premium/domain/subscription_models.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:dzeroth/features/premium/presentation/plus_upsell.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
@@ -37,6 +43,39 @@ import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
 import '../../../../support/helpers/composer_tools.dart';
+import '../../../../support/fakes/free_upsell_repository.dart';
+
+/// The signed-in account's status, which a test may change while it runs.
+class _Subscription extends FreeUpsellRepository {
+  _Subscription(this.answer);
+
+  SubscriptionAccess Function(String uid) answer;
+
+  @override
+  Future<SubscriptionAccess> getAccess(String uid) async => answer(uid);
+}
+
+SubscriptionAccess _free(String uid, {bool onSale = true}) =>
+    SubscriptionAccess(
+      uid: uid,
+      tier: SubscriptionTier.free,
+      verification: SubscriptionVerification.noSubscription,
+      purchasesAvailable: onSale,
+    );
+
+SubscriptionAccess _plus(String uid) => SubscriptionAccess(
+  uid: uid,
+  tier: SubscriptionTier.plus,
+  verification: SubscriptionVerification.verified,
+  verifiedAt: DateTime.now(),
+  validUntil: DateTime.now().add(const Duration(minutes: 15)),
+);
+
+SubscriptionAccess _unknown(String uid) => SubscriptionAccess(
+  uid: uid,
+  tier: SubscriptionTier.plus,
+  verification: SubscriptionVerification.unavailable,
+);
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
@@ -158,6 +197,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     DateTime Function()? clock,
+    _Subscription? subscription,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -167,8 +207,26 @@ void main() {
     whenListen(
       auth,
       const Stream<AuthState>.empty(),
-      initialState: const AuthState(status: AuthStatus.authenticated),
+      initialState: AuthState(
+        status: AuthStatus.authenticated,
+        user: subscription == null
+            ? null
+            : const AppUser(
+                uid: 'me',
+                emailVerified: true,
+                isPasswordProvider: false,
+              ),
+      ),
     );
+    SubscriptionCubit? plus;
+    if (subscription != null) {
+      plus = SubscriptionCubit(
+        repository: subscription,
+        sessionEpoch: SessionEpoch(),
+      );
+      addTearDown(plus.close);
+      await plus.setAccount('me');
+    }
     whenListen(
       onboarding,
       const Stream<OnboardingState>.empty(),
@@ -214,6 +272,8 @@ void main() {
             BlocProvider<AuthBloc>.value(value: auth),
             BlocProvider<OnboardingBloc>.value(value: onboarding),
             BlocProvider<PendingPostsCubit>.value(value: pending),
+            if (plus != null)
+              BlocProvider<SubscriptionCubit>.value(value: plus),
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -292,6 +352,105 @@ void main() {
           .thenReturn(false);
       await open(tester);
       expect(scheduleIcon(), findsNothing);
+    });
+  });
+
+  group('scheduling needs Plus', () {
+    testWidgets('Free, Plus on sale: the button opens the Plus dialog', (
+      tester,
+    ) async {
+      await open(tester, subscription: _Subscription(_free));
+      await type(tester, 'hello');
+      expect(scheduleIcon(), findsOneWidget);
+
+      await openDialog(tester);
+
+      expect(find.text(kPlusUpsellText), findsOneWidget);
+      expect(find.text('Confirm'), findsNothing);
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text('hello'), findsOneWidget);
+      expect(willSendLine(), findsNothing);
+    });
+
+    testWidgets('Free, Plus not on sale here: no button', (tester) async {
+      await open(
+        tester,
+        subscription: _Subscription((uid) => _free(uid, onSale: false)),
+      );
+      expect(scheduleIcon(), findsNothing);
+    });
+
+    testWidgets('Plus: the button opens the Schedule dialog', (tester) async {
+      await open(tester, subscription: _Subscription(_plus));
+      await chooseDefaultSchedule(tester);
+      expect(willSendLine(), findsOneWidget);
+    });
+
+    testWidgets('Plus bought on another device: the tap finds out and opens '
+        'the Schedule dialog', (tester) async {
+      final status = _Subscription(_free);
+      await open(tester, subscription: status);
+      status.answer = _plus;
+      await chooseDefaultSchedule(tester);
+      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(willSendLine(), findsOneWidget);
+    });
+
+    testWidgets('unknown status: the button works, and when the server cannot '
+        'check either it says so and keeps everything', (tester) async {
+      stubSchedule([const SubscriptionCheckUnavailableException('x')]);
+      await open(tester, subscription: _Subscription(_unknown));
+      await type(tester, 'hello');
+      await chooseDefaultSchedule(tester);
+      await tester.tap(primaryButton('Schedule'));
+      await tester.pumpAndSettle();
+
+      expect(sent, hasLength(1));
+      expect(find.text(kSubscriptionCheckFailedMessage), findsOneWidget);
+      expect(find.text('hello'), findsOneWidget);
+      expect(willSendLine(), findsOneWidget);
+    });
+
+    testWidgets('SUBSCRIPTION_REQUIRED: the Plus dialog, with the post still '
+        'in the composer', (tester) async {
+      final status = _Subscription(_plus);
+      stubSchedule([
+        const SubscriptionRequiredException('x', feature: 'scheduled_posts'),
+      ]);
+      await open(tester, subscription: status);
+      await type(tester, 'hello');
+      await chooseDefaultSchedule(tester);
+      // Plus ended after the status was loaded.
+      status.answer = _free;
+      await tester.tap(primaryButton('Schedule'));
+      await tester.pumpAndSettle();
+
+      expect(sent, hasLength(1));
+      expect(find.text(kPlusUpsellText), findsOneWidget);
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text('hello'), findsOneWidget);
+      // The time can still be changed or removed.
+      expect(willSendLine(), findsOneWidget);
+      expect(scheduleIcon(), findsOneWidget);
+    });
+
+    testWidgets('SUBSCRIPTION_REQUIRED where Plus is not sold: says so', (
+      tester,
+    ) async {
+      stubSchedule([
+        const SubscriptionRequiredException('x', feature: 'scheduled_posts'),
+      ]);
+      await open(tester);
+      await type(tester, 'hello');
+      await chooseDefaultSchedule(tester);
+      await tester.tap(primaryButton('Schedule'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(find.text(kPlusUnavailableScheduleMessage), findsOneWidget);
+      expect(find.text('hello'), findsOneWidget);
     });
   });
 

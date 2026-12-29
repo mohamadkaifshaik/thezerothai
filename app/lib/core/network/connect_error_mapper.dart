@@ -36,16 +36,25 @@ AppException mapConnectError(Object error) {
           )
         : null;
     // UNAVAILABLE with no reason but a retry_after: FinalizeUpload's "image
-    // checks are temporarily unavailable" when the metadata says so, else a
+    // checks are temporarily unavailable" or "the subscription could not be
+    // checked" when the metadata says so, else a
     // write that lost a race in the database, worth sending again. A plain
     // UNAVAILABLE (cold start, network blip) carries no ErrorDetail and is a
     // NetworkException below.
     if (error.code == connect.Code.unavailable &&
         detail.reason == common.ErrorReason.ERROR_REASON_UNSPECIFIED &&
         retryAfter != null) {
-      return detail.metadata['unavailable'] == 'image_checks'
-          ? ScreeningUnavailableException(message, retryAfter: retryAfter)
-          : NetworkException(kServerBusyMessage, retryAfter: retryAfter);
+      return switch (detail.metadata['unavailable']) {
+        'image_checks' => ScreeningUnavailableException(
+          message,
+          retryAfter: retryAfter,
+        ),
+        'subscription' => SubscriptionCheckUnavailableException(
+          message,
+          retryAfter: retryAfter,
+        ),
+        _ => NetworkException(kServerBusyMessage, retryAfter: retryAfter),
+      };
     }
     switch (detail.reason) {
       case common.ErrorReason.ERROR_REASON_VALIDATION:

@@ -500,6 +500,8 @@ mixin _ComposerSubmit on _ComposerHost {
       final proves =
           error is ValidationException ||
           error is FeatureDisabledException ||
+          error is SubscriptionRequiredException ||
+          error is SubscriptionCheckUnavailableException ||
           error is EmailNotVerifiedException;
       if (!claimed.reused && proves) _clearClaim(claimed);
     }

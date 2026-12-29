@@ -7,12 +7,18 @@ import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
 /// The Plus upsell, shown where a Free user hits a Plus limit and Plus can be
 /// bought (`subscriptionCanUpsell`).
-const kPlusUpsellText = 'Upgrade to Plus to write longer posts and articles.';
+const kPlusUpsellText =
+    'Get Plus to write longer posts, publish articles and schedule posts.';
 
 /// Shown when publishing an article is refused for Plus and Plus cannot be
 /// bought here.
 const kPlusUnavailableArticleMessage =
     "Publishing articles needs Plus, and Plus can't be bought here.";
+
+/// Shown when scheduling a post is refused for Plus and Plus cannot be bought
+/// here.
+const kPlusUnavailableScheduleMessage =
+    "Scheduling posts needs Plus, and Plus can't be bought here.";
 
 /// Opens the Subscriptions dialog from an in-app "Upgrade" tap.
 void openPlusUpsell(BuildContext context) {

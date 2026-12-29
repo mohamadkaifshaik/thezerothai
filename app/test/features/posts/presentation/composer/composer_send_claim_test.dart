@@ -286,6 +286,24 @@ void main() {
       expect(server.receivedKeys, [k1], reason: 'no send after the refusal');
       expect(c.state.error, isA<UnknownApiException>());
     });
+
+    test('a schedule refused for Plus leaves nothing behind: without its time '
+        'the post goes out, with no "it may be scheduled" question', () async {
+      final c = await saved('hello');
+      c.scheduleChanged(at);
+      server.refusals.add(const SubscriptionRequiredException('x'));
+      await c.submit();
+      expect(c.state.error, isA<SubscriptionRequiredException>());
+      expect(c.state.draft.text, 'hello');
+      expect(c.state.scheduledAt, at);
+      await repo.clearedOne.future;
+
+      c.scheduleChanged(null);
+      await c.submit();
+
+      expect(c.state.sendConflict, isNull);
+      expect(server.accepted.map((a) => a.kind), ['post']);
+    });
   });
 
   group('a remembered key expires with the store\'s window', () {
