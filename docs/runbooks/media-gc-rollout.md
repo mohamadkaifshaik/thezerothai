@@ -73,12 +73,16 @@ Schedule creation reserves each photo in the draft transaction. Only the matchin
 attach it to the post. Ordinary post, article and avatar paths reject the dedicated purpose. The usual post
 audience checks then govern signed reads. Pending rows display the photo count.
 
-**Cutover.** Keep photo scheduling unavailable during mixed-version operation. Drain old API, scheduler and
-export workers before enabling new clients. Confirm proxies forward the header. Legacy uploads have no
-private reservation and cannot be promoted by the new publisher. Inventory existing pending photo schedules
-before cutover. Let them finish under their original terms or coordinate cancellation and fresh uploads with
-their authors. Never relabel an old upload as private. Previously issued links can remain readable until expiry,
-and copies already downloaded cannot be recalled. Older clients must update to schedule photos.
+**Cutover.** Keep `FEATURE_SCHEDULED_POSTS=off` during mixed-version operation; `scripts/promotion/flag-ceiling.json`
+enforces `prod.flags.SCHEDULED_POSTS = off` for this cutover release so neither the 10% canary nor a rollback can mix
+old and new scheduled-photo formats. Drain old API, scheduler and export workers before re-enabling. Confirm proxies
+forward the header. Legacy uploads have no private reservation and cannot be promoted by the new publisher. Inventory
+existing pending photo schedules before cutover. Let them finish under their original terms or coordinate cancellation
+and fresh uploads with their authors. Never relabel an old upload as private. Previously issued links can remain
+readable until expiry, and copies already downloaded cannot be recalled. Older clients must update to schedule photos.
+Once 100% of prod traffic is on the new revision (and it is `last-good`), open a follow-up PR that adds
+`SCHEDULED_POSTS` to `rollback_floors` in `scripts/promotion/flag-ceiling.json` with the merged cutover commit SHA and
+raises the prod ceiling back before turning `FEATURE_SCHEDULED_POSTS` back on.
 
 Rehearse in dev with synthetic photos. Verify no full or thumbnail read URL on finalize or replay, listing,
 editing, rescheduling or export. Include adding a photo after picking a time, editing the time and switching

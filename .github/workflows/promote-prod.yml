@@ -274,6 +274,7 @@ jobs:
       - name: Require post-tag production evidence
         env:
           GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.stage.outputs.stage }}
           RELEASE_TAG: ${{ steps.tagname.outputs.tag }}
           DIGEST: ${{ steps.rc_rev.outputs.digest }}
           PROD_RELEASE_EVIDENCE: ${{ secrets.PROD_RELEASE_EVIDENCE }}
@@ -285,7 +286,7 @@ jobs:
           gh api "$base" > "$RUNNER_TEMP/release-run.json"
           gh api "$base/jobs?filter=latest&per_page=100" > "$RUNNER_TEMP/release-jobs.json"
           gh api "$base/artifacts?per_page=100" > "$RUNNER_TEMP/release-artifacts.json"
-          bash scripts/promotion/checks/check-release-evidence.sh "$RELEASE_TAG" "$GITHUB_SHA" "$DIGEST" \
+          bash scripts/promotion/checks/check-release-evidence.sh "$STAGE" "$RELEASE_TAG" "$GITHUB_SHA" "$DIGEST" \
             "$RUNNER_TEMP/release-run.json" "$RUNNER_TEMP/release-jobs.json" "$RUNNER_TEMP/release-artifacts.json"
 
       - name: Validate candidate revision (flags, E2EE couplings, scaling ceiling)

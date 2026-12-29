@@ -16,29 +16,57 @@ jq -n --arg sha "$sha" '{id:42,run_attempt:1,head_sha:$sha,head_branch:"v1.0.0",
 echo '{"jobs":[{"run_id":42,"name":"Send the Android Dart and Rust symbols to Crashlytics","status":"completed","conclusion":"success"}]}' > "$tmp/jobs"
 jq -n --arg digest "$android" '{artifacts:[{name:"android-aab-v1.0.0-attempt-1",expired:false,digest:$digest}]}' > "$tmp/artifacts"
 verify() {
-  PROD_RELEASE_EVIDENCE="$1" bash "$check" v1.0.0 "$sha" "$image" "$tmp/run" "$tmp/jobs" "$tmp/artifacts"
+  local stage=$1 evidence=$2
+  PROD_RELEASE_EVIDENCE="$evidence" bash "$check" "$stage" v1.0.0 "$sha" "$image" "$tmp/run" "$tmp/jobs" "$tmp/artifacts"
 }
-verify "$record"
+verify 10 "$record"
+verify 100 "$record"
+# Stage 10 does not require real-phone evidence yet (signed AAB hits the main URL until traffic moves).
+stage10_only=$(jq '.devices_passed=false | del(.device_record)' <<<"$record")
+verify 10 "$stage10_only"
+# Partial re-run of a failed symbols job increments run_attempt while the signed bundle stays attempt-1.
+jq '.run_attempt=2' "$tmp/run" > "$tmp/run.rerun"
+mv "$tmp/run.rerun" "$tmp/run"
+verify 10 "$stage10_only"
+verify 100 "$record"
+jq '.run_attempt=1' "$tmp/run" > "$tmp/run.reset"
+mv "$tmp/run.reset" "$tmp/run"
+
 reject() {
-  if verify "$1" >/dev/null 2>&1; then echo "unexpected pass: $2"; exit 1; fi
+  local stage=$1 evidence=$2 label=$3
+  if verify "$stage" "$evidence" >/dev/null 2>&1; then echo "unexpected pass (stage $stage): $label"; exit 1; fi
 }
-reject '' empty
-reject "$record $record" multiple
+reject 50 "$record" 'invalid stage'
+reject 10 '' empty
+reject 100 '' empty
+reject 100 "$record $record" multiple
+reject 100 "$stage10_only" 'stage 100 without device evidence'
 for filter in '.tag="v1.1.0"' '.sha="other"' '.image_digest=.android_digest' '.android_digest=.image_digest' \
- '.run_id=43' '.crash_readable=false' '.devices_passed="true"' '.device_record=" "' 'del(.auth_record)' \
+ '.run_id=43' '.crash_readable=false' 'del(.auth_record)' \
  'del(.migrations_record)' 'del(.retention_record)' '.approved=false'; do
-  reject "$(jq "$filter" <<<"$record")" "$filter"
+  reject 10 "$(jq "$filter" <<<"$record")" "$filter"
+  reject 100 "$(jq "$filter" <<<"$record")" "$filter"
+done
+for filter in '.devices_passed=false' '.devices_passed="true"' '.device_record=" "' 'del(.device_record)'; do
+  reject 100 "$(jq "$filter" <<<"$record")" "$filter"
 done
 for file in run jobs artifacts; do
   cp "$tmp/$file" "$tmp/original"
   case $file in
-    run) filters=('.path="ci.yml"' '.head_branch="main"' '.conclusion="failure"' '.run_attempt=2');;
+    run) filters=('.path="ci.yml"' '.head_branch="main"' '.conclusion="failure"');;
     jobs) filters=('.jobs=[]' '.jobs[0].conclusion="skipped"');;
-    artifacts) filters=('.artifacts[0].expired=true' '.artifacts[0].name="unsigned"');;
+    artifacts) filters=(
+      '.artifacts[0].expired=true'
+      '.artifacts[0].name="unsigned"'
+      '.artifacts[0].name="android-aab-v1.1.0-attempt-1"'
+      '.artifacts[0].name="android-aab-v1.0.0-attempt-0"'
+      '.artifacts[0].name="android-aab-v1.0.0-attempt-1x"'
+    );;
   esac
   for filter in "${filters[@]}"; do
     jq "$filter" "$tmp/original" > "$tmp/$file"
-    reject "$record" "$filter"
+    reject 10 "$record" "$filter"
+    reject 100 "$record" "$filter"
   done
   cp "$tmp/original" "$tmp/$file"
 done

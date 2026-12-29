@@ -17,22 +17,27 @@ If the commit was already tagged, run CI on that tag and rerun the release job. 
 
 Wait for `release-prod.yml` to finish. Save dated evidence in a restricted release record outside the tagged
 tree. Include the CI and release run URLs, image digest, Android artifact name and archive digest.
-Confirm all of the following before either promotion stage.
+Confirm the following before stage 10:
 
-- Verify the signed Android bundle from this run on two real phones. Test registration, messages both ways
-  with the app closed, a notification reply and a shared link. If selling Plus, test purchase, restore and
-  cancellation with a license tester following [the sandbox checklist](../docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
 - Check the Dart and Rust symbol job. Confirm the release test crash is readable in Crashlytics, including Kotlin frames.
 - Verify migrations and backfills since the previous production release and record the result.
   Confirm the staged Firestore indexes are ready. Promotion rechecks readiness before shifting traffic.
 - Review the [sign-in checks](../docs/runbooks/auth-production-signoff.md) and
   [retention evidence](../docs/runbooks/media-gc-rollout.md). Keep account data and credentials out of the record.
 
+Then, once the candidate is serving canary traffic (before stage 100), confirm real-phone behavior:
+
+- Verify the signed Android bundle from this run on two real phones. Test registration, messages both ways
+  with the app closed, a notification reply and a shared link. If selling Plus, test purchase, restore and
+  cancellation with a license tester following [the sandbox checklist](../docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
+  (Before stage 10, the candidate has `--no-traffic` while the signed bundle targets the main production URL, so
+  `devices_passed` and `device_record` are required at stage 100 rather than stage 10.)
+
 Set the GitHub **prod environment secret** `PROD_RELEASE_EVIDENCE` to a single JSON object like the template below,
 replacing all placeholders and setting the booleans only after verification. Use the GitHub Actions artifact API's
-`digest` of the archive named `android-aab-<tag>-attempt-<run_attempt>` for `android_digest`. Use the deployed
-candidate image's `sha256:…` for `image_digest`. If a partial rerun has no signed artifact for that attempt,
-rerun the full build and repeat verification. Restrict secret administration to release owners.
+`digest` of the signed `android-aab-<tag>-attempt-<N>` archive from that run for `android_digest` (re-running only a
+failed symbols job leaves the signed bundle on an earlier attempt of the same run, which is accepted). Use the deployed
+candidate image's `sha256:…` for `image_digest`. Restrict secret administration to release owners.
 
 ```json
 {
@@ -42,7 +47,7 @@ rerun the full build and repeat verification. Restrict secret administration to 
   "run_id": 0,
   "android_digest": "sha256:<64 lowercase hex digits>",
   "reviewer": "<reviewer>",
-  "device_record": "<restricted record reference>",
+  "device_record": "<restricted record reference (required at stage 100)>",
   "crash_record": "<restricted record reference>",
   "migrations_record": "<restricted record reference>",
   "auth_record": "<restricted record reference>",
@@ -53,6 +58,8 @@ rerun the full build and repeat verification. Restrict secret administration to 
 }
 ```
 
-Run the manual promotion for 10%, observe the canary, then repeat for 100%. Both stages validate the protected
-attestation, release run, symbol job, signed artifact and candidate digest before traffic changes. The reviewer
-is responsible for the contents of the referenced records. The workflow checks their presence.
+Run the manual promotion for 10%, observe the canary and complete real-phone verification, update `device_record` and
+`devices_passed: true` in `PROD_RELEASE_EVIDENCE`, then repeat for 100%. Both stages validate the protected
+attestation, release run, symbol job, signed artifact and candidate digest before traffic changes; stage 100 also
+requires `devices_passed` and `device_record`. The reviewer is responsible for the contents of the referenced records.
+The workflow checks their presence.

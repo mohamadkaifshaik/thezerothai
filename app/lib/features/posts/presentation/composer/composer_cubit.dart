@@ -383,7 +383,10 @@ class ComposerCubit extends Cubit<ComposerState>
     mediaOn: mediaOn,
     isReply: replyToPostId.isNotEmpty,
     isQuote: quoteOfPostId.isNotEmpty,
-    hasPhotos: state.hasAttachments && !_gifHeld,
+    hasPhotos:
+        state.hasAttachments &&
+        !_gifHeld &&
+        !(_attachments?.state.hasVideo ?? false),
     hasVideo: _attachments?.state.hasVideo ?? false,
     hasGif: _gifHeld,
     hasPoll: state.hasPoll,
