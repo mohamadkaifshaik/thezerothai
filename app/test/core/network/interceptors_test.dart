@@ -394,7 +394,7 @@ void main() {
 
       await chain(request);
 
-      expect(seen, List.filled(3, ('android/$kClientLevel', '1')));
+      expect(seen, List.filled(3, ('android/$kClientLevel', '2')));
     });
   });
 
