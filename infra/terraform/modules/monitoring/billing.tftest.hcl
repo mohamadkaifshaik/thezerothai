@@ -16,7 +16,7 @@ run "dev_counts_and_never_alerts" {
     error_message = "The Plus checks alert is one of the prod ops alerts."
   }
   assert {
-    condition     = keys(google_logging_metric.billing_access_changed.label_extractors) == ["environment", "to"]
+    condition     = join(",", keys(google_logging_metric.billing_access_changed.label_extractors)) == "environment,to"
     error_message = "The count of started and ended subscriptions carries the tier and the environment, and nothing about the person."
   }
 }
