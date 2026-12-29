@@ -647,7 +647,7 @@ void main() {
               : 'Alice, ${kind.label}, followed you, 5 minutes ago',
         );
         expect(
-          find.bySemanticsLabel(RegExp('Verified')),
+          find.bySemanticsLabel(RegExp('Verified brand|Plus subscriber')),
           kind == null ? findsNothing : findsOneWidget,
         );
         handle.dispose();

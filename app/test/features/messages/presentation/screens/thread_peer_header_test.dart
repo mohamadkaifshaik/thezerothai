@@ -108,7 +108,7 @@ void main() {
               : 'Peer a, ${kind.label}, $second, View profile',
         );
         expect(
-          find.bySemanticsLabel(RegExp('Verified')),
+          find.bySemanticsLabel(RegExp('Verified brand|Plus subscriber')),
           kind == null ? findsNothing : findsOneWidget,
         );
         handle.dispose();

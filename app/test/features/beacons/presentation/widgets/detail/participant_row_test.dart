@@ -68,7 +68,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(RegExp('Verified')),
+        find.bySemanticsLabel(RegExp('Verified brand|Plus subscriber')),
         kind == null ? findsNothing : findsOneWidget,
       );
       handle.dispose();

@@ -172,7 +172,9 @@ void main() {
       await open(tester, _view());
       expect(find.bySemanticsLabel(RegExp(r'^Acme, @acme')), findsOneWidget);
       expect(
-        find.bySemanticsLabel(RegExp('verified', caseSensitive: false)),
+        find.bySemanticsLabel(
+          RegExp('verified|plus subscriber', caseSensitive: false),
+        ),
         findsNothing,
       );
       semantics.dispose();

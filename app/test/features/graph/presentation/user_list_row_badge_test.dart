@@ -312,7 +312,9 @@ void main() {
         );
         expect(shownKind(tester), kind);
         expect(
-          find.bySemanticsLabel(RegExp('^Verified (subscriber|brand)\$')),
+          find.bySemanticsLabel(
+            RegExp('^(Verified brand|Plus subscriber)\$'),
+          ),
           kind == null ? findsNothing : findsOneWidget,
         );
         semantics.dispose();
