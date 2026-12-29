@@ -504,3 +504,109 @@ func docNames(t *testing.T, repo Repo, id, ext string) (full, thumb string) {
 	}
 	return publicObject(id, docs[id].NameSuffix, ext), publicThumbObject(id, docs[id].NameSuffix, ext)
 }
+
+func TestIntegration_ScheduledPhotoReservation(t *testing.T) {
+	ctx := context.Background()
+	e := newIntEnv(t, envOpts{})
+	target := e.upload(t, uidA, PurposeScheduled, "private")
+	ids := []string{target.MediaID}
+	res, err := e.svc.FinalizeUpload(ctx, uidA, []FinalizeItem{{MediaID: target.MediaID}})
+	if err != nil || res[0].Ref == nil || res[0].Ref.URL != "" || res[0].Ref.ThumbURL != "" {
+		t.Fatalf("private finalize: %v", err)
+	}
+	aborted := errors.New("simulated rollback")
+	attempt := func(schedule string, rollback bool) error {
+		_, err := store.RunTransaction(ctx, e.client, func(ctx context.Context, tx *firestore.Transaction) error {
+			if _, err := e.lib.LoadForPost(ctx, tx, uidA, ids); !errors.Is(err, ErrNotReady) {
+				return fmt.Errorf("ordinary post got %v", err)
+			}
+			if _, err := e.lib.LoadForArticle(ctx, tx, uidA, ids); !errors.Is(err, ErrNotReady) {
+				return fmt.Errorf("article got %v", err)
+			}
+			claim, err := e.lib.LoadForSchedule(ctx, tx, uidA, ids, schedule)
+			if err != nil {
+				return err
+			}
+			b := store.NewFirestoreTxBatch(tx)
+			ref := claim.Refs[0]
+			if schedule == "" {
+				if ref.URL != "" || ref.ThumbURL != "" {
+					return errors.New("reservation released links")
+				}
+				claim.ReserveSchedule(b, "mine")
+			} else {
+				if ref.URL == "" || ref.ThumbURL == "" {
+					return errors.New("publisher lost media")
+				}
+				claim.Attach(b, postP)
+			}
+			if err := b.Err(); err != nil {
+				return err
+			}
+			if rollback {
+				return aborted
+			}
+			return nil
+		})
+		return err
+	}
+	for _, tc := range []struct {
+		id       string
+		rollback bool
+		want     error
+	}{
+		{"", true, aborted}, {"", false, nil}, {"", false, ErrNotReady}, {"other", false, ErrNotReady},
+		{"mine", true, aborted}, {"mine", false, nil}, {"mine", false, ErrNotReady},
+	} {
+		if err := attempt(tc.id, tc.rollback); !errors.Is(err, tc.want) {
+			t.Fatalf("schedule %q rollback=%v: %v, want %v", tc.id, tc.rollback, err, tc.want)
+		}
+	}
+}
+
+func TestIntegration_LoadForScheduleGIFContract(t *testing.T) {
+	ctx := context.Background()
+	e := newIntEnv(t, envOpts{})
+	seedDoc := func(id, owner, contentType string) {
+		t.Helper()
+		d := Doc{
+			OwnerID: owner, Purpose: string(PurposePost), Status: string(StatusReady),
+			ContentType: contentType, ThumbContentType: ContentTypeJPEG,
+			Bytes: 1000, ThumbBytes: 100, Width: 400, Height: 400,
+			PublicPath: "m/" + id + ".gif", ThumbPath: "m/" + id + "_t.jpg", CreatedAt: time.Now().UTC(),
+		}
+		if _, err := e.client.Collection("media").Doc(id).Set(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := &seqIDs{n: rand.IntN(1 << 30)}
+	ownGIF := ids.Generate()
+	otherGIF := ids.Generate()
+	ownPostPhoto := ids.Generate()
+	seedDoc(ownGIF, uidA, ContentTypeGIF)
+	seedDoc(otherGIF, uidB, ContentTypeGIF)
+	seedDoc(ownPostPhoto, uidA, ContentTypeJPEG)
+
+	for _, tc := range []struct {
+		name     string
+		ids      []string
+		schedule string
+		want     error
+	}{
+		{"own ready gif on new schedule", []string{ownGIF}, "", ErrGifNotSchedulable},
+		{"own ready gif on publish", []string{ownGIF}, "mine", ErrNotReady},
+		{"stranger gif is not ready", []string{otherGIF}, "", ErrNotReady},
+		{"own post photo is not ready", []string{ownPostPhoto}, "", ErrNotReady},
+		{"own gif plus stranger gif is not ready", []string{ownGIF, otherGIF}, "", ErrNotReady},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := store.RunTransaction(ctx, e.client, func(ctx context.Context, tx *firestore.Transaction) error {
+				_, err := e.lib.LoadForSchedule(ctx, tx, uidA, tc.ids, tc.schedule)
+				return err
+			})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("LoadForSchedule(%v, %q) = %v, want %v", tc.ids, tc.schedule, err, tc.want)
+			}
+		})
+	}
+}

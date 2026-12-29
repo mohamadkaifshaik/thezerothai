@@ -18,13 +18,14 @@ mixin _ComposerSubmit on _ComposerHost {
   /// texts (empty without attachments). Null when the upload failed or the
   /// screen went away: the failure is then already in the state, and the
   /// caller just stops. Shared by Post and Schedule.
-  Future<UploadedAttachments?> _uploadAttached() async {
+  Future<UploadedAttachments?> _uploadAttached({bool scheduled = false}) async {
     if (!_mediaGatesOpen()) return null;
     final attachments = _attachments!;
     try {
       // No upload request starts once the session ended: A's photos must not
       // become media of the next account.
       final uploaded = await attachments.uploadAll(
+        scheduled: scheduled,
         stillWanted: () => !_sessionOver,
       );
       // The screen may have gone while the photos uploaded: never create
@@ -378,7 +379,7 @@ mixin _ComposerSubmit on _ComposerHost {
     emit(state.copyWith(status: ComposerStatus.handedOff, clearError: true));
   }
 
-  /// Schedules the post for [publishAt]: the same uploads as Post,
+  /// Schedules the post for [publishAt]: private photo uploads,
   /// then `SchedulePost` with a key kept per request (text, media, audience
   /// AND time). A retry of the same request reuses its key, also after a
   /// LIMIT_REACHED / QUOTA_EXCEEDED that may have been a near-simultaneous
@@ -417,7 +418,9 @@ mixin _ComposerSubmit on _ComposerHost {
         : _noClaim;
     if (claim.refused) return;
     if (!_mayStillSend()) return;
-    final uploaded = _hasAttached ? await _uploadAttached() : _noUploads;
+    final uploaded = _hasAttached
+        ? await _uploadAttached(scheduled: true)
+        : _noUploads;
     if (uploaded == null) return _releaseClaim();
     final media = _mediaKind(uploaded.mediaIds);
     final policy = _policyToSend;

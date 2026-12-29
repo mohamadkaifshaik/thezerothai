@@ -150,10 +150,7 @@ void main() {
   ) async {
     await open(tester, hasMedia: true);
     expect(
-      find.text(
-        'Images are uploaded now and can be reached by anyone with the link '
-        'before the post goes out.',
-      ),
+      find.text('Photos stay private until the post is published.'),
       findsOneWidget,
     );
   });

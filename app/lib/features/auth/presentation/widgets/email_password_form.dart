@@ -6,6 +6,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
+import '../../domain/password_policy.dart';
 import 'password_reset_dialog.dart';
 
 /// Lays out the form's two parts; the page decides where the submit button
@@ -76,8 +77,9 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
     _Entry.password when _passwordController.text.isEmpty =>
       'Enter your password',
     _Entry.password
-        when widget.confirmPassword && _passwordController.text.length < 8 =>
-      'Use at least 8 characters',
+        when widget.confirmPassword &&
+            !meetsPasswordMinimum(_passwordController.text) =>
+      'Use at least $kMinNewPasswordLength characters',
     _Entry.confirm
         when widget.confirmPassword &&
             _confirmController.text != _passwordController.text =>
@@ -272,7 +274,7 @@ class AuthFormError extends StatelessWidget {
 
 /// How strong the new password is, as it is typed: four bars and a word.
 /// Until it is long enough the word is the one rule there is (the same
-/// 8-character minimum the form validates), so the line never changes height.
+/// minimum the form validates), so the line never changes height.
 class PasswordMeter extends StatelessWidget {
   const PasswordMeter({super.key, required this.password});
 
@@ -285,16 +287,16 @@ class PasswordMeter extends StatelessWidget {
   /// raises the hint.
   static int strength(String value) {
     if (value.isEmpty) return 0;
-    if (value.length < 8) return 1;
+    if (!meetsPasswordMinimum(value)) return 1;
     var kinds = 0;
     if (RegExp('[a-z]').hasMatch(value)) kinds++;
     if (RegExp('[A-Z]').hasMatch(value)) kinds++;
     if (RegExp('[0-9]').hasMatch(value)) kinds++;
     if (RegExp(r'[^A-Za-z0-9]').hasMatch(value)) kinds++;
-    return value.length >= 12 || kinds >= 3 ? 3 : 2;
+    return value.runes.length >= 20 || kinds >= 3 ? 3 : 2;
   }
 
-  static const _short = 'At least 8 characters';
+  static const _short = 'At least $kMinNewPasswordLength characters';
   static const _labels = [_short, _short, 'Good', 'Strong'];
 
   @override

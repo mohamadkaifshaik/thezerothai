@@ -41,8 +41,8 @@ func Wrap(origins []string, next http.Handler) http.Handler {
 		// confirmed sign-in continues, identity.SessionWasHeader).
 		// Only local web development calls cross-origin; production web is same-origin through Firebase Hosting and
 		// never preflights.
-		AllowedHeaders: append(connectcors.AllowedHeaders(), "Authorization", authn.AppCheckHeader, "X-Request-Id", clientinfo.Header, ticks.CapabilityHeader, "X-Dz-Refresh", "X-Dz-Device-Proof", "X-Dz-Session-Was"),
-		ExposedHeaders: connectcors.ExposedHeaders(),
+		AllowedHeaders: append(connectcors.AllowedHeaders(), "Authorization", authn.AppCheckHeader, "X-Request-Id", clientinfo.Header, ticks.CapabilityHeader, "X-Dz-Refresh", "X-Dz-Scheduled", "X-Dz-Device-Proof", "X-Dz-Session-Was"),
+		ExposedHeaders: append(connectcors.ExposedHeaders(), "X-Dz-Scheduled"),
 		MaxAge:         maxAgeSeconds,
 		// No cookies/credentials are used for auth (Firebase ID tokens go in the Authorization header), so
 		// AllowCredentials stays false — the safer default, and it lets AllowedOrigins keep using "*"

@@ -72,7 +72,7 @@ func TestMediaOrphanChain_DailyStepHoldersAndAttachPaths(t *testing.T) {
 		c.MediaOrphanSweep = config.MediaOrphanSweepDelete
 	})
 	a := e.newUser(t)
-	scheduled := e.seedDueMedia(t, a.uid, media.PurposePost)
+	scheduled := e.seedDueMedia(t, a.uid, media.PurposeScheduled)
 	cover := e.seedDueMedia(t, a.uid, media.PurposePost)
 	free := e.seedDueMedia(t, a.uid, media.PurposePost)
 	posted := e.seedDueMedia(t, a.uid, media.PurposePost)
@@ -86,12 +86,15 @@ func TestMediaOrphanChain_DailyStepHoldersAndAttachPaths(t *testing.T) {
 	if d := e.mediaDoc(t, posted); d.PostID == "" || d.OrphanCheckAt != nil {
 		t.Fatalf("posted image = postId %q orphanCheckAt %v, want attached and no check", d.PostID, d.OrphanCheckAt)
 	}
-	// A PENDING scheduled post holds `scheduled` (validated, not attached).
+	// A PENDING scheduled post reserves `scheduled` (not yet attached).
 	sresp, err := e.posts.SchedulePost(ctx, authed(a.token, &postsv1.SchedulePostRequest{
 		IdempotencyKey: contractKey("orphan-sched"), Text: "later", MediaIds: []string{scheduled}, PublishAt: timestamppb.New(time.Now().Add(10 * time.Minute)),
 	}))
 	if err != nil {
 		t.Fatalf("SchedulePost: %v", err)
+	}
+	if d := e.mediaDoc(t, scheduled); d == nil || d.ScheduledID != sresp.Msg.GetScheduledPost().GetScheduledId() || d.PostID != "" {
+		t.Fatalf("scheduled image after schedule = %+v, want reserved for %q and unattached", d, sresp.Msg.GetScheduledPost().GetScheduledId())
 	}
 	// An unpublished article draft names `cover`.
 	articleID := fmt.Sprintf("orphan-article-%d", rand.Int63())

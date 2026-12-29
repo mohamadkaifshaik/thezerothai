@@ -86,3 +86,26 @@ func TestServer_StatusToProtoKeepsReadyUnscreened(t *testing.T) {
 		}
 	}
 }
+
+func TestServer_ScheduledUploadAcknowledgedAndBoundToIntent(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	s := NewServer(e.svc, fakeFlags{FlagName: true})
+	full, thumb := jpegSized("F", 400, 400), jpegSized("T", 96, 96)
+	req := connect.NewRequest(&mediav1.CreateUploadRequest{
+		IdempotencyKey: key1, Purpose: mediav1.MediaPurpose_MEDIA_PURPOSE_POST,
+		Items: []*mediav1.UploadItem{{ContentType: "image/jpeg", FullSizeBytes: int64(len(full)), ThumbSizeBytes: int64(len(thumb)), Width: 400, Height: 400, FullMd5: md5b64(full), ThumbMd5: md5b64(thumb)}},
+	})
+	req.Header().Set(ScheduledUploadHeader, "1")
+	resp, err := s.CreateUpload(authedCtx(uidA), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := resp.Msg.GetTargets()[0].GetMediaId()
+	if resp.Header().Get(ScheduledUploadHeader) != "1" || e.repo.docs[id].Purpose != string(PurposeScheduled) {
+		t.Fatal("private mode was not acknowledged and persisted")
+	}
+	req.Header().Del(ScheduledUploadHeader)
+	if _, err = s.CreateUpload(authedCtx(uidA), req); err == nil {
+		t.Fatal("reusing an upload key across visibility modes must fail")
+	}
+}

@@ -179,7 +179,7 @@
         "REPLIES": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "REPLY_AUDIENCE": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "REPORTS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
-        "SCHEDULED_POSTS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
+        "SCHEDULED_POSTS": {"mode": "off", "max_allowlist": 0, "max_percent": 0},
         "SEARCH": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "SHARE_COUNT": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "HANDLE_SUGGESTIONS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},

@@ -61,11 +61,13 @@ enum ComposerBlock {
 
   String get videoTooltip => switch (this) {
     hasPoll => "Polls can't have a video",
+    scheduled => "Videos can't be scheduled",
     _ => 'One video per post, without photos',
   };
 
   String get scheduleTooltip => switch (this) {
     hasPoll => "Polls can't be scheduled",
+    hasVideo => "Videos can't be scheduled",
     hasGif => "GIFs can't be scheduled",
     inCommunity => "Community posts can't be scheduled",
     hasPlan => "A post with a plan can't be scheduled",
@@ -168,9 +170,10 @@ class ComposerAttachmentRules {
     return ComposerBlock.none;
   }
 
-  /// A video stands alone: no poll, and nothing else attached.
+  /// A video stands alone: no poll, no schedule, and nothing else attached.
   ComposerBlock get video {
     if (hasPoll) return ComposerBlock.hasPoll;
+    if (scheduled) return ComposerBlock.scheduled;
     if (hasVideo) return ComposerBlock.hasVideo;
     if (hasGif) return ComposerBlock.hasGif;
     if (hasPhotos) return ComposerBlock.hasPhotos;
@@ -180,6 +183,7 @@ class ComposerAttachmentRules {
   ComposerBlock get schedule {
     if (hasPlan) return ComposerBlock.hasPlan;
     if (hasPoll) return ComposerBlock.hasPoll;
+    if (hasVideo) return ComposerBlock.hasVideo;
     if (hasGif) return ComposerBlock.hasGif;
     if (inCommunity) return ComposerBlock.inCommunity;
     return ComposerBlock.none;

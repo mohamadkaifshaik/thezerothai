@@ -78,6 +78,19 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   }
 
+  test('changing publication mode discards prior photo reservations', () async {
+    stubHappyUpload(media);
+    await attach(['a']);
+    final ordinary = await attachments.uploadAll();
+    final staged = await attachments.uploadAll(scheduled: true);
+    final retry = await attachments.uploadAll(scheduled: true);
+    final immediate = await attachments.uploadAll();
+    expect(ordinary.mediaIds, ['m1']);
+    expect(staged.mediaIds, ['m2']);
+    expect(retry.mediaIds, staged.mediaIds);
+    expect(immediate.mediaIds, ['m3']);
+  });
+
   test('an image-only post is valid (empty text, one photo)', () async {
     expect(cubit.state.canSubmit, isFalse);
 

@@ -218,6 +218,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
   final PostVideoPipeline _videos;
   final ImageProcessor _processor;
   final MediaUploader _uploader;
+  bool _scheduledUpload = false;
   final GifSource _gifSource;
   final GifPreparer _gifPreparer;
   final Uuid _uuid;
@@ -798,10 +799,22 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
   /// [stillWanted] (else the one given to [stopWhen]) is asked before each
   /// request of the upload; once it answers false (the session ended) no
   /// further request starts and an [UploadInterruptedException] is thrown.
-  Future<UploadedAttachments> uploadAll({bool Function()? stillWanted}) async {
+  Future<UploadedAttachments> uploadAll({
+    bool Function()? stillWanted,
+    bool scheduled = false,
+  }) async {
     // A video already on its way: wait for it, then send only what is left.
     while (_early.isNotEmpty) {
       await Future.wait(_early.values.toList());
+    }
+    // Restored uploads have no proof of private staging. A change of mode
+    // must also discard unfinished reservations, including screening retries.
+    if (_scheduledUpload != scheduled) {
+      for (final a in state.items) {
+        if (a.status != AttachmentStatus.uploaded) _uploader.forget(a.id);
+      }
+      markNotUploaded();
+      _scheduledUpload = scheduled;
     }
     final items = state.items;
     // Photos that already finished uploading (also restored ones) keep their
@@ -813,7 +826,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     final jobs = [
       for (final a in items)
         if (a.image != null && !done.contains(a.id))
-          UploadJob(id: a.id, image: a.image!),
+          UploadJob(id: a.id, image: a.image!, scheduled: scheduled),
     ];
     for (final a in items) {
       if (a.status == AttachmentStatus.ready ||
@@ -1027,7 +1040,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     try {
       final outcomes = await _uploader.upload(
         purpose: pb.MediaPurpose.MEDIA_PURPOSE_POST,
-        jobs: [UploadJob(id: id, image: image)],
+        jobs: [UploadJob(id: id, image: image, scheduled: _scheduledUpload)],
         stillWanted: stillWanted ?? _stillWanted,
       );
       _settle(outcomes.single);
@@ -1117,6 +1130,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
 
   /// Drops everything (after a post succeeded).
   void clear() {
+    _scheduledUpload = false;
     _cancelProcessing();
     _sources.clear();
     _previews.clear();

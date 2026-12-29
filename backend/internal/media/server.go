@@ -71,6 +71,9 @@ func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[mediav1.
 	defer cancel()
 	m := req.Msg
 	in := CreateUploadInput{IdempotencyKey: m.GetIdempotencyKey(), Purpose: purposeFromProto(m.GetPurpose())}
+	if in.Purpose == PurposePost && req.Header().Get(ScheduledUploadHeader) == "1" {
+		in.Purpose = PurposeScheduled
+	}
 	if err := s.guardGIF(ctx, uid, m.GetItems()); err != nil {
 		return nil, err
 	}
@@ -103,7 +106,11 @@ func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[mediav1.
 		}
 		out.Targets[i] = pt
 	}
-	return connect.NewResponse(out), nil
+	resp := connect.NewResponse(out)
+	if in.Purpose == PurposeScheduled {
+		resp.Header().Set(ScheduledUploadHeader, "1")
+	}
+	return resp, nil
 }
 
 // FinalizeUpload implements mediav1connect.MediaServiceHandler.

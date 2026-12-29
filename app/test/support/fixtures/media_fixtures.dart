@@ -243,6 +243,7 @@ void stubHappyUpload(
     () => repo.createUpload(
       idempotencyKey: any(named: 'idempotencyKey'),
       purpose: any(named: 'purpose'),
+      scheduled: any(named: 'scheduled'),
       images: any(named: 'images'),
     ),
   ).thenAnswer((invocation) async {

@@ -29,6 +29,10 @@ type itMedia struct {
 }
 
 func (m *itMedia) LoadForPost(ctx context.Context, tx *firestore.Transaction, uid string, ids []string) (MediaClaim, error) {
+	return m.LoadForSchedule(ctx, tx, uid, ids, "")
+}
+
+func (m *itMedia) LoadForSchedule(ctx context.Context, tx *firestore.Transaction, uid string, ids []string, scheduledID string) (MediaClaim, error) {
 	refs := make([]*firestore.DocumentRef, len(ids))
 	for i, id := range ids {
 		refs[i] = m.client.Collection("media").Doc(id)
@@ -45,7 +49,11 @@ func (m *itMedia) LoadForPost(ctx context.Context, tx *firestore.Transaction, ui
 		if owner, _ := s.DataAt("ownerId"); owner != uid {
 			return nil, ErrMediaNotReady
 		}
-		out.refs = append(out.refs, MediaRef{ID: ids[i], URL: "https://cdn.example/m/" + ids[i], ThumbURL: "https://cdn.example/t/" + ids[i], Width: 10, Height: 20, ContentType: itContentType(s)})
+		reserved, _ := s.Data()["scheduledId"].(string)
+		if reserved != scheduledID {
+			return nil, ErrMediaNotReady
+		}
+		out.refs = append(out.refs, MediaRef{ID: ids[i], Width: 10, Height: 20, ContentType: itContentType(s)})
 	}
 	return out, nil
 }
@@ -53,6 +61,12 @@ func (m *itMedia) LoadForPost(ctx context.Context, tx *firestore.Transaction, ui
 type itClaim struct {
 	refs []MediaRef
 	m    *itMedia
+}
+
+func (c *itClaim) ReserveSchedule(b store.Batch, id string) {
+	for _, ref := range c.refs {
+		b.Update(c.m.client.Collection("media").Doc(ref.ID), []firestore.Update{{Path: "scheduledId", Value: id}})
+	}
 }
 
 func (c *itClaim) Refs() []MediaRef { return c.refs }
@@ -194,9 +208,9 @@ func TestScheduled_Integration_CreateWithMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	if e.media.attached != 0 {
-		t.Errorf("attached = %d, want 0 (validated, not reserved)", e.media.attached)
+		t.Errorf("attached = %d, want 0 (reserved, not attached)", e.media.attached)
 	}
-	if len(got.Draft.Media) != 2 || got.Draft.Media[0].AltText != "first" || got.Draft.Media[0].URL == "" {
+	if len(got.Draft.Media) != 2 || got.Draft.Media[0].AltText != "first" || got.Draft.Media[0].URL != "" || got.Draft.Media[0].ThumbURL != "" {
 		t.Errorf("draft media = %+v", got.Draft.Media)
 	}
 	stored, err := e.repo.GetScheduled(ctx, "alice", p.ID)
@@ -204,7 +218,10 @@ func TestScheduled_Integration_CreateWithMedia(t *testing.T) {
 		t.Fatalf("stored media = %+v err=%v", stored, err)
 	}
 
-	for name, ids := range map[string][]string{"someone else's image": {"m3"}, "an unknown image": {"nope"}} {
+	if _, err := e.repo.CreateScheduled(ctx, p); !errors.Is(err, ErrScheduledExists) {
+		t.Errorf("same request should replay, got %v", err)
+	}
+	for name, ids := range map[string][]string{"already reserved": {"m1"}, "someone else's image": {"m3"}, "an unknown image": {"nope"}} {
 		bad := e.params(t, "alice", 2, schedBase.Add(time.Hour))
 		bad.MediaIDs = ids
 		bctx := context.Background()

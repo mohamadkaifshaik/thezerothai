@@ -107,8 +107,11 @@ void main() {
   Future<void> fill(WidgetTester tester, bool signup) async {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '  person@example.com ');
-    await tester.enterText(fields.at(1), 'password1');
-    if (signup) await tester.enterText(fields.at(2), 'password1');
+    await tester.enterText(
+      fields.at(1),
+      signup ? 'password1 long enough' : 'password1',
+    );
+    if (signup) await tester.enterText(fields.at(2), 'password1 long enough');
   }
 
   Finder submitButton(String label) =>
@@ -209,7 +212,7 @@ void main() {
             event,
             isA<AuthEmailSignUpRequested>()
                 .having((e) => e.email, 'email', 'person@example.com')
-                .having((e) => e.password, 'password', 'password1'),
+                .having((e) => e.password, 'password', 'password1 long enough'),
           );
         } else {
           expect(
@@ -256,8 +259,11 @@ void main() {
             .widgetList<TextField>(find.byType(TextField))
             .toList();
         expect(fields[0].controller!.text, '  person@example.com ');
-        expect(fields[1].controller!.text, 'password1');
-        if (signup) expect(fields[2].controller!.text, 'password1');
+        expect(
+          fields[1].controller!.text,
+          signup ? 'password1 long enough' : 'password1',
+        );
+        if (signup) expect(fields[2].controller!.text, 'password1 long enough');
       }
       verifyNever(() => bloc.add(any()));
     });
@@ -371,7 +377,7 @@ void main() {
     await tester.tap(submitButton('Create account'));
     await tester.pump();
     expect(find.text('Enter a valid email'), findsOneWidget);
-    expect(find.text('Use at least 8 characters'), findsWidgets);
+    expect(find.text('Use at least 15 characters'), findsWidgets);
     expect(find.text('Passwords do not match'), findsOneWidget);
     verifyNever(() => bloc.add(any()));
   });
@@ -508,10 +514,10 @@ void main() {
       'it matches', (tester) async {
     await open(tester, const AuthScreen(signUp: true));
     final fields = find.byType(TextField);
-    expect(find.text('At least 8 characters'), findsOneWidget);
+    expect(find.text('At least 15 characters'), findsOneWidget);
     for (final (text, says) in [
-      ('short', 'At least 8 characters'),
-      ('password', 'Good'),
+      ('short', 'At least 15 characters'),
+      ('longerpasswords', 'Good'),
       ('sunrise-walk-27', 'Strong'),
     ]) {
       await tester.enterText(fields.at(1), text);

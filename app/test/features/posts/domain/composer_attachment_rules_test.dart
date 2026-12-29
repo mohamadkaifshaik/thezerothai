@@ -9,6 +9,7 @@ ComposerAttachmentRules _rules({
   bool isReply = false,
   bool isQuote = false,
   bool hasPhotos = false,
+  bool hasVideo = false,
   bool hasGif = false,
   bool hasPoll = false,
   bool scheduled = false,
@@ -20,6 +21,7 @@ ComposerAttachmentRules _rules({
   isReply: isReply,
   isQuote: isQuote,
   hasPhotos: hasPhotos,
+  hasVideo: hasVideo,
   hasGif: hasGif,
   hasPoll: hasPoll,
   scheduled: scheduled,
@@ -57,31 +59,46 @@ void main() {
       expect(r.poll, ComposerBlock.none);
       expect(r.gif, ComposerBlock.none);
       expect(r.photo, ComposerBlock.none);
+      expect(r.video, ComposerBlock.none);
       expect(r.schedule, ComposerBlock.none);
     });
 
-    test('a schedule disables the poll and the GIF, not photos', () {
+    test('a schedule disables the poll, video and GIF, not photos', () {
       final r = _rules(scheduled: true);
       expect(r.poll, ComposerBlock.scheduled);
       expect(r.poll.pollTooltip, "Polls can't be scheduled");
+      expect(r.video, ComposerBlock.scheduled);
+      expect(r.video.videoTooltip, "Videos can't be scheduled");
       // SchedulePost refuses GIF media (VALIDATION media_ids).
       expect(r.gif, ComposerBlock.scheduled);
       expect(r.gif.gifTooltip, "GIFs can't be scheduled");
       expect(r.photo, ComposerBlock.none);
     });
 
-    test('a poll disables photo, GIF and Schedule', () {
+    test('a poll disables photo, video, GIF and Schedule', () {
       final r = _rules(hasPoll: true);
       expect(r.photo, ComposerBlock.hasPoll);
+      expect(r.video, ComposerBlock.hasPoll);
       expect(r.gif, ComposerBlock.hasPoll);
       expect(r.schedule, ComposerBlock.hasPoll);
       expect(r.schedule.scheduleTooltip, "Polls can't be scheduled");
     });
 
-    test('a GIF disables photos, the poll and Schedule', () {
+    test('a video disables photos, GIF, the poll and Schedule', () {
+      final r = _rules(hasVideo: true);
+      expect(r.photo, ComposerBlock.hasVideo);
+      expect(r.poll, ComposerBlock.hasVideo);
+      expect(r.gif, ComposerBlock.hasVideo);
+      expect(r.video, ComposerBlock.hasVideo);
+      expect(r.schedule, ComposerBlock.hasVideo);
+      expect(r.schedule.scheduleTooltip, "Videos can't be scheduled");
+    });
+
+    test('a GIF disables photos, video, the poll and Schedule', () {
       final r = _rules(hasGif: true);
       expect(r.photo, ComposerBlock.hasGif);
       expect(r.poll, ComposerBlock.hasGif);
+      expect(r.video, ComposerBlock.hasGif);
       expect(r.gif, ComposerBlock.hasGif);
       expect(r.gif.gifTooltip, 'One GIF per post');
       expect(r.schedule, ComposerBlock.hasGif);
@@ -96,8 +113,9 @@ void main() {
       );
     });
 
-    test('photos disable the GIF and the poll', () {
+    test('photos disable the video, GIF and the poll', () {
       final r = _rules(hasPhotos: true);
+      expect(r.video, ComposerBlock.hasPhotos);
       expect(r.gif, ComposerBlock.hasPhotos);
       expect(r.poll, ComposerBlock.hasPhotos);
       expect(r.photo, ComposerBlock.none);
@@ -113,7 +131,13 @@ void main() {
         for (final b in ComposerBlock.values.where(
           (b) => b != ComposerBlock.none,
         )) {
-          for (final t in [b.pollTooltip, b.gifTooltip, b.photoTooltip]) {
+          for (final t in [
+            b.pollTooltip,
+            b.gifTooltip,
+            b.photoTooltip,
+            b.videoTooltip,
+            b.scheduleTooltip,
+          ]) {
             expect(t, isNotEmpty);
           }
         }

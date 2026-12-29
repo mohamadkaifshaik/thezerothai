@@ -184,7 +184,7 @@ class CreatorRankScreen extends StatelessWidget {
       ]),
       if (rank.weeks.length > 1)
         box([
-          heading('Last ${_words(rank.weeks.length)} weeks'),
+          heading('Recent ranked weeks'),
           Text(
             'Place in ${rank.regionLabel}, 1st is best',
             style: AppTextStyles.dzMeta(theme),
@@ -213,15 +213,6 @@ class CreatorRankScreen extends StatelessWidget {
       ],
     ];
   }
-
-  static String _words(int n) => switch (n) {
-    2 => 'two',
-    3 => 'three',
-    4 => 'four',
-    5 => 'five',
-    6 => 'six',
-    _ => '$n',
-  };
 
   Widget _who(BuildContext context, CreatorRank rank, RankingWindow window) {
     final theme = Theme.of(context);

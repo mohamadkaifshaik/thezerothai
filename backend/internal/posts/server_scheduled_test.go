@@ -219,7 +219,7 @@ func TestScheduledToProto(t *testing.T) {
 		}, &postsv1.ScheduledPost{
 			ScheduledId: "id1", Text: "hello", ReplyPolicy: postsv1.ReplyPolicy_REPLY_POLICY_MENTIONED_ONLY, PaidPartnership: true, MadeWithAi: true,
 			PublishAt: timestamppb.New(at), Status: postsv1.ScheduledPostStatus_SCHEDULED_POST_STATUS_PENDING, CreatedAt: timestamppb.New(created),
-			Media: []*commonv1.MediaRef{{MediaId: "m1", Url: "u", ThumbUrl: "t", Width: 4, Height: 3, AltText: "alt"}},
+			Media: []*commonv1.MediaRef{{MediaId: "m1", Width: 4, Height: 3, AltText: "alt"}},
 		}},
 		{"published has no text or media", &ScheduledPost{ID: "id2", PublishAt: at, Status: ScheduledPublished, PostID: "170", CreatedAt: created},
 			&postsv1.ScheduledPost{ScheduledId: "id2", PublishAt: timestamppb.New(at), Status: postsv1.ScheduledPostStatus_SCHEDULED_POST_STATUS_PUBLISHED, PostId: "170", CreatedAt: timestamppb.New(created)}},
@@ -357,3 +357,11 @@ var (
 	_ FlagChecker        = (*flags.Registry)(nil)
 	_ GloballyOffChecker = (*flags.Registry)(nil)
 )
+
+func TestScheduledToProto_StripsLegacyLinks(t *testing.T) {
+	p := &ScheduledPost{Status: ScheduledPending, Draft: &ScheduledDraft{Media: []MediaRef{{ID: "photo", URL: "full", ThumbURL: "thumb", AltText: "mountain"}}}}
+	m := ScheduledToProto(p).Media[0]
+	if m.Url != "" || m.ThumbUrl != "" || m.MediaId != "photo" || m.AltText != "mountain" || p.Draft.Media[0].URL != "full" {
+		t.Fatal("draft should expose metadata only, leaving original untouched")
+	}
+}

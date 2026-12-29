@@ -771,6 +771,7 @@ void main() {
       expect(sent[1].mediaIds, ['m1', 'm2']);
       verify(
         () => media.createUpload(
+          scheduled: true,
           idempotencyKey: any(named: 'idempotencyKey'),
           purpose: any(named: 'purpose'),
           images: any(named: 'images'),

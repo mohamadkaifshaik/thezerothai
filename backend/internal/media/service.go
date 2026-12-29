@@ -448,7 +448,10 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 	if err := idemKeyIssue(in.IdempotencyKey); err != nil {
 		return nil, err
 	}
-	if in.Purpose != PurposePost && !IsAvatarPurpose(in.Purpose) {
+	if in.Purpose == PurposeScheduled && hasMotionMedia(in.Items) {
+		return nil, apierr.Validation("items", "only still photos can be scheduled")
+	}
+	if in.Purpose != PurposePost && in.Purpose != PurposeScheduled && !IsAvatarPurpose(in.Purpose) {
 		return nil, apierr.Validation("purpose", "purpose must be POST, AVATAR, COMMUNITY_AVATAR or GROUP_AVATAR")
 	}
 	logger.SetRequestField(ctx, fieldPurpose, string(in.Purpose))
@@ -582,6 +585,11 @@ func (s *service) resultOf(d *Doc) Result {
 	r := Result{MediaID: d.ID, Status: Status(d.Status), RejectionReason: d.RejectionReason}
 	if d.Published() {
 		r.Ref = s.refOf(d)
+		// Includes retries and concurrent finalize calls. Only the published
+		// post may supply a signed read URL for a scheduled image.
+		if d.Purpose == string(PurposeScheduled) {
+			r.Ref.URL, r.Ref.ThumbURL = "", ""
+		}
 	}
 	return r
 }

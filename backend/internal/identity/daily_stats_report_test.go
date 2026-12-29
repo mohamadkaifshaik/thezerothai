@@ -46,3 +46,29 @@ func TestStageDaily_ReportsStagedWrites(t *testing.T) {
 		plain.StageDaily(&statsBatch{}, "a", "20261115", "k", DailyDelta{Engagements: 1})
 	}
 }
+
+func TestStageDaily_EstimateCountsAttemptsPerProcess(t *testing.T) {
+	var buf bytes.Buffer
+	build := func() *DailyStatsRepo {
+		return NewDailyStatsRepo(&firestore.Client{}, nil).WithStageReport(func(string) bool { return true }, slog.New(slog.NewTextHandler(&buf, nil)))
+	}
+	stage := func(r *DailyStatsRepo, count int) {
+		for i := 0; i < count; i++ {
+			r.StageDaily(&statsBatch{}, "creator", "20261228", "test", DailyDelta{Impressions: 1})
+		}
+	}
+	// Two processes can restart before either reports a full interval.
+	stage(build(), StagedReportEvery/2)
+	stage(build(), StagedReportEvery/2)
+	if buf.Len() != 0 {
+		t.Fatal("partial staging intervals must remain local")
+	}
+	// Discard each fake batch as on failed commits, then retry. No commit
+	// succeeded, yet the estimate includes both attempts.
+	r := build()
+	stage(r, StagedReportEvery/2)
+	stage(r, StagedReportEvery-StagedReportEvery/2)
+	if n := bytes.Count(buf.Bytes(), []byte(StagedReportEvent)); n != 1 {
+		t.Fatalf("got %d staging events, want 1", n)
+	}
+}

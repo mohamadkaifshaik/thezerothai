@@ -638,3 +638,8 @@ func TestSweepIT_RetriedAttemptDrawsAFreshIDAndCollisionRedraws(t *testing.T) {
 		})
 	}
 }
+
+func (m *sweepMedia) LoadForSchedule(ctx context.Context, tx *firestore.Transaction, uid string, ids []string, _ string) (MediaClaim, error) {
+	return m.LoadForPost(ctx, tx, uid, ids)
+}
+func (*sweepClaim) ReserveSchedule(store.Batch, string) {}

@@ -245,8 +245,17 @@ func (a avatarResolver) ResolveAvatar(ctx context.Context, uid, mediaID string) 
 type postsMediaAttacher struct{ lib media.Attacher }
 
 func (a postsMediaAttacher) LoadForPost(ctx context.Context, tx *firestore.Transaction, uid string, ids []string) (posts.MediaClaim, error) {
-	c, err := a.lib.LoadForPost(ctx, tx, uid, ids)
+	return adaptMediaClaim(a.lib.LoadForPost(ctx, tx, uid, ids))
+}
+
+func (a postsMediaAttacher) LoadForSchedule(ctx context.Context, tx *firestore.Transaction, uid string, ids []string, id string) (posts.MediaClaim, error) {
+	return adaptMediaClaim(a.lib.LoadForSchedule(ctx, tx, uid, ids, id))
+}
+
+func adaptMediaClaim(c *media.Claim, err error) (posts.MediaClaim, error) {
 	switch {
+	case errors.Is(err, media.ErrGifNotSchedulable):
+		return nil, posts.ErrGifNotSchedulable
 	case media.IsNotReady(err):
 		return nil, posts.ErrMediaNotReady
 	case err != nil:
@@ -273,6 +282,8 @@ func (m postsMediaClaim) HasGIF() bool {
 	}
 	return false
 }
+
+func (m postsMediaClaim) ReserveSchedule(b store.Batch, id string) { m.c.ReserveSchedule(b, id) }
 
 func (m postsMediaClaim) Attach(b store.Batch, postID string) { m.c.Attach(b, postID) }
 

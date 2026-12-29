@@ -149,3 +149,28 @@ func TestWriteSection_ExportsOnlyUserFacingFields(t *testing.T) {
 		t.Fatalf("empty export = %q err=%v", empty.String(), err)
 	}
 }
+
+func TestWriteSection_ScheduledPhoto(t *testing.T) {
+	r, o := newFakeRepo(), newFakeObjects()
+	seedPublished(r, o, idM1, uidA, "")
+	d := r.docs[idM1]
+	d.Purpose = string(PurposeScheduled)
+	d.ScheduledID = "mine"
+	calls := 0
+	export := NewPurger(r, o, "https://cdn.test").WithExportSigner(func(_ context.Context, path string) (string, error) { calls++; return "signed/" + path, nil })
+	var buf bytes.Buffer
+	if err := export.WriteSection(context.Background(), uidA, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 0 || strings.Contains(buf.String(), "m/") {
+		t.Fatal("export exposed a staged photo")
+	}
+	buf.Reset()
+	d.PostID = postP
+	if err := export.WriteSection(context.Background(), uidA, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || !strings.Contains(buf.String(), "signed/") {
+		t.Fatal("export lost published photo")
+	}
+}

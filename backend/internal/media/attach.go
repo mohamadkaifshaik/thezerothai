@@ -32,6 +32,15 @@ func (c *Claim) Attach(b store.Batch, postID string) {
 	}
 }
 
+// ReserveSchedule binds a one-use upload to its schedule in the same
+// transaction. A terminal draft loses its orphan hold. Cancelled or failed
+// images are never re-used, even if a client retains their ids.
+func (c *Claim) ReserveSchedule(b store.Batch, id string) {
+	for _, r := range c.refs {
+		b.Update(r, []firestore.Update{{Path: "scheduledId", Value: id}})
+	}
+}
+
 // Attacher is what posts consumes (through its own consumer-side interface).
 type Attacher interface {
 	// LoadForPost reads ids inside tx and validates them for uid: every id must exist, be owned by uid, have
@@ -39,6 +48,7 @@ type Attacher interface {
 	// sweep (the mark and this read serialize on the document, so either the attach or the mark wins). It must be
 	// called before the transaction's first write.
 	LoadForPost(ctx context.Context, tx *firestore.Transaction, uid string, ids []string) (*Claim, error)
+	LoadForSchedule(ctx context.Context, tx *firestore.Transaction, uid string, ids []string, scheduledID string) (*Claim, error)
 }
 
 // Library implements Attacher and Reader over the media collection.
@@ -68,6 +78,27 @@ func (l *Library) ref(d *Doc) Ref {
 
 // LoadForPost implements Attacher.
 func (l *Library) LoadForPost(ctx context.Context, tx *firestore.Transaction, uid string, ids []string) (*Claim, error) {
+	return l.loadForPost(tx, uid, ids, PurposePost, "")
+}
+
+// LoadForSchedule loads unreserved images for a new schedule (empty id)
+// or the images already bound to the publishing schedule (nonempty id).
+func (l *Library) LoadForSchedule(_ context.Context, tx *firestore.Transaction, uid string, ids []string, scheduledID string) (*Claim, error) {
+	return l.loadForPost(tx, uid, ids, PurposeScheduled, scheduledID)
+}
+
+func attachable(d *Doc, uid string, purpose Purpose, scheduledID string) bool {
+	return d.OwnerID == uid && d.Purpose == string(purpose) && d.Published() &&
+		d.PostID == "" && !d.Orphaned() && d.ScheduledID == scheduledID &&
+		(purpose != PurposeScheduled || isStill(d.ContentType))
+}
+
+func isOwnedReadyGIF(d *Doc, uid string) bool {
+	return d.OwnerID == uid && d.Purpose == string(PurposePost) && d.Published() &&
+		d.PostID == "" && !d.Orphaned() && d.ScheduledID == "" && d.ContentType == ContentTypeGIF
+}
+
+func (l *Library) loadForPost(tx *firestore.Transaction, uid string, ids []string, purpose Purpose, scheduledID string) (*Claim, error) {
 	refs := make([]*firestore.DocumentRef, len(ids))
 	for i, id := range ids {
 		if !mediaIDPattern.MatchString(id) {
@@ -80,6 +111,7 @@ func (l *Library) LoadForPost(ctx context.Context, tx *firestore.Transaction, ui
 		return nil, fmt.Errorf("media: load %d media for post: %w", len(ids), err)
 	}
 	c := &Claim{Refs: make([]Ref, 0, len(ids)), refs: refs}
+	hasGIF := false
 	for _, s := range snaps {
 		if !s.Exists() {
 			return nil, ErrNotReady
@@ -88,13 +120,24 @@ func (l *Library) LoadForPost(ctx context.Context, tx *firestore.Transaction, ui
 		if err != nil {
 			return nil, err
 		}
-		if d.OwnerID != uid || d.Purpose != string(PurposePost) || !d.Published() || d.PostID != "" || d.Orphaned() {
+		if !attachable(d, uid, purpose, scheduledID) {
+			if purpose == PurposeScheduled && scheduledID == "" && isOwnedReadyGIF(d, uid) {
+				hasGIF = true
+				continue
+			}
 			return nil, ErrNotReady
 		}
 		if d.ContentType == ContentTypeMP4 && len(ids) != 1 {
 			return nil, ErrNotReady
 		}
-		c.Refs = append(c.Refs, l.ref(d))
+		ref := l.ref(d)
+		if purpose == PurposeScheduled && scheduledID == "" {
+			ref.URL, ref.ThumbURL = "", ""
+		}
+		c.Refs = append(c.Refs, ref)
+	}
+	if hasGIF {
+		return nil, ErrGifNotSchedulable
 	}
 	return c, nil
 }

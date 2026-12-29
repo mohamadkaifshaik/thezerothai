@@ -759,3 +759,33 @@ func TestFinalize_RejectDoesNotDeleteUploadsUnlessItResolved(t *testing.T) {
 		}
 	})
 }
+
+func TestScheduledImage_PrivateUntilPublication(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	tg := e.upload(t, uidA, PurposeScheduled, "photo")
+	for range 2 {
+		results, err := e.svc.FinalizeUpload(context.Background(), uidA, []FinalizeItem{{MediaID: tg.MediaID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := results[0]
+		if got.Status != StatusReady || got.Ref == nil || got.Ref.URL != "" || got.Ref.ThumbURL != "" {
+			t.Fatal("finalize or replay returned a read URL or failed to stage the photo")
+		}
+	}
+	d := e.repo.docs[tg.MediaID]
+	if !attachable(d, uidA, PurposeScheduled, "") || attachable(d, uidA, PurposePost, "") || attachable(d, uidA, PurposeScheduled, "other") {
+		t.Fatal("an unreserved photo may only enter a new schedule")
+	}
+	d.ScheduledID = "mine"
+	if !attachable(d, uidA, PurposeScheduled, "mine") || attachable(d, uidA, PurposeScheduled, "other") || attachable(d, uidA, PurposeScheduled, "") || attachable(d, "someone", PurposeScheduled, "mine") {
+		t.Fatal("the photo must stay bound to its owner and original schedule")
+	}
+	if d.PublicPath == "" || d.ThumbPath == "" {
+		t.Fatal("publication lost the private object paths")
+	}
+	d.PostID = "published"
+	if attachable(d, uidA, PurposeScheduled, "mine") {
+		t.Fatal("cannot publish twice")
+	}
+}

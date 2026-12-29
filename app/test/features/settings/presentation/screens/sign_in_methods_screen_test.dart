@@ -412,15 +412,15 @@ void main() {
       );
       await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
       await tester.pumpAndSettle();
-      expect(find.text('Use at least 8 characters.'), findsOneWidget);
+      expect(find.text('Use at least 15 characters.'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('field-New password')),
-        'correct horse',
+        'correct horse battery',
       );
       await tester.enterText(
         find.byKey(const ValueKey('field-Repeat new password')),
-        'correct house',
+        'correct house battery',
       );
       await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
       await tester.pumpAndSettle();
@@ -429,7 +429,7 @@ void main() {
 
       await tester.enterText(
         find.byKey(const ValueKey('field-Repeat new password')),
-        'correct horse',
+        'correct horse battery',
       );
       await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
       await tester.pumpAndSettle();
@@ -440,7 +440,7 @@ void main() {
           promptPassword: any(named: 'promptPassword'),
         ),
       ).called(1);
-      verify(() => authRepo.updatePassword('correct horse')).called(1);
+      verify(() => authRepo.updatePassword('correct horse battery')).called(1);
       expect(find.text(kPasswordChangedMessage), findsOneWidget);
     },
   );
@@ -475,7 +475,7 @@ void main() {
     for (final field in ['New password', 'Repeat new password']) {
       await tester.enterText(
         find.byKey(ValueKey('field-$field')),
-        'correct horse',
+        'correct horse battery',
       );
     }
     await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
@@ -515,17 +515,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('field-New password')),
-      'password1',
+      'password1 long enough',
     );
     await tester.enterText(
       find.byKey(const ValueKey('field-Repeat new password')),
-      'password1',
+      'password1 long enough',
     );
     await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Choose a stronger password (at least 8 characters).'),
+      find.text('Choose a stronger password (at least 15 characters).'),
       findsOneWidget,
     );
   });

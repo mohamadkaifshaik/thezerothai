@@ -10,7 +10,7 @@
 //	                                 Cancel or the eraser won)
 //	(b) users/{uid}                  through identity.TxProfiles, never cached: a suspension or a DeleteAccount
 //	                                 conflicts with this transaction, so the guarantee is exact (review L-7)
-//	(c) media/*                      owned, READY or READY_UNSCREENED, unattached (LoadForPost, GetAll; at most 4 images)
+//	(c) media/*                      owned, READY or READY_UNSCREENED, reserved for this schedule (LoadForSchedule, GetAll; at most 4 images)
 //	(d) handles/*                    mention resolution, last, cache-first, not transactional (handles change
 //	                                 rarely and need no isolation)
 //
@@ -205,7 +205,7 @@ func (r *FirestoreRepo) publishAttempt(ctx context.Context, tx *firestore.Transa
 	// (c) The images, read before the first write: one GetAll of len(ids) reads.
 	var claim MediaClaim
 	if len(p.MediaIDs) > 0 {
-		claim, err = r.w.Media.LoadForPost(ctx, tx, p.UID, p.MediaIDs)
+		claim, err = r.w.Media.LoadForSchedule(ctx, tx, p.UID, p.MediaIDs, p.ID)
 		if errors.Is(err, ErrMediaNotReady) {
 			return r.stageEnd(b, p, ScheduledFailed, FailureMediaUnavailable)
 		}
