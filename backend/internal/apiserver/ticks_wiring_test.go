@@ -160,7 +160,7 @@ func TestTicks_EnabledPerCaller(t *testing.T) {
 				return connect.NewResponse(resp), nil
 			})
 			req := connect.NewRequest(&timelinev1.GetUserTimelineRequest{})
-			req.Header().Set(ticks.CapabilityHeader, "1")
+			req.Header().Set(ticks.CapabilityHeader, "2")
 			if _, err := h(callerCtx(tc.caller), req); err != nil {
 				t.Fatal(err)
 			}
