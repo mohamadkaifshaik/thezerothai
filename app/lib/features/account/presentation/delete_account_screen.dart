@@ -33,6 +33,7 @@ import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../notifications/data/push_opt_in_store.dart';
 import '../../posts/data/drafts_repository.dart';
+import '../../premium/domain/subscription_models.dart';
 import '../../premium/presentation/bloc/subscription_cubit.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../../settings/presentation/widgets/confirm_its_you.dart'
@@ -343,6 +344,17 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final billing = context.select<SubscriptionCubit?, bool>(
       (cubit) => cubit != null,
     );
+    // The store's own page, for someone who has Plus as far as this device
+    // knows: an old answer still leads to the right place.
+    final manages = context.select<SubscriptionCubit?, bool>(
+      (cubit) =>
+          cubit != null &&
+          cubit.hasStoreUi &&
+          switch (cubit.state.access?.tier) {
+            SubscriptionTier.plus || SubscriptionTier.premium => true,
+            _ => false,
+          },
+    );
     final posts = profile.postsCount.toInt();
     return AppFormPage(
       title: 'Delete account',
@@ -393,11 +405,29 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ],
         ),
         if (billing)
-          const AppFormInset(
+          AppFormInset(
             bottom: 18,
-            child: AppNote(
-              kDeleteKeepsSubscriptionNote,
-              tone: AppNoteTone.warning,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.sm,
+              children: [
+                const AppNote(
+                  kDeleteKeepsSubscriptionNote,
+                  tone: AppNoteTone.warning,
+                ),
+                if (manages)
+                  AppPillButton(
+                    label: 'Manage subscription',
+                    variant: AppButtonVariant.outline,
+                    onPressed: working
+                        ? null
+                        : () => unawaited(
+                            context
+                                .read<SubscriptionCubit>()
+                                .manageSubscription(),
+                          ),
+                  ),
+              ],
             ),
           ),
         AppFormInset(

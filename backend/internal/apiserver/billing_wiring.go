@@ -75,6 +75,8 @@ type billingModule struct {
 	postLimit      func(context.Context, string) (int, error)
 	publishArticle func(context.Context, string) error
 	recover        trendsStep
+	// customers deletes the provider's customer record when an account is deleted. Nil without configured billing.
+	customers billing.CustomerDeleter
 	// devPlus is the BILLING_DEV_PLUS_UIDS grant (withDevPlus): true for an allowlisted uid. Nil outside dev/local or
 	// with an empty allowlist. The verified ticks read it to show those uids the blue tick.
 	devPlus func(uid string) bool
@@ -98,6 +100,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing webhook provider configuration invalid")
 		}
+		m.customers = provider
 		reconciler, e := billing.NewReconciler(billingBindings, provider, nil)
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing webhook reconciliation configuration invalid")
@@ -145,6 +148,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing provider configuration invalid")
 		}
+		m.customers = provider
 		identities, e := billing.NewIdentityService(bindings, billing.Sandbox, nil)
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing identity configuration invalid")
