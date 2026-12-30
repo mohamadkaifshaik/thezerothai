@@ -1,0 +1,143 @@
+name: Security scans
+
+# CodeQL (GitHub) reads the code, gitleaks looks for committed secrets and zizmor checks the workflows themselves. They add
+# to the scans that live elsewhere: govulncheck, osv-scanner, gosec and cargo-deny in ci.yml, checkov in terraform.yml.
+# None of them reads Dart: no CodeQL support. Kotlin and Swift are left out, CodeQL needs a full mobile build for them.
+#
+# On a pull request gitleaks reads only its own commits, so a secret already in the history does not block everybody. The
+# weekly run reads the whole history, on every branch, and picks up new CodeQL queries and new zizmor advisories.
+# The CodeQL run on main is the baseline a pull request's findings are compared with. CodeQL findings are in the
+# repository's Security tab; a pull request that adds a serious one gets a failed "CodeQL" check.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "35 4 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  codeql:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    permissions:
+      contents: read
+      security-events: write # to put the findings in the Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: go
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: rust
+            build-mode: none
+          - language: actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.language == 'go'
+        with:
+          go-version: "1.26.12" # in step with ci.yml
+          check-latest: true
+          cache: false # CodeQL reads what is compiled, so nothing may come from a build cache
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          # Built elsewhere and copied in, so a finding could not be fixed here.
+          config: |
+            paths-ignore:
+              - app/web/ffmpeg
+              - app/web/drift_worker.js
+
+      - name: Build the backend
+        if: matrix.language == 'go'
+        working-directory: backend
+        run: go build ./...
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  secrets:
+    name: secrets (gitleaks)
+    if: github.event_name != 'push' # its pull request was scanned
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the commits are what is scanned
+          persist-credentials: false
+
+      # Exact release binary, sha256-verified against the project's published checksums file (no Dependabot ecosystem: bump by hand).
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # --redact: this log is public. A secret found here is already public too: revoke it first, then clean up.
+      - name: gitleaks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=(git --config=.gitleaks.toml --redact --no-banner --verbose)
+          if [ "$EVENT_NAME" = pull_request ]; then
+            # The checkout is the merge of the pull request into its base, so HEAD^1..HEAD is what it adds.
+            count=$(git rev-list --count HEAD^1..HEAD)
+            [ "$count" -gt 1 ] || { echo "::error::no pull request commits to scan"; exit 1; }
+            args+=(--log-opts=HEAD^1..HEAD)
+          fi
+          gitleaks "${args[@]}" .
+
+  workflows:
+    name: workflows (zizmor)
+    if: github.event_name != 'push' # its pull request was scanned
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Exact release binary. zizmor publishes no checksum file, so the hash was computed from the release asset when pinned.
+      - name: Install zizmor
+        env:
+          ZIZMOR_VERSION: 1.34.0
+          ZIZMOR_SHA256: 00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zizmor.tar.gz" \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP/bin" zizmor
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }} # read-only: looks up known-vulnerable actions and whether a pinned commit is genuine
+        run: zizmor --config=.github/zizmor.yml --min-severity=medium .github

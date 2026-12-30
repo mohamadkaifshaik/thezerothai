@@ -1,0 +1,17 @@
+# zizmor config (the `workflows` job of .github/workflows/security.yml, medium severity and up). Every entry was read and is
+# accepted for the reason beside it, in that file only. Fix a new finding; adding an entry here is the owner's decision.
+rules:
+  # PATH gets one fixed directory each: a tool the same step just downloaded and checked, or the Flutter SDK.
+  github-env:
+    ignore: [action.yml]
+  # GitHub keeps a pull request's caches to that pull request, so a release reads only caches written on main.
+  cache-poisoning:
+    ignore: [release-prod.yml]
+  # Genuine, and open: secrets[format('{0}_...', matrix.prefix)] makes GitHub send every secret this job can read to its runner.
+  # The tf-plan environment holds the job until the owner approves it. Name each secret when the plan login is set up, since
+  # nothing exercises these steps before that.
+  overprovisioned-secrets:
+    ignore: [terraform.yml]
+  # The version is pinned, in env.TF_VERSION and env.TFLINT_VERSION at the top of the file.
+  unpinned-tools:
+    ignore: [terraform.yml]

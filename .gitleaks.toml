@@ -1,0 +1,29 @@
+# gitleaks config (the `secrets` job of .github/workflows/security.yml): the default rules, minus what was read and is not a
+# secret. An entry names one rule and the narrowest set of files, so any other kind of key in the same file is still found.
+# Adding an entry is the owner's decision. For a real secret, revoke it first: this repository is public.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Firebase client keys: every copy of the app contains them, and they only name the project"
+targetRules = ["gcp-api-key", "generic-api-key"]
+condition = "AND"
+regexTarget = "match"
+regexes = ['''AIza''']
+paths = [
+  '''^app/android/app/google-services\.json$''',
+  '''^app/android/google-services\.prod\.json$''',
+  '''^app/lib/firebase_options(_prod)?\.dart$''',
+]
+
+[[allowlists]]
+description = "Made-up idempotency keys and passwords in tests, and package checksums"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^backend/.+_test\.go$''',
+  '''^app/test/.+_test\.dart$''',
+  '''^testdata/e2ee/derivations-v1\.json$''',
+  '''^loadtest/.*community_feed\.js$''',
+  '''^(crypto|app/rust)/Cargo\.lock$''',
+]
