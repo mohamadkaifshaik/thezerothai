@@ -77,7 +77,7 @@ tested. **Do not split it into services now.** The improvements needed, in order
 
 | # | Improve | Why |
 | --- | --- | --- |
-| 14 | **Retire old flags** | 96 flags, each in config, Terraform (twice) and the ceilings. Give each an owner and a removal date once it is on for everyone |
+| 14 | **Retire old flags** | 97 flags, each in config, Terraform (twice) and the ceilings. Give each an owner and a removal date once it is on for everyone |
 | 15 | **Split the wiring** | `build()` in `apiserver.go` is over 800 lines and `config.go` almost 2,000. Let each module build itself |
 | 16 | **One owner for `users`** | Billing writes fields of `users/{uid}` directly. Send it through the identity module |
 | 17 | **First load on the web** | About 5.4 MB compressed (2.9 app, 2.1 drawing engine, 0.4 fonts). Slow on a weak phone connection; the landing page is light, so this matters after sign-in |
