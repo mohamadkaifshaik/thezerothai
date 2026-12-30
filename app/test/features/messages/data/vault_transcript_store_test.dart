@@ -24,7 +24,7 @@ void main() {
 
   setUp(() async {
     (session, _) = await openVaultSession();
-    store = VaultTranscriptStore(session, now: () => DateTime.utc(2027));
+    store = VaultTranscriptStore(session);
   });
   tearDown(() => session.close());
 

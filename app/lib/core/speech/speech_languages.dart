@@ -29,6 +29,9 @@ class SpeechLanguage {
   /// Chinese does not say how it is written.
   final String detectorCode;
 
+  /// Written from right to left.
+  bool get rightToLeft => const {'ur', 'ar', 'fa'}.contains(code);
+
   @override
   bool operator ==(Object other) =>
       other is SpeechLanguage && other.code == code;

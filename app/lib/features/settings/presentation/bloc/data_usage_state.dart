@@ -26,11 +26,14 @@ abstract class DataUsageState with _$DataUsageState {
 
   const DataUsageState._();
 
+  /// Whether a download now may cost the person money: mobile data, or a
+  /// connection that is not known while Data saver is on.
+  bool get onMobileData => metered || (dataSaver && !networkKnown);
+
   /// [choice] as it holds now: Data saver turns Always into On Wi-Fi. Where the
   /// connection is not known, Data saver counts it as mobile data.
-  bool _allowed(DataUse choice) => choice
-      .saving(on: dataSaver)
-      .allows(metered: metered || (dataSaver && !networkKnown));
+  bool _allowed(DataUse choice) =>
+      choice.saving(on: dataSaver).allows(metered: onMobileData);
 
   /// Whether the feed may load a photo's full `url` when its thumbnail is too
   /// small for the frame. False means the thumbnail only (the detail view and

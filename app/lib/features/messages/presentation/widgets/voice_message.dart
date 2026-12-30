@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/speech/speech_flow.dart';
+import '../../../../core/speech/speech_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -15,6 +17,7 @@ import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
 import '../../domain/voice_messages.dart';
 import 'chat_image.dart' show maybeChatImages;
 import 'message_bubble.dart' show messageBubbleForeground;
+import 'voice_transcript_view.dart';
 
 abstract final class VoiceCopy {
   static const play = 'Play';
@@ -61,7 +64,8 @@ Future<void> toggleVoice(
 }
 
 /// A voice message inside a bubble: play and pause, its waveform (a tap goes
-/// there), and how long it is or where it is now.
+/// there), how long it is or where it is now, and what is said in it, once
+/// somebody asks (`voice_transcript_view.dart`).
 class VoiceMessageView extends StatefulWidget {
   const VoiceMessageView({
     super.key,
@@ -141,7 +145,15 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => VoiceTranscriptHost(
+    scope: widget.scope,
+    attachment: widget.attachment,
+    // A message request's sound is not loaded before somebody asks for it.
+    messageId: widget.uploading || !widget.autoLoad ? '' : widget.messageId,
+    builder: _build,
+  );
+
+  Widget _build(BuildContext context, SpeechService? speech, SpeechFlow? flow) {
     final a = widget.attachment;
     final total = Duration(milliseconds: a.durationMs);
     final color = messageBubbleForeground(context, own: widget.own);
@@ -195,6 +207,8 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(clockOf(mine && at > Duration.zero ? at : total), style: style),
+          if (speech != null && flow != null)
+            VoiceTranscribeButton(speech: speech, flow: flow, color: color),
         ],
       );
     }
@@ -212,6 +226,17 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
           ),
         if (_error case final error?)
           Semantics(liveRegion: true, child: Text(error, style: style)),
+        if (speech != null && flow != null)
+          VoiceTranscriptView(
+            speech: speech,
+            flow: flow,
+            color: color,
+            playbackId: a.media.objectId,
+            playback: player?.state,
+            onPlayFrom: player == null
+                ? null
+                : (at) => unawaited(_toggle(from: at)),
+          ),
       ],
     );
   }

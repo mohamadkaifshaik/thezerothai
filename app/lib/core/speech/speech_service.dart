@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'speech_audio.dart';
 import 'speech_engine.dart';
 import 'speech_languages.dart';
@@ -25,6 +27,18 @@ class SpeechService {
   final SpeechPackStore store;
   final SpeechPackDownloader _downloader;
   final SpokenLanguages spoken;
+
+  /// Whether this device can do it, known after [check]. No speech UI shows
+  /// before that, or where it cannot.
+  final available = ValueNotifier(false);
+
+  /// Finds out, the first time it is called. Loading the engine costs a little,
+  /// so this waits until a screen would show something.
+  Future<void> check() => _checked ??= engine.supported().then(
+    (supported) => available.value = supported,
+    onError: (Object _) => false,
+  );
+  Future<void>? _checked;
 
   /// Whether it was used before: the helpers are here, and a recording can be
   /// listened to. If not, the setup sheet comes first.

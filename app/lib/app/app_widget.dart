@@ -28,6 +28,7 @@ import '../core/router/screen_names.dart';
 import '../core/session/account_session_reset.dart';
 import '../core/session/public_id_transition.dart';
 import '../core/session/user_ids.dart';
+import '../core/speech/speech_service.dart';
 import '../features/posts/domain/viewer_author_snapshot.dart';
 import '../core/share/share_links.dart';
 import '../core/storage/app_database.dart';
@@ -95,6 +96,7 @@ import '../features/messages/data/video/device_chat_video_picker.dart';
 import '../features/messages/domain/chat_media_sends.dart';
 import '../features/messages/domain/chat_videos.dart';
 import '../features/messages/domain/voice_messages.dart';
+import '../features/messages/domain/voice_transcripts.dart';
 import '../features/messages/domain/history/message_backup.dart';
 import '../features/messages/domain/history/message_history.dart';
 import 'chat_media_wiring.dart';
@@ -212,6 +214,8 @@ class AppWidget extends StatefulWidget {
     this.encryptedMessaging,
     this.groupChats,
     this.chatMedia,
+    this.speech,
+    this.voiceTranscripts,
     this.messageHistory,
     this.messageBackup,
     this.e2eeFlagApplied,
@@ -246,6 +250,12 @@ class AppWidget extends StatefulWidget {
   /// Encrypted chat images (flag `chat_media`); null where the vault is not
   /// supported.
   final ChatMedia? chatMedia;
+
+  /// Speech to text on this device (flags `local_voice_transcribe`,
+  /// `local_video_captions`, `local_dictation`), and the voice messages it wrote
+  /// down; null in tests that never hear anything.
+  final SpeechService? speech;
+  final VoiceTranscripts? voiceTranscripts;
 
   /// Where encrypted messages can be kept.
   final MessageHistory? messageHistory;
@@ -1307,6 +1317,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                 DeviceChatVideoPicker(processor: () => _imageProcessor),
           ),
         ],
+        if (widget.speech case final speech?)
+          RepositoryProvider<SpeechService>.value(value: speech),
+        if (widget.voiceTranscripts case final transcripts?)
+          RepositoryProvider<VoiceTranscripts>.value(value: transcripts),
         RepositoryProvider.value(value: widget.moderationRepository),
         if (widget.moderationAdminRepository != null)
           RepositoryProvider<ModerationAdminRepository>.value(

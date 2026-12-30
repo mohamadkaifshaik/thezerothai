@@ -67,13 +67,18 @@ SpeechEngine createSpeechEngine(SpeechPackStore store) =>
     impl.createPlatformSpeechEngine(store);
 
 /// [words] as one text.
-String speechText(Iterable<SpeechWord> words) {
+String speechText(Iterable<SpeechWord> words) => placedWords(words).text;
+
+/// [words] as one text, and where in it each of them starts.
+({String text, List<int> starts}) placedWords(Iterable<SpeechWord> words) {
   final out = StringBuffer();
+  final starts = <int>[];
   var last = '';
   for (final word in words) {
     if (!word.join && last.isNotEmpty && !last.endsWith('\n')) out.write(' ');
+    starts.add(out.length);
     out.write(word.text);
     if (word.text.isNotEmpty) last = word.text;
   }
-  return out.toString();
+  return (text: out.toString(), starts: starts);
 }

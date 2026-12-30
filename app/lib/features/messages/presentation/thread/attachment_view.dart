@@ -12,6 +12,7 @@ import '../widgets/chat_video.dart';
 import '../widgets/file_message.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/voice_message.dart';
+import '../widgets/voice_transcript_view.dart' show readVoiceTranscripts;
 
 /// What a bubble of [scope] shows of [attachment], or null without one.
 ///
@@ -36,6 +37,7 @@ BubbleAttachment? bubbleAttachment(
       return BubbleAttachment(
         said: 'a voice message, ${_spoken(duration)}',
         framed: false,
+        openParts: readVoiceTranscripts(context) != null,
         actionLabel: VoiceCopy.playOrPause,
         onAction: () => unawaited(
           toggleVoice(
