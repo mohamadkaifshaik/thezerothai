@@ -291,11 +291,13 @@ void main() {
         'the post goes out, with no "it may be scheduled" question', () async {
       final c = await saved('hello');
       c.scheduleChanged(at);
+      final time = c.state.scheduledAt; // the whole minute of [at]
+      expect(time, isNotNull);
       server.refusals.add(const SubscriptionRequiredException('x'));
       await c.submit();
       expect(c.state.error, isA<SubscriptionRequiredException>());
       expect(c.state.draft.text, 'hello');
-      expect(c.state.scheduledAt, at);
+      expect(c.state.scheduledAt, time);
       await repo.clearedOne.future;
 
       c.scheduleChanged(null);
