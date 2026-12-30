@@ -110,6 +110,17 @@ module "media_buckets" {
   depends_on = [module.project_services]
 }
 
+# Open-source models for speech to text on the device; filled by scripts/asr/publish-models.sh.
+module "speech_models" {
+  source       = "../../modules/speech-models"
+  project_id   = var.project_id
+  region       = var.media_bucket_region
+  cors_origins = var.cors_origins
+  labels       = merge(local.labels, { module = "speech-models" })
+
+  depends_on = [module.project_services]
+}
+
 module "secrets" {
   source                        = "../../modules/secrets"
   project_id                    = var.project_id

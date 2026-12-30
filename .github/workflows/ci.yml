@@ -679,6 +679,7 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           version: ${{ env.RUST_VERSION }}
+          components: rustfmt clippy
           cargo-deny: "true"
 
       - name: Is the engine here?
