@@ -9,6 +9,7 @@ import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/session/user_ids.dart';
 import '../../../core/telemetry/telemetry_device_forget.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -161,13 +162,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   /// Only for the line that says how many go; without an answer it goes
   /// without the number.
   Future<void> _countPlans() async {
-    final uid = _uid;
-    if (uid == null || !featureEnabledSnapshot(context, kFeatureBeacons)) {
+    // The server's id for the account, not the Firebase uid ([_uid]): with
+    // public_ids on it answers that one with a validation error.
+    final userId = context.read<OnboardingBloc>().state.myUserId;
+    if (userId == null || !featureEnabledSnapshot(context, kFeatureBeacons)) {
       return;
     }
     final plans = context.read<BeaconsRepository?>();
     try {
-      final hosted = (await plans?.listHosted(uid))?.hosted;
+      final hosted = (await plans?.listHosted(userId))?.hosted;
       if (mounted) setState(() => _hosted = hosted);
     } catch (_) {
       // The page works without it.
