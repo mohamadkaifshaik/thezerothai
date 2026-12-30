@@ -169,6 +169,9 @@ class TimelineCubit extends Cubit<TimelineState> {
   // checked once per cubit.
   final Set<String> _missingChecked = {};
   DateTime? _lastCountersRefresh;
+  // Originals of repost rows whose counts were asked for as the row arrived
+  // (see [_countReposts]): each is asked for once per cubit.
+  final Set<String> _countedReposts = {};
 
   /// Opens the feed: cache first, then (throttled) one refresh.
   Future<void> load() async {
@@ -193,6 +196,7 @@ class TimelineCubit extends Cubit<TimelineState> {
         authorProtected: cached.authorProtected,
       ),
     );
+    unawaited(_countReposts());
     final since = _timeline.sinceRefresh(_feed);
     if (since != null && since < kAutoRefreshInterval) {
       // Refreshed moments ago (another screen instance): nothing to ask.
@@ -310,6 +314,36 @@ class TimelineCubit extends Cubit<TimelineState> {
       // Best-effort: live counters never surface errors or disrupt the feed.
     } finally {
       _refreshingCounters = false;
+    }
+  }
+
+  /// Asks for the counts of the originals of the REPOST rows just shown. The
+  /// server leaves a repost row's own counts at 0, so without this the row
+  /// showed none until the first [refreshCounters] tick, up to 30 s later.
+  Future<void> _countReposts() async {
+    final engagement = _engagement;
+    if (isClosed || engagement == null) return;
+    final ids = <String>[];
+    for (final entry in state.entries) {
+      if (ids.length >= 30) break; // the most one call takes
+      final post = entry.postView?.post;
+      if (post == null || post.kind != pb.PostKind.POST_KIND_REPOST) continue;
+      final id = engagementTargetId(post);
+      if (id.isEmpty ||
+          engagement.state.liveCounters.containsKey(id) ||
+          !_countedReposts.add(id)) {
+        continue;
+      }
+      ids.add(id);
+    }
+    if (ids.isEmpty) return;
+    final now = DateTime.now();
+    try {
+      final counters = await _posts.getPostCounters(ids);
+      if (isClosed || counters.isEmpty) return;
+      engagement.applyLiveCounters(counters, requestedAt: now);
+    } on Object {
+      // Best-effort: the tick asks again for the rows on screen.
     }
   }
 
@@ -641,6 +675,7 @@ class TimelineCubit extends Cubit<TimelineState> {
     if (_missingChecked.length > kMaxTrackedIds) {
       _missingChecked.retainAll(ids);
     }
+    if (_countedReposts.length > kMaxTrackedIds) _countedReposts.clear();
     _snapshot = snapshot;
     _repostsByTarget = null;
     _emitVisible();
@@ -721,6 +756,7 @@ class TimelineCubit extends Cubit<TimelineState> {
         authorProtected: _snapshot.authorProtected,
       ),
     );
+    unawaited(_countReposts());
   }
 
   /// A RATE_LIMITED answer is known: show it without sending anything.

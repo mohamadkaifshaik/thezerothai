@@ -176,6 +176,66 @@ void main() {
     await removed.close();
   });
 
+  test('a repost row gets the counts of its original as it arrives, once', () async {
+    final timeline = _MockTimelineRepo();
+    final posts = _MockPostsRepo();
+    final engagement = EngagementCubit(repository: _MockEngagementRepo());
+    final removed = StreamController<String>.broadcast();
+    when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
+    // The server leaves the counts of a REPOST row at 0: they are the
+    // original's, which the row does not carry.
+    final repost = posts_pb.PostView(
+      post: posts_pb.Post(
+        postId: 'r1',
+        kind: posts_pb.PostKind.POST_KIND_REPOST,
+        author: common.AuthorSnapshot(userId: 'u2', handle: 'u2'),
+        embedded: posts_pb.EmbeddedPost(postId: 'p9'),
+      ),
+    );
+    final snap = TimelineSnapshot(
+      entries: [
+        TimelineEntry.post('k1', '1', _post('p1')),
+        TimelineEntry.post('k2', '2', repost),
+      ],
+    );
+    when(() => timeline.cached(any())).thenAnswer((_) async => snap);
+    when(() => timeline.sinceRefresh(any())).thenReturn(null);
+    when(() => timeline.rateLimitedFor()).thenReturn(null);
+    when(() => timeline.refresh(any())).thenAnswer((_) async => snap);
+    when(() => posts.getPostCounters(any())).thenAnswer(
+      (_) async => [
+        posts_pb.PostCounters(
+          postId: 'p9',
+          likeCount: Int64(4),
+          repostCount: Int64(1),
+        ),
+      ],
+    );
+
+    final cubit = TimelineCubit(
+      feed: const FeedKey.home(),
+      timeline: timeline,
+      posts: posts,
+      engagement: engagement,
+    );
+    await cubit.load();
+    await cubit.refresh();
+    await pumpEventQueue();
+
+    // Only the original of the repost is asked for, and not again when the
+    // same row comes back.
+    final asked = verify(
+      () => posts.getPostCounters(captureAny()),
+    ).captured.single as List<String>;
+    expect(asked, ['p9']);
+    expect(engagement.state.liveCounters['p9']?.likeCount, Int64(4));
+    expect(engagement.state.liveCounters['p9']?.repostCount, Int64(1));
+
+    await cubit.close();
+    await engagement.close();
+    await removed.close();
+  });
+
   test('TimelineCubit.refreshCounters with nothing on screen sends no request', () async {
     final timeline = _MockTimelineRepo();
     final posts = _MockPostsRepo();
