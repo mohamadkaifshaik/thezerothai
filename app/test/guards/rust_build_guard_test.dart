@@ -130,4 +130,21 @@ lto = true
     expect(toml, contains('flutter_rust_bridge'), reason: 'sanity: parsed');
     expect(unpinnedCargoDependencies(toml), isEmpty);
   });
+
+  test('app/rust_asr pins every dependency and never takes the GPL engine', () {
+    final toml = File('rust_asr/Cargo.toml').readAsStringSync();
+    expect(toml, contains('tinyasr'), reason: 'sanity: parsed');
+    expect(unpinnedCargoDependencies(toml), isEmpty);
+    // The one release on crates.io, 0.1.0, is under the GPL. A copy in the
+    // repository must be the later, Apache-2.0 one.
+    expect(toml, contains('tinyasr = { path = "vendor/tinyasr" }'));
+    final engine = Directory('rust_asr/vendor/tinyasr');
+    if (!engine.existsSync()) return;
+    final licence = File('${engine.path}/LICENSE').readAsStringSync();
+    expect(licence, contains('Apache License'));
+    expect(
+      File('${engine.path}/Cargo.toml').readAsStringSync(),
+      contains('license = "Apache-2.0"'),
+    );
+  });
 }

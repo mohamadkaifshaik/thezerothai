@@ -22,3 +22,7 @@ jobs:
         working-directory: crypto
       - run: cargo deny --locked --config ../../crypto/deny.toml check
         working-directory: app/rust
+      # The speech engine is not in the repository from the start (app/rust_asr/README.md).
+      - if: hashFiles('app/rust_asr/vendor/tinyasr/Cargo.toml') != ''
+        run: cargo deny --locked --config ../../crypto/deny.toml check
+        working-directory: app/rust_asr

@@ -15,6 +15,8 @@
 #                                                            app/lib/features/keys (Dart only: no Rust job for them)
 #   android    Android debug build on Linux (Rust via cargo-ndk)  crypto, app/rust, app/rust_builder, app/android,
 #                                                            app/pubspec.yaml, app/pubspec.lock (not other app code; .github is shared: everything runs)
+#   speech     the speech engine (Rust): the speech job      app/rust_asr, app/web/asr_worker.js and its test
+#                                                            (scripts/asr is a shared path: everything runs)
 #   e2ee_smoke the encrypted-messaging and accounts smokes (make e2ee-smoke)  the paths those tests run: the messaging,
 #                                                            keys, moderation, graph, identity and wiring modules, pkg, cmd, go.mod/go.sum,
 #                                                            backend/gen, and on the app side messages, keys, vault, crypto, storage,
@@ -28,7 +30,7 @@
 # scratchpad/, README.md, releases/*.md) needs no job at all.
 set -uo pipefail
 
-groups="go_checks go_unit int flutter promotion crypto crypto_web android e2ee_smoke"
+groups="go_checks go_unit int flutter promotion crypto crypto_web android e2ee_smoke speech"
 
 emit_all() {
 	local g
@@ -40,7 +42,7 @@ if [ "${1:-}" = "--all" ]; then
 	exit 0
 fi
 
-backend=0 app=0 infra=0 crypto=0 crypto_web=0 android=0 e2ee=0 other=0 seen=0
+backend=0 app=0 infra=0 crypto=0 crypto_web=0 android=0 e2ee=0 speech=0 other=0 seen=0
 while IFS= read -r p || [ -n "$p" ]; do
 	p=${p%$'\r'}
 	[ -n "$p" ] || continue
@@ -55,6 +57,8 @@ while IFS= read -r p || [ -n "$p" ]; do
 	backend/*) backend=1 ;;
 	crypto/*) crypto=1 android=1 ;;
 	app/rust/*) app=1 crypto=1 android=1 ;;
+	app/rust_asr/*) app=1 android=1 speech=1 ;;
+	app/web/asr_worker.js | app/test/web/asr_worker_test.mjs) app=1 speech=1 ;;
 	app/integration_test/post_video_test.dart | app/integration_test/fixtures/feed-clip.mp4) app=1 android=1 crypto_web=1 ;;
 	app/lib/core/crypto/*) app=1 crypto=1 android=1 ;;
 	app/integration_test/* | app/web/*) app=1 crypto=1 ;;
@@ -83,3 +87,4 @@ echo "crypto=$(flag "$crypto")"
 echo "crypto_web=$(flag $((crypto | crypto_web)))"
 echo "android=$(flag "$android")"
 echo "e2ee_smoke=$(flag "$e2ee")"
+echo "speech=$(flag "$speech")"

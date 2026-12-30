@@ -1,0 +1,29 @@
+[package]
+name = "dz_asr"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+description = "A small C interface over tinyasr for the app: libdz_asr.so on Android, dz_asr.wasm on the web."
+
+[lib]
+# rlib: so that tests/ can call the same functions.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Copied into this folder by scripts/asr/vendor-engine.sh, which refuses a copy that is not under Apache-2.0. The release
+# 0.1.0 on crates.io is under the GPL and must never ship (README.md, "The engine").
+tinyasr = { path = "vendor/tinyasr" }
+
+# Its own workspace, like app/rust: crypto/ and its release profile have nothing to do with it. The engine is not ours to
+# lint or format.
+[workspace]
+exclude = ["vendor"]
+
+# Unwinds, because every exported function catches a panic and answers with its failure value instead of ending the app.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true

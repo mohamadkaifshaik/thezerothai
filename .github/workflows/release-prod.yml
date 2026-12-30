@@ -297,7 +297,7 @@ jobs:
             ~/.cargo/git/db
             ~/.cargo/bin/cargo-ndk
             app/rust/target
-          key: android-${{ runner.os }}-1.100.0-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
+          key: android-${{ runner.os }}-1.100.0-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'app/rust_asr/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
           restore-keys: |
             android-${{ runner.os }}-1.100.0-cargo-ndk-4.1.2-
 
@@ -373,7 +373,8 @@ jobs:
       - name: The release bundle is complete, stripped and readable
         run: |
           bash scripts/ci/check-android-bundle.sh app/build/app/outputs/bundle/release/app-release.aab \
-            app/build/app/outputs/symbols app/build/dzmls_flutter/rustJniLibs/release app/build/app/outputs/mapping/release/mapping.txt
+            app/build/app/outputs/symbols app/build/dzmls_flutter/rustJniLibs/release app/build/app/outputs/mapping/release/mapping.txt \
+            app/build/dzmls_flutter/asrJniLibs/release
 
       - name: Hash the unsigned release bundle
         id: hash_aab

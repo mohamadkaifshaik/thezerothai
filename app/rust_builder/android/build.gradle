@@ -1,9 +1,14 @@
-// Builds libdzmls_flutter.so (the Rust crate in app/rust) with `cargo ndk` and hands it to the Android build as
-// jniLibs. Hand-maintained: see ../README.md and crypto/README.md ("Android").
+// Builds the app's Rust libraries with `cargo ndk` and hands them to the Android build as jniLibs:
+//   libdzmls_flutter.so  app/rust, the encryption core. Always.
+//   libdz_asr.so         app/rust_asr, speech to text. Only where its engine is there (app/rust_asr/vendor/tinyasr); an
+//                        app without it says that speech is not supported.
+// Each has a workspace, a lockfile and an output folder of its own. Hand-maintained: see ../README.md, crypto/README.md
+// ("Android") and app/rust_asr/README.md.
 //
-// Before every task of this module that merges or copies native libraries, cargoNdkBuild<BuildType> runs
-//   cargo ndk --platform <app minSdk> -t <abi>... -o build/rustJniLibs/<buildType> build --locked [--release]
-// in app/rust, so the toolchain is the one app/rust/rust-toolchain.toml pins. It installs nothing: a missing NDK,
+// Before every task of this module that merges or copies native libraries, cargoNdkBuild<BuildType> (and
+// cargoNdkBuildSpeech<BuildType>) runs
+//   cargo ndk --platform <app minSdk> -t <abi>... -o build/<rust|asr>JniLibs/<buildType> build --locked [--release]
+// in the crate's folder, so the toolchain is the one its rust-toolchain.toml pins. It installs nothing: a missing NDK,
 // cargo, cargo-ndk, toolchain or Rust target fails the build with the command to run.
 //
 // The task always runs and relies on cargo's own incremental build (inputs span app/rust, crypto/dzmls and the
@@ -43,6 +48,7 @@ abstract class CargoNdkBuild extends DefaultTask {
     abstract ExecOperations getExecOps()
 
     @Internal File rustDir
+    @Internal String library
     @Internal File outputDir
     @Internal List<String> abis
     @Internal boolean release
@@ -80,7 +86,7 @@ abstract class CargoNdkBuild extends DefaultTask {
 
         Map version = run([rustc.path, '--version'], env)
         if (version.code != 0 || !version.text.startsWith("rustc ${channel} ")) {
-            throw new GradleException("Rust toolchain ${channel} (app/rust/rust-toolchain.toml) is not available: " +
+            throw new GradleException("Rust toolchain ${channel} (${rustDir}/rust-toolchain.toml) is not available: " +
                 "run `rustup toolchain install ${channel} --profile minimal`. rustc said: ${version.text.trim()}")
         }
         Map sysroot = run([rustc.path, '--print', 'sysroot'], env)
@@ -109,8 +115,8 @@ abstract class CargoNdkBuild extends DefaultTask {
             spec.environment(env)
         }
         abis.each {
-            if (!new File(outputDir, "${it}/libdzmls_flutter.so").isFile()) {
-                throw new GradleException("cargo ndk produced no libdzmls_flutter.so for ${it}")
+            if (!new File(outputDir, "${it}/${library}").isFile()) {
+                throw new GradleException("cargo ndk produced no ${library} for ${it}")
             }
         }
     }
@@ -170,26 +176,35 @@ def requestedAbis = targetPlatform
     }.unique()
     : ['arm64-v8a', 'armeabi-v7a', 'x86_64']
 
-def rustDir = file('../../rust').canonicalFile
+def crates = [[task: 'cargoNdkBuild', folder: 'rustJniLibs', library: 'libdzmls_flutter.so', dir: file('../../rust').canonicalFile]]
+def speechDir = file('../../rust_asr').canonicalFile
+if (new File(speechDir, 'vendor/tinyasr/Cargo.toml').isFile()) {
+    crates << [task: 'cargoNdkBuildSpeech', folder: 'asrJniLibs', library: 'libdz_asr.so', dir: speechDir]
+} else {
+    logger.warn('dzmls_flutter: building without speech to text: app/rust_asr/vendor/tinyasr is not there (app/rust_asr/README.md)')
+}
 
 android.buildTypes.all { buildType ->
     def name = buildType.name
     def cap = name.capitalize()
-    def outDir = layout.buildDirectory.dir("rustJniLibs/${name}").get().asFile
-    android.sourceSets.maybeCreate(name).jniLibs.srcDir(outDir)
+    crates.each { crate ->
+        def outDir = layout.buildDirectory.dir("${crate.folder}/${name}").get().asFile
+        android.sourceSets.maybeCreate(name).jniLibs.srcDir(outDir)
 
-    def cargoTask = tasks.register("cargoNdkBuild${cap}", CargoNdkBuild) {
-        description = "Builds libdzmls_flutter.so for the ${name} build type with cargo ndk."
-        it.rustDir = rustDir
-        it.outputDir = outDir
-        it.abis = requestedAbis
-        it.release = name != 'debug'
-    }
-    // Every task that merges or copies this build type's native libraries waits for the Rust build.
-    tasks.configureEach { other ->
-        if (other.name != "cargoNdkBuild${cap}" && other.name.contains(cap) &&
-            (other.name.contains('JniLib') || other.name.contains('NativeLibs'))) {
-            other.dependsOn(cargoTask)
+        def cargoTask = tasks.register("${crate.task}${cap}", CargoNdkBuild) {
+            description = "Builds ${crate.library} for the ${name} build type with cargo ndk."
+            it.rustDir = crate.dir
+            it.library = crate.library
+            it.outputDir = outDir
+            it.abis = requestedAbis
+            it.release = name != 'debug'
+        }
+        // Every task that merges or copies this build type's native libraries waits for the Rust build.
+        tasks.configureEach { other ->
+            if (!(other instanceof CargoNdkBuild) && other.name.contains(cap) &&
+                (other.name.contains('JniLib') || other.name.contains('NativeLibs'))) {
+                other.dependsOn(cargoTask)
+            }
         }
     }
 }
