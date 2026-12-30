@@ -4,6 +4,7 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/posts/domain/post_text_rules.dart';
 import 'package:dzeroth/features/posts/presentation/post_subscription_policy.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
@@ -135,6 +136,24 @@ void main() {
     validUntil: clock.add(const Duration(minutes: 15)),
     capabilities: capabilities,
   );
+
+  testWidgets('a limit above what this app can count is cut to it, never to '
+      "Free's", (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    repo.access = (uid) => plus(
+      uid,
+      capabilities: const SubscriptionCapabilities(
+        maxPostRunes: 25000,
+        publishArticles: true,
+        schedulePosts: true,
+      ),
+    );
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    final limit = subscriptionPostLimit(context);
+    expect(limit, kMaxPaidPostCodePoints);
+    expect(analyzePostDraft('a' * 400, maxCodePoints: limit).problem, isNull);
+  });
 
   testWidgets("the composer's limit and scheduling follow the server's list", (
     tester,
