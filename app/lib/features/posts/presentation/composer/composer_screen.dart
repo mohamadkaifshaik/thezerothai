@@ -498,14 +498,12 @@ class _ComposerViewState extends State<_ComposerView>
       _checkingPlus = false;
     }
     if (!context.mounted || _left) return;
-    switch (subscriptionScheduleOffer(context)) {
-      case ScheduleOffer.open:
-        await _openSchedule(context);
-      case ScheduleOffer.upsell:
-        await showPlusUpsellDialog(context);
-      case ScheduleOffer.hidden:
-        break;
+    final offer = subscriptionScheduleOffer(context);
+    if (offer == ScheduleOffer.open) {
+      await _openSchedule(context);
+      return;
     }
+    if (offer == ScheduleOffer.upsell) await showPlusUpsellDialog(context);
   }
 
   /// The server refused to schedule without Plus, so the loaded status was out
