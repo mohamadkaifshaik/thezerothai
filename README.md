@@ -218,6 +218,7 @@ that as a documented exception to check, not as a pattern to copy. Shared infras
 | `release-prod.yml` | tag `v*`, manual on a tag | zero-traffic prod candidate and the signed Android bundle. The iOS job refuses to build while the app has no encryption engine on iOS and prod may require encryption |
 | `promote-prod.yml` | manual only | human-approved traffic shift (stage 10, then 100) |
 | `terraform.yml` | PRs touching `infra/terraform/**` | fmt, tflint, checkov, validate, read-only plan; never applies |
+| `security.yml` | pull request, push to `main`, weekly, manual | CodeQL (Go, JavaScript, Rust, workflows), gitleaks (committed secrets) and zizmor (workflow mistakes). CodeQL findings are in the Security tab |
 | `rust-policy.yml` | weekly, manual | advisory policy and `cargo deny` for `crypto/` and `app/rust` |
 | `nightly.yml` | every night, manual | Creator Studio journey, repeated tests that catch flakiness, post video on an Android emulator, media coverage report |
 | `bench.yml` | manual only | the Go benchmarks twice on one runner, compared with benchstat |
@@ -235,7 +236,7 @@ There is no `CLAUDE.md` or `AGENTS.md` in the repository; the rules are these, `
 template and the comments at the top of the workflows and promotion scripts.
 
 - **Ask the owner first** for: pushing to `main`, merging, `terraform apply`, dependency bumps (OpenMLS especially),
-  `deny.toml` or `osv-scanner.toml` ignores, raising a flag ceiling or rollback floor, and any change to
+  `deny.toml`, `osv-scanner.toml`, `.gitleaks.toml` or `.github/zizmor.yml` ignores, raising a flag ceiling or rollback floor, and any change to
   `firebase/firestore.indexes.json`, `firebase/field-overrides.ack`, `.github/workflows/` or `scripts/promotion/flag-ceiling.json`
   (all are in CODEOWNERS).
 - **Never put secrets in the repo.** Configuration is environment variables; secret values come from Secret Manager.

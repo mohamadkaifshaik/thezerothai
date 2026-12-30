@@ -157,7 +157,7 @@ func runWaitlist(ctx context.Context, w waitlist.Admin, a waitlistArgs, out io.W
 		cw := csv.NewWriter(dst)
 		_ = cw.Write([]string{"email", "platform", "source", "created_at"})
 		for _, e := range entries {
-			_ = cw.Write([]string{e.Email, string(e.Platform), e.Source, e.CreatedAt.UTC().Format(time.RFC3339)})
+			_ = cw.Write([]string{csvEmail(e.Email), string(e.Platform), e.Source, e.CreatedAt.UTC().Format(time.RFC3339)})
 		}
 		cw.Flush()
 		if err := cw.Error(); err != nil {
@@ -196,6 +196,18 @@ func runWaitlist(ctx context.Context, w waitlist.Admin, a waitlistArgs, out io.W
 	return fmt.Errorf("waitlist: unknown subcommand %q", a.sub)
 }
 
+// startsFormula reports whether a spreadsheet would read a cell holding s as a formula.
+func startsFormula(s string) bool { return s != "" && strings.ContainsRune("=+-@", rune(s[0])) }
+
+// csvEmail is an address as export writes it. The signup form is public and "=cmd|..." is a valid address, so one that a
+// spreadsheet would run as a formula gets a leading apostrophe, which makes the cell text. readEmails takes it off again.
+func csvEmail(email string) string {
+	if startsFormula(email) {
+		return "'" + email
+	}
+	return email
+}
+
 // readEmails takes the first column of each line (so the export CSV works as-is) and skips the header and blanks.
 func readEmails(path string) ([]string, error) {
 	f, err := os.Open(path)
@@ -210,6 +222,9 @@ func readEmails(path string) ([]string, error) {
 		field = strings.Trim(field, `"`)
 		if field == "" || strings.EqualFold(field, "email") {
 			continue
+		}
+		if rest, ok := strings.CutPrefix(field, "'"); ok && startsFormula(rest) {
+			field = rest // csvEmail's apostrophe
 		}
 		out = append(out, field)
 	}

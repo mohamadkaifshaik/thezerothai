@@ -14,6 +14,10 @@
 /.github/workflows/                            @mohamadkaifshaik
 /.github/CODEOWNERS                            @mohamadkaifshaik
 
+# what the secret and workflow scans (security.yml) are told to ignore
+/.gitleaks.toml                                @mohamadkaifshaik
+/.github/zizmor.yml                            @mohamadkaifshaik
+
 # mints the assistant's GitHub App credentials (signs a JWT with the App key and exchanges it for an installation token)
 /scripts/mint-app-token.sh                     @mohamadkaifshaik
 
