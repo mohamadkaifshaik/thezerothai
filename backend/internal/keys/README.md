@@ -39,7 +39,8 @@ None of the other modules. It uses only `pkg/platform`.
 
 - A claim uses up a key package. A repeated or timed-out call may already have taken one.
 - A device that has not been seen for 30 days drops out of claims. The app registers again when it opens.
-- Removing a device also ends its session and its push registration. Keep these together.
+- Removing another device (`REMOTE`) also ends the account's other sessions and their push registrations, but only when
+  `device_sign_out` is on for the caller and they signed in recently. Otherwise only the encryption device goes.
 
 ## See also
 

@@ -94,7 +94,10 @@ Some work runs after the response, or on a clock. All of it enters through `/int
 |---|---|---|
 | Pub/Sub push | a module publishes, Pub/Sub calls `/internal/pubsub/*` | account deletion and export jobs, clean-up after a post is deleted, notification fan-out |
 | Cron | Cloud Scheduler calls `/internal/cron/*` | daily maintenance, trends and rankings refresh, publishing scheduled posts, counter roll-ups, sweeps |
-| Outbox | an item is written in the same transaction as the change, then done at once or retried by the sweep | a notification or a cancellation that must not be lost if the process stops |
+| Outbox | an item is written in the same transaction as the change, then done at once or retried by the sweep | clean-up after a post is deleted, the notices of a cancelled plan |
+
+Notifications use the outbox differently. They are published after the change is committed, and an outbox item is written only
+if that publish fails. If the process stops between the two, the notification is lost.
 
 Locally there is no scheduler and no push subscription: notifications are delivered inline
 (`NOTIFICATIONS_DELIVERY=inline`), and you call a cron route by hand when you need it

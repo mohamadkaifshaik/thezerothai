@@ -15,8 +15,9 @@ With no arguments it prints every command and its flags. That output is the refe
 - Use `--dry-run` first. Commands that do not support it reject it. The `recount-*` commands work the other way round: they
   only print until you add `--write`.
 - Moderation commands also need `--actor`, the staff member who is acting. It goes into the audit log.
-- To try a command safely, point it at the emulator with `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` and
-  `--project demo-dzeroth-local`.
+- To try a command safely, start `make emulators` and set both `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` and
+  `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`, with `--project demo-dzeroth-local`. Without the second one, `opsctl` looks for
+  real Google credentials.
 
 ## Which file has which command
 

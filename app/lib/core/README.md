@@ -33,8 +33,10 @@ join the features into one app.
 
 ## Watch out
 
-- The cache database is wiped at sign-out, except keys without the `account:` prefix (theme, text size, data use). The vault
-  is wiped only when a person signs out on purpose, resets encryption or deletes the account.
+- Sign-out wipes the cache database, with two exceptions: settings whose key lacks the `account:` prefix (theme, text size, data
+  use), and drafts, which stay on the device under their user id.
+- The vault is wiped when a person signs out on purpose, resets encryption or deletes the account, when a different person signs
+  in on the device, and when the loss of its key is confirmed. Nothing else may wipe it.
 - A write that started before a sign-out must not land after it. `SessionEpoch` drops it; a guard test checks that it is used.
 - Only the two adapter files in `telemetry/` may import the Firebase reporting SDKs.
 - Guard tests name files in this folder. Moving one can blind a guard: search `app/test/guards` first.

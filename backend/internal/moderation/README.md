@@ -48,7 +48,8 @@ Reports, the cases made from them, decisions against accounts, appeals, staff ro
 
 - Never return who reported something, or anything that lets the reported person work it out.
 - Every staff RPC reads the role on the server. The console in the app is not a security boundary.
-- Every change by staff writes an audit entry in the same transaction. The log is append-only.
+- The audit log is append-only. Changes to cases, reports and roles write their entry in the same transaction. A content
+  lockdown and the enforcement commands of `opsctl` write it afterwards, so that entry can be missing if the write fails.
 - The package comment and the proto header still say that there are no moderator RPCs. That is out of date: `ModerationAdminService` has them.
 
 ## See also
