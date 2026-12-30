@@ -113,6 +113,9 @@ flutter:
     # Not under fonts:, so the web app does not download them before it can draw.
     - assets/fonts/CourierPrime-Regular.ttf
     - assets/fonts/AbrilFatface-Regular.ttf
+    # Shown on the licence page of Settings > Data usage > Speech to text, and
+    # put beside the models by scripts/asr/publish-models.sh.
+    - assets/licences/speech_models.txt
   fonts:
     - family: Inter
       fonts:

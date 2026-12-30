@@ -8,6 +8,12 @@ import 'speech_pack_store.dart';
 import 'speech_packs.dart';
 import 'spoken_languages.dart';
 
+/// What the speech features keep on this device.
+typedef StoredSpeech = ({
+  int bytes,
+  List<({SpeechPack pack, int bytes, List<SpeechLanguage> languages})> packs,
+});
+
 /// Everything the app needs to turn speech into text, in one place: the engine,
 /// the packs it reads, the sound it hears and the languages of the person. One
 /// for the whole app (`lib/app/speech_wiring.dart`).
@@ -63,6 +69,50 @@ class SpeechService {
         yield (before + part * pack.bytes) / all;
       }
       before += pack.bytes;
+    }
+    await _sweep();
+  }
+
+  /// What is on this device: a language pack with its languages, and the bytes
+  /// of all of it, the helpers included.
+  Future<StoredSpeech> stored() async {
+    await _sweep();
+    final sizes = await store.installed();
+    return (
+      bytes: sizes.values.fold(0, (sum, bytes) => sum + bytes),
+      packs: [
+        for (final pack in kSpeechPacks)
+          if (sizes[pack.key] case final bytes?)
+            (
+              pack: pack,
+              bytes: bytes,
+              languages: [
+                for (final language in kSpeechLanguages)
+                  if (speechPackOf(language) == pack) language,
+              ],
+            ),
+      ],
+    );
+  }
+
+  /// Files of an older version of the app: this one never opens them.
+  Future<void> _sweep() async {
+    final known = {
+      for (final pack in [...kSpeechHelpers, ...kSpeechPacks]) pack.key,
+    };
+    for (final key in (await store.installed()).keys) {
+      if (!known.contains(key)) await store.delete(key);
+    }
+  }
+
+  /// Deletes [pack]; with the last language the helpers go as well.
+  Future<void> delete(SpeechPack pack) async {
+    // It may have the file open.
+    await engine.release();
+    await store.delete(pack.key);
+    if ((await stored()).packs.isNotEmpty) return;
+    for (final helper in kSpeechHelpers) {
+      await store.delete(helper.key);
     }
   }
 

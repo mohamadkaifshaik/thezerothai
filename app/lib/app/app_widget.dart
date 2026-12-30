@@ -691,7 +691,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   late final DataUsageCubit _dataUsage = DataUsageCubit(
     DatabaseDataUsageStore(widget.database),
     _networkType,
-    deviceStorage: DeviceStorageUsage(widget.database.cachedMessageBytes),
+    deviceStorage: DeviceStorageUsage(
+      widget.database.cachedMessageBytes,
+      speechBytes: () async => (await widget.speech?.stored())?.bytes ?? 0,
+    ),
   );
   // The caller's read receipts and DM policy as the server last answered
   // (F3, F9): fed by every GetMe, reset with the account session.

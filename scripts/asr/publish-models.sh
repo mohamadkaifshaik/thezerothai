@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: publish-models.sh <bucket> <folder>       (owner only; needs `gcloud auth login` with write access to the bucket)
 # Copies every model file of the app from Hugging Face to our bucket, where the app gets them:
-#   gs://<bucket>/<first 8 of the revision>/<file>.gz, and LICENSES.txt
+#   gs://<bucket>/<first 8 of the revision>/<file>.gz, and speech_models.txt (their licences)
 # <folder> keeps the downloads (about 710 MB), so that a second run does not start over. Each file is checked against the
 # hash in the app first. Nothing in the bucket is ever overwritten: a new revision is a new folder, and older apps go on
 # using theirs. The bucket is made by infra/terraform/modules/speech-models.
@@ -28,5 +28,5 @@ while read -r file _ _; do
   count=$((count + 1))
 done < <(speech_files)
 [ "$count" -gt 0 ] || { echo "publish-models: found no file in $speech_packs" >&2; exit 1; }
-put "$here/LICENSES.txt" "text/plain; charset=utf-8"
+put "$here/../../app/assets/licences/speech_models.txt" "text/plain; charset=utf-8"
 echo "ok: $count files in $to"

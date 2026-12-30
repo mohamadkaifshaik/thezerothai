@@ -22,5 +22,22 @@ const kStorageTitle = 'Stored on this device';
 const kStorageClearFailed = "Couldn't clear the photos. Try again.";
 String storageClearLabel(String size) => 'Clear photos, $size';
 
+/// The speech features' part of the page, and its sheet.
+const kSpeechSettingsTitle = 'Speech to text';
+const kSpeechSettingsSubtitle = 'Languages and downloads';
+const kSpeechSettingsNote =
+    'Speech is written down by this device. The sound is not sent anywhere '
+    'for it.';
+const kSpeechHeardTitle = 'Languages you hear';
+const kSpeechHeardNote =
+    'They are listened for first. Nothing is downloaded before you use it.';
+const kSpeechStoredTitle = 'Downloaded';
+const kSpeechNothingStored = 'Nothing downloaded.';
+const kSpeechLicences = 'Licences';
+const kSpeechDelete = 'Delete';
+String speechDeleteLabel(String languages) => 'Delete $languages';
+String speechDeleteTitle(String languages) => 'Delete $languages?';
+const kSpeechDeleteNote = 'What was already written down stays.';
+
 /// The Settings row's subtitle.
 const kDataUsageRowSubtitle = 'Data saver, image quality, autoplay';

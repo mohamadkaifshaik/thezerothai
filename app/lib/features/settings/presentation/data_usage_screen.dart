@@ -14,6 +14,7 @@ import 'bloc/data_usage_cubit.dart';
 import 'data_usage_messages.dart';
 import 'settings_up.dart';
 import 'widgets/device_storage_card.dart';
+import 'widgets/speech_settings_row.dart';
 
 /// Settings > Data usage (`/settings/data-usage`): Data saver, three choices
 /// (photos in feeds, uploads, autoplay) and what is stored on the device.
@@ -32,8 +33,16 @@ class DataUsageScreen extends StatelessWidget {
   );
 }
 
-class _Body extends StatelessWidget {
+class _Body extends StatefulWidget {
   const _Body();
+
+  @override
+  State<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends State<_Body> {
+  /// A new storage card reads the sizes again.
+  int _storage = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +113,9 @@ class _Body extends StatelessWidget {
               ),
             ),
           ),
-        if (storage != null) DeviceStorageCard(storage: storage),
+        if (storage != null)
+          DeviceStorageCard(key: ValueKey(_storage), storage: storage),
+        SpeechSettingsRow(onChanged: () => setState(() => _storage++)),
       ],
     );
   }

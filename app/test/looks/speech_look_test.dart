@@ -13,6 +13,7 @@ import 'package:dzeroth/features/messages/domain/voice_transcripts.dart';
 import 'package:dzeroth/features/messages/presentation/thread/attachment_view.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/settings/presentation/speech_settings_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/speech/speech_language_sheet.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_setup_sheet.dart';
@@ -158,6 +159,23 @@ void main() {
       ),
     );
     unawaited(showSpeechSetupSheet(page, speech.service, onMobileData: true));
+    await tester.pumpAndSettle();
+  }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText, kDesktopDark]);
+
+  pictureScreen('speech_settings', (tester, look) async {
+    final speech = FakeSpeech(here: packsFor(['hi', 'en']));
+    late BuildContext page;
+    await show(
+      tester,
+      look,
+      Builder(
+        builder: (context) {
+          page = context;
+          return const SizedBox.expand();
+        },
+      ),
+    );
+    unawaited(showSpeechSettingsSheet(page, speech.service));
     await tester.pumpAndSettle();
   }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText, kDesktopDark]);
 

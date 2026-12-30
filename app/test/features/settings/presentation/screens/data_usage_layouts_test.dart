@@ -56,7 +56,7 @@ class _Storage implements DeviceStorageUsage {
 
   @override
   Future<DeviceStorageBytes> read() async =>
-      (images: imageBytes, messages: 24000000);
+      (images: imageBytes, messages: 24000000, speech: 0);
 
   @override
   Future<void> clearImages() async => imageBytes = 0;
