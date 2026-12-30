@@ -1,5 +1,5 @@
 {{define "plan_body"}}
-<p class="lead"><strong>{{.Organiser.DisplayOrHandle}}</strong>{{if .Organiser.Verified}} <span class="tick" title="Verified">✓</span>{{else if .Organiser.SubscriptionVerified}} <span class="tick tick-blue" title="Plus">✓</span>{{end}} (@{{.Organiser.Handle}}) {{if eq .Status "open"}}is hosting a plan and has room for you.{{else if eq .Status "full"}}is hosting a plan, and it is full.{{else}}posted this plan.{{end}}</p>
+<p class="lead"><strong>{{.Organiser.DisplayOrHandle}}</strong>{{if .Organiser.Verified}} <span class="tick" title="Verified brand">✓</span>{{else if .Organiser.SubscriptionVerified}} <span class="tick tick-plus" title="Plus subscriber">✓</span>{{end}} (@{{.Organiser.Handle}}) {{if eq .Status "open"}}is hosting a plan and has room for you.{{else if eq .Status "full"}}is hosting a plan, and it is full.{{else}}posted this plan.{{end}}</p>
 <article class="card ticket">
   <div class="pill-row">
     <span class="pill pill-navy">{{activityEmoji .Activity}} {{activityLabel .Activity}} Plan</span>

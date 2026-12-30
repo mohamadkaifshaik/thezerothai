@@ -10,11 +10,11 @@ void main() {
     expect(kClientHeader, 'x-dz-client');
   });
 
-  test('the ticks capability header is pinned: x-dz-ticks, exactly 1', () {
-    // The server treats only the exact value 1 as "draws the ticks"; any
+  test('the ticks capability header is pinned: x-dz-ticks, exactly 2', () {
+    // The server treats only the exact value 2 as "draws the ticks"; any
     // other value (or none) gets no tick fields.
     expect(kTicksHeader, 'x-dz-ticks');
-    expect(kTicksValue, '1');
+    expect(kTicksValue, '2');
   });
 
   group('clientPlatformName', () {

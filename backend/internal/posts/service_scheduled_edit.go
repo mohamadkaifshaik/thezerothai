@@ -207,6 +207,11 @@ func (s *service) UpdateScheduled(ctx context.Context, uid string, in UpdateSche
 	if err != nil {
 		return nil, logger.ScrubErr(fmt.Errorf("posts: update scheduled lookup: %w", err), uid)
 	}
+	// Editing needs Plus like scheduling does. "Post now" and cancel do not, so a lapsed caller can still publish or remove
+	// what is waiting.
+	if err := s.authorizeScheduling(ctx, uid); err != nil {
+		return nil, err
+	}
 	// The time bounds apply to a real move only: an edit that repeats the stored minute is a replay and must still answer
 	// from state after the lead time has passed (the SchedulePost order, review L-6).
 	if publishAt != nil && !publishAt.Equal(cur.PublishAt) {

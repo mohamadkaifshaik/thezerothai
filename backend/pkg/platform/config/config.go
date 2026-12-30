@@ -579,7 +579,7 @@ type Config struct {
 	// default off in every environment (UpdateProfile/ChangeHandle themselves are not gated).
 	FeatureProfileSnapshot flags.Spec
 	// FeatureVerifiedTicks is the server flag (wire name `verified_ticks`) gating the verified ticks on accounts: the
-	// brand (teal) and paid-subscriber (blue) ticks the response interceptor fills (pkg/platform/ticks).
+	// brand (gold) and paid-subscriber (teal) ticks the response interceptor fills (pkg/platform/ticks).
 	// FEATURE_VERIFIED_TICKS[_ALLOWLIST|_PERCENT], default off in every environment; off clears both fields on every
 	// response and reads nothing.
 	FeatureVerifiedTicks flags.Spec

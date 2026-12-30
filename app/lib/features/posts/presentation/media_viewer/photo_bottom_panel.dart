@@ -262,6 +262,7 @@ class _AuthorRow extends StatelessWidget {
                                 const SizedBox(width: AppSpacing.xs),
                                 VerifiedBadge(
                                   kind: verified,
+                                  onDark: true,
                                   nameStyle: nameText.style,
                                 ),
                               ],
@@ -277,6 +278,7 @@ class _AuthorRow extends StatelessWidget {
                             const SizedBox(width: AppSpacing.xs),
                             VerifiedBadge(
                               kind: verified,
+                              onDark: true,
                               nameStyle: nameText.style,
                             ),
                           ],

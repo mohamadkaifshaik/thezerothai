@@ -54,9 +54,9 @@ abstract final class AppPhotoPanel {
   /// (the video viewer's full screen).
   static const double sideActionsWidth = 340;
 
-  /// A Plus subscriber's verified tick on the black panel: blue (a brand's
-  /// tick is Electric Teal).
-  static const Color verified = AppPalette.verifiedBlue;
+  /// The ticks on the black panel: a Plus subscriber's and a checked brand's.
+  static const Color tickPlus = AppPalette.tealElectric;
+  static const Color tickBrand = AppPalette.goldOnDark;
 
   /// Sizes (dp): the author's avatar, the viewer's avatar, the reply pill's
   /// height, and the action glyphs.

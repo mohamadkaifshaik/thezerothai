@@ -10,13 +10,15 @@ import 'centred_on_text_line.dart';
 
 /// Which tick an account shows after its name.
 enum VerifiedKind {
-  /// An active paid subscriber (a person): the blue tick.
-  person(
-    label: 'Verified subscriber',
-    description: 'This account has an active Plus subscription.',
+  /// An active Plus subscriber: the teal tick. It says the account pays, not
+  /// who it is.
+  plus(
+    label: 'Plus subscriber',
+    description:
+        "This account pays for Dzeroth Plus. It isn't an identity check.",
   ),
 
-  /// A brand our team verified: the flat teal tick.
+  /// A brand our team verified: the gold tick.
   brand(
     label: 'Verified brand',
     description:
@@ -39,13 +41,13 @@ VerifiedKind? verifiedKindOf({required bool brand, required bool subscriber}) =>
     brand
     ? VerifiedKind.brand
     : subscriber
-    ? VerifiedKind.person
+    ? VerifiedKind.plus
     : null;
 
-/// The verified tick after a name: blue ([AppColors.verified], the same
-/// blue in both themes; [AppPhotoPanel.verified] on dark bands) for a Plus
-/// subscriber, the flat brand teal ([AppPalette.tealElectric]) for a brand in
-/// both light and dark themes. It keeps the glyph's size in layout (so name rows stay at their
+/// The tick after a name: teal ([AppColors.tickPlus]) for a Plus subscriber,
+/// gold ([AppColors.tickBrand]) for a brand our team verified, each with its
+/// own shade on light and on dark, and the dark one ([AppPhotoPanel.tickPlus],
+/// [AppPhotoPanel.tickBrand]) on dark bands in both themes. It keeps the glyph's size in layout (so name rows stay at their
 /// numbers) while taps land within [minTapTarget] of it, and a tap opens a
 /// sheet that says what the tick means.
 ///
@@ -80,8 +82,7 @@ class VerifiedBadge extends StatelessWidget {
   /// The glyph's size without a [nameStyle], and its least size with one.
   final double size;
 
-  /// Kept for callers marking badges on dark bands; brand ticks now use
-  /// [AppPalette.tealElectric] in both themes.
+  /// The tick sits on a band that is dark in both themes (a photo, a cover).
   final bool onDark;
 
   /// The style of the name the tick follows (merged over the ambient
@@ -138,8 +139,8 @@ class VerifiedBadge extends StatelessWidget {
   }
 }
 
-/// The glyph alone: blue for a person, flat teal for a brand (no gradient or
-/// glow, the owner's choice of 2026-12-23).
+/// The glyph alone: teal for Plus, gold for a brand (the owner's choice of
+/// 2026-12-29), flat, with no gradient or glow (2026-12-23).
 class _Tick extends StatelessWidget {
   const _Tick({required this.kind, required this.size, this.onDark = false});
 
@@ -149,15 +150,15 @@ class _Tick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = kind == VerifiedKind.brand;
     return Icon(
       Icons.verified,
       size: size,
-      color: brand
-          ? AppPalette.tealElectric
-          : onDark
-          ? AppPhotoPanel.verified
-          : context.appColors.verified,
+      color: switch (kind) {
+        VerifiedKind.plus =>
+          onDark ? AppPhotoPanel.tickPlus : context.appColors.tickPlus,
+        VerifiedKind.brand =>
+          onDark ? AppPhotoPanel.tickBrand : context.appColors.tickBrand,
+      },
     );
   }
 }
@@ -171,7 +172,7 @@ class _Tick extends StatelessWidget {
 /// by then (a search suggestion's panel closes when the sheet takes focus).
 Future<void> showVerifiedSheet(BuildContext context, VerifiedKind kind) async {
   final canUpsell =
-      kind == VerifiedKind.person && subscriptionCanUpsell(context);
+      kind == VerifiedKind.plus && subscriptionCanUpsell(context);
   final opener =
       Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
   final getPlus = await showAppSheet<bool>(
@@ -223,7 +224,7 @@ class VerifiedSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(kind.description, style: theme.textTheme.bodyLarge),
-            if (canUpsell && kind == VerifiedKind.person) ...[
+            if (canUpsell && kind == VerifiedKind.plus) ...[
               const SizedBox(height: AppSpacing.md),
               SizedBox(
                 width: double.infinity,

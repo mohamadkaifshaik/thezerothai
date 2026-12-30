@@ -124,7 +124,7 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 		fmt.Sprintf("posts/rules-post-%d", suffix),
 		// Billing (Premium audit Phase D): the private binding, its reverse map and the verified snapshot are the
 		// API's alone. A client that could read them would learn its private billing ID; one that could write them,
-		// or users/{uid}.plusUntil below, could grant itself Plus or the blue tick.
+		// or users/{uid}.plusUntil below, could grant itself Plus or its tick.
 		"billingCustomers/" + uid,
 		fmt.Sprintf("billingCustomerOwners/rules-owner-%d", suffix),
 		// Full Story (audit Phase D): community notes, their votes, the voters' standing and the device and network

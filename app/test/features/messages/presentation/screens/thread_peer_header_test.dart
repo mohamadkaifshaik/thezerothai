@@ -78,7 +78,7 @@ void main() {
 
   for (final encrypted in [false, true]) {
     for (final (brand, subscriber, kind) in const [
-      (false, true, VerifiedKind.person),
+      (false, true, VerifiedKind.plus),
       (true, false, VerifiedKind.brand),
       (true, true, VerifiedKind.brand),
       (false, false, null),
@@ -108,7 +108,7 @@ void main() {
               : 'Peer a, ${kind.label}, $second, View profile',
         );
         expect(
-          find.bySemanticsLabel(RegExp('Verified')),
+          find.bySemanticsLabel(RegExp('Verified brand|Plus subscriber')),
           kind == null ? findsNothing : findsOneWidget,
         );
         handle.dispose();

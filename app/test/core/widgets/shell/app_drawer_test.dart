@@ -1174,7 +1174,7 @@ void main() {
 
         expect(
           shownTick(tester, within: find.byType(AppDrawer)),
-          VerifiedKind.person,
+          VerifiedKind.plus,
         );
         expectTickAfterName(
           tester,

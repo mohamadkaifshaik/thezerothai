@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -31,6 +32,9 @@ type buildOpts struct {
 	// inlineNotifications receives the inline emitter (NOTIFICATIONS_DELIVERY=inline only), so a test can Wait for every
 	// delivery an RPC started instead of polling for the rows.
 	inlineNotifications func(*notifications.InlineEmitter)
+	// scheduleAccess replaces billing's answer to "may this caller schedule posts" (billingModule.schedulePosts), so a test
+	// can schedule without a subscription. Nil keeps billing's.
+	scheduleAccess func(ctx context.Context, uid string) error
 	// appCheckVerifier overrides the default verifier constructed by build (used by BuildWithAppCheck so cmd/api can
 	// warm the single verifier asynchronously after ListenAndServe).
 	appCheckVerifier authn.AppCheckVerifier

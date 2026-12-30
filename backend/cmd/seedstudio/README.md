@@ -93,7 +93,7 @@ Running against `dzeroth-prod` requires three credentials — none of which are 
 - Seed Studio prefers Dzeroth's server-side `PostService.SchedulePost` wherever the API supports it:
   - **Eligible**: root text posts, up to **20 photos**, or **1 MP4 video**, scheduled between `now + 3m` and `now + 60d - 1h`.
   - **Not eligible (automatically routed to the local drip queue)**: GIFs (`post_type="gif"`, `.gif` filenames in `media_files`, or GIFs uploaded via Quick Composer), polls, replies, quotes, community posts, articles, delayed interactions, and items outside the native time window.
-- **Graceful fallback**: if `SchedulePost` returns `FEATURE_DISABLED` for `scheduled_posts`, `LIMIT_REACHED`, or GIF rejection, Seed Studio falls back to the local drip queue automatically and logs the reason. Other disabled-feature errors (such as `media` or `posts`) surface immediately instead of being queued.
+- **Graceful fallback**: if `SchedulePost` returns `FEATURE_DISABLED` or `SUBSCRIPTION_REQUIRED` for `scheduled_posts` (scheduling needs Plus, and starter accounts are Free), `LIMIT_REACHED`, or GIF rejection, Seed Studio falls back to the local drip queue automatically and logs the reason. Other disabled-feature errors (such as `media` or `posts`) surface immediately instead of being queued.
 
 ### Local Drip Queue (`.seedstudio/queue.json`)
 - Runs every 30 seconds **only while Seed Studio is open**, **only for the active environment**, and for `prod` **only while prod writes are unlocked**.

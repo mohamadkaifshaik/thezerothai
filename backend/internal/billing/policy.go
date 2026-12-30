@@ -38,20 +38,27 @@ func EffectiveTier(binding Binding, snapshot Snapshot, now time.Time) (Tier, err
 // Zero values are deliberately dark. Do not mark a feature available before its
 // authoritative mutation paths, operational ceilings and tests support it.
 type FeatureAvailability struct {
-	LongPosts bool
-	Articles  bool
+	LongPosts  bool
+	Articles   bool
+	Scheduling bool
 }
+
+// LaunchFeatures is what this release really gives a Plus subscriber. Every paid check and the capabilities reported to
+// the app read this one value, so what is enforced and what is shown cannot drift apart. A new Plus ability is a new field
+// here and in Capabilities, checked on the server; it is never only a hidden button.
+var LaunchFeatures = FeatureAvailability{LongPosts: true, Articles: true, Scheduling: true}
 
 type Capabilities struct {
 	Tier           Tier
 	PolicyVersion  int
 	MaxPostRunes   int
 	PublishArticle bool
+	SchedulePosts  bool
 }
 
 // CapabilitiesFor is a pure policy calculation, not a substitute for verified
-// access, account/audience checks or concurrent quota enforcement. Existing Free
-// scheduling and Plan quotas are intentionally unchanged by this foundation.
+// access, account/audience checks or concurrent quota enforcement. Free quotas
+// (scheduled posts pending, plans open at once) are not part of it.
 func CapabilitiesFor(tier Tier, available FeatureAvailability) Capabilities {
 	out := Capabilities{Tier: TierFree, PolicyVersion: PolicyVersion, MaxPostRunes: 280}
 	if tier != TierPlus && tier != TierPremium {
@@ -62,5 +69,6 @@ func CapabilitiesFor(tier Tier, available FeatureAvailability) Capabilities {
 		out.MaxPostRunes = 15000
 	}
 	out.PublishArticle = available.Articles
+	out.SchedulePosts = available.Scheduling
 	return out
 }

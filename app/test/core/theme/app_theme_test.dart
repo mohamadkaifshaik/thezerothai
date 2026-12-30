@@ -118,9 +118,18 @@ void main() {
         expect(contrast(app.like, colors.surface), greaterThanOrEqualTo(3));
         textOnEveryStep(app.repost, 'repost');
         textOnEveryStep(app.bookmark, 'bookmark');
-        // The Plus tick keeps the same blue in both themes by the owner's
-        // choice (2026-12-21): an accepted exception (2.9:1 on Pearl).
-        expect(app.verified, AppPalette.verifiedBlue);
+        // Ticks are marks, not text: 3:1 on every step a name sits on.
+        for (final step in [
+          colors.surface,
+          colors.surfaceContainerLowest,
+          colors.surfaceContainerLow,
+          colors.surfaceContainer,
+          colors.surfaceContainerHigh,
+          colors.surfaceContainerHighest,
+        ]) {
+          expect(contrast(app.tickPlus, step), greaterThanOrEqualTo(3));
+          expect(contrast(app.tickBrand, step), greaterThanOrEqualTo(3));
+        }
         textOnEveryStep(app.live, 'live');
         textOnEveryStep(app.recommendation, 'recommendation');
         textOnEveryStep(app.positive, 'positive');
@@ -295,7 +304,8 @@ void main() {
     expect(app.like, AppEngagement.liked);
     expect(app.repost, AppEngagement.reposted);
     expect(app.bookmark, AppEngagement.bookmarked);
-    expect(app.verified, AppPalette.verifiedBlue);
+    expect(app.tickPlus, AppPalette.tealElectric);
+    expect(app.tickBrand, AppPalette.goldOnDark);
     expect(app.live, AppPalette.dangerOnDark);
     expect(app.recommendation, AppPalette.tealElectric);
   });
@@ -331,7 +341,8 @@ void main() {
     expect(app.like, AppPalette.rose);
     expect(app.repost, AppPalette.tealText);
     expect(app.bookmark, AppPalette.tealText);
-    expect(app.verified, AppPalette.verifiedBlue);
+    expect(app.tickPlus, AppPalette.tealText);
+    expect(app.tickBrand, AppPalette.goldOnLight);
     expect(app.live, AppPalette.danger);
     expect(app.recommendation, AppPalette.tealText);
   });
@@ -624,6 +635,11 @@ void main() {
       );
       atLeast(AppPalette.dangerOnDark, AppPalette.navy, 4.5, 6.53);
       atLeast(AppPalette.dangerOnDark, AppPalette.navy2, 4.5, 5.16);
+      // The ticks: Plus teal and brand gold, on the pages and on black.
+      atLeast(AppPalette.goldOnLight, AppPalette.pearl, 3, 3.70);
+      atLeast(AppPalette.goldOnDark, AppPalette.navy, 3, 10.30);
+      atLeast(AppPhotoPanel.tickPlus, AppColors.photoBackground, 3, 11.10);
+      atLeast(AppPhotoPanel.tickBrand, AppColors.photoBackground, 3, 11.90);
     });
 
     test('teal accents fail on light, so they are never text there', () {
