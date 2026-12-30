@@ -4,9 +4,7 @@ How the app turns speech into text: what it does, why it is built this way, wher
 To turn it on, follow [the rollout runbook](../runbooks/on-device-speech-rollout.md). The engine itself is explained in
 [app/rust_asr](../../app/rust_asr/README.md).
 
-> **State: built, not on.** The engine's source still has to be copied into the repository
-> ([why, and how](../../app/rust_asr/README.md#the-engine)). Until then every build leaves it out and no speech UI shows,
-> whatever the flags say.
+> **State: built, not on.** All three flags are off. It was never measured on a phone; that comes first.
 
 ## What a person gets
 

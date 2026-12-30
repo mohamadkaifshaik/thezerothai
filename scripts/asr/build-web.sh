@@ -14,5 +14,5 @@ fi
 # Only the cdylib, as in scripts/crypto/build-web.sh: cargo skips LTO when it also makes the rlib of the tests.
 (cd "$root/app/rust_asr" && cargo rustc --lib --release --locked --target wasm32-unknown-unknown --crate-type cdylib)
 mkdir -p "$(dirname "$out")"
-cp "$root/app/rust_asr/target/wasm32-unknown-unknown/release/dz_asr.wasm" "$out"
+cp "${CARGO_TARGET_DIR:-$root/app/rust_asr/target}/wasm32-unknown-unknown/release/dz_asr.wasm" "$out"
 echo "speech-web: $out, $(wc -c <"$out" | tr -d ' ') bytes, $(gzip -9 -c "$out" | wc -c | tr -d ' ') gzipped"

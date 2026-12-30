@@ -14,28 +14,20 @@ It shares nothing with the encryption core (`crypto/`, `app/rust`): another work
 | `tests/abi.rs` | Calls it the way the app does, with real models |
 | `examples/bench.rs` | Speed, memory and accuracy on the device it runs on |
 | `.cargo/config.toml` | NEON for 32-bit phones |
-| `vendor/tinyasr/` | The engine's source, **not in the repository yet** (see below) |
+| `vendor/tinyasr/` | The engine's source, copied in (see below). Not ours: never edit it. |
 
 ## The engine
 
-**Status: the engine still has to be copied in.** Everything around it is finished. Until then Android and web builds leave
-the library out, `SpeechEngine.supported()` answers false, and no speech button shows, whatever the flags say.
+`vendor/tinyasr` is a copy of [github.com/dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) at the commit in its file
+`UPSTREAM`, under the **Apache-2.0** licence. It depends on no other crate.
 
-Why it is missing: the only release on crates.io, 0.1.0, is under the **GPL-3.0** and must not ship in this app. The authors
-changed the licence to Apache-2.0 on 2026-12-29, after that release. The repository allows no git dependencies, so the
-source is copied:
+Why a copy: the repository allows no git dependencies, and the only release on crates.io, 0.1.0, is under the **GPL-3.0 and
+must never ship in this app** (the licence changed on 2026-12-29, after that release). Once a release on crates.io is under
+Apache-2.0, use that, pinned with `=`, and delete the folder.
 
-```bash
-git clone https://github.com/dkaraush/tinyasr /tmp/tinyasr
-```
-
-```bash
-scripts/asr/vendor-engine.sh /tmp/tinyasr
-```
-
-The script refuses a copy whose `LICENSE` or `Cargo.toml` does not say Apache-2.0, and writes the commit to
-`vendor/tinyasr/UPSTREAM`. Then run the tests below and commit the folder with `Cargo.lock`. A new dependency needs the
-owner's yes ([development.md](../../docs/guides/development.md)).
+`scripts/asr/vendor-engine.sh <checkout>` makes the copy. It refuses one whose `LICENSE` or `Cargo.toml` does not say
+Apache-2.0, or that has local changes. Without the folder, Android and web builds leave the library out,
+`SpeechEngine.supported()` answers false, and no speech UI shows.
 
 ## Test
 

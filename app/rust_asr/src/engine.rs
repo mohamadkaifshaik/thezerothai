@@ -69,8 +69,8 @@ impl DzModel {
         Some(DzModel(Arc::new(models)))
     }
 
-    /// The engine takes every language of the pack when it is asked for one it does not know. That would be nonsense
-    /// in another language, so it is refused here.
+    /// Whether the pack writes `lang`, by exactly that name. The engine would also take a language for one of its
+    /// variants; which one is the app's choice (`speech_languages.dart`).
     fn knows(&self, lang: &str) -> bool {
         self.0.langs().contains(&lang)
     }
@@ -98,7 +98,9 @@ impl DzFile {
             return None;
         }
         let (models, _models) = unsafe { model.lend() };
-        let work = Transcription::new(models, &clean(pcm), &[lang], tinyasr::DEFAULT_BEAM);
+        let mut work = Transcription::new(models, lang, tinyasr::DEFAULT_BEAM).ok()?;
+        work.push(&clean(pcm));
+        work.finish();
         Some(DzFile {
             work,
             _models,
@@ -143,7 +145,7 @@ impl DzLive {
             clock: clock(),
             ..Options::default()
         };
-        let session = Session::new(models, &[lang], options);
+        let session = Session::new(models, lang, options).ok()?;
         Some(DzLive {
             session,
             _models,
@@ -178,7 +180,7 @@ impl DzLive {
                     }
                 }
                 // `Replace` would rewrite the words already given, for the sake of paragraphs.
-                Event::Replace(_) | Event::Language(_) | Event::Eou { .. } => {}
+                Event::Replace(_) | Event::Eou { .. } => {}
             }
         }
         let mut out = String::from("{\"w\":");
