@@ -1,0 +1,60 @@
+import 'speech_audio.dart';
+import 'speech_engine.dart';
+import 'speech_languages.dart';
+import 'speech_pack_downloader.dart';
+import 'speech_pack_store.dart';
+import 'speech_packs.dart';
+import 'spoken_languages.dart';
+
+/// Everything the app needs to turn speech into text, in one place: the engine,
+/// the packs it reads, the sound it hears and the languages of the person. One
+/// for the whole app (`lib/app/speech_wiring.dart`).
+///
+/// A screen does not use the parts itself. It opens a `SpeechFlow`.
+class SpeechService {
+  SpeechService({
+    required this.engine,
+    required this.audio,
+    required this.store,
+    required SpeechPackDownloader downloader,
+    required this.spoken,
+  }) : _downloader = downloader;
+
+  final SpeechEngine engine;
+  final SpeechAudio audio;
+  final SpeechPackStore store;
+  final SpeechPackDownloader _downloader;
+  final SpokenLanguages spoken;
+
+  /// Whether it was used before: the helpers are here, and a recording can be
+  /// listened to. If not, the setup sheet comes first.
+  Future<bool> ready() async => (await missing(null)).isEmpty;
+
+  /// What has to be downloaded for [language], the helpers included.
+  Future<List<SpeechPack>> missing(SpeechLanguage? language) async => [
+    for (final pack in [
+      ...kSpeechHelpers,
+      if (language != null) speechPackOf(language),
+    ])
+      if (await store.locate(pack) == null) pack,
+  ];
+
+  /// Downloads [packs] one after the other. The progress, 0 to 1, is of all of
+  /// them together. Fails with a [SpeechPackException].
+  Stream<double> install(List<SpeechPack> packs) async* {
+    final all = bytesOf(packs);
+    var before = 0;
+    for (final pack in packs) {
+      await for (final part in _downloader.install(pack)) {
+        yield (before + part * pack.bytes) / all;
+      }
+      before += pack.bytes;
+    }
+  }
+
+  /// Ends the download of [packs].
+  void stop(List<SpeechPack> packs) => packs.forEach(_downloader.stop);
+
+  static int bytesOf(Iterable<SpeechPack> packs) =>
+      packs.fold(0, (sum, pack) => sum + pack.bytes);
+}
