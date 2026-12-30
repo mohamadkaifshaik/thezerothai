@@ -6,11 +6,12 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [folder, port] = process.argv.slice(2);
-const clip = fileURLToPath(new URL('../../rust_asr/tests/data/hi.wav', import.meta.url));
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const clips = { 'hi.wav': here('../../rust_asr/tests/data/hi.wav'), 'feed-clip.mp4': here('../fixtures/feed-clip.mp4') };
 
 createServer((request, response) => {
   const name = basename(request.url);
-  const path = name === 'hi.wav' ? clip : join(folder, name);
+  const path = clips[name] ?? join(folder, name);
   response.setHeader('Access-Control-Allow-Origin', '*');
   if (!existsSync(path)) return response.writeHead(404).end();
   if (request.url.startsWith('/damaged/')) return response.end(Buffer.alloc(statSync(path).size, 1));

@@ -10,7 +10,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/voice_messages.dart';
-import 'package:dzeroth/features/messages/domain/voice_transcripts.dart';
+import 'package:dzeroth/features/messages/domain/chat_transcripts.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
@@ -43,13 +43,13 @@ void main() {
   late FakeVoiceRecorder mic;
   late FakeVoicePlayer player;
   late FakeSpeech speech;
-  late VoiceTranscripts transcripts;
+  late ChatTranscripts transcripts;
   setUp(() {
     media = FakeChatMedia();
     mic = FakeVoiceRecorder();
     player = FakeVoicePlayer();
     speech = FakeSpeech(here: packsFor(['hi']));
-    transcripts = VoiceTranscripts(
+    transcripts = ChatTranscripts(
       speech: speech.service,
       images: media.images,
       store: FakeTranscriptStore(),
@@ -73,7 +73,7 @@ void main() {
     RepositoryProvider<ChatMediaSends>.value(value: media.sends),
     RepositoryProvider<VoiceRecorder>.value(value: mic),
     RepositoryProvider<VoicePlayer>.value(value: player),
-    RepositoryProvider<VoiceTranscripts>.value(value: transcripts),
+    RepositoryProvider<ChatTranscripts>.value(value: transcripts),
   ];
 
   Future<void> oneToOne(

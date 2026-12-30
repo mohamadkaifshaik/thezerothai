@@ -28,6 +28,16 @@ self.onmessage = async ({data}) => {
     stage = 'input_fetch';
     const inputRes = await fetch(data.url);
     if (!inputRes.ok) throw new Error('input_fetch');
+    if (data.pcmCommand) {
+      // The sound for the speech engine. The video stays the browser's blob and is read from it a part at a time.
+      stage = 'audio_extraction';
+      core.FS.mkdir('/in');
+      core.FS.mount(core.FS.filesystems.WORKERFS, {blobs: [{name: 'video', data: await inputRes.blob()}]}, '/in');
+      if (core.exec(...data.pcmCommand) !== 0) throw new Error('audio_extraction');
+      const pcm = core.FS.readFile('sound.f32');
+      self.postMessage({pcm}, [pcm.buffer]);
+      return;
+    }
     core.FS.writeFile('input', new Uint8Array(await inputRes.arrayBuffer()));
     if (data.captionCommands) {
       stage = 'audio_extraction';

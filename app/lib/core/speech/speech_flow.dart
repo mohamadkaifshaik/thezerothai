@@ -85,6 +85,21 @@ abstract interface class SpeechMemory {
   Future<bool> keep(SpeechLanguage language, List<SpeechWord> words);
 }
 
+/// Remembers nothing: the caller takes the words from [SpeechDone].
+class NoSpeechMemory implements SpeechMemory {
+  const NoSpeechMemory();
+
+  @override
+  Future<SpeechLanguage?> language() async => null;
+
+  @override
+  Future<void> setLanguage(SpeechLanguage language) async {}
+
+  @override
+  Future<bool> keep(SpeechLanguage language, List<SpeechWord> words) async =>
+      true;
+}
+
 /// Takes one recording from sound to text and holds where it is.
 ///
 /// The rules are the same wherever somebody speaks, so there is one of these for
@@ -98,17 +113,18 @@ abstract interface class SpeechMemory {
 ///
 /// Everything can be stopped ([cancel]) and tried again ([retry]).
 class SpeechFlow extends ValueNotifier<SpeechFlowState> {
-  /// [sound]: the recording, mono at 16 kHz. Read once, when first needed.
+  /// [sound]: the recording, mono at 16 kHz. Read once, when first needed; it
+  /// may give up once `cancelled` completes.
   SpeechFlow(
     this._speech, {
-    required Future<Float32List> Function() sound,
+    required Future<Float32List> Function(Future<void> cancelled) sound,
     required SpeechMemory memory,
   }) : _sound = sound,
        _memory = memory,
        super(const SpeechIdle());
 
   final SpeechService _speech;
-  final Future<Float32List> Function() _sound;
+  final Future<Float32List> Function(Future<void> cancelled) _sound;
   final SpeechMemory _memory;
 
   /// Less speech than this is a cough, or a door.
@@ -120,6 +136,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
   bool _closed = false;
 
   Float32List? _pcm;
+  Completer<void>? _reading;
   List<SpeechPack> _packs = const [];
 
   /// The engine at work, and what waits for it: both end when it is stopped.
@@ -145,7 +162,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
           return _write(run, chosen);
         }
         _say(run, const SpeechWorking(0));
-        final heard = await _speech.engine.listen(_pcm ??= await _sound());
+        final heard = await _speech.engine.listen(await _read());
         if (_over(run)) return;
         if (heard.speechMs < _leastSpeechMs) {
           return _say(run, const SpeechNothing());
@@ -190,8 +207,17 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
     value = const SpeechIdle();
   }
 
+  Future<Float32List> _read() async {
+    if (_pcm case final pcm?) return pcm;
+    final reading = _reading = Completer<void>();
+    return _pcm = await _sound(reading.future);
+  }
+
   void _stop() {
     _run++;
+    if (_reading case final reading? when !reading.isCompleted) {
+      reading.complete();
+    }
     unawaited(_writing?.cancel());
     _writing = null;
     if (_written case final written? when !written.isCompleted) {
@@ -253,7 +279,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
       return _say(run, SpeechNeedsPack(language, bytes));
     }
     _say(run, const SpeechWorking(0));
-    final pcm = _pcm ??= await _sound();
+    final pcm = await _read();
     if (_over(run)) return;
     var words = const <SpeechWord>[];
     final written = _written = Completer<void>();

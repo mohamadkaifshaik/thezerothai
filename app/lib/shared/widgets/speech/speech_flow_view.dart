@@ -18,6 +18,10 @@ bool watchOnMobileData(BuildContext context) => context.select(
   (DataUsageCubit? usage) => usage?.state.onMobileData ?? false,
 );
 
+/// [watchOnMobileData] once.
+bool readOnMobileData(BuildContext context) =>
+    context.read<DataUsageCubit?>()?.state.onMobileData ?? false;
+
 /// Starts [flow]: at once, or on a device that never did this after the sheet
 /// that says what it is and asks for one download.
 Future<void> startSpeech(

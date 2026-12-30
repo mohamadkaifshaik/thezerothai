@@ -10,14 +10,14 @@ import 'transcript_store.dart';
 import 'voice_messages.dart';
 import 'voice_transcript.dart';
 
-/// The voice messages that are on their way to text, one [SpeechFlow] for each
-/// that is on the screen or still at work.
+/// What is said in the voice messages and videos of the encrypted chats: a
+/// [SpeechFlow] for each that is on its way to text, and what was kept before.
 ///
-/// A flow outlives its bubble: scrolled away, or with the chat closed, a
-/// recording is written down to the end and kept. Nothing outlives the vault
+/// The flow of a voice message outlives its bubble: scrolled away, or with the
+/// chat closed, a recording is written down to the end and kept. Nothing outlives the vault
 /// ([clearSession]).
-class VoiceTranscripts {
-  VoiceTranscripts({
+class ChatTranscripts {
+  ChatTranscripts({
     required this.speech,
     required ChatImages images,
     required TranscriptStore store,
@@ -41,7 +41,7 @@ class VoiceTranscripts {
     final open = _open[key] ??= _Open(
       SpeechFlow(
         speech,
-        sound: () async => speech.audio.ofBytes(
+        sound: (_) async => speech.audio.ofBytes(
           await _images.open(scope, attachment.media, messageId: messageId),
           attachment.media.mimeType,
         ),
@@ -56,15 +56,42 @@ class VoiceTranscripts {
   /// field and is kept nowhere. The caller closes it.
   SpeechFlow ofRecording(ChatScope scope, VoiceClip clip) => SpeechFlow(
     speech,
-    sound: () => speech.audio.ofBytes(clip.bytes, clip.mimeType),
+    sound: (_) => speech.audio.ofBytes(clip.bytes, clip.mimeType),
     memory: _ChatMemory(_store, scope),
   );
 
-  Future<void> _read((ChatScope, String) key, SpeechFlow flow) async {
-    final kept = await _store.read(key.$1, key.$2);
+  /// The flow of the video message that can be played from the address [source]
+  /// and is [length] long. '' for [messageId]: it is not sent yet, and nothing
+  /// is kept. The caller closes it.
+  SpeechFlow ofVideo(
+    ChatScope scope,
+    String messageId,
+    String source,
+    Duration length,
+  ) => SpeechFlow(
+    speech,
+    sound: (cancelled) => speech.audio.ofSource(
+      source,
+      start: Duration.zero,
+      length: length,
+      cancelled: cancelled,
+    ),
+    memory: messageId.isEmpty
+        ? _ChatMemory(_store, scope)
+        : _MessageMemory(_store, scope, messageId),
+  );
+
+  /// What was written down of a message before, or null.
+  Future<SpeechDone?> kept(ChatScope scope, String messageId) async {
+    final kept = await _store.read(scope, messageId);
     final language = kept == null ? null : speechLanguageOf(kept.languageCode);
-    if (language == null || _open[key]?.flow != flow) return;
-    if (flow.value is SpeechIdle) flow.show(language, kept!.words);
+    return language == null ? null : SpeechDone(language, kept!.words);
+  }
+
+  Future<void> _read((ChatScope, String) key, SpeechFlow flow) async {
+    final done = await kept(key.$1, key.$2);
+    if (done == null || _open[key]?.flow != flow) return;
+    if (flow.value is SpeechIdle) flow.show(done.language, done.words);
   }
 
   /// The bubble is gone. A flow at work goes on until it is done.

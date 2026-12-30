@@ -96,7 +96,9 @@ class FakeSpeechEngine implements SpeechEngine {
 class FakeSpeechAudio implements SpeechAudio {
   bool fails = false;
   int decoded = 0;
-  String? source;
+
+  /// What [ofSource] was asked for: the source, from where, how much.
+  final sources = <(String, Duration, Duration)>[];
 
   Float32List _sound() {
     if (fails) throw const SpeechAudioException();
@@ -115,7 +117,7 @@ class FakeSpeechAudio implements SpeechAudio {
     required Duration length,
     Future<void>? cancelled,
   }) async {
-    this.source = source;
+    sources.add((source, start, length));
     return _sound();
   }
 }

@@ -24,7 +24,7 @@ void main() {
     memory = FakeSpeechMemory();
     flow = SpeechFlow(
       speech.service,
-      sound: () => speech.audio.ofBytes(Uint8List(1), 'audio/aac'),
+      sound: (_) => speech.audio.ofBytes(Uint8List(1), 'audio/aac'),
       memory: memory,
     );
     states = [];
@@ -224,7 +224,7 @@ void main() {
     speech.engine.hold = Completer();
     final own = SpeechFlow(
       speech.service,
-      sound: () async => Float32List(1),
+      sound: (_) async => Float32List(1),
       memory: memory,
     );
     final writing = own.start();

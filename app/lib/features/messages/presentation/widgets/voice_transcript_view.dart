@@ -20,28 +20,27 @@ import '../../../../shared/widgets/speech/speech_language_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/voice_messages.dart';
-import '../../domain/voice_transcripts.dart';
+import '../../domain/chat_transcripts.dart';
 import '../thread/copy_message.dart' show copyMessageText;
 import 'message_bubble.dart' show kMessageReadMore;
 
-/// The transcripts for the caller here (watched: they follow the flag
-/// `local_voice_transcribe`), or null.
-VoiceTranscripts? watchVoiceTranscripts(BuildContext context) =>
-    context.select(_transcribes) ? _transcriptsOf(context) : null;
-
-/// [watchVoiceTranscripts] once, for the builder of a list, which may not
-/// watch.
-VoiceTranscripts? readVoiceTranscripts(BuildContext context) =>
-    _transcribes(context.read<OnboardingBloc?>())
+/// The transcripts for the caller here while the feature [flag] is on (watched),
+/// or null.
+ChatTranscripts? watchTranscripts(BuildContext context, String flag) =>
+    context.select((OnboardingBloc? b) => _on(b, flag))
     ? _transcriptsOf(context)
     : null;
 
-bool _transcribes(OnboardingBloc? b) =>
-    b?.state.enabledFeatures.contains(kFeatureLocalVoiceTranscribe) ?? false;
+/// [watchTranscripts] once, for the builder of a list, which may not watch.
+ChatTranscripts? readTranscripts(BuildContext context, String flag) =>
+    _on(context.read<OnboardingBloc?>(), flag) ? _transcriptsOf(context) : null;
 
-VoiceTranscripts? _transcriptsOf(BuildContext context) {
+bool _on(OnboardingBloc? b, String flag) =>
+    b?.state.enabledFeatures.contains(flag) ?? false;
+
+ChatTranscripts? _transcriptsOf(BuildContext context) {
   try {
-    return RepositoryProvider.of<VoiceTranscripts>(context, listen: false);
+    return RepositoryProvider.of<ChatTranscripts>(context, listen: false);
   } on ProviderNotFoundException {
     return null;
   } on FlutterError {
@@ -78,10 +77,10 @@ class VoiceTranscriptHost extends StatefulWidget {
 }
 
 class _VoiceTranscriptHostState extends State<VoiceTranscriptHost> {
-  VoiceTranscripts? _transcripts;
+  ChatTranscripts? _transcripts;
   SpeechFlow? _flow;
 
-  void _use(VoiceTranscripts? transcripts, {required bool available}) {
+  void _use(ChatTranscripts? transcripts, {required bool available}) {
     final wanted = available && widget.messageId.isNotEmpty
         ? transcripts
         : null;
@@ -113,7 +112,7 @@ class _VoiceTranscriptHostState extends State<VoiceTranscriptHost> {
 
   @override
   Widget build(BuildContext context) {
-    final transcripts = watchVoiceTranscripts(context);
+    final transcripts = watchTranscripts(context, kFeatureLocalVoiceTranscribe);
     if (transcripts == null) {
       _use(null, available: false);
       return widget.builder(context, null, null);
@@ -122,7 +121,7 @@ class _VoiceTranscriptHostState extends State<VoiceTranscriptHost> {
     return ValueListenableBuilder(
       valueListenable: transcripts.speech.available,
       builder: (context, available, _) {
-        _use(transcripts, available: available);
+        _use(transcripts, available: available ?? false);
         return widget.builder(context, transcripts.speech, _flow);
       },
     );

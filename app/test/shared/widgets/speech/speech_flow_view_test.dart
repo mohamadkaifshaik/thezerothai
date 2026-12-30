@@ -34,7 +34,7 @@ void main() {
     memory = FakeSpeechMemory();
     flow = SpeechFlow(
       speech.service,
-      sound: () => speech.audio.ofBytes(Uint8List(1), 'audio/aac'),
+      sound: (_) => speech.audio.ofBytes(Uint8List(1), 'audio/aac'),
       memory: memory,
     );
     addTearDown(flow.dispose);

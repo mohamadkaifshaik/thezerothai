@@ -57,7 +57,7 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
     if (on) unawaited(speech.check());
     return ValueListenableBuilder(
       valueListenable: speech.available,
-      builder: (context, available, _) => _kept || (on && available)
+      builder: (context, available, _) => _kept || (on && (available ?? false))
           ? SettingsGroup(
               rows: [
                 SettingsRow(

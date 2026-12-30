@@ -15,7 +15,7 @@ import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
 import '../features/messages/data/vault_transcript_store.dart';
 import '../features/messages/domain/chat_images.dart';
-import '../features/messages/domain/voice_transcripts.dart';
+import '../features/messages/domain/chat_transcripts.dart';
 
 /// Where the models are: a folder per revision in a bucket of the project
 /// (`infra/terraform/modules/speech-models`), so an older app goes on finding
@@ -51,12 +51,12 @@ SpeechService buildSpeech({
 
 /// The transcripts of voice messages, where there are encrypted chats. Nothing
 /// that was said stays in memory once the vault is closed.
-VoiceTranscripts buildVoiceTranscripts({
+ChatTranscripts buildChatTranscripts({
   required SpeechService speech,
   required ChatImages images,
   required VaultSession vaultSession,
 }) {
-  final transcripts = VoiceTranscripts(
+  final transcripts = ChatTranscripts(
     speech: speech,
     images: images,
     store: VaultTranscriptStore(vaultSession),

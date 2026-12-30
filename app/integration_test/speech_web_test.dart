@@ -96,6 +96,34 @@ void main() {
       });
     }, timeout: const Timeout(Duration(minutes: 3)));
 
+    testWidgets('the sound of a part of a video', (tester) async {
+      await tester.runAsync(() async {
+        const second = Duration(seconds: 1);
+        final audio = createSpeechAudio();
+        final clip = '${server.resolve('feed-clip.mp4')}';
+        final pcm = await audio.ofSource(clip, start: second, length: second);
+        expect(pcm.length, closeTo(16000, 1200));
+        expect(pcm.every((x) => x.isFinite && x.abs() <= 1.01), isTrue);
+        await expectLater(
+          audio.ofSource(
+            clip,
+            start: Duration.zero,
+            length: second,
+            cancelled: Future.value(),
+          ),
+          throwsA(isA<SpeechAudioException>()),
+        );
+        await expectLater(
+          audio.ofSource(
+            '${server.resolve('hi.wav')}',
+            start: Duration.zero,
+            length: second,
+          ),
+          throwsA(isA<SpeechAudioException>()),
+        );
+      });
+    });
+
     testWidgets('sound that is none fails', (tester) async {
       await tester.runAsync(
         () => expectLater(

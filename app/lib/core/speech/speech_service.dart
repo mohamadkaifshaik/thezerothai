@@ -34,17 +34,24 @@ class SpeechService {
   final SpeechPackDownloader _downloader;
   final SpokenLanguages spoken;
 
-  /// Whether this device can do it, known after [check]. No speech UI shows
-  /// before that, or where it cannot.
-  final available = ValueNotifier(false);
+  /// Whether this device can do it; null until [check] found out. No speech UI
+  /// shows before that, or where it cannot.
+  final available = ValueNotifier<bool?>(null);
 
-  /// Finds out, the first time it is called. Loading the engine costs a little,
-  /// so this waits until a screen would show something.
-  Future<void> check() => _checked ??= engine.supported().then(
-    (supported) => available.value = supported,
-    onError: (Object _) => false,
-  );
-  Future<void>? _checked;
+  /// Finds out, unless it can. Loading the engine costs a little, so this waits
+  /// until a screen would show something.
+  Future<void> check() async {
+    if (available.value ?? false) return;
+    try {
+      available.value = await (_checking ??= engine.supported());
+    } on Object {
+      available.value = false;
+    } finally {
+      _checking = null;
+    }
+  }
+
+  Future<bool>? _checking;
 
   /// Whether it was used before: the helpers are here, and a recording can be
   /// listened to. If not, the setup sheet comes first.

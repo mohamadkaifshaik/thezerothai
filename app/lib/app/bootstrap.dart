@@ -965,9 +965,9 @@ Future<Widget> bootstrap(
     database: database,
     projectId: firebaseApp.options.projectId,
   );
-  final voiceTranscripts = chatMedia == null
+  final chatTranscripts = chatMedia == null
       ? null
-      : buildVoiceTranscripts(
+      : buildChatTranscripts(
           speech: speech,
           images: chatMedia.images,
           vaultSession: vaultSession,
@@ -1128,7 +1128,7 @@ Future<Widget> bootstrap(
     groupChats: groupChats,
     chatMedia: chatMedia,
     speech: speech,
-    voiceTranscripts: voiceTranscripts,
+    chatTranscripts: chatTranscripts,
     messageHistory: messageHistory,
     messageBackup: messageBackup,
   );

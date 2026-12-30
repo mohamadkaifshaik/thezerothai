@@ -12,7 +12,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/voice_messages.dart';
 import 'package:dzeroth/features/messages/domain/voice_transcript.dart';
-import 'package:dzeroth/features/messages/domain/voice_transcripts.dart';
+import 'package:dzeroth/features/messages/domain/chat_transcripts.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
@@ -43,14 +43,14 @@ void main() {
   late FakeVoicePlayer player;
   late FakeSpeech speech;
   late FakeTranscriptStore store;
-  late VoiceTranscripts transcripts;
+  late ChatTranscripts transcripts;
 
   setUp(() {
     media = FakeChatMedia();
     player = FakeVoicePlayer();
     speech = FakeSpeech(here: packsFor(['hi', 'en', 'ur']));
     store = FakeTranscriptStore();
-    transcripts = VoiceTranscripts(
+    transcripts = ChatTranscripts(
       speech: speech.service,
       images: media.images,
       store: store,
@@ -76,7 +76,7 @@ void main() {
     RepositoryProvider<ChatImages>.value(value: media.images),
     RepositoryProvider<ChatMediaSends>.value(value: media.sends),
     RepositoryProvider<VoicePlayer>.value(value: player),
-    RepositoryProvider<VoiceTranscripts>.value(value: transcripts),
+    RepositoryProvider<ChatTranscripts>.value(value: transcripts),
   ];
 
   Future<pb.MessageAttachment> received() async {
@@ -332,7 +332,7 @@ void main() {
     );
     expect(find.byType(VoiceMessageView), findsOneWidget);
     expect(transcribe, findsNothing);
-    expect(speech.service.available.value, isFalse, reason: 'not even asked');
+    expect(speech.service.available.value, isNull, reason: 'not even asked');
   });
 
   testWidgets('no button where the engine is missing', (tester) async {

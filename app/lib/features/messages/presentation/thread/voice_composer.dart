@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/speech/speech_engine.dart';
@@ -15,10 +16,10 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/e2ee/sender/message_attachment.dart';
 import '../../domain/voice_messages.dart';
-import '../../domain/voice_transcripts.dart';
+import '../../domain/chat_transcripts.dart';
 import '../widgets/chat_image.dart' show watchChatImages;
 import '../widgets/voice_message.dart';
-import '../widgets/voice_transcript_view.dart' show watchVoiceTranscripts;
+import '../widgets/voice_transcript_view.dart' show watchTranscripts;
 import 'media_send_rows.dart' show maybeMediaSends;
 
 abstract final class VoiceRecordCopy {
@@ -261,7 +262,7 @@ Future<void> voiceToText(
   BuildContext context,
   VoiceComposer voice,
   ChatScope scope, {
-  required VoiceTranscripts transcripts,
+  required ChatTranscripts transcripts,
   required bool onMobileData,
   required void Function(String text) insert,
 }) async {
@@ -326,7 +327,7 @@ class VoiceRecordingBar extends StatelessWidget {
     final onText = this.onText;
     final transcripts = chat == null || onText == null
         ? null
-        : watchVoiceTranscripts(context);
+        : watchTranscripts(context, kFeatureLocalVoiceTranscribe);
     if (transcripts == null) return _row(context, null);
     unawaited(transcripts.speech.check());
     final onMobileData = watchOnMobileData(context);
@@ -351,7 +352,7 @@ class VoiceRecordingBar extends StatelessWidget {
             ),
           _row(
             context,
-            !transcripts.speech.available.value ||
+            transcripts.speech.available.value != true ||
                     voice.stage == VoiceStage.starting ||
                     (flow != null && flow.value is! SpeechIdle)
                 ? null

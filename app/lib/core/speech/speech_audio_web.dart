@@ -19,6 +19,27 @@ extension type _AudioBuffer._(JSObject _) implements JSObject {
   external JSFloat32Array getChannelData(int channel);
 }
 
+/// The video worker. Change the number with it: a page that is still open must
+/// not meet a newer worker.
+const kVideoWorkerUrl = 'video_worker.js?v=3';
+
+@JS('Worker')
+extension type _Worker._(JSObject _) implements JSObject {
+  external factory _Worker(String url);
+  external void postMessage(JSObject message);
+  external set onmessage(JSFunction handler);
+  external set onerror(JSFunction handler);
+  external void terminate();
+}
+
+extension type _Event._(JSObject _) implements JSObject {
+  external _Result get data;
+}
+
+extension type _Result._(JSObject _) implements JSObject {
+  external JSUint8Array? get pcm;
+}
+
 /// [SpeechAudio] with the browser's own decoders.
 class BrowserSpeechAudio implements SpeechAudio {
   const BrowserSpeechAudio();
@@ -47,11 +68,52 @@ class BrowserSpeechAudio implements SpeechAudio {
     }
   }
 
+  /// With the FFmpeg that also converts the videos of posts.
   @override
   Future<Float32List> ofSource(
     String source, {
     required Duration start,
     required Duration length,
     Future<void>? cancelled,
-  }) => throw const SpeechAudioException();
+  }) async {
+    final sound = Completer<Float32List>();
+    void fail() {
+      if (!sound.isCompleted) sound.completeError(const SpeechAudioException());
+    }
+
+    final worker = _Worker(kVideoWorkerUrl)
+      ..onmessage = ((_Event event) {
+        final pcm = event.data.pcm?.toDart;
+        if (pcm == null) return fail();
+        if (!sound.isCompleted) {
+          sound.complete(
+            pcm.buffer.asFloat32List(pcm.offsetInBytes, pcm.length ~/ 4),
+          );
+        }
+      }).toJS
+      ..onerror = ((JSObject _) => fail()).toJS;
+    unawaited(cancelled?.then((_) => fail()));
+    String seconds(Duration d) =>
+        (d.inMicroseconds / Duration.microsecondsPerSecond).toStringAsFixed(3);
+    try {
+      worker.postMessage(
+        {
+              'url': source,
+              'pcmCommand': [
+                ...['-v', 'error', '-protocol_whitelist', 'file'],
+                ...['-f', 'mov', '-ss', seconds(start), '-i', '/in/video'],
+                ...['-map', '0:a:0', '-t', seconds(length)],
+                ...['-ac', '1', '-ar', '$kSpeechSampleRate'],
+                ...['-f', 'f32le', 'sound.f32'],
+              ],
+            }.jsify()!
+            as JSObject,
+      );
+      return await sound.future.timeout(const Duration(minutes: 3));
+    } on Object {
+      throw const SpeechAudioException();
+    } finally {
+      worker.terminate();
+    }
+  }
 }

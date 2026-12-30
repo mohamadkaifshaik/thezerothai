@@ -96,7 +96,7 @@ import '../features/messages/data/video/device_chat_video_picker.dart';
 import '../features/messages/domain/chat_media_sends.dart';
 import '../features/messages/domain/chat_videos.dart';
 import '../features/messages/domain/voice_messages.dart';
-import '../features/messages/domain/voice_transcripts.dart';
+import '../features/messages/domain/chat_transcripts.dart';
 import '../features/messages/domain/history/message_backup.dart';
 import '../features/messages/domain/history/message_history.dart';
 import 'chat_media_wiring.dart';
@@ -215,7 +215,7 @@ class AppWidget extends StatefulWidget {
     this.groupChats,
     this.chatMedia,
     this.speech,
-    this.voiceTranscripts,
+    this.chatTranscripts,
     this.messageHistory,
     this.messageBackup,
     this.e2eeFlagApplied,
@@ -255,7 +255,7 @@ class AppWidget extends StatefulWidget {
   /// `local_video_captions`, `local_dictation`), and the voice messages it wrote
   /// down; null in tests that never hear anything.
   final SpeechService? speech;
-  final VoiceTranscripts? voiceTranscripts;
+  final ChatTranscripts? chatTranscripts;
 
   /// Where encrypted messages can be kept.
   final MessageHistory? messageHistory;
@@ -1322,8 +1322,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         ],
         if (widget.speech case final speech?)
           RepositoryProvider<SpeechService>.value(value: speech),
-        if (widget.voiceTranscripts case final transcripts?)
-          RepositoryProvider<VoiceTranscripts>.value(value: transcripts),
+        if (widget.chatTranscripts case final transcripts?)
+          RepositoryProvider<ChatTranscripts>.value(value: transcripts),
         RepositoryProvider.value(value: widget.moderationRepository),
         if (widget.moderationAdminRepository != null)
           RepositoryProvider<ModerationAdminRepository>.value(

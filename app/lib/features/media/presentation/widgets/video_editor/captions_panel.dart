@@ -16,6 +16,11 @@ import 'video_timeline.dart';
 /// The Captions tool: the spoken language and Generate (with
 /// [onGenerate]), a file to import, and the captions themselves. A tap on
 /// one ([onOpen]) opens it for correction in its place ([open]).
+///
+/// The server knows a few languages, which are a menu ([languageCode],
+/// [onLanguage]). This device knows many: they are a list of its own
+/// ([deviceLanguage], [onPickLanguage]), and how far it is shows under Generate
+/// ([progress]).
 class CaptionsPanel extends StatelessWidget {
   const CaptionsPanel({
     super.key,
@@ -32,6 +37,9 @@ class CaptionsPanel extends StatelessWidget {
     required this.onText,
     required this.onClose,
     required this.onRemove,
+    this.deviceLanguage,
+    this.onPickLanguage,
+    this.progress,
   });
 
   final bool wide;
@@ -53,6 +61,11 @@ class CaptionsPanel extends StatelessWidget {
   /// The open caption is corrected.
   final VoidCallback onClose;
   final VoidCallback onRemove;
+
+  /// The name of the language this device listens for; null: the server does.
+  final String? deviceLanguage;
+  final VoidCallback? onPickLanguage;
+  final Widget? progress;
 
   static const _languages = [
     ('en-US', 'English (US)'),
@@ -82,6 +95,8 @@ class CaptionsPanel extends StatelessWidget {
               ),
             ),
           ),
+        if (progress case final progress?)
+          EditorSection(wide: wide, child: progress),
         if (captions.isEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -185,6 +200,19 @@ class CaptionsPanel extends StatelessWidget {
   );
 
   Widget _language() {
+    if (deviceLanguage case final name?) {
+      return Semantics(
+        button: true,
+        label: 'Spoken language, $name',
+        excludeSemantics: true,
+        onTap: busy ? null : onPickLanguage,
+        child: AppInkWell(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          onTap: busy ? null : onPickLanguage,
+          child: _languagePill(name),
+        ),
+      );
+    }
     final name = _languages.firstWhere((l) => l.$1 == languageCode).$2;
     return PopupMenuButton<String>(
       tooltip: 'Spoken language',
@@ -204,44 +232,46 @@ class CaptionsPanel extends StatelessWidget {
       ],
       child: AppFocusEdge(
         shape: const StadiumBorder(),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            border: Border.all(color: EditorColors.fieldEdge),
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: Row(
-            spacing: AppSpacing.sm,
-            children: [
-              const DzIcon(
-                DzIcons.globe,
-                size: AppIconSize.sm,
-                color: EditorColors.onButton,
-              ),
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: EditorColors.onButton,
-                    fontSize: AppFontSize.label,
-                    fontWeight: AppTypeTokens.weightLabel,
-                  ),
-                ),
-              ),
-              const DzIcon(
-                DzIcons.chevronDown,
-                size: AppIconSize.sm,
-                color: EditorColors.onButton,
-              ),
-            ],
-          ),
-        ),
+        child: _languagePill(name),
       ),
     );
   }
+
+  Widget _languagePill(String name) => Container(
+    constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      border: Border.all(color: EditorColors.fieldEdge),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+    ),
+    child: Row(
+      spacing: AppSpacing.sm,
+      children: [
+        const DzIcon(
+          DzIcons.globe,
+          size: AppIconSize.sm,
+          color: EditorColors.onButton,
+        ),
+        Expanded(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: EditorColors.onButton,
+              fontSize: AppFontSize.label,
+              fontWeight: AppTypeTokens.weightLabel,
+            ),
+          ),
+        ),
+        const DzIcon(
+          DzIcons.chevronDown,
+          size: AppIconSize.sm,
+          color: EditorColors.onButton,
+        ),
+      ],
+    ),
+  );
 }
 
 String _times(VideoCaption cue) =>

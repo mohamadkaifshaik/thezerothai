@@ -6,11 +6,13 @@ import 'package:dzeroth/core/speech/speech_flow.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
+import 'package:dzeroth/features/messages/domain/chat_videos.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:dzeroth/features/messages/domain/voice_messages.dart';
 import 'package:dzeroth/features/messages/domain/voice_transcript.dart';
-import 'package:dzeroth/features/messages/domain/voice_transcripts.dart';
+import 'package:dzeroth/features/messages/domain/chat_transcripts.dart';
 import 'package:dzeroth/features/messages/presentation/thread/attachment_view.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/chat_video.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/settings/presentation/speech_settings_sheet.dart';
@@ -24,8 +26,10 @@ import 'package:material_ui/material_ui.dart';
 import '../support/fakes/fake_chat_media.dart';
 import '../support/fakes/fake_speech.dart';
 import '../support/fakes/fake_transcripts.dart';
+import '../support/fakes/fake_video_controller.dart';
 import '../support/fakes/fake_voice.dart';
 import '../support/fakes/scheduled_flags.dart';
+import '../support/helpers/readable_check.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 
@@ -34,6 +38,23 @@ import '../support/helpers/screen_looks.dart';
 
 const _chat = ChatScope.conversation('c1');
 const _said = 'I am at the station, the train is ten minutes late.';
+
+class _Stage implements ChatVideoStage {
+  @override
+  Future<StagedChatVideo> open(
+    ChatVideoReader video, {
+    void Function(double done)? onProgress,
+  }) async =>
+      StagedChatVideo(Uri.parse('http://127.0.0.1:1/x.mp4'), () async {});
+}
+
+class _Video extends ChatVideoReader {
+  _Video(ChatImages images)
+    : super(images, _chat, pb.MessageAttachment(), messageId: 'm1');
+
+  @override
+  Future<Uint8List> poster() async => Uint8List(1);
+}
 
 void main() {
   setUpAll(loadScreenFonts);
@@ -62,7 +83,7 @@ void main() {
     final player = FakeVoicePlayer();
     final store = FakeTranscriptStore();
     final speech = FakeSpeech(here: packsFor(['en']));
-    final transcripts = VoiceTranscripts(
+    final transcripts = ChatTranscripts(
       speech: speech.service,
       images: media.images,
       store: store,
@@ -98,7 +119,7 @@ void main() {
         providers: [
           RepositoryProvider<ChatImages>.value(value: media.images),
           RepositoryProvider<VoicePlayer>.value(value: player),
-          RepositoryProvider<VoiceTranscripts>.value(value: transcripts),
+          RepositoryProvider<ChatTranscripts>.value(value: transcripts),
         ],
         child: BlocProvider<OnboardingBloc>.value(
           value: onboardingWithFlags({kFeatureLocalVoiceTranscribe}),
@@ -144,6 +165,57 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText, kTabletLight]);
+
+  // Not [pictureScreen]: the player under the captions has a seek bar that shows
+  // no keyboard focus and a tap area without a name, which are not theirs.
+  for (final look in [kPhoneLight, kPhoneLargeText, kDesktopDark]) {
+    testWidgets('chat_video_captions, ${look.name}', (tester) async {
+      WidgetsApp.debugAllowBannerOverride = false;
+      addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+      final media = FakeChatMedia();
+      final store = FakeTranscriptStore();
+      final speech = FakeSpeech(here: packsFor(['en']));
+      final transcripts = ChatTranscripts(
+        speech: speech.service,
+        images: media.images,
+        store: store,
+      );
+      store.kept[(_chat, 'm1')] = VoiceTranscript(
+        languageCode: 'en',
+        words: wordsOf(_said),
+      );
+      late FakeVideoController player;
+      await show(
+        tester,
+        look,
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<ChatImages>.value(value: media.images),
+            RepositoryProvider<ChatTranscripts>.value(value: transcripts),
+          ],
+          child: BlocProvider<OnboardingBloc>.value(
+            value: onboardingWithFlags({kFeatureLocalVideoCaptions}),
+            child: ChatVideoScreen(
+              video: _Video(media.images),
+              stage: _Stage(),
+              createPlayer: (address) => player = FakeVideoController(
+                address,
+                length: const Duration(seconds: 72),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(ChatVideoScreen.captionsKey));
+      await tester.pumpAndSettle();
+      await player.pause();
+      await player.seekTo(const Duration(seconds: 2));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, 'chat_video_captions_${look.name}');
+      expect(await faintInk(tester), isEmpty);
+    });
+  }
 
   pictureScreen('speech_setup', (tester, look) async {
     final speech = FakeSpeech();

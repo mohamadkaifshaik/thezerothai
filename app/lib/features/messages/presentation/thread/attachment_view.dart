@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../domain/chat_file_format.dart';
 import '../../domain/chat_images.dart';
@@ -12,7 +13,7 @@ import '../widgets/chat_video.dart';
 import '../widgets/file_message.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/voice_message.dart';
-import '../widgets/voice_transcript_view.dart' show readVoiceTranscripts;
+import '../widgets/voice_transcript_view.dart' show readTranscripts;
 
 /// What a bubble of [scope] shows of [attachment], or null without one.
 ///
@@ -37,7 +38,8 @@ BubbleAttachment? bubbleAttachment(
       return BubbleAttachment(
         said: 'a voice message, ${_spoken(duration)}',
         framed: false,
-        openParts: readVoiceTranscripts(context) != null,
+        openParts:
+            readTranscripts(context, kFeatureLocalVoiceTranscribe) != null,
         actionLabel: VoiceCopy.playOrPause,
         onAction: () => unawaited(
           toggleVoice(

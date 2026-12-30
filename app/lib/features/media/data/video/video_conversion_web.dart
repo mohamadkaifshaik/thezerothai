@@ -5,11 +5,10 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/speech/speech_audio_web.dart' show kVideoWorkerUrl;
 import '../../domain/processing_cancellation.dart';
 import '../../domain/video_edit.dart';
 import 'video_conversion.dart';
-
-const _videoWorkerUrl = 'video_worker.js?v=2';
 
 @JS('Worker')
 extension type _Worker._(JSObject _) implements JSObject {
@@ -39,7 +38,7 @@ Future<List<Uint8List>> extractCaptionSegments(
   ProcessingCancellation cancellation,
 ) async {
   final done = Completer<List<Uint8List>>();
-  final worker = _Worker(_videoWorkerUrl);
+  final worker = _Worker(kVideoWorkerUrl);
   const error = FormatException('Could not read audio from this video.');
   try {
     worker.onmessage = ((_Event event) {
@@ -88,7 +87,7 @@ Future<ConvertedClip> convertClip(
   Duration? coverAt,
 }) async {
   final done = Completer<ConvertedClip>();
-  final worker = _Worker(_videoWorkerUrl);
+  final worker = _Worker(kVideoWorkerUrl);
   final artwork = [
     for (final (index, layer) in layers.indexed)
       (path: 'overlay-$index.png', layer: layer),
