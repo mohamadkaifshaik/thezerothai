@@ -549,6 +549,42 @@ func TestScheduled_Integration_Transitions(t *testing.T) {
 		}
 	})
 
+	t.Run("needs-Plus keeps the text until it is dismissed", func(t *testing.T) {
+		p := mk(7)
+		if len(p.Draft.Media) == 0 {
+			t.Fatal("the seeded draft has no media to lose")
+		}
+		tr := ScheduledTransition{To: ScheduledFailed, Failure: FailureNeedsPlus, KeepText: p.Draft.Text}
+		if _, ok, err := e.repo.TransitionScheduled(ctx, p.Ref(), tr, schedNow, itTTL); err != nil || !ok {
+			t.Fatalf("applied=%v err=%v", ok, err)
+		}
+		raw := e.raw(t, "alice", p.ID)
+		draft, _ := raw["draft"].(map[string]any)
+		exp, _ := raw["expireAt"].(time.Time)
+		if len(draft) != 1 || draft["text"] != p.Draft.Text || raw["failure"] != "NEEDS_PLUS" || !exp.Equal(schedNow.Add(itTTL)) {
+			t.Errorf("stored = %v", raw)
+		}
+		listed, err := e.repo.ListScheduled(ctx, "alice", nil, MaxLimit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, it := range listed {
+			if it.ID == p.ID {
+				found = it.Draft != nil && it.Draft.Text == p.Draft.Text && len(it.Draft.Media) == 0
+			}
+		}
+		if !found {
+			t.Error("the list does not return the kept text")
+		}
+		if _, changed, err := e.repo.CancelScheduled(ctx, "alice", p.ID, schedNow, itTTL); err != nil || !changed {
+			t.Fatalf("dismiss: changed=%v err=%v", changed, err)
+		}
+		if raw := e.raw(t, "alice", p.ID); raw["draft"] != nil || raw["status"] != "CANCELLED" {
+			t.Errorf("dismissed = %v, want the text gone", raw)
+		}
+	})
+
 	t.Run("published clears the draft and sets the post id", func(t *testing.T) {
 		p := mk(2)
 		if _, ok, err := e.repo.TransitionScheduled(ctx, p.Ref(), ScheduledTransition{To: ScheduledPublished, PostID: "1234567890123456789"}, schedNow, itTTL); err != nil || !ok {
