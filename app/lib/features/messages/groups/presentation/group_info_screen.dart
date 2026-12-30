@@ -34,7 +34,7 @@ import '../../../beacons/presentation/widgets/cards/plan_line.dart';
 import '../../../beacons/presentation/widgets/cards/plan_view_builder.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../domain/group_chats.dart';
-import '../groups_feature_flag.dart';
+import '../domain/groups_feature_flag.dart';
 import '../../presentation/widgets/message_search_panel.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';

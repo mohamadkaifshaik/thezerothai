@@ -11,7 +11,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/articles/data/article_local_drafts.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
-import 'package:dzeroth/features/articles/presentation/article_text_controller.dart';
+import 'package:dzeroth/features/articles/presentation/editor/article_text_controller.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
 import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/media/data/upload/media_repository.dart';

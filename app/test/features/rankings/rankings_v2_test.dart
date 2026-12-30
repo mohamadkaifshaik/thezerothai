@@ -6,7 +6,7 @@ import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_state.dart';
 import 'package:dzeroth/features/rankings/presentation/rankings_error_messages.dart';
-import 'package:dzeroth/features/rankings/presentation/screens/rankings_screen.dart';
+import 'package:dzeroth/features/rankings/presentation/rankings_screen.dart';
 import 'package:dzeroth/features/rankings/presentation/widgets/rank_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

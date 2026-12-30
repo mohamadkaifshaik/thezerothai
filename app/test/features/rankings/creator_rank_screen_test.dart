@@ -11,7 +11,7 @@ import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/creator_rank_cubit.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
-import 'package:dzeroth/features/rankings/presentation/screens/creator_rank_screen.dart';
+import 'package:dzeroth/features/rankings/presentation/creator_rank_screen.dart';
 import 'package:dzeroth/features/rankings/presentation/widgets/place_history.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_bloc/flutter_bloc.dart';

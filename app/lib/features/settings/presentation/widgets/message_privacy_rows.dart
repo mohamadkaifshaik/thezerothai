@@ -8,7 +8,7 @@ import '../../../../core/storage/app_database.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../messages/groups/groups_feature_flag.dart';
+import '../../../messages/groups/domain/groups_feature_flag.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_event.dart';

@@ -22,7 +22,7 @@ import '../../domain/chat_images.dart';
 import '../../domain/chat_media_sends.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../groups/domain/group_chats.dart';
-import '../../groups/groups_feature_flag.dart';
+import '../../groups/domain/groups_feature_flag.dart';
 import 'media_send_rows.dart' show maybeMediaSends;
 
 /// The wire name of FEATURE_MESSAGE_FORWARD: forwarding messages between

@@ -7,7 +7,7 @@ import '../../presentation/messaging_error_messages.dart';
 import '../../domain/message_controls.dart' show messageTimerLabel;
 import '../domain/group_chats.dart' show GroupLocalPreview, GroupThreadItem;
 import '../domain/group_crypto.dart';
-import '../groups_feature_flag.dart';
+import '../domain/groups_feature_flag.dart';
 import '../domain/group_crypto_ports.dart'
     show GroupMessageLocalState, GroupRepair;
 

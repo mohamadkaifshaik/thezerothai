@@ -66,7 +66,7 @@ import '../../../moderation/data/moderation_repository.dart';
 import '../../presentation/report_conversation.dart' show reportGroupMessage;
 import '../domain/group_chats.dart';
 import '../domain/group_crypto_ports.dart' show GroupRepair;
-import '../groups_feature_flag.dart' show kFeatureGroupsReset;
+import '../domain/groups_feature_flag.dart' show kFeatureGroupsReset;
 import 'group_copy.dart';
 import 'group_cubits.dart';
 import 'group_feed_items.dart';

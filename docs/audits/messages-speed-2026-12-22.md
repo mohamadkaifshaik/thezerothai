@@ -9,7 +9,7 @@ What an encrypted thread and the inbox decrypt and how long they take to show, m
 - **Counts** (messages decrypted from the vault) are exact. They were the same in every run and are the same on any computer.
 - **Times** are of a debug build on a shared 4-CPU cloud machine (Xeon 2.1 GHz). Compare them only with each other. They are not phone times, and the frame times leave out the GPU.
 - Each run opens a thread 5 times (the median counts) and scrolls 720 frames.
-- Before: 4 runs of the harness commit, two at the start and two right after the last "after" run. After: 2 runs. The tables give the lowest and highest run. The raw files are beside this one.
+- Before: 4 runs of the harness commit, two at the start and two right after the last "after" run. After: 2 runs. The tables give the lowest and highest run. The raw files are in [`data/`](data/).
 
 ## Messages decrypted
 

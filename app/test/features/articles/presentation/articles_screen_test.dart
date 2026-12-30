@@ -21,7 +21,7 @@ import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/articles/data/rpc_articles_repository.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
-import 'package:dzeroth/features/articles/presentation/article_text_controller.dart';
+import 'package:dzeroth/features/articles/presentation/editor/article_text_controller.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';

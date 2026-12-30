@@ -14,7 +14,7 @@ import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
-import '../../messages/groups/groups_feature_flag.dart';
+import '../../messages/groups/domain/groups_feature_flag.dart';
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
 import '../../messages/domain/messaging_feature_flag.dart'
     show kFeatureAndroidPushPreview;

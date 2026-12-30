@@ -40,9 +40,11 @@ AGENTS.md
 
 # firebase auth:export dumps contain user PII; never commit
 users.json
-# docs/ is local-only scratch except the tracked subfolders re-included below ("docs/*", not "docs/": git cannot re-include a file
-# whose parent directory is excluded).
+# docs/ is local-only scratch except the index and the subfolders re-included below ("docs/*", not "docs/": git cannot
+# re-include a file whose parent directory is excluded). A new tracked subfolder needs a line here, or git skips its files.
 docs/*
+!docs/README.md
+!docs/guides/
 !docs/design/
 !docs/runbooks/
 !docs/audits/

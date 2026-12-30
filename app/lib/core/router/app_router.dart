@@ -15,7 +15,7 @@ import '../../features/messages/domain/conversation_id.dart'
     show kConversationIdPattern;
 import '../../features/messages/domain/messaging_feature_flag.dart';
 import '../../features/messages/domain/messaging_feature_gate.dart';
-import '../../features/messages/groups/groups_feature_flag.dart';
+import '../../features/messages/groups/domain/groups_feature_flag.dart';
 import '../../features/messages/groups/presentation/group_routes.dart';
 import '../../features/search/domain/search_feature_flags.dart';
 import '../../features/notifications/domain/notification_prefs.dart';

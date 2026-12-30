@@ -18,7 +18,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_cod
 import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as cpb;
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;

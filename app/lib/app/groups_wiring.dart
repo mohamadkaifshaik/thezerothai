@@ -17,7 +17,7 @@ import '../features/messages/groups/data/groups_repository.dart';
 import '../features/messages/groups/data/vault_group_state_store.dart';
 import '../features/messages/groups/domain/group_chats.dart';
 import '../features/messages/groups/domain/group_crypto.dart';
-import '../features/messages/groups/groups_feature_flag.dart';
+import '../features/messages/groups/domain/groups_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'session_wiring.dart';

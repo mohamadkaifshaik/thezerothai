@@ -29,7 +29,7 @@ place of `sort.SliceStable`, no duplicate skip, and `<=` in place of `<` at the 
 
 ## Baseline
 
-The raw output is in [`timeline-merge-baseline-2026-12-20.txt`](timeline-merge-baseline-2026-12-20.txt). It was taken at `bc17098` on 4 vCPU
+The raw output is in [`timeline-merge-baseline-2026-12-20.txt`](data/timeline-merge-baseline-2026-12-20.txt). It was taken at `bc17098` on 4 vCPU
 Intel Xeon @ 2.30 GHz, go1.26, with `-count=10`.
 
 | Benchmark | sec/op | B/op | allocs/op |
@@ -49,7 +49,7 @@ From `backend/`:
 ```sh
 go install golang.org/x/perf/cmd/benchstat@latest
 go test -run '^$' -bench 'MergeHome|MarkRefills|TimelineMerge' -benchmem -count=10 ./internal/timeline/ > new.txt
-benchstat ../docs/audits/timeline-merge-baseline-2026-12-20.txt new.txt
+benchstat ../docs/audits/data/timeline-merge-baseline-2026-12-20.txt new.txt
 go test -race -run Diff ./internal/timeline/
 ```
 
@@ -64,7 +64,7 @@ Absolute times depend on the machine. Compare runs from the same machine, and re
 - `markRefills` reads its cut off the same heap.
 
 The differential and property tests pass unchanged. The raw output is in
-[`timeline-merge-m3-2026-12-20.txt`](timeline-merge-m3-2026-12-20.txt). Same machine, `-count=10`, benchstat against the baseline:
+[`timeline-merge-m3-2026-12-20.txt`](data/timeline-merge-m3-2026-12-20.txt). Same machine, `-count=10`, benchstat against the baseline:
 
 | Benchmark | Before | After | Change | B/op before → after |
 |---|---:|---:|---:|---:|
@@ -130,7 +130,7 @@ All four milestones together (M1's fixes merged into the M2→M3→M4 stack) on 
 - `go test -race -shuffle=on ./...` passes in all 62 packages.
 - Only backend Go files and this audit directory changed. There are no proto, Firestore schema or Flutter changes.
 
-**Final comparison.** Main's code and the final code ran interleaved on the same machine, 10 samples each. Main ran a second time to measure noise: every row of that comparison is `~` (p ≥ 0.143). The raw data is in `timeline-merge-final-2026-12-20.txt`.
+**Final comparison.** Main's code and the final code ran interleaved on the same machine, 10 samples each. Main ran a second time to measure noise: every row of that comparison is `~` (p ≥ 0.143). The raw data is in [`timeline-merge-final-2026-12-20.txt`](data/timeline-merge-final-2026-12-20.txt).
 
 | Benchmark | main | final | time | bytes/op | allocs/op |
 |---|---:|---:|---:|---:|---:|

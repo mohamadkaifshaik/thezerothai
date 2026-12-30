@@ -16,7 +16,7 @@ import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/domain/message_pins.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/thread/forward_messages.dart';
 import 'package:dzeroth/features/messages/presentation/thread/message_menu.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';

@@ -46,7 +46,7 @@ import '../domain/share_post_target.dart';
 import 'bloc/message_suggestions_cubit.dart';
 import 'bloc/recipient_picker_cubit.dart';
 import 'bloc/share_post_cubit.dart';
-import '../groups/groups_feature_flag.dart';
+import '../groups/domain/groups_feature_flag.dart';
 import 'message_dialog.dart';
 import 'messaging_error_messages.dart';
 import 'open_conversation.dart';

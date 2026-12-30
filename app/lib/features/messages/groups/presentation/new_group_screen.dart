@@ -24,7 +24,7 @@ import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../beacons/presentation/widgets/cards/plan_line.dart';
 import '../../domain/people_source.dart';
 import '../domain/group_chats.dart';
-import '../groups_feature_flag.dart';
+import '../domain/groups_feature_flag.dart';
 import 'group_copy.dart';
 import 'group_member_picker.dart';
 import 'group_people_list.dart';

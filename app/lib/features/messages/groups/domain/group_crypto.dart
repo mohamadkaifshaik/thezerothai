@@ -32,7 +32,7 @@ import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 import '../../domain/e2ee/sender/encrypted_sender.dart'
     show sendErrorName, sendOutcomeUnknown;
 import '../../domain/e2ee/sender/message_content_codec.dart';
-import '../groups_feature_flag.dart' show kMaxGroupDevices;
+import 'groups_feature_flag.dart' show kMaxGroupDevices;
 import 'group_crypto_ports.dart';
 
 part 'group_outbox.dart';
