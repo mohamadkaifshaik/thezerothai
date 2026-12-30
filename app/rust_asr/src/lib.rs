@@ -214,13 +214,13 @@ pub unsafe extern "C" fn dz_asr_file_new(
 
 /// The next words: `{"p":0.42,"w":[["नमस्ते",320,760,false]]}`. `p` is how much of the recording is done; a word has its
 /// text, its start and end in milliseconds, and whether it is written without a space before it (a line break is such a
-/// word). NULL at the end.
+/// word). An empty text at the end; NULL only when it failed.
 ///
 /// # Safety
 /// `file` is NULL or not freed yet.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dz_asr_file_next(file: *mut DzFile) -> *const c_char {
-    unsafe { answer(file, |f| &mut f.said, DzFile::next) }
+    unsafe { answer(file, |f| &mut f.said, |f| Some(f.next())) }
 }
 
 /// # Safety

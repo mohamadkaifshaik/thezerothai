@@ -97,9 +97,46 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The speech engine for the browser, apart from the MLS wasm for the same reason and from the deploy job: no third-party
+  # build script meets a credential, or the encryption's build. `sha256` is empty while app/rust_asr/vendor/tinyasr is not
+  # there; the app is then deployed without speech to text.
+  speech-web:
+    name: Build the speech wasm (no credentials)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust (for the speech wasm build)
+        uses: ./.github/actions/setup-rust
+        with:
+          version: "1.100.0"
+          targets: wasm32-unknown-unknown
+
+      - name: make speech-web
+        id: build
+        run: |
+          set -euo pipefail
+          make speech-web
+          [ ! -f app/web/asr/dz_asr.wasm ] || echo "sha256=$(sha256sum app/web/asr/dz_asr.wasm | cut -d' ' -f1)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build.outputs.sha256 != ''
+        with:
+          name: speech-web
+          path: app/web/asr/dz_asr.wasm
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
     name: Build, validate, promote dev
-    needs: [crypto-web]
+    needs: [crypto-web, speech-web]
     runs-on: ubuntu-latest
     environment: dev
     # Budget: builds + index wait (<= 12) + media-screen (<= 10 + 5) + promote (<= 30) + recover (<= 8) must fit, so the step timeouts below always fire
@@ -208,6 +245,19 @@ jobs:
             echo "::error::the downloaded MLS wasm does not match the hash the crypto-web job reported"
             exit 1
           fi
+
+      - name: Download the speech wasm
+        if: needs.speech-web.outputs.sha256 != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: speech-web
+          path: app/web/asr
+
+      - name: Check the speech wasm (the hash the build job reported)
+        if: needs.speech-web.outputs.sha256 != ''
+        env:
+          EXPECTED_SHA256: ${{ needs.speech-web.outputs.sha256 }}
+        run: echo "$EXPECTED_SHA256  app/web/asr/dz_asr.wasm" | sha256sum --check --strict
 
       - name: The sign-in domain is a host name
         env:

@@ -85,10 +85,12 @@ fn main() {
             assert!(!file.is_null(), "{pack} does not know {lang}");
             loop {
                 let next = dz_asr_file_next(file);
-                if next.is_null() {
+                assert!(!next.is_null(), "it failed");
+                let next = CStr::from_ptr(next).to_str().unwrap();
+                if next.is_empty() {
                     break;
                 }
-                for word in CStr::from_ptr(next).to_str().unwrap().split("[\"").skip(1) {
+                for word in next.split("[\"").skip(1) {
                     text.push_str(word.split("\",").next().unwrap());
                     text.push(' ');
                 }

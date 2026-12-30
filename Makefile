@@ -56,6 +56,7 @@ help:
 	@echo "  make e2ee-smoke                         # encrypted-messaging smoke test: emulators + real API + Dart scenario (~5 min)"
 	@echo "  make crypto-test                        # MLS core (crypto/): fmt, clippy, host tests"
 	@echo "  make crypto-web                         # build the MLS wasm binding into app/web/mls/ (not committed)"
+	@echo "  make speech-web                         # build the speech engine for the browser into app/web/asr/ (not committed)"
 	@echo "  make drift-worker                       # rebuild app/web/drift_worker.js from the locked drift source"
 
 ## proto: buf lint + buf breaking (tolerant of a missing 'main' baseline, e.g. first commit) + generate.
@@ -295,6 +296,13 @@ crypto-test:
 ## wasm32-unknown-unknown target and wasm-bindgen CLI 0.2.130. The output is gitignored.
 crypto-web:
 	bash scripts/crypto/build-web.sh
+
+.PHONY: speech-web
+
+## speech-web: build the speech engine (app/rust_asr) into app/web/asr/ and print its size. Builds nothing, and says so,
+## while the engine's source is not vendored. The output is gitignored.
+speech-web:
+	bash scripts/asr/build-web.sh
 
 .PHONY: drift-worker
 

@@ -106,8 +106,11 @@ impl DzFile {
         })
     }
 
-    pub(crate) fn next(&mut self) -> Option<String> {
-        let words = self.work.next()?;
+    /// Empty at the end, so that the end is never taken for a failure or a failure for the end.
+    pub(crate) fn next(&mut self) -> String {
+        let Some(words) = self.work.next() else {
+            return String::new();
+        };
         // The last piece ends where the speech does, not where the recording does.
         let done = match self.work.position() / self.work.duration().max(f32::MIN_POSITIVE) {
             part if part < 0.995 => format!("{part:.2}"),
@@ -116,7 +119,7 @@ impl DzFile {
         let mut out = format!("{{\"p\":{done},\"w\":");
         json::words(&mut out, &words);
         out.push('}');
-        Some(out)
+        out
     }
 }
 

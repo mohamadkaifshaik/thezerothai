@@ -143,11 +143,11 @@ fn writes_a_recording_piece_by_piece() {
         dz_asr_model_close(model);
         let (mut all, mut last) = (Vec::new(), String::new());
         loop {
-            let next = dz_asr_file_next(file);
-            if next.is_null() {
+            let next = text(dz_asr_file_next(file));
+            if next.is_empty() {
                 break;
             }
-            last = text(next);
+            last = next;
             all.extend(words(&last));
         }
         dz_asr_file_free(file);
@@ -172,7 +172,9 @@ fn writes_nothing_for_silence_or_an_unknown_language() {
         let model = hindi_model();
         let file = dz_asr_file_new(model, quiet.as_ptr(), quiet.len(), c"hi".as_ptr());
         assert!(!file.is_null());
-        assert!(dz_asr_file_next(file).is_null());
+        // The end, and no failure; also when asked again.
+        assert_eq!(text(dz_asr_file_next(file)), "");
+        assert_eq!(text(dz_asr_file_next(file)), "");
         dz_asr_file_free(file);
         assert!(dz_asr_file_new(model, quiet.as_ptr(), quiet.len(), c"ta".as_ptr()).is_null());
         assert!(dz_asr_live_new(model, c"ta".as_ptr()).is_null());

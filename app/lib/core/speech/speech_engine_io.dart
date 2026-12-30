@@ -308,7 +308,7 @@ Future<void> _work(({String library, SendPort answers}) start) async {
         try {
           while (!ended.contains(job)) {
             final json = native.next(file);
-            if (json == null) break;
+            if (json.isEmpty) break;
             answer(job, json);
             // Hears a stop between two pieces.
             await Future<void>.delayed(Duration.zero);
@@ -510,7 +510,9 @@ class _Native {
     );
   });
 
-  String? next(Pointer<Void> file) => _text(_next(file));
+  /// The next words; empty at the end.
+  String next(Pointer<Void> file) =>
+      _text(_next(file)) ?? (throw const SpeechEngineException());
 
   Pointer<Void> newLive(_Follow work) => using(
     (arena) => _made(

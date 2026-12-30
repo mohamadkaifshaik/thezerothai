@@ -665,7 +665,7 @@ jobs:
   # tests use real models (38 MB, checked by hash, cached). While the engine is not in the repository there is nothing to
   # build, and this job only makes sure that nobody in prod can be promised it.
   speech:
-    name: speech (engine crate - fmt, clippy, tests with models, cargo-deny)
+    name: speech (engine crate - fmt, clippy, tests with models, cargo-deny; the web worker)
     needs: [changes]
     if: needs.changes.outputs.speech != 'false'
     runs-on: ubuntu-latest
@@ -679,6 +679,7 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           version: ${{ env.RUST_VERSION }}
+          targets: wasm32-unknown-unknown
           components: rustfmt clippy
           cargo-deny: "true"
 
@@ -715,6 +716,15 @@ jobs:
           DZ_ASR_MODELS=$PWD/models cargo test --locked --release
           cargo clippy --locked --release --all-targets -- -D warnings
           cargo deny --locked --config ../../crypto/deny.toml check
+
+      # Without the engine: only how the worker keeps its files.
+      - name: The web worker
+        env:
+          DZ_ASR_MODELS: ${{ steps.engine.outputs.here == 'true' && format('{0}/app/rust_asr/models', github.workspace) || '' }}
+        run: |
+          set -euo pipefail
+          make speech-web
+          node --test app/test/web/asr_worker_test.mjs
 
   # Summary under the required check name. always(): GitHub counts a skipped required check as passed, so this job must
   # run, and fail, when any job above failed or was cancelled. A job is expected to be `skipped` exactly when `changes`
