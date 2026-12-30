@@ -11,7 +11,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
-// brandVerifiedField is users/{uid}.verified: the team-verified brand tick (the teal tick), written only here, for
+// brandVerifiedField is users/{uid}.verified: the team-verified brand tick (the gold tick), written only here, for
 // `opsctl identity brand-verify|brand-unverify`.
 const brandVerifiedField = "verified"
 

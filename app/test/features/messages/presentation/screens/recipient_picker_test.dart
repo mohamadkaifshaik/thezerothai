@@ -255,7 +255,10 @@ void main() {
           findsOneWidget,
         );
         if (kind == null) {
-          expect(find.bySemanticsLabel(RegExp('Verified')), findsNothing);
+          expect(
+            find.bySemanticsLabel(RegExp('Verified brand|Plus subscriber')),
+            findsNothing,
+          );
         }
         handle.dispose();
       });

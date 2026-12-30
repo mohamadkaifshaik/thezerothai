@@ -231,20 +231,25 @@ void main() {
       expect(find.byIcon(Icons.verified), findsNothing);
     });
 
-    testWidgets('a brand has the teal tick, a subscriber the blue one, at '
+    testWidgets('a brand has the gold tick, a subscriber the teal one, at '
         'the panel size', (tester) async {
       await open(tester, view(verified: true, subscriber: true));
       expect(
         tester.widget<VerifiedBadge>(find.byType(VerifiedBadge)).kind,
         VerifiedKind.brand,
       );
+      // The panel is black in both themes, so the ticks are the dark ones.
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.verified)).color,
+        AppPhotoPanel.tickBrand,
+      );
       await open(tester, view(subscriber: true));
       final badge = tester.widget<VerifiedBadge>(find.byType(VerifiedBadge));
-      expect(badge.kind, VerifiedKind.person);
+      expect(badge.kind, VerifiedKind.plus);
       expect(badge.size, AppIconSize.sm);
       expect(
         tester.widget<Icon>(find.byIcon(Icons.verified)).color,
-        AppPhotoPanel.verified,
+        AppPhotoPanel.tickPlus,
       );
     });
 
@@ -734,12 +739,12 @@ void main() {
       );
     });
 
-    testWidgets('a subscriber has the blue tick after the name', (
+    testWidgets('a subscriber has the teal tick after the name', (
       tester,
     ) async {
       await openPhone(tester, view(subscriber: true));
       final badge = tester.widget<VerifiedBadge>(find.byType(VerifiedBadge));
-      expect(badge.kind, VerifiedKind.person);
+      expect(badge.kind, VerifiedKind.plus);
       expect(badge.size, AppIconSize.sm);
       expect(find.textContaining('Harbour Daily'), findsOneWidget);
     });

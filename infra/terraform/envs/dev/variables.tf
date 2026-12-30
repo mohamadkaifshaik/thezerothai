@@ -856,7 +856,7 @@ variable "feature_profile_snapshot_percent" {
 }
 
 variable "feature_verified_ticks" {
-  description = "FEATURE_VERIFIED_TICKS rollout mode for the verified ticks on accounts (brand teal, paid-subscriber blue): off | allowlist | percent | on. Default off; ramp deliberately."
+  description = "FEATURE_VERIFIED_TICKS rollout mode for the verified ticks on accounts (brand gold, paid-subscriber teal): off | allowlist | percent | on. Default off; ramp deliberately."
   type        = string
   default     = "off"
 
