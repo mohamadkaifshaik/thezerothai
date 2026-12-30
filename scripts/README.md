@@ -15,6 +15,7 @@ Bash, and two Python checks. Most run through `make` or a workflow; the header o
 | `ci/timings/` | How long tests take, used to balance the shards. Refresh with `ci/refresh-timings.sh`. | `ci/shard.sh` |
 | [promotion/](promotion/README.md) | Everything that decides if a release may go on | the deploy and release workflows |
 | `crypto/` | Builds the web encryption module; checks the Rust advisory policy | `make crypto-web`, `make crypto-test` |
+| `asr/` | The speech engine: `vendor-engine.sh` copies its source in, `build-web.sh` builds it for the browser, `fetch-models.sh` gets models for tests, `publish-models.sh` puts them into our bucket. They read the files and hashes from the app (`models.sh`). | `make speech-web`, CI; the owner, by hand |
 | `csp/` | Checks the script hashes in the Content-Security-Policy | `make flutter-analyze` |
 | `auth/` | Sign-in settings that Terraform cannot manage | the owner, by hand |
 

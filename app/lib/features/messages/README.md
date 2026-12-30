@@ -5,7 +5,7 @@ Direct messages and group chats, encrypted on the device. This is the largest fe
 | | |
 |---|---|
 | Backend | [messaging](../../../../backend/internal/messaging/README.md), [keys](../../../../backend/internal/keys/README.md) |
-| Feature flags named here | `android_push_preview`, `chat_files`, `chat_media`, `chat_video`, `chat_voice`, `claim_live`, `dm_post_share`, `dm_replies`, `dm_share_check`, `dm_suggestions`, `e2ee_dm`, `e2ee_required`, `encrypted_backup`, `groups`, `groups_large`, `groups_outbox`, `groups_reset`, `history_transfer`, `inbox_organize`, `key_prune`, `message_forward`, `message_pin`, `message_search`, `messaging`, `timer_choices` |
+| Feature flags named here | `android_push_preview`, `chat_files`, `chat_media`, `chat_video`, `chat_voice`, `claim_live`, `dm_post_share`, `dm_replies`, `dm_share_check`, `dm_suggestions`, `e2ee_dm`, `e2ee_required`, `encrypted_backup`, `groups`, `groups_large`, `groups_outbox`, `groups_reset`, `history_transfer`, `inbox_organize`, `key_prune`, `local_video_captions`, `local_voice_transcribe`, `message_forward`, `message_pin`, `message_search`, `messaging`, `timer_choices` |
 | Uses features | [graph](../graph/README.md), [onboarding](../onboarding/README.md), [media](../media/README.md), [beacons](../beacons/README.md), [keys](../keys/README.md), [posts](../posts/README.md), [notifications](../notifications/README.md), [profile](../profile/README.md), [auth](../auth/README.md), [moderation](../moderation/README.md) |
 | Used by | [settings](../settings/README.md), [beacons](../beacons/README.md), [notifications](../notifications/README.md), [auth](../auth/README.md), [engagement](../engagement/README.md), [profile](../profile/README.md), [communities](../communities/README.md), [lists](../lists/README.md), `lib/app`, `lib/core` |
 | Tests | `app/test/features/messages/` |
@@ -23,6 +23,7 @@ Direct messages and group chats, encrypted on the device. This is the largest fe
 | `domain/e2ee/membership`, `domain/e2ee/device` | Which devices belong to a chat, and removing one |
 | `domain/e2ee/sync` | When to catch up, and the daily budget for it |
 | `domain/e2ee/drafts`, `domain/e2ee/search`, `domain/e2ee` | Drafts and search over encrypted messages, the text in a notification |
+| `domain/chat_transcripts.dart`, `data/vault_transcript_store.dart` | Voice messages and videos as text: the work under way, and what is kept in the vault ([how](../../../../docs/design/ON_DEVICE_SPEECH.md)) |
 | `domain/history` | Moving messages to a new device, and the encrypted backup |
 | `groups` | Group chats, with their own `data/`, `domain/` and `presentation/`. The flag names are in `groups/domain/groups_feature_flag.dart`. |
 | `presentation/*.dart`, `presentation/bloc` | The inbox, a conversation, choosing people, sharing a post |
@@ -39,12 +40,13 @@ Direct messages and group chats, encrypted on the device. This is the largest fe
 
 - **A new kind of message:** its content in `message_content_codec.dart`, its row in `presentation/thread/`, and what old apps show for it. The server sees only bytes.
 - **A new setting of a chat:** `chat_settings.dart`, and `groups_repository.dart` for groups.
+- **Text for another kind of attachment:** a `SpeechFlow` from `ChatTranscripts`, and its store takes care of deletion and search.
 - **A new RPC:** `MessagingRepository` for two people, `GroupsRepository` for groups.
 
 ## Watch out
 
 - Tests in `app/test/guards/` read paths in this folder. If you move a file, check that they still cover it.
-- No log, error, address or `toString` may contain message text, ids or keys.
+- No log, error, address or `toString` may contain message text, ids or keys. A transcript is message text.
 - Wording about encryption is approved text (`encryption_copy.dart`). A guard test refuses new claims.
 - Two files are named `messages_list_detail.dart`: the rules in `domain/`, the widget in `presentation/`.
 

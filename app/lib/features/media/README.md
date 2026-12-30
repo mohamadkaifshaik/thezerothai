@@ -5,7 +5,7 @@ Picking, editing and uploading photos, GIFs and videos. Files are prepared on th
 | | |
 |---|---|
 | Backend | [media](../../../../backend/internal/media/README.md) |
-| Feature flags named here | `content_disclosure`, `media` |
+| Feature flags named here | `content_disclosure`, `local_video_captions`, `media` |
 | Uses features | [posts](../posts/README.md) |
 | Used by | [posts](../posts/README.md), [messages](../messages/README.md), [profile](../profile/README.md), [communities](../communities/README.md), [onboarding](../onboarding/README.md), [search](../search/README.md), [articles](../articles/README.md), [settings](../settings/README.md), `lib/app`, `lib/shared` |
 | Tests | `app/test/features/media/` |
@@ -18,6 +18,7 @@ Picking, editing and uploading photos, GIFs and videos. Files are prepared on th
 | `data/upload` | `MediaRepository` and `MediaUploader`: reserve, upload in parts, finish |
 | `data/video` | Reading and converting video, on Android and on the web |
 | `domain` | Edits as data, size rules, the order of processing |
+| `domain/speech_captions.dart`, `presentation/widgets/video_editor/speech_captions.dart` | Captions made on the device: words to lines, and the tool that asks for them |
 | `presentation/bloc` | `AttachmentsCubit`: the files of one post |
 | `presentation/widgets/photo_editor`, `presentation/widgets/video_editor` | The editors, one file per tool |
 | `presentation/widgets`, `presentation/*.dart` | The attachment grid, alt text, the entry points of the editors |
@@ -37,6 +38,7 @@ Picking, editing and uploading photos, GIFs and videos. Files are prepared on th
 
 - An upload never carries the Firebase token. It uses a plain HTTP client with a signed link.
 - A retry must reuse the finished parts, or it spends the daily quota again.
+- With `local_video_captions` on, no part of a video may go to `transcribeVideoAudio`, also not after a failure.
 - Photos wait until the person taps Post. A video starts earlier, when its editor closes.
 
 The table of what the editor can and cannot do is in [app/README.md](../../../README.md#composer-media-editor).

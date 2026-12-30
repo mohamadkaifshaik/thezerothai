@@ -6,7 +6,7 @@ Direct messages and group chats, mostly end-to-end encrypted with MLS. The serve
 |---|---|
 | Service | `dzeroth.messaging.v1.MessagingService`, specified in [messaging.proto](../../../proto/dzeroth/messaging/v1/messaging.proto) |
 | Owns (Firestore) | `conversations`, `conversations/{id}/messages`, `conversations/{id}/commits`, `users/{uid}/dmInbox`, `users/{uid}/dmRequests`, `users/{uid}/dmWelcomes`, `groups`, `groupMessages`, `groupCommits`, `groupWelcomes`, `groupWelcomeData`, `groupReads`, `messageArchives` |
-| Feature flags named here | `messaging`, `e2ee_required`, `claim_live`, `groups`, `groups_large`, `groups_reset`, `groups_outbox`, `chat_media`, `chat_voice`, `chat_files`, `chat_video`, `message_forward`, `message_pin`, `timer_choices`, `dm_replies`, `dm_post_share`, `dm_share_check`, `android_push_preview`, `inbox_organize`, `history_transfer`, `encrypted_backup`, `dm_suggestions` |
+| Feature flags named here | `messaging`, `e2ee_required`, `claim_live`, `groups`, `groups_large`, `groups_reset`, `groups_outbox`, `chat_media`, `chat_voice`, `chat_files`, `chat_video`, `message_forward`, `message_pin`, `timer_choices`, `dm_replies`, `dm_post_share`, `dm_share_check`, `android_push_preview`, `inbox_organize`, `history_transfer`, `encrypted_backup`, `dm_suggestions`, `local_voice_transcribe` (nothing here but its name: the app does it alone) |
 | In the app | [messages](../../../app/lib/features/messages/README.md) |
 | Used by | [apiserver](../apiserver/README.md) (wiring), `cmd/opsctl` |
 

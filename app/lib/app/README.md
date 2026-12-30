@@ -11,6 +11,7 @@ Startup and wiring. There is no dependency-injection package: everything is buil
 | `restored_session.dart`, `session_wiring.dart`, `session_listeners.dart` | Who was signed in, and what happens when that changes |
 | `e2ee_wiring.dart`, `session_encryption_device.dart`, `groups_wiring.dart` | The encrypted messages |
 | `chat_media_wiring.dart`, `message_history_wiring.dart`, `message_index_wiring.dart` | Files in chats, history and backup, search |
+| `speech_wiring.dart` | Speech to text on the device, the address of its models, and the transcripts of the chats |
 | `background_push.dart`, `notification_actions_wiring.dart` | A push that arrives while the app is closed, and its buttons |
 | `app_check_setup.dart`, `firebase_env_options.dart`, `web_auth_domain.dart` | Firebase settings per environment |
 | `auth_emulator.dart`, `emulator_session*.dart` | Local development with the emulators |

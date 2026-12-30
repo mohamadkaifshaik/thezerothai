@@ -17,7 +17,7 @@ There is no dependency-injection package and no code generation for wiring. The 
    restored user, starts telemetry, builds the crypto engine and `VaultSession`, App Check, the single `ApiClient`, every
    `*Repository`, the feature gates and the encrypted-messaging pipeline, then calls `runApp`. The glue that would make
    it too long lives beside it in `lib/app/*_wiring.dart` (session, encryption, groups, chat media, message history,
-   message search, notification actions) and `session_encryption_device.dart`.
+   message search, speech to text, notification actions) and `session_encryption_device.dart`.
 3. `lib/app/app_widget.dart` builds `AppRouter`, then `MultiRepositoryProvider` (every repository and store), then
    `MultiBlocProvider` (the global cubits and blocs: auth, onboarding, engagement, bookmarks, push, theme and others).
 4. Session: `AuthBloc` wraps Firebase Auth. `OnboardingBloc` (`features/onboarding`) calls `GetMe`, which returns the
@@ -45,7 +45,7 @@ There is no dependency-injection package and no code generation for wiring. The 
     reference.
 
 Key packages: `flutter_bloc`, `go_router`, `connectrpc` and `protobuf`, `drift`, `freezed`, `flutter_rust_bridge`
-(Android crypto), `video_player`, `record` and `audioplayers` (voice messages), `purchases_flutter` (subscriptions),
+(Android crypto), `video_player`, `record` and `audioplayers` (voice messages, dictation), `purchases_flutter` (subscriptions),
 `bloc_test`, `mocktail`, `fake_async`. UI imports use `package:material_ui` and
 `cupertino_ui` rather than the Flutter SDK's material library; follow the imports of neighbouring files.
 
@@ -58,7 +58,8 @@ Key packages: `flutter_bloc`, `go_router`, `connectrpc` and `protobuf`, `drift`,
 | [lib/core/](lib/core/README.md) | App-wide services: network, routing, storage, session, encryption, theme |
 | [lib/shared/](lib/shared/README.md) | Widgets and helpers that several features use, the post card included |
 | `lib/gen/` | Generated from [proto/](../proto/README.md). Never edit. |
-| `rust/`, `rust_builder/` | The encryption core for Android |
+| `rust/`, `rust_builder/` | The encryption core for Android, and the build of both native libraries |
+| [rust_asr/](rust_asr/README.md) | The speech engine for Android and the web |
 | `plugins/dzeroth_engine_hook/` | Lets a background push use the app's own Android channels |
 | `web/` | The web page, the landing page and the workers. `drift_worker.js` is a build product (`make drift-worker`). |
 | `tool/` | `build_drift_worker.dart`; `generate_app_icons.dart`, which makes every launcher icon from `assets/branding/icon.png` |
@@ -129,10 +130,10 @@ violation. Do not edit a guard to make a change pass; change the code, or ask th
 | `test/guards` | The source scans above (and their helpers `telemetry_scan.dart`, `vault_scan.dart`) |
 | `test/looks` | Picture tests of whole screens, with their pictures in `goldens/`. They compare on Linux only: always in CI, elsewhere with `SCREEN_GOLDENS=1` |
 | `test/benchmark` | The encrypted-message benchmark, run by `scripts/bench-messages.sh` |
-| `test/web` | A Node test of the push service worker |
+| `test/web` | Node tests of the push service worker and of the speech worker |
 | `test/support` | Shared test helpers, in `fakes/` (`fake_*.dart`, stubs), `fixtures/` (`*_fixtures.dart`), `rigs/` (`*_rig.dart`, `*_harness.dart`) and `helpers/` (finders, fonts, geometry) |
 | `test/e2e_emulator` | Smoke tests of encrypted chats, groups and accounts against the emulators and a real API (`make e2ee-smoke`, about 5 minutes) |
-| `integration_test` | Browser and device tests for crypto, vault, device keys, drift persistence, post video, the Creator Studio journey and message speed |
+| `integration_test` | Browser and device tests for crypto, vault, device keys, drift persistence, post video, speech, the Creator Studio journey and message speed |
 
 From the repository root: `make flutter-analyze` (analyzer plus the CSP check), `make flutter-test` (or
 `make flutter-test SHARD=i/n`), `make ci` for the whole gate. From `app/`: `flutter test test/features/posts/ -j 2` for one
@@ -151,6 +152,9 @@ Codegen: `make proto` (protobuf and Connect clients), `dart run build_runner bui
   `image_processor_factory`. When you add a variant, add it in every branch, including the `*_stub.dart` where one exists.
 - **Crypto:** web runs the MLS engine in `web/mls_worker.js` over wasm built by `make crypto-web` into `web/mls/` (not
   committed); Android uses the native library through flutter_rust_bridge; iOS throws `UnsupportedError`.
+- **Speech to text:** Android runs `libdz_asr.so` in an isolate; the web runs `web/asr_worker.js` over wasm built by
+  `make speech-web` into `web/asr/` (not committed). Without the library or the file, and on iOS, `SpeechEngine.supported()`
+  is false and nothing of it shows. Dictation is Android-only. See [ON_DEVICE_SPEECH.md](../docs/design/ON_DEVICE_SPEECH.md).
 - **Web storage:** the drift cache needs `web/drift_worker.js` and `web/sqlite3.wasm`. Avoid 64-bit `ByteData` accessors (a
   web `int` is a double). Other web files: `image_worker.js`, `video_worker.js` (loads ffmpeg only on a video pick),
   `firebase-messaging-sw.js`. The Content-Security-Policy lives in the repository's `firebase.json`.
@@ -250,6 +254,10 @@ Android and web builds, the Flutter tests, the relevant Go suites, a device test
 of the upgraded Dzeroth APK, and a live Google transcription test.
 
 ### Automatic video captions
+
+Captions are made in one of two places. With the flag `local_video_captions` on, and where the device can, the device
+makes them, in 43 languages, and nothing of the video is sent
+([ON_DEVICE_SPEECH.md](../docs/design/ON_DEVICE_SPEECH.md)). Else the server does, in seven, as follows.
 
 Enable the Speech-to-Text API (`speech.googleapis.com`) in the Google Cloud
 project and set `VIDEO_CAPTIONS=true` on the Go API. The API uses Application
