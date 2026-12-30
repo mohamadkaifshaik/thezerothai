@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../domain/post_text_rules.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../premium/domain/subscription_models.dart';
 import '../../premium/presentation/bloc/subscription_cubit.dart';
@@ -12,7 +14,9 @@ import '../../premium/presentation/bloc/subscription_cubit.dart';
 /// subscription status from going stale while one is open.
 int subscriptionPostLimit(BuildContext context) {
   refreshSubscriptionIfStale(context);
-  return _capabilities(context).maxPostRunes;
+  // This app counts up to [kMaxPaidPostCodePoints]. A server that allows more
+  // one day must not send it back to Free's limit ([analyzePostDraft]).
+  return math.min(_capabilities(context).maxPostRunes, kMaxPaidPostCodePoints);
 }
 
 /// Whether the signed-in account's status, as last loaded, lets it schedule a

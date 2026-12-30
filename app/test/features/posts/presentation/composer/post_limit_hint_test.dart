@@ -4,7 +4,11 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/domain/post_text_rules.dart';
+import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/draft_problem_hint.dart';
 import 'package:dzeroth/features/posts/presentation/composer/post_limit_hint.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
@@ -17,6 +21,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
+class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
+    implements OnboardingBloc {}
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -71,7 +78,15 @@ void main() {
     WidgetTester tester,
     Widget hint, {
     required bool canBuy,
+    Set<String> features = const {},
   }) async {
+    final onboarding = _MockOnboarding();
+    when(() => onboarding.state).thenReturn(
+      OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: features,
+      ),
+    );
     final cubit = SubscriptionCubit(
       repository: _Repository(sales: canBuy),
       sessionEpoch: SessionEpoch(),
@@ -84,6 +99,7 @@ void main() {
           body: MultiBlocProvider(
             providers: [
               BlocProvider<AuthBloc>.value(value: auth),
+              BlocProvider<OnboardingBloc>.value(value: onboarding),
               BlocProvider<SubscriptionCubit>.value(value: cubit),
             ],
             child: Row(children: [hint]),
@@ -113,6 +129,23 @@ void main() {
     );
     expect(find.text(kPlusUpsellText), findsOneWidget);
     expect(find.widgetWithText(AppPillButton, 'Upgrade'), findsOneWidget);
+  });
+
+  testWidgets('the upgrade line promises scheduling only where it is on', (
+    tester,
+  ) async {
+    const hint = PostLimitHint(problem: PostDraftProblem.tooLong, limit: 280);
+    await pump(
+      tester,
+      hint,
+      canBuy: true,
+      features: {kFeaturePosts, kFeatureScheduledPosts},
+    );
+    expect(find.text(kPlusUpsellWithSchedulingText), findsOneWidget);
+
+    await pump(tester, hint, canBuy: true, features: {kFeaturePosts});
+    expect(find.text(kPlusUpsellText), findsOneWidget);
+    expect(find.textContaining('schedule'), findsNothing);
   });
 
   testWidgets('over 280 without upsell shows neutral copy', (tester) async {

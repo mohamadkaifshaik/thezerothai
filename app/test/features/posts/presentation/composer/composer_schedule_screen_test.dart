@@ -365,7 +365,7 @@ void main() {
 
       await openDialog(tester);
 
-      expect(find.text(kPlusUpsellText), findsOneWidget);
+      expect(find.text(kPlusUpsellWithSchedulingText), findsOneWidget);
       expect(find.text('Confirm'), findsNothing);
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
@@ -393,7 +393,7 @@ void main() {
       await open(tester, subscription: status);
       status.answer = _plus;
       await chooseDefaultSchedule(tester);
-      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(find.text(kPlusUpsellWithSchedulingText), findsNothing);
       expect(willSendLine(), findsOneWidget);
     });
 
@@ -427,7 +427,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sent, hasLength(1));
-      expect(find.text(kPlusUpsellText), findsOneWidget);
+      expect(find.text(kPlusUpsellWithSchedulingText), findsOneWidget);
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
       expect(find.text('hello'), findsOneWidget);
@@ -448,7 +448,7 @@ void main() {
       await tester.tap(primaryButton('Schedule'));
       await tester.pumpAndSettle();
 
-      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(find.text(kPlusUpsellWithSchedulingText), findsNothing);
       expect(find.text(kPlusUnavailableScheduleMessage), findsOneWidget);
       expect(find.text('hello'), findsOneWidget);
     });

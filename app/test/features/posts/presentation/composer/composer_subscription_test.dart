@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/post_text_rules.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/fakes/fake_drafts_repository.dart';
 
 class _Posts extends Mock implements PostsRepository {}
 
@@ -38,6 +42,22 @@ void main() {
     for (final limit in [-1, 0, 279, kMaxPaidPostCodePoints + 1]) {
       expect(analyzePostDraft('a', maxCodePoints: limit).maxCodePoints, 280);
     }
+  });
+  test('a new post opens at the Plus limit, with drafts on', () async {
+    // The limit is applied while the composer is being built. It was applied
+    // before the session was known, and the page of everyone with Plus failed.
+    final cubit = ComposerCubit(
+      postsRepository: _Posts(),
+      pending: PendingPostsCubit(),
+      author: common.AuthorSnapshot(userId: 'me', handle: 'me'),
+      drafts: FakeDraftsRepository(),
+      uid: 'a',
+      postTextLimit: () => 15000,
+    );
+    addTearDown(cubit.close);
+    expect(cubit.state.draft.maxCodePoints, 15000);
+    cubit.textChanged('a' * 300);
+    expect(cubit.state.canSubmit, isTrue);
   });
   test('downgrade preserves text and blocks send before RPC', () async {
     final repo = _Posts();

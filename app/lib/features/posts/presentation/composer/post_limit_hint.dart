@@ -1,7 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../premium/domain/subscription_models.dart';
 import '../../../premium/presentation/plus_upsell.dart';
 import '../../domain/post_text_rules.dart';
@@ -30,7 +32,10 @@ class PostLimitHint extends StatelessWidget {
         child: Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(kPlusUpsellText, style: style),
+            Text(
+              context.select<OnboardingBloc?, String>(plusUpsellText),
+              style: style,
+            ),
             AppPillButton(
               label: 'Upgrade',
               variant: AppButtonVariant.text,
