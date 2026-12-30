@@ -122,10 +122,14 @@ abstract final class AppPalette {
   /// choice (2026-12-23). 4.5:1 on Pearl and 4.1:1 on the dark page.
   static const Color rose = Color(0xFFE11D48);
 
-  /// A Plus subscriber's verified tick: the same blue on Pearl, Navy and
-  /// black, by the owner's choice (2026-12-21); a brand's tick is Electric
-  /// Teal.
+  /// Reserved for a checked person; unused until an identity check exists (the
+  /// owner's choice, 2026-12-29). It is 2.9:1 on Pearl, so it needs a darker
+  /// shade there before use.
   static const Color verifiedBlue = Color(0xFF1D9BF0);
+
+  /// A checked brand's tick: 3.7:1 on Pearl, 10.3:1 on Navy.
+  static const Color goldOnLight = Color(0xFFB0760F);
+  static const Color goldOnDark = Color(0xFFF5B942);
 
   /// People and who may see something, as a mark on Pearl.
   static const Color peopleBlue = Color(0xFF1D4ED8);

@@ -95,8 +95,15 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 			if (tc.wantCode == 0 && err != nil) || (tc.wantCode != 0 && billingErrCode(err) != tc.wantCode) {
 				t.Fatalf("publication err=%v", err)
 			}
-			if tc.wantCode == connect.CodePermissionDenied && !isSubscriptionRequired(err) {
+			if tc.wantCode == connect.CodePermissionDenied && !isSubscriptionRequired(err, "articles") {
 				t.Fatalf("publication refusal is not SUBSCRIPTION_REQUIRED: %v", err)
+			}
+			err = access.schedulePosts(context.Background(), "owner")
+			if (tc.wantCode == 0 && err != nil) || (tc.wantCode != 0 && billingErrCode(err) != tc.wantCode) {
+				t.Fatalf("scheduling err=%v", err)
+			}
+			if tc.wantCode == connect.CodePermissionDenied && !isSubscriptionRequired(err, "scheduled_posts") {
+				t.Fatalf("scheduling refusal is not SUBSCRIPTION_REQUIRED: %v", err)
 			}
 		})
 	}

@@ -110,10 +110,10 @@ void main() {
     final mapped = mapConnectError(
       _withDetail(
         connect.Code.permissionDenied,
-        'publishing requires a Plus subscription',
+        'this needs a Plus subscription',
         common.ErrorDetail(
           reason: common.ErrorReason.ERROR_REASON_SUBSCRIPTION_REQUIRED,
-          message: 'publishing requires a Plus subscription',
+          message: 'this needs a Plus subscription',
           metadata: {'feature': 'articles'}.entries,
         ),
       ),

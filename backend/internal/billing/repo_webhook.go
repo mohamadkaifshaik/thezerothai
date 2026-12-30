@@ -165,7 +165,7 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 		if len(receipts) > webhookReceiptLimit {
 			receipts = receipts[len(receipts)-webhookReceiptLimit:]
 		}
-		// Clear the blue tick fail-closed until a verification commits again.
+		// Clear the Plus tick fail-closed until a verification commits again.
 		// users/{uid} was read in this transaction and exists, so Update (never
 		// Set) cannot create a deleted account's doc.
 		if err := tx.Update(r.client.Collection("users").Doc(candidate), []firestore.Update{{Path: "plusUntil", Value: firestore.Delete}}); err != nil {

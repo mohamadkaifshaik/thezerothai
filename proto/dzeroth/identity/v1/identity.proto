@@ -246,6 +246,7 @@ message Profile {
   // are shown only to the account and its approved followers. The profile itself (this message, counts included)
   // stays public. Set with UpdateProfile.is_private.
   bool is_private = 7;
+  // Gold tick: a brand verified by the team. It wins over subscription_verified.
   bool verified = 8;
   int64 followers_count = 9;
   int64 following_count = 10;
@@ -271,7 +272,7 @@ message Profile {
   // Also empty for a caller who may not see a protected account's posts: neither the account nor a
   // follower of it.
   string pinned_post_id = 17;
-  // Paid subscription verification entitlement. Set only by trusted subscription administration after confirming
+  // Teal tick: an active Plus subscription. Set only by trusted subscription administration after confirming
   // an active paid subscription; unrelated to verified identity or email status.
   bool subscription_verified = 18;
   // The caller's own "Read receipts" setting (F3), owner only: false in every Profile of another user, and always false

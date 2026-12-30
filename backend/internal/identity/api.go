@@ -93,7 +93,7 @@ type Profile struct {
 	// UpdateSessions, field-level; carried so the cache has it and a whole-document rewrite keeps it.
 	SessionsEnc string
 	// PlusUntil and PlusVerifiedAt are billing's users/{uid}.plusUntil and .plusVerifiedAt, zero = absent. Identity never
-	// sets them (billing writes them field-level; the blue tick reads them through TickSource): they are carried only so
+	// sets them (billing writes them field-level; the Plus tick reads them through TickSource): they are carried only so
 	// a whole-document rewrite keeps them. Never serialized to clients or exports.
 	PlusUntil      time.Time
 	PlusVerifiedAt time.Time

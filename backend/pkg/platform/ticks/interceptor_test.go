@@ -79,7 +79,7 @@ func standardTicks() *fakeLookup {
 // capableReq is a request from an app build that understands ticks: it sends the capability header.
 func capableReq() *connect.Request[timelinev1.GetHomeTimelineRequest] {
 	req := connect.NewRequest(&timelinev1.GetHomeTimelineRequest{})
-	req.Header().Set(CapabilityHeader, "1")
+	req.Header().Set(CapabilityHeader, "2")
 	return req
 }
 
@@ -281,9 +281,10 @@ func TestRequestWithoutTheCapabilityHeaderGetsNoTicksAndNoLookup(t *testing.T) {
 	}
 }
 
-// Only exactly "1" is capable; any other value is treated like no header at all.
-func TestCapabilityValueOtherThanOneIsNotCapable(t *testing.T) {
-	for _, v := range []string{"2", "", " 1", "1 ", "true", "01"} {
+// Only exactly "2" is capable; any other value, the "1" of builds with the old colours included, is treated like no header
+// at all.
+func TestCapabilityValueOtherThanTwoIsNotCapable(t *testing.T) {
+	for _, v := range []string{"1", "3", "", " 2", "2 ", "true", "02"} {
 		h := http.Header{}
 		h.Set(CapabilityHeader, v)
 		if Capable(h) {
@@ -309,9 +310,9 @@ func TestCapabilityValueOtherThanOneIsNotCapable(t *testing.T) {
 	}
 	// The app sends the header name in lowercase; Go canonicalises it.
 	h := http.Header{}
-	h.Set("x-dz-ticks", "1")
+	h.Set("x-dz-ticks", "2")
 	if !Capable(h) {
-		t.Error(`Capable(x-dz-ticks: 1) = false, want true`)
+		t.Error(`Capable(x-dz-ticks: 2) = false, want true`)
 	}
 }
 

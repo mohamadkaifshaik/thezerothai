@@ -52,6 +52,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/internal/timeline"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -365,6 +366,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		inlinePostDeleteJobs = bo.inlinePostDeleteJobs(inlinePostDeleteJobs)
 	}
 	var subscriptionPostLimit func(context.Context, string) (int, error)
+	var subscriptionSchedule func(context.Context, string) error
 	// Rankings scores replies and revokes deleted posts' points through the post events; the writer and the parent
 	// reader are filled in once rankings and posts exist.
 	rankSlot := &rankingWriterSlot{}
@@ -377,6 +379,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 				return 280, nil
 			}
 			return subscriptionPostLimit(ctx, uid)
+		},
+		ScheduleAccess: func(ctx context.Context, uid string) error {
+			if subscriptionSchedule == nil {
+				return apierr.SubscriptionRequired(posts.ScheduledPostsPlusFeature)
+			}
+			return subscriptionSchedule(ctx, uid)
 		},
 		Repo: postsRepo, Cache: postsCache, Events: postEventsTee{postNotifier{slot: notifSlot, members: privateMembers}, rankingPostEvents{slot: rankSlot, meta: rankPostMeta}},
 		Jobs:      inlinePostDeleteJobs,
@@ -682,7 +690,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// /internal/* always gets protectInternal, and only the patterns in publicRoutes are served without auth.
 	routes := newRouteTable(interceptors, protectInternal, log, cfg.ProjectID)
 	billingBindings := billing.NewFirestoreBindings(fsClient).WithLogger(log)
-	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings); e != nil {
+	customerEraser := billing.NewCustomerEraser(billingBindings, log)
+	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings, customerEraser); e != nil {
 		return nil, nil, e
 	}
 	// impressions: users/{uid}/impressions (F1 post views); appended last, after billing_bindings.
@@ -693,12 +702,16 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if e := apilifecycle.RegisterDailyStatsLifecycle(lifecycle, dailyStats); e != nil {
 		return nil, nil, fmt.Errorf("daily stats lifecycle registry: %w", e)
 	}
-	billingMod, err := wireBilling(cfg, log, routes, billingBindings)
+	billingMod, err := wireBilling(cfg, log, routes, billingBindings, func(uid string) bool { return featureFlags.Enabled(uid, plusSalesFlag) })
 	if err != nil {
 		return nil, nil, err
 	}
-	subscriptionPostLimit = billingMod.postLimit
+	subscriptionPostLimit, subscriptionSchedule = billingMod.postLimit, billingMod.schedulePosts
+	if bo.scheduleAccess != nil {
+		subscriptionSchedule = bo.scheduleAccess
+	}
 	bindDevPlus(billingMod.devPlus)
+	customerEraser.Bind(billingMod.customers) // no billing configured: the deletion step skips the provider
 	// /health is the canonical path: Cloud Run's Google front end reserves URL paths ending in "z" on
 	// *.run.app, so external requests to /healthz never reach the container. /healthz stays as an alias.
 	routes.public("/health", http.HandlerFunc(health.Handler()))

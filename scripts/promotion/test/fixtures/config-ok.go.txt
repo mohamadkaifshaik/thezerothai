@@ -38,6 +38,7 @@
 	featureExploreFeed, err := flags.LoadSpec("EXPLORE_FEED", "explore_feed", flags.Off)
 	featureFullStory, err := flags.LoadSpec("FULL_STORY", "full_story", flags.Off)
 	featureStoryRewards, err := flags.LoadSpec("STORY_REWARDS", "story_rewards", flags.Off)
+	featurePlusSales, err := flags.LoadSpec("PLUS_SALES", "plus_sales", flags.Off)
 	featureGroups, err := flags.LoadSpec("GROUPS", "groups", flags.Off)
 	featureGroupsReset, err := flags.LoadSpec("GROUPS_RESET", "groups_reset", flags.Off)
 	featureGroupsOutbox, err := flags.LoadSpec("GROUPS_OUTBOX", "groups_outbox", flags.Off)

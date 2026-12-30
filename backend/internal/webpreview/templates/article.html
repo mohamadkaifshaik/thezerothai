@@ -16,7 +16,7 @@
     <div>
       <div class="author-name">
         <span>{{.Author.DisplayOrHandle}}</span>
-        {{if .Author.Verified}}<span class="tick" title="Verified">✓</span>{{else if .Author.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+        {{if .Author.Verified}}<span class="tick" title="Verified brand">✓</span>{{else if .Author.SubscriptionVerified}}<span class="tick tick-plus" title="Plus subscriber">✓</span>{{end}}
       </div>
       <div class="author-handle">@{{.Author.Handle}}{{if not .PublishedAt.IsZero}} · {{formatISTDateShort .PublishedAt}}{{end}}</div>
     </div>

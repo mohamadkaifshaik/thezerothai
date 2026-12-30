@@ -187,8 +187,10 @@ type GetMySubscriptionResponse struct {
 	AccessUntil        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=access_until,json=accessUntil,proto3" json:"access_until,omitempty"`
 	PolicyVersion      int32                  `protobuf:"varint,5,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
 	PurchasesAvailable bool                   `protobuf:"varint,6,opt,name=purchases_available,json=purchasesAvailable,proto3" json:"purchases_available,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Unset when verification_state is UNAVAILABLE.
+	Capabilities  *PlanCapabilities `protobuf:"bytes,7,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetMySubscriptionResponse) Reset() {
@@ -263,6 +265,77 @@ func (x *GetMySubscriptionResponse) GetPurchasesAvailable() bool {
 	return false
 }
 
+func (x *GetMySubscriptionResponse) GetCapabilities() *PlanCapabilities {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+// What the caller may do now. A hint for the app, never the permission: each RPC checks the subscription again. An app
+// that gets none (an older server) falls back to the limits it shipped with for the tier.
+type PlanCapabilities struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Longest post in characters (Unicode code points).
+	MaxPostRunes    int32 `protobuf:"varint,1,opt,name=max_post_runes,json=maxPostRunes,proto3" json:"max_post_runes,omitempty"`
+	PublishArticles bool  `protobuf:"varint,2,opt,name=publish_articles,json=publishArticles,proto3" json:"publish_articles,omitempty"`
+	// The scheduled_posts feature flag still has to be on for the caller.
+	SchedulePosts bool `protobuf:"varint,3,opt,name=schedule_posts,json=schedulePosts,proto3" json:"schedule_posts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanCapabilities) Reset() {
+	*x = PlanCapabilities{}
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanCapabilities) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanCapabilities) ProtoMessage() {}
+
+func (x *PlanCapabilities) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanCapabilities.ProtoReflect.Descriptor instead.
+func (*PlanCapabilities) Descriptor() ([]byte, []int) {
+	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PlanCapabilities) GetMaxPostRunes() int32 {
+	if x != nil {
+		return x.MaxPostRunes
+	}
+	return 0
+}
+
+func (x *PlanCapabilities) GetPublishArticles() bool {
+	if x != nil {
+		return x.PublishArticles
+	}
+	return false
+}
+
+func (x *PlanCapabilities) GetSchedulePosts() bool {
+	if x != nil {
+		return x.SchedulePosts
+	}
+	return false
+}
+
 type GetAvailablePlansRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -271,7 +344,7 @@ type GetAvailablePlansRequest struct {
 
 func (x *GetAvailablePlansRequest) Reset() {
 	*x = GetAvailablePlansRequest{}
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[2]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -283,7 +356,7 @@ func (x *GetAvailablePlansRequest) String() string {
 func (*GetAvailablePlansRequest) ProtoMessage() {}
 
 func (x *GetAvailablePlansRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[2]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -296,7 +369,7 @@ func (x *GetAvailablePlansRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAvailablePlansRequest.ProtoReflect.Descriptor instead.
 func (*GetAvailablePlansRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{3}
 }
 
 type GetAvailablePlansResponse struct {
@@ -308,7 +381,7 @@ type GetAvailablePlansResponse struct {
 
 func (x *GetAvailablePlansResponse) Reset() {
 	*x = GetAvailablePlansResponse{}
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[3]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +393,7 @@ func (x *GetAvailablePlansResponse) String() string {
 func (*GetAvailablePlansResponse) ProtoMessage() {}
 
 func (x *GetAvailablePlansResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[3]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +406,7 @@ func (x *GetAvailablePlansResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAvailablePlansResponse.ProtoReflect.Descriptor instead.
 func (*GetAvailablePlansResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetAvailablePlansResponse) GetPlans() []*SubscriptionPlan {
@@ -356,7 +429,7 @@ type SubscriptionPlan struct {
 
 func (x *SubscriptionPlan) Reset() {
 	*x = SubscriptionPlan{}
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[4]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +441,7 @@ func (x *SubscriptionPlan) String() string {
 func (*SubscriptionPlan) ProtoMessage() {}
 
 func (x *SubscriptionPlan) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[4]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -381,7 +454,7 @@ func (x *SubscriptionPlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscriptionPlan.ProtoReflect.Descriptor instead.
 func (*SubscriptionPlan) Descriptor() ([]byte, []int) {
-	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SubscriptionPlan) GetTier() SubscriptionTier {
@@ -423,7 +496,7 @@ type EnsureBillingIdentityRequest struct {
 
 func (x *EnsureBillingIdentityRequest) Reset() {
 	*x = EnsureBillingIdentityRequest{}
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[5]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -435,7 +508,7 @@ func (x *EnsureBillingIdentityRequest) String() string {
 func (*EnsureBillingIdentityRequest) ProtoMessage() {}
 
 func (x *EnsureBillingIdentityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[5]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -448,7 +521,7 @@ func (x *EnsureBillingIdentityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureBillingIdentityRequest.ProtoReflect.Descriptor instead.
 func (*EnsureBillingIdentityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EnsureBillingIdentityRequest) GetIdempotencyKey() string {
@@ -467,7 +540,7 @@ type EnsureBillingIdentityResponse struct {
 
 func (x *EnsureBillingIdentityResponse) Reset() {
 	*x = EnsureBillingIdentityResponse{}
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[6]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +552,7 @@ func (x *EnsureBillingIdentityResponse) String() string {
 func (*EnsureBillingIdentityResponse) ProtoMessage() {}
 
 func (x *EnsureBillingIdentityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[6]
+	mi := &file_dzeroth_billing_v1_billing_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +565,7 @@ func (x *EnsureBillingIdentityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureBillingIdentityResponse.ProtoReflect.Descriptor instead.
 func (*EnsureBillingIdentityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_billing_v1_billing_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EnsureBillingIdentityResponse) GetAppUserId() string {
@@ -508,7 +581,7 @@ const file_dzeroth_billing_v1_billing_proto_rawDesc = "" +
 	"\n" +
 	" dzeroth/billing/v1/billing.proto\x12\x12dzeroth.billing.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"4\n" +
 	"\x18GetMySubscriptionRequest\x12\x18\n" +
-	"\arecheck\x18\x01 \x01(\bR\arecheck\"\xff\x02\n" +
+	"\arecheck\x18\x01 \x01(\bR\arecheck\"\xc9\x03\n" +
 	"\x19GetMySubscriptionResponse\x128\n" +
 	"\x04tier\x18\x01 \x01(\x0e2$.dzeroth.billing.v1.SubscriptionTierR\x04tier\x12T\n" +
 	"\x12verification_state\x18\x02 \x01(\x0e2%.dzeroth.billing.v1.VerificationStateR\x11verificationState\x12;\n" +
@@ -516,7 +589,12 @@ const file_dzeroth_billing_v1_billing_proto_rawDesc = "" +
 	"verifiedAt\x12=\n" +
 	"\faccess_until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vaccessUntil\x12%\n" +
 	"\x0epolicy_version\x18\x05 \x01(\x05R\rpolicyVersion\x12/\n" +
-	"\x13purchases_available\x18\x06 \x01(\bR\x12purchasesAvailable\"\x1a\n" +
+	"\x13purchases_available\x18\x06 \x01(\bR\x12purchasesAvailable\x12H\n" +
+	"\fcapabilities\x18\a \x01(\v2$.dzeroth.billing.v1.PlanCapabilitiesR\fcapabilities\"\x8a\x01\n" +
+	"\x10PlanCapabilities\x12$\n" +
+	"\x0emax_post_runes\x18\x01 \x01(\x05R\fmaxPostRunes\x12)\n" +
+	"\x10publish_articles\x18\x02 \x01(\bR\x0fpublishArticles\x12%\n" +
+	"\x0eschedule_posts\x18\x03 \x01(\bR\rschedulePosts\"\x1a\n" +
 	"\x18GetAvailablePlansRequest\"W\n" +
 	"\x19GetAvailablePlansResponse\x12:\n" +
 	"\x05plans\x18\x01 \x03(\v2$.dzeroth.billing.v1.SubscriptionPlanR\x05plans\"\xad\x01\n" +
@@ -557,37 +635,39 @@ func file_dzeroth_billing_v1_billing_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_billing_v1_billing_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dzeroth_billing_v1_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_dzeroth_billing_v1_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_dzeroth_billing_v1_billing_proto_goTypes = []any{
 	(SubscriptionTier)(0),                 // 0: dzeroth.billing.v1.SubscriptionTier
 	(VerificationState)(0),                // 1: dzeroth.billing.v1.VerificationState
 	(*GetMySubscriptionRequest)(nil),      // 2: dzeroth.billing.v1.GetMySubscriptionRequest
 	(*GetMySubscriptionResponse)(nil),     // 3: dzeroth.billing.v1.GetMySubscriptionResponse
-	(*GetAvailablePlansRequest)(nil),      // 4: dzeroth.billing.v1.GetAvailablePlansRequest
-	(*GetAvailablePlansResponse)(nil),     // 5: dzeroth.billing.v1.GetAvailablePlansResponse
-	(*SubscriptionPlan)(nil),              // 6: dzeroth.billing.v1.SubscriptionPlan
-	(*EnsureBillingIdentityRequest)(nil),  // 7: dzeroth.billing.v1.EnsureBillingIdentityRequest
-	(*EnsureBillingIdentityResponse)(nil), // 8: dzeroth.billing.v1.EnsureBillingIdentityResponse
-	(*timestamppb.Timestamp)(nil),         // 9: google.protobuf.Timestamp
+	(*PlanCapabilities)(nil),              // 4: dzeroth.billing.v1.PlanCapabilities
+	(*GetAvailablePlansRequest)(nil),      // 5: dzeroth.billing.v1.GetAvailablePlansRequest
+	(*GetAvailablePlansResponse)(nil),     // 6: dzeroth.billing.v1.GetAvailablePlansResponse
+	(*SubscriptionPlan)(nil),              // 7: dzeroth.billing.v1.SubscriptionPlan
+	(*EnsureBillingIdentityRequest)(nil),  // 8: dzeroth.billing.v1.EnsureBillingIdentityRequest
+	(*EnsureBillingIdentityResponse)(nil), // 9: dzeroth.billing.v1.EnsureBillingIdentityResponse
+	(*timestamppb.Timestamp)(nil),         // 10: google.protobuf.Timestamp
 }
 var file_dzeroth_billing_v1_billing_proto_depIdxs = []int32{
-	0, // 0: dzeroth.billing.v1.GetMySubscriptionResponse.tier:type_name -> dzeroth.billing.v1.SubscriptionTier
-	1, // 1: dzeroth.billing.v1.GetMySubscriptionResponse.verification_state:type_name -> dzeroth.billing.v1.VerificationState
-	9, // 2: dzeroth.billing.v1.GetMySubscriptionResponse.verified_at:type_name -> google.protobuf.Timestamp
-	9, // 3: dzeroth.billing.v1.GetMySubscriptionResponse.access_until:type_name -> google.protobuf.Timestamp
-	6, // 4: dzeroth.billing.v1.GetAvailablePlansResponse.plans:type_name -> dzeroth.billing.v1.SubscriptionPlan
-	0, // 5: dzeroth.billing.v1.SubscriptionPlan.tier:type_name -> dzeroth.billing.v1.SubscriptionTier
-	2, // 6: dzeroth.billing.v1.BillingService.GetMySubscription:input_type -> dzeroth.billing.v1.GetMySubscriptionRequest
-	4, // 7: dzeroth.billing.v1.BillingService.GetAvailablePlans:input_type -> dzeroth.billing.v1.GetAvailablePlansRequest
-	7, // 8: dzeroth.billing.v1.BillingService.EnsureBillingIdentity:input_type -> dzeroth.billing.v1.EnsureBillingIdentityRequest
-	3, // 9: dzeroth.billing.v1.BillingService.GetMySubscription:output_type -> dzeroth.billing.v1.GetMySubscriptionResponse
-	5, // 10: dzeroth.billing.v1.BillingService.GetAvailablePlans:output_type -> dzeroth.billing.v1.GetAvailablePlansResponse
-	8, // 11: dzeroth.billing.v1.BillingService.EnsureBillingIdentity:output_type -> dzeroth.billing.v1.EnsureBillingIdentityResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: dzeroth.billing.v1.GetMySubscriptionResponse.tier:type_name -> dzeroth.billing.v1.SubscriptionTier
+	1,  // 1: dzeroth.billing.v1.GetMySubscriptionResponse.verification_state:type_name -> dzeroth.billing.v1.VerificationState
+	10, // 2: dzeroth.billing.v1.GetMySubscriptionResponse.verified_at:type_name -> google.protobuf.Timestamp
+	10, // 3: dzeroth.billing.v1.GetMySubscriptionResponse.access_until:type_name -> google.protobuf.Timestamp
+	4,  // 4: dzeroth.billing.v1.GetMySubscriptionResponse.capabilities:type_name -> dzeroth.billing.v1.PlanCapabilities
+	7,  // 5: dzeroth.billing.v1.GetAvailablePlansResponse.plans:type_name -> dzeroth.billing.v1.SubscriptionPlan
+	0,  // 6: dzeroth.billing.v1.SubscriptionPlan.tier:type_name -> dzeroth.billing.v1.SubscriptionTier
+	2,  // 7: dzeroth.billing.v1.BillingService.GetMySubscription:input_type -> dzeroth.billing.v1.GetMySubscriptionRequest
+	5,  // 8: dzeroth.billing.v1.BillingService.GetAvailablePlans:input_type -> dzeroth.billing.v1.GetAvailablePlansRequest
+	8,  // 9: dzeroth.billing.v1.BillingService.EnsureBillingIdentity:input_type -> dzeroth.billing.v1.EnsureBillingIdentityRequest
+	3,  // 10: dzeroth.billing.v1.BillingService.GetMySubscription:output_type -> dzeroth.billing.v1.GetMySubscriptionResponse
+	6,  // 11: dzeroth.billing.v1.BillingService.GetAvailablePlans:output_type -> dzeroth.billing.v1.GetAvailablePlansResponse
+	9,  // 12: dzeroth.billing.v1.BillingService.EnsureBillingIdentity:output_type -> dzeroth.billing.v1.EnsureBillingIdentityResponse
+	10, // [10:13] is the sub-list for method output_type
+	7,  // [7:10] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_billing_v1_billing_proto_init() }
@@ -601,7 +681,7 @@ func file_dzeroth_billing_v1_billing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_billing_v1_billing_proto_rawDesc), len(file_dzeroth_billing_v1_billing_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

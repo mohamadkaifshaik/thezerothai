@@ -12,6 +12,8 @@ import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../shared/widgets/primitives/display/app_note.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../posts/domain/posts_feature_flag.dart';
 import '../domain/premium_plans.dart';
 import '../domain/subscription_models.dart';
 import 'bloc/subscription_cubit.dart';
@@ -110,7 +112,15 @@ class _Page extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final billing = this.billing;
+    // Nullable: a preview of the page has no session around it.
+    bool on(String feature) => context.select<OnboardingBloc?, bool>(
+      (bloc) => bloc?.state.enabledFeatures.contains(feature) ?? false,
+    );
     final plus = _PlanCard.plus(
+      lines: plusCardLines(
+        scheduling: on(kFeaturePosts) && on(kFeatureScheduledPosts),
+        ticks: on(kFeatureVerifiedTicks),
+      ),
       price: switch (billing) {
         null => formatRupees(kPremiumPlans.single.pricePaise),
         final b => b.offering?.localizedPrice,
@@ -449,15 +459,13 @@ class _Actions extends StatelessWidget {
 /// One plan in plain lines: its name, its price and what it gives. Read as
 /// one thing.
 class _PlanCard extends StatelessWidget {
-  const _PlanCard.plus({required String? price, required this.yours})
-    : name = 'Plus',
+  const _PlanCard.plus({
+    required String? price,
+    required this.lines,
+    required this.yours,
+  }) : name = 'Plus',
       price = price ?? 'Monthly',
       period = price == null ? '' : 'a month',
-      lines = const [
-        'Posts up to 15,000 characters',
-        'Write and publish articles',
-        'Everything in Free',
-      ],
       featured = true;
 
   const _PlanCard.free({required this.yours})

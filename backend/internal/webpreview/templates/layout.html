@@ -54,6 +54,9 @@
       --teal: #19D3BE;
       --teal-dark: #087066;
       --teal-tint: #DCF4EF;
+      --tick-plus: #087066;
+      --tick-brand: #B0760F;
+      --on-tick: #FFFFFF;
       --amber: #92400E;
       --amber-tint: #FEF3C7;
       --danger: #B42318;
@@ -75,6 +78,9 @@
         --control: #7B879B;
         --teal-dark: #19D3BE;
         --teal-tint: #0F2B33;
+        --tick-plus: #19D3BE;
+        --tick-brand: #F5B942;
+        --on-tick: #0D1528;
         --amber: #FCD34D;
         --amber-tint: #3A2A0C;
         --danger: #F97066;
@@ -84,7 +90,7 @@
       .page-rankings { --bg: #0F2B33; --ink-muted: #C7CDD8; }
     }
     /* A shared plan and the "not public" page are navy in both modes. */
-    .page-plan, .page-not_found { --bg: #0D1528; --ink: #FAFAFA; --on-ink: #0D1528; --ink-muted: #C7CDD8; --ink-subtle: #C7CDD8; --control: #7B879B; --teal-dark: #19D3BE; --hairline: #22324F; }
+    .page-plan, .page-not_found { --bg: #0D1528; --ink: #FAFAFA; --on-ink: #0D1528; --ink-muted: #C7CDD8; --ink-subtle: #C7CDD8; --control: #7B879B; --teal-dark: #19D3BE; --tick-plus: #19D3BE; --tick-brand: #F5B942; --on-tick: #0D1528; --hairline: #22324F; }
     @media (prefers-color-scheme: dark) { .page-plan, .page-not_found { --bg: #0A1020; } }
     /* The plan itself is a sage ticket, so its own colours are the light ones. */
     .ticket { --ink: #0D1528; --on-ink: #FAFAFA; --ink-muted: #2A3446; --surface-subtle: #FFFFFF; --teal-dark: #087066; --teal-tint: #FFFFFF; --amber: #92400E; --amber-tint: #FEF3C7; --danger: #B42318; --danger-tint: #FEE4E2; --hairline: rgba(13, 21, 40, 0.16); color: #0D1528; }
@@ -117,8 +123,8 @@
     .avatar-sm { width: 34px; height: 34px; font-size: 13px; }
     .author-name { font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 5px; }
     .author-handle { font-size: 14px; color: var(--ink-muted); }
-    .tick { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: var(--teal); color: #0D1528; font-size: 10px; line-height: 15px; text-align: center; font-weight: 800; }
-    .tick-blue { background: #2563EB; color: #FFFFFF; }
+    .tick { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: var(--tick-brand); color: var(--on-tick); font-size: 10px; line-height: 15px; text-align: center; font-weight: 800; }
+    .tick-plus { background: var(--tick-plus); }
     .h1 { font-size: clamp(32px, 8vw, 44px); line-height: 1.04; font-weight: 800; margin: 14px 0 8px; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; }
     .page-rankings .h1, .page-not_found .h1 { font-size: clamp(40px, 11vw, 56px); line-height: 1; margin: 0; }
     .kicker { margin: 0 0 8px; font-weight: 700; color: var(--teal-dark); }

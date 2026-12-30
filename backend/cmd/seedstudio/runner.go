@@ -1094,7 +1094,8 @@ func apierrFeatureOf(err *connect.Error) string {
 }
 
 // nativeScheduleFallbackReason returns a human-readable reason when a SchedulePost error should gracefully
-// fall back to the local drip queue (FEATURE_DISABLED for scheduled_posts, LIMIT_REACHED, or server GIF rejection).
+// fall back to the local drip queue (FEATURE_DISABLED or SUBSCRIPTION_REQUIRED for scheduled_posts, LIMIT_REACHED, or
+// server GIF rejection).
 func nativeScheduleFallbackReason(err error) string {
 	var cerr *connect.Error
 	if !errors.As(err, &cerr) {
@@ -1107,6 +1108,11 @@ func nativeScheduleFallbackReason(err error) string {
 		// would fail in the local drip queue too and should surface as errors immediately.
 		if apierrFeatureOf(cerr) == "scheduled_posts" {
 			return "server scheduled_posts feature disabled"
+		}
+	case "SUBSCRIPTION_REQUIRED":
+		// Scheduling is a Plus ability and starter accounts are Free; the local queue publishes through CreatePost.
+		if apierrFeatureOf(cerr) == "scheduled_posts" {
+			return "scheduling needs Plus"
 		}
 	case "LIMIT_REACHED":
 		return "server scheduled-post limit reached"

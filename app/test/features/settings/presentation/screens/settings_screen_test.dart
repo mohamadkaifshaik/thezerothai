@@ -20,6 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
@@ -89,6 +90,36 @@ void _setView(WidgetTester tester, double height) {
 }
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
+
+typedef _Access = SubscriptionAccess Function(String uid);
+
+/// A subscription status: Free and never subscribed unless told otherwise.
+SubscriptionAccess _access(
+  String uid, {
+  bool onSale = false,
+  bool plus = false,
+  bool lapsed = false,
+}) => SubscriptionAccess(
+  uid: uid,
+  tier: plus ? SubscriptionTier.plus : SubscriptionTier.free,
+  verification: plus || lapsed
+      ? SubscriptionVerification.verified
+      : SubscriptionVerification.noSubscription,
+  verifiedAt: plus || lapsed ? DateTime.now() : null,
+  validUntil: plus || lapsed
+      ? DateTime.now().add(const Duration(minutes: 15))
+      : null,
+  purchasesAvailable: onSale,
+);
+
+class _StatusRepository extends FreeUpsellRepository {
+  _StatusRepository(this.access);
+
+  final _Access access;
+
+  @override
+  Future<SubscriptionAccess> getAccess(String uid) async => access(uid);
+}
 
 void main() {
   setUpAll(() {
@@ -176,24 +207,53 @@ void main() {
   });
 
   // Premium audit P1-3: Restore and Manage stay reachable whatever `shells`
-  // says, but only in builds that have billing.
-  testWidgets('builds with billing show the Subscription row', (tester) async {
-    whenListen(
-      authBloc,
-      Stream<AuthState>.empty(),
-      initialState: const AuthState(),
-    );
-    final subscription = SubscriptionCubit(
-      repository: FreeUpsellRepository(),
-      sessionEpoch: SessionEpoch(),
-    );
-    addTearDown(subscription.close);
+  // says. A Free account that never subscribed has no row while Plus is not on
+  // sale: the page would only say that it cannot be bought.
+  group('the Subscription row', () {
+    for (final (name, access, shown) in <(String, _Access, bool)>[
+      ('Free, on sale', (uid) => _access(uid, onSale: true), true),
+      ('Free, sales closed', _access, false),
+      ('paying, sales closed', (uid) => _access(uid, plus: true), true),
+      ('lapsed payer, sales closed', (uid) => _access(uid, lapsed: true), true),
+      (
+        'status unavailable',
+        (uid) => SubscriptionAccess(
+          uid: uid,
+          tier: SubscriptionTier.unknown,
+          verification: SubscriptionVerification.unavailable,
+        ),
+        true,
+      ),
+    ]) {
+      testWidgets('$name: ${shown ? 'shown' : 'absent'}', (tester) async {
+        whenListen(
+          authBloc,
+          const Stream<AuthState>.empty(),
+          initialState: const AuthState(),
+        );
+        final subscription = SubscriptionCubit(
+          repository: _StatusRepository(access),
+          sessionEpoch: SessionEpoch(),
+        );
+        addTearDown(subscription.close);
+        await tester.pumpWidget(
+          wrap(category: 'account', subscription: subscription),
+        );
+        expect(
+          find.text(kSubscriptionRowTitle),
+          findsNothing,
+          reason: 'nothing is known yet',
+        );
 
-    await tester.pumpWidget(
-      wrap(category: 'account', subscription: subscription),
-    );
+        await subscription.setAccount('uid-1');
+        await tester.pumpAndSettle();
 
-    expect(find.text(kSubscriptionRowTitle), findsOneWidget);
+        expect(
+          find.text(kSubscriptionRowTitle),
+          shown ? findsOneWidget : findsNothing,
+        );
+      });
+    }
   });
 
   testWidgets('the Subscription row names the plan once it is certain', (

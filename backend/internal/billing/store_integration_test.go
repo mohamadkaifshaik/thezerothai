@@ -65,6 +65,7 @@ func TestRealStoreVerificationWithSalesOffAndWebhookRevocation(t *testing.T) {
 		t.Fatal("sales-off mode did not preserve verified paid access")
 	}
 	s.EnableStorePurchases(map[string]Product{"premium:monthly": {Store: "play_store", Entitlement: PlusEntitlement}})
+	s.WithSalesGate(func(uid string) bool { return uid == owner })
 	access, err = s.GetMySubscription(caller, connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
 	if err != nil || access.Msg.PurchasesAvailable {
 		t.Fatal("existing subscriber was offered duplicate checkout")
@@ -84,6 +85,7 @@ func TestRealStoreVerificationWithSalesOffAndWebhookRevocation(t *testing.T) {
 	// A status read in read-only composition cannot call or commit a verifier.
 	readOnly := NewServer(nil, store, nil)
 	readOnly.EnableStorePurchases(map[string]Product{"premium:monthly": {Store: "play_store", Entitlement: PlusEntitlement}})
+	readOnly.WithSalesGate(func(string) bool { return true })
 	before := calls
 	access, err = readOnly.GetMySubscription(caller, connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
 	if err != nil || access.Msg.PurchasesAvailable || access.Msg.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE || calls != before {

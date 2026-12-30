@@ -41,7 +41,8 @@ from the code, go by those. In particular, no yearly price, no Premium tier and 
   32) and its light text is Pearl.
 - Still open for the founder: the operator's legal name, address and grievance
   contact in `terms.html`; whether RevenueCat's customer record is deleted with
-  the account; and how a subscriber who deleted their account gets support.
+  the account (settled 2026-12-30: yes, by the deletion step `billing_provider_customer`);
+  and how a subscriber who deleted their account gets support.
 
 ## Premium audit Phase B: lifecycle and cost (2026-12-19)
 

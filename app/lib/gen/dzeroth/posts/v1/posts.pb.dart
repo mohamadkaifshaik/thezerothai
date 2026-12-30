@@ -2695,7 +2695,7 @@ class ScheduledPost extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearScheduledId() => $_clearField(1);
 
-  /// Empty unless PENDING (the draft is cleared on PUBLISHED, CANCELLED and FAILED).
+  /// Empty unless PENDING, or FAILED with NEEDS_PLUS (the draft is cleared on PUBLISHED, CANCELLED and every other FAILED).
   @$pb.TagNumber(2)
   $core.String get text => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -4225,7 +4225,10 @@ class PostServiceApi {
   /// Scheduled posts. All three need FEATURE_POSTS. SchedulePost also needs FEATURE_SCHEDULED_POSTS on for the
   /// caller; ListScheduledPosts and CancelScheduledPost only need it not globally off, so a caller outside the allowlist or
   /// percent bucket can still list and cancel what they already scheduled. Otherwise FAILED_PRECONDITION +
-  /// FEATURE_DISABLED (metadata["feature"] = "scheduled_posts" for the latter), before any lookup. They
+  /// FEATURE_DISABLED (metadata["feature"] = "scheduled_posts" for the latter), before any lookup. SchedulePost and
+  /// UpdateScheduledPost also need Plus, else PERMISSION_DENIED + SUBSCRIPTION_REQUIRED (metadata["feature"] =
+  /// "scheduled_posts"); listing, cancelling and "Post now" do not, and a post of up to 280 characters accepted while the
+  /// caller had Plus is still published after it ends. They
   /// only ever touch users/{caller}/scheduled; another user's id is NOT_FOUND like an unknown id. They share the
   /// CreatePost rate-limit bucket. A published post is created by the server sweep (Cloud Scheduler, every 5 min),
   /// up to ~5 min after publish_at; an item more than 6 h late is FAILED EXPIRED instead of published.
@@ -4240,7 +4243,7 @@ class PostServiceApi {
   /// field "publish_at". Media are validated (owned, READY or READY_UNSCREENED, unattached) but not reserved: an image
   /// used elsewhere before publish fails the item MEDIA_UNAVAILABLE; it stays reachable by its public URL until then.
   /// Idempotency: the doc id is derived from (caller, idempotency_key); a replay returns the stored item (even after
-  /// the lead time passed or a cap filled), a different effective body => IDEMPOTENCY_KEY_REUSED. A replay of a
+  /// the lead time passed, a cap filled or Plus ended), a different effective body => IDEMPOTENCY_KEY_REUSED. A replay of a
   /// PUBLISHED, CANCELLED or FAILED item returns it without text or media.
   /// A call that gets a cap error (LIMIT_REACHED) may be a near-simultaneous duplicate of a call that just
   /// succeeded: keep the same idempotency_key and retry after any such error, and the retry returns the stored item.

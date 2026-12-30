@@ -40,7 +40,7 @@ func newSchedSvcIT(t *testing.T, mut ...func(*ScheduleLimits)) *schedSvcIT {
 		schedEnv: e, clock: schedNow,
 		svc: New(Deps{
 			Repo: e.repo, Cache: NewCache(time.Minute, 0, 0), Directory: dir,
-			CursorKey: schedKey, Scheduled: e.repo, Schedule: limits, Now: func() time.Time { return schedNow },
+			CursorKey: schedKey, Scheduled: e.repo, Schedule: limits, ScheduleAccess: allowScheduling, Now: func() time.Time { return schedNow },
 		}).(*service),
 	}
 }

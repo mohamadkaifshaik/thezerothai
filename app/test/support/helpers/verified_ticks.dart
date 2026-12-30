@@ -3,9 +3,9 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The server's two bits and the tick they show: `verified` (brand) wins
-/// over `subscriptionVerified` (person); neither shows none.
+/// over `subscriptionVerified` (Plus); neither shows none.
 const kTickCases = <(bool brand, bool subscriber, VerifiedKind? kind)>[
-  (false, true, VerifiedKind.person),
+  (false, true, VerifiedKind.plus),
   (true, false, VerifiedKind.brand),
   (true, true, VerifiedKind.brand),
   (false, false, null),
