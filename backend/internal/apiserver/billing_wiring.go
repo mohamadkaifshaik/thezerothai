@@ -76,6 +76,8 @@ type billingModule struct {
 	publishArticle func(context.Context, string) error
 	schedulePosts  func(context.Context, string) error
 	recover        trendsStep
+	// customers deletes the provider's customer record when an account is deleted. Nil without configured billing.
+	customers billing.CustomerDeleter
 	// devPlus is the BILLING_DEV_PLUS_UIDS grant (withDevPlus): true for an allowlisted uid. Nil outside dev/local or
 	// with an empty allowlist. The verified ticks read it to show those uids the Plus tick.
 	devPlus func(uid string) bool
@@ -104,6 +106,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing webhook provider configuration invalid")
 		}
+		m.customers = provider
 		reconciler, e := billing.NewReconciler(billingBindings, provider, nil)
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing webhook reconciliation configuration invalid")
@@ -124,7 +127,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 			server.WithSalesGate(salesOpen)
 		}
 		billingServer = server
-		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment}
+		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment, log: log}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
 		m.schedulePosts = access.schedulePosts
@@ -153,6 +156,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing provider configuration invalid")
 		}
+		m.customers = provider
 		identities, e := billing.NewIdentityService(bindings, billing.Sandbox, nil)
 		if e != nil {
 			return billingModule{}, fmt.Errorf("billing identity configuration invalid")
@@ -162,7 +166,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 			return billingModule{}, fmt.Errorf("billing reconciliation configuration invalid")
 		}
 		server := billing.NewServer(identities, bindings, reconciler)
-		access := verifiedBillingAccess{bindings: bindings, verifier: reconciler, now: time.Now, environment: billing.Sandbox}
+		access := verifiedBillingAccess{bindings: bindings, verifier: reconciler, now: time.Now, environment: billing.Sandbox, log: log}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
 		m.schedulePosts = access.schedulePosts

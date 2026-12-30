@@ -1,8 +1,11 @@
 package apiserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -30,15 +33,16 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 		missing, outage, wrongOwner, sandbox, expired bool
 		wantLimit                                     int
 		wantCode                                      connect.Code
+		wantOutcome                                   string // of the billing_verification line; "" is no line
 	}{
 		{name: "no subscription", missing: true, wantLimit: 280, wantCode: connect.CodePermissionDenied},
-		{name: "verified free", wantLimit: 280, wantCode: connect.CodePermissionDenied},
-		{name: "plus", entitlement: billing.PlusEntitlement, wantLimit: 15000},
-		{name: "premium", entitlement: billing.ProEntitlement, wantLimit: 15000},
-		{name: "provider failure", outage: true, wantCode: connect.CodeUnavailable},
-		{name: "different owner", wrongOwner: true, wantCode: connect.CodeUnavailable},
-		{name: "sandbox cannot grant production access", sandbox: true, entitlement: billing.ProEntitlement, wantCode: connect.CodeUnavailable},
-		{name: "stale provider snapshot", expired: true, entitlement: billing.ProEntitlement, wantCode: connect.CodeUnavailable},
+		{name: "verified free", wantLimit: 280, wantCode: connect.CodePermissionDenied, wantOutcome: "verified"},
+		{name: "plus", entitlement: billing.PlusEntitlement, wantLimit: 15000, wantOutcome: "verified"},
+		{name: "premium", entitlement: billing.ProEntitlement, wantLimit: 15000, wantOutcome: "verified"},
+		{name: "provider failure", outage: true, wantCode: connect.CodeUnavailable, wantOutcome: "unavailable"},
+		{name: "different owner", wrongOwner: true, wantCode: connect.CodeUnavailable, wantOutcome: "unavailable"},
+		{name: "sandbox cannot grant production access", sandbox: true, entitlement: billing.ProEntitlement, wantCode: connect.CodeUnavailable, wantOutcome: "unavailable"},
+		{name: "stale provider snapshot", expired: true, entitlement: billing.ProEntitlement, wantCode: connect.CodeUnavailable, wantOutcome: "unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := billing.Binding{UID: "owner", CustomerID: "dzb_" + strings.Repeat("A", 43), Environment: billing.Production, CreatedAt: now.Add(-time.Hour)}
@@ -48,8 +52,10 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 			if tc.sandbox {
 				b.Environment = billing.Sandbox
 			}
+			var lines bytes.Buffer
 			access := verifiedBillingAccess{
 				environment: billing.Production,
+				log:         slog.New(slog.NewJSONHandler(&lines, nil)),
 				now:         func() time.Time { return now },
 				bindings: billingBindingProbe(func(_ context.Context, uid string) (billing.Binding, error) {
 					if uid != "owner" {
@@ -84,6 +90,7 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 			if limit != tc.wantLimit || (tc.wantLimit == 0 && connect.CodeOf(err) != tc.wantCode) || (tc.wantLimit != 0 && err != nil) {
 				t.Fatalf("limit=%d err=%v", limit, err)
 			}
+			assertVerificationLine(t, lines.String(), tc.wantOutcome)
 			err = access.publishArticle(context.Background(), "owner")
 			if (tc.wantCode == 0 && err != nil) || (tc.wantCode != 0 && billingErrCode(err) != tc.wantCode) {
 				t.Fatalf("publication err=%v", err)
@@ -99,6 +106,25 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 				t.Fatalf("scheduling refusal is not SUBSCRIPTION_REQUIRED: %v", err)
 			}
 		})
+	}
+}
+
+// assertVerificationLine checks what one paid check logged: a single billing_verification line with want and no other
+// field (never the uid or the customer), or nothing at all for want "".
+func assertVerificationLine(t *testing.T, got, want string) {
+	t.Helper()
+	if want == "" {
+		if got != "" {
+			t.Errorf("an account that never subscribed was logged: %s", got)
+		}
+		return
+	}
+	var line map[string]any
+	if err := json.Unmarshal([]byte(got), &line); err != nil {
+		t.Fatalf("want one line, got %q: %v", got, err)
+	}
+	if line["msg"] != "billing_verification" || line["outcome"] != want || len(line) != 4 {
+		t.Errorf("line = %v, want billing_verification outcome=%s and only time, level, msg, outcome", line, want)
 	}
 }
 
@@ -129,12 +155,14 @@ func TestPaidChecksReuseAFreshCommittedSnapshot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rereads := 0
+			var lines bytes.Buffer
 			stored := billing.Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-tc.age),
 				Grants: []billing.Grant{{Entitlement: billing.PlusEntitlement, AccessUntil: now.Add(time.Hour)}}}
 			access := verifiedBillingAccess{
 				environment: billing.Production,
 				now:         func() time.Time { return now },
 				bindings:    billingSnapshotProbe{b: b, s: stored},
+				log:         slog.New(slog.NewJSONHandler(&lines, nil)),
 				verifier: billingVerificationProbe(func(context.Context, string) (billing.Snapshot, error) {
 					rereads++
 					fresh := stored
@@ -149,6 +177,11 @@ func TestPaidChecksReuseAFreshCommittedSnapshot(t *testing.T) {
 			if (rereads > 0) != tc.wantReread {
 				t.Fatalf("provider rereads = %d", rereads)
 			}
+			want := "reused"
+			if tc.wantReread {
+				want = "verified"
+			}
+			assertVerificationLine(t, lines.String(), want)
 		})
 	}
 }

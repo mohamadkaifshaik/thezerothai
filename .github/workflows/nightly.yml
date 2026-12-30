@@ -244,7 +244,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-unit-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
@@ -279,6 +279,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: app
           script: bash ../scripts/ci/android-crypto-tests.sh emulator-5554
+
+      # ci.yml's android-build runs these on every pull request. Running them here too puts their jars (Robolectric's Android is the big
+      # one) into the cache above: without them that cache is an exact hit that lacks them, and each pull request asks Maven Central.
+      - name: Kotlin unit tests (their downloads go into the Gradle cache)
+        working-directory: app/android
+        run: ./gradlew :app:testDebugUnitTest
 
   media-coverage:
     name: Media coverage report (Flutter, report-only)

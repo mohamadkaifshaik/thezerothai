@@ -31,7 +31,9 @@ var pageTemplates = template.Must(template.New("layout").Funcs(template.FuncMap{
 	"categoryTitle":      categoryTitle,
 	"formatISTTime":      formatISTTime,
 	"formatISTDateShort": formatISTDateShort,
+	"formatISTMonth":     formatISTMonth,
 	"compact":            formatCompactCount,
+	"countOf":            formatCountOf,
 	"deref": func(p *int64) int64 {
 		if p == nil {
 			return 0

@@ -137,10 +137,10 @@ func RenderPostCard(p *PostPreview) ([]byte, error) {
 
 	var stats []string
 	if p.LikeCount > 0 {
-		stats = append(stats, formatCompactCount(p.LikeCount)+" likes")
+		stats = append(stats, formatCountOf(p.LikeCount, "like", "likes"))
 	}
 	if p.ReplyCount > 0 {
-		stats = append(stats, formatCompactCount(p.ReplyCount)+" replies")
+		stats = append(stats, formatCountOf(p.ReplyCount, "reply", "replies"))
 	}
 	if in := cardText(p.CommunityName, ""); in != "" {
 		stats = append(stats, "in "+in)

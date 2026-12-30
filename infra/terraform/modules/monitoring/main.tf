@@ -1721,6 +1721,97 @@ resource "google_monitoring_alert_policy" "billing_webhook_failed" { # cost-appr
   }
 }
 
+// 19b. Paid checks (Plus build plan, Task 11). The api writes one `billing_verification` line each time it checks a
+// subscriber before a paid action (outcome reused | verified | unavailable; nothing about the person). unavailable means a
+// paying person was told to try again. Free log-based metric in both envs, one label with three values, so the share of
+// failed checks can be read too; the alert is part of the prod ops alerts (enable_ops_alerts).
+resource "google_logging_metric" "billing_verification" { # free log-based metric
+  project     = var.project_id
+  name        = "billing_verification"
+  description = "Subscription checks before a paid action, by outcome (reused, verified, unavailable). No uid."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"billing_verification\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key        = "outcome"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    "outcome" = "EXTRACT(jsonPayload.outcome)"
+  }
+}
+
+// Plus started or ended: one `billing_access_changed` line per committed tier change. to = plus counts new subscribers,
+// to = free counts ended ones (cancelled, expired, refunded). Free log-based metric, no alert.
+resource "google_logging_metric" "billing_access_changed" { # free log-based metric
+  project     = var.project_id
+  name        = "billing_access_changed"
+  description = "Accounts whose paid access started (to = plus) or ended (to = free), by receipt environment. No uid."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"billing_access_changed\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key        = "to"
+      value_type = "STRING"
+    }
+    labels {
+      key        = "environment"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    "to"          = "EXTRACT(jsonPayload.to)"
+    "environment" = "EXTRACT(jsonPayload.environment)"
+  }
+}
+
+// More than 10 in 15 minutes: answers under 5 minutes old are reused, so a short RevenueCat or Firestore blip stays
+// below it. Auto-closes an hour after the last.
+resource "google_monitoring_alert_policy" "billing_verification_unavailable" { # ~$0.20/month like billing_webhook_failed, prod only
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Plus checks unavailable (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "billing_verification unavailable, 15 min sum > 10"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.billing_verification.name}\" resource.type=\"cloud_run_revision\" metric.label.\"outcome\"=\"unavailable\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 10
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "900s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Paying people are being told \"try again\" when they write a long post, publish an article or schedule a post, because their subscription cannot be checked. Nobody loses Plus. Check RevenueCat's status page and the api's Firestore errors first; if only new accounts fail, check that the pinned RevenueCat API key still works. There is no switch to turn: checks recover by themselves. Runbook: docs/runbooks/PLUS_OPERATIONS.md."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
 
 // 20. Encrypted groups (messages plan P0.6). The api writes one line when it refuses a commit
 // (messaging_group_commit_refused, with the reason), when a device could not apply a stored one (messaging_group_bad_commit),

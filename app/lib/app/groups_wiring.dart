@@ -49,6 +49,8 @@ Future<Set<String>> knownNotBlocked(
 /// - What waits in the groups' outbox goes out after that, and again when the
 ///   network ([onlineChanges]) or the app comes back.
 /// - A group push or sync nudge pulls that group.
+/// - While [deviceRefused] no welcomes are asked for (see
+///   [resumeGroupsOnVault]).
 GroupChats buildGroupChats({
   required ApiClient apiClient,
   required OnboardingBloc onboardingBloc,
@@ -64,6 +66,7 @@ GroupChats buildGroupChats({
   Stream<bool>? onlineChanges,
   HiddenMessages? hidden,
   MessageIndex? index,
+  bool Function()? deviceRefused,
 }) {
   const uuid = Uuid();
   Future<String> newKey() async => uuid.v4();
@@ -141,27 +144,16 @@ GroupChats buildGroupChats({
       // Never holds the ready hooks up: each step runs isolated so a failure
       // in pending-create recovery never blocks joining pending welcomes.
       unawaited(
-        Future(() async {
-          if (session != pushes.session) return;
-          try {
-            await crypto.resumePendingCreate();
-          } on NetworkException {
-            // Offline: the next vault open retries.
-          } on Object catch (e, s) {
-            onUnexpectedError?.call(e, s);
-          }
-          if (session != pushes.session) return;
-          try {
-            await crypto.joinFromWelcomes();
-          } on NetworkException {
-            // Offline: the next vault open or push retries.
-          } on Object catch (e, s) {
-            onUnexpectedError?.call(e, s);
-          }
-          if (session != pushes.session) return;
-          // What an earlier launch wrote and did not send.
-          await chats.drainAll();
-        }),
+        Future(
+          () => resumeGroupsOnVault(
+            live: () => session == pushes.session,
+            deviceRefused: deviceRefused ?? () => false,
+            resumePendingCreate: crypto.resumePendingCreate,
+            joinFromWelcomes: crypto.joinFromWelcomes,
+            drainAll: chats.drainAll,
+            report: onUnexpectedError,
+          ),
+        ),
       );
     });
     void drain() {
@@ -183,6 +175,41 @@ GroupChats buildGroupChats({
     });
   }
   return chats;
+}
+
+/// What the groups do once a vault is open: a create that a killed launch left
+/// unanswered, the welcomes that wait, then what an earlier launch wrote and
+/// did not send. Each step runs whatever the one before did, and none once
+/// [live] says the session is another.
+///
+/// [deviceRefused]: the key directory has not let this device in (the person
+/// is at the device limit, or removed it from another device). It can have no
+/// welcomes, and the server answers a device it does not know with a
+/// validation error, which would be reported as a bug at every start.
+Future<void> resumeGroupsOnVault({
+  required bool Function() live,
+  required bool Function() deviceRefused,
+  required Future<void> Function() resumePendingCreate,
+  required Future<void> Function() joinFromWelcomes,
+  required Future<void> Function() drainAll,
+  void Function(Object error, StackTrace stack)? report,
+}) async {
+  Future<void> step(Future<void> Function() run) async {
+    try {
+      await run();
+    } on NetworkException {
+      // Offline: the next vault open or push tries again.
+    } on Object catch (e, s) {
+      report?.call(e, s);
+    }
+  }
+
+  if (!live()) return;
+  await step(resumePendingCreate);
+  if (!live()) return;
+  if (!deviceRefused()) await step(joinFromWelcomes);
+  if (!live()) return;
+  await drainAll();
 }
 
 /// Coalesces missed nudges until the same account has a live vault again.

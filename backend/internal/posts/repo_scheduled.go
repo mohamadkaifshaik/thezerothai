@@ -105,7 +105,7 @@ type ScheduledRepo interface {
 var _ ScheduledRepo = (*FirestoreRepo)(nil)
 
 // scheduledDoc is the stored shape. Optional fields use omitempty or nil pointers so a PENDING document carries no
-// expireAt, failure or postId, and a PUBLISHED, CANCELLED or FAILED one carries no draft.
+// expireAt, failure or postId, and a PUBLISHED, CANCELLED or FAILED one carries no draft (FAILED NEEDS_PLUS: its text).
 type scheduledDoc struct {
 	SchemaVersion int                `firestore:"schemaVersion"`
 	Draft         *scheduledDraftDoc `firestore:"draft,omitempty"`
@@ -208,13 +208,17 @@ func decodeScheduledAll(docs []*firestore.DocumentSnapshot, uid string) ([]*Sche
 }
 
 // ScheduledTransition is a state change out of PENDING (or FAILED, for a dismiss). Every transition stamps
-// status, updatedAt and expireAt; PUBLISHED, CANCELLED and FAILED also clear the draft (review L-2; a failed item is never rescheduled).
+// status, updatedAt and expireAt; PUBLISHED, CANCELLED and FAILED also clear the draft (review L-2; a failed item is never
+// rescheduled), except for the text of a FAILED NEEDS_PLUS item (KeepText).
 type ScheduledTransition struct {
 	To ScheduledStatus
 	// Failure is required when To is FAILED.
 	Failure ScheduledFailure
 	// PostID is required when To is PUBLISHED.
 	PostID string
+	// KeepText is the post text a FAILED NEEDS_PLUS item keeps in place of its draft: required there, refused elsewhere.
+	// The rest of the draft goes, so its photos are released like those of any failed item.
+	KeepText string
 }
 
 func (t ScheduledTransition) validate(ttl time.Duration) error {
@@ -225,6 +229,8 @@ func (t ScheduledTransition) validate(ttl time.Duration) error {
 		return fmt.Errorf("%w: PUBLISHED needs a post id", errScheduledTransition)
 	case t.To == ScheduledFailed && !t.Failure.Valid():
 		return fmt.Errorf("%w: FAILED needs a valid reason", errScheduledTransition)
+	case (t.KeepText != "") != (t.To == ScheduledFailed && t.Failure == FailureNeedsPlus):
+		return fmt.Errorf("%w: only NEEDS_PLUS keeps the text, and it must", errScheduledTransition)
 	case t.To != ScheduledPublished && t.To != ScheduledCancelled && t.To != ScheduledFailed:
 		return fmt.Errorf("%w: cannot move to %q", errScheduledTransition, t.To)
 	}
@@ -247,7 +253,11 @@ func (t ScheduledTransition) updates(now time.Time, ttl time.Duration) ([]firest
 	case ScheduledCancelled:
 		ups = append(ups, firestore.Update{Path: "draft", Value: firestore.Delete})
 	case ScheduledFailed:
-		ups = append(ups, firestore.Update{Path: "failure", Value: string(t.Failure)}, firestore.Update{Path: "draft", Value: firestore.Delete})
+		var draft any = firestore.Delete
+		if t.KeepText != "" {
+			draft = map[string]any{"text": t.KeepText} // replaces the whole field: no media, policy or label stays behind
+		}
+		ups = append(ups, firestore.Update{Path: "failure", Value: string(t.Failure)}, firestore.Update{Path: "draft", Value: draft})
 	}
 	return ups, nil
 }
@@ -263,6 +273,9 @@ func (t ScheduledTransition) apply(p *ScheduledPost, now time.Time, ttl time.Dur
 		p.Draft = nil
 	case ScheduledFailed:
 		p.Failure, p.Draft = t.Failure, nil
+		if t.KeepText != "" {
+			p.Draft = &ScheduledDraft{Text: t.KeepText}
+		}
 	}
 }
 

@@ -7,10 +7,10 @@
       <span class="avatar">{{.User.Initials}}</span>
     {{end}}
     <div>
-      <div class="author-name" style="font-size:18px;">
+      <h1 class="author-name" style="font-size:18px;">
         <span>{{.User.DisplayOrHandle}}</span>
         {{if .User.Verified}}<span class="tick" title="Verified">✓</span>{{else if .User.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
-      </div>
+      </h1>
       <div class="author-handle">@{{.User.Handle}}</div>
     </div>
   </div>
@@ -22,7 +22,7 @@
   {{if or .Location .Website (not .JoinedAt.IsZero)}}
     <div class="pill-row" style="margin-top:12px;">
       {{if .Location}}<span class="pill">{{.Location}}</span>{{end}}
-      {{if not .JoinedAt.IsZero}}<span class="pill">Joined {{formatISTDateShort .JoinedAt}}</span>{{end}}
+      {{if not .JoinedAt.IsZero}}<span class="pill">Joined {{formatISTMonth .JoinedAt}}</span>{{end}}
     </div>
   {{end}}
 

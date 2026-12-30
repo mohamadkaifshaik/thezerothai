@@ -192,7 +192,7 @@ func (s *Server) UpdateScheduledPost(ctx context.Context, req *connect.Request[p
 
 // ScheduledToProto converts a stored item to its wire shape. Text, media, reply policy and the labels come from the
 // draft, which exists only while PENDING (cleared on PUBLISHED, CANCELLED and, by founder decision 2026-10-24, FAILED), so
-// only a PENDING item carries them. publish_at is the stored whole minute.
+// only a PENDING item carries them. A FAILED NEEDS_PLUS item carries its text alone. publish_at is the stored whole minute.
 func ScheduledToProto(p *ScheduledPost) *postsv1.ScheduledPost {
 	out := &postsv1.ScheduledPost{
 		ScheduledId: p.ID,
@@ -247,6 +247,8 @@ func scheduledFailureToProto(f ScheduledFailure) postsv1.ScheduledPostFailure {
 		return postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_INTERNAL
 	case FailureUnsupported:
 		return postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_UNSUPPORTED
+	case FailureNeedsPlus:
+		return postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_NEEDS_PLUS
 	}
 	return postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_UNSPECIFIED
 }

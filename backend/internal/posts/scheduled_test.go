@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -291,6 +292,10 @@ func TestScheduledTransition(t *testing.T) {
 		{"cancelled clears the draft", ScheduledTransition{To: ScheduledCancelled}, ScheduledPending, false, false, "", ""},
 		{"dismissing a failed item clears the draft", ScheduledTransition{To: ScheduledCancelled}, ScheduledFailed, false, false, "", ""},
 		{"failed clears the draft (no reschedule)", ScheduledTransition{To: ScheduledFailed, Failure: FailureMediaUnavailable}, ScheduledPending, false, false, "", FailureMediaUnavailable},
+		{"needs-Plus must say which text it keeps", ScheduledTransition{To: ScheduledFailed, Failure: FailureNeedsPlus}, ScheduledPending, true, false, "", ""},
+		{"no other failure keeps text", ScheduledTransition{To: ScheduledFailed, Failure: FailureExpired, KeepText: "text"}, ScheduledPending, true, false, "", ""},
+		{"a dismissal keeps no text", ScheduledTransition{To: ScheduledCancelled, KeepText: "text"}, ScheduledFailed, true, false, "", ""},
+		{"a published item keeps no text", ScheduledTransition{To: ScheduledPublished, PostID: "1234567890123456789", KeepText: "text"}, ScheduledPending, true, false, "", ""},
 		{"published needs a post id", ScheduledTransition{To: ScheduledPublished}, ScheduledPending, true, false, "", ""},
 		{"failed needs a reason", ScheduledTransition{To: ScheduledFailed}, ScheduledPending, true, false, "", ""},
 		{"failed needs a known reason", ScheduledTransition{To: ScheduledFailed, Failure: "WEIRD"}, ScheduledPending, true, false, "", ""},
@@ -344,6 +349,33 @@ func TestScheduledTransition(t *testing.T) {
 	}
 	if _, err := (ScheduledTransition{To: ScheduledCancelled}).updates(now, 0); !errors.Is(err, errScheduledTransition) {
 		t.Errorf("a zero TTL must be refused, got %v", err)
+	}
+}
+
+// The one failure that keeps something keeps the text alone: the draft field is replaced as a whole, so its media,
+// labels and reply policy go, and a later dismissal clears the text too.
+func TestScheduledTransition_NeedsPlusKeepsOnlyTheText(t *testing.T) {
+	const ttl = 168 * time.Hour
+	tr := ScheduledTransition{To: ScheduledFailed, Failure: FailureNeedsPlus, KeepText: "a long text"}
+	ups, err := tr.updates(schedNow, ttl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPath := map[string]any{}
+	for _, u := range ups {
+		byPath[u.Path] = u.Value
+	}
+	if !reflect.DeepEqual(byPath["draft"], map[string]any{"text": "a long text"}) || byPath["failure"] != "NEEDS_PLUS" || byPath["expireAt"] != schedNow.Add(ttl) {
+		t.Errorf("updates = %v", byPath)
+	}
+	p := newSched(t, "alice", 1, ScheduledPending)
+	tr.apply(p, schedNow, ttl)
+	if !reflect.DeepEqual(p.Draft, &ScheduledDraft{Text: "a long text"}) || p.Status != ScheduledFailed || p.Failure != FailureNeedsPlus {
+		t.Errorf("applied = %+v draft %+v", p, p.Draft)
+	}
+	(ScheduledTransition{To: ScheduledCancelled}).apply(p, schedNow, ttl)
+	if p.Draft != nil {
+		t.Errorf("a dismissed item still holds %+v", p.Draft)
 	}
 }
 
@@ -549,7 +581,7 @@ func TestScheduledStatusAndFailureValid(t *testing.T) {
 	if ScheduledStatus("").Valid() || ScheduledStatus("pending").Valid() {
 		t.Error("an empty or lower-case status must not be valid")
 	}
-	for _, f := range []ScheduledFailure{FailureMediaUnavailable, FailureQuotaExceeded, FailureAccountRestricted, FailureInvalidContent, FailureExpired, FailureInternal, FailureUnsupported} {
+	for _, f := range []ScheduledFailure{FailureMediaUnavailable, FailureQuotaExceeded, FailureAccountRestricted, FailureInvalidContent, FailureExpired, FailureInternal, FailureUnsupported, FailureNeedsPlus} {
 		if !f.Valid() {
 			t.Errorf("%s should be valid", f)
 		}

@@ -924,6 +924,11 @@ Future<Widget> bootstrap(
     hidden: messagingRepository.hiddenInGroups,
     index: messageIndex,
     onlineChanges: networkTypeService.onlineChanges,
+    deviceRefused: () => switch (deviceKeys.status.value.phase) {
+      DeviceKeysPhase.deviceLimitReached ||
+      DeviceKeysPhase.removedElsewhere => true,
+      _ => false,
+    },
   );
 
   // The search over the messages on this device: what is new goes into the

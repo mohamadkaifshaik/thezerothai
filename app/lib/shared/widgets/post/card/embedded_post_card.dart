@@ -7,6 +7,7 @@ import 'post_content_label_badge.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/posts/domain/post_text_parser.dart';
 import '../../../../features/profile/presentation/bloc/user_summary_cubit.dart';
+import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../format/relative_time.dart';
 import '../../primitives/display/app_avatar.dart';
@@ -16,6 +17,17 @@ import 'post_card_link_preview.dart';
 import '../media/post_media.dart';
 import '../gates/protected_post_box.dart';
 import '../gates/unavailable_post_box.dart';
+
+/// What a screen reader says of the media of a post in a card: "with 1 photo",
+/// "with 3 photos", "with a video"; null without any. A post holds photos, or
+/// one GIF, or one video.
+String? spokenMedia(List<common.MediaRef> media) => switch (media) {
+  [] => null,
+  [final one] when one.contentType.startsWith('video/') => 'with a video',
+  [final one] when one.contentType == 'image/gif' => 'with a GIF',
+  [_] => 'with 1 photo',
+  _ => 'with ${media.length} photos',
+};
 
 /// Why a quote's embed is not shown as the quoted post.
 enum EmbedPlaceholder {
@@ -239,7 +251,7 @@ class EmbeddedPostCard extends StatelessWidget {
         '@${author.handle}',
         if (spoken.isNotEmpty) spoken,
         if (embedded.text.isNotEmpty) embedded.text,
-        if (embedded.media.isNotEmpty) 'with ${embedded.media.length} photos',
+        ?spokenMedia(embedded.media),
         if (embedded.hasPoll())
           PollEmbedSummary.summary(embedded.poll, reference),
       ].join(', '),
