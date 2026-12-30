@@ -74,15 +74,21 @@ func billingRecoveryHandler(step trendsStep, log *slog.Logger, projectID string)
 type billingModule struct {
 	postLimit      func(context.Context, string) (int, error)
 	publishArticle func(context.Context, string) error
+	schedulePosts  func(context.Context, string) error
 	recover        trendsStep
 	// customers deletes the provider's customer record when an account is deleted. Nil without configured billing.
 	customers billing.CustomerDeleter
 	// devPlus is the BILLING_DEV_PLUS_UIDS grant (withDevPlus): true for an allowlisted uid. Nil outside dev/local or
-	// with an empty allowlist. The verified ticks read it to show those uids the blue tick.
+	// with an empty allowlist. The verified ticks read it to show those uids the Plus tick.
 	devPlus func(uid string) bool
 }
 
-func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billingBindings *billing.FirestoreBindings) (billingModule, error) {
+// plusSalesFlag is the wire name of FEATURE_PLUS_SALES.
+const plusSalesFlag = "plus_sales"
+
+// wireBilling builds the billing service. salesOpen says who may buy Plus (plusSalesFlag); it never takes a paid ability
+// away.
+func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billingBindings *billing.FirestoreBindings, salesOpen func(uid string) bool) (billingModule, error) {
 	var m billingModule
 	billingServer := billing.NewServer(nil, nil, nil)
 	if cfg.BillingWebhook.PurchasesEnabled && (!cfg.BillingWebhook.Enabled || (cfg.Env != "dev" && cfg.Env != "prod") || cfg.AuthEmulator || cfg.BillingSandbox.Enabled) {
@@ -118,11 +124,13 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		server := billing.NewServer(identities, billingBindings, reconciler)
 		if cfg.BillingWebhook.PurchasesEnabled {
 			server.EnableStorePurchases(products)
+			server.WithSalesGate(salesOpen)
 		}
 		billingServer = server
 		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
+		m.schedulePosts = access.schedulePosts
 		processor, e := billing.NewWebhookProcessor(billingBindings, reconciler)
 		if e != nil {
 			return billingModule{}, e
@@ -134,7 +142,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		m.recover = processor
 		routes.internal("/internal/cron/billing-webhooks", billingRecoveryHandler(processor, log, cfg.ProjectID))
 	}
-	// Without configured billing, new article publication remains unavailable.
+	// Without configured billing, new article publication and scheduling remain unavailable.
 	if cfg.BillingSandbox.Enabled {
 		if cfg.Env != "local" || cfg.ProjectID != "demo-dzeroth-local" || !cfg.AuthEmulator {
 			return billingModule{}, fmt.Errorf("billing sandbox requires local demo project and Auth emulator")
@@ -161,7 +169,10 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		access := verifiedBillingAccess{bindings: bindings, verifier: reconciler, now: time.Now, environment: billing.Sandbox}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
+		m.schedulePosts = access.schedulePosts
 		server.EnableSandboxPurchases()
+		// The local Test Store sells nothing real: anyone signed in to the emulator may try the checkout.
+		server.WithSalesGate(func(string) bool { return true })
 		billingServer = server
 	}
 	// Read-only operation must neither advertise checkout nor write verification

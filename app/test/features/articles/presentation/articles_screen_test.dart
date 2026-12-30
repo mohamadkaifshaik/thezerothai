@@ -1158,7 +1158,7 @@ void main() {
       // opened; by the refusal it can be (status refreshed meanwhile).
       final repository = publishable()
         ..publishError = const SubscriptionRequiredException(
-          'publishing requires a Plus subscription',
+          'this needs a Plus subscription',
           feature: 'articles',
         );
       final canBuy = _SubscriptionRepository(canBuy: false);
@@ -1198,7 +1198,7 @@ void main() {
       expect(repository.publishedAudiences, hasLength(1));
       expect(find.text(kPlusUpsellText), findsOneWidget);
       expect(
-        find.text('publishing requires a Plus subscription'),
+        find.text('this needs a Plus subscription'),
         findsNothing,
       );
     });
@@ -1208,7 +1208,7 @@ void main() {
     ) async {
       final repository = publishable()
         ..publishError = const SubscriptionRequiredException(
-          'publishing requires a Plus subscription',
+          'this needs a Plus subscription',
           feature: 'articles',
         );
       await pumpEditor(tester, repository);

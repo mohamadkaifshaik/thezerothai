@@ -9,7 +9,7 @@ import '../../../../support/helpers/contrast.dart';
 import '../../../../support/helpers/dz_finders.dart';
 
 /// The retuned engagement colours (2026-12-21: rose like, teal repost, amber
-/// bookmark, blue Plus tick) on a feed row, in light and dark, at every
+/// bookmark, teal Plus tick) on a feed row, in light and dark, at every
 /// width band: each active state reads its theme's pair and clears 4.5:1 on
 /// the page behind it.
 void main() {
@@ -35,7 +35,7 @@ void main() {
             home: Scaffold(
               body: Column(
                 children: [
-                  const VerifiedBadge(kind: VerifiedKind.person),
+                  const VerifiedBadge(kind: VerifiedKind.plus),
                   PostActionBar(
                     liked: true,
                     reposted: true,
@@ -63,9 +63,7 @@ void main() {
         expect(like, app.like);
         expect(repost, app.repost);
         expect(save, app.bookmark);
-        expect(tick, app.verified);
-        // The Plus tick is the same blue in both themes (owner's choice).
-        expect(tick, AppPalette.verifiedBlue);
+        expect(tick, app.tickPlus);
         // Rose Red like, teal repost and bookmark (owner's choice, 2026-12-23).
         expect(like, AppPalette.rose);
         expect(save, repost);
@@ -73,6 +71,7 @@ void main() {
           ('like', like, 3.0),
           ('repost', repost, 4.5),
           ('bookmark', save, 4.5),
+          ('Plus tick', tick, 3.0),
         ]) {
           expect(contrast(c, page), greaterThanOrEqualTo(min), reason: name);
         }

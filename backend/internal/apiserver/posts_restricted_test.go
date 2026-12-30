@@ -131,7 +131,8 @@ func newChain(t *testing.T, mutate func(*config.Config)) *chainEnv {
 	return newChainWith(t, mutate, nil)
 }
 
-// newChainWith is newChain with an optional ID-token verifier override (nil = the real one) and build options.
+// newChainWith is newChain with an optional ID-token verifier override (nil = the real one) and build options. Every caller
+// may schedule posts as if they had Plus: there is no billing provider here. A test of the refusal passes needsPlus.
 func newChainWith(t *testing.T, mutate func(*config.Config), verifier authn.IDTokenVerifier, opts ...buildOption) *chainEnv {
 	t.Helper()
 	skipIfNoEmulators(t)
@@ -144,6 +145,9 @@ func newChainWith(t *testing.T, mutate func(*config.Config), verifier authn.IDTo
 		mutate(&cfg)
 	}
 	logs := &logBuf{}
+	opts = append([]buildOption{func(o *buildOpts) {
+		o.scheduleAccess = func(context.Context, string) error { return nil }
+	}}, opts...)
 	handler, fsClient, err := build(context.Background(), cfg, slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelInfo})), verifier, opts...)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
@@ -158,6 +162,9 @@ func newChainWith(t *testing.T, mutate func(*config.Config), verifier authn.IDTo
 		moderation: moderationv1connect.NewModerationServiceClient(srv.Client(), srv.URL),
 	}
 }
+
+// needsPlus takes back newChainWith's scheduling grant, so the answer is the one of a server without configured billing.
+func needsPlus(o *buildOpts) { o.scheduleAccess = nil }
 
 // createProfile gives idToken's uid a profile through this chain.
 func (e *chainEnv) createProfile(t *testing.T, idToken string) {

@@ -91,9 +91,9 @@ void main() {
         expect(shownKind(tester), VerifiedKind.brand);
       });
 
-      testWidgets('person for subscriptionVerified', (tester) async {
+      testWidgets('Plus for subscriptionVerified', (tester) async {
         await pump(tester, size: size, subscriber: true);
-        expect(shownKind(tester), VerifiedKind.person);
+        expect(shownKind(tester), VerifiedKind.plus);
       });
 
       testWidgets('brand when both arrive', (tester) async {
@@ -109,14 +109,14 @@ void main() {
     });
   }
 
-  testWidgets('the brand tick is the bright brand teal at every size', (
+  testWidgets('the brand tick is gold at every size', (
     tester,
   ) async {
     for (final MapEntry(key: look, value: size) in looks.entries) {
       await pump(tester, size: size, brand: true);
       expect(
         tester.widget<Icon>(find.byIcon(Icons.verified)).color,
-        AppPalette.tealElectric,
+        AppPalette.goldOnLight,
         reason: look,
       );
     }

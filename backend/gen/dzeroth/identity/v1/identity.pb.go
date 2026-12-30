@@ -529,7 +529,8 @@ type Profile struct {
 	// True when the account is protected: its posts, its followers and following lists and its pinned post
 	// are shown only to the account and its approved followers. The profile itself (this message, counts included)
 	// stays public. Set with UpdateProfile.is_private.
-	IsPrivate      bool  `protobuf:"varint,7,opt,name=is_private,json=isPrivate,proto3" json:"is_private,omitempty"`
+	IsPrivate bool `protobuf:"varint,7,opt,name=is_private,json=isPrivate,proto3" json:"is_private,omitempty"`
+	// Gold tick: a brand verified by the team. It wins over subscription_verified.
 	Verified       bool  `protobuf:"varint,8,opt,name=verified,proto3" json:"verified,omitempty"`
 	FollowersCount int64 `protobuf:"varint,9,opt,name=followers_count,json=followersCount,proto3" json:"followers_count,omitempty"`
 	FollowingCount int64 `protobuf:"varint,10,opt,name=following_count,json=followingCount,proto3" json:"following_count,omitempty"`
@@ -549,7 +550,7 @@ type Profile struct {
 	// Also empty for a caller who may not see a protected account's posts: neither the account nor a
 	// follower of it.
 	PinnedPostId string `protobuf:"bytes,17,opt,name=pinned_post_id,json=pinnedPostId,proto3" json:"pinned_post_id,omitempty"`
-	// Paid subscription verification entitlement. Set only by trusted subscription administration after confirming
+	// Teal tick: an active Plus subscription. Set only by trusted subscription administration after confirming
 	// an active paid subscription; unrelated to verified identity or email status.
 	SubscriptionVerified bool `protobuf:"varint,18,opt,name=subscription_verified,json=subscriptionVerified,proto3" json:"subscription_verified,omitempty"`
 	// The caller's own "Read receipts" setting (F3), owner only: false in every Profile of another user, and always false

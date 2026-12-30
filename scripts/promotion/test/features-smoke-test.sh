@@ -39,6 +39,14 @@ t "posts off: nothing to cancel" 0 "$PASS" SchedulePost 400 "$off"
 ! called CancelScheduledPost || bad "cancelled a post that was never scheduled"
 t "the account's email is not verified" 0 "$PASS" SchedulePost 400 "$(detail EMAIL_NOT_VERIFIED)"
 grep -q '::warning title=Smoke account::post was not checked' "$FAKE/out" || bad "an unchecked step must warn"
+# Scheduling needs Plus and the smoke account may be Free: that refusal is the server's right answer, on this step and for this feature only.
+plus() { printf '{"code":"permission_denied","message":"FAKE-MSG","details":[{"type":"dzeroth.common.v1.ErrorDetail","debug":{"reason":"ERROR_REASON_SUBSCRIPTION_REQUIRED","metadata":{"feature":"%s"}}}]}' "$1"; }
+t "a Free account may not schedule" 0 "$PASS" SchedulePost 403 "$(plus scheduled_posts)"
+grep -q 'needs Plus' "$FAKE/out" || bad "the refusal must be said"
+! grep -q '::warning' "$FAKE/out" || bad "the right answer must not warn"
+! called CancelScheduledPost || bad "cancelled a post that was never scheduled"
+t "needs Plus, for something else" 1 'features smoke: FAIL at post' SchedulePost 403 "$(plus articles)"
+t "the timeline never needs Plus" 1 'features smoke: FAIL at timeline' GetHomeTimeline 403 "$(plus scheduled_posts)"
 t "timeline broken" 1 'features smoke: FAIL at timeline' GetHomeTimeline 500 '{"code":"internal","message":"FAKE-MSG"}'
 t "an unknown refusal is a failure" 1 'features smoke: FAIL at notifications' ListNotifications 400 "$(detail PROFILE_REQUIRED)"
 t "uploads cannot be signed" 1 'features smoke: FAIL at upload' CreateUpload 500 '{"code":"internal"}'

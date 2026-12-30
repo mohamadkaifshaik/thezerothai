@@ -84,6 +84,7 @@ func TestStoreSalesRequireRealCatalogAndVerification(t *testing.T) {
 				t.Fatal("sales enabled by default")
 			}
 			s.EnableStorePurchases(tc.products)
+			s.WithSalesGate(func(uid string) bool { return uid == "owner" })
 			got, err := s.GetMySubscription(ctx, connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
 			if err != nil || got.Msg.PurchasesAvailable != tc.want {
 				t.Fatalf("sales=%t err=%v", got.Msg.PurchasesAvailable, err)
@@ -94,6 +95,92 @@ func TestStoreSalesRequireRealCatalogAndVerification(t *testing.T) {
 			}
 		})
 	}
+}
+
+// salesAnswers is purchases_available and the plan's purchasable, as uid gets them; the two must agree for a Free account.
+func salesAnswers(t *testing.T, s *Server, uid string) (available, purchasable bool, status *billingv1.GetMySubscriptionResponse) {
+	t.Helper()
+	ctx := authn.WithClaims(context.Background(), authn.Claims{UID: uid})
+	got, err := s.GetMySubscription(ctx, connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plans, err := s.GetAvailablePlans(ctx, connect.NewRequest(&billingv1.GetAvailablePlansRequest{}))
+	if err != nil || len(plans.Msg.Plans) != 1 {
+		t.Fatalf("plans=%v err=%v", plans, err)
+	}
+	return got.Msg.PurchasesAvailable, plans.Msg.Plans[0].Purchasable, got.Msg
+}
+
+// FEATURE_PLUS_SALES: a configured store still sells to nobody the gate does not name, and the gate is per person.
+func TestPlusSalesGateDecidesWhoMayBuy(t *testing.T) {
+	products := map[string]Product{"premium:monthly": {Store: "play_store", Entitlement: PlusEntitlement}}
+	for _, tc := range []struct {
+		name string
+		gate func(uid string) bool
+		want map[string]bool
+	}{
+		{"no gate", nil, map[string]bool{"a": false, "b": false}},
+		{"closed", func(string) bool { return false }, map[string]bool{"a": false, "b": false}},
+		{"open for one", func(uid string) bool { return uid == "a" }, map[string]bool{"a": true, "b": false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ids, _ := NewIdentityService(bindingStoreFunc(func(_ context.Context, b Binding) (Binding, error) { return b, nil }), Production, nil)
+			s := NewServer(ids, bindingReaderFunc(func(context.Context, string) (Binding, error) { return Binding{}, ErrNotFound }), &Reconciler{})
+			s.EnableStorePurchases(products)
+			s.WithSalesGate(tc.gate)
+			for uid, want := range tc.want {
+				if available, purchasable, _ := salesAnswers(t, s, uid); available != want || purchasable != want {
+					t.Errorf("%s: purchases_available=%t purchasable=%t, want %t", uid, available, purchasable, want)
+				}
+			}
+		})
+	}
+	t.Run("the gate alone sells nothing without a store", func(t *testing.T) {
+		s := NewServer(nil, bindingReaderFunc(func(context.Context, string) (Binding, error) { return Binding{}, ErrNotFound }), nil)
+		s.WithSalesGate(func(string) bool { return true })
+		if available, purchasable, _ := salesAnswers(t, s, "a"); available || purchasable {
+			t.Error("Plus was offered with no store configured")
+		}
+	})
+}
+
+// Closing sales takes nothing from someone who pays; once their Plus ends they are Free and are not offered it again.
+func TestClosingPlusSalesKeepsPlusForPayers(t *testing.T) {
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	b := testBinding()
+	b.Environment = Production
+	for _, tc := range []struct {
+		name     string
+		grants   []Grant
+		wantTier billingv1.SubscriptionTier
+	}{
+		{"paying", []Grant{{Entitlement: PlusEntitlement, AccessUntil: now.Add(time.Hour)}}, billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS},
+		{"lapsed", nil, billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ids, _ := NewIdentityService(bindingStoreFunc(func(_ context.Context, b Binding) (Binding, error) { return b, nil }), Production, nil)
+			s := NewServer(ids, salesSnapshotReader{b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now, Grants: tc.grants}}, &Reconciler{})
+			s.now = func() time.Time { return now }
+			s.EnableStorePurchases(map[string]Product{"premium:monthly": {Store: "play_store", Entitlement: PlusEntitlement}})
+			s.WithSalesGate(func(string) bool { return false })
+			available, _, status := salesAnswers(t, s, b.UID)
+			if available || status.Tier != tc.wantTier || status.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_VERIFIED {
+				t.Fatalf("status=%v, want a verified %v and no offer", status, tc.wantTier)
+			}
+		})
+	}
+}
+
+// salesSnapshotReader answers with a verification committed just now, so no provider is asked.
+type salesSnapshotReader struct {
+	b Binding
+	s Snapshot
+}
+
+func (r salesSnapshotReader) LookupBinding(context.Context, string) (Binding, error) { return r.b, nil }
+func (r salesSnapshotReader) LookupVerification(context.Context, string) (Binding, Snapshot, error) {
+	return r.b, r.s, nil
 }
 
 func TestProductionStatusDoesNotAdoptSandboxBinding(t *testing.T) {

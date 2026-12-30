@@ -66,7 +66,7 @@ void main() {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Kaif Shaik', style: style),
-                VerifiedBadge(kind: VerifiedKind.person, nameStyle: style),
+                VerifiedBadge(kind: VerifiedKind.plus, nameStyle: style),
               ],
             ),
             textScale: scale,
@@ -118,7 +118,7 @@ void main() {
     testWidgets('without a name style the tick keeps 16 dp', (tester) async {
       await pumpIn(
         tester,
-        const VerifiedBadge(kind: VerifiedKind.person),
+        const VerifiedBadge(kind: VerifiedKind.plus),
         textScale: 1.3,
       );
       expect(tickOf(tester, find.byType(VerifiedBadge)).height, 16);
@@ -140,7 +140,7 @@ void main() {
             children: [
               Text('Kaif Shaik', style: style),
               VerifiedBadge(
-                kind: VerifiedKind.person,
+                kind: VerifiedKind.plus,
                 nameStyle: style,
                 onBaseline: true,
               ),

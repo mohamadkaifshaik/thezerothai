@@ -1,4 +1,10 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
+import 'package:dzeroth/features/premium/domain/premium_plans.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
@@ -20,6 +26,15 @@ const _offering = SubscriptionOffering(
   localizedPrice: '₹149.00',
   billingPeriod: 'monthly',
 );
+
+const _allLines = {
+  kFeaturePosts,
+  kFeatureScheduledPosts,
+  kFeatureVerifiedTicks,
+};
+
+class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
+    implements OnboardingBloc {}
 
 class _Repository
     implements SubscriptionRepository, HostedSubscriptionRepository {
@@ -83,6 +98,7 @@ void main() {
   Future<(SubscriptionCubit, _Repository)> pumpPage(
     WidgetTester tester, {
     _Repository? repo,
+    Set<String> features = const {},
     Size size = phone,
     double textScale = 1,
     Brightness brightness = Brightness.light,
@@ -94,9 +110,21 @@ void main() {
     );
     addTearDown(cubit.close);
     await cubit.setAccount('a');
+    final onboarding = _MockOnboarding();
+    whenListen(
+      onboarding,
+      const Stream<OnboardingState>.empty(),
+      initialState: OnboardingState(enabledFeatures: features),
+    );
     await pumpThemed(
       tester,
-      BlocProvider.value(value: cubit, child: const PremiumDialog()),
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<OnboardingBloc>.value(value: onboarding),
+          BlocProvider<SubscriptionCubit>.value(value: cubit),
+        ],
+        child: const PremiumDialog(),
+      ),
       size: size,
       textScale: textScale,
       brightness: brightness,
@@ -111,6 +139,8 @@ void main() {
         'and action is reachable', (tester) async {
       await pumpPage(
         tester,
+        // Every line of the card, so the page is at its longest.
+        features: _allLines,
         size: const Size(320, 568),
         textScale: 2,
         brightness: brightness,
@@ -176,6 +206,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the Plus card lists what this account would get, in order', (
+    tester,
+  ) async {
+    const lines = [
+      'Posts up to 15,000 characters',
+      'Write and publish articles',
+      'Schedule posts up to 60 days ahead',
+      'A teal tick by your name',
+      'Everything in Free',
+    ];
+    await pumpPage(tester, features: _allLines);
+    final tops = [
+      for (final line in lines) tester.getTopLeft(find.text(line)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('an ability that is off for the account is not promised', (
+    tester,
+  ) async {
+    await pumpPage(tester, features: {kFeaturePosts});
+    expect(find.text('Schedule posts up to 60 days ahead'), findsNothing);
+    expect(find.text('A teal tick by your name'), findsNothing);
+    expect(find.text('Everything in Free'), findsOneWidget);
+  });
+
+  testWidgets('sales closed: a payer keeps Restore and Manage', (tester) async {
+    final (payer, _) = await pumpPage(
+      tester,
+      repo: _Repository(sales: false, tier: SubscriptionTier.plus),
+    );
+    expect(payer.canUpsell(), isFalse);
+    expect(find.text('Get Plus'), findsNothing);
+    expect(find.text('Restore purchases'), findsOneWidget);
+    expect(find.text('Manage subscription'), findsOneWidget);
+  });
+
   testWidgets('Get Plus starts the purchase of the displayed offering', (
     tester,
   ) async {
@@ -202,13 +269,14 @@ void main() {
   });
 
   testWidgets('without sales: no Get Plus, restore stays', (tester) async {
-    await pumpPage(tester, repo: _Repository(sales: false));
+    final (cubit, _) = await pumpPage(tester, repo: _Repository(sales: false));
 
     expect(
       find.text('New subscriptions are currently unavailable.'),
       findsOneWidget,
     );
     expect(find.text('Get Plus'), findsNothing);
+    expect(cubit.canUpsell(), isFalse, reason: 'no upsell anywhere else');
     expect(find.text('Restore purchases'), findsOneWidget);
     expect(find.text('Get help'), findsOneWidget);
     expect(find.text('Terms'), findsNothing);

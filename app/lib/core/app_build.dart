@@ -24,16 +24,16 @@ const String kClientHeader = 'x-dz-client';
 
 /// The request header that says this build draws the verified ticks, with
 /// [kTicksValue]. The server fills `verified` and `subscription_verified` on
-/// the people it returns only for a request carrying exactly `1`; an older
-/// build (no header) gets both false, so it never sees a tick it cannot
-/// explain. It carries no user data.
+/// the people it returns only for a request carrying exactly this value; an
+/// older build (no header, or `1`, whose colours meant something else: brand
+/// teal, Plus blue) gets both false, so it never paints a wrong tick. It carries no user data.
 ///
 /// Set next to [kClientHeader] in `RequestMetadataInterceptor`, so it is on
 /// every call, signed in or not, and on every retry attempt.
 const String kTicksHeader = 'x-dz-ticks';
 
 /// The only value of [kTicksHeader] the server reads as "draws the ticks".
-const String kTicksValue = '1';
+const String kTicksValue = '2';
 
 /// The platform word for the header: `web`, `android` or `ios`. Any other
 /// target (desktop shells are not shipped) is `other`, which the server's

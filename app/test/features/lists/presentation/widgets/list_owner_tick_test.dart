@@ -94,7 +94,7 @@ void main() {
     (tester, env) async {
       await pumpHeader(tester, state(name: _long, subscriber: true), env: env);
       expectNoOverflow(tester);
-      expect(shownTick(tester), VerifiedKind.person);
+      expect(shownTick(tester), VerifiedKind.plus);
       expect(
         find.textContaining('By $_long', findRichText: true),
         findsOneWidget,

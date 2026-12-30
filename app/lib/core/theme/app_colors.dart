@@ -35,7 +35,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.navBarUnselected,
     required this.rule,
     required this.bookmark,
-    required this.verified,
+    required this.tickPlus,
+    required this.tickBrand,
     required this.controlBorder,
     required this.tealTint,
     required this.dangerTint,
@@ -54,9 +55,11 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Bookmark icon when saved: the brand teal, as [repost].
   final Color bookmark;
 
-  /// A Plus subscriber's verified tick: blue (a brand's tick is flat
-  /// Electric Teal).
-  final Color verified;
+  /// A Plus subscriber's tick: the brand teal, as [repost].
+  final Color tickPlus;
+
+  /// A checked brand's tick: gold.
+  final Color tickBrand;
 
   /// Live broadcast indicator (danger family).
   final Color live;
@@ -148,7 +151,8 @@ class AppColors extends ThemeExtension<AppColors> {
     like: AppEngagement.liked,
     repost: AppEngagement.reposted,
     bookmark: AppEngagement.bookmarked,
-    verified: AppPalette.verifiedBlue,
+    tickPlus: AppPalette.tealElectric,
+    tickBrand: AppPalette.goldOnDark,
     live: AppPalette.dangerOnDark,
     recommendation: AppPalette.tealElectric,
     positive: AppPalette.tealElectric,
@@ -185,7 +189,8 @@ class AppColors extends ThemeExtension<AppColors> {
     like: AppPalette.rose,
     repost: AppPalette.tealText,
     bookmark: AppPalette.tealText,
-    verified: AppPalette.verifiedBlue,
+    tickPlus: AppPalette.tealText,
+    tickBrand: AppPalette.goldOnLight,
     live: AppPalette.danger,
     recommendation: AppPalette.tealText,
     positive: AppPalette.tealText,
@@ -247,7 +252,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? navBarUnselected,
     Color? rule,
     Color? bookmark,
-    Color? verified,
+    Color? tickPlus,
+    Color? tickBrand,
     Color? controlBorder,
     Color? tealTint,
     Color? dangerTint,
@@ -283,7 +289,8 @@ class AppColors extends ThemeExtension<AppColors> {
       navBarUnselected: navBarUnselected ?? this.navBarUnselected,
       rule: rule ?? this.rule,
       bookmark: bookmark ?? this.bookmark,
-      verified: verified ?? this.verified,
+      tickPlus: tickPlus ?? this.tickPlus,
+      tickBrand: tickBrand ?? this.tickBrand,
       controlBorder: controlBorder ?? this.controlBorder,
       tealTint: tealTint ?? this.tealTint,
       dangerTint: dangerTint ?? this.dangerTint,
@@ -325,7 +332,8 @@ class AppColors extends ThemeExtension<AppColors> {
       navBarUnselected: mix(navBarUnselected, other.navBarUnselected),
       rule: mix(rule, other.rule),
       bookmark: mix(bookmark, other.bookmark),
-      verified: mix(verified, other.verified),
+      tickPlus: mix(tickPlus, other.tickPlus),
+      tickBrand: mix(tickBrand, other.tickBrand),
       controlBorder: mix(controlBorder, other.controlBorder),
       tealTint: mix(tealTint, other.tealTint),
       dangerTint: mix(dangerTint, other.dangerTint),

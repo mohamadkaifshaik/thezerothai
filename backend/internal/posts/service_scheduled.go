@@ -109,7 +109,7 @@ var _ Scheduler = (*service)(nil)
 var errNoScheduledRepo = errors.New("posts: scheduled posts are not configured")
 
 // Schedule implements Scheduler. The order is fixed (security review L-6): flags, shape,
-// normalise, replay lookup, THEN the time checks and caps, so a retry that arrives after the lead time has passed or
+// normalise, replay lookup, THEN Plus, the time checks and caps, so a retry that arrives after the lead time has passed or
 // after a cap filled still gets its stored item and the client never re-schedules under a new key.
 func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_ *ScheduledPost, err error) {
 	logger.SetRequestField(ctx, fieldOp, opSchedule)
@@ -186,6 +186,10 @@ func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_
 		return nil, logger.ScrubErr(fmt.Errorf("posts: schedule replay lookup: %w", err), uid)
 	}
 
+	// Plus, after the replay lookup so a retry still gets its stored item once the subscription has ended.
+	if err := s.authorizeScheduling(ctx, uid); err != nil {
+		return nil, err
+	}
 	if err := s.authorizePostText(ctx, uid, parsed.Text); err != nil {
 		return nil, err
 	}
