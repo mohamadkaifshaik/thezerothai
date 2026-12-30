@@ -690,7 +690,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// /internal/* always gets protectInternal, and only the patterns in publicRoutes are served without auth.
 	routes := newRouteTable(interceptors, protectInternal, log, cfg.ProjectID)
 	billingBindings := billing.NewFirestoreBindings(fsClient).WithLogger(log)
-	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings); e != nil {
+	customerEraser := billing.NewCustomerEraser(billingBindings, log)
+	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings, customerEraser); e != nil {
 		return nil, nil, e
 	}
 	// impressions: users/{uid}/impressions (F1 post views); appended last, after billing_bindings.
@@ -710,6 +711,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		subscriptionSchedule = bo.scheduleAccess
 	}
 	bindDevPlus(billingMod.devPlus)
+	customerEraser.Bind(billingMod.customers) // no billing configured: the deletion step skips the provider
 	// /health is the canonical path: Cloud Run's Google front end reserves URL paths ending in "z" on
 	// *.run.app, so external requests to /healthz never reach the container. /healthz stays as an alias.
 	routes.public("/health", http.HandlerFunc(health.Handler()))

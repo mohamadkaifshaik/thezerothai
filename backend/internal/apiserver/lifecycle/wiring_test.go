@@ -240,7 +240,7 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if err := RegisterOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := RegisterBillingLifecycle(l, billing.NewFirestoreBindings(nil)); err != nil {
+	if err := RegisterBillingLifecycle(l, billing.NewFirestoreBindings(nil), billing.NewCustomerEraser(billing.NewFirestoreBindings(nil), nil)); err != nil {
 		t.Fatal(err)
 	}
 	if err := RegisterImpressionLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
@@ -261,7 +261,7 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if err := RegisterRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	wantSteps := []string{"auth_disable", "posts", "graph", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messaging", "lists", "poll_votes", "communities", "beacons", "outbox", "billing_bindings", "impressions", "daily_stats", "location", "keys", "explore_hidden", "rankings", "identity", "auth_delete", "users_doc"}
+	wantSteps := []string{"auth_disable", "posts", "graph", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messaging", "lists", "poll_votes", "communities", "beacons", "outbox", "billing_provider_customer", "billing_bindings", "impressions", "daily_stats", "location", "keys", "explore_hidden", "rankings", "identity", "auth_delete", "users_doc"}
 	if got := l.StepNames(); !slices.Equal(got, wantSteps) {
 		t.Errorf("deletion steps = %v, want %v", got, wantSteps)
 	}

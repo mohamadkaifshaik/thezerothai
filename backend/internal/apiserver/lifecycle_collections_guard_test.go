@@ -539,7 +539,7 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 	if err := apilifecycle.RegisterOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := apilifecycle.RegisterBillingLifecycle(l, billing.NewFirestoreBindings(nil)); err != nil {
+	if err := apilifecycle.RegisterBillingLifecycle(l, billing.NewFirestoreBindings(nil), billing.NewCustomerEraser(billing.NewFirestoreBindings(nil), nil)); err != nil {
 		t.Fatal(err)
 	}
 	if err := apilifecycle.RegisterImpressionLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
