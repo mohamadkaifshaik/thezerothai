@@ -71,6 +71,28 @@ void main() {
     expect(script, isNot(contains('data:')));
   });
 
+  // Google's CSP Evaluator (github.com/google/csp-evaluator) rates each of
+  // these hosts a bypass when it is allowed whole: www.google.com and
+  // accounts.google.com answer JSONP, www.gstatic.com serves AngularJS and
+  // www.google.com/recaptcha/about/ does too. Injected markup could load a
+  // script from there, so script-src names only the paths the app loads from.
+  test('script-src allows only the needed paths of shared Google hosts', () {
+    const needed = {
+      'https://www.gstatic.com/firebasejs/', // Firebase JS SDK
+      'https://www.gstatic.com/flutter-canvaskit/', // Flutter's engine
+      'https://www.gstatic.com/recaptcha/', // loaded by enterprise.js
+      'https://www.google.com/recaptcha/enterprise.js', // App Check
+      'https://accounts.google.com/gsi/client', // google_sign_in_web
+      'https://apis.google.com', // the Firebase Auth popup (gapi)
+    };
+    expect(
+      _directives(
+        enforced!,
+      )['script-src']!.where((source) => !source.startsWith("'")).toSet(),
+      needed,
+    );
+  });
+
   test('the report-only policy is the enforced one plus Trusted Types', () {
     expect(
       reportOnly,
