@@ -136,3 +136,28 @@ func (p *RevenueCatProvider) GetCustomer(ctx context.Context, b Binding) (Snapsh
 	}
 	return out, nil
 }
+
+// DeleteCustomer asks RevenueCat to delete its record of the customer. Deletion there is queued: 200 means accepted, and
+// 404 that the record is already gone, so a retry after a lost answer ends well. Every other answer is ErrUnavailable
+// (retry), a refused key included: whoever fixes the key wants the deletion to go through afterwards. RevenueCat does not
+// document any effect on the store subscription, so never tell a person that this cancels it.
+func (p *RevenueCatProvider) DeleteCustomer(ctx context.Context, b Binding) error {
+	if !validBinding(b) {
+		return ErrInvalidInput
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, "https://api.revenuecat.com/v1/subscribers/"+url.PathEscape(b.CustomerID), nil)
+	if err != nil {
+		return ErrUnavailable
+	}
+	req.Header.Set("Authorization", "Bearer "+p.key)
+	req.Header.Set("Accept", "application/json")
+	response, err := p.client.Do(req)
+	if err != nil {
+		return ErrUnavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusNotFound {
+		return ErrUnavailable
+	}
+	return nil
+}
