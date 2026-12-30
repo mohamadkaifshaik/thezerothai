@@ -52,6 +52,18 @@ message GetMySubscriptionResponse {
   google.protobuf.Timestamp access_until = 4;
   int32 policy_version = 5;
   bool purchases_available = 6;
+  // Unset when verification_state is UNAVAILABLE.
+  PlanCapabilities capabilities = 7;
+}
+
+// What the caller may do now. A hint for the app, never the permission: each RPC checks the subscription again. An app
+// that gets none (an older server) falls back to the limits it shipped with for the tier.
+message PlanCapabilities {
+  // Longest post in characters (Unicode code points).
+  int32 max_post_runes = 1;
+  bool publish_articles = 2;
+  // The scheduled_posts feature flag still has to be on for the caller.
+  bool schedule_posts = 3;
 }
 
 message GetAvailablePlansRequest {}
