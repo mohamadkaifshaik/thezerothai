@@ -140,9 +140,11 @@ jobs:
         id: gate
         env:
           # Secrets (not vars): the provider resource name embeds the project number; secrets are auto-masked in logs.
-          WIP: ${{ secrets[format('{0}_PLAN_WORKLOAD_IDENTITY_PROVIDER', matrix.prefix)] }}
+          # Each secret in this job is named in full: secrets[format(...)] makes GitHub send the job every secret it can read. Both
+          # envs are tested, so a missing PROD_ secret is empty and never falls back to the DEV_ one.
+          WIP: ${{ matrix.env == 'dev' && secrets.DEV_PLAN_WORKLOAD_IDENTITY_PROVIDER || matrix.env == 'prod' && secrets.PROD_PLAN_WORKLOAD_IDENTITY_PROVIDER || '' }}
           ENV_NAME: ${{ matrix.env }}
-          PLAN_SA: ${{ secrets[format('{0}_PLAN_SA_EMAIL', matrix.prefix)] }}
+          PLAN_SA: ${{ matrix.env == 'dev' && secrets.DEV_PLAN_SA_EMAIL || matrix.env == 'prod' && secrets.PROD_PLAN_SA_EMAIL || '' }}
           PROJECT: ${{ vars[format('{0}_PROJECT_ID', matrix.prefix)] }}
           ACTOR: ${{ github.actor }}
           EVENT: ${{ github.event_name }}
@@ -180,8 +182,8 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           M_BILLING: ${{ secrets.BILLING_ACCOUNT }}
-          M_EMAILS: ${{ secrets[format('{0}_FOUNDER_EMAILS_JSON', matrix.prefix)] }}
-          M_SA: ${{ secrets[format('{0}_PLAN_SA_EMAIL', matrix.prefix)] }}
+          M_EMAILS: ${{ matrix.env == 'dev' && secrets.DEV_FOUNDER_EMAILS_JSON || matrix.env == 'prod' && secrets.PROD_FOUNDER_EMAILS_JSON || '' }}
+          M_SA: ${{ matrix.env == 'dev' && secrets.DEV_PLAN_SA_EMAIL || matrix.env == 'prod' && secrets.PROD_PLAN_SA_EMAIL || '' }}
           M_PROJECT: ${{ vars[format('{0}_PROJECT_ID', matrix.prefix)] }}
         run: |
           for v in "$M_BILLING" "$M_SA" "$M_PROJECT"; do
@@ -205,8 +207,8 @@ jobs:
         id: auth
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
-          workload_identity_provider: ${{ secrets[format('{0}_PLAN_WORKLOAD_IDENTITY_PROVIDER', matrix.prefix)] }}
-          service_account: ${{ secrets[format('{0}_PLAN_SA_EMAIL', matrix.prefix)] }}
+          workload_identity_provider: ${{ matrix.env == 'dev' && secrets.DEV_PLAN_WORKLOAD_IDENTITY_PROVIDER || matrix.env == 'prod' && secrets.PROD_PLAN_WORKLOAD_IDENTITY_PROVIDER || '' }}
+          service_account: ${{ matrix.env == 'dev' && secrets.DEV_PLAN_SA_EMAIL || matrix.env == 'prod' && secrets.PROD_PLAN_SA_EMAIL || '' }}
           create_credentials_file: true
 
       - name: terraform init
@@ -229,7 +231,7 @@ jobs:
           TF_VAR_project_id: ${{ vars[format('{0}_PROJECT_ID', matrix.prefix)] }}
           TF_VAR_billing_account: ${{ secrets.BILLING_ACCOUNT }}
           TF_VAR_github_repo: ${{ github.repository }}
-          TF_VAR_founder_emails: ${{ secrets[format('{0}_FOUNDER_EMAILS_JSON', matrix.prefix)] }}
+          TF_VAR_founder_emails: ${{ matrix.env == 'dev' && secrets.DEV_FOUNDER_EMAILS_JSON || matrix.env == 'prod' && secrets.PROD_FOUNDER_EMAILS_JSON || '' }}
           TF_VAR_hosting_site_id: ${{ vars[format('{0}_HOSTING_SITE_ID', matrix.prefix)] }}
           TF_VAR_cors_origins: ${{ vars[format('{0}_CORS_ORIGINS_JSON', matrix.prefix)] }}
         run: |
