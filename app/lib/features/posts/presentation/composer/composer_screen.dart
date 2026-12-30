@@ -84,6 +84,7 @@ import '../scheduled/schedule_dialog.dart';
 import 'send_conflict_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
+import '../../../../shared/widgets/speech/speech_access.dart';
 
 part 'composer_exit_guard.dart';
 part 'composer_pills.dart';
@@ -1301,7 +1302,7 @@ class _ComposerViewState extends State<_ComposerView>
           ),
         ),
       emojiTool(enabled: !submitting),
-      dictationTool(enabled: !submitting),
+      if (watchDictation(context)) dictationTool(enabled: !submitting),
       // A time already set can always be changed or removed.
       if (snapshot.canSchedule &&
           (snapshot.scheduling || offer != ScheduleOffer.hidden))

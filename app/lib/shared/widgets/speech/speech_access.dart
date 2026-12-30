@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 
@@ -17,3 +18,8 @@ SpeechService? watchSpeech(BuildContext context, String flag) {
   unawaited(speech?.check());
   return speech;
 }
+
+/// Whether a `DictationButton` may show here (watched). For a row that keeps a
+/// gap between its children: there it must be absent, not empty.
+bool watchDictation(BuildContext context) =>
+    watchSpeech(context, kFeatureLocalDictation)?.engine.canFollow ?? false;
