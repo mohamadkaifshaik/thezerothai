@@ -17,7 +17,7 @@ final _log = Logger('network.interceptors');
 /// error reports can be correlated (the health and logging rule), and the
 /// `x-dz-client` capability header (`<platform>/<level>`, see
 /// `core/app_build.dart`) so a server floor can tell old builds from new ones,
-/// and `x-dz-ticks: 1` so the server fills the verified ticks this build
+/// and `x-dz-ticks: 2` so the server fills the verified ticks this build
 /// draws. All are set here, outermost and before any auth work, so they are on
 /// every call, signed in or not, and on every retry attempt.
 final class RequestMetadataInterceptor {

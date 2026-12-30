@@ -298,7 +298,7 @@ void main() {
     }
 
     for (final (brand, subscriber, kind) in const [
-      (false, true, VerifiedKind.person),
+      (false, true, VerifiedKind.plus),
       (true, false, VerifiedKind.brand),
       (true, true, VerifiedKind.brand),
       (false, false, null),
@@ -312,7 +312,9 @@ void main() {
         );
         expect(shownKind(tester), kind);
         expect(
-          find.bySemanticsLabel(RegExp('^Verified (subscriber|brand)\$')),
+          find.bySemanticsLabel(
+            RegExp('^(Verified brand|Plus subscriber)\$'),
+          ),
           kind == null ? findsNothing : findsOneWidget,
         );
         semantics.dispose();

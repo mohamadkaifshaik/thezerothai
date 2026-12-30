@@ -77,7 +77,7 @@ type billingModule struct {
 	schedulePosts  func(context.Context, string) error
 	recover        trendsStep
 	// devPlus is the BILLING_DEV_PLUS_UIDS grant (withDevPlus): true for an allowlisted uid. Nil outside dev/local or
-	// with an empty allowlist. The verified ticks read it to show those uids the blue tick.
+	// with an empty allowlist. The verified ticks read it to show those uids the Plus tick.
 	devPlus func(uid string) bool
 }
 

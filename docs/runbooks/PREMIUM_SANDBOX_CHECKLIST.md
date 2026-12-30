@@ -27,7 +27,7 @@ page after Refresh status, plus the `billing_access_changed` and `billing_webhoo
 | 5 | Cancel in Play's subscription center | Plus stays until the period ends; then Free; published long posts and articles stay readable |
 | 6 | Let the test subscription renew a few times (Play test renewals are minutes apart) | Plus throughout; no `billing_webhook` WARN lines |
 | 7 | Put the test card into a billing issue with grace on | Plus during grace; Free on account hold; Plus again after fixing the card |
-| 8 | Refund from Play Console | Blue tick gone within a minute of the webhook; long posts refused |
+| 8 | Refund from Play Console | Teal Plus tick gone within a minute of the webhook; long posts refused |
 | 9 | Uninstall, reinstall, sign in to the same account, tap Restore purchases | Plus |
 | 10 | Sign in to a second account on the same phone, tap Restore purchases | Still Free (purchases stay with the original account) |
 | 11 | Open the same account on web and on another phone | Both show Plus (status only on web) |

@@ -85,7 +85,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		return nil, nil, err
 	}
 	// Verified ticks (FEATURE_VERIFIED_TICKS): identity's batched, 60 s cached users/{uid} read. The dev Plus grant
-	// (BILLING_DEV_PLUS_UIDS) shows the blue tick too; billing is wired below, after the route table this chain feeds,
+	// (BILLING_DEV_PLUS_UIDS) shows the Plus tick too; billing is wired below, after the route table this chain feeds,
 	// so the grant is bound late like subscriptionPostLimit (assigned before Build returns, never while serving).
 	var devPlusGranted func(uid string) bool
 	tickSource := identity.NewTickSource(identity.FirestoreTickGetter(fsClient), time.Now,

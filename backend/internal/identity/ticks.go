@@ -43,7 +43,7 @@ type tickEntry struct {
 type TickSource struct {
 	get      func(ctx context.Context, uids []string) (map[string]TickRecord, error)
 	now      func() time.Time
-	override func(uid string) bool // dev only: true shows the blue tick without a subscription; nil in prod
+	override func(uid string) bool // dev only: true shows the Plus tick without a subscription; nil in prod
 
 	// cache bounds memory by LRU eviction only (no TTL of its own): freshness is fetchedAt against now, so the
 	// injected clock decides it.
