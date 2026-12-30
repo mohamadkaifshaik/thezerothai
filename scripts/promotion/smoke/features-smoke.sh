@@ -8,7 +8,8 @@
 #   - upload: asks for a signed upload address and sends no file. The unused entry expires by itself. Signing is what can break here.
 #   - post: schedules a post 30 days ahead and cancels it at once. If the cancel fails, the smoke fails and says what to do.
 # A feature that is off for the account answers FEATURE_DISABLED; that is printed as "off" and passes. EMAIL_NOT_VERIFIED, ACCOUNT_RESTRICTED,
-# RATE_LIMITED and QUOTA_EXCEEDED are about the account, not the release: a warning, not a failure. Everything else fails.
+# RATE_LIMITED and QUOTA_EXCEEDED are about the account, not the release: a warning, not a failure. So is SUBSCRIPTION_REQUIRED at the post
+# step, because scheduling is a Plus ability, unless billing just said the account has Plus. Everything else fails.
 # Transient answers (502/503/504, connection errors) are retried with the same idempotency key. Exit codes: 0 pass, 1 failure, 2 usage.
 #
 # The repository is PUBLIC and CI logs are public. Output is ONLY step names, HTTP status codes and the ErrorDetail reason, ending with
@@ -54,6 +55,9 @@ feature() {
     FEATURE_DISABLED) echo "   off for this account" ;;
     EMAIL_NOT_VERIFIED | ACCOUNT_RESTRICTED | RATE_LIMITED | QUOTA_EXCEEDED)
       echo "::warning title=Smoke account::$step was not checked: the smoke account answered $reason" ;;
+    SUBSCRIPTION_REQUIRED)
+      [ "$step" = post ] && [ "$tier" != SUBSCRIPTION_TIER_PLUS ] || fail_at "$step"
+      echo "::warning title=Smoke account::$step was not checked: scheduling needs Plus and the smoke account has none" ;;
     *) fail_at "$step" ;;
   esac
   return 1
@@ -61,11 +65,13 @@ feature() {
 
 sign_in
 key="smoke-$(date +%s)-$RANDOM$RANDOM"
+tier="" # what billing says the account has; "" until it has answered
 
 feature timeline timeline.v1.TimelineService/GetHomeTimeline '{"pageSize":5}' 'type == "object"' || true
 feature notifications notifications.v1.NotificationService/ListNotifications '{"pageSize":5}' 'type == "object"' || true
 feature messages messaging.v1.MessagingService/ListConversations '{"folder":"FOLDER_INBOX","pageSize":5}' 'type == "object"' || true
-feature billing billing.v1.BillingService/GetMySubscription '{}' 'type == "object"' || true
+feature billing billing.v1.BillingService/GetMySubscription '{}' 'type == "object"' &&
+  tier=$(printf '%s' "$body" | jqr '.tier? // empty' | tr -cd 'A-Z_' | head -c 48) || true
 
 # The MD5 of nothing in particular: no file is sent.
 upload=$(jq -nc --arg k "$key-up" '{idempotencyKey: $k, purpose: "MEDIA_PURPOSE_POST", items: [{contentType: "image/webp", fullSizeBytes: "1024",

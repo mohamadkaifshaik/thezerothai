@@ -39,6 +39,15 @@ t "posts off: nothing to cancel" 0 "$PASS" SchedulePost 400 "$off"
 ! called CancelScheduledPost || bad "cancelled a post that was never scheduled"
 t "the account's email is not verified" 0 "$PASS" SchedulePost 400 "$(detail EMAIL_NOT_VERIFIED)"
 grep -q '::warning title=Smoke account::post was not checked' "$FAKE/out" || bad "an unchecked step must warn"
+# Scheduling is a Plus ability: a smoke account without Plus is refused, which is the right answer and not a broken release.
+plus=$(detail SUBSCRIPTION_REQUIRED)
+free='{"tier":"SUBSCRIPTION_TIER_FREE","verificationState":"VERIFICATION_STATE_NO_SUBSCRIPTION"}'
+t "scheduling needs Plus and the account is Free" 0 "$PASS" GetMySubscription 200 "$free" SchedulePost 403 "$plus"
+grep -q '::warning title=Smoke account::post was not checked' "$FAKE/out" || bad "an unchecked step must warn"
+! called CancelScheduledPost || bad "cancelled a post that was never scheduled"
+t "scheduling needs Plus and billing is off" 0 "$PASS" GetMySubscription 400 "$off" SchedulePost 403 "$plus"
+t "a Plus account is refused" 1 'features smoke: FAIL at post' GetMySubscription 200 '{"tier":"SUBSCRIPTION_TIER_PLUS"}' SchedulePost 403 "$plus"
+t "only scheduling may need Plus" 1 'features smoke: FAIL at timeline' GetMySubscription 200 "$free" GetHomeTimeline 403 "$plus"
 t "timeline broken" 1 'features smoke: FAIL at timeline' GetHomeTimeline 500 '{"code":"internal","message":"FAKE-MSG"}'
 t "an unknown refusal is a failure" 1 'features smoke: FAIL at notifications' ListNotifications 400 "$(detail PROFILE_REQUIRED)"
 t "uploads cannot be signed" 1 'features smoke: FAIL at upload' CreateUpload 500 '{"code":"internal"}'

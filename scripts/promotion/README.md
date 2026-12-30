@@ -170,7 +170,8 @@ docs-only #610 merged, and dev stayed on #608 until a manual dispatch). It fails
 `features-smoke.sh <base_url>` runs once on the 0% candidate, after the authenticated smoke: the timeline, notifications, messages, billing,
 a signed upload address, and a post that is scheduled for a month later and cancelled at once. Nobody but the smoke account sees any of it. A
 feature that is off passes as "off". If the smoke account itself may not post (email not verified, restricted, over a limit) that step is a
-warning. Try the prod account before a release: `prod-smoke.sh <base_url> 1 features`.
+warning, and so is a post refused because scheduling needs Plus, unless billing says the account has Plus. To check the post on dev too, list
+the smoke account's uid in `billing_dev_plus_uids`. Try the prod account before a release: `prod-smoke.sh <base_url> 1 features`.
 
 ## Rules: no rollback, but a check
 Clients never read or write Firestore or Storage, and the API's identity is not subject to rules, so a rules deploy cannot break a release and
