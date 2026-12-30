@@ -28,8 +28,10 @@ Confirm the following before stage 10:
 Then, once the candidate is serving canary traffic (before stage 100), confirm real-phone behavior:
 
 - Verify the signed Android bundle from this run on two real phones. Test registration, messages both ways
-  with the app closed, a notification reply and a shared link. If selling Plus, test purchase, restore and
-  cancellation with a license tester following [the sandbox checklist](../docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
+  with the app closed, a notification reply and a shared link. If selling Plus, make one real
+  purchase and check Plus, restore, cancellation and a refund. Production accepts only real receipts, so a license
+  tester's purchase never becomes Plus here; those tests belong in dev, following
+  [the sandbox checklist](../docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
   (Before stage 10, the candidate has `--no-traffic` while the signed bundle targets the main production URL, so
   `devices_passed` and `device_record` are required at stage 100 rather than stage 10.)
 
