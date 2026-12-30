@@ -86,9 +86,15 @@ bool subscriptionCanUpsell(BuildContext context) {
 }
 
 /// Re-fetches the subscription status in the background when it is older
-/// than 10 minutes. A no-op without a subscription cubit.
+/// than 10 minutes, or when the last check failed 10 seconds ago or more. An
+/// open composer reads its limit on every status change, so a failure must not
+/// ask again at once. A no-op without a subscription cubit.
 void refreshSubscriptionIfStale(BuildContext context) {
-  unawaited(context.read<SubscriptionCubit?>()?.refreshIfStale());
+  unawaited(
+    context.read<SubscriptionCubit?>()?.refreshIfStale(
+      retryAfter: const Duration(seconds: 10),
+    ),
+  );
 }
 
 /// Re-fetches the subscription status now (joining a fetch already running),

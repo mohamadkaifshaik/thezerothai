@@ -223,6 +223,28 @@ void main() {
     expect(subscriptionScheduleOffer(context), ScheduleOffer.open);
   });
 
+  testWidgets('a failed check is not asked again at once, although an open '
+      'composer reads its limit on every status change', (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    repo.access = (_) => throw StateError('offline');
+    await cubit.setAccount('a');
+    expect(repo.accessLoads, 1);
+    final context = await pump(tester);
+    final changes = subscriptionPostChanges(
+      context,
+    )!.listen((_) => subscriptionPostLimit(context));
+    addTearDown(changes.cancel);
+
+    subscriptionPostLimit(context);
+    await tester.pump();
+    expect(repo.accessLoads, 1);
+
+    clock = clock.add(const Duration(seconds: 10));
+    subscriptionPostLimit(context);
+    await tester.pump();
+    expect(repo.accessLoads, 2);
+  });
+
   testWidgets('subscriptionPostLimit refreshes stale status', (tester) async {
     when(() => auth.state).thenReturn(_signedIn('a'));
     await cubit.setAccount('a');
