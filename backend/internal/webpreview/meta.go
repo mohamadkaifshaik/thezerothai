@@ -129,13 +129,13 @@ func buildPostMeta(origin string, p *PostPreview) PageMeta {
 	}
 	var stats []string
 	if p.LikeCount > 0 {
-		stats = append(stats, formatCompactCount(p.LikeCount)+" likes")
+		stats = append(stats, formatCountOf(p.LikeCount, "like", "likes"))
 	}
 	if p.ReplyCount > 0 {
-		stats = append(stats, formatCompactCount(p.ReplyCount)+" replies")
+		stats = append(stats, formatCountOf(p.ReplyCount, "reply", "replies"))
 	}
 	if p.ViewCount != nil && *p.ViewCount > 0 {
-		stats = append(stats, formatCompactCount(*p.ViewCount)+" views")
+		stats = append(stats, formatCountOf(*p.ViewCount, "view", "views"))
 	}
 	if len(stats) > 0 {
 		descParts = append(descParts, strings.Join(stats, " · "))
@@ -302,11 +302,7 @@ func buildCreatorRankMeta(origin string, cr *CreatorRankPreview) PageMeta {
 
 func buildCommunityMeta(origin string, c *CommunityPreview) PageMeta {
 	canonicalPath := "/communities/" + url.PathEscape(c.CommunityID)
-	members := formatCompactCount(c.MemberCount) + " members"
-	if c.MemberCount == 1 {
-		members = "1 member"
-	}
-	parts := []string{"Community", members}
+	parts := []string{"Community", formatCountOf(c.MemberCount, "member", "members")}
 	if c.Archived {
 		parts = append(parts, "Archived")
 	}
@@ -373,10 +369,7 @@ func buildProfileMeta(origin string, p *ProfilePreview) PageMeta {
 	if bio := singleLine(p.Bio); bio != "" {
 		parts = append(parts, truncateRunes(bio, 150))
 	}
-	var stats []string
-	stats = append(stats, formatCompactCount(p.FollowersCount)+" followers")
-	stats = append(stats, formatCompactCount(p.PostsCount)+" posts")
-	parts = append(parts, strings.Join(stats, " · "))
+	parts = append(parts, formatCountOf(p.FollowersCount, "follower", "followers"), formatCountOf(p.PostsCount, "post", "posts"))
 	if p.Location != "" {
 		parts = append(parts, p.Location)
 	}
@@ -538,6 +531,19 @@ func formatISTDateShort(t time.Time) string {
 		return ""
 	}
 	return t.In(istLocation).Format("2 Jan 2006 · 3:04 PM IST")
+}
+
+// formatISTMonth is all a page for strangers says of when someone joined.
+func formatISTMonth(t time.Time) string {
+	return t.In(istLocation).Format("January 2006")
+}
+
+// formatCountOf is a count with its word: "1 reply", "1.2K likes".
+func formatCountOf(n int64, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return formatCompactCount(n) + " " + many
 }
 
 func formatCompactCount(n int64) string {

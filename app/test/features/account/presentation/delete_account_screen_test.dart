@@ -1209,7 +1209,9 @@ void main() {
 
   testWidgets('says how many posts and plans go', (tester) async {
     final plans = _MockPlans();
-    when(() => plans.listHosted('uid-1'))
+    // The id the server knows the account by, never the Firebase uid: with
+    // public_ids on it refuses that one.
+    when(() => plans.listHosted('u1'))
         .thenAnswer((_) async => const HostedPlans(views: [], hosted: 9));
     whenListen(
       onboardingBloc,
@@ -1234,7 +1236,7 @@ void main() {
     expect(find.text('9 plans you hosted'), findsOneWidget);
 
     // Without an answer the line stands without the number.
-    when(() => plans.listHosted('uid-1'))
+    when(() => plans.listHosted('u1'))
         .thenThrow(const NetworkException('offline'));
     await tester.pumpWidget(const SizedBox());
     await pump(tester, wrapScreen: withPlans);
