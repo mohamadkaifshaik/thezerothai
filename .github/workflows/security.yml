@@ -61,11 +61,13 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-          # Built elsewhere and copied in, so a finding could not be fixed here.
+          # app/web: built elsewhere and copied in, so a finding could not be fixed here.
+          # crypto/dzmls/tests: made-up keys and codes, which CodeQL reports as hard-coded keys and secrets in a log.
           config: |
             paths-ignore:
               - app/web/ffmpeg
               - app/web/drift_worker.js
+              - crypto/dzmls/tests
 
       - name: Build the backend
         if: matrix.language == 'go'
