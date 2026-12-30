@@ -394,50 +394,44 @@ class _MessageInputBarState extends State<MessageInputBar>
                       Expanded(
                         child: _Pill(
                           minHeight: height,
-                          end: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              DictationButton(
-                                controller: widget.controller,
-                                onChanged: wordsChanged,
-                                enabled: widget.enabled,
-                                onStart: () => unawaited(
-                                  maybeVoicePlayer(context)?.stop(),
+                          end: DictationButton(
+                            controller: widget.controller,
+                            onChanged: wordsChanged,
+                            enabled: widget.enabled,
+                            onStart: () =>
+                                unawaited(maybeVoicePlayer(context)?.stop()),
+                            // The microphone beside it records a message.
+                            icon: DzIcons.text,
+                            builder:
+                                ({
+                                  required icon,
+                                  required tooltip,
+                                  required on,
+                                  required onPressed,
+                                }) => AppIconButton(
+                                  icon: icon,
+                                  tooltip: tooltip,
+                                  dimension: 38,
+                                  color: on
+                                      ? colors.surface
+                                      : colors.onSurfaceVariant,
+                                  background: on ? accent : null,
+                                  onPressed: onPressed,
                                 ),
-                                // The microphone beside it records a message.
-                                icon: DzIcons.text,
-                                builder:
-                                    ({
-                                      required icon,
-                                      required tooltip,
-                                      required on,
-                                      required onPressed,
-                                    }) => AppIconButton(
-                                      icon: icon,
-                                      tooltip: tooltip,
-                                      dimension: 38,
-                                      color: on
-                                          ? colors.surface
-                                          : colors.onSurfaceVariant,
-                                      background: on ? accent : null,
-                                      onPressed: onPressed,
-                                    ),
-                              ),
-                              AppIconButton(
-                                key: MessageInputBar.emojiKey,
-                                icon: showEmoji
-                                    ? DzIcons.keyboard
-                                    : DzIcons.smile,
-                                tooltip: showEmoji
-                                    ? 'Show keyboard'
-                                    : 'Add emoji',
-                                dimension: 38,
-                                color: colors.onSurfaceVariant,
-                                onPressed: widget.enabled
-                                    ? () => togglePanel(ComposerPanel.emoji)
-                                    : null,
-                              ),
-                            ],
+                            after: AppIconButton(
+                              key: MessageInputBar.emojiKey,
+                              icon: showEmoji
+                                  ? DzIcons.keyboard
+                                  : DzIcons.smile,
+                              tooltip: showEmoji
+                                  ? 'Show keyboard'
+                                  : 'Add emoji',
+                              dimension: 38,
+                              color: colors.onSurfaceVariant,
+                              onPressed: widget.enabled
+                                  ? () => togglePanel(ComposerPanel.emoji)
+                                  : null,
+                            ),
                           ),
                           child: Focus(
                             onKeyEvent: _onKey,

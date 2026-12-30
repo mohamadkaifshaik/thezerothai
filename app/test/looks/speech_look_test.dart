@@ -243,7 +243,8 @@ void main() {
                 child: AppSearchBox(
                   hint: 'Search messages',
                   controller: search,
-                  beside: DictationButton(controller: search),
+                  end: (clear) =>
+                      DictationButton(controller: search, after: clear),
                 ),
               ),
               const Spacer(),

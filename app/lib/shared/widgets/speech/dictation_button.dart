@@ -39,7 +39,7 @@ class DictationButton extends StatelessWidget {
     this.enabled = true,
     this.icon = DzIcons.mic,
     this.builder,
-    this.otherwise = const SizedBox.shrink(),
+    this.after,
   });
 
   final TextEditingController controller;
@@ -59,21 +59,31 @@ class DictationButton extends StatelessWidget {
   final DzIconData icon;
   final DictationButtonBuilder? builder;
 
-  /// In its place where there is no dictation.
-  final Widget otherwise;
+  /// What stands after it in the same place. Without dictation it stands there
+  /// alone.
+  final Widget? after;
 
   static const buttonKey = ValueKey('dictate');
 
   @override
   Widget build(BuildContext context) {
     final speech = watchSpeech(context, kFeatureLocalDictation);
-    if (speech == null || !speech.engine.canFollow) return otherwise;
+    final alone = after ?? const SizedBox.shrink();
+    if (speech == null || !speech.engine.canFollow) return alone;
     return ValueListenableBuilder(
       valueListenable: speech.available,
-      builder: (context, available, _) => available ?? false
-          // Another field is another dictation.
-          ? _Button(this, speech, key: ObjectKey(controller))
-          : otherwise,
+      builder: (context, available, _) {
+        if (available != true) return alone;
+        // Another field is another dictation.
+        final button = _Button(this, speech, key: ObjectKey(controller));
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: button),
+            if (after case final after?) Flexible(child: after),
+          ],
+        );
+      },
     );
   }
 }

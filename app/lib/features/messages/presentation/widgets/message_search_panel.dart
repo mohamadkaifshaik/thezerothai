@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/theme/app_theme.dart';
@@ -18,6 +19,7 @@ import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/speech/dictation_button.dart';
+import '../../../../shared/widgets/speech/speech_access.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -290,11 +292,14 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
               autofocus: true,
               hint: _oneChat ? 'Search this conversation' : kMessageSearchHint,
               onChanged: _cubit.setQuery,
-              beside: DictationButton(
-                controller: _text,
-                stopAtPause: true,
-                onChanged: _cubit.setQuery,
-              ),
+              end: watchSpeech(context, kFeatureLocalDictation) == null
+                  ? null
+                  : (clear) => DictationButton(
+                      controller: _text,
+                      stopAtPause: true,
+                      onChanged: _cubit.setQuery,
+                      after: clear,
+                    ),
             ),
           ),
         ],
