@@ -4,8 +4,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../primitives/feedback/app_snack.dart';
 
 /// Opens an HTTP(S) link in the external browser (a new tab on web). False
-/// when it could not.
+/// when it could not, or for any other scheme: links come from other people,
+/// and in an encrypted chat no server has checked them.
 Future<bool> launchExternalLink(Uri uri) async {
+  if (!(uri.isScheme('https') || uri.isScheme('http')) || uri.host.isEmpty) {
+    return false;
+  }
   try {
     return await launchUrl(
       uri,
