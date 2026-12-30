@@ -30,6 +30,22 @@ class SubscriptionState {
   final String? uid;
   final SubscriptionAccess? access;
   final List<SubscriptionOffering> offerings;
+
+  /// Whether the Subscriptions page has anything for this account: Plus can be
+  /// bought, or there is a subscription (now or once) or a purchase to restore,
+  /// manage or check. False for a Free account that never subscribed while
+  /// sales are closed, and until the first status arrives. An unavailable
+  /// status may hide a subscription, so it counts.
+  bool get hasSubscriptionPage => switch (phase) {
+    SubscriptionPhase.signedOut || SubscriptionPhase.loading => false,
+    SubscriptionPhase.ready =>
+      access?.purchasesAvailable == true ||
+          access?.verification != SubscriptionVerification.noSubscription,
+    SubscriptionPhase.purchasing ||
+    SubscriptionPhase.verifying ||
+    SubscriptionPhase.pending ||
+    SubscriptionPhase.unavailable => true,
+  };
 }
 
 /// Kept dark until the concrete SDK/Connect adapter and server enforcement

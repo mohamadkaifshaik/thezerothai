@@ -25,6 +25,18 @@ type Server struct {
 	now              func() time.Time
 	purchasableTiers map[Tier]bool
 	plusOverride     func(uid string) bool
+	salesGate        func(uid string) bool
+}
+
+// WithSalesGate says who may buy Plus while the store is configured (FEATURE_PLUS_SALES). Nil, the default, is nobody.
+// It decides only what is offered: status, verification, restore and what a subscriber may do never read it.
+func (s *Server) WithSalesGate(open func(uid string) bool) {
+	s.salesGate = open
+}
+
+// onSale reports whether uid may be offered Plus now, before looking at what uid already has.
+func (s *Server) onSale(uid string) bool {
+	return len(s.purchasableTiers) > 0 && s.salesGate != nil && s.salesGate(uid)
 }
 
 // WithPlusOverride makes GetMySubscription report a verified Plus subscription, never purchasable, for every uid
@@ -100,11 +112,12 @@ func (s *Server) EnsureBillingIdentity(ctx context.Context, req *connect.Request
 }
 
 func (s *Server) GetAvailablePlans(ctx context.Context, _ *connect.Request[billingv1.GetAvailablePlansRequest]) (*connect.Response[billingv1.GetAvailablePlansResponse], error) {
-	if _, err := caller(ctx); err != nil {
+	uid, err := caller(ctx)
+	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&billingv1.GetAvailablePlansResponse{Plans: []*billingv1.SubscriptionPlan{
-		{Tier: billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS, EntitlementId: PlusEntitlement, Period: "monthly", Purchasable: s.purchasableTiers[TierPlus]},
+		{Tier: billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS, EntitlementId: PlusEntitlement, Period: "monthly", Purchasable: s.purchasableTiers[TierPlus] && s.onSale(uid)},
 	}}), nil
 }
 
@@ -131,7 +144,7 @@ func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[bil
 	if errors.Is(err, ErrNotFound) {
 		out.Tier = billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE
 		out.VerificationState = billingv1.VerificationState_VERIFICATION_STATE_NO_SUBSCRIPTION
-		out.PurchasesAvailable = len(s.purchasableTiers) > 0
+		out.PurchasesAvailable = s.onSale(uid)
 		return connect.NewResponse(out), nil
 	}
 	if err != nil {
@@ -154,7 +167,7 @@ func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[bil
 		return connect.NewResponse(out), nil
 	}
 	out.VerificationState = billingv1.VerificationState_VERIFICATION_STATE_VERIFIED
-	out.PurchasesAvailable = len(s.purchasableTiers) > 0 && tier == TierFree
+	out.PurchasesAvailable = tier == TierFree && s.onSale(uid)
 	out.VerifiedAt = timestamppb.New(snapshot.VerifiedAt)
 	end := snapshot.VerifiedAt.Add(MaxVerificationAge)
 	out.Tier = billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE

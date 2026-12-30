@@ -83,7 +83,12 @@ type billingModule struct {
 	devPlus func(uid string) bool
 }
 
-func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billingBindings *billing.FirestoreBindings) (billingModule, error) {
+// plusSalesFlag is the wire name of FEATURE_PLUS_SALES.
+const plusSalesFlag = "plus_sales"
+
+// wireBilling builds the billing service. salesOpen says who may buy Plus (plusSalesFlag); it never takes a paid ability
+// away.
+func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billingBindings *billing.FirestoreBindings, salesOpen func(uid string) bool) (billingModule, error) {
 	var m billingModule
 	billingServer := billing.NewServer(nil, nil, nil)
 	if cfg.BillingWebhook.PurchasesEnabled && (!cfg.BillingWebhook.Enabled || (cfg.Env != "dev" && cfg.Env != "prod") || cfg.AuthEmulator || cfg.BillingSandbox.Enabled) {
@@ -119,6 +124,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		server := billing.NewServer(identities, billingBindings, reconciler)
 		if cfg.BillingWebhook.PurchasesEnabled {
 			server.EnableStorePurchases(products)
+			server.WithSalesGate(salesOpen)
 		}
 		billingServer = server
 		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment}
@@ -165,6 +171,8 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		m.publishArticle = access.publishArticle
 		m.schedulePosts = access.schedulePosts
 		server.EnableSandboxPurchases()
+		// The local Test Store sells nothing real: anyone signed in to the emulator may try the checkout.
+		server.WithSalesGate(func(string) bool { return true })
 		billingServer = server
 	}
 	// Read-only operation must neither advertise checkout nor write verification
