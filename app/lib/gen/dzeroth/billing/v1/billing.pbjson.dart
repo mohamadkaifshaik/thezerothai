@@ -109,6 +109,14 @@ const GetMySubscriptionResponse$json = {
       '5': 8,
       '10': 'purchasesAvailable'
     },
+    {
+      '1': 'capabilities',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.billing.v1.PlanCapabilities',
+      '10': 'capabilities'
+    },
   ],
 };
 
@@ -120,7 +128,25 @@ final $typed_data.Uint8List getMySubscriptionResponseDescriptor = $convert.base6
     'N0YXRlEjsKC3ZlcmlmaWVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIK'
     'dmVyaWZpZWRBdBI9CgxhY2Nlc3NfdW50aWwYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZX'
     'N0YW1wUgthY2Nlc3NVbnRpbBIlCg5wb2xpY3lfdmVyc2lvbhgFIAEoBVINcG9saWN5VmVyc2lv'
-    'bhIvChNwdXJjaGFzZXNfYXZhaWxhYmxlGAYgASgIUhJwdXJjaGFzZXNBdmFpbGFibGU=');
+    'bhIvChNwdXJjaGFzZXNfYXZhaWxhYmxlGAYgASgIUhJwdXJjaGFzZXNBdmFpbGFibGUSSAoMY2'
+    'FwYWJpbGl0aWVzGAcgASgLMiQuZHplcm90aC5iaWxsaW5nLnYxLlBsYW5DYXBhYmlsaXRpZXNS'
+    'DGNhcGFiaWxpdGllcw==');
+
+@$core.Deprecated('Use planCapabilitiesDescriptor instead')
+const PlanCapabilities$json = {
+  '1': 'PlanCapabilities',
+  '2': [
+    {'1': 'max_post_runes', '3': 1, '4': 1, '5': 5, '10': 'maxPostRunes'},
+    {'1': 'publish_articles', '3': 2, '4': 1, '5': 8, '10': 'publishArticles'},
+    {'1': 'schedule_posts', '3': 3, '4': 1, '5': 8, '10': 'schedulePosts'},
+  ],
+};
+
+/// Descriptor for `PlanCapabilities`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List planCapabilitiesDescriptor = $convert.base64Decode(
+    'ChBQbGFuQ2FwYWJpbGl0aWVzEiQKDm1heF9wb3N0X3J1bmVzGAEgASgFUgxtYXhQb3N0UnVuZX'
+    'MSKQoQcHVibGlzaF9hcnRpY2xlcxgCIAEoCFIPcHVibGlzaEFydGljbGVzEiUKDnNjaGVkdWxl'
+    'X3Bvc3RzGAMgASgIUg1zY2hlZHVsZVBvc3Rz');
 
 @$core.Deprecated('Use getAvailablePlansRequestDescriptor instead')
 const GetAvailablePlansRequest$json = {
@@ -233,6 +259,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.billing.v1.GetMySubscriptionResponse':
       GetMySubscriptionResponse$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
+  '.dzeroth.billing.v1.PlanCapabilities': PlanCapabilities$json,
   '.dzeroth.billing.v1.GetAvailablePlansRequest': GetAvailablePlansRequest$json,
   '.dzeroth.billing.v1.GetAvailablePlansResponse':
       GetAvailablePlansResponse$json,

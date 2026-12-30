@@ -277,7 +277,8 @@ const (
 	// UNSPECIFIED (a generic error), so enforcement waits for a client floor.
 	ErrorReason_ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED ErrorReason = 27
 	// PERMISSION_DENIED: the action needs an active Plus subscription the caller does not have, or that cannot be
-	// verified as active because billing is not configured. metadata["feature"] names it: "articles". Show the Plus
+	// verified as active because billing is not configured. metadata["feature"] names it: "articles" or
+	// "scheduled_posts". Show the Plus
 	// upsell where Plus can be bought; never retry. A billing provider outage is UNAVAILABLE instead, not this. A client
 	// built before this value sees UNSPECIFIED and falls back to the PERMISSION_DENIED code mapping.
 	ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED ErrorReason = 28
@@ -396,7 +397,7 @@ type AuthorSnapshot struct {
 	DisplayName string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Public avatar thumbnail URL (96 px). Empty when the user has no avatar.
 	AvatarUrl string `protobuf:"bytes,4,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
-	// Teal tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
+	// Gold tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
 	Verified bool `protobuf:"varint,5,opt,name=verified,proto3" json:"verified,omitempty"`
 	// True when the account protects its posts. A display hint for the lock
 	// badge, never an access decision.
@@ -414,7 +415,7 @@ type AuthorSnapshot struct {
 	// "uzzzzzzzzzzzzzzzzzzzzzzzzzz" in both, which names nobody (render it as an unavailable account). With the flag off
 	// for the caller it is "" and clients use user_id.
 	PublicId string `protobuf:"bytes,7,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
-	// Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
+	// Teal tick: an active Plus subscription, not an identity check. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
 	SubscriptionVerified bool `protobuf:"varint,8,opt,name=subscription_verified,json=subscriptionVerified,proto3" json:"subscription_verified,omitempty"`
 	// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
 	VerificationTier VerificationTier `protobuf:"varint,9,opt,name=verification_tier,json=verificationTier,proto3,enum=dzeroth.common.v1.VerificationTier" json:"verification_tier,omitempty"`

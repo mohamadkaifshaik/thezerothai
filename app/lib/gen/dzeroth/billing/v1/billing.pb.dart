@@ -95,6 +95,7 @@ class GetMySubscriptionResponse extends $pb.GeneratedMessage {
     $0.Timestamp? accessUntil,
     $core.int? policyVersion,
     $core.bool? purchasesAvailable,
+    PlanCapabilities? capabilities,
   }) {
     final result = GetMySubscriptionResponse._();
     if (tier != null) result.tier = tier;
@@ -104,6 +105,7 @@ class GetMySubscriptionResponse extends $pb.GeneratedMessage {
     if (policyVersion != null) result.policyVersion = policyVersion;
     if (purchasesAvailable != null)
       result.purchasesAvailable = purchasesAvailable;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -131,6 +133,8 @@ class GetMySubscriptionResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aI(5, _omitFieldNames ? '' : 'policyVersion')
     ..aOB(6, _omitFieldNames ? '' : 'purchasesAvailable')
+    ..aOM<PlanCapabilities>(7, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: PlanCapabilities.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -216,6 +220,104 @@ class GetMySubscriptionResponse extends $pb.GeneratedMessage {
   $core.bool hasPurchasesAvailable() => $_has(5);
   @$pb.TagNumber(6)
   void clearPurchasesAvailable() => $_clearField(6);
+
+  /// Unset when verification_state is UNAVAILABLE.
+  @$pb.TagNumber(7)
+  PlanCapabilities get capabilities => $_getN(6);
+  @$pb.TagNumber(7)
+  set capabilities(PlanCapabilities value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCapabilities() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCapabilities() => $_clearField(7);
+  @$pb.TagNumber(7)
+  PlanCapabilities ensureCapabilities() => $_ensure(6);
+}
+
+/// What the caller may do now. A hint for the app, never the permission: each RPC checks the subscription again. An app
+/// that gets none (an older server) falls back to the limits it shipped with for the tier.
+class PlanCapabilities extends $pb.GeneratedMessage {
+  factory PlanCapabilities({
+    $core.int? maxPostRunes,
+    $core.bool? publishArticles,
+    $core.bool? schedulePosts,
+  }) {
+    final result = PlanCapabilities._();
+    if (maxPostRunes != null) result.maxPostRunes = maxPostRunes;
+    if (publishArticles != null) result.publishArticles = publishArticles;
+    if (schedulePosts != null) result.schedulePosts = schedulePosts;
+    return result;
+  }
+
+  PlanCapabilities._();
+
+  factory PlanCapabilities.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlanCapabilities()..mergeFromBuffer(data, registry);
+  factory PlanCapabilities.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlanCapabilities()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlanCapabilities',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.billing.v1'),
+      createEmptyInstance: PlanCapabilities.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'maxPostRunes')
+    ..aOB(2, _omitFieldNames ? '' : 'publishArticles')
+    ..aOB(3, _omitFieldNames ? '' : 'schedulePosts')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlanCapabilities clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlanCapabilities copyWith(void Function(PlanCapabilities) updates) =>
+      super.copyWith((message) => updates(message as PlanCapabilities))
+          as PlanCapabilities;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlanCapabilities() / PlanCapabilities.new instead')
+  static PlanCapabilities create() => PlanCapabilities._();
+  static $pb.GeneratedMessage $_createMessage() => PlanCapabilities._();
+  @$core.override
+  PlanCapabilities createEmptyInstance() => PlanCapabilities._();
+  @$core.pragma('dart2js:noInline')
+  static PlanCapabilities getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlanCapabilities>(
+          PlanCapabilities.$_createMessage);
+  static PlanCapabilities? _defaultInstance;
+
+  /// Longest post in characters (Unicode code points).
+  @$pb.TagNumber(1)
+  $core.int get maxPostRunes => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set maxPostRunes($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMaxPostRunes() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMaxPostRunes() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get publishArticles => $_getBF(1);
+  @$pb.TagNumber(2)
+  set publishArticles($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPublishArticles() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPublishArticles() => $_clearField(2);
+
+  /// The scheduled_posts feature flag still has to be on for the caller.
+  @$pb.TagNumber(3)
+  $core.bool get schedulePosts => $_getBF(2);
+  @$pb.TagNumber(3)
+  set schedulePosts($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSchedulePosts() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSchedulePosts() => $_clearField(3);
 }
 
 class GetAvailablePlansRequest extends $pb.GeneratedMessage {

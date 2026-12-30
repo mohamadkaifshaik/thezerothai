@@ -169,7 +169,8 @@ docs-only #610 merged, and dev stayed on #608 until a manual dispatch). It fails
 ## features-smoke.sh (promote-dev, prod stage 10)
 `features-smoke.sh <base_url>` runs once on the 0% candidate, after the authenticated smoke: the timeline, notifications, messages, billing,
 a signed upload address, and a post that is scheduled for a month later and cancelled at once. Nobody but the smoke account sees any of it. A
-feature that is off passes as "off". If the smoke account itself may not post (email not verified, restricted, over a limit) that step is a
+feature that is off passes as "off", and so does the refusal to schedule without Plus when the smoke account is Free (to check the write as
+well, put its uid in dev's `BILLING_DEV_PLUS_UIDS`). If the smoke account itself may not post (email not verified, restricted, over a limit) that step is a
 warning. Try the prod account before a release: `prod-smoke.sh <base_url> 1 features`.
 
 ## Rules: no rollback, but a check

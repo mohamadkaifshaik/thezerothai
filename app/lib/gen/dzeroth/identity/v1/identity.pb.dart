@@ -227,6 +227,7 @@ class Profile extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   void clearIsPrivate() => $_clearField(7);
 
+  /// Gold tick: a brand verified by the team. It wins over subscription_verified.
   @$pb.TagNumber(8)
   $core.bool get verified => $_getBF(7);
   @$pb.TagNumber(8)
@@ -312,7 +313,7 @@ class Profile extends $pb.GeneratedMessage {
   @$pb.TagNumber(17)
   void clearPinnedPostId() => $_clearField(17);
 
-  /// Paid subscription verification entitlement. Set only by trusted subscription administration after confirming
+  /// Teal tick: an active Plus subscription. Set only by trusted subscription administration after confirming
   /// an active paid subscription; unrelated to verified identity or email status.
   @$pb.TagNumber(18)
   $core.bool get subscriptionVerified => $_getBF(15);

@@ -141,7 +141,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearAvatarUrl() => $_clearField(4);
 
-  /// Teal tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
+  /// Gold tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
   @$pb.TagNumber(5)
   $core.bool get verified => $_getBF(4);
   @$pb.TagNumber(5)
@@ -183,7 +183,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   void clearPublicId() => $_clearField(7);
 
-  /// Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
+  /// Teal tick: an active Plus subscription, not an identity check. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
   @$pb.TagNumber(8)
   $core.bool get subscriptionVerified => $_getBF(7);
   @$pb.TagNumber(8)
