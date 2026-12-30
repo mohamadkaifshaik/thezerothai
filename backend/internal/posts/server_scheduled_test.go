@@ -227,6 +227,13 @@ func TestScheduledToProto(t *testing.T) {
 			&postsv1.ScheduledPost{ScheduledId: "id3", PublishAt: timestamppb.New(at), Status: postsv1.ScheduledPostStatus_SCHEDULED_POST_STATUS_CANCELLED, CreatedAt: timestamppb.New(created)}},
 		{"failed carries its reason", &ScheduledPost{ID: "id4", PublishAt: at, Status: ScheduledFailed, Failure: FailureMediaUnavailable, CreatedAt: created},
 			&postsv1.ScheduledPost{ScheduledId: "id4", PublishAt: timestamppb.New(at), Status: postsv1.ScheduledPostStatus_SCHEDULED_POST_STATUS_FAILED, Failure: postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_MEDIA_UNAVAILABLE, CreatedAt: timestamppb.New(created)}},
+		{"a post that needs Plus carries its text and nothing else", &ScheduledPost{
+			ID: "id5", PublishAt: at, Status: ScheduledFailed, Failure: FailureNeedsPlus, CreatedAt: created, Draft: &ScheduledDraft{Text: "kept"},
+		}, &postsv1.ScheduledPost{
+			ScheduledId: "id5", Text: "kept", PublishAt: timestamppb.New(at), CreatedAt: timestamppb.New(created),
+			Status:  postsv1.ScheduledPostStatus_SCHEDULED_POST_STATUS_FAILED,
+			Failure: postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_NEEDS_PLUS,
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -236,9 +243,10 @@ func TestScheduledToProto(t *testing.T) {
 			}
 		})
 	}
-	// Every failure and status maps to a distinct, non-zero enum; unknown strings map to UNSPECIFIED.
+	// Every failure and status maps to a distinct, non-zero enum; unknown strings map to UNSPECIFIED. That is also what a
+	// server rolled back to before a reason existed answers for an item that failed with it.
 	seen := map[postsv1.ScheduledPostFailure]bool{}
-	for _, f := range []ScheduledFailure{FailureMediaUnavailable, FailureQuotaExceeded, FailureAccountRestricted, FailureInvalidContent, FailureExpired, FailureInternal, FailureUnsupported} {
+	for _, f := range []ScheduledFailure{FailureMediaUnavailable, FailureQuotaExceeded, FailureAccountRestricted, FailureInvalidContent, FailureExpired, FailureInternal, FailureUnsupported, FailureNeedsPlus} {
 		e := scheduledFailureToProto(f)
 		if e == postsv1.ScheduledPostFailure_SCHEDULED_POST_FAILURE_UNSPECIFIED || seen[e] {
 			t.Errorf("failure %s maps to %v", f, e)
