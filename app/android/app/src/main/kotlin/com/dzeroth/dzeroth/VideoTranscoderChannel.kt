@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaCodec
-import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
@@ -37,8 +36,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -389,82 +386,10 @@ class VideoTranscoderChannel(
         endUs: Long,
         cancelled: AtomicBoolean,
     ) {
-        val extractor = MediaExtractor()
-        var decoder: MediaCodec? = null
         var encoder: MediaCodec? = null
         var muxer: MediaMuxer? = null
         try {
-            extractor.setDataSource(inputPath)
-            var audioTrack = -1
-            var inputFormat: MediaFormat? = null
-            for (i in 0 until extractor.trackCount) {
-                val fmt = extractor.getTrackFormat(i)
-                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: ""
-                if (mime.startsWith("audio/")) {
-                    audioTrack = i
-                    inputFormat = fmt
-                    break
-                }
-            }
-            if (audioTrack < 0 || inputFormat == null) {
-                error("No audio track found.")
-            }
-            extractor.selectTrack(audioTrack)
-            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-
-            val inputMime = inputFormat.getString(MediaFormat.KEY_MIME)!!
-            val srcRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val srcChannels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-
-            val pcmOut = java.io.ByteArrayOutputStream()
-            decoder = MediaCodec.createDecoderByType(inputMime)
-            decoder.configure(inputFormat, null, null, 0)
-            decoder.start()
-
-            val decInfo = MediaCodec.BufferInfo()
-            var decInputDone = false
-            var decOutputDone = false
-            while (!decOutputDone) {
-                if (cancelled.get()) error("Cancelled")
-                if (!decInputDone) {
-                    val inIdx = decoder.dequeueInputBuffer(10_000)
-                    if (inIdx >= 0) {
-                        val inBuf = decoder.getInputBuffer(inIdx)!!
-                        val sampleSize = extractor.readSampleData(inBuf, 0)
-                        val pts = extractor.sampleTime
-                        if (sampleSize < 0 || pts > endUs) {
-                            decoder.queueInputBuffer(
-                                inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM,
-                            )
-                            decInputDone = true
-                        } else {
-                            decoder.queueInputBuffer(inIdx, 0, sampleSize, pts, 0)
-                            extractor.advance()
-                        }
-                    }
-                }
-                val outIdx = decoder.dequeueOutputBuffer(decInfo, 10_000)
-                if (outIdx >= 0) {
-                    if (decInfo.size > 0 && decInfo.presentationTimeUs in startUs..endUs) {
-                        val outBuf = decoder.getOutputBuffer(outIdx)!!
-                        outBuf.position(decInfo.offset)
-                        outBuf.limit(decInfo.offset + decInfo.size)
-                        val chunk = ByteArray(decInfo.size)
-                        outBuf.get(chunk)
-                        pcmOut.write(downmixAndResampleTo16kMono(chunk, srcRate, srcChannels))
-                    }
-                    decoder.releaseOutputBuffer(outIdx, false)
-                    if ((decInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                        decOutputDone = true
-                    }
-                }
-            }
-            decoder.stop()
-            decoder.release()
-            decoder = null
-
-            val pcmBytes = pcmOut.toByteArray()
-            if (pcmBytes.isEmpty()) error("No decoded audio samples.")
+            val pcmBytes = AudioPcm.decode({ it.setDataSource(inputPath) }, startUs, endUs, cancelled)
 
             val targetRate = 16_000
             val encFormat = MediaFormat.createAudioFormat(
@@ -541,51 +466,10 @@ class VideoTranscoderChannel(
             }
             if (muxStarted) muxer.stop()
         } finally {
-            runCatching { decoder?.stop() }
-            runCatching { decoder?.release() }
             runCatching { encoder?.stop() }
             runCatching { encoder?.release() }
             runCatching { muxer?.release() }
-            runCatching { extractor.release() }
         }
-    }
-
-    private fun downmixAndResampleTo16kMono(
-        pcm16: ByteArray,
-        srcRate: Int,
-        srcChannels: Int,
-    ): ByteArray {
-        val channels = srcChannels.coerceAtLeast(1)
-        val frameCount = pcm16.size / (2 * channels)
-        if (frameCount <= 0) return ByteArray(0)
-        val bb = ByteBuffer.wrap(pcm16).order(ByteOrder.LITTLE_ENDIAN)
-        val mono = ShortArray(frameCount)
-        for (i in 0 until frameCount) {
-            var sum = 0
-            for (c in 0 until channels) {
-                sum += bb.short.toInt()
-            }
-            mono[i] = (sum / channels).toShort()
-        }
-        val targetRate = 16_000
-        if (srcRate == targetRate) {
-            val out = ByteBuffer.allocate(mono.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-            for (s in mono) out.putShort(s)
-            return out.array()
-        }
-        val outCount = ((frameCount.toLong() * targetRate) / srcRate).toInt().coerceAtLeast(1)
-        val out = ByteBuffer.allocate(outCount * 2).order(ByteOrder.LITTLE_ENDIAN)
-        val ratio = srcRate.toDouble() / targetRate.toDouble()
-        for (i in 0 until outCount) {
-            val srcPos = i * ratio
-            val idx = srcPos.toInt().coerceIn(0, frameCount - 1)
-            val nextIdx = (idx + 1).coerceIn(0, frameCount - 1)
-            val frac = srcPos - idx
-            val sample = (mono[idx] * (1.0 - frac) + mono[nextIdx] * frac).roundToInt()
-                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-            out.putShort(sample.toShort())
-        }
-        return out.array()
     }
 
     private fun replySuccess(result: MethodChannel.Result, value: Any?) {
