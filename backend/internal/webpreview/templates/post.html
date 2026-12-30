@@ -13,10 +13,10 @@
       <span class="avatar">{{.Author.Initials}}</span>
     {{end}}
     <div>
-      <div class="author-name">
+      <h1 class="author-name">
         <span>{{.Author.DisplayOrHandle}}</span>
         {{if .Author.Verified}}<span class="tick" title="Verified brand">✓</span>{{else if .Author.SubscriptionVerified}}<span class="tick tick-plus" title="Plus subscriber">✓</span>{{end}}
-      </div>
+      </h1>
       <div class="author-handle">@{{.Author.Handle}} · {{formatISTDateShort .CreatedAt}}</div>
     </div>
   </div>
@@ -112,11 +112,13 @@
     {{end}}
   {{end}}
 
+  {{if or .LikeCount .ReplyCount .RepostCount .ViewCount}}
   <div class="stats-row">
-    <span>{{compact .LikeCount}} Likes</span>
-    <span>{{compact .ReplyCount}} Replies</span>
-    <span>{{compact .RepostCount}} Reposts</span>
-    {{if .ViewCount}}<span>{{compact (deref .ViewCount)}} Views</span>{{end}}
+    {{if .ReplyCount}}<span>{{countOf .ReplyCount "reply" "replies"}}</span>{{end}}
+    {{if .RepostCount}}<span>{{countOf .RepostCount "repost" "reposts"}}</span>{{end}}
+    {{if .LikeCount}}<span>{{countOf .LikeCount "like" "likes"}}</span>{{end}}
+    {{if .ViewCount}}<span>{{countOf (deref .ViewCount) "view" "views"}}</span>{{end}}
   </div>
+  {{end}}
 </article>
 {{end}}
