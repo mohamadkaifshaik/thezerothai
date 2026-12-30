@@ -975,6 +975,59 @@ class _DriftVaultTx implements VaultTx {
   }
 
   @override
+  Future<bool> putTranscript(
+    String conversationId,
+    String messageId, {
+    required Uint8List payload,
+    required int storedAtMicros,
+  }) async {
+    _check();
+    final sealed = await _vault._seal(_tTranscripts, 'payload', [
+      conversationId,
+      messageId,
+    ], payload);
+    _check();
+    final message = [
+      Variable.withString(conversationId),
+      Variable.withString(messageId),
+    ];
+    final kept = await _db.customUpdate(
+      'INSERT OR REPLACE INTO vault_transcripts '
+      '(conversation_id, message_id, stored_at, payload) '
+      'SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM vault_messages '
+      'WHERE conversation_id = ? AND message_id = ? AND content IS NOT NULL)',
+      variables: [
+        ...message,
+        Variable.withInt(storedAtMicros),
+        Variable.withBlob(sealed),
+        ...message,
+      ],
+      updates: {_db.vaultTranscripts},
+      updateKind: UpdateKind.insert,
+    );
+    if (kept == 0) return false;
+    // Its block has the old words, or none. The others in it go into a new one
+    // as well, or they would not be found any more.
+    const block =
+        '(SELECT search_block FROM vault_messages '
+        'WHERE conversation_id = ? AND message_id = ? AND search_block > 0)';
+    await _db.customUpdate(
+      'DELETE FROM vault_search WHERE block = $block',
+      variables: message,
+      updates: {_db.vaultSearch},
+      updateKind: UpdateKind.delete,
+    );
+    await _db.customUpdate(
+      'UPDATE vault_messages SET search_block = NULL WHERE search_block = '
+      '$block OR (conversation_id = ? AND message_id = ?)',
+      variables: [...message, ...message],
+      updates: {_db.vaultMessages},
+      updateKind: UpdateKind.update,
+    );
+    return true;
+  }
+
+  @override
   Future<void> putMediaSend(StoredMediaSend send, List<Uint8List> parts) async {
     _check();
     if (send.localId.isEmpty || parts.isEmpty) {
@@ -1076,7 +1129,8 @@ class _DriftVaultTx implements VaultTx {
   @override
   Future<int> indexMessages(
     String conversationId, {
-    required String? Function(StoredMessage message) textOf,
+    required String? Function(StoredMessage message, Uint8List? transcript)
+    textOf,
     int limit = 200,
   }) async {
     _check();
@@ -1096,6 +1150,9 @@ class _DriftVaultTx implements VaultTx {
     final messages = await _vault._messages([
       for (final r in rows) _db.vaultMessages.map(r.data),
     ], null);
+    final transcripts = await _vault.transcripts(conversationId, [
+      for (final m in messages) m.messageId,
+    ]);
     final found = <String>[];
     final silent = <String>[];
     final entries = <Object>[];
@@ -1103,7 +1160,7 @@ class _DriftVaultTx implements VaultTx {
     for (final m in messages) {
       // A block is one sealed value: the rest goes into the next one.
       if (length >= _maxBlockText) break;
-      final text = textOf(m)?.toLowerCase() ?? '';
+      final text = textOf(m, transcripts[m.messageId])?.toLowerCase() ?? '';
       if (text.trim().isEmpty) {
         silent.add(m.messageId);
       } else {
@@ -1135,9 +1192,10 @@ class _DriftVaultTx implements VaultTx {
     return seen;
   }
 
-  /// The UTF-16 length a block stops at. One message is at most 4 KiB, and JSON
-  /// needs at most six bytes for a character: far under the 1 MiB of a sealed
-  /// value.
+  /// The UTF-16 length a block stops at. The last message in it may go beyond:
+  /// a typed one by 4 KiB, a transcript by 40,000 characters
+  /// (`VoiceTranscript.maxText`). JSON needs at most six bytes for each, so a
+  /// block stays under the 1 MiB of a sealed value.
   static const _maxBlockText = 64 * 1024;
 
   Future<void> _mark(String conversationId, List<String> ids, int block) =>

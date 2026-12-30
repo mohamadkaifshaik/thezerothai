@@ -185,6 +185,14 @@ abstract interface class SecureVault {
   /// opens under the vault key.
   Future<List<SearchEntry>> searchBlock(String conversationId, int block);
 
+  /// What was said in the messages [messageIds] of [conversationId], where it
+  /// was written down ([VaultTx.putTranscript]), by message. One that no longer
+  /// opens under the vault key is left out.
+  Future<Map<String, Uint8List>> transcripts(
+    String conversationId,
+    Iterable<String> messageIds,
+  );
+
   /// One part of the encrypted file [objectId], or null when it is not here.
   Future<Uint8List?> mediaPart(String objectId, int part);
 
@@ -445,11 +453,13 @@ abstract interface class VaultTx {
 
   /// Puts the newest [limit] messages of [conversationId] that the search does
   /// not know into a new block. [textOf] gives the text to find a message by,
-  /// null for none. They are read, sealed and marked in this one transaction,
-  /// so a change can never fall in between. Answers how many were looked at.
+  /// null for none; `transcript` is what was said in it, if that was written
+  /// down. They are read, sealed and marked in this one transaction, so a
+  /// change can never fall in between. Answers how many were looked at.
   Future<int> indexMessages(
     String conversationId, {
-    required String? Function(StoredMessage message) textOf,
+    required String? Function(StoredMessage message, Uint8List? transcript)
+    textOf,
     int limit = 200,
   });
 
@@ -465,6 +475,19 @@ abstract interface class VaultTx {
     required Uint8List bytes,
     required int storedAtMicros,
     int part = 0,
+  });
+
+  /// Keeps [payload], what was said in a message that is stored here with its
+  /// content, in place of what was kept before; for any other message it keeps
+  /// nothing. Writing it down takes a while, and a message that expired or was
+  /// deleted meanwhile must not live on as its own words. It goes with the
+  /// content of its message, whichever call takes that away. The search looks
+  /// at the message again. Answers whether it was kept.
+  Future<bool> putTranscript(
+    String conversationId,
+    String messageId, {
+    required Uint8List payload,
+    required int storedAtMicros,
   });
 
   /// Saves a file to send, with its [parts]. The write that puts a message

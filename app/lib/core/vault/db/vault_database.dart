@@ -490,10 +490,55 @@ const List<String> kVaultMediaTriggersSql = [
       'local_id = OLD.local_id AND message_id = OLD.local_id; END',
 ];
 
+/// What is said in a voice message or a video, written down on this device
+/// (version 7). It lives as long as the text of its message:
+/// [kVaultTranscriptTriggersSql] deletes it in the statement that takes the
+/// content away, whoever runs it, an older app included. It can be made again
+/// from the sound, so no backup and no history transfer carries it.
+@DataClassName('VaultTranscriptRow')
+class VaultTranscripts extends Table {
+  @override
+  String get tableName => 'vault_transcripts';
+
+  TextColumn get conversationId => text()();
+  TextColumn get messageId => text()();
+
+  /// Clear: when it was written (microseconds).
+  IntColumn get storedAt => integer()();
+
+  /// Sealed: the words, their times and the language.
+  BlobColumn get payload => blob()();
+
+  @override
+  Set<Column> get primaryKey => {conversationId, messageId};
+}
+
+/// The version 7 triggers, `IF NOT EXISTS` so the step can run again.
+const List<String> kVaultTranscriptTriggersSql = [
+  'CREATE TRIGGER IF NOT EXISTS vault_transcript_content_gone '
+      'AFTER UPDATE OF content ON vault_messages WHEN NEW.content IS NULL '
+      'BEGIN DELETE FROM vault_transcripts WHERE '
+      'conversation_id = NEW.conversation_id AND message_id = NEW.message_id; '
+      'END',
+  'CREATE TRIGGER IF NOT EXISTS vault_transcript_message_gone '
+      'AFTER DELETE ON vault_messages '
+      'BEGIN DELETE FROM vault_transcripts WHERE '
+      'conversation_id = OLD.conversation_id AND message_id = OLD.message_id; '
+      'END',
+];
+
+/// An older app that opened the file since knows no transcripts: it marked
+/// every voice message as one without text. The search looks at those again.
+const String _transcriptsUnseen =
+    'UPDATE vault_messages SET search_block = NULL WHERE search_block = 0 '
+    'AND EXISTS (SELECT 1 FROM vault_transcripts t '
+    'WHERE t.conversation_id = vault_messages.conversation_id '
+    'AND t.message_id = vault_messages.message_id)';
+
 /// The version stamped into `vault_meta`: the OLDEST schema whose app may
 /// still open this file. An app refuses a file stamped above its own.
 ///
-/// It stays at 3 while the SQL is at [kVaultSqlVersion] 6: versions 4 to 6
+/// It stays at 3 while the SQL is at [kVaultSqlVersion] 7: versions 4 to 7
 /// only add columns, indexes, tables and triggers a version 3 app ignores, so the app can be rolled back
 /// without locking anyone out of their messages. What a rolled-back app leaves
 /// undone is put right at the next version 4 open (`VaultTx.wipeLeftoverEdits`
@@ -504,7 +549,7 @@ const int kVaultSchemaVersion = 3;
 /// runs. An older app sets it back to its own when it opens the file, so the
 /// later steps run again after every rollback: each part of them must be safe
 /// to repeat.
-const int kVaultSqlVersion = 6;
+const int kVaultSqlVersion = 7;
 
 /// The version 4 indexes, `IF NOT EXISTS` so the step can run again.
 const String kVaultMessagesByTargetSql =
@@ -549,6 +594,7 @@ const String kVaultSentinel = 'dzeroth.vault.sentinel.v1';
 /// - `vault_settings`: `[settingKey]`
 /// - `vault_media_sends`: `[localId]`
 /// - `vault_search`: `[conversationId, '$block']`
+/// - `vault_transcripts`: `[conversationId, messageId]`
 ///
 /// Changing it, or a table's key parts, orphans every sealed value.
 String vaultRowKey(List<String> parts) =>
@@ -606,6 +652,7 @@ String vaultDatabaseNameForAlias(String alias) =>
     VaultMedia,
     VaultMediaSends,
     VaultSearch,
+    VaultTranscripts,
   ],
 )
 class VaultDatabase extends _$VaultDatabase {
@@ -626,6 +673,7 @@ class VaultDatabase extends _$VaultDatabase {
       await _addTriggers([
         ...kVaultMediaTriggersSql,
         ...kVaultSearchTriggersSql,
+        ...kVaultTranscriptTriggersSql,
       ]);
     },
     onUpgrade: (m, from, to) async {
@@ -696,6 +744,11 @@ class VaultDatabase extends _$VaultDatabase {
         await customStatement(kVaultMessagesUnindexedSql);
         await _addTriggers(kVaultSearchTriggersSql);
       }
+      if (from < 7) {
+        await m.createTable(vaultTranscripts);
+        await _addTriggers(kVaultTranscriptTriggersSql);
+        await customStatement(_transcriptsUnseen);
+      }
     },
     // Deleted rows are overwritten with zeros instead of lingering in free
     // pages (on Android it is also set by the connection's setup callback,
@@ -751,6 +804,7 @@ class VaultDatabase extends _$VaultDatabase {
     vaultMedia,
     vaultMediaSends,
     vaultSearch,
+    vaultTranscripts,
     vaultMeta,
   ];
 

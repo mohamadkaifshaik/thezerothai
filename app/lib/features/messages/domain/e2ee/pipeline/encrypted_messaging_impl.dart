@@ -13,6 +13,7 @@ import '../../../../keys/domain/device_code.dart';
 import '../../conversation_id.dart';
 import '../../message_disclosure.dart';
 import '../../message_pins.dart';
+import '../../voice_transcript.dart';
 import '../search/message_index.dart';
 import 'e2ee_pipeline.dart';
 import 'e2ee_types.dart';

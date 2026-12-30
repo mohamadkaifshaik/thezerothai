@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../../../../../core/vault/secure_vault.dart';
 import '../../../../../core/vault/vault_session.dart';
+import '../../voice_transcript.dart';
 import '../sender/message_content_codec.dart';
 
 /// The search over the messages this device keeps, of one-to-one chats and
@@ -32,8 +34,9 @@ class MessageIndex {
   static const _blockSize = 200;
   static const _together = 8;
 
-  /// The text a message is found by, or null for none.
-  static String? textOf(StoredMessage m) {
+  /// The text a message is found by, or null for none: what was typed, and
+  /// under it what was said, once that was written down here ([transcript]).
+  static String? textOf(StoredMessage m, [Uint8List? transcript]) {
     final content = m.content;
     if (m.kind != StoredMessageKind.message ||
         m.state != StoredMessageState.visible ||
@@ -42,9 +45,16 @@ class MessageIndex {
       return null;
     }
     final decoded = decodeMessageContentLenient(content);
-    return !decoded.wireOk || decoded.unknownType || decoded.edit != null
+    if (!decoded.wireOk || decoded.unknownType || decoded.edit != null) {
+      return null;
+    }
+    final said = transcript == null
         ? null
-        : decoded.text;
+        : VoiceTranscript.decode(transcript)?.text;
+    return [
+      if (said == null || decoded.text.isNotEmpty) decoded.text,
+      ?said,
+    ].join('\n');
   }
 
   Future<void>? _catchingUp;
@@ -81,14 +91,14 @@ class MessageIndex {
   }
 
   /// The newest [limit] messages of [conversationIds] (vault ids) that contain
-  /// [query], newest first; [hitOf] reads a stored message again and answers
-  /// null when it is none (any more). Throws when the vault closes or cannot be
+  /// [query], newest first; [hitOf] reads a stored message again, with what was
+  /// said in it, and answers null when it is none (any more). Throws when the vault closes or cannot be
   /// read: the caller has another way, or none.
   Future<List<T>> find<T>(
     Iterable<String> conversationIds,
     String query, {
     required int limit,
-    required T? Function(StoredMessage message) hitOf,
+    required T? Function(StoredMessage message, Uint8List? transcript) hitOf,
   }) async {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty || limit <= 0) return const [];
@@ -126,11 +136,16 @@ class MessageIndex {
       }
       final rows = {
         for (final MapEntry(key: id, value: ids) in byChat.entries)
-          for (final m in await vault.messagesById(id, ids)) (id, m.messageId): m,
+          for (final m in await vault.messagesById(id, ids))
+            (id, m.messageId): m,
+      };
+      final said = {
+        for (final MapEntry(key: id, value: ids) in byChat.entries)
+          id: await vault.transcripts(id, ids),
       };
       for (final (id, e) in page) {
         final row = rows[(id, e.messageId)];
-        final hit = row == null ? null : hitOf(row);
+        final hit = row == null ? null : hitOf(row, said[id]?[e.messageId]);
         if (hit == null) continue;
         hits.add(hit);
         if (hits.length == limit) break;

@@ -154,24 +154,26 @@ extension _Reads on EncryptedMessagingImpl {
     if (index != null) {
       try {
         final cleared = <String, int?>{};
-        for (final id in conversationId != null
-            ? [if (_knows(parts, conversationId)) conversationId]
-            : (parts.known.isLoadedFor(parts.vault)
-                  ? parts.known.ids
-                  : const <String>[])) {
+        for (final id
+            in conversationId != null
+                ? [if (_knows(parts, conversationId)) conversationId]
+                : (parts.known.isLoadedFor(parts.vault)
+                      ? parts.known.ids
+                      : const <String>[])) {
           if (await parts.unacceptedIncoming(id)) continue;
-          cleared[id] =
-              (await parts.vault.conversation(id))?.sync.clearedAtMicros;
+          cleared[id] = (await parts.vault.conversation(id))
+              ?.sync
+              .clearedAtMicros;
         }
         final hits = await index.find(
           cleared.keys,
           needle,
           limit: limit,
-          hitOf: (r) {
+          hitOf: (r, transcript) {
             final bound = cleared[r.conversationId];
             return bound != null && r.createdAtMicros <= bound
                 ? null
-                : _hitOf(r, needle);
+                : _hitOf(r, transcript, needle);
           },
         );
         return parts.live ? hits : const [];
@@ -229,6 +231,9 @@ extension _Reads on EncryptedMessagingImpl {
             limit: _readPage,
             beforeSortKey: before,
           );
+          final said = await parts.vault.transcripts(id, [
+            for (final r in rows) r.messageId,
+          ]);
           for (final r in rows) {
             if (cleared != null && r.createdAtMicros <= cleared) {
               more = false;
@@ -241,7 +246,7 @@ extension _Reads on EncryptedMessagingImpl {
               more = false;
               break;
             }
-            final hit = _hitOf(r, needle);
+            final hit = _hitOf(r, said[r.messageId], needle);
             if (hit != null) _keepNewest(hits, hit, limit);
           }
           if (rows.length < _readPage) more = false;
@@ -274,20 +279,27 @@ extension _Reads on EncryptedMessagingImpl {
     if (hits.length > limit) hits.removeLast();
   }
 
-  EncryptedSearchHit? _hitOf(StoredMessage r, String needle) {
+  /// [transcript]: what was said in it. A hit is shown with the text that has
+  /// the [needle], the typed one first.
+  EncryptedSearchHit? _hitOf(
+    StoredMessage r,
+    Uint8List? transcript,
+    String needle,
+  ) {
     if (r.kind != StoredMessageKind.message) return null;
     final e = entryOfStored(r);
     if (e.state != EncryptedMessageState.visible ||
-        e.check != MessageCheck.ok ||
-        !e.text.toLowerCase().contains(needle)) {
+        e.check != MessageCheck.ok) {
       return null;
     }
+    final text = textWith(needle, typed: e.text, transcript: transcript);
+    if (text == null) return null;
     return EncryptedSearchHit(
       conversationId: r.conversationId,
       messageId: r.messageId,
       at: e.at,
       mine: e.mine,
-      text: e.text,
+      text: text,
     );
   }
 

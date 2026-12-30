@@ -224,6 +224,7 @@ const String _tOutbox = 'vault_outbox';
 const String _tSettings = 'vault_settings';
 const String _tMediaSends = 'vault_media_sends';
 const String _tSearch = 'vault_search';
+const String _tTranscripts = 'vault_transcripts';
 
 Uint8List _flag(bool value) => Uint8List.fromList([value ? 1 : 0]);
 bool _readFlag(Uint8List bytes) => bytes.length == 1 && bytes[0] == 1;

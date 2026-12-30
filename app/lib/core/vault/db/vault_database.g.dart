@@ -6459,6 +6459,341 @@ class VaultSearchCompanion extends UpdateCompanion<VaultSearchRow> {
   }
 }
 
+class $VaultTranscriptsTable extends VaultTranscripts
+    with TableInfo<$VaultTranscriptsTable, VaultTranscriptRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VaultTranscriptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _messageIdMeta = const VerificationMeta(
+    'messageId',
+  );
+  @override
+  late final GeneratedColumn<String> messageId = GeneratedColumn<String>(
+    'message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _storedAtMeta = const VerificationMeta(
+    'storedAt',
+  );
+  @override
+  late final GeneratedColumn<int> storedAt = GeneratedColumn<int>(
+    'stored_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> payload = GeneratedColumn<Uint8List>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    conversationId,
+    messageId,
+    storedAt,
+    payload,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'vault_transcripts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VaultTranscriptRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversationIdMeta);
+    }
+    if (data.containsKey('message_id')) {
+      context.handle(
+        _messageIdMeta,
+        messageId.isAcceptableOrUnknown(data['message_id']!, _messageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageIdMeta);
+    }
+    if (data.containsKey('stored_at')) {
+      context.handle(
+        _storedAtMeta,
+        storedAt.isAcceptableOrUnknown(data['stored_at']!, _storedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_storedAtMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {conversationId, messageId};
+  @override
+  VaultTranscriptRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VaultTranscriptRow(
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      )!,
+      messageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message_id'],
+      )!,
+      storedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stored_at'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $VaultTranscriptsTable createAlias(String alias) {
+    return $VaultTranscriptsTable(attachedDatabase, alias);
+  }
+}
+
+class VaultTranscriptRow extends DataClass
+    implements Insertable<VaultTranscriptRow> {
+  final String conversationId;
+  final String messageId;
+
+  /// Clear: when it was written (microseconds).
+  final int storedAt;
+
+  /// Sealed: the words, their times and the language.
+  final Uint8List payload;
+  const VaultTranscriptRow({
+    required this.conversationId,
+    required this.messageId,
+    required this.storedAt,
+    required this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['conversation_id'] = Variable<String>(conversationId);
+    map['message_id'] = Variable<String>(messageId);
+    map['stored_at'] = Variable<int>(storedAt);
+    map['payload'] = Variable<Uint8List>(payload);
+    return map;
+  }
+
+  VaultTranscriptsCompanion toCompanion(bool nullToAbsent) {
+    return VaultTranscriptsCompanion(
+      conversationId: Value(conversationId),
+      messageId: Value(messageId),
+      storedAt: Value(storedAt),
+      payload: Value(payload),
+    );
+  }
+
+  factory VaultTranscriptRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VaultTranscriptRow(
+      conversationId: serializer.fromJson<String>(json['conversationId']),
+      messageId: serializer.fromJson<String>(json['messageId']),
+      storedAt: serializer.fromJson<int>(json['storedAt']),
+      payload: serializer.fromJson<Uint8List>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'conversationId': serializer.toJson<String>(conversationId),
+      'messageId': serializer.toJson<String>(messageId),
+      'storedAt': serializer.toJson<int>(storedAt),
+      'payload': serializer.toJson<Uint8List>(payload),
+    };
+  }
+
+  VaultTranscriptRow copyWith({
+    String? conversationId,
+    String? messageId,
+    int? storedAt,
+    Uint8List? payload,
+  }) => VaultTranscriptRow(
+    conversationId: conversationId ?? this.conversationId,
+    messageId: messageId ?? this.messageId,
+    storedAt: storedAt ?? this.storedAt,
+    payload: payload ?? this.payload,
+  );
+  VaultTranscriptRow copyWithCompanion(VaultTranscriptsCompanion data) {
+    return VaultTranscriptRow(
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      messageId: data.messageId.present ? data.messageId.value : this.messageId,
+      storedAt: data.storedAt.present ? data.storedAt.value : this.storedAt,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultTranscriptRow(')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('storedAt: $storedAt, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    conversationId,
+    messageId,
+    storedAt,
+    $driftBlobEquality.hash(payload),
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VaultTranscriptRow &&
+          other.conversationId == this.conversationId &&
+          other.messageId == this.messageId &&
+          other.storedAt == this.storedAt &&
+          $driftBlobEquality.equals(other.payload, this.payload));
+}
+
+class VaultTranscriptsCompanion extends UpdateCompanion<VaultTranscriptRow> {
+  final Value<String> conversationId;
+  final Value<String> messageId;
+  final Value<int> storedAt;
+  final Value<Uint8List> payload;
+  final Value<int> rowid;
+  const VaultTranscriptsCompanion({
+    this.conversationId = const Value.absent(),
+    this.messageId = const Value.absent(),
+    this.storedAt = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VaultTranscriptsCompanion.insert({
+    required String conversationId,
+    required String messageId,
+    required int storedAt,
+    required Uint8List payload,
+    this.rowid = const Value.absent(),
+  }) : conversationId = Value(conversationId),
+       messageId = Value(messageId),
+       storedAt = Value(storedAt),
+       payload = Value(payload);
+  static Insertable<VaultTranscriptRow> custom({
+    Expression<String>? conversationId,
+    Expression<String>? messageId,
+    Expression<int>? storedAt,
+    Expression<Uint8List>? payload,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (messageId != null) 'message_id': messageId,
+      if (storedAt != null) 'stored_at': storedAt,
+      if (payload != null) 'payload': payload,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VaultTranscriptsCompanion copyWith({
+    Value<String>? conversationId,
+    Value<String>? messageId,
+    Value<int>? storedAt,
+    Value<Uint8List>? payload,
+    Value<int>? rowid,
+  }) {
+    return VaultTranscriptsCompanion(
+      conversationId: conversationId ?? this.conversationId,
+      messageId: messageId ?? this.messageId,
+      storedAt: storedAt ?? this.storedAt,
+      payload: payload ?? this.payload,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (messageId.present) {
+      map['message_id'] = Variable<String>(messageId.value);
+    }
+    if (storedAt.present) {
+      map['stored_at'] = Variable<int>(storedAt.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<Uint8List>(payload.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultTranscriptsCompanion(')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('storedAt: $storedAt, ')
+          ..write('payload: $payload, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$VaultDatabase extends GeneratedDatabase {
   _$VaultDatabase(QueryExecutor e) : super(e);
   $VaultDatabaseManager get managers => $VaultDatabaseManager(this);
@@ -6480,6 +6815,9 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     this,
   );
   late final $VaultSearchTable vaultSearch = $VaultSearchTable(this);
+  late final $VaultTranscriptsTable vaultTranscripts = $VaultTranscriptsTable(
+    this,
+  );
   late final Index vaultMessagesBySort = Index(
     'vault_messages_by_sort',
     'CREATE INDEX vault_messages_by_sort ON vault_messages (conversation_id, sort_key)',
@@ -6538,6 +6876,7 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     vaultMedia,
     vaultMediaSends,
     vaultSearch,
+    vaultTranscripts,
     vaultMessagesBySort,
     vaultMessagesByExpires,
     vaultMessagesByTarget,
@@ -9906,6 +10245,210 @@ typedef $$VaultSearchTableProcessedTableManager =
       VaultSearchRow,
       PrefetchHooks Function()
     >;
+typedef $$VaultTranscriptsTableCreateCompanionBuilder =
+    VaultTranscriptsCompanion Function({
+      required String conversationId,
+      required String messageId,
+      required int storedAt,
+      required Uint8List payload,
+      Value<int> rowid,
+    });
+typedef $$VaultTranscriptsTableUpdateCompanionBuilder =
+    VaultTranscriptsCompanion Function({
+      Value<String> conversationId,
+      Value<String> messageId,
+      Value<int> storedAt,
+      Value<Uint8List> payload,
+      Value<int> rowid,
+    });
+
+class $$VaultTranscriptsTableFilterComposer
+    extends Composer<_$VaultDatabase, $VaultTranscriptsTable> {
+  $$VaultTranscriptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get storedAt => $composableBuilder(
+    column: $table.storedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VaultTranscriptsTableOrderingComposer
+    extends Composer<_$VaultDatabase, $VaultTranscriptsTable> {
+  $$VaultTranscriptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get storedAt => $composableBuilder(
+    column: $table.storedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VaultTranscriptsTableAnnotationComposer
+    extends Composer<_$VaultDatabase, $VaultTranscriptsTable> {
+  $$VaultTranscriptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get messageId =>
+      $composableBuilder(column: $table.messageId, builder: (column) => column);
+
+  GeneratedColumn<int> get storedAt =>
+      $composableBuilder(column: $table.storedAt, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$VaultTranscriptsTableTableManager
+    extends
+        RootTableManager<
+          _$VaultDatabase,
+          $VaultTranscriptsTable,
+          VaultTranscriptRow,
+          $$VaultTranscriptsTableFilterComposer,
+          $$VaultTranscriptsTableOrderingComposer,
+          $$VaultTranscriptsTableAnnotationComposer,
+          $$VaultTranscriptsTableCreateCompanionBuilder,
+          $$VaultTranscriptsTableUpdateCompanionBuilder,
+          (
+            VaultTranscriptRow,
+            BaseReferences<
+              _$VaultDatabase,
+              $VaultTranscriptsTable,
+              VaultTranscriptRow
+            >,
+          ),
+          VaultTranscriptRow,
+          PrefetchHooks Function()
+        > {
+  $$VaultTranscriptsTableTableManager(
+    _$VaultDatabase db,
+    $VaultTranscriptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VaultTranscriptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VaultTranscriptsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VaultTranscriptsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> conversationId = const Value.absent(),
+                Value<String> messageId = const Value.absent(),
+                Value<int> storedAt = const Value.absent(),
+                Value<Uint8List> payload = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VaultTranscriptsCompanion(
+                conversationId: conversationId,
+                messageId: messageId,
+                storedAt: storedAt,
+                payload: payload,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String conversationId,
+                required String messageId,
+                required int storedAt,
+                required Uint8List payload,
+                Value<int> rowid = const Value.absent(),
+              }) => VaultTranscriptsCompanion.insert(
+                conversationId: conversationId,
+                messageId: messageId,
+                storedAt: storedAt,
+                payload: payload,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$VaultTranscriptsTable, VaultTranscriptRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$VaultDatabase,
+                    $VaultTranscriptsTable,
+                    VaultTranscriptRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VaultTranscriptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$VaultDatabase,
+      $VaultTranscriptsTable,
+      VaultTranscriptRow,
+      $$VaultTranscriptsTableFilterComposer,
+      $$VaultTranscriptsTableOrderingComposer,
+      $$VaultTranscriptsTableAnnotationComposer,
+      $$VaultTranscriptsTableCreateCompanionBuilder,
+      $$VaultTranscriptsTableUpdateCompanionBuilder,
+      (
+        VaultTranscriptRow,
+        BaseReferences<
+          _$VaultDatabase,
+          $VaultTranscriptsTable,
+          VaultTranscriptRow
+        >,
+      ),
+      VaultTranscriptRow,
+      PrefetchHooks Function()
+    >;
 
 class $VaultDatabaseManager {
   final _$VaultDatabase _db;
@@ -9936,4 +10479,6 @@ class $VaultDatabaseManager {
       $$VaultMediaSendsTableTableManager(_db, _db.vaultMediaSends);
   $$VaultSearchTableTableManager get vaultSearch =>
       $$VaultSearchTableTableManager(_db, _db.vaultSearch);
+  $$VaultTranscriptsTableTableManager get vaultTranscripts =>
+      $$VaultTranscriptsTableTableManager(_db, _db.vaultTranscripts);
 }

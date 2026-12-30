@@ -73,6 +73,7 @@ const List<String> _allTables = [
   'vault_media',
   'vault_media_sends',
   'vault_search',
+  'vault_transcripts',
 ];
 
 typedef _Dump = Map<String, List<Map<String, Object?>>>;
@@ -884,7 +885,16 @@ void main() {
         ),
         [_b('file')],
       );
-      await tx.indexMessages('c1', textOf: (m) => 'text');
+      expect(
+        await tx.putTranscript(
+          'c1',
+          'm1',
+          payload: _b('said'),
+          storedAtMicros: 1,
+        ),
+        isTrue,
+      );
+      await tx.indexMessages('c1', textOf: (m, _) => 'text');
     });
     await vault.close();
     final reopened = await open(path);

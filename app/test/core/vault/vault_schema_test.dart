@@ -141,6 +141,12 @@ final Map<String, Map<String, String>> _schema = {
     'conversation_id': 'TEXT',
     'entries': 'BLOB',
   },
+  'vault_transcripts': {
+    'conversation_id': 'TEXT',
+    'message_id': 'TEXT',
+    'stored_at': 'INTEGER',
+    'payload': 'BLOB',
+  },
 };
 
 const Map<String, List<String>> _primaryKeys = {
@@ -152,6 +158,7 @@ const Map<String, List<String>> _primaryKeys = {
   'vault_media': ['object_id', 'part'],
   'vault_media_sends': ['local_id'],
   'vault_search': ['block'],
+  'vault_transcripts': ['conversation_id', 'message_id'],
 };
 
 /// Opens [executor] only to read it (version 1, no migration).
@@ -168,17 +175,17 @@ class _ReadOnlyUser implements QueryExecutorUser {
 
 void main() {
   // The app stamp is the oldest schema whose app may open the file. Versions
-  // 4 to 6 only add what a version 3 app ignores, so a rollback stays possible.
+  // 4 to 7 only add what a version 3 app ignores, so a rollback stays possible.
   test(
-    'a fresh database is at SQL version 6 with the app stamp at 3',
+    'a fresh database is at SQL version 7 with the app stamp at 3',
     () async {
       final db = VaultDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 6);
-      expect(kVaultSqlVersion, 6);
+      expect(db.schemaVersion, 7);
+      expect(kVaultSqlVersion, 7);
       expect(kVaultSchemaVersion, 3);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 6);
+      expect(version.read<int>('user_version'), 7);
     },
   );
 
@@ -195,7 +202,7 @@ void main() {
       tables.map((r) => r.read<String>('name')).toSet(),
       _schema.keys.toSet(),
     );
-    expect(_schema.keys, hasLength(13));
+    expect(_schema.keys, hasLength(14));
     for (final table in _schema.keys) {
       final info = await db.customSelect('PRAGMA table_info($table)').get();
       expect(
@@ -303,7 +310,7 @@ void main() {
       db.vaultTables.map((t) => t.actualTableName).toSet(),
       _schema.keys.toSet(),
     );
-    expect(db.vaultTables, hasLength(13));
+    expect(db.vaultTables, hasLength(14));
   });
 
   group('the version 1 fixture', () {
