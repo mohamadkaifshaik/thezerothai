@@ -26,7 +26,7 @@ client, a Rust encryption core, protobuf contracts and the Terraform that runs i
 | `app/lib/core`, `app/lib/shared` | App-wide services; widgets and helpers several features use | [core](app/lib/core/README.md), [shared](app/lib/shared/README.md) |
 | `crypto/` | The Rust workspace of the end-to-end encryption core (MLS) and its web binding | [crypto/README.md](crypto/README.md) |
 | `firebase/` | Firestore and Storage rules, index definitions | [firebase/README.md](firebase/README.md) |
-| `infra/terraform/` | Google Cloud infrastructure: shared `modules/`, and `envs/dev` and `envs/prod` | [infra/terraform/README.md](infra/terraform/README.md) |
+| `infra/terraform/` | Google Cloud infrastructure: shared `modules/`, and `envs/dev` and `envs/prod` | [infra/README.md](infra/README.md) |
 | `scripts/` | Dev helpers, CI helpers and the fail-closed promotion validators | [scripts/README.md](scripts/README.md) |
 | `loadtest/` | k6 load scenarios, log analyzers and shared helpers; emulators only | [loadtest/README.md](loadtest/README.md) |
 | `testdata/` | Fixtures shared by the Go, Dart and Rust tests | [testdata/README.md](testdata/README.md) |
