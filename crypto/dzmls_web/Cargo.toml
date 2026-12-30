@@ -18,7 +18,7 @@ zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 # getrandom needs an explicit browser backend on wasm32-unknown-unknown: the `wasm_js` feature plus the cfg in
 # ../.cargo/config.toml.
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-getrandom = { version = "=0.4.3", features = ["wasm_js"] }
+getrandom = { version = "=0.4.4", features = ["wasm_js"] }
 
 [dev-dependencies]
 serde_json = "=1.0.157"
