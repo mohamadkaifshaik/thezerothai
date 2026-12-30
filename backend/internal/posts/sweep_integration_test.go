@@ -181,7 +181,7 @@ func newSweepIT(t *testing.T, opts ...sweepITOption) *sweepIT {
 	e.fault = &faultRepo{FirestoreRepo: e.repo}
 	e.deps = Deps{
 		Repo: e.repo, Cache: NewCache(time.Minute, 0, 0), Events: e.events, Directory: e.dir,
-		Scheduled: e.repo, Schedule: defaultScheduleLimits(), CursorKey: schedKey,
+		Scheduled: e.repo, Schedule: defaultScheduleLimits(), ScheduleAccess: allowScheduling, CursorKey: schedKey,
 		Sweep: SweepDeps{
 			Repo: e.fault, Flags: sweepFlags{}, Limits: defaultSweepLimits(),
 			Log: slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),

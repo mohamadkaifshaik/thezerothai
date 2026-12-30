@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
@@ -47,6 +48,18 @@ func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Ti
 		return unavailable()
 	}
 	return tier, nil
+}
+
+// schedulePosts guards SchedulePost and UpdateScheduledPost (posts.Deps.ScheduleAccess).
+func (a verifiedBillingAccess) schedulePosts(ctx context.Context, uid string) error {
+	tier, err := a.tier(ctx, uid)
+	if err != nil {
+		return err
+	}
+	if !billing.CapabilitiesFor(tier, billing.LaunchFeatures).SchedulePosts {
+		return apierr.SubscriptionRequired(posts.ScheduledPostsPlusFeature)
+	}
+	return nil
 }
 
 func (a verifiedBillingAccess) postTextLimit(ctx context.Context, uid string) (int, error) {

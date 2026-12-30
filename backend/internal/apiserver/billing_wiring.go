@@ -74,6 +74,7 @@ func billingRecoveryHandler(step trendsStep, log *slog.Logger, projectID string)
 type billingModule struct {
 	postLimit      func(context.Context, string) (int, error)
 	publishArticle func(context.Context, string) error
+	schedulePosts  func(context.Context, string) error
 	recover        trendsStep
 	// devPlus is the BILLING_DEV_PLUS_UIDS grant (withDevPlus): true for an allowlisted uid. Nil outside dev/local or
 	// with an empty allowlist. The verified ticks read it to show those uids the blue tick.
@@ -120,6 +121,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		access := verifiedBillingAccess{bindings: billingBindings, verifier: reconciler, now: time.Now, environment: environment}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
+		m.schedulePosts = access.schedulePosts
 		processor, e := billing.NewWebhookProcessor(billingBindings, reconciler)
 		if e != nil {
 			return billingModule{}, e
@@ -131,7 +133,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		m.recover = processor
 		routes.internal("/internal/cron/billing-webhooks", billingRecoveryHandler(processor, log, cfg.ProjectID))
 	}
-	// Without configured billing, new article publication remains unavailable.
+	// Without configured billing, new article publication and scheduling remain unavailable.
 	if cfg.BillingSandbox.Enabled {
 		if cfg.Env != "local" || cfg.ProjectID != "demo-dzeroth-local" || !cfg.AuthEmulator {
 			return billingModule{}, fmt.Errorf("billing sandbox requires local demo project and Auth emulator")
@@ -157,6 +159,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		access := verifiedBillingAccess{bindings: bindings, verifier: reconciler, now: time.Now, environment: billing.Sandbox}
 		m.postLimit = access.postTextLimit
 		m.publishArticle = access.publishArticle
+		m.schedulePosts = access.schedulePosts
 		server.EnableSandboxPurchases()
 		billingServer = server
 	}
