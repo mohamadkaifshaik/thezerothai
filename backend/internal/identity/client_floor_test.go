@@ -19,10 +19,11 @@ import (
 
 // messagingFamilyOn is every name of the messaging family plus unrelated flags, in the order a registry returns them.
 var messagingFamilyOn = []string{"graph", MessagingFlag, "e2ee_dm", "e2ee_required", "claim_live", "dm_share_check", "dm_post_share",
-	"message_search", "read_receipts", "dm_suggestions", "dm_policy", "chat_shared_plans", "posts", ListsFlag}
+	"message_search", "read_receipts", "dm_suggestions", "dm_policy", "chat_shared_plans", "local_voice_transcribe", "posts",
+	"local_dictation", ListsFlag}
 
 // withoutMessaging is messagingFamilyOn below the floor.
-var withoutMessaging = []string{"graph", "posts", ListsFlag}
+var withoutMessaging = []string{"graph", "posts", "local_dictation", ListsFlag}
 
 func floorSvc(t *testing.T, enabled []string, floor ClientFloor, b *fakeBadge) *service {
 	t.Helper()

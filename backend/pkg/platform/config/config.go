@@ -465,6 +465,16 @@ type Config struct {
 	// CreateChatMediaUpload signs objects of up to 96 parts. Effective only with FEATURE_MESSAGING and
 	// FEATURE_CHAT_MEDIA. FEATURE_CHAT_VIDEO[_ALLOWLIST|_PERCENT]; default off.
 	FeatureChatVideo flags.Spec
+	// FeatureLocalVoiceTranscribe is the flag (wire name `local_voice_transcribe`) of turning voice messages into text on
+	// the device. The server sees neither sound nor text. Effective only with FEATURE_MESSAGING.
+	// FEATURE_LOCAL_VOICE_TRANSCRIBE[_ALLOWLIST|_PERCENT]; default off.
+	FeatureLocalVoiceTranscribe flags.Spec
+	// FeatureLocalVideoCaptions is the flag (wire name `local_video_captions`) of making video captions on the device
+	// instead of with MediaService.TranscribeVideoAudio. FEATURE_LOCAL_VIDEO_CAPTIONS[_ALLOWLIST|_PERCENT]; default off.
+	FeatureLocalVideoCaptions flags.Spec
+	// FeatureLocalDictation is the flag (wire name `local_dictation`) of speaking instead of typing, recognised on the
+	// device. FEATURE_LOCAL_DICTATION[_ALLOWLIST|_PERCENT]; default off.
+	FeatureLocalDictation flags.Spec
 	// FeatureMessageForward is the flag (wire name `message_forward`) of forwarding in encrypted chats: the app offers
 	// it. The server sees only new messages. FEATURE_MESSAGE_FORWARD[_ALLOWLIST|_PERCENT]; default off.
 	FeatureMessageForward flags.Spec
@@ -1676,6 +1686,18 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureLocalVoiceTranscribe, err := flags.LoadSpec("LOCAL_VOICE_TRANSCRIBE", "local_voice_transcribe", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureLocalVideoCaptions, err := flags.LoadSpec("LOCAL_VIDEO_CAPTIONS", "local_video_captions", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureLocalDictation, err := flags.LoadSpec("LOCAL_DICTATION", "local_dictation", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureMessageForward, err := flags.LoadSpec("MESSAGE_FORWARD", "message_forward", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1923,6 +1945,9 @@ func Load() (Config, error) {
 		FeatureChatVoice:             featureChatVoice,
 		FeatureChatFiles:             featureChatFiles,
 		FeatureChatVideo:             featureChatVideo,
+		FeatureLocalVoiceTranscribe:  featureLocalVoiceTranscribe,
+		FeatureLocalVideoCaptions:    featureLocalVideoCaptions,
+		FeatureLocalDictation:        featureLocalDictation,
 		FeatureMessageForward:        featureMessageForward,
 		FeatureMessagePin:            featureMessagePin,
 		FeatureTimerChoices:          featureTimerChoices,

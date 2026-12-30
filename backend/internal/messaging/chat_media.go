@@ -34,6 +34,10 @@ const ChatFilesFlagName = "chat_files"
 // MaxChatVideoBytes. The app offers videos with it.
 const ChatVideoFlagName = "chat_video"
 
+// LocalVoiceTranscribeFlagName is the wire name of FEATURE_LOCAL_VOICE_TRANSCRIBE: the app turns voice messages into text
+// on the device. No RPC checks it, because nothing of it reaches the server.
+const LocalVoiceTranscribeFlagName = "local_voice_transcribe"
+
 const (
 	// MaxChatMediaBytes is the largest ciphertext of one part: the engine seals at most 1 MiB, plus its 28-byte nonce and
 	// tag. A photo and a voice message are one part.

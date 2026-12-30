@@ -2513,6 +2513,90 @@ variable "feature_chat_video_percent" {
   }
 }
 
+variable "feature_local_voice_transcribe" {
+  description = "FEATURE_LOCAL_VOICE_TRANSCRIBE rollout mode for turning voice messages into text on the device (nothing of it reaches the server; coupled to messaging): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_local_voice_transcribe)
+    error_message = "feature_local_voice_transcribe must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_local_voice_transcribe_allowlist" {
+  description = "FEATURE_LOCAL_VOICE_TRANSCRIBE_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_local_voice_transcribe_percent" {
+  description = "FEATURE_LOCAL_VOICE_TRANSCRIBE_PERCENT: 0-100, only meaningful when feature_local_voice_transcribe = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_local_voice_transcribe_percent >= 0 && var.feature_local_voice_transcribe_percent <= 100 && floor(var.feature_local_voice_transcribe_percent) == var.feature_local_voice_transcribe_percent
+    error_message = "feature_local_voice_transcribe_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_local_video_captions" {
+  description = "FEATURE_LOCAL_VIDEO_CAPTIONS rollout mode for making video captions on the device instead of on the server: off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_local_video_captions)
+    error_message = "feature_local_video_captions must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_local_video_captions_allowlist" {
+  description = "FEATURE_LOCAL_VIDEO_CAPTIONS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_local_video_captions_percent" {
+  description = "FEATURE_LOCAL_VIDEO_CAPTIONS_PERCENT: 0-100, only meaningful when feature_local_video_captions = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_local_video_captions_percent >= 0 && var.feature_local_video_captions_percent <= 100 && floor(var.feature_local_video_captions_percent) == var.feature_local_video_captions_percent
+    error_message = "feature_local_video_captions_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_local_dictation" {
+  description = "FEATURE_LOCAL_DICTATION rollout mode for speaking instead of typing, recognised on the device: off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_local_dictation)
+    error_message = "feature_local_dictation must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_local_dictation_allowlist" {
+  description = "FEATURE_LOCAL_DICTATION_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_local_dictation_percent" {
+  description = "FEATURE_LOCAL_DICTATION_PERCENT: 0-100, only meaningful when feature_local_dictation = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_local_dictation_percent >= 0 && var.feature_local_dictation_percent <= 100 && floor(var.feature_local_dictation_percent) == var.feature_local_dictation_percent
+    error_message = "feature_local_dictation_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_message_forward" {
   description = "FEATURE_MESSAGE_FORWARD rollout mode for forwarding messages between encrypted chats (the app offers it; a received one says it was forwarded whatever the flag says): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
   type        = string
