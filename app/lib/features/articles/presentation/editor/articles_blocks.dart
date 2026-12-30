@@ -1,4 +1,4 @@
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 class _EditableBlock {
   _EditableBlock(ArticleBlock block, VoidCallback changed)

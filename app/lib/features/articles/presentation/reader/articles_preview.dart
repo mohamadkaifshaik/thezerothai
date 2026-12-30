@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// The author's preview of a draft for [_ArticlesScreenState]: the reader's
 /// own page, or the card people will see in the feed.

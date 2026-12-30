@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// The article as its readers get it, for [_ArticlesScreenState]: the page
 /// under `/articles/:id`, the author's preview, and both without the frame

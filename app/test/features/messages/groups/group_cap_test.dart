@@ -1,6 +1,6 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';

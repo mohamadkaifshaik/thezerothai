@@ -3,8 +3,8 @@
 // method's composing underline, and a long article that stays light to edit.
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
-import 'package:dzeroth/features/articles/presentation/article_text_controller.dart';
-import 'package:dzeroth/features/articles/presentation/article_text_direction.dart';
+import 'package:dzeroth/features/articles/presentation/editor/article_text_controller.dart';
+import 'package:dzeroth/features/articles/presentation/editor/article_text_direction.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:flutter/semantics.dart';

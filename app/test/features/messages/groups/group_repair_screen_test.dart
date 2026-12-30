@@ -4,7 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';

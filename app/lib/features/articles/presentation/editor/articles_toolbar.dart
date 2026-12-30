@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// The formatting toolbar and block insertion for [_ArticlesScreenState].
 extension _ArticlesToolbar on _ArticlesScreenState {

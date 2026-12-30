@@ -1,4 +1,4 @@
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// [url] for "Add link", or [remove] for "Remove link".
 class _LinkChoice {

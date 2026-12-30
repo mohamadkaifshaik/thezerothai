@@ -50,7 +50,7 @@ import '../domain/message_search.dart';
 import '../domain/messaging_feature_flag.dart';
 import '../domain/messaging_feature_gate.dart';
 import '../groups/domain/group_chats.dart';
-import '../groups/groups_feature_flag.dart';
+import '../groups/domain/groups_feature_flag.dart';
 import '../groups/presentation/group_copy.dart' show groupErrorMessage;
 import '../groups/presentation/group_cubits.dart';
 import '../groups/presentation/group_inbox_row.dart';

@@ -1,4 +1,4 @@
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// Whether [name] is on for the caller; false with no session above (some
 /// reader tests mount the screen alone).

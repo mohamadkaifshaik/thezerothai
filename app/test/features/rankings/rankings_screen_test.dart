@@ -1,7 +1,7 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
-import 'package:dzeroth/features/rankings/presentation/screens/rankings_screen.dart';
+import 'package:dzeroth/features/rankings/presentation/rankings_screen.dart';
 import 'package:dzeroth/features/rankings/presentation/widgets/podium.dart';
 import 'package:dzeroth/features/rankings/presentation/widgets/rank_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

@@ -28,7 +28,7 @@ import '../../domain/e2ee/device/encryption_device.dart';
 import '../../domain/message_search.dart';
 import '../../domain/messaging_feature_flag.dart';
 import '../../groups/domain/group_chats.dart';
-import '../../groups/groups_feature_flag.dart';
+import '../../groups/domain/groups_feature_flag.dart';
 import '../bloc/message_search_cubit.dart';
 import '../bloc/message_search_state.dart';
 import '../e2ee/encrypted_search_results.dart';

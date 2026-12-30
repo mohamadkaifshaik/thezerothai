@@ -1,6 +1,6 @@
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_people_list.dart';

@@ -19,7 +19,7 @@ import 'package:dzeroth/features/settings/presentation/message_settings_messages
 import 'package:dzeroth/features/settings/presentation/message_settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/message_privacy_rows.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../domain/article.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../domain/article.dart';
 
 /// Text editing retains marks on unchanged ranges rather than flattening the
 /// article when a character is inserted or removed.

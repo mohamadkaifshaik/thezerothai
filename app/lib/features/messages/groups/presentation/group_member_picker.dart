@@ -7,7 +7,7 @@ import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/people_source.dart';
 import '../../presentation/message_dialog.dart';
-import '../groups_feature_flag.dart';
+import '../domain/groups_feature_flag.dart';
 import 'group_people_list.dart';
 
 /// The most people in a group this person makes or grows, themself included.

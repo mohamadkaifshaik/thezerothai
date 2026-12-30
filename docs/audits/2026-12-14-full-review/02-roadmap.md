@@ -1030,7 +1030,7 @@ Let each cleanup stage report success independently while preserving order. Retr
 
 **Medium risk** · Receiver test discovery and shared setup
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:30-30`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:30-30`
 
 Compare discovered case names and counts before and after, including replay.
 
@@ -1047,7 +1047,7 @@ Compare discovered case names and counts before and after, including replay.
 
 **Medium risk** · Group starter test discovery
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:31-31`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:31-31`
 
 Require the same cases under shuffled execution and fresh state per test.
 
@@ -1064,7 +1064,7 @@ Require the same cases under shuffled execution and fresh state per test.
 
 **High risk** · Encrypted group join processing
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:52-52`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:52-52`
 
 After 7.1, keep membership writes serialized. Replay a welcome twice and commit once.
 
@@ -1081,7 +1081,7 @@ After 7.1, keep membership writes serialized. Replay a welcome twice and commit 
 
 **Medium risk** · API startup in all environments
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:53-53`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:53-53`
 
 Table-test invalid and absent values, preserve error presentation and compare resolved dev settings.
 
@@ -1098,7 +1098,7 @@ Table-test invalid and absent values, preserve error presentation and compare re
 
 **Medium risk** · Messaging repository page consumers
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:54-54`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:54-54`
 
 Keep deletion invalidation at the repository boundary. Verify no deleted row returns on refresh.
 
@@ -1115,7 +1115,7 @@ Keep deletion invalidation at the repository boundary. Verify no deleted row ret
 
 **Medium risk** · Photo viewer gestures
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:55-55`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:55-55`
 
 Verify a zoomed image consumes pan and an unzoomed image can dismiss once.
 
@@ -1132,7 +1132,7 @@ Verify a zoomed image consumes pan and an unzoomed image can dismiss once.
 
 **Medium risk** · Both media viewers and system UI
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:56-56`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:56-56`
 
 After 11.2, check exactly one restore per transition.
 
@@ -1149,7 +1149,7 @@ After 11.2, check exactly one restore per transition.
 
 **High risk** · Root session lifecycle and notification listeners
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:57-57`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:57-57`
 
 After S9 and S12, check one active binding and zero callbacks after replacement.
 
@@ -1166,7 +1166,7 @@ After S9 and S12, check one active binding and zero callbacks after replacement.
 
 **High risk** · Durable encrypted failure handling
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:58-58`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:58-58`
 
 Preserve existing tombstones and retry decisions across replay and restart.
 
@@ -1183,7 +1183,7 @@ Preserve existing tombstones and retry decisions across replay and restart.
 
 **High risk** · Publishing persistence and recovery
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:59-59`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:59-59`
 
 After 12.2, retain retry identity at the sender. Inject a failed save and compare operation keys on restart.
 
@@ -1200,7 +1200,7 @@ After 12.2, retain retry identity at the sender. Inject a failed save and compar
 
 **Medium risk** · Draft exit and scheduling
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:60-60`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:60-60`
 
 Preserve one handoff per submission and unsaved-text prompts.
 
@@ -1219,7 +1219,7 @@ Preserve one handoff per submission and unsaved-text prompts.
 
 **Medium risk** · Message links, menus and reports
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:62-62`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:62-62`
 
 Assert link activation and long press each fire once.
 
@@ -1236,7 +1236,7 @@ Assert link activation and long press each fire once.
 
 **High risk** · Receiver pagination and checkpoints
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:63-63`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:63-63`
 
 Reject stale pages without advancing the durable cursor.
 
@@ -1253,7 +1253,7 @@ Reject stale pages without advancing the durable cursor.
 
 **Medium risk** · Feed imagery and GIF controllers
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:64-64`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:64-64`
 
 Count controllers after scrolling out of view and verify stable still-image dimensions.
 
@@ -1270,7 +1270,7 @@ Count controllers after scrolling out of view and verify stable still-image dime
 
 **High risk** · Vault opening, sign-out and shutdown
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:65-65`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:65-65`
 
 Confirm failed opens preserve data and concurrent sign-out closes exactly once.
 
@@ -1287,7 +1287,7 @@ Confirm failed opens preserve data and concurrent sign-out closes exactly once.
 
 **Medium risk** · Feed impression reporting
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:66-66`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:66-66`
 
 Test recycled rows and prevent duplicate impressions within the existing tracking window.
 
@@ -1304,7 +1304,7 @@ Test recycled rows and prevent duplicate impressions within the existing trackin
 
 **Medium risk** · Video captions, trim and focus
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:67-67`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:67-67`
 
 Keep trim bounds stable across keyboard appearance and cancellation.
 
@@ -1321,7 +1321,7 @@ Keep trim bounds stable across keyboard appearance and cancellation.
 
 **Medium risk** · Sharing and recipient selection
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:68-68`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:68-68`
 
 Discard late results for deselected users and report partial share failures once.
 
@@ -1338,7 +1338,7 @@ Discard late results for deselected users and report partial share failures once
 
 **Low risk** · Profile metadata across breakpoints
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:69-69`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:69-69`
 
 Preserve navigation targets and RTL ordering with long labels at double text size.
 
@@ -1355,7 +1355,7 @@ Preserve navigation targets and RTL ordering with long labels at double text siz
 
 **Medium risk** · Attachment lifecycle and memory
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:70-70`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:70-70`
 
 After 10.1, confirm cancellation releases once without discarding reordered photos.
 
@@ -1372,7 +1372,7 @@ After 10.1, confirm cancellation releases once without discarding reordered phot
 
 **High risk** · Fallback storage grammar and transactions
 
-[Inventory](00-repo-map.md) `docs/audit/00-repo-map.md:71-71`
+[Inventory](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:71-71`
 
 After 4.1, compare rejection, savepoint rollback and affected rows with SQLite.
 
@@ -1440,7 +1440,7 @@ Provide Home dependencies and stub the unavailable state. Replace blanket drains
 
 **Low risk** · All Flutter widget tests in CI
 
-[Gesture fixtures](00-repo-map.md) `docs/audit/00-repo-map.md:116-121`
+[Gesture fixtures](00-repo-map.md) `docs/audits/2026-12-14-full-review/00-repo-map.md:116-121`
 
 After 25.2, reveal enabled controls and assert state transitions. Check disabled controls directly. Enable fatal missed-hit warnings and run the full suite. Require zero missed taps or long presses, with no suppressed fixtures.
 

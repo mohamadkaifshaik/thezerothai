@@ -5,7 +5,7 @@ import 'package:dzeroth/features/messages/domain/message_actions.dart';
 import 'package:dzeroth/features/messages/domain/message_pins.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
-import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/thread/forward_messages.dart';
 import 'package:dzeroth/features/messages/presentation/thread/message_menu.dart';
 import 'package:dzeroth/features/messages/presentation/thread/message_selection.dart';

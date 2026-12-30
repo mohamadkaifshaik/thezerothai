@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../network/app_exception.dart';
-import '../../page_reload.dart';
+import '../../platform/page_reload.dart';
 import 'app_error_view.dart';
 
 /// A library that the web app loads when it is first needed (a `deferred`

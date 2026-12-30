@@ -99,8 +99,8 @@ import '../../posts/presentation/post_error_messages.dart'
 import '../data/article_local_drafts.dart';
 import '../domain/article.dart';
 import '../domain/articles_repository.dart';
-import 'article_text_controller.dart';
-import 'article_text_direction.dart';
+import 'editor/article_text_controller.dart';
+import 'editor/article_text_direction.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
@@ -117,21 +117,21 @@ import 'widgets/article_image_block.dart';
 import 'widgets/article_reader_skeleton.dart';
 import 'unload/unload_guard.dart';
 
-part 'articles_persistence.dart';
-part 'articles_library.dart';
+part 'editor/articles_persistence.dart';
+part 'library/articles_library.dart';
 part 'articles_layout.dart';
-part 'articles_editor.dart';
-part 'articles_toolbar.dart';
-part 'articles_update.dart';
-part 'articles_block_editors.dart';
-part 'articles_reader.dart';
-part 'articles_reader_actions.dart';
-part 'articles_preview.dart';
-part 'articles_conversation.dart';
-part 'articles_blocks.dart';
-part 'articles_publish_dialog.dart';
-part 'articles_leave.dart';
-part 'articles_link_dialog.dart';
+part 'editor/articles_editor.dart';
+part 'editor/articles_toolbar.dart';
+part 'editor/articles_update.dart';
+part 'editor/articles_block_editors.dart';
+part 'reader/articles_reader.dart';
+part 'reader/articles_reader_actions.dart';
+part 'reader/articles_preview.dart';
+part 'reader/articles_conversation.dart';
+part 'editor/articles_blocks.dart';
+part 'editor/articles_publish_dialog.dart';
+part 'editor/articles_leave.dart';
+part 'editor/articles_link_dialog.dart';
 
 /// A title is one line: a pasted line break becomes a space.
 final _singleLine = FilteringTextInputFormatter.deny(

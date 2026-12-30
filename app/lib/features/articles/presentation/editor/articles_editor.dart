@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// The editor page for [_ArticlesScreenState].
 extension _ArticlesEditor on _ArticlesScreenState {

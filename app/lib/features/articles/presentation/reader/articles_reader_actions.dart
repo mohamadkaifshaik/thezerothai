@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 extension _ArticleReaderActions on _ArticlesScreenState {
   /// Of the page under `/articles/:id`: Focus mode and "More options".

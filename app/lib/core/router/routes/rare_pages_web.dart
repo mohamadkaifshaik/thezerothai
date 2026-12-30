@@ -7,9 +7,9 @@ import '../../../features/creator_studio/presentation/creator_studio_screen.dart
 import '../../../features/moderation/presentation/console/moderation_console_screen.dart'
     deferred as console;
 import '../../../features/rankings/domain/ranking_models.dart';
-import '../../../features/rankings/presentation/screens/creator_rank_screen.dart'
+import '../../../features/rankings/presentation/creator_rank_screen.dart'
     deferred as creator_rank;
-import '../../../features/rankings/presentation/screens/rankings_screen.dart'
+import '../../../features/rankings/presentation/rankings_screen.dart'
     deferred as rankings;
 import '../../widgets/states/deferred_page.dart';
 

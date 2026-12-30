@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-part of 'articles_screen.dart';
+part of '../articles_screen.dart';
 
 /// Leaving the editor safely, the device copy of unsaved edits and block
 /// removal with undo, for [_ArticlesScreenState].
