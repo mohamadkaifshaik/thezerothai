@@ -62,6 +62,8 @@ import '../../domain/viewer_author_snapshot.dart';
 import 'composer_cubit.dart';
 import '../drafts/pending_posts_cubit.dart';
 import 'post_sender.dart';
+import '../../../premium/presentation/bloc/subscription_cubit.dart';
+import '../../../premium/presentation/plus_upsell.dart';
 import '../post_error_messages.dart';
 import '../quote_gate.dart';
 import 'audience_sheet.dart';
@@ -481,6 +483,45 @@ class _ComposerViewState extends State<_ComposerView>
       error is FeatureDisabledException &&
       error.feature == kFeatureScheduledPosts;
 
+  /// A tap on Schedule is waiting for a fresh subscription status.
+  bool _checkingPlus = false;
+
+  /// The Schedule button for a Free account where Plus is on sale: the Plus
+  /// dialog. Decided on a fresh status, because Plus may have been bought on
+  /// another device; then the Schedule dialog opens as usual.
+  Future<void> _scheduleOrUpsell(BuildContext context) async {
+    if (_checkingPlus) return;
+    _checkingPlus = true;
+    try {
+      await refreshSubscriptionNow(context);
+    } finally {
+      _checkingPlus = false;
+    }
+    if (!context.mounted || _left) return;
+    final offer = subscriptionScheduleOffer(context);
+    if (offer == ScheduleOffer.open) {
+      await _openSchedule(context);
+      return;
+    }
+    if (offer == ScheduleOffer.upsell) await showPlusUpsellDialog(context);
+  }
+
+  /// The server refused to schedule without Plus, so the loaded status was out
+  /// of date or unknown: read it again and offer Plus where it can be bought.
+  /// The post, its photos and its time stay in the composer.
+  Future<void> _plusNeeded(
+    BuildContext context,
+    SubscriptionRequiredException error,
+  ) async {
+    await refreshSubscriptionNow(context);
+    if (!context.mounted || _left) return;
+    if (subscriptionCanUpsell(context)) {
+      await showPlusUpsellDialog(context);
+      return;
+    }
+    showAppSnack(context, scheduleErrorMessage(error));
+  }
+
   /// SchedulePost succeeded: the cubit has reset the composer, so clear the
   /// field, and say when the post will go out (the time the server stored).
   /// The messenger is app-level; "View" opens the Scheduled list.
@@ -747,6 +788,11 @@ class _ComposerViewState extends State<_ComposerView>
         state.isScheduling) {
       context.read<ComposerCubit>().errorShown();
       unawaited(_openSchedule(context, notice: scheduleErrorMessage(error)));
+      return;
+    }
+    if (error is SubscriptionRequiredException) {
+      context.read<ComposerCubit>().errorShown();
+      unawaited(_plusNeeded(context, error));
       return;
     }
     // EmailNotVerified swaps in VerifyEmailView (see build); everything else
@@ -1204,6 +1250,9 @@ class _ComposerViewState extends State<_ComposerView>
     // A phone that lends its photo library shows the recent photos (and the
     // camera) under the tools; elsewhere the button opens the picker.
     final recent = media && context.read<RecentPhotosSource?>() != null;
+    // Rebuilds the row when the status loads, or Plus starts or ends.
+    context.watch<SubscriptionCubit?>();
+    final offer = subscriptionScheduleOffer(context);
     Widget tool(ComposerBlock block, String reason, Widget button) =>
         ComposerTool(
           blockedReason: block == ComposerBlock.none ? null : reason,
@@ -1252,14 +1301,18 @@ class _ComposerViewState extends State<_ComposerView>
           ),
         ),
       emojiTool(enabled: !submitting),
-      if (snapshot.canSchedule)
+      // A time already set can always be changed or removed.
+      if (snapshot.canSchedule &&
+          (snapshot.scheduling || offer != ScheduleOffer.hidden))
         ComposerToolButton(
           icon: DzIcons.clock,
           tooltip: rules.schedule.scheduleTooltip,
           selected: snapshot.scheduling,
-          onPressed: !submitting && rules.schedule == ComposerBlock.none
+          onPressed: submitting || rules.schedule != ComposerBlock.none
+              ? null
+              : snapshot.scheduling || offer == ScheduleOffer.open
               ? () => _openSchedule(context)
-              : null,
+              : () => _scheduleOrUpsell(context),
         ),
       if (!isQuote && isFeatureEnabled(context, kFeaturePosts))
         ComposerToolButton(

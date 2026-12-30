@@ -4,6 +4,8 @@ import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
 import '../../../shared/format/error_message_mapper.dart';
 import '../../beacons/domain/beacons_feature_flag.dart'
     show kFeaturePostBeaconEmbed;
+import '../../premium/presentation/plus_upsell.dart'
+    show kPlusUnavailableScheduleMessage;
 import '../domain/composer_attachment_rules.dart' show kFeaturePolls;
 import '../domain/composer_attachment_rules.dart' show kFeatureGif;
 import '../domain/posts_feature_flag.dart';
@@ -22,6 +24,10 @@ const kReplyAudienceUnavailableMessage =
     "Choosing who can reply isn't available right now. Your post will be "
     'open to everyone.';
 
+/// The server could not check the subscription a post needs, and did nothing.
+const kSubscriptionCheckFailedMessage =
+    "Couldn't check your subscription. Please try again.";
+
 /// Friendly, typed messages for a failed CreatePost (shown in a snackbar;
 /// never the raw server text). [EmailNotVerifiedException] is normally
 /// handled by showing `VerifyEmailView` instead; the text is the fallback.
@@ -29,6 +35,7 @@ const kReplyAudienceUnavailableMessage =
 /// names the attachment for a post with a video instead of photos.
 String createPostErrorMessage(AppException error, {bool video = false}) {
   return switch (error) {
+    SubscriptionCheckUnavailableException() => kSubscriptionCheckFailedMessage,
     QuotaExceededException() =>
       "You've reached today's limit for posting. It resets tomorrow.",
     // A post or reply into a community the caller may not
@@ -190,6 +197,9 @@ String scheduleErrorMessage(AppException error) {
     FeatureDisabledException(feature: kFeatureReplyAudience) =>
       kReplyAudienceUnavailableMessage,
     FeatureDisabledException() => "Scheduling isn't available right now.",
+    // The composer offers Plus instead where it can be bought.
+    SubscriptionRequiredException() => kPlusUnavailableScheduleMessage,
+    SubscriptionCheckUnavailableException() => kSubscriptionCheckFailedMessage,
     // A lost response may still have scheduled the post: never say it was not.
     NetworkException() =>
       "Couldn't confirm your post was scheduled. Tap Schedule to try again, "
@@ -218,6 +228,8 @@ String scheduledFailureMessage(ScheduledPostFailure failure) {
       'The post no longer meets the rules.',
     ScheduledPostFailure.SCHEDULED_POST_FAILURE_EXPIRED =>
       'It could not be sent in time.',
+    ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS =>
+      'This post is too long for Free, and your Plus has ended.',
     // INTERNAL, UNSUPPORTED, UNSPECIFIED and anything newer.
     _ => 'Something went wrong.',
   };
@@ -272,6 +284,10 @@ String editScheduledErrorMessage(AppException error) {
     LimitReachedException(quota: 'scheduled_window', :final max) =>
       _scheduledWindowMessage(max),
     FeatureDisabledException() => '$kScheduledUnavailableTitle.',
+    SubscriptionRequiredException() =>
+      'Changing a scheduled post needs Plus. You can still post it now or '
+          'cancel it.',
+    SubscriptionCheckUnavailableException() => kSubscriptionCheckFailedMessage,
     StateConflictException(reason: 'locked') =>
       'This post goes out in under a minute and can no longer be edited.',
     ValidationException() =>

@@ -105,6 +105,25 @@ void main() {
       );
     });
 
+    test('a subscription that could not be checked is neither a lost '
+        'connection nor "you need Plus"', () {
+      const error = SubscriptionCheckUnavailableException('x');
+      expect(
+        scheduleErrorMessage(error),
+        "Couldn't check your subscription. Please try again.",
+      );
+      expect(editScheduledErrorMessage(error), scheduleErrorMessage(error));
+      expect(createPostErrorMessage(error), scheduleErrorMessage(error));
+    });
+
+    test('an edit without Plus says what can still be done', () {
+      expect(
+        editScheduledErrorMessage(const SubscriptionRequiredException('x')),
+        'Changing a scheduled post needs Plus. You can still post it now or '
+        'cancel it.',
+      );
+    });
+
     test('a lost response is never reported as "not scheduled"', () {
       final message = scheduleErrorMessage(const NetworkException('x'));
       expect(
@@ -151,6 +170,8 @@ void main() {
           'The post no longer meets the rules.',
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_EXPIRED:
           'It could not be sent in time.',
+      ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS:
+          'This post is too long for Free, and your Plus has ended.',
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_INTERNAL:
           'Something went wrong.',
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_UNSUPPORTED:

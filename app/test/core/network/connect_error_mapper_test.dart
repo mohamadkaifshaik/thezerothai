@@ -860,6 +860,27 @@ void main() {
       );
     });
 
+    test('UNAVAILABLE that names the subscription is its own outage, and '
+        'still a NetworkException', () {
+      final mapped = mapConnectError(
+        _withDetail(
+          connect.Code.unavailable,
+          'subscription verification unavailable',
+          common.ErrorDetail(
+            message: 'subscription verification unavailable',
+            metadata: {'unavailable': 'subscription'}.entries,
+            retryAfter: pb_duration.Duration(seconds: Int64(5)),
+          ),
+        ),
+      );
+      expect(mapped, isA<SubscriptionCheckUnavailableException>());
+      expect(mapped, isA<NetworkException>());
+      expect(
+        (mapped as SubscriptionCheckUnavailableException).retryAfter,
+        const Duration(seconds: 5),
+      );
+    });
+
     test('a busy server is a NetworkException that says when to retry', () {
       final mapped = mapConnectError(
         _withDetail(

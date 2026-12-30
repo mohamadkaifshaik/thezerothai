@@ -180,6 +180,49 @@ void main() {
     expect(subscriptionCanSchedule(context), isFalse);
   });
 
+  testWidgets('the Schedule button: open for Plus, the upsell for Free where '
+      'Plus is sold, hidden for Free where it is not', (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(subscriptionScheduleOffer(context), ScheduleOffer.upsell);
+
+    repo.access = (uid) => SubscriptionAccess(
+      uid: uid,
+      tier: SubscriptionTier.free,
+      verification: SubscriptionVerification.noSubscription,
+    );
+    await cubit.refresh();
+    expect(subscriptionScheduleOffer(context), ScheduleOffer.hidden);
+
+    repo.access = plus;
+    await cubit.refresh();
+    expect(subscriptionScheduleOffer(context), ScheduleOffer.open);
+  });
+
+  testWidgets('an unknown status keeps the Schedule button: the server '
+      'decides', (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    final context = await pump(tester);
+    expect(subscriptionScheduleOffer(context), ScheduleOffer.open);
+
+    repo.access = (uid) => SubscriptionAccess(
+      uid: uid,
+      tier: SubscriptionTier.plus,
+      verification: SubscriptionVerification.unavailable,
+    );
+    await cubit.setAccount('a');
+    expect(subscriptionScheduleOffer(context), ScheduleOffer.open);
+  });
+
+  testWidgets('without a subscription cubit the Schedule button stays', (
+    tester,
+  ) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    final context = await pump(tester, withCubit: false);
+    expect(subscriptionScheduleOffer(context), ScheduleOffer.open);
+  });
+
   testWidgets('a failed check is not asked again at once, although an open '
       'composer reads its limit on every status change', (tester) async {
     when(() => auth.state).thenReturn(_signedIn('a'));

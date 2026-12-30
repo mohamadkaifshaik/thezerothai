@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 type billingBindingProbe func(context.Context, string) (billing.Binding, error)
@@ -105,6 +107,9 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 			if tc.wantCode == connect.CodePermissionDenied && !isSubscriptionRequired(err, "scheduled_posts") {
 				t.Fatalf("scheduling refusal is not SUBSCRIPTION_REQUIRED: %v", err)
 			}
+			if tc.wantCode == connect.CodeUnavailable && !isSubscriptionOutage(err) {
+				t.Fatalf("scheduling outage is not marked as one: %v", err)
+			}
 		})
 	}
 }
@@ -126,6 +131,20 @@ func assertVerificationLine(t *testing.T, got, want string) {
 	if line["msg"] != "billing_verification" || line["outcome"] != want || len(line) != 4 {
 		t.Errorf("line = %v, want billing_verification outcome=%s and only time, level, msg, outcome", line, want)
 	}
+}
+
+// isSubscriptionOutage reports whether err names the subscription check and says when to try again, which is how the app
+// tells it from a lost connection.
+func isSubscriptionOutage(err error) bool {
+	for _, d := range apierr.ToConnect(err).Details() {
+		if v, derr := d.Value(); derr == nil {
+			if detail, ok := v.(*commonv1.ErrorDetail); ok {
+				return detail.GetReason() == commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED &&
+					detail.GetMetadata()["unavailable"] == "subscription" && detail.GetRetryAfter().AsDuration() > 0
+			}
+		}
+	}
+	return false
 }
 
 type billingSnapshotProbe struct {

@@ -20,9 +20,41 @@ int subscriptionPostLimit(BuildContext context) {
 bool subscriptionCanSchedule(BuildContext context) =>
     _capabilities(context).schedulePosts;
 
+/// What the composer's Schedule button does for the signed-in account.
+enum ScheduleOffer {
+  /// Opens the Schedule dialog.
+  open,
+
+  /// Opens the Plus upsell.
+  upsell,
+
+  /// There is no button: Free, and Plus can't be bought here.
+  hidden,
+}
+
+/// [ScheduleOffer] for the account's status as last loaded. An unknown status
+/// (still loading, too old, or the check failed) is [ScheduleOffer.open]: the
+/// server decides, and a subscriber never loses the button to an outage.
+ScheduleOffer subscriptionScheduleOffer(BuildContext context) {
+  final access = _access(context);
+  if (access?.effectiveTier(DateTime.now()) == null ||
+      subscriptionCanSchedule(context)) {
+    return ScheduleOffer.open;
+  }
+  return subscriptionCanUpsell(context)
+      ? ScheduleOffer.upsell
+      : ScheduleOffer.hidden;
+}
+
 /// What the signed-in account's own loaded status allows now; Free's limits
 /// for another account's status or none.
-SubscriptionCapabilities _capabilities(BuildContext context) {
+SubscriptionCapabilities _capabilities(BuildContext context) =>
+    _access(context)?.capabilitiesAt(DateTime.now()) ??
+    SubscriptionCapabilities.free;
+
+/// The signed-in account's own loaded status; null for another account's or
+/// none.
+SubscriptionAccess? _access(BuildContext context) {
   final state = context.read<SubscriptionCubit?>()?.state;
   // The subscription session is bound to the signed-in Firebase account
   // (authentication identity), not to the API user id, which is a
@@ -32,9 +64,9 @@ SubscriptionCapabilities _capabilities(BuildContext context) {
       uid.isEmpty ||
       state?.uid != uid ||
       state?.access?.uid != uid) {
-    return SubscriptionCapabilities.free;
+    return null;
   }
-  return state!.access!.capabilitiesAt(DateTime.now());
+  return state!.access;
 }
 
 Stream<Object?>? subscriptionPostChanges(BuildContext context) =>

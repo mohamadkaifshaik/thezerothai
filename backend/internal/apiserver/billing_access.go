@@ -7,10 +7,14 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
+
+// verificationRetryAfter is when an action refused because the subscription could not be checked is worth trying again.
+const verificationRetryAfter = 5 * time.Second
 
 type billingVerificationSource interface {
 	Refresh(context.Context, string) (billing.Snapshot, error)
@@ -49,7 +53,10 @@ const (
 func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Tier, error) {
 	unavailable := func() (billing.Tier, error) {
 		a.observe(ctx, verificationUnavailable)
-		return billing.TierFree, connect.NewError(connect.CodeUnavailable, errors.New("subscription verification unavailable"))
+		// The mark lets the app say "couldn't check your subscription" instead of "you may be offline"; nothing was written.
+		return billing.TierFree, apierr.ToConnect(apierr.New(connect.CodeUnavailable,
+			commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "subscription verification unavailable").
+			WithMeta("unavailable", "subscription").WithRetryAfter(verificationRetryAfter))
 	}
 	ctx, cancel := context.WithTimeout(ctx, billing.RecoveryAttemptBudget)
 	defer cancel()
