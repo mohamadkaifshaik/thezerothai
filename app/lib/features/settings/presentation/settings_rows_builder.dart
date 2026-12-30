@@ -150,9 +150,11 @@ class _SettingsRows {
   final Widget? changeHandle;
   final Widget? signInMethods;
 
-  /// Plus status, Restore purchases and Manage subscription: in every build
-  /// that has billing (a [SubscriptionCubit]), whatever the `shells` flag says,
-  /// so a subscriber can always restore or cancel (Premium audit P1-3).
+  /// Plus status, Restore purchases and Manage subscription, whatever the
+  /// `shells` flag says, so a subscriber can always restore or cancel (Premium
+  /// audit P1-3). Absent in a build without billing (no [SubscriptionCubit]),
+  /// and while the page has nothing for the account: Free, never subscribed,
+  /// and Plus is not on sale ([SubscriptionState.hasSubscriptionPage]).
   final Widget? subscription;
   final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
@@ -294,9 +296,8 @@ _SettingsRows _rowsFor(
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
   final deleteEnabled = isAccountDeleteEnabled(context);
   final signInMethodsEnabled = isFeatureEnabled(context, kFeatureSignInMethods);
-  // Billing is configured in this build (Premium audit P1-3).
-  final billingConfigured = context.select<SubscriptionCubit?, bool>(
-    (cubit) => cubit != null,
+  final hasSubscriptionPage = context.select<SubscriptionCubit?, bool>(
+    (cubit) => cubit?.state.hasSubscriptionPage ?? false,
   );
   final signInMethodsNeedReview = context.select(
     (OnboardingBloc bloc) => bloc.state.signInMethodsNeedReview,
@@ -441,7 +442,7 @@ _SettingsRows _rowsFor(
         : null,
     // The Subscriptions dialog: pushed with the in-app extra on every layout
     // (a `go` would carry none and land Home), so it opens with `shells` off.
-    subscription: billingConfigured
+    subscription: hasSubscriptionPage
         ? SettingsRow(
             icon: DzIcons.card,
             title: kSubscriptionRowTitle,
@@ -613,7 +614,7 @@ _SettingsRows _rowsFor(
 /// The theme row's title.
 const kAppearanceTitle = 'Appearance';
 
-/// The Subscription row (builds with billing only).
+/// The Subscription row (see `_SettingsRows.subscription`).
 const kSubscriptionRowTitle = 'Subscription';
 const kSubscriptionRowSubtitle = 'Plus, restore purchases, manage or cancel';
 

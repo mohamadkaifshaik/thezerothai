@@ -61,13 +61,13 @@ void main() {
       );
       expect(
         verifiedKindOf(brand: false, subscriber: true),
-        VerifiedKind.person,
+        VerifiedKind.plus,
       );
       expect(verifiedKindOf(brand: false, subscriber: false), isNull);
     });
 
     test('the labels', () {
-      expect(VerifiedKind.person.label, 'Verified subscriber');
+      expect(VerifiedKind.plus.label, 'Plus subscriber');
       expect(VerifiedKind.brand.label, 'Verified brand');
     });
   });
@@ -98,20 +98,25 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
-    testWidgets('person badge is blue with label Verified subscriber '
+    testWidgets('the Plus badge is teal with label Plus subscriber '
         '(${brightness.name})', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpBadge(tester, VerifiedKind.person, brightness: brightness);
+      await pumpBadge(tester, VerifiedKind.plus, brightness: brightness);
       final glyph = icon(tester);
-      // The same blue in both themes (owner's choice, 2026-12-21).
-      expect(glyph.color, AppPalette.verifiedBlue);
-      expect(glyph.color, isNot(AppPalette.tealElectric));
+      expect(
+        glyph.color,
+        brightness == Brightness.light
+            ? AppPalette.tealText
+            : AppPalette.tealElectric,
+      );
+      // Blue is kept for a checked person, which nothing can claim yet.
+      expect(glyph.color, isNot(AppPalette.verifiedBlue));
       expect(glyph.shadows ?? const <Shadow>[], isEmpty);
       expect(glyph.size, AppIconSize.sm);
       expect(
         tester.getSemantics(find.byType(VerifiedBadge)),
         matchesSemantics(
-          label: 'Verified subscriber',
+          label: 'Plus subscriber',
           isButton: true,
           hasTapAction: true,
         ),
@@ -119,12 +124,17 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('brand badge is flat teal and label Verified brand '
+    testWidgets('the brand badge is gold with label Verified brand '
         '(${brightness.name})', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpBadge(tester, VerifiedKind.brand, brightness: brightness);
       final glyph = icon(tester);
-      expect(glyph.color, AppPalette.tealElectric);
+      expect(
+        glyph.color,
+        brightness == Brightness.light
+            ? AppPalette.goldOnLight
+            : AppPalette.goldOnDark,
+      );
       expect(glyph.shadows ?? const <Shadow>[], isEmpty);
       expect(
         tester.getSemantics(find.byType(VerifiedBadge)),
@@ -141,17 +151,17 @@ void main() {
   testWidgets('the glyph keeps its size; the tap target is at least 32', (
     tester,
   ) async {
-    await pumpBadge(tester, VerifiedKind.person);
+    await pumpBadge(tester, VerifiedKind.plus);
     expect(tester.getSize(find.byType(VerifiedBadge)), const Size.square(16));
     final center = tester.getCenter(find.byType(VerifiedBadge));
     // 15 px off the centre is outside the 16 px glyph but inside 32 px.
     await tester.tapAt(center + const Offset(15, 15));
     await tester.pumpAndSettle();
-    expect(find.text('Verified subscriber'), findsOneWidget);
+    expect(find.text('Plus subscriber'), findsOneWidget);
   });
 
-  testWidgets('on a dark band the brand tick is the bright teal; the person '
-      'tick stays blue', (tester) async {
+  testWidgets('on a dark band both ticks take their dark shade, whatever the '
+      'theme', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: appLightTheme,
@@ -159,7 +169,7 @@ void main() {
           body: Row(
             children: [
               VerifiedBadge(kind: VerifiedKind.brand, onDark: true),
-              VerifiedBadge(kind: VerifiedKind.person, onDark: true),
+              VerifiedBadge(kind: VerifiedKind.plus, onDark: true),
             ],
           ),
         ),
@@ -169,7 +179,7 @@ void main() {
         .widgetList<Icon>(find.byIcon(Icons.verified))
         .map((icon) => icon.color)
         .toList();
-    expect(glyphs, [AppPalette.tealElectric, AppPhotoPanel.verified]);
+    expect(glyphs, [AppPhotoPanel.tickBrand, AppPhotoPanel.tickPlus]);
   });
 
   testWidgets('a given size scales the glyph', (tester) async {
@@ -233,16 +243,18 @@ void main() {
       );
     }
 
-    testWidgets('person, can upsell: Get Plus closes the sheet and opens '
+    testWidgets('Plus, can upsell: Get Plus closes the sheet and opens '
         'the upsell', (tester) async {
       await cubit.setAccount('a');
-      await pumpRouted(tester, VerifiedKind.person, withCubit: true);
+      await pumpRouted(tester, VerifiedKind.plus, withCubit: true);
       await tester.tap(find.byType(VerifiedBadge));
       await tester.pumpAndSettle();
 
-      expect(find.text('Verified subscriber'), findsOneWidget);
+      expect(find.text('Plus subscriber'), findsOneWidget);
       expect(
-        find.text('This account has an active Plus subscription.'),
+        find.text(
+          "This account pays for Dzeroth Plus. It isn't an identity check.",
+        ),
         findsOneWidget,
       );
       expect(find.text('Get Plus'), findsOneWidget);
@@ -253,11 +265,11 @@ void main() {
       expect(find.text('PREMIUM'), findsOneWidget);
     });
 
-    testWidgets('person, cannot upsell: no Get Plus', (tester) async {
-      await pumpRouted(tester, VerifiedKind.person, withCubit: false);
+    testWidgets('Plus, cannot upsell: no Get Plus', (tester) async {
+      await pumpRouted(tester, VerifiedKind.plus, withCubit: false);
       await tester.tap(find.byType(VerifiedBadge));
       await tester.pumpAndSettle();
-      expect(find.text('Verified subscriber'), findsOneWidget);
+      expect(find.text('Plus subscriber'), findsOneWidget);
       expect(find.text('Get Plus'), findsNothing);
     });
 
