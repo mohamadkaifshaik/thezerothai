@@ -28,6 +28,7 @@ import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/notifications/data/push_opt_in_store.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
@@ -55,6 +56,31 @@ import '../../../support/fakes/fake_push_opt_in_store.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 
 class _MockAccounts extends Mock implements AccountRepository {}
+
+/// An account with verified Plus, which counts the visits to the store's page.
+class _PlusRepository extends FreeUpsellRepository {
+  _PlusRepository({this.hasStoreUi = true});
+
+  @override
+  final bool hasStoreUi;
+  final managed = <String>[];
+
+  @override
+  Future<SubscriptionAccess> getAccess(String uid) async {
+    final now = DateTime.now();
+    return SubscriptionAccess(
+      uid: uid,
+      tier: SubscriptionTier.plus,
+      verification: SubscriptionVerification.verified,
+      verifiedAt: now,
+      validUntil: now.add(const Duration(days: 30)),
+      purchasesAvailable: true,
+    );
+  }
+
+  @override
+  Future<void> presentCustomerCenter(String uid) async => managed.add(uid);
+}
 
 class _MockAuth extends Mock implements AuthRepository {}
 
@@ -311,6 +337,61 @@ void main() {
       ),
     );
     expect(find.text(kDeleteKeepsSubscriptionNote), findsOneWidget);
+    await subscription.setAccount('uid-1');
+    await tester.pumpAndSettle();
+    // Free: there is nothing to manage.
+    expect(find.text('Manage subscription'), findsNothing);
+  });
+
+  testWidgets('someone with Plus gets to the store page from here', (
+    tester,
+  ) async {
+    final store = _PlusRepository();
+    final subscription = SubscriptionCubit(
+      repository: store,
+      sessionEpoch: SessionEpoch(),
+    );
+    addTearDown(subscription.close);
+    await subscription.setAccount('uid-1');
+    await pump(
+      tester,
+      wrapScreen: (screen) => BlocProvider<SubscriptionCubit>.value(
+        value: subscription,
+        child: screen,
+      ),
+    );
+    expect(find.text(kDeleteKeepsSubscriptionNote), findsOneWidget);
+    final manage = find.widgetWithText(AppPillButton, 'Manage subscription');
+    await tester.ensureVisible(manage);
+    await tester.pump();
+    await tester.tap(manage);
+    await tester.pumpAndSettle();
+    expect(store.managed, ['uid-1']);
+    // Managing the subscription deletes nothing.
+    verifyNever(
+      () =>
+          accounts.deleteAccount(idempotencyKey: any(named: 'idempotencyKey')),
+    );
+  });
+
+  testWidgets('a build with no store shows the note without the button', (
+    tester,
+  ) async {
+    final subscription = SubscriptionCubit(
+      repository: _PlusRepository(hasStoreUi: false),
+      sessionEpoch: SessionEpoch(),
+    );
+    addTearDown(subscription.close);
+    await subscription.setAccount('uid-1');
+    await pump(
+      tester,
+      wrapScreen: (screen) => BlocProvider<SubscriptionCubit>.value(
+        value: subscription,
+        child: screen,
+      ),
+    );
+    expect(find.text(kDeleteKeepsSubscriptionNote), findsOneWidget);
+    expect(find.text('Manage subscription'), findsNothing);
   });
 
   testWidgets('builds without billing say nothing about Plus', (tester) async {
@@ -1128,7 +1209,9 @@ void main() {
 
   testWidgets('says how many posts and plans go', (tester) async {
     final plans = _MockPlans();
-    when(() => plans.listHosted('uid-1'))
+    // The id the server knows the account by, never the Firebase uid: with
+    // public_ids on it refuses that one.
+    when(() => plans.listHosted('u1'))
         .thenAnswer((_) async => const HostedPlans(views: [], hosted: 9));
     whenListen(
       onboardingBloc,
@@ -1153,7 +1236,7 @@ void main() {
     expect(find.text('9 plans you hosted'), findsOneWidget);
 
     // Without an answer the line stands without the number.
-    when(() => plans.listHosted('uid-1'))
+    when(() => plans.listHosted('u1'))
         .thenThrow(const NetworkException('offline'));
     await tester.pumpWidget(const SizedBox());
     await pump(tester, wrapScreen: withPlans);

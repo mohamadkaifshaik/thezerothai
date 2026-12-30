@@ -9,6 +9,7 @@ import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/session/user_ids.dart';
 import '../../../core/telemetry/telemetry_device_forget.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -33,6 +34,7 @@ import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../notifications/data/push_opt_in_store.dart';
 import '../../posts/data/drafts_repository.dart';
+import '../../premium/domain/subscription_models.dart';
 import '../../premium/presentation/bloc/subscription_cubit.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../../settings/presentation/widgets/confirm_its_you.dart'
@@ -161,13 +163,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   /// Only for the line that says how many go; without an answer it goes
   /// without the number.
   Future<void> _countPlans() async {
-    final uid = _uid;
-    if (uid == null || !featureEnabledSnapshot(context, kFeatureBeacons)) {
+    // The server's id for the account, not the Firebase uid ([_uid]): with
+    // public_ids on it answers that one with a validation error.
+    final userId = context.read<OnboardingBloc>().state.myUserId;
+    if (userId == null || !featureEnabledSnapshot(context, kFeatureBeacons)) {
       return;
     }
     final plans = context.read<BeaconsRepository?>();
     try {
-      final hosted = (await plans?.listHosted(uid))?.hosted;
+      final hosted = (await plans?.listHosted(userId))?.hosted;
       if (mounted) setState(() => _hosted = hosted);
     } catch (_) {
       // The page works without it.
@@ -343,6 +347,17 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final billing = context.select<SubscriptionCubit?, bool>(
       (cubit) => cubit != null,
     );
+    // The store's own page, for someone who has Plus as far as this device
+    // knows: an old answer still leads to the right place.
+    final manages = context.select<SubscriptionCubit?, bool>(
+      (cubit) =>
+          cubit != null &&
+          cubit.hasStoreUi &&
+          switch (cubit.state.access?.tier) {
+            SubscriptionTier.plus || SubscriptionTier.premium => true,
+            _ => false,
+          },
+    );
     final posts = profile.postsCount.toInt();
     return AppFormPage(
       title: 'Delete account',
@@ -393,11 +408,29 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ],
         ),
         if (billing)
-          const AppFormInset(
+          AppFormInset(
             bottom: 18,
-            child: AppNote(
-              kDeleteKeepsSubscriptionNote,
-              tone: AppNoteTone.warning,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.sm,
+              children: [
+                const AppNote(
+                  kDeleteKeepsSubscriptionNote,
+                  tone: AppNoteTone.warning,
+                ),
+                if (manages)
+                  AppPillButton(
+                    label: 'Manage subscription',
+                    variant: AppButtonVariant.outline,
+                    onPressed: working
+                        ? null
+                        : () => unawaited(
+                            context
+                                .read<SubscriptionCubit>()
+                                .manageSubscription(),
+                          ),
+                  ),
+              ],
             ),
           ),
         AppFormInset(

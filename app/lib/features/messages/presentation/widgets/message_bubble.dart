@@ -1466,7 +1466,7 @@ String _sharedPostLabel(posts.EmbeddedPost post) {
     )?.label,
     if (author.displayName.isNotEmpty) '@${author.handle}',
     if (post.text.isNotEmpty) post.text,
-    if (post.media.isNotEmpty) 'with ${post.media.length} photos',
+    ?spokenMedia(post.media),
   ].join(', ');
 }
 

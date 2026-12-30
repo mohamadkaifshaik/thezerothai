@@ -6,7 +6,12 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 )
 
-func RegisterBillingLifecycle(l *identity.Lifecycle, bindings *billing.FirestoreBindings) error {
+// RegisterBillingLifecycle registers the provider's customer record first (step "billing_provider_customer"), then the
+// binding (step "billing_bindings"): only the binding knows the provider's customer ID.
+func RegisterBillingLifecycle(l *identity.Lifecycle, bindings *billing.FirestoreBindings, customer *billing.CustomerEraser) error {
+	if err := l.RegisterEraser(identity.BeforeIdentity, customer); err != nil {
+		return err
+	}
 	if err := l.RegisterEraser(identity.BeforeIdentity, bindings); err != nil {
 		return err
 	}
