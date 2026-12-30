@@ -8,7 +8,9 @@
 #   - upload: asks for a signed upload address and sends no file. The unused entry expires by itself. Signing is what can break here.
 #   - post: schedules a post 30 days ahead and cancels it at once. If the cancel fails, the smoke fails and says what to do.
 # A feature that is off for the account answers FEATURE_DISABLED; that is printed as "off" and passes. EMAIL_NOT_VERIFIED, ACCOUNT_RESTRICTED,
-# RATE_LIMITED and QUOTA_EXCEEDED are about the account, not the release: a warning, not a failure. Everything else fails.
+# RATE_LIMITED and QUOTA_EXCEEDED are about the account, not the release: a warning, not a failure. Scheduling needs Plus: for a Free smoke
+# account the refusal that says so (SUBSCRIPTION_REQUIRED, feature scheduled_posts) is the right answer to `post`, and nothing is written.
+# To have dev check the write too, put the smoke account's uid in BILLING_DEV_PLUS_UIDS. Everything else fails.
 # Transient answers (502/503/504, connection errors) are retried with the same idempotency key. Exit codes: 0 pass, 1 failure, 2 usage.
 #
 # The repository is PUBLIC and CI logs are public. Output is ONLY step names, HTTP status codes and the ErrorDetail reason, ending with
@@ -37,6 +39,12 @@ reason_of() {
     | tr -cd 'A-Z_' | head -c 48 | sed 's/^ERROR_REASON_//' || true
 }
 
+# needs_plus <feature>: whether $body is the refusal of <feature> to an account without Plus.
+needs_plus() {
+  printf '%s' "$body" | jq -e --arg f "$1" '[.details[]? | select(.type == "dzeroth.common.v1.ErrorDetail") | .debug
+    | select(.reason == "ERROR_REASON_SUBSCRIPTION_REQUIRED" and .metadata.feature == $f)] | length > 0' >/dev/null 2>&1
+}
+
 # feature <step> <Service/Method> <json> <jq check>: true when the call answered 200 and the check holds. False, without failing, when
 # the feature is off or the account may not use it. $body keeps the answer.
 feature() {
@@ -50,6 +58,10 @@ feature() {
   fi
   reason=$(reason_of)
   echo "   HTTP $code${reason:+ $reason}"
+  if [ "$step" = post ] && needs_plus scheduled_posts; then
+    echo "   needs Plus, and this account has none: refused as it should be"
+    return 1
+  fi
   case $reason in
     FEATURE_DISABLED) echo "   off for this account" ;;
     EMAIL_NOT_VERIFIED | ACCOUNT_RESTRICTED | RATE_LIMITED | QUOTA_EXCEEDED)
