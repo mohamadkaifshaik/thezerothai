@@ -134,6 +134,7 @@ func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[bil
 			VerificationState: billingv1.VerificationState_VERIFICATION_STATE_VERIFIED,
 			VerifiedAt:        timestamppb.New(now),
 			AccessUntil:       timestamppb.New(now.Add(MaxVerificationAge)),
+			Capabilities:      planCapabilities(TierPlus),
 		}), nil
 	}
 	out := &billingv1.GetMySubscriptionResponse{PolicyVersion: PolicyVersion, VerificationState: billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE}
@@ -145,6 +146,7 @@ func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[bil
 		out.Tier = billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE
 		out.VerificationState = billingv1.VerificationState_VERIFICATION_STATE_NO_SUBSCRIPTION
 		out.PurchasesAvailable = s.onSale(uid)
+		out.Capabilities = planCapabilities(TierFree)
 		return connect.NewResponse(out), nil
 	}
 	if err != nil {
@@ -168,6 +170,7 @@ func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[bil
 	}
 	out.VerificationState = billingv1.VerificationState_VERIFICATION_STATE_VERIFIED
 	out.PurchasesAvailable = tier == TierFree && s.onSale(uid)
+	out.Capabilities = planCapabilities(tier)
 	out.VerifiedAt = timestamppb.New(snapshot.VerifiedAt)
 	end := snapshot.VerifiedAt.Add(MaxVerificationAge)
 	out.Tier = billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE
@@ -184,6 +187,17 @@ func (s *Server) GetMySubscription(ctx context.Context, req *connect.Request[bil
 	}
 	out.AccessUntil = timestamppb.New(end)
 	return connect.NewResponse(out), nil
+}
+
+// planCapabilities is the app's hint of what tier may do now, from the same policy the paid checks use. It is set only on
+// a confirmed answer: an outage leaves it unset, so the app never takes "could not check" for Free or for Plus.
+func planCapabilities(tier Tier) *billingv1.PlanCapabilities {
+	c := CapabilitiesFor(tier, LaunchFeatures)
+	return &billingv1.PlanCapabilities{
+		MaxPostRunes:    int32(c.MaxPostRunes), //nolint:gosec // G115: 280 or 15000
+		PublishArticles: c.PublishArticle,
+		SchedulePosts:   c.SchedulePosts,
+	}
 }
 
 // LookupWithSnapshot reads the binding and, where the reader can, the last committed snapshot in the same read, so a
