@@ -29,6 +29,15 @@ void main() {
   String spoken(VerifiedKind? kind) =>
       kind == null ? 'Quinn, @quinn' : 'Quinn, ${kind.label}, @quinn';
 
+  test('what a card says of its media: one or many, a photo or a video', () {
+    common.MediaRef of(String type) => common.MediaRef(contentType: type);
+    expect(spokenMedia(const []), isNull);
+    expect(spokenMedia([of('image/webp')]), 'with 1 photo');
+    expect(spokenMedia([of('image/webp'), of('image/jpeg')]), 'with 2 photos');
+    expect(spokenMedia([of('video/mp4')]), 'with a video');
+    expect(spokenMedia([of('image/gif')]), 'with a GIF');
+  });
+
   group('quoted post card', () {
     Future<List<int>> pumpCard(
       WidgetTester tester,
