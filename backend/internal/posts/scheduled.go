@@ -50,13 +50,16 @@ const (
 	FailureExpired           ScheduledFailure = "EXPIRED"
 	FailureInternal          ScheduledFailure = "INTERNAL"
 	FailureUnsupported       ScheduledFailure = "UNSUPPORTED"
+	// FailureNeedsPlus is a text longer than a Free account may post, whose author no longer has Plus at publish time. It
+	// is the one failure that keeps the text (never the media), so the author can save it (founder decision 2026-12-30).
+	FailureNeedsPlus ScheduledFailure = "NEEDS_PLUS"
 )
 
-// Valid reports whether f is one of the seven failure reasons.
+// Valid reports whether f is one of the eight failure reasons.
 func (f ScheduledFailure) Valid() bool {
 	switch f {
 	case FailureMediaUnavailable, FailureQuotaExceeded, FailureAccountRestricted, FailureInvalidContent,
-		FailureExpired, FailureInternal, FailureUnsupported:
+		FailureExpired, FailureInternal, FailureUnsupported, FailureNeedsPlus:
 		return true
 	}
 	return false
@@ -83,7 +86,7 @@ const (
 
 // ScheduledDraft is the content to publish. It exists only while the item is PENDING: the transitions to PUBLISHED,
 // CANCELLED and FAILED clear it (review L-2; founder decision 2026-10-24 for FAILED), so the post text lives in `posts`
-// alone once published.
+// alone once published. FAILED NEEDS_PLUS is the exception: it keeps Text and nothing else (founder decision 2026-12-30).
 type ScheduledDraft struct {
 	// Text is the normalised (NFC) post text.
 	Text string
@@ -100,7 +103,7 @@ type ScheduledPost struct {
 	// ID is the document id (32 hex); UID is the owner, taken from the path and never stored in the document.
 	ID, UID       string
 	SchemaVersion int
-	// Draft is nil unless the item is PENDING (cleared on PUBLISHED, CANCELLED and FAILED).
+	// Draft is nil unless the item is PENDING, or FAILED NEEDS_PLUS (the text only); otherwise it was cleared.
 	Draft *ScheduledDraft
 	// PublishAt is UTC, truncated to the minute.
 	PublishAt time.Time
