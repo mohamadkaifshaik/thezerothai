@@ -78,7 +78,7 @@ confuses neighbours: Punjabi was found in 15 of 30 clips, Odia in 12. So `choose
 
 1. the detector, when it is at least 80% sure (a language without a model is said by name, and nothing is downloaded);
 2. the language last chosen in this chat;
-3. the language the person hears, when they named only one (Settings, or the setup sheet);
+3. the language the person hears, when it is only one and the detector finds it possible at all;
 4. a question, with their languages first and the detector's guesses after them.
 
 The answer to a question, or to **Change** under a transcript, is remembered for the chat.

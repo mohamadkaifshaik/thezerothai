@@ -43,7 +43,7 @@ class SpeechAudioChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallH
             "bytes" -> {
                 val sound = call.argument<ByteArray>("sound") ?: return failed(result)
                 decode(job, result) { cancelled ->
-                    AudioPcm.decode({ it.setDataSource(InMemory(sound)) }, 0, Long.MAX_VALUE, cancelled)
+                    AudioPcm.decode({ it.setDataSource(InMemory(sound)) }, 0, LONGEST_US, cancelled)
                 }
             }
             "source" -> {
@@ -78,6 +78,14 @@ class SpeechAudioChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallH
     }
 
     private fun failed(result: MethodChannel.Result) = result.error("speech_audio", "The sound could not be read.", null)
+
+    private companion object {
+        /**
+         * Twice as long as a voice message can be. Somebody else made the file: a small one can hold days of silence,
+         * which would take all the memory there is.
+         */
+        const val LONGEST_US = 10 * 60 * 1_000_000L
+    }
 
     private class InMemory(private val bytes: ByteArray) : MediaDataSource() {
         override fun getSize(): Long = bytes.size.toLong()

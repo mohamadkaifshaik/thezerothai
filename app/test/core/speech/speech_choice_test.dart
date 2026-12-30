@@ -122,4 +122,19 @@ void main() {
     expect(chosen([_l('en')]), 'zh-Hans');
     expect(chosen([_l('en'), _l('zh-Hant')]), 'zh-Hant');
   });
+
+  test('the one language of a device is taken only when the detector does not '
+      'speak against it', () {
+    final english = speechLanguageOf('en')!;
+    SpeechChoice hears(String code) => chooseSpeechLanguage(
+      guesses: [(detectorCode: code, confidence: 0.6)],
+      chatLanguage: null,
+      spoken: [english],
+    );
+    expect(hears('en'), isA<UseLanguage>());
+    // An English phone gets Punjabi messages too: written as English, they
+    // would be nonsense nobody asked for.
+    final asked = hears('pa') as AskLanguage;
+    expect([for (final l in asked.suggestions) l.code], ['en', 'pa']);
+  });
 }

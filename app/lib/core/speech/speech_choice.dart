@@ -56,7 +56,9 @@ SpeechChoice chooseSpeechLanguage({
     if (name != null) return LanguageUnsupported(name);
   }
   if (chatLanguage != null) return UseLanguage(chatLanguage);
-  if (spoken.length == 1) return UseLanguage(spoken.single);
+  if (spoken.length == 1 && _plausible(spoken.single, guesses)) {
+    return UseLanguage(spoken.single);
+  }
   return AskLanguage(
     {
       ...spoken,
@@ -64,3 +66,13 @@ SpeechChoice chooseSpeechLanguage({
     }.take(4).toList(),
   );
 }
+
+/// Whether the detector does not speak against [language]. It takes Punjabi for
+/// Hindi half of the time, but still thinks of Punjabi then. A phone that is only
+/// set to English gets messages in Punjabi too, and English is not among those
+/// guesses.
+bool _plausible(SpeechLanguage language, List<SpeechGuess> guesses) =>
+    guesses.isEmpty ||
+    guesses.any(
+      (g) => g.detectorCode == language.detectorCode && g.confidence >= 0.1,
+    );
