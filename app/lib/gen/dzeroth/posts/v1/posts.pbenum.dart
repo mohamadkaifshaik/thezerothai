@@ -217,7 +217,8 @@ class ScheduledPostStatus extends $pb.ProtobufEnum {
           3, _omitEnumNames ? '' : 'SCHEDULED_POST_STATUS_CANCELLED');
 
   /// Not published; see failure. The draft is cleared (founder decision 2026-10-24), so text and media are not returned and
-  /// the item cannot be rescheduled: the user dismisses it (CancelScheduledPost) and re-enters the post.
+  /// the item cannot be rescheduled: the user dismisses it (CancelScheduledPost) and re-enters the post. One exception
+  /// (founder decision 2026-12-30): NEEDS_PLUS keeps the text, never the media, until the item is dismissed or expires.
   static const ScheduledPostStatus SCHEDULED_POST_STATUS_FAILED =
       ScheduledPostStatus._(
           4, _omitEnumNames ? '' : 'SCHEDULED_POST_STATUS_FAILED');
@@ -279,6 +280,12 @@ class ScheduledPostFailure extends $pb.ProtobufEnum {
       ScheduledPostFailure._(
           7, _omitEnumNames ? '' : 'SCHEDULED_POST_FAILURE_UNSUPPORTED');
 
+  /// The text is longer than a Free account may post, and Plus had ended by publish time. The only failure whose text is
+  /// still returned (up to 7 days), so the user can keep it as a draft. A client built before this value sees UNSPECIFIED.
+  static const ScheduledPostFailure SCHEDULED_POST_FAILURE_NEEDS_PLUS =
+      ScheduledPostFailure._(
+          8, _omitEnumNames ? '' : 'SCHEDULED_POST_FAILURE_NEEDS_PLUS');
+
   static const $core.List<ScheduledPostFailure> values = <ScheduledPostFailure>[
     SCHEDULED_POST_FAILURE_UNSPECIFIED,
     SCHEDULED_POST_FAILURE_MEDIA_UNAVAILABLE,
@@ -288,10 +295,11 @@ class ScheduledPostFailure extends $pb.ProtobufEnum {
     SCHEDULED_POST_FAILURE_EXPIRED,
     SCHEDULED_POST_FAILURE_INTERNAL,
     SCHEDULED_POST_FAILURE_UNSUPPORTED,
+    SCHEDULED_POST_FAILURE_NEEDS_PLUS,
   ];
 
   static final $core.List<ScheduledPostFailure?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static ScheduledPostFailure? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

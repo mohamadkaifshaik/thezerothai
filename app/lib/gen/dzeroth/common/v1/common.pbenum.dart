@@ -263,7 +263,8 @@ class ErrorReason extends $pb.ProtobufEnum {
           27, _omitEnumNames ? '' : 'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED');
 
   /// PERMISSION_DENIED: the action needs an active Plus subscription the caller does not have, or that cannot be
-  /// verified as active because billing is not configured. metadata["feature"] names it: "articles". Show the Plus
+  /// verified as active because billing is not configured. metadata["feature"] names it: "articles" or
+  /// "scheduled_posts". Show the Plus
   /// upsell where Plus can be bought; never retry. A billing provider outage is UNAVAILABLE instead, not this. A client
   /// built before this value sees UNSPECIFIED and falls back to the PERMISSION_DENIED code mapping.
   static const ErrorReason ERROR_REASON_SUBSCRIPTION_REQUIRED = ErrorReason._(

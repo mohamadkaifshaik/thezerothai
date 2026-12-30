@@ -346,7 +346,8 @@ const (
 	// Cancelled by the user, or the account was being deleted at publish time. Text and media are no longer returned.
 	ScheduledPostStatus_SCHEDULED_POST_STATUS_CANCELLED ScheduledPostStatus = 3
 	// Not published; see failure. The draft is cleared (founder decision 2026-10-24), so text and media are not returned and
-	// the item cannot be rescheduled: the user dismisses it (CancelScheduledPost) and re-enters the post.
+	// the item cannot be rescheduled: the user dismisses it (CancelScheduledPost) and re-enters the post. One exception
+	// (founder decision 2026-12-30): NEEDS_PLUS keeps the text, never the media, until the item is dismissed or expires.
 	ScheduledPostStatus_SCHEDULED_POST_STATUS_FAILED ScheduledPostStatus = 4
 )
 
@@ -414,6 +415,9 @@ const (
 	ScheduledPostFailure_SCHEDULED_POST_FAILURE_INTERNAL ScheduledPostFailure = 6
 	// Written by a newer server version that this one cannot publish.
 	ScheduledPostFailure_SCHEDULED_POST_FAILURE_UNSUPPORTED ScheduledPostFailure = 7
+	// The text is longer than a Free account may post, and Plus had ended by publish time. The only failure whose text is
+	// still returned (up to 7 days), so the user can keep it as a draft. A client built before this value sees UNSPECIFIED.
+	ScheduledPostFailure_SCHEDULED_POST_FAILURE_NEEDS_PLUS ScheduledPostFailure = 8
 )
 
 // Enum value maps for ScheduledPostFailure.
@@ -427,6 +431,7 @@ var (
 		5: "SCHEDULED_POST_FAILURE_EXPIRED",
 		6: "SCHEDULED_POST_FAILURE_INTERNAL",
 		7: "SCHEDULED_POST_FAILURE_UNSUPPORTED",
+		8: "SCHEDULED_POST_FAILURE_NEEDS_PLUS",
 	}
 	ScheduledPostFailure_value = map[string]int32{
 		"SCHEDULED_POST_FAILURE_UNSPECIFIED":        0,
@@ -437,6 +442,7 @@ var (
 		"SCHEDULED_POST_FAILURE_EXPIRED":            5,
 		"SCHEDULED_POST_FAILURE_INTERNAL":           6,
 		"SCHEDULED_POST_FAILURE_UNSUPPORTED":        7,
+		"SCHEDULED_POST_FAILURE_NEEDS_PLUS":         8,
 	}
 )
 
@@ -2565,7 +2571,7 @@ type ScheduledPost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 32 lowercase hex characters.
 	ScheduledId string `protobuf:"bytes,1,opt,name=scheduled_id,json=scheduledId,proto3" json:"scheduled_id,omitempty"`
-	// Empty unless PENDING (the draft is cleared on PUBLISHED, CANCELLED and FAILED).
+	// Empty unless PENDING, or FAILED with NEEDS_PLUS (the draft is cleared on PUBLISHED, CANCELLED and every other FAILED).
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// Including alt text; lists render thumb_url only. Empty unless PENDING (the draft is cleared on PUBLISHED, CANCELLED and FAILED).
 	Media           []*v1.MediaRef `protobuf:"bytes,3,rep,name=media,proto3" json:"media,omitempty"`
@@ -3857,7 +3863,7 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\x1dSCHEDULED_POST_STATUS_PENDING\x10\x01\x12#\n" +
 	"\x1fSCHEDULED_POST_STATUS_PUBLISHED\x10\x02\x12#\n" +
 	"\x1fSCHEDULED_POST_STATUS_CANCELLED\x10\x03\x12 \n" +
-	"\x1cSCHEDULED_POST_STATUS_FAILED\x10\x04*\xe3\x02\n" +
+	"\x1cSCHEDULED_POST_STATUS_FAILED\x10\x04*\x8a\x03\n" +
 	"\x14ScheduledPostFailure\x12&\n" +
 	"\"SCHEDULED_POST_FAILURE_UNSPECIFIED\x10\x00\x12,\n" +
 	"(SCHEDULED_POST_FAILURE_MEDIA_UNAVAILABLE\x10\x01\x12)\n" +
@@ -3866,7 +3872,8 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"&SCHEDULED_POST_FAILURE_INVALID_CONTENT\x10\x04\x12\"\n" +
 	"\x1eSCHEDULED_POST_FAILURE_EXPIRED\x10\x05\x12#\n" +
 	"\x1fSCHEDULED_POST_FAILURE_INTERNAL\x10\x06\x12&\n" +
-	"\"SCHEDULED_POST_FAILURE_UNSUPPORTED\x10\a*\xae\x01\n" +
+	"\"SCHEDULED_POST_FAILURE_UNSUPPORTED\x10\a\x12%\n" +
+	"!SCHEDULED_POST_FAILURE_NEEDS_PLUS\x10\b*\xae\x01\n" +
 	"\fContentLabel\x12\x1d\n" +
 	"\x19CONTENT_LABEL_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CONTENT_LABEL_FACT\x10\x01\x12\x19\n" +
