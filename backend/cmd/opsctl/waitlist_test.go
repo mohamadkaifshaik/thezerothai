@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +77,42 @@ func TestWaitlist_ExportMarkCounts(t *testing.T) {
 	code, out, _ = waitlistRun(t, m, "", "counts", "--project", "dzeroth-dev")
 	if code != 0 || out != "android_only=1\nios_only=1\nboth=1\ntotal=3\npending_android=0\npending_ios=2\n" {
 		t.Fatalf("counts = %d %q", code, out)
+	}
+}
+
+// Anybody can join the waitlist, and an address may start with a character a spreadsheet reads as a formula. The export is
+// opened in one, so such an address is written as text, and mark-notified still finds its entry in the same file.
+func TestWaitlist_ExportWritesFormulaAddressesAsText(t *testing.T) {
+	ctx := context.Background()
+	m := waitlist.NewMemoryStore()
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	raw := []string{"=cmd|'/ccalc'!a1@example.com", "+1@example.com", "-1@example.com", "a=b@example.com"}
+	for i, email := range raw {
+		norm, err := waitlist.NormalizeEmail(email)
+		if err != nil {
+			t.Fatalf("the public form refuses %q (%v): the case is moot", email, err)
+		}
+		_, _ = m.Join(ctx, waitlist.Signup{Email: norm, Platform: waitlist.Android}, t0.Add(time.Duration(i)*time.Hour))
+	}
+	csvPath := filepath.Join(t.TempDir(), "android.csv")
+	if code, _, errOut := waitlistRun(t, m, "", "export", "--project", "dzeroth-dev", "--store", "android", "--out", csvPath); code != 0 {
+		t.Fatalf("export = %d %s", code, errOut)
+	}
+	body, err := os.ReadFile(csvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n")[1:] {
+		got = append(got, strings.SplitN(line, ",", 2)[0])
+	}
+	want := []string{"'=cmd|'/ccalc'!a1@example.com", "'+1@example.com", "'-1@example.com", "a=b@example.com"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("exported addresses = %q, want %q", got, want)
+	}
+	code, out, _ := waitlistRun(t, m, "", "mark-notified", "--project", "dzeroth-dev", "--store", "android", "--in", csvPath)
+	if code != 0 || !strings.Contains(out, "read=4 marked=4") {
+		t.Fatalf("mark = %d %q", code, out)
 	}
 }
 

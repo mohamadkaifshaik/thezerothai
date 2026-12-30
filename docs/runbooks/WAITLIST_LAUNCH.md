@@ -41,7 +41,8 @@ go run ./cmd/opsctl waitlist export --project dzeroth-prod --store android --out
 
 `export` lists everyone who asked for that store (`android` or `both`) and has not had its notice yet, oldest first.
 It refuses to overwrite an existing file. The CSV holds email addresses: keep it out of the repository and delete it
-when you are done.
+when you are done. An address that starts with `=`, `+`, `-` or `@` is written with an apostrophe in front, so that a
+spreadsheet shows it as text instead of running it as a formula. Leave it there: `mark-notified` reads it back.
 
 Send the email with a free mail merge from the mailbox that owns privacy@ (for example Gmail with a mail-merge add-on,
 within Gmail's daily sending limit; split the CSV across days if needed). Use BCC or one message per person, never a
