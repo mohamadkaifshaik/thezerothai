@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
@@ -9,6 +10,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/voice_messages.dart';
+import 'package:dzeroth/features/messages/domain/voice_transcripts.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
@@ -27,6 +29,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../support/fakes/fake_chat_media.dart';
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/fakes/fake_speech.dart';
+import '../../../../support/fakes/fake_transcripts.dart';
 import '../../../../support/fakes/fake_voice.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
@@ -38,12 +42,23 @@ void main() {
   late FakeChatMedia media;
   late FakeVoiceRecorder mic;
   late FakeVoicePlayer player;
+  late FakeSpeech speech;
+  late VoiceTranscripts transcripts;
   setUp(() {
     media = FakeChatMedia();
     mic = FakeVoiceRecorder();
     player = FakeVoicePlayer();
+    speech = FakeSpeech(here: packsFor(['hi']));
+    transcripts = VoiceTranscripts(
+      speech: speech.service,
+      images: media.images,
+      store: FakeTranscriptStore(),
+    );
   });
-  tearDown(() => media.sends.clearSession());
+  tearDown(() {
+    media.sends.clearSession();
+    transcripts.clearSession();
+  });
 
   const flags = {
     'messaging',
@@ -58,6 +73,7 @@ void main() {
     RepositoryProvider<ChatMediaSends>.value(value: media.sends),
     RepositoryProvider<VoiceRecorder>.value(value: mic),
     RepositoryProvider<VoicePlayer>.value(value: player),
+    RepositoryProvider<VoiceTranscripts>.value(value: transcripts),
   ];
 
   Future<void> oneToOne(
@@ -154,6 +170,36 @@ void main() {
   final send = find.byKey(MessageInputBar.sendKey);
   final discard = find.byKey(VoiceRecordingBar.discardKey);
   final field = find.byKey(MessageInputBar.fieldKey);
+  final toText = find.byKey(VoiceRecordingBar.toTextKey);
+  const withText = {...flags, kFeatureLocalVoiceTranscribe};
+
+  testWidgets('without the flag a recording has no way to text', (
+    tester,
+  ) async {
+    await oneToOne(tester);
+    await tester.tap(record);
+    await beat(tester);
+    expect(discard, findsOneWidget);
+    expect(toText, findsNothing);
+  });
+
+  testWidgets('the first time, a sheet asks before anything is downloaded; '
+      'closed, the recording is kept', (tester) async {
+    speech.packs.kept.clear();
+    await oneToOne(tester, on: withText);
+    await tester.tap(record);
+    await tester.pump();
+    mic.tick(const Duration(seconds: 3));
+    await beat(tester);
+    await tester.tap(toText);
+    await tester.pumpAndSettle();
+    expect(find.text('Turn speech into text'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 10));
+    await tester.pumpAndSettle();
+    expect(speech.packs.asked, isEmpty);
+    expect(find.byKey(VoiceRecordingBar.listenKey), findsOneWidget);
+    expect(toText, findsOneWidget);
+  });
 
   Future<pb.MessageAttachment> received() async {
     final sealed = await media.images.sealFile(
@@ -262,6 +308,48 @@ void main() {
       await tester.tap(send);
       await beat(tester);
       expect(media.delivered, hasLength(1));
+    });
+
+    testWidgets('$name: a recording becomes text in the field, and nothing is '
+        'sent', (tester) async {
+      await open(tester, on: withText);
+      await tester.tap(record);
+      await tester.pump();
+      mic.tick(const Duration(seconds: 3));
+      await beat(tester);
+      await tester.tap(toText);
+      await beat(tester);
+      expect(mic.calls.last, 'stop');
+      expect(tester.widget<TextField>(field).controller!.text, 'नमस्ते आशा');
+      expect(find.byKey(VoiceRecordingBar.discardKey), findsNothing);
+      expect(send, findsOneWidget);
+      expect(media.delivered, isEmpty);
+    });
+
+    testWidgets('$name: a recording that cannot be written down is still '
+        'there, to send as it is', (tester) async {
+      speech.engine.fails = true;
+      await open(tester, on: withText);
+      await tester.tap(record);
+      await tester.pump();
+      mic.tick(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.tap(toText);
+      await beat(tester);
+      expect(find.text("Couldn't transcribe it. Try again."), findsOneWidget);
+      expect(find.byKey(VoiceRecordingBar.listenKey), findsOneWidget);
+      speech.engine
+        ..fails = false
+        ..hold = Completer();
+      await tester.tap(find.text('Try again'));
+      await beat(tester);
+      await tester.tap(find.text('Cancel'));
+      await beat(tester);
+      expect(toText, findsOneWidget);
+      await tester.tap(send);
+      await beat(tester);
+      expect(media.delivered, hasLength(1));
+      expect(field, findsOneWidget);
     });
 
     testWidgets('$name: no microphone says why, and it can be tried again', (

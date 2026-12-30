@@ -7,6 +7,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'chat_images.dart';
 import 'transcript_store.dart';
+import 'voice_messages.dart';
 import 'voice_transcript.dart';
 
 /// The voice messages that are on their way to text, one [SpeechFlow] for each
@@ -51,6 +52,14 @@ class VoiceTranscripts {
     return open.flow;
   }
 
+  /// The flow of a recording that is not sent: its text goes into the message
+  /// field and is kept nowhere. The caller closes it.
+  SpeechFlow ofRecording(ChatScope scope, VoiceClip clip) => SpeechFlow(
+    speech,
+    sound: () => speech.audio.ofBytes(clip.bytes, clip.mimeType),
+    memory: _ChatMemory(_store, scope),
+  );
+
   Future<void> _read((ChatScope, String) key, SpeechFlow flow) async {
     final kept = await _store.read(key.$1, key.$2);
     final language = kept == null ? null : speechLanguageOf(kept.languageCode);
@@ -91,11 +100,11 @@ class _Open {
   int users = 0;
 }
 
-class _MessageMemory implements SpeechMemory {
-  const _MessageMemory(this._store, this._scope, this._messageId);
+/// A chat remembers its language.
+class _ChatMemory implements SpeechMemory {
+  const _ChatMemory(this._store, this._scope);
   final TranscriptStore _store;
   final ChatScope _scope;
-  final String _messageId;
 
   @override
   Future<SpeechLanguage?> language() => _store.chatLanguage(_scope);
@@ -103,6 +112,16 @@ class _MessageMemory implements SpeechMemory {
   @override
   Future<void> setLanguage(SpeechLanguage language) =>
       _store.setChatLanguage(_scope, language);
+
+  @override
+  Future<bool> keep(SpeechLanguage language, List<SpeechWord> words) async =>
+      true;
+}
+
+/// And a message its text.
+class _MessageMemory extends _ChatMemory {
+  const _MessageMemory(super.store, super.scope, this._messageId);
+  final String _messageId;
 
   @override
   Future<bool> keep(SpeechLanguage language, List<SpeechWord> words) =>

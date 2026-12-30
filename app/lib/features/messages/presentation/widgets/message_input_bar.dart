@@ -9,6 +9,7 @@ import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/speech/spoken_text.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -18,6 +19,7 @@ import '../../../posts/domain/post_text_rules.dart';
 import '../../../posts/presentation/composer/composer_screen.dart'
     show kComposerInputCap;
 import '../../../posts/presentation/drafts/draft_problem_hint.dart';
+import '../../domain/chat_images.dart' show ChatScope;
 import '../../domain/message_text_rules.dart';
 import '../thread/chat_photo_sender.dart' show ChatFileCopy;
 import '../thread/voice_composer.dart';
@@ -147,6 +149,7 @@ class MessageInputBar extends StatefulWidget {
     this.attachBusy = false,
     this.attachPhotosOnly = true,
     this.voice,
+    this.voiceChat,
     this.onSendVoice,
   });
 
@@ -202,6 +205,10 @@ class MessageInputBar extends StatefulWidget {
   /// takes the Send button's place while the field is empty.
   final VoiceComposer? voice;
 
+  /// The chat [voice] records in, whose language its text is in; null: what is
+  /// recorded cannot become text.
+  final ChatScope? voiceChat;
+
   /// Sends what [voice] recorded.
   final VoidCallback? onSendVoice;
 
@@ -238,6 +245,18 @@ class _MessageInputBarState extends State<MessageInputBar>
   void dispose() {
     _ownFocus.dispose();
     super.dispose();
+  }
+
+  /// Text that was spoken goes where the cursor is, to be read before it is
+  /// sent.
+  void _spoken(String text) {
+    if (!mounted) return;
+    words.value = withSpoken(words.value, text);
+    wordsChanged(words.text);
+    // The field is back after this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -338,6 +357,8 @@ class _MessageInputBarState extends State<MessageInputBar>
             child: voice != null && voice.stage != VoiceStage.idle
                 ? VoiceRecordingBar(
                     voice: voice,
+                    chat: widget.voiceChat,
+                    onText: _spoken,
                     sendButton: _SendButton(
                       icon: DzIcons.arrowRight,
                       tooltip: VoiceRecordCopy.send,
