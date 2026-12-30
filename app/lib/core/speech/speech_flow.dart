@@ -213,6 +213,15 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
     return _pcm = await _sound(reading.future);
   }
 
+  /// Stops everything and forgets the sound and the words, as if nothing had
+  /// been asked for.
+  void reset() {
+    _stop();
+    _pcm = null;
+    _again = null;
+    value = const SpeechIdle();
+  }
+
   void _stop() {
     _run++;
     if (_reading case final reading? when !reading.isCompleted) {

@@ -323,6 +323,21 @@ void main() {
     expect(store.kept[(chat, oneMessage)]!.text, 'नमस्ते आशा');
   });
 
+  testWidgets('the vault closes while the chat is open: the words go, and it '
+      'works again when it is back (another tab had it)', (tester) async {
+    await oneToOne(tester);
+    await tester.tap(transcribe);
+    await tester.pumpAndSettle();
+    expect(find.byKey(SpokenText.textKey), findsOneWidget);
+    transcripts.clearSession();
+    await tester.pumpAndSettle();
+    expect(find.byKey(SpokenText.textKey), findsNothing);
+    expect(speech.engine.released, 1);
+    await tester.tap(transcribe);
+    await tester.pumpAndSettle();
+    expect(shown(tester), 'नमस्ते आशा');
+  });
+
   testWidgets('no button without the flag, or where the device cannot', (
     tester,
   ) async {

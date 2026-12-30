@@ -114,9 +114,13 @@ class ChatTranscripts {
 
   void _drop((ChatScope, String) key) => _open.remove(key)?.flow.dispose();
 
-  /// The vault closed: everything stops, and no word stays in memory.
+  /// The vault closed: everything stops, and no word stays in memory. A bubble
+  /// that still shows keeps its flow, empty: the vault may come back (in a
+  /// browser another tab can have it for a while).
   void clearSession() {
-    [..._open.keys].forEach(_drop);
+    for (final MapEntry(:key, value: open) in [..._open.entries]) {
+      open.users > 0 ? open.flow.reset() : _drop(key);
+    }
     unawaited(speech.engine.release());
   }
 }
