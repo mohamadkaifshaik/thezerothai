@@ -170,6 +170,8 @@ void main() {
           'The post no longer meets the rules.',
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_EXPIRED:
           'It could not be sent in time.',
+      ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS:
+          'This post is too long for Free, and your Plus has ended.',
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_INTERNAL:
           'Something went wrong.',
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_UNSUPPORTED:

@@ -9,6 +9,8 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart'
     show kScheduledUnavailableTitle;
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
+import 'package:dzeroth/features/posts/domain/composer_draft.dart';
+import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
 import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_list.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -19,6 +21,7 @@ import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dar
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -38,8 +41,10 @@ class _MockPostsRepository extends Mock implements PostsRepository {}
 void main() {
   late _MockPostsRepository repo;
   late List<String> cancelled;
+  late FakeDraftsRepository drafts;
 
   setUp(() {
+    drafts = FakeDraftsRepository();
     repo = _MockPostsRepository();
     cancelled = [];
   });
@@ -111,9 +116,7 @@ void main() {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<PostsRepository>.value(value: repo),
-          RepositoryProvider<DraftsRepository>.value(
-            value: FakeDraftsRepository(),
-          ),
+          RepositoryProvider<DraftsRepository>.value(value: drafts),
           RepositoryProvider<UnexpectedErrorReporter>.value(
             value: (error, stack) {},
           ),
@@ -617,6 +620,150 @@ void main() {
     });
   });
 
+  group('a long post whose Plus ended', () {
+    final long = 'word ' * 100;
+    final lapsed = failedScheduledPost(
+      5,
+      failure: ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS,
+      text: long,
+    );
+    const why = 'This post is too long for Free, and your Plus has ended.';
+    const flags = {kFeaturePosts, kFeatureDrafts};
+
+    ComposerDraft draft(int n) => ComposerDraft(
+      id: 'draft-$n',
+      uid: 'uid-1',
+      text: 'draft $n',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    testWidgets('says why and shows its text', (tester) async {
+      stubList((_) => page([lapsed]));
+      await open(tester, flags: flags);
+      expect(find.text(why), findsOneWidget);
+      expect(find.textContaining('word word'), findsOneWidget);
+      expect(find.text('Save as draft'), findsOneWidget);
+      expect(find.text('Dismiss'), findsNothing, reason: 'in the menu');
+    });
+
+    testWidgets('Save as draft keeps every word, then dismisses the row', (
+      tester,
+    ) async {
+      stubList((_) => page([lapsed]));
+      stubCancel((id) {
+        // Only once the words are safe on this device.
+        expect(drafts.rows.single.text, long);
+        return pb.ScheduledPost(
+          scheduledId: id,
+          status: ScheduledPostStatus.SCHEDULED_POST_STATUS_CANCELLED,
+        );
+      });
+      await open(tester, flags: flags);
+      await tester.tap(find.text('Save as draft'));
+      await tester.pumpAndSettle();
+
+      expect(drafts.rows.single.text, long);
+      expect(drafts.rows.single.uid, 'uid-1');
+      expect(cancelled, [lapsed.scheduledId]);
+      expect(find.text(why), findsNothing);
+      expect(find.text('Saved to drafts.'), findsOneWidget);
+    });
+
+    testWidgets('a failed dismiss keeps the row; trying again is safe', (
+      tester,
+    ) async {
+      stubList((_) => page([lapsed]));
+      stubCancel(null, const UnknownApiException('x'));
+      await open(tester, flags: flags);
+      await tester.tap(find.text('Save as draft'));
+      await tester.pumpAndSettle();
+      expect(find.text(why), findsOneWidget);
+      expect(find.textContaining('Saved to drafts. '), findsOneWidget);
+
+      // Edited in the meantime: the second try must not undo it.
+      final edited = drafts.rows.single.copyWith(text: 'shorter now');
+      drafts.rows
+        ..clear()
+        ..add(edited);
+      stubCancel();
+      await tester.tap(find.text('Save as draft'));
+      await tester.pumpAndSettle();
+      expect(drafts.rows.single.text, 'shorter now');
+      expect(find.text(why), findsNothing);
+    });
+
+    testWidgets('with 50 drafts already: the row stays and says why', (
+      tester,
+    ) async {
+      drafts.rows.addAll([for (var n = 0; n < kMaxDrafts; n++) draft(n)]);
+      stubList((_) => page([lapsed]));
+      stubCancel();
+      await open(tester, flags: flags);
+      await tester.tap(find.text('Save as draft'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(kDraftsFullMessage), findsOneWidget);
+      expect(find.text(why), findsOneWidget);
+      expect(cancelled, isEmpty);
+      expect(drafts.rows, hasLength(kMaxDrafts));
+      expect(drafts.rows.first.id, 'draft-0', reason: 'no draft was dropped');
+    });
+
+    testWidgets('Dismiss asks first, since the text goes', (tester) async {
+      stubList((_) => page([lapsed]));
+      stubCancel();
+      await open(tester, flags: flags);
+
+      Future<void> dismiss() async {
+        await tester.tap(find.byTooltip('More options'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Dismiss'));
+        await tester.pumpAndSettle();
+        expect(find.text(kDismissKeptTextTitle), findsOneWidget);
+      }
+
+      await dismiss();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(cancelled, isEmpty);
+      expect(find.text(why), findsOneWidget);
+
+      await dismiss();
+      await tester.tap(find.widgetWithText(AppPillButton, 'Dismiss'));
+      await tester.pumpAndSettle();
+      expect(cancelled, [lapsed.scheduledId]);
+      expect(drafts.rows, isEmpty);
+    });
+
+    testWidgets('with drafts off the text can be copied', (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      stubList((_) => page([lapsed]));
+      await open(tester);
+      expect(find.text('Save as draft'), findsNothing);
+      await tester.tap(find.text('Copy text'));
+      await tester.pumpAndSettle();
+      expect(copied, long);
+      expect(cancelled, isEmpty);
+      expect(find.text(why), findsOneWidget);
+    });
+  });
+
   testWidgets('Back returns to where the user came from', (tester) async {
     stubList((_) => page([]));
     await open(tester);
@@ -637,6 +784,11 @@ void main() {
             failure:
                 ScheduledPostFailure.SCHEDULED_POST_FAILURE_INVALID_CONTENT,
           ),
+          failedScheduledPost(
+            3,
+            failure: ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS,
+            text: 'word ' * 60,
+          ),
         ]),
       );
       await open(
@@ -647,8 +799,10 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       for (final action in [
-        find.byTooltip('More options'),
+        find.byTooltip('More options').first,
+        find.byTooltip('More options').last,
         find.widgetWithText(AppPillButton, 'Dismiss'),
+        find.widgetWithText(AppPillButton, 'Copy text'),
       ]) {
         final rect = tester.getRect(action);
         expectMinTarget(tester, action);

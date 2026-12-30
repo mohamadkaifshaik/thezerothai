@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
@@ -17,6 +19,9 @@ import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../data/drafts_repository.dart';
+import '../../domain/composer_draft.dart';
 import '../../domain/posts_feature_flag.dart';
 import 'scheduled_posts_cubit.dart';
 import 'scheduled_posts_state.dart';
@@ -41,6 +46,17 @@ const kScheduledUnavailableBody = 'Please check back later.';
 const kPostNowTitle = 'Post this now?';
 const kPostNowMessage =
     'It goes out right away instead of at its scheduled time.';
+
+/// The confirmation before a failed post that still has its text is dismissed:
+/// unlike any other failed post, there is something to lose.
+const kDismissKeptTextTitle = 'Dismiss this post?';
+const kDismissKeptTextMessage =
+    "Its text will be deleted. This can't be undone.";
+
+/// Save as draft with no room left: the oldest draft is never dropped for it.
+const kDraftsFullMessage =
+    'You have $kMaxDrafts drafts, the most this device keeps. Delete one, '
+    'then save this post.';
 
 /// The caller's PENDING and FAILED scheduled posts: the failed first, then by
 /// day, oldest first. Cancel a pending one (after a confirmation) or dismiss a
@@ -153,13 +169,78 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
     }
   }
 
+  /// Puts the text the server kept for [item] into the drafts of this device,
+  /// and only then dismisses it. The draft has the item's own id, so a second
+  /// try after a failed dismiss neither doubles it nor undoes an edit made to
+  /// it meanwhile.
+  Future<void> _saveAsDraft(pb.ScheduledPost item) async {
+    final drafts = context.read<DraftsRepository>();
+    final report = context.read<UnexpectedErrorReporter>();
+    final uid = context.read<AuthBloc>().state.user?.uid;
+    if (uid == null) return;
+    String? problem;
+    try {
+      await drafts.purgeExpired(uid);
+      if (await drafts.read(uid, item.scheduledId) == null) {
+        if (await drafts.count(uid) >= kMaxDrafts) {
+          problem = kDraftsFullMessage;
+        } else {
+          final now = DateTime.now();
+          final saved = await drafts.upsert(
+            ComposerDraft(
+              id: item.scheduledId,
+              uid: uid,
+              text: item.text,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+          // Signed out meanwhile: nothing was written, so keep the row.
+          if (saved == DraftSaveResult.skipped) return;
+        }
+      }
+    } catch (error, stack) {
+      report(error, stack);
+      problem = "Couldn't save that draft. Please try again.";
+    }
+    if (!mounted) return;
+    if (problem != null) {
+      showAppSnack(context, problem);
+      return;
+    }
+    final result = await context.read<ScheduledPostsCubit>().remove(item);
+    if (!mounted) return;
+    showAppSnack(
+      context,
+      result.outcome == ScheduledRemovalOutcome.failed
+          ? 'Saved to drafts. ${cancelScheduledErrorMessage(result.error!, dismiss: true)}'
+          : 'Saved to drafts.',
+    );
+  }
+
+  /// Where drafts are off there is nowhere to save it, but the words are still
+  /// the person's.
+  Future<void> _copyText(pb.ScheduledPost item) async {
+    await Clipboard.setData(ClipboardData(text: item.text));
+    if (mounted) showAppSnack(context, 'Text copied.');
+  }
+
   /// Cancel (after a confirmation) or Dismiss (no confirmation: nothing is
-  /// lost) of [item].
+  /// lost, unless the server kept its text) of [item].
   Future<void> _remove(pb.ScheduledPost item) async {
     final failed = scheduledPostFailed(item);
     final cubit = context.read<ScheduledPostsCubit>();
     if (!failed) {
       final confirmed = await showCancelScheduledDialog(context);
+      if (!confirmed || !mounted) return;
+    } else if (scheduledPostKeptText(item)) {
+      final confirmed = await showAppAlertConfirm(
+        context,
+        title: kDismissKeptTextTitle,
+        message: kDismissKeptTextMessage,
+        confirmLabel: 'Dismiss',
+        destructive: true,
+      );
       if (!confirmed || !mounted) return;
     }
     final result = await cubit.remove(item);
@@ -231,6 +312,7 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
     // Edit and Post now need scheduling on for this caller; Cancel and
     // Dismiss only need the list (the route's own rule).
     final canAct = isFeatureEnabled(context, kFeatureScheduledPosts);
+    final draftsOn = isFeatureEnabled(context, kFeatureDrafts);
     return BlocBuilder<ScheduledPostsCubit, ScheduledPostsState>(
       builder: (context, state) {
         final scroll = RefreshIndicator(
@@ -242,7 +324,7 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
               if (state.notice != null &&
                   (!cubit.noticeFromPaging || state.items.isEmpty))
                 SliverToBoxAdapter(child: _notice(state, cubit)),
-              ..._body(state, cubit, canAct: canAct),
+              ..._body(state, cubit, canAct: canAct, draftsOn: draftsOn),
             ],
           ),
         );
@@ -293,6 +375,7 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
     ScheduledPostsState state,
     ScheduledPostsCubit cubit, {
     required bool canAct,
+    required bool draftsOn,
   }) {
     switch (state.status) {
       case ScheduledPostsStatus.loading:
@@ -348,7 +431,12 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
                 text,
                 key: key,
               ),
-              _Row(:final key, :final item) => _row(key, item, canAct: canAct),
+              _Row(:final key, :final item) => _row(
+                key,
+                item,
+                canAct: canAct,
+                draftsOn: draftsOn,
+              ),
             },
           ),
           SliverToBoxAdapter(
@@ -362,7 +450,12 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
     }
   }
 
-  Widget _row(Key key, pb.ScheduledPost item, {required bool canAct}) {
+  Widget _row(
+    Key key,
+    pb.ScheduledPost item, {
+    required bool canAct,
+    required bool draftsOn,
+  }) {
     final failed = scheduledPostFailed(item);
     final selecting = widget.selecting && !failed;
     return ScheduledPostRow(
@@ -375,6 +468,8 @@ class _ScheduledPostsListState extends State<ScheduledPostsList> {
       onRemove: () => _remove(item),
       onEdit: canAct ? () => _edit(item) : null,
       onPostNow: canAct && !_cancelling ? () => _postNow(item) : null,
+      onSaveText: () => draftsOn ? _saveAsDraft(item) : _copyText(item),
+      saveTextLabel: draftsOn ? 'Save as draft' : 'Copy text',
     );
   }
 

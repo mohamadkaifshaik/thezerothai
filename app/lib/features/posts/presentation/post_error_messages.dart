@@ -228,6 +228,8 @@ String scheduledFailureMessage(ScheduledPostFailure failure) {
       'The post no longer meets the rules.',
     ScheduledPostFailure.SCHEDULED_POST_FAILURE_EXPIRED =>
       'It could not be sent in time.',
+    ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS =>
+      'This post is too long for Free, and your Plus has ended.',
     // INTERNAL, UNSUPPORTED, UNSPECIFIED and anything newer.
     _ => 'Something went wrong.',
   };

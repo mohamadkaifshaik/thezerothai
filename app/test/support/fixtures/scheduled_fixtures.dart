@@ -11,7 +11,8 @@ String scheduledId(int n) => n.toRadixString(16).padLeft(32, '0');
 DateTime scheduledBase() => DateTime(DateTime.now().year, 6, 15, 10, 0);
 
 /// A scheduled post as the server returns it. A FAILED or terminal one has no
-/// text and no media, like the real answers.
+/// text and no media, like the real answers; a long post that needs Plus
+/// keeps its text.
 pb.ScheduledPost scheduledPost(
   int n, {
   String text = '',
@@ -26,7 +27,11 @@ pb.ScheduledPost scheduledPost(
   final pending = status == ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING;
   return pb.ScheduledPost(
     scheduledId: scheduledId(n),
-    text: pending ? (text.isEmpty ? 'scheduled $n' : text) : '',
+    text:
+        pending ||
+            failure == ScheduledPostFailure.SCHEDULED_POST_FAILURE_NEEDS_PLUS
+        ? (text.isEmpty ? 'scheduled $n' : text)
+        : '',
     media: [
       if (pending)
         for (var i = 0; i < media; i++)
@@ -47,8 +52,10 @@ pb.ScheduledPost failedScheduledPost(
   ScheduledPostFailure failure =
       ScheduledPostFailure.SCHEDULED_POST_FAILURE_EXPIRED,
   DateTime? publishAt,
+  String text = '',
 }) => scheduledPost(
   n,
+  text: text,
   status: ScheduledPostStatus.SCHEDULED_POST_STATUS_FAILED,
   failure: failure,
   publishAt: publishAt,
