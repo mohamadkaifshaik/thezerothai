@@ -4,7 +4,8 @@
 //  1. expiry: now - publishAt > SCHEDULED_MAX_LATENESS -> FAILED EXPIRED (no reads)
 //  2. schemaVersion above ours -> FAILED UNSUPPORTED; no draft, an unreadable policy or media shape, or text that no
 //     longer parses -> FAILED INVALID_CONTENT (CPU only)
-//  3. the publish transaction (repo_publish_scheduled.go): status, media, mentions, then the post
+//  3. text longer than the author's plan allows now -> FAILED NEEDS_PLUS, which keeps the text and nothing else
+//  4. the publish transaction (repo_publish_scheduled.go): status, media, mentions, then the post
 //
 // Every write outside the transaction (expiry, UNSUPPORTED, INVALID_CONTENT, attempts++, FAILED after the attempts
 // limit or a panic) is an Update with firestore.LastUpdateTime(the query snapshot's UpdateTime). A
@@ -17,8 +18,10 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"github.com/dzeroth/dzeroth/backend/internal/posts/text"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
@@ -70,12 +73,17 @@ func (s *service) sweepItem(ctx context.Context, run runRef, it *ScheduledPost, 
 	}
 
 	// Revalidate paid access at publication, including renewals and revocations.
-	// A confirmed limit violation is invalid content under the current plan;
-	// verification outages use the existing bounded transient retry policy.
+	// A confirmed limit violation means Plus ended: the text is kept for the author
+	// to save (founder decision 2026-12-30). Verification outages use the existing
+	// bounded transient retry policy.
 	if err := s.authorizePostText(ctx, it.UID, params.Draft.Text); err != nil {
 		var policyError *apierr.Error
 		if errors.As(err, &policyError) && policyError.Code == connect.CodeInvalidArgument {
-			s.endItem(ctx, it, ScheduledTransition{To: ScheduledFailed, Failure: FailureInvalidContent}, tally)
+			tr := ScheduledTransition{To: ScheduledFailed, Failure: FailureInvalidContent}
+			if utf8.RuneCountInString(it.Draft.Text) <= text.MaxPaidRunes {
+				tr.Failure, tr.KeepText = FailureNeedsPlus, it.Draft.Text
+			}
+			s.endItem(ctx, it, tr, tally)
 			return
 		}
 		s.transient(ctx, it, err, tally)
