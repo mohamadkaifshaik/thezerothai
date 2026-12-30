@@ -138,6 +138,13 @@ class ComposerCubit extends Cubit<ComposerState>
          ),
        ) {
     _baseline = _base;
+    _openedSession = _session.value;
+    _sessionSub = _session.ended.listen((_) => _sessionHasEnded());
+    // Also the tile's Retry, which the grid calls on the attachments directly.
+    attachments?.stopWhen(() => !_sessionOver);
+    _watchAttachments();
+    // After the session is set: with Plus this emits, and [onChange] asks
+    // whether the session is over.
     revalidateTextLimit();
     _postPolicySub = postPolicyChanges?.listen((_) => revalidateTextLimit());
     if (postTextLimit != null) {
@@ -146,11 +153,6 @@ class ComposerCubit extends Cubit<ComposerState>
         (_) => revalidateTextLimit(),
       );
     }
-    _openedSession = _session.value;
-    _sessionSub = _session.ended.listen((_) => _sessionHasEnded());
-    // Also the tile's Retry, which the grid calls on the attachments directly.
-    attachments?.stopWhen(() => !_sessionOver);
-    _watchAttachments();
   }
 
   /// A reply to [replyToPostId] (thread screen). Replies never appear on
