@@ -36,6 +36,10 @@ paid loses Plus until the settings are back. Leaving the variable unset changes 
 
 Both metrics come from log lines of the same name. The lines hold no user id; `billing_access_changed` has a one-way hash.
 
+**A deleted account's RevenueCat record** goes with it: the log line `billing_customer_delete` says `deleted`, or `retry`
+while RevenueCat is down. `skipped` means the server had no billing settings at the time, so that record is still at
+RevenueCat. The line names nobody; search RevenueCat for customers whose account is gone, and delete them there.
+
 **If Plus checks are unavailable:** open RevenueCat's status page, then look for Firestore errors from the `api` service.
 There is nothing to switch. An answer under 5 minutes old is reused, everyone else is asked to try again, and nobody is
 turned into Free. If RevenueCat is healthy, check that the pinned API key version still exists and still works.
