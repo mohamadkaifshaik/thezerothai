@@ -12,6 +12,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/rigs/vault_session_rig.dart';
 
+/// Fails inside the write, as a full disk does.
+class _Full extends VoiceTranscript {
+  const _Full() : super(languageCode: 'pa', words: const []);
+
+  @override
+  Uint8List encode() => throw StateError('full');
+}
+
 void main() {
   late VaultSession session;
   late VaultTranscriptStore store;
@@ -59,6 +67,11 @@ void main() {
   test('a message that is gone keeps nothing', () async {
     expect(await store.keep(chat, 'gone', said), isFalse);
     expect(await store.read(chat, 'gone'), isNull);
+  });
+
+  test('a write that fails is an error, not a message that is gone', () async {
+    await message('c1', 'm1');
+    await expectLater(store.keep(chat, 'm1', const _Full()), throwsStateError);
   });
 
   test('a chat remembers its language, each its own', () async {

@@ -46,9 +46,11 @@ class VaultTranscriptStore implements TranscriptStore {
     ChatScope scope,
     String messageId,
     VoiceTranscript transcript,
-  ) => _or(
-    false,
-    (_) => _session.runWrite(
+  ) async {
+    if (_session.vault == null) return false;
+    // A write that fails is told: the message is still there, and the text
+    // must not vanish as if it were not.
+    return _session.runWrite(
       (v) => v.transaction(
         (tx) => tx.putTranscript(
           _vaultId(scope),
@@ -57,8 +59,8 @@ class VaultTranscriptStore implements TranscriptStore {
           storedAtMicros: _now().microsecondsSinceEpoch,
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Future<SpeechLanguage?> chatLanguage(ChatScope scope) => _or(null, (v) async {
