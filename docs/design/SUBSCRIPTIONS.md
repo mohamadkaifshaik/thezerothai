@@ -1,8 +1,15 @@
 # Subscription integration
 
-The current launch plan is Free plus a single ₹99/month Plus subscription. See
-[the launch plan and billing flow](../runbooks/REVENUECAT_FLUTTER_SETUP.md). The entries below
-record earlier implementation stages and former pricing.
+**What is sold:** Free, and one Plus subscription at ₹99 a month. Plus gives posts up to 15,000 characters, publishing
+articles, scheduling posts and a teal tick. Everything social is free. The one list of what Plus gives is
+`billing.CapabilitiesFor` (`backend/internal/billing/policy.go`); the server checks it at each action.
+
+**Who can buy it** is the `plus_sales` flag, on top of the store configuration. Closing sales never touches someone who
+pays. Switches, alerts and support answers are in [Running Dzeroth Plus](../runbooks/PLUS_OPERATIONS.md), and the billing
+flow is in [the setup guide](../runbooks/REVENUECAT_FLUTTER_SETUP.md).
+
+**Everything below is history.** Each entry says what was true on its date. Where one differs from the lines above, or
+from the code, go by those. In particular, no yearly price, no Premium tier and no blue Plus tick is current.
 
 ## Premium audit Phase D: production test suite (2026-12-19)
 
@@ -88,6 +95,11 @@ record earlier implementation stages and former pricing.
   erased with the binding). The `billing_webhook_failed` log metric counts refused
   or unstored deliveries and stuck recovery; prod alerts on more than 3 in 30
   minutes.
+
+# Before the single Plus plan (November 2026)
+
+The entries from here on were written while Dzeroth planned two paid tiers and other prices. They explain how the billing
+code came to be; none of their plans or prices is current.
 
 ## Security audit fixes (2026-11-12)
 
