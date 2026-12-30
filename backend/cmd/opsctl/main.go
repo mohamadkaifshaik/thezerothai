@@ -178,7 +178,9 @@ type backends struct {
 	// authBaselineStore and authBaselineClient serve `identity auth-baseline backfill|rebaseline`.
 	authBaselineStore  identity.AuthBaselineStore
 	authBaselineClient identity.AuthBaselineClient
-	close              func()
+	// returnCohort serves `identity return-rate` (read-only).
+	returnCohort returnCohortReader
+	close        func()
 }
 
 type opener func(ctx context.Context, project string) (*backends, error)
@@ -311,6 +313,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		handles:            identityRepo,
 		authBaselineStore:  identityRepo,
 		authBaselineClient: authClient,
+		returnCohort:       identityRepo,
 		close:              func() { _ = client.Close() },
 	}, nil
 }
@@ -333,7 +336,7 @@ const usage = `usage:
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
   opsctl count-unscreened-media --project P   (read-only; one count query: media still READY_UNSCREENED, which nothing
                           produces any more; the read paths that accept it can go once this is 0 in every project)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + challengesUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + rankingsUsage + staffUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + challengesUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + identityReturnRateUsage + waitlistUsage + rankingsUsage + staffUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).

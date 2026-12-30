@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
@@ -49,12 +50,24 @@ func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Ti
 	return tier, nil
 }
 
+// schedulePosts guards SchedulePost and UpdateScheduledPost (posts.Deps.ScheduleAccess).
+func (a verifiedBillingAccess) schedulePosts(ctx context.Context, uid string) error {
+	tier, err := a.tier(ctx, uid)
+	if err != nil {
+		return err
+	}
+	if !billing.CapabilitiesFor(tier, billing.LaunchFeatures).SchedulePosts {
+		return apierr.SubscriptionRequired(posts.ScheduledPostsPlusFeature)
+	}
+	return nil
+}
+
 func (a verifiedBillingAccess) postTextLimit(ctx context.Context, uid string) (int, error) {
 	tier, err := a.tier(ctx, uid)
 	if err != nil {
 		return 0, err
 	}
-	return billing.CapabilitiesFor(tier, billing.FeatureAvailability{LongPosts: true}).MaxPostRunes, nil
+	return billing.CapabilitiesFor(tier, billing.LaunchFeatures).MaxPostRunes, nil
 }
 
 func (a verifiedBillingAccess) publishArticle(ctx context.Context, uid string) error {
@@ -62,7 +75,7 @@ func (a verifiedBillingAccess) publishArticle(ctx context.Context, uid string) e
 	if err != nil {
 		return err
 	}
-	if !billing.CapabilitiesFor(tier, billing.FeatureAvailability{Articles: true}).PublishArticle {
+	if !billing.CapabilitiesFor(tier, billing.LaunchFeatures).PublishArticle {
 		return apierr.SubscriptionRequired("articles")
 	}
 	return nil
