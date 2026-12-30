@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -204,13 +205,73 @@ func TestPlusOverrideReportsVerifiedPlusWithoutBilling(t *testing.T) {
 	}
 	m := r.Msg
 	if m.Tier != billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS || m.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_VERIFIED ||
-		m.PurchasesAvailable || !m.VerifiedAt.AsTime().Equal(now) || !m.AccessUntil.AsTime().Equal(now.Add(MaxVerificationAge)) || m.PolicyVersion != PolicyVersion {
+		m.PurchasesAvailable || !isPlusCapabilities(m.Capabilities) || !m.VerifiedAt.AsTime().Equal(now) || !m.AccessUntil.AsTime().Equal(now.Add(MaxVerificationAge)) || m.PolicyVersion != PolicyVersion {
 		t.Fatalf("allowlisted caller: %v", m)
 	}
 	r, err = s.GetMySubscription(authn.WithClaims(context.Background(), authn.Claims{UID: "other"}), connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
 	if err != nil || r.Msg.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE || r.Msg.Tier == billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS {
 		t.Fatalf("other caller: %v, %v", r, err)
 	}
+}
+
+func isPlusCapabilities(c *billingv1.PlanCapabilities) bool {
+	return c != nil && c.MaxPostRunes == 15000 && c.PublishArticles && c.SchedulePosts
+}
+
+func isFreeCapabilities(c *billingv1.PlanCapabilities) bool {
+	return c != nil && c.MaxPostRunes == 280 && !c.PublishArticles && !c.SchedulePosts
+}
+
+// The capabilities are a hint from the same policy the paid checks use: Free without a binding, Plus once verified, and
+// none at all while the provider cannot be asked, so the app never reads an outage as Free.
+func TestStatusCapabilitiesFollowTheVerifiedTier(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	free := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now}
+	plus := free
+	plus.Grants = []Grant{{PlusEntitlement, now.Add(time.Hour)}}
+	premium := free
+	premium.Grants = []Grant{{PremiumEntitlement, now.Add(time.Hour)}}
+	stale := plus
+	stale.VerifiedAt = now.Add(-MaxVerificationAge)
+	for _, tc := range []struct {
+		name      string
+		snapshot  Snapshot
+		lookupErr error
+		provider  Provider
+		want      func(*billingv1.PlanCapabilities) bool
+	}{
+		{name: "no binding is Free", lookupErr: ErrNotFound, want: isFreeCapabilities},
+		{name: "verified Free", snapshot: free, want: isFreeCapabilities},
+		{name: "verified Plus", snapshot: plus, want: isPlusCapabilities},
+		{name: "a historical Premium keeps Plus's", snapshot: premium, want: isPlusCapabilities},
+		{name: "store read fails", lookupErr: errors.New("firestore down"), want: func(c *billingv1.PlanCapabilities) bool { return c == nil }},
+		{name: "provider down", snapshot: stale, provider: failingProvider{}, want: func(c *billingv1.PlanCapabilities) bool { return c == nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ids, _ := NewIdentityService(bindingStoreFunc(func(_ context.Context, b Binding) (Binding, error) { return b, nil }), b.Environment, nil)
+			provider := tc.provider
+			if provider == nil {
+				provider = recheckProvider{tc.snapshot}
+			}
+			reconciler, err := NewReconciler(recheckStore{b}, provider, func() time.Time { return now })
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := NewServer(ids, verificationReaderFunc(func(context.Context, string) (Binding, Snapshot, error) { return b, tc.snapshot, tc.lookupErr }), reconciler)
+			s.now = func() time.Time { return now }
+			r, err := s.GetMySubscription(authn.WithClaims(context.Background(), authn.Claims{UID: b.UID}), connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
+			if err != nil || !tc.want(r.Msg.Capabilities) {
+				t.Fatalf("capabilities = %v, err = %v", r, err)
+			}
+		})
+	}
+}
+
+type failingProvider struct{}
+
+func (failingProvider) GetCustomer(context.Context, Binding) (Snapshot, error) {
+	return Snapshot{}, ErrUnavailable
 }
 
 type verificationReaderFunc func(context.Context, string) (Binding, Snapshot, error)

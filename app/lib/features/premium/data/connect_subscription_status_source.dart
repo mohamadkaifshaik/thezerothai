@@ -67,6 +67,9 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
       verifiedAt: window.verifiedAt,
       validUntil: window.validUntil,
       purchasesAvailable: response.purchasesAvailable,
+      capabilities: response.hasCapabilities()
+          ? capabilitiesFromWire(response.capabilities)
+          : null,
     );
   }
 
@@ -83,6 +86,18 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
     return response.appUserId;
   }
 }
+
+/// Null for a list without a usable post limit, so a damaged answer falls back
+/// to the tier's shipped limits instead of blocking every post.
+@visibleForTesting
+SubscriptionCapabilities? capabilitiesFromWire(wire.PlanCapabilities list) =>
+    list.maxPostRunes <= 0
+    ? null
+    : SubscriptionCapabilities(
+        maxPostRunes: list.maxPostRunes,
+        publishArticles: list.publishArticles,
+        schedulePosts: list.schedulePosts,
+      );
 
 /// Re-anchors the server's verification window to the device clock (Premium
 /// audit P2-5). [SubscriptionAccess.effectiveTier] compares these times with

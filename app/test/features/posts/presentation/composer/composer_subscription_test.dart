@@ -28,6 +28,17 @@ void main() {
       PostDraftProblem.tooManyLines,
     );
   });
+  test("the server's limit counts whatever its number", () {
+    final draft = analyzePostDraft('a' * 9001, maxCodePoints: 9000);
+    expect(draft.maxCodePoints, 9000);
+    expect(draft.problem, PostDraftProblem.tooLong);
+    expect(analyzePostDraft('a' * 9000, maxCodePoints: 9000).problem, isNull);
+  });
+  test('a limit outside the bounds counts as 280', () {
+    for (final limit in [-1, 0, 279, kMaxPaidPostCodePoints + 1]) {
+      expect(analyzePostDraft('a', maxCodePoints: limit).maxCodePoints, 280);
+    }
+  });
   test('downgrade preserves text and blocks send before RPC', () async {
     final repo = _Posts();
     var limit = 15000;
