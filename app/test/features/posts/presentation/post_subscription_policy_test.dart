@@ -19,12 +19,16 @@ class _Repository
     implements SubscriptionRepository, HostedSubscriptionRepository {
   int accessLoads = 0;
 
+  /// What the server answers; null is a Free account that never subscribed.
+  SubscriptionAccess Function(String uid)? access;
+
   @override
   bool get hasStoreUi => true;
 
   @override
   Future<SubscriptionAccess> getAccess(String uid) async {
     accessLoads++;
+    if (access case final answer?) return answer(uid);
     return SubscriptionAccess(
       uid: uid,
       tier: SubscriptionTier.free,
@@ -118,6 +122,84 @@ void main() {
     when(() => auth.state).thenReturn(_signedIn('a'));
     final context = await pump(tester, withCubit: false);
     expect(subscriptionCanUpsell(context), isFalse);
+  });
+
+  SubscriptionAccess plus(
+    String uid, {
+    SubscriptionCapabilities? capabilities,
+  }) => SubscriptionAccess(
+    uid: uid,
+    tier: SubscriptionTier.plus,
+    verification: SubscriptionVerification.verified,
+    verifiedAt: clock,
+    validUntil: clock.add(const Duration(minutes: 15)),
+    capabilities: capabilities,
+  );
+
+  testWidgets("the composer's limit and scheduling follow the server's list", (
+    tester,
+  ) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    repo.access = (uid) => plus(
+      uid,
+      capabilities: const SubscriptionCapabilities(
+        maxPostRunes: 9000,
+        publishArticles: true,
+        schedulePosts: false,
+      ),
+    );
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(subscriptionPostLimit(context), 9000);
+    expect(subscriptionCanSchedule(context), isFalse);
+  });
+
+  testWidgets('Plus from an older server keeps the shipped limits', (
+    tester,
+  ) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    repo.access = plus;
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(subscriptionPostLimit(context), 15000);
+    expect(subscriptionCanSchedule(context), isTrue);
+  });
+
+  testWidgets("Free, and another account's Plus, get Free's limits", (
+    tester,
+  ) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(subscriptionPostLimit(context), 280);
+    expect(subscriptionCanSchedule(context), isFalse);
+
+    repo.access = plus;
+    await cubit.setAccount('b');
+    expect(subscriptionPostLimit(context), 280);
+    expect(subscriptionCanSchedule(context), isFalse);
+  });
+
+  testWidgets('a failed check is not asked again at once, although an open '
+      'composer reads its limit on every status change', (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    repo.access = (_) => throw StateError('offline');
+    await cubit.setAccount('a');
+    expect(repo.accessLoads, 1);
+    final context = await pump(tester);
+    final changes = subscriptionPostChanges(
+      context,
+    )!.listen((_) => subscriptionPostLimit(context));
+    addTearDown(changes.cancel);
+
+    subscriptionPostLimit(context);
+    await tester.pump();
+    expect(repo.accessLoads, 1);
+
+    clock = clock.add(const Duration(seconds: 10));
+    subscriptionPostLimit(context);
+    await tester.pump();
+    expect(repo.accessLoads, 2);
   });
 
   testWidgets('subscriptionPostLimit refreshes stale status', (tester) async {

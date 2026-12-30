@@ -7,6 +7,10 @@ import '../../../core/text/nfc.dart';
 /// fixture `testdata/post_text_grammar.json` (`normalise` rows) pins both.
 const kMaxPostCodePoints = 280;
 
+/// The longest text the server parses for any account (`text.MaxPaidRunes`).
+/// What this account may post is `subscriptionPostLimit`, never this.
+const kMaxPaidPostCodePoints = 15000;
+
 /// At most 10 lines, i.e. at most 9 `\n` (D9 step 8).
 const kMaxPostLines = 10;
 
@@ -122,17 +126,17 @@ bool _isTrimmable(int r) => _isGoSpace(r) || _isTrimInvisible(r);
 /// Applies D9 steps 2-8 to [raw]. Pure; cheap enough for every keystroke
 /// (the composer caps its input length).
 ///
-/// [maxCodePoints] is 280, or one of the longer caps: 3000 and 15000 (paid
-/// posts) and 4000 (an end-to-end encrypted message, whose text the server
-/// never reads). [maxLines] is 10, or 100 for an encrypted message.
+/// [maxCodePoints] is 280 or a longer cap: the account's own post limit, which
+/// the server sets, or 4000 for an end-to-end encrypted message, whose text the
+/// server never reads. Anything outside 280 to [kMaxPaidPostCodePoints], the
+/// bound the server parses against, counts as 280. [maxLines] is 10, or 100 for an encrypted message.
 PostDraft analyzePostDraft(
   String raw, {
   int maxCodePoints = kMaxPostCodePoints,
   int maxLines = kMaxPostLines,
 }) {
-  if (maxCodePoints != 3000 &&
-      maxCodePoints != 4000 &&
-      maxCodePoints != 15000) {
+  if (maxCodePoints < kMaxPostCodePoints ||
+      maxCodePoints > kMaxPaidPostCodePoints) {
     maxCodePoints = kMaxPostCodePoints;
   }
   if (maxLines != 100) maxLines = kMaxPostLines;

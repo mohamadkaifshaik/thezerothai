@@ -570,6 +570,24 @@ void main() {
       expect(timed.state.phase, SubscriptionPhase.ready);
     });
 
+    test('refreshIfStale waits retryAfter once a check failed', () async {
+      const wait = Duration(seconds: 10);
+      repo.access = (uid) async => throw StateError('offline');
+      await timed.setAccount('a');
+      await timed.refreshIfStale(retryAfter: wait);
+      expect(repo.accessLoads, 1);
+      clock = _now.add(wait);
+      await timed.refreshIfStale(retryAfter: wait);
+      expect(repo.accessLoads, 2);
+
+      // A success ends the wait.
+      repo.access = (uid) async => _free(uid);
+      await timed.refresh();
+      clock = clock.add(const Duration(minutes: 11));
+      await timed.refreshIfStale(retryAfter: wait);
+      expect(repo.accessLoads, 4);
+    });
+
     test('refreshIfStale runs one fetch at a time', () async {
       await timed.setAccount('a');
       clock = _now.add(const Duration(minutes: 11));

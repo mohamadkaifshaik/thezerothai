@@ -82,6 +82,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   };
 
   void _unavailable(String uid) {
+    _failedAt = _now();
     emit(
       SubscriptionState(
         phase: _awaitingPurchase ?? SubscriptionPhase.unavailable,
@@ -92,6 +93,9 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   }
 
   DateTime? _fetchedAt;
+
+  /// When the last check failed; null once one succeeded.
+  DateTime? _failedAt;
   Future<void>? _inFlight;
   int? _refreshEpoch;
   Future<void>? _offeringsInFlight;
@@ -114,6 +118,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     _generation++;
     _localAttempt = null;
     _fetchedAt = null;
+    _failedAt = null;
     _inFlight = null;
     _offeringsInFlight = null;
     _offeringsRequested = false;
@@ -186,6 +191,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
           : const <SubscriptionOffering>[];
       if (!_current(uid, generation, epoch)) return;
       _fetchedAt = _now();
+      _failedAt = null;
       emit(
         SubscriptionState(
           phase: _awaitingPurchase ?? SubscriptionPhase.ready,
@@ -315,10 +321,21 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   /// lapse while the app stays open. One fetch at a time; nothing while signed
   /// out, loading or mid-purchase. A purchase that is verifying is refetched,
   /// so Plus arrives without a manual refresh once the server confirms it.
-  Future<void> refreshIfStale({Duration maxAge = const Duration(minutes: 10)}) {
+  ///
+  /// After a failed check it waits [retryAfter] before it asks again. A caller
+  /// that runs on every change of [state] needs that: a failure is a change
+  /// too, so without it one failure would ask again at once, without end.
+  Future<void> refreshIfStale({
+    Duration maxAge = const Duration(minutes: 10),
+    Duration retryAfter = Duration.zero,
+  }) {
     final running = _inFlight;
     if (running != null && _refreshEpoch == _sessionEpoch.value) return running;
     final fetched = _fetchedAt;
+    final failed = _failedAt;
+    if (failed != null && _now().difference(failed).abs() < retryAfter) {
+      return Future.value();
+    }
     if (isClosed ||
         state.uid == null ||
         state.phase == SubscriptionPhase.loading ||

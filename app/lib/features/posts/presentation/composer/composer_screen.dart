@@ -55,6 +55,7 @@ import '../../data/posts_repository.dart';
 import '../../domain/composer_attachment_rules.dart';
 import '../../domain/composer_draft.dart';
 import '../../domain/content_label.dart';
+import '../../domain/post_text_rules.dart';
 import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_audience.dart';
 import '../../domain/viewer_author_snapshot.dart';
@@ -98,7 +99,7 @@ const kCommunityNotAddedMessage = kCommunityNotAddedText;
 
 /// Absolute paid text bound. The current verified tier controls the counter
 /// and submit rules; a huge paste never makes every keystroke expensive.
-const kComposerInputCap = 15000;
+const kComposerInputCap = kMaxPaidPostCodePoints;
 
 /// `/compose`: write a text post. 280 code points counted after NFC
 ///At most 10 lines; Post is disabled otherwise. The server
