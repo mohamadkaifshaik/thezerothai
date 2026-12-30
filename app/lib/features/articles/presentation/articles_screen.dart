@@ -112,6 +112,7 @@ import '../../../shared/widgets/post/card/post_card.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
+import '../../../shared/widgets/speech/dictation_button.dart';
 import 'widgets/article_cover_placeholder.dart';
 import 'widgets/article_image_block.dart';
 import 'widgets/article_reader_skeleton.dart';

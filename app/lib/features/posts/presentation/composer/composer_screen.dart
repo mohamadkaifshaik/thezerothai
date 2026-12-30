@@ -1301,6 +1301,7 @@ class _ComposerViewState extends State<_ComposerView>
           ),
         ),
       emojiTool(enabled: !submitting),
+      dictationTool(enabled: !submitting),
       // A time already set can always be changed or removed.
       if (snapshot.canSchedule &&
           (snapshot.scheduling || offer != ScheduleOffer.hidden))

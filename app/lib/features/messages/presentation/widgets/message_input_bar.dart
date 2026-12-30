@@ -15,6 +15,7 @@ import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../../shared/widgets/speech/dictation_button.dart';
 import '../../../posts/domain/post_text_rules.dart';
 import '../../../posts/presentation/composer/composer_screen.dart'
     show kComposerInputCap;
@@ -393,15 +394,50 @@ class _MessageInputBarState extends State<MessageInputBar>
                       Expanded(
                         child: _Pill(
                           minHeight: height,
-                          end: AppIconButton(
-                            key: MessageInputBar.emojiKey,
-                            icon: showEmoji ? DzIcons.keyboard : DzIcons.smile,
-                            tooltip: showEmoji ? 'Show keyboard' : 'Add emoji',
-                            dimension: 38,
-                            color: colors.onSurfaceVariant,
-                            onPressed: widget.enabled
-                                ? () => togglePanel(ComposerPanel.emoji)
-                                : null,
+                          end: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              DictationButton(
+                                controller: widget.controller,
+                                onChanged: wordsChanged,
+                                enabled: widget.enabled,
+                                onStart: () => unawaited(
+                                  maybeVoicePlayer(context)?.stop(),
+                                ),
+                                // The microphone beside it records a message.
+                                icon: DzIcons.text,
+                                builder:
+                                    ({
+                                      required icon,
+                                      required tooltip,
+                                      required on,
+                                      required onPressed,
+                                    }) => AppIconButton(
+                                      icon: icon,
+                                      tooltip: tooltip,
+                                      dimension: 38,
+                                      color: on
+                                          ? colors.surface
+                                          : colors.onSurfaceVariant,
+                                      background: on ? accent : null,
+                                      onPressed: onPressed,
+                                    ),
+                              ),
+                              AppIconButton(
+                                key: MessageInputBar.emojiKey,
+                                icon: showEmoji
+                                    ? DzIcons.keyboard
+                                    : DzIcons.smile,
+                                tooltip: showEmoji
+                                    ? 'Show keyboard'
+                                    : 'Add emoji',
+                                dimension: 38,
+                                color: colors.onSurfaceVariant,
+                                onPressed: widget.enabled
+                                    ? () => togglePanel(ComposerPanel.emoji)
+                                    : null,
+                              ),
+                            ],
                           ),
                           child: Focus(
                             onKeyEvent: _onKey,

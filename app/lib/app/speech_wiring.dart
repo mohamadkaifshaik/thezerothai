@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:http/http.dart' as http;
 
+import '../core/speech/mic_samples.dart';
 import '../core/speech/speech_audio.dart';
 import '../core/speech/speech_engine.dart';
 import '../core/speech/speech_pack_downloader.dart';
@@ -35,6 +36,7 @@ SpeechService buildSpeech({
   return SpeechService(
     engine: createSpeechEngine(store),
     audio: createSpeechAudio(),
+    mic: DeviceMicSamples(),
     store: store,
     downloader: SpeechPackDownloader(
       store: store,

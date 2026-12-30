@@ -21,6 +21,8 @@ import 'package:dzeroth/features/messages/presentation/widgets/voice_message.dar
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/core/speech/speech_service.dart';
+import 'package:dzeroth/shared/widgets/speech/dictation_button.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,7 +50,7 @@ void main() {
     media = FakeChatMedia();
     mic = FakeVoiceRecorder();
     player = FakeVoicePlayer();
-    speech = FakeSpeech(here: packsFor(['hi']));
+    speech = FakeSpeech(here: packsFor(['hi']), spoken: const [Locale('hi')]);
     transcripts = ChatTranscripts(
       speech: speech.service,
       images: media.images,
@@ -74,6 +76,7 @@ void main() {
     RepositoryProvider<VoiceRecorder>.value(value: mic),
     RepositoryProvider<VoicePlayer>.value(value: player),
     RepositoryProvider<ChatTranscripts>.value(value: transcripts),
+    RepositoryProvider<SpeechService>.value(value: speech.service),
   ];
 
   Future<void> oneToOne(
@@ -324,6 +327,23 @@ void main() {
       expect(find.byKey(VoiceRecordingBar.discardKey), findsNothing);
       expect(send, findsOneWidget);
       expect(media.delivered, isEmpty);
+    });
+
+    testWidgets('$name: a message is spoken instead of typed, and sending it '
+        'switches the microphone off', (tester) async {
+      await open(tester, on: {...flags, kFeatureLocalDictation});
+      player.state.value = const VoicePlayback(id: 'x', playing: true);
+      await tester.tap(find.byKey(DictationButton.buttonKey));
+      await beat(tester);
+      expect(player.calls, contains('stop'));
+      speech.engine.live!.add((finished: wordsOf('नमस्ते'), open: ''));
+      await beat(tester);
+      expect(tester.widget<TextField>(field).controller!.text, 'नमस्ते');
+      expect(speech.mic.on, isTrue);
+      await tester.tap(send);
+      await beat(tester);
+      expect(speech.mic.on, isFalse);
+      expect(tester.widget<TextField>(field).controller!.text, '');
     });
 
     testWidgets('$name: a recording that cannot be written down is still '

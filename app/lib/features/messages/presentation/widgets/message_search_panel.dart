@@ -17,6 +17,7 @@ import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart
 import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/speech/dictation_button.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -289,6 +290,11 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
               autofocus: true,
               hint: _oneChat ? 'Search this conversation' : kMessageSearchHint,
               onChanged: _cubit.setQuery,
+              beside: DictationButton(
+                controller: _text,
+                stopAtPause: true,
+                onChanged: _cubit.setQuery,
+              ),
             ),
           ),
         ],

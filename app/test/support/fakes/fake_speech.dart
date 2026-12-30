@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' show Locale;
 
+import 'package:dzeroth/core/speech/mic_samples.dart';
 import 'package:dzeroth/core/speech/speech_audio.dart';
 import 'package:dzeroth/core/speech/speech_engine.dart';
 import 'package:dzeroth/core/speech/speech_flow.dart';
@@ -85,7 +86,10 @@ class FakeSpeechEngine implements SpeechEngine {
         if (!out.isClosed) unawaited(out.close());
       },
     );
-    out.onCancel = hearing.cancel;
+    // Not its future: that one ends outside the clock of a widget test.
+    out.onCancel = () {
+      unawaited(hearing.cancel());
+    };
     return out.stream;
   }
 
@@ -119,6 +123,35 @@ class FakeSpeechAudio implements SpeechAudio {
   }) async {
     sources.add((source, start, length));
     return _sound();
+  }
+}
+
+/// A microphone that is only switched on and off.
+class FakeMicSamples implements MicSamples {
+  MicStart answer = MicStart.listening;
+
+  /// [start] waits for it.
+  Completer<void>? asking;
+  int started = 0;
+  StreamController<Float32List>? sound;
+  bool get on => sound != null;
+
+  @override
+  Future<(MicStart, Stream<Float32List>)> start() async {
+    await asking?.future;
+    if (answer != MicStart.listening) {
+      return (answer, const Stream<Float32List>.empty());
+    }
+    started++;
+    sound = StreamController<Float32List>();
+    return (answer, sound!.stream);
+  }
+
+  @override
+  Future<void> stop() async {
+    final sound = this.sound;
+    this.sound = null;
+    if (sound != null) unawaited(sound.close());
   }
 }
 
@@ -212,6 +245,7 @@ class FakeSpeech {
     service = SpeechService(
       engine: engine,
       audio: audio,
+      mic: mic,
       store: packs,
       downloader: packs,
       spoken: SpokenLanguages(
@@ -224,6 +258,7 @@ class FakeSpeech {
 
   final engine = FakeSpeechEngine();
   final audio = FakeSpeechAudio();
+  final mic = FakeMicSamples();
   final FakeSpeechPacks packs;
   final settings = <String, String>{};
   late final SpeechService service;

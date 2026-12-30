@@ -4,19 +4,24 @@ import 'dart:typed_data';
 import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/speech/speech_flow.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
+import 'package:dzeroth/core/speech/speech_service.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_videos.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
+import 'package:dzeroth/features/messages/domain/message_text_rules.dart';
 import 'package:dzeroth/features/messages/domain/voice_messages.dart';
 import 'package:dzeroth/features/messages/domain/voice_transcript.dart';
 import 'package:dzeroth/features/messages/domain/chat_transcripts.dart';
 import 'package:dzeroth/features/messages/presentation/thread/attachment_view.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/chat_video.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/settings/presentation/speech_settings_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/primitives/inputs/app_search_box.dart';
+import 'package:dzeroth/shared/widgets/speech/dictation_button.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_language_sheet.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_setup_sheet.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -216,6 +221,53 @@ void main() {
       expect(await faintInk(tester), isEmpty);
     });
   }
+
+  pictureScreen('dictation', (tester, look) async {
+    final speech = FakeSpeech(
+      here: packsFor(['hi']),
+      spoken: [const Locale('hi')],
+    );
+    final search = TextEditingController();
+    final message = TextEditingController();
+    await show(
+      tester,
+      look,
+      RepositoryProvider<SpeechService>.value(
+        value: speech.service,
+        child: BlocProvider<OnboardingBloc>.value(
+          value: onboardingWithFlags({kFeatureLocalDictation}),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: AppSearchBox(
+                  hint: 'Search messages',
+                  controller: search,
+                  beside: DictationButton(controller: search),
+                ),
+              ),
+              const Spacer(),
+              MessageInputBar(
+                controller: message,
+                hintText: 'Message',
+                onChanged: (_) {},
+                onSubmit: () {},
+                draft: analyzeMessageDraft('On my way', encrypted: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(DictationButton.buttonKey).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    speech.engine.live!.add((finished: wordsOf('On my way'), open: ''));
+    await tester.pump();
+    await tester.tap(find.byKey(DictationButton.buttonKey).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText]);
 
   pictureScreen('speech_setup', (tester, look) async {
     final speech = FakeSpeech();

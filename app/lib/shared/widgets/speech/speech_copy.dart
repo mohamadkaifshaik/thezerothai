@@ -1,3 +1,4 @@
+import '../../../core/speech/dictation.dart' show DictationProblem;
 import '../../../core/speech/speech_flow.dart';
 import '../../../core/speech/speech_languages.dart';
 
@@ -22,6 +23,21 @@ abstract final class SpeechCopy {
   static const setupLanguage = 'Which language do you hear most?';
   static const languages = 'Language';
   static const findLanguage = 'Find a language';
+
+  static const dictate = 'Speak to type';
+  static const stopDictating = 'Stop listening';
+  static const micDenied =
+      "DZEROTH can't use the microphone. Allow it in your device's settings.";
+  static const micUnavailable = "Couldn't use the microphone. Try again.";
+
+  static String listening(SpeechLanguage language) =>
+      'Listening in ${language.name}';
+
+  static String dictation(DictationProblem problem) => switch (problem) {
+    DictationProblem.denied => micDenied,
+    DictationProblem.unavailable => micUnavailable,
+    DictationProblem.failed => "Couldn't go on listening. Try again.",
+  };
 
   static String working(double done) => switch ((done * 100).floor()) {
     0 => 'Transcribing\u2026',

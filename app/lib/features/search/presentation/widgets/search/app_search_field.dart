@@ -17,6 +17,7 @@ import '../../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/primitives/inputs/app_search_box.dart';
+import '../../../../../shared/widgets/speech/dictation_button.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -323,18 +324,29 @@ class _AppSearchFieldState extends State<AppSearchField> {
                       decoration: AppSearchBox.decoration(
                         context,
                         hint: widget.hintText,
-                        suffix: ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _text,
-                          builder: (context, value, _) => value.text.isEmpty
-                              ? widget.trailing ?? const SizedBox.shrink()
-                              : AppSearchClear(
-                                  onPressed: () {
-                                    _text.clear();
-                                    _active = -1;
-                                    cubit.textChanged('');
-                                    _focus.requestFocus();
-                                  },
-                                ),
+                        suffix: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DictationButton(
+                              controller: _text,
+                              stopAtPause: true,
+                              onChanged: cubit.textChanged,
+                              onEnd: _submitText,
+                            ),
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _text,
+                              builder: (context, value, _) => value.text.isEmpty
+                                  ? widget.trailing ?? const SizedBox.shrink()
+                                  : AppSearchClear(
+                                      onPressed: () {
+                                        _text.clear();
+                                        _active = -1;
+                                        cubit.textChanged('');
+                                        _focus.requestFocus();
+                                      },
+                                    ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

@@ -27,6 +27,7 @@ class AppSearchBox extends StatefulWidget {
     this.helperFor,
     this.autofocus = false,
     this.trailing,
+    this.beside,
   });
 
   final String hint;
@@ -44,6 +45,9 @@ class AppSearchBox extends StatefulWidget {
   /// Takes the place of Clear while there is text (the inbox offers a search
   /// in the messages themselves).
   final Widget? trailing;
+
+  /// At the end of the box, with text and without, before [trailing] or Clear.
+  final Widget? beside;
 
   /// Clear space above and below the drawn pill that is still the box's: its
   /// touch target and its semantic bounds.
@@ -159,9 +163,16 @@ class _AppSearchBoxState extends State<AppSearchBox> {
             context,
             hint: widget.hint,
             helper: widget.helperFor?.call(value.text),
-            suffix: value.text.isEmpty
+            suffix: value.text.isEmpty && widget.beside == null
                 ? null
-                : widget.trailing ?? AppSearchClear(onPressed: _clear),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ?widget.beside,
+                      if (value.text.isNotEmpty)
+                        widget.trailing ?? AppSearchClear(onPressed: _clear),
+                    ],
+                  ),
           ),
         ),
       ),

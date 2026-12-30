@@ -82,6 +82,19 @@ extension _ArticlesToolbar on _ArticlesScreenState {
             _glyph(DzIcons.image),
             () => _insertBlock(ArticleBlockKind.image),
           ),
+        if (active != null &&
+            active.kind != ArticleBlockKind.image &&
+            active.kind != ArticleBlockKind.divider &&
+            active.kind != ArticleBlockKind.unknown)
+          DictationButton(
+            controller: active.controller,
+            builder: ({
+              required icon,
+              required tooltip,
+              required on,
+              required onPressed,
+            }) => _tool(tooltip, _glyph(icon), onPressed, selected: on),
+          ),
         if (phone) ...[
           _styleMenu(kind, marks, phone: true),
           _tool(
@@ -216,7 +229,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
   Widget _tool(
     String name,
     Widget glyph,
-    VoidCallback action, {
+    VoidCallback? action, {
     bool? selected,
   }) => IconButton(
     tooltip: name,

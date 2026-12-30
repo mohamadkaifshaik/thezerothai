@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'mic_samples.dart';
 import 'speech_audio.dart';
 import 'speech_engine.dart';
 import 'speech_languages.dart';
@@ -23,6 +24,7 @@ class SpeechService {
   SpeechService({
     required this.engine,
     required this.audio,
+    required this.mic,
     required this.store,
     required SpeechPackDownloader downloader,
     required this.spoken,
@@ -30,6 +32,7 @@ class SpeechService {
 
   final SpeechEngine engine;
   final SpeechAudio audio;
+  final MicSamples mic;
   final SpeechPackStore store;
   final SpeechPackDownloader _downloader;
   final SpokenLanguages spoken;

@@ -11,6 +11,7 @@ import '../../../../core/speech/speech_engine.dart';
 import '../../../../core/speech/speech_flow.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/speech/speech_copy.dart';
 import '../../../../shared/widgets/speech/speech_flow_view.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
@@ -29,8 +30,7 @@ abstract final class VoiceRecordCopy {
   static const toText = 'Turn into text';
   static const recording = 'Recording';
   static const waiting = 'Paused';
-  static const denied =
-      "DZEROTH can't use the microphone. Allow it in your device's settings.";
+  static const denied = SpeechCopy.micDenied;
   static const unavailable = "Couldn't start recording. Try again.";
   static const failed = "Couldn't save the voice message. Try again.";
   static const limit = 'Voice messages can be 5 minutes long.';

@@ -438,7 +438,10 @@ class _ReplyEditorState extends State<_ReplyEditor>
                             photo: cubit.rules.photo,
                             gif: cubit.rules.showGif ? cubit.rules.gif : null,
                           ),
-                        if (!blocked) emojiTool(enabled: !state.isSubmitting),
+                        if (!blocked) ...[
+                          emojiTool(enabled: !state.isSubmitting),
+                          dictationTool(enabled: !state.isSubmitting),
+                        ],
                       ],
                       problem: state.draft.problem == null
                           ? null
