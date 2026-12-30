@@ -26,6 +26,7 @@ abstract final class VoiceCopy {
   static const expired = 'No longer available';
   static const failed = "Couldn't play it. Tap to try again.";
   static const sending = 'Sending voice message…';
+  static const position = 'Position';
 }
 
 /// The player above [context], or null when there is none (a chat without a
@@ -115,6 +116,9 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
     }
   }
 
+  /// How far a screen reader's step goes.
+  static const _step = Duration(seconds: 2);
+
   Future<void> _toggle({Duration? from}) async {
     if (_busy) return;
     setState(() {
@@ -162,10 +166,15 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final player = maybeVoicePlayer(context);
+    final seek = player == null || widget.uploading
+        ? null
+        : (Duration to) => unawaited(_toggle(from: to));
     Widget row(VoicePlayback playback) {
       final mine = playback.id.isNotEmpty && playback.id == a.media.objectId;
       final playing = mine && playback.playing;
       final at = mine ? playback.position : Duration.zero;
+      final later = at + _step < total ? at + _step : total;
+      final earlier = at > _step ? at - _step : Duration.zero;
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -193,16 +202,25 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
                   ),
           ),
           Flexible(
-            child: VoiceWave(
-              key: VoiceMessageView.waveKey,
-              bars: Uint8List.fromList(a.waveform),
-              played: total == Duration.zero
-                  ? 0
-                  : at.inMilliseconds / total.inMilliseconds,
-              color: color,
-              onSeek: player == null || widget.uploading
-                  ? null
-                  : (part) => _toggle(from: total * part),
+            child: Semantics(
+              container: true,
+              slider: true,
+              label: VoiceCopy.position,
+              value: clockOf(at),
+              increasedValue: seek == null ? null : clockOf(later),
+              decreasedValue: seek == null ? null : clockOf(earlier),
+              onIncrease: seek == null ? null : () => seek(later),
+              onDecrease: seek == null ? null : () => seek(earlier),
+              excludeSemantics: true,
+              child: VoiceWave(
+                key: VoiceMessageView.waveKey,
+                bars: Uint8List.fromList(a.waveform),
+                played: total == Duration.zero
+                    ? 0
+                    : at.inMilliseconds / total.inMilliseconds,
+                color: color,
+                onSeek: seek == null ? null : (part) => seek(total * part),
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
