@@ -76,7 +76,7 @@ func TestEffectiveTier(t *testing.T) {
 func TestCapabilitiesKeepUnshippedFeaturesDark(t *testing.T) {
 	for _, tier := range []Tier{TierFree, TierPlus, TierPremium, "unknown", ""} {
 		got := CapabilitiesFor(tier, FeatureAvailability{})
-		if got.MaxPostRunes != 280 || got.PublishArticle || got.PolicyVersion != PolicyVersion {
+		if got.MaxPostRunes != 280 || got.PublishArticle || got.SchedulePosts || got.PolicyVersion != PolicyVersion {
 			t.Fatalf("dark policy for %q: %+v", tier, got)
 		}
 	}
@@ -84,16 +84,19 @@ func TestCapabilitiesKeepUnshippedFeaturesDark(t *testing.T) {
 
 func TestCapabilitiesInheritanceAndFreeBaseline(t *testing.T) {
 	for _, tt := range []struct {
-		tier    Tier
-		runes   int
-		article bool
+		tier              Tier
+		runes             int
+		article, schedule bool
 	}{
-		{TierFree, 280, false}, {TierPlus, 15000, true}, {TierPremium, 15000, true}, {"unrecognized", 280, false},
+		{TierFree, 280, false, false}, {TierPlus, 15000, true, true}, {TierPremium, 15000, true, true}, {"unrecognized", 280, false, false},
 	} {
-		got := CapabilitiesFor(tt.tier, FeatureAvailability{LongPosts: true, Articles: true})
-		if got.MaxPostRunes != tt.runes || got.PublishArticle != tt.article {
+		got := CapabilitiesFor(tt.tier, LaunchFeatures)
+		if got.MaxPostRunes != tt.runes || got.PublishArticle != tt.article || got.SchedulePosts != tt.schedule {
 			t.Fatalf("policy for %q: %+v", tt.tier, got)
 		}
+	}
+	if got := CapabilitiesFor(TierPlus, FeatureAvailability{LongPosts: true, Articles: true}); got.SchedulePosts || !got.PublishArticle || got.MaxPostRunes != 15000 {
+		t.Fatalf("scheduling must stay dark until it is available: %+v", got)
 	}
 	if got := CapabilitiesFor(TierPremium, FeatureAvailability{Articles: true}); got.MaxPostRunes != 280 || !got.PublishArticle {
 		t.Fatalf("availability must be independent per feature: %+v", got)
