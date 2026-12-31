@@ -45,6 +45,11 @@ type Store struct {
 	// sign signs a GET URL; tests replace it (the Storage emulator cannot validate V4 signatures).
 	sign func(ctx context.Context, bucket, object string, opts *storage.SignedURLOptions) (string, error)
 
+	// onCloudRun: sign as the runtime service account (runtimeSigner). Elsewhere the storage client signs, with the key file
+	// of a developer or a test.
+	onCloudRun bool
+	runtime    runtimeSigner
+
 	mu     sync.Mutex
 	client *storage.Client
 }
@@ -54,7 +59,8 @@ func New(bucket string) (*Store, error) {
 	if bucket == "" {
 		return nil, errors.New("objstore: bucket is required")
 	}
-	return &Store{bucket: bucket}, nil
+	// Cloud Run sets K_SERVICE.
+	return &Store{bucket: bucket, onCloudRun: os.Getenv("K_SERVICE") != ""}, nil
 }
 
 func (s *Store) handle(ctx context.Context, object string) (*storage.ObjectHandle, error) {
@@ -412,7 +418,8 @@ func (s *Store) signedDownload(ctx context.Context, object string, opts *storage
 	return u, nil
 }
 
-// signWithContext enforces ctx cancellation and opTimeout around GCS Bucket.SignedURL (which has no ctx parameter).
+// signWithContext enforces ctx cancellation and opTimeout around GCS Bucket.SignedURL (which has no ctx parameter). On
+// Cloud Run the IAM call itself ends with ctx (runtimeSigner); elsewhere only the wait for it does.
 func (s *Store) signWithContext(ctx context.Context, object string, opts *storage.SignedURLOptions) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -423,6 +430,9 @@ func (s *Store) signWithContext(ctx context.Context, object string, opts *storag
 	s.mu.Lock()
 	c := s.client
 	s.mu.Unlock()
+	if s.onCloudRun {
+		return s.runtime.signURL(ctx, c.Bucket(s.bucket), object, opts)
+	}
 	type res struct {
 		u   string
 		err error
