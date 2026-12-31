@@ -199,7 +199,8 @@ var lifecycleCollections = []collectionRow{
 	// `messaging` step's groups phase (messaging/groups_eraser.go, after the welcomes) blanks the user's messages (senderId =
 	// DeletedUID, text deleted) and replaces their uid by DeletedUID in system lines' targets, then removes them from the
 	// group (members, admins, joinedAt, unread; createdBy and last.senderId become DeletedUID) and writes a "left" line by
-	// DeletedUID; a group they are alone in is deleted with its messages. The `messages` section exports each group's
+	// DeletedUID; a group they are alone in is deleted with its messages. In groups they had left or were removed from
+	// (users/{uid}/groupReads/state left[]) the same traces go. The `messages` section exports each group's
 	// name and join time with the user's own messages. Seeded proof: messaging/groups_integration_test.go.
 	{Name: "groups", Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
 	{Name: "groupMessages", Sub: true, Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
@@ -209,7 +210,7 @@ var lifecycleCollections = []collectionRow{
 	// history kept with the group until its 30-day expiry. Opaque MLS records the user cannot read: not exported.
 	{Name: "groupCommits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records of a group, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	{Name: "groupWelcomeData", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes of a group, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
-	{Name: "groupReads", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "one document of read marks (group ids and counts), not content; the groups themselves are in the messages section", Owner: "messaging", Cite: "docs/audits/firestore-performance-2026-12-23.md P1-3; ADR-0027 D8 (the messaging step)"},
+	{Name: "groupReads", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "one document of read marks and of groups left (group ids and counts), not content; the groups themselves are in the messages section", Owner: "messaging", Cite: "docs/audits/firestore-performance-2026-12-23.md P1-3; ADR-0027 D8 (the messaging step)"},
 	{Name: "groupWelcomes", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "pointers to opaque MLS Welcomes for the user's devices, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	// Message archives (archives.go): users/{uid}/messageArchives/{id} {sender, target, welcome, header}: an offer of one device
 	// of the user to another. The step deletes them after the group welcomes, and with them the keys of the files, whose

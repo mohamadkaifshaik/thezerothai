@@ -2,7 +2,8 @@ package messaging
 
 // groups_eraser.go is the group part of the `messaging` account-deletion step (eraser.go, phaseGroups): for each group
 // the user is a member of, their messages lose sender and text, system lines naming them name DeletedUID instead, and
-// then they leave the group; a group they are alone in is deleted with its messages.
+// then they leave the group; a group they are alone in is deleted with its messages. Last come the groups they had already
+// left or were removed from, where only their own traces go.
 
 import (
 	"context"
@@ -12,6 +13,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -26,6 +29,10 @@ type GroupPurger interface {
 	// TombstoneGroupPage rewrites up to lifecyclePage of the user's messages and of the system lines naming them; 0 when
 	// none is left.
 	TombstoneGroupPage(ctx context.Context, uid, gid string) (int, error)
+	// NextLeftGroup is a group the user is no longer in (groupReadsDoc.Left). ForgetLeftGroup, once their messages there are
+	// tombstoned, replaces their id on the group itself and drops the mark.
+	NextLeftGroup(ctx context.Context, uid string) (gid string, found bool, err error)
+	ForgetLeftGroup(ctx context.Context, uid, gid string) error
 	// LeaveGroupErased removes the user from the group (alone: they are its only member, nothing written).
 	LeaveGroupErased(ctx context.Context, uid, gid string) (alone bool, err error)
 	// DeleteGroupTreePage is GroupRepo's: a page of messages, then the group document.
@@ -55,6 +62,9 @@ func (e *eraser) groupStep(ctx context.Context, uid string, cp Checkpoint) (Chec
 			return cp, false, err
 		}
 		if !found {
+			if more, err := e.leftGroupStep(ctx, gp, uid, &cp); err != nil || more {
+				return cp, false, err
+			}
 			// No group left: the user's own group Welcome pointers go last (their devices are gone with the account).
 			n, full, err := gp.DeleteGroupWelcomesPage(ctx, uid)
 			if err != nil {
@@ -115,6 +125,62 @@ func (e *eraser) groupStep(ctx context.Context, uid string, cp Checkpoint) (Chec
 		cp.Group, cp.Groups = "", cp.Groups+1
 	}
 	return cp, false, nil
+}
+
+// leftGroupStep tombstones one page of what uid wrote in a group they are no longer in; more is false once no such group is
+// left. The group is the others': only uid goes.
+func (e *eraser) leftGroupStep(ctx context.Context, gp GroupPurger, uid string, cp *Checkpoint) (more bool, err error) {
+	gid, found, err := gp.NextLeftGroup(ctx, uid)
+	if err != nil || !found {
+		return false, err
+	}
+	n, err := gp.TombstoneGroupPage(ctx, uid, gid)
+	cp.GroupMessages += n
+	if err != nil || n > 0 {
+		return true, err
+	}
+	return true, gp.ForgetLeftGroup(ctx, uid, gid)
+}
+
+// NextLeftGroup implements GroupPurger.
+func (r *FirestoreRepo) NextLeftGroup(ctx context.Context, uid string) (string, bool, error) {
+	snap, err := r.groupReadsRef(uid).Get(ctx)
+	if status.Code(err) == codes.NotFound {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, redactErr(fmt.Errorf("messaging: next left group: %w", err), uid)
+	}
+	var d groupReadsDoc
+	if err := snap.DataTo(&d); err != nil {
+		return "", false, redactErr(fmt.Errorf("messaging: decode group marks: %w", err), uid)
+	}
+	if len(d.Left) == 0 {
+		return "", false, nil
+	}
+	return d.Left[0], true, nil
+}
+
+// ForgetLeftGroup implements GroupPurger. The group may be gone; uid may still be its creator or its last sender.
+func (r *FirestoreRepo) ForgetLeftGroup(ctx context.Context, uid, gid string) error {
+	if _, err := r.UpdateGroup(ctx, gid, func(g *GroupDoc, found bool) ([]GroupMsgRow, bool, error) {
+		if !found || (g.CreatedBy != uid && g.Last.SenderID != uid) {
+			return nil, false, nil
+		}
+		if g.CreatedBy == uid {
+			g.CreatedBy = DeletedUID
+		}
+		if g.Last.SenderID == uid {
+			g.Last.SenderID, g.Last.Snippet = DeletedUID, ""
+		}
+		return nil, true, nil
+	}); err != nil {
+		return redactErr(fmt.Errorf("messaging: erase from a left group: %w", err), uid, gid)
+	}
+	if _, err := r.groupReadsRef(uid).Update(ctx, []firestore.Update{{Path: "left", Value: firestore.ArrayRemove(gid)}}); err != nil {
+		return redactErr(fmt.Errorf("messaging: forget a left group: %w", err), uid, gid)
+	}
+	return nil
 }
 
 // NextGroup implements GroupPurger.

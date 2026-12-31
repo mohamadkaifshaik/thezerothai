@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -182,7 +183,7 @@ func (r *FirestoreRepo) UpdateGroupMLS(ctx context.Context, gid string, w *group
 				return fmt.Errorf("messaging: read group commit: %w", err)
 			}
 		}
-		photo := g.photo()
+		photo, before := g.photo(), slices.Clone(g.Members)
 		events, changed, err := fn(&g, found)
 		if err != nil {
 			return err
@@ -199,6 +200,14 @@ func (r *FirestoreRepo) UpdateGroupMLS(ctx context.Context, gid string, w *group
 		}
 		if err := tx.Set(r.groupRef(gid), g); err != nil {
 			return fmt.Errorf("messaging: write group: %w", err)
+		}
+		for _, m := range before {
+			if g.isMember(m) {
+				continue
+			}
+			if err := tx.Set(r.groupReadsRef(m), map[string]any{"left": firestore.ArrayUnion(gid)}, firestore.MergeAll); err != nil {
+				return fmt.Errorf("messaging: note a group that was left: %w", err)
+			}
 		}
 		if movePhoto != nil {
 			b := store.NewFirestoreTxBatch(tx)

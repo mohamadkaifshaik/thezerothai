@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -470,5 +471,71 @@ func TestGroupPlan_Firestore(t *testing.T) {
 	g, _, err := e.repo.GetGroup(context.Background(), gid)
 	if err != nil || g.BeaconID != "" || g.Last.Event != groupEvPlan {
 		t.Errorf("stored = %q %q, %v", g.BeaconID, g.Last.Event, err)
+	}
+}
+
+// eraseAccount runs the messaging step of uid's account deletion to its end.
+func eraseAccount(t *testing.T, e *itEnv, uid string) {
+	t.Helper()
+	er := NewEraser(e.repo, nil, nil)
+	var cp []byte
+	for range 60 {
+		next, done, err := er.PurgeUser(context.Background(), uid, cp)
+		if err != nil {
+			t.Fatalf("PurgeUser: %v", err)
+		}
+		if done {
+			return
+		}
+		cp = next
+	}
+	t.Fatal("the eraser did not finish")
+}
+
+// Someone who left a group, or was removed from it, is no longer one of its members, but their messages stay. Deleting their
+// account must reach those too: the text, their id as sender, creator and target, and the group's preview.
+func TestGroups_EraserReachesGroupsTheyLeft(t *testing.T) {
+	for _, removed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("removed=%v", removed), func(t *testing.T) {
+			e, svc := groupIT(t)
+			ctx := verifiedCtx()
+			g, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Trip", MemberIds: []string{bob, gCarol}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gid := g.GetGroup().GetId()
+			if _, err := svc.SetGroupAdmin(ctx, alice, &messagingv1.SetGroupAdminRequest{IdempotencyKey: skey(2), GroupId: gid, UserId: bob, Admin: true}); err != nil {
+				t.Fatal(err)
+			}
+			e.tick(time.Second)
+			if _, err := svc.SendGroupMessage(ctx, alice, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(3), GroupId: gid, Text: "secret"}); err != nil {
+				t.Fatal(err)
+			}
+			e.tick(time.Second)
+			by := alice
+			if removed {
+				by = bob
+			}
+			if _, err := svc.RemoveGroupMember(ctx, by, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: skey(4), GroupId: gid, UserId: alice}); err != nil {
+				t.Fatal(err)
+			}
+
+			eraseAccount(t, e, alice)
+
+			lines, groups := e.docsIn("groups/"+gid+"/groupMessages"), e.docsIn("groups")
+			if len(lines) < 4 || len(groups) != 1 {
+				t.Fatalf("%d lines in %d groups left; the others keep their group", len(lines), len(groups))
+			}
+			for _, docs := range []map[string]map[string]any{lines, groups} {
+				for id, d := range docs {
+					if raw := fmt.Sprint(d); strings.Contains(raw, alice) || strings.Contains(raw, "secret") {
+						t.Errorf("%s still holds the deleted account: %s", id, raw)
+					}
+				}
+			}
+			if left := e.docsIn("users/" + alice + "/groupReads"); len(left) != 0 {
+				t.Errorf("%d group marks left under the deleted account", len(left))
+			}
+		})
 	}
 }
