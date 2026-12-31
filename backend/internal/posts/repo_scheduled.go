@@ -308,6 +308,8 @@ type ScheduledCreateParams struct {
 	// WindowCap is the most PENDING items allowed within +/-ScheduledWindowRadius of PublishAt (SCHEDULED_PER_AUTHOR_PER_RUN,
 	// validated >= 1 at startup). It is required: a value below 1 is refused, never read as "unchecked".
 	WindowCap int
+	// QuotaLimit is the caller's daily post cap: a schedule counts toward it on the day it is made. 0 counts nothing.
+	QuotaLimit int64
 	// MediaIDs are validated inside the transaction (owned, READY or READY_UNSCREENED, unattached) and reserved exclusively for this schedule; the claim's refs, with MediaAlts applied, become Draft.Media.
 	MediaIDs  []string
 	MediaAlts []string
@@ -368,6 +370,9 @@ func (r *FirestoreRepo) CreateScheduled(ctx context.Context, p ScheduledCreatePa
 		if inWindow >= int64(p.WindowCap) {
 			return reject(ErrScheduledWindowFull)
 		}
+		if p.QuotaLimit > 0 && qrec.Posts >= p.QuotaLimit {
+			return reject(quota.ExceededError(quota.Posts, time.Now()))
+		}
 		draft := p.Draft
 		b := store.NewFirestoreTxBatch(tx)
 		if len(p.MediaIDs) > 0 {
@@ -393,8 +398,14 @@ func (r *FirestoreRepo) CreateScheduled(ctx context.Context, p ScheduledCreatePa
 			PublishAt: publishAt, Status: ScheduledPending, RequestHash: p.RequestHash,
 			CreatedAt: p.Now.UTC(), UpdatedAt: p.Now.UTC(),
 		}
-		// Nothing is counted: the rewrite only makes two racing schedules by one user conflict, which keeps the window cap exact.
-		quota.Touch(b, r.w.Quotas.Ref(p.UID), qrec)
+		// Either write makes two racing schedules by one user conflict, which keeps the window cap exact.
+		if p.QuotaLimit > 0 {
+			if err := quota.ReservePost(b, r.w.Quotas.Ref(p.UID), qrec, p.QuotaLimit, ""); err != nil {
+				return err
+			}
+		} else {
+			quota.Touch(b, r.w.Quotas.Ref(p.UID), qrec)
+		}
 		b.Create(ref, toScheduledDoc(post))
 		if err := b.Err(); err != nil {
 			return err

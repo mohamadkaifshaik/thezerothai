@@ -224,14 +224,15 @@ func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_
 	if err != nil {
 		return nil, logger.ScrubErr(fmt.Errorf("posts: schedule load author: %w", err), uid)
 	}
-	if _, ok := profiles[uid]; !ok {
+	author, ok := profiles[uid]
+	if !ok {
 		return nil, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_PROFILE_REQUIRED, "create a profile first")
 	}
 
-	// 8. The transaction: quotas/{uid} (read and rewritten unchanged, the per-user serialization point), the window
-	// count (the exact window cap), media (at most 4 images), then Create.
+	// 8. The transaction: quotas/{uid} (the daily post cap and the per-user serialization point), the window count (the
+	// exact window cap), media (at most 4 images), then Create.
 	created, err := s.scheduled.CreateScheduled(ctx, ScheduledCreateParams{
-		UID: uid, ID: id, PublishAt: publishAt, RequestHash: hash, Now: now, WindowCap: s.schedule.WindowCap,
+		UID: uid, ID: id, PublishAt: publishAt, RequestHash: hash, Now: now, WindowCap: s.schedule.WindowCap, QuotaLimit: s.dailyPostLimit(author),
 		Draft:    ScheduledDraft{Text: parsed.Text, ReplyPolicy: policy, PaidPartnership: in.PaidPartnership, MadeWithAI: in.MadeWithAI, ContentLabel: contentLabel},
 		MediaIDs: in.MediaIDs, MediaAlts: in.MediaAltTexts,
 	})
@@ -256,6 +257,9 @@ func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_
 	}
 	var ae *apierr.Error
 	if errors.As(err, &ae) {
+		if ae.Reason == commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED {
+			logger.SetRequestField(ctx, fieldPostLimit, postLimitDaily)
+		}
 		return nil, err // already-shaped errors
 	}
 	return nil, logger.ScrubErr(fmt.Errorf("posts: schedule: %w", err), uid)

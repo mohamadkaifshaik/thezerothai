@@ -374,3 +374,18 @@ func TestSchedulerIT_ConcurrentDuplicates(t *testing.T) {
 		t.Errorf("documents = %d, %v; want 1", len(docs), err)
 	}
 }
+
+// Scheduling and then publishing at once is one more way to post, so a schedule draws from the same daily cap.
+func TestSchedule_Integration_CountsTowardTheDailyPostCap(t *testing.T) {
+	e := newSchedSvcIT(t)
+	e.svc.postsPerDay = 2
+	e.mustSchedule(t, "alice", e.in(1))
+	e.mustSchedule(t, "alice", e.in(2))
+	e.mustSchedule(t, "alice", e.in(2)) // a replay draws nothing
+	_, err := e.svc.Schedule(e.ctx("alice"), "alice", e.in(3))
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED {
+		t.Fatalf("the third schedule of the day = %v, want QUOTA_EXCEEDED", err)
+	}
+	e.mustSchedule(t, "bob", e.in(3)) // the cap is per account
+}
