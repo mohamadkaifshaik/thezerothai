@@ -203,6 +203,18 @@ void main() {
       expect(paren[1].text, 'https://x.y/a');
       expect(paren.last.text, ')');
     });
+
+    test('a link with thousands of closing brackets does not freeze', () {
+      // The text of a post or a message from anyone: every device that shows
+      // it parses it on the UI thread.
+      final watch = Stopwatch()..start();
+      final spans = parsePostText(
+        'https://x.example/${')' * 100000}',
+        const [],
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      expect(spans.first.url, Uri.parse('https://x.example/'));
+    });
   });
 
   group('D21 G1: exclusion runs over every syntactic URL span', () {

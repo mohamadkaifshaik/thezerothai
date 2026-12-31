@@ -339,22 +339,15 @@ func linkPrefixLen(rs []rune, i int) int {
 
 // trimURL applies the D7 trailing trim to the candidate rs[start:end] and returns the span's end.
 func trimURL(rs []rune, start, end int) int {
+	unpaired := unpairedClosers(rs[start:end]) // counted once: only the closers trimmed below leave the span
 	for end-start > 1 {
 		last := rs[end-1]
 		if strings.ContainsRune(".,;:!?'\"", last) {
 			end--
 			continue
 		}
-		var open rune
-		switch last {
-		case ')':
-			open = '('
-		case ']':
-			open = '['
-		case '}':
-			open = '{'
-		}
-		if open != 0 && countRune(rs[start:end], last) > countRune(rs[start:end], open) {
+		if unpaired[last] > 0 {
+			unpaired[last]--
 			end--
 			continue
 		}
@@ -363,11 +356,19 @@ func trimURL(rs []rune, start, end int) int {
 	return end
 }
 
-func countRune(rs []rune, r rune) int {
-	n := 0
-	for _, x := range rs {
-		if x == r {
-			n++
+// unpairedClosers maps each closing bracket to how many more of it than of its opener rs holds.
+func unpairedClosers(rs []rune) map[rune]int {
+	n := map[rune]int{}
+	for _, r := range rs {
+		switch r {
+		case ')', ']', '}':
+			n[r]++
+		case '(':
+			n[')']--
+		case '[':
+			n[']']--
+		case '{':
+			n['}']--
 		}
 	}
 	return n

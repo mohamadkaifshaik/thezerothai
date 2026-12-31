@@ -69,19 +69,26 @@ final _spoofingRe = RegExp(
 final _bidiControlRe = RegExp('[\u061C\u202A-\u202E\u2066-\u2069]');
 
 String _trimUrl(String text, int start, int end) {
+  // How many more of each closer than of its opener the link holds. Counted
+  // once: only the closers trimmed below leave the span.
+  final unpaired = {for (final closer in _urlClosers.keys) closer: 0};
+  for (var i = start; i < end; i++) {
+    for (final MapEntry(key: closer, value: opener) in _urlClosers.entries) {
+      if (text[i] == closer) unpaired[closer] = unpaired[closer]! + 1;
+      if (text[i] == opener) unpaired[closer] = unpaired[closer]! - 1;
+    }
+  }
   while (end > start + 1) {
     final c = text[end - 1];
     if (_urlTrailing.contains(c)) {
       end--;
       continue;
     }
-    final opener = _urlClosers[c];
-    if (opener != null) {
-      final body = text.substring(start, end);
-      if (c.allMatches(body).length > opener.allMatches(body).length) {
-        end--;
-        continue;
-      }
+    final extra = unpaired[c] ?? 0;
+    if (extra > 0) {
+      unpaired[c] = extra - 1;
+      end--;
+      continue;
     }
     break;
   }
@@ -247,9 +254,7 @@ final _postLinksCache = <String, ({List<Uri> links, bool linkOnly})>{};
     return hit;
   }
   final spans = parsePostText(text, const []);
-  final links = List<Uri>.unmodifiable({
-    for (final span in spans) ?span.url,
-  });
+  final links = List<Uri>.unmodifiable({for (final span in spans) ?span.url});
   var linkOnly = false;
   if (links.length == 1) {
     var linkSpans = 0;
