@@ -598,5 +598,33 @@ else
 	echo "skipped: check-android-bundle.sh needs gcc, zip and readelf"
 fi
 
+# --- cost-vision.sh (make cost), with a fake gcloud and curl ---
+mkdir "$tmp/cost-bin"
+cat >"$tmp/cost-bin/gcloud" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in auth) echo fake-access-token ;; logging) printf '2\n2\n' ;; esac
+EOF
+cat >"$tmp/cost-bin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >"$FAKE_DIR/cost-args"
+case " $* " in *" -H @- "*) cat >"$FAKE_DIR/cost-stdin" ;; esac
+printf '{"fields": {"units": {"integerValue": "450"}}}\n200'
+EOF
+chmod +x "$tmp/cost-bin/gcloud" "$tmp/cost-bin/curl"
+expect cost-vision 0 env PATH="$tmp/cost-bin:$PATH" FAKE_DIR="$tmp" bash "$ci/../cost-vision.sh" demo-project
+# The token must not be on the command line, where every process of the computer can read it. What the counter does is part of the
+# output: past the ceiling the API refuses new images for everyone (backend/internal/media/vision_budget.go).
+default_cap=$(sed -n 's/.*"MEDIA_VISION_UNITS_PER_MONTH", *\([0-9]*\).*/\1/p' "$ci/../../backend/pkg/platform/config/composer.go")
+if grep -q fake-access-token "$tmp/cost-args" || ! grep -qx 'Authorization: Bearer fake-access-token' "$tmp/cost-stdin" 2>/dev/null; then
+	echo "FAIL cost-vision-token: the access token is on curl's command line"
+	failed=$((failed + 1))
+elif ! grep -q "^Vision units this month .*: 450;.*MEDIA_VISION_UNITS_PER_MONTH ($default_cap unless it is set).*refused" "$tmp/out" || [ -z "$default_cap" ]; then
+	echo "FAIL cost-vision-ceiling: the output does not name the monthly ceiling ($default_cap)"
+	sed 's/^/    /' "$tmp/out"
+	failed=$((failed + 1))
+else
+	pass=$((pass + 1))
+fi
+
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]

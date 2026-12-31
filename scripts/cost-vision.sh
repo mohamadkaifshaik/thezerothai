@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints Cloud Vision SafeSearch units used this month and today (UTC), for `make cost`.
-# Month: Firestore doc admin/vision-YYYYMM field "units" (written by backend/internal/media AddVisionUnits; a cost meter only, it limits nothing).
+# Month: Firestore doc admin/vision-YYYYMM field "units" (written by backend/internal/media AddVisionUnits). The API
+# reads it too: once it would pass MEDIA_VISION_UNITS_PER_MONTH, new images are refused for everyone until next month (vision_budget.go).
 # Today: sum of the vision_units field on FinalizeUpload request lines in Cloud Logging since 00:00 UTC.
 # Usage: scripts/cost-vision.sh <gcp-project>   (needs gcloud auth; read-only; ~1 Firestore read + 1 log query)
 # Never fails the caller: without credentials it prints a fallback line and exits 0.
@@ -18,7 +19,8 @@ if [ -z "$token" ]; then
   exit 0
 fi
 url="https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/admin/vision-${month}"
-resp="$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer ${token}" "$url" 2>/dev/null || true)"
+# The token goes in on stdin, so it never shows in the process list.
+resp="$(printf 'Authorization: Bearer %s\n' "$token" | curl -s -w '\n%{http_code}' -H @- "$url" 2>/dev/null || true)"
 code="$(printf '%s' "$resp" | tail -n1)"
 body="$(printf '%s' "$resp" | sed '$d')"
 case "$code" in
@@ -29,7 +31,7 @@ esac
 if [ -z "$units" ]; then
   echo "Vision units this month: unavailable (Firestore HTTP ${code:-none}); needs gcloud/Firestore credentials with datastore.viewer on ${project}"
 else
-  echo "Vision units this month (${month}, UTC): ${units}; 1,000 free, then \$1.50 per 1,000 units (2 units per image while VISION_SCREEN_THUMB=true). No monthly cap: every image is screened; the Vision project request quota (30 per minute) is the ceiling"
+  echo "Vision units this month (${month}, UTC): ${units}; 1,000 free, then \$1.50 per 1,000 units (2 units per image while VISION_SCREEN_THUMB=true). Past MEDIA_VISION_UNITS_PER_MONTH (900 unless it is set) new images are refused for everyone until next month"
 fi
 logs="$(gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.vision_units>0 AND timestamp>=\"${today}T00:00:00Z\"" \
   --project="$project" --limit=1000 --format='value(jsonPayload.vision_units)' 2>/dev/null)" || logs="__fail__"
