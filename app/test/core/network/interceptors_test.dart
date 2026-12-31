@@ -235,7 +235,7 @@ void main() {
   ) async {
     // Wi-Fi with no internet behind it: every attempt ends at the connection
     // timeout, and "No connection" should not come after three of them.
-    var now = DateTime(2026);
+    var now = DateTime.now();
     var sent = 0;
     final send = RetryInterceptor(now: () => now)
         .call<String, String>((_) async {
