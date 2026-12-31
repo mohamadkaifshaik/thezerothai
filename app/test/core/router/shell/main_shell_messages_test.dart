@@ -102,6 +102,7 @@ void main() {
         route('/messages'),
         route('/messages/requests'),
         route('/profile/alice'),
+        route('/profile/:handle'),
         route('/settings'),
       ],
     );
@@ -441,5 +442,14 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(findNav(DzIcons.mail, selected: true), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
+  });
+
+  testWidgets('an address with an escaped percent sign draws its page', (
+    tester,
+  ) async {
+    await pump(tester, location: '/profile/50%25');
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('page /profile/'), findsOneWidget);
   });
 }
