@@ -78,3 +78,40 @@ func TestMaterializeDue_RestrictedOrganiserWaits(t *testing.T) {
 		t.Errorf("without a restriction check: err %v, plans for %v; want an error and none", err, svc.organisers)
 	}
 }
+
+// One plan the sweep cannot read is put off and reported; the plans due after it still go on.
+func TestMaterializeDue_UnreadablePlanDoesNotStopTheRest(t *testing.T) {
+	e := newRepoEnv(t)
+	ctx := context.Background()
+	schedule := &Recurrence{Frequency: RecurrenceWeekly, DayOfWeek: int(e.now.Weekday()), TimeUTC: e.now.Format("15:04")}
+	ids := map[string]string{}
+	for i, uid := range []string{"org-broken", "org-free"} { // the broken one is due first
+		b := e.beaconAt(uid, itCommunity, e.now.Add(7*24*time.Hour))
+		b.Recurrence = schedule
+		calls := 0
+		res, err := e.createRecurring(uid, []string{itKeyA, itKeyB}[i], "", b, e.readingPrecheck(&calls))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[uid] = res.Beacon.ID
+		e.setField(t, res.Beacon.ID, firestore.Update{Path: "recurrenceDue", Value: e.now.Add(time.Duration(i-10) * time.Minute)})
+	}
+	e.setField(t, ids["org-broken"], firestore.Update{Path: "openSpots", Value: "three"})
+	svc := &createOnly{}
+	st := OccurrenceStore{Repo: e.repo, Service: svc, Flags: fakeFlags{on: map[string]bool{FlagName: true}}, OrganiserBlocked: func(context.Context, string) (bool, error) { return false, nil }}
+
+	n, err := st.MaterializeDue(ctx, e.now, RecurringSweepMax)
+	if n != 1 || len(svc.organisers) != 1 || svc.organisers[0] != "org-free" {
+		t.Errorf("created %d plans for %v, want one for org-free", n, svc.organisers)
+	}
+	if err == nil {
+		t.Error("the unreadable plan was not reported")
+	}
+	snap, gerr := e.client.Collection(beaconsCollection).Doc(ids["org-broken"]).Get(ctx)
+	if gerr != nil {
+		t.Fatal(gerr)
+	}
+	if due, _ := snap.Data()["recurrenceDue"].(time.Time); !due.Equal(e.now.Add(12 * time.Hour)) {
+		t.Errorf("due %v, want it put off by 12 hours", due)
+	}
+}

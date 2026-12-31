@@ -13,6 +13,7 @@ import (
 
 	beaconsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // EthicalEngagementFlagName is the wire name of FEATURE_ETHICAL_ENGAGEMENT (Phase 5).
@@ -164,10 +165,17 @@ func (s OccurrenceStore) MaterializeDue(ctx context.Context, now time.Time, limi
 	}
 	var failures []error
 	count := 0
+	putOff := func(snap *firestore.DocumentSnapshot) {
+		if _, err := snap.Ref.Update(ctx, []firestore.Update{{Path: "recurrenceDue", Value: now.Add(12 * time.Hour)}}, firestore.LastUpdateTime(snap.UpdateTime)); err != nil {
+			failures = append(failures, err)
+		}
+	}
 	for _, snap := range docs {
 		var d beaconDoc
-		if err := snap.DataTo(&d); err != nil {
-			return count, err
+		if err := snap.DataTo(&d); err != nil { // put off like any other failure, or it would head the queue and stop every later plan
+			failures = append(failures, logger.RedactErr(fmt.Errorf("beacons: decode recurring plan: %w", err), snap.Ref.ID))
+			putOff(snap)
+			continue
 		}
 		if d.Recurrence == nil || d.Hidden || d.Status == string(StatusCancelled) || d.CommunityID == "" {
 			_, err := snap.Ref.Update(ctx, []firestore.Update{{Path: "recurrenceDue", Value: firestore.Delete}}, firestore.LastUpdateTime(snap.UpdateTime))
@@ -194,10 +202,7 @@ func (s OccurrenceStore) MaterializeDue(ctx context.Context, now time.Time, limi
 			if err != nil {
 				failures = append(failures, err)
 			}
-			_, deferErr := snap.Ref.Update(ctx, []firestore.Update{{Path: "recurrenceDue", Value: now.Add(12 * time.Hour)}}, firestore.LastUpdateTime(snap.UpdateTime))
-			if deferErr != nil {
-				failures = append(failures, deferErr)
-			}
+			putOff(snap)
 			continue
 		}
 		count++
