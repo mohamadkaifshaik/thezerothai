@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
+import 'package:dzeroth/features/messages/domain/chat_settings.dart';
 import 'package:dzeroth/features/messages/domain/thread_poller.dart';
 import 'package:dzeroth/features/messages/domain/thread_push_coverage.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
@@ -1145,6 +1146,111 @@ void main() {
       expect(cubit.state.readOnly, isTrue);
       expect(reported, hasLength(1));
     });
+  });
+
+  // The storage of this device can fail too (it is full), after the server did
+  // what was asked: the thread must not stay busy, nor hide it.
+  group('when this device cannot store the answer', () {
+    final failure = StateError('the disk is full, said "hello"');
+    late List<Object> reported;
+
+    setUp(() async {
+      reported = [];
+      stubOpen(snap(thread(3), more: true), snap(thread(3), more: true));
+      cubit = ThreadCubit(
+        repository: repo,
+        poller: poller,
+        conversationId: kThreadId,
+        uuid: uuid,
+        onUnexpectedError: (error, _) => reported.add(error),
+      );
+      await cubit.load();
+      await pumpEventQueue();
+    });
+
+    void onlyTheStep(String step) {
+      expect(reported.single, isA<StateError>());
+      expect(
+        (reported.single as StateError).message,
+        step,
+        reason: 'never the text of the failure',
+      );
+    }
+
+    test('an accept can be tried again', () async {
+      when(
+        () => repo.acceptMessageRequest(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          conversationId: any(named: 'conversationId'),
+        ),
+      ).thenThrow(failure);
+      expect(await cubit.acceptRequest(), isA<UnknownApiException>());
+      expect(cubit.state.accepting, isFalse);
+      onlyTheStep('acceptRequest');
+    });
+
+    test('a delete can be tried again', () async {
+      when(
+        () => repo.deleteConversation(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          conversationId: any(named: 'conversationId'),
+        ),
+      ).thenThrow(failure);
+      expect(await cubit.deleteConversation(), isA<UnknownApiException>());
+      expect(cubit.state.deleting, isFalse);
+      onlyTheStep('deleteConversation');
+    });
+
+    test('older messages can be asked for again', () async {
+      when(() => repo.loadOlderMessages(any())).thenThrow(failure);
+      await cubit.loadMore();
+      expect(cubit.state.loadingMore, isFalse);
+      expect(cubit.state.loadMoreFailed, isTrue);
+      onlyTheStep('loadOlderMessages');
+    });
+
+    test(
+      'an edit, a delete for everyone, a timer and a setting say so',
+      () async {
+        final m = msg(1, fromSelf: true);
+        when(
+          () => repo.editMessage(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            conversationId: any(named: 'conversationId'),
+            messageId: any(named: 'messageId'),
+            text: any(named: 'text'),
+          ),
+        ).thenThrow(failure);
+        when(
+          () => repo.unsendMessage(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            message: m,
+          ),
+        ).thenThrow(failure);
+        when(
+          () => repo.setMessageTimer(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            conversationId: any(named: 'conversationId'),
+            ttlSeconds: any(named: 'ttlSeconds'),
+          ),
+        ).thenThrow(failure);
+        const change = ChatSettingsChange(pinned: true);
+        when(
+          () => repo.updateChatSettings(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            conversationId: any(named: 'conversationId'),
+            change: change,
+          ),
+        ).thenThrow(failure);
+        expect([
+          await cubit.editMessage(m, 'hi'),
+          await cubit.unsendMessage(m),
+          await cubit.setMessageTimer(60),
+          await cubit.updateChatSettings(change),
+        ], everyElement(isA<UnknownApiException>()));
+        expect(reported, hasLength(4));
+      },
+    );
   });
 
   group('a request the caller sent (W7-25b)', () {

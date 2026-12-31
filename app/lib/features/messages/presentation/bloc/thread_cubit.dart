@@ -851,14 +851,13 @@ class ThreadCubit extends Cubit<ThreadState> {
       if (isClosed) return;
       _apply(snapshot, open: false);
       emit(state.copyWith(loadingMore: false));
-    } on AppException catch (error, stack) {
+    } on Object catch (e, stack) {
       if (isClosed) return;
-      if (error is NotFoundException) {
+      if (_told('loadOlderMessages', e, stack) is NotFoundException) {
         emit(state.copyWith(loadingMore: false));
         _becameUnavailable();
         return;
       }
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
     }
   }
@@ -877,10 +876,10 @@ class ThreadCubit extends Cubit<ThreadState> {
       _markKey = null;
       _unread = math.max(0, _unread - marked);
       succeeded = true;
-    } on AppException catch (error, stack) {
+    } on Object catch (e, stack) {
       // Not worth a banner: the count stays and the next arrival or resume
       // tries again with the same key.
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+      _told('markConversationRead', e, stack);
     } finally {
       _marking = false;
     }
@@ -954,9 +953,8 @@ class ThreadCubit extends Cubit<ThreadState> {
         messageId: message.id,
         text: text,
       );
-    } on AppException catch (error, stack) {
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
-      return error;
+    } on Object catch (e, stack) {
+      return _told('editMessage', e, stack);
     }
     await _reloadCached('editMessage');
     return null;
@@ -970,9 +968,8 @@ class ThreadCubit extends Cubit<ThreadState> {
         idempotencyKey: _uuid.v4(),
         message: message,
       );
-    } on AppException catch (error, stack) {
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
-      return error;
+    } on Object catch (e, stack) {
+      return _told('unsendMessage', e, stack);
     }
     await _reloadCached('unsendMessage');
     return null;
@@ -1027,9 +1024,8 @@ class ThreadCubit extends Cubit<ThreadState> {
         );
       }
       return null;
-    } on AppException catch (error, stack) {
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
-      return error;
+    } on Object catch (e, stack) {
+      return _told('setMessageTimer', e, stack);
     }
   }
 
@@ -1043,8 +1039,8 @@ class ThreadCubit extends Cubit<ThreadState> {
         change: change,
       );
       return null;
-    } on AppException catch (error) {
-      return error;
+    } on Object catch (e, stack) {
+      return _told('updateChatSettings', e, stack);
     }
   }
 
@@ -1066,8 +1062,8 @@ class ThreadCubit extends Cubit<ThreadState> {
       _poller.stop();
       if (!isClosed) emit(state.copyWith(deleting: false));
       return null;
-    } on AppException catch (error, stack) {
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+    } on Object catch (e, stack) {
+      final error = _told('deleteConversation', e, stack);
       if (!isClosed) emit(state.copyWith(deleting: false));
       return error;
     }
@@ -1100,14 +1096,26 @@ class ThreadCubit extends Cubit<ThreadState> {
         ),
       );
       return null;
-    } on AppException catch (error, stack) {
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+    } on Object catch (e, stack) {
+      final error = _told('acceptRequest', e, stack);
       if (isClosed) return error;
       emit(state.copyWith(accepting: false));
       // The rule: NOT_FOUND means the conversation is not available.
       if (error is NotFoundException) _becameUnavailable();
       return error;
     }
+  }
+
+  /// What to tell the user of [error]. One that is no answer of the server (this
+  /// device could not store it) is reported as [step] alone, never with its
+  /// text.
+  AppException _told(String step, Object error, StackTrace stack) {
+    if (error is! AppException) {
+      onUnexpectedError?.call(StateError(step), stack);
+      return const UnknownApiException('Something went wrong.');
+    }
+    if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+    return error;
   }
 
   @override
