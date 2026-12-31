@@ -622,11 +622,22 @@ class MessagingStore {
   Future<Set<String>> hiddenMessages(String chatId) => _hiddenIds(chatId);
 
   Future<Set<String>> _hiddenIds(String conversationId) async {
-    final prefix = '$kHiddenMessageStatePrefix$conversationId:';
+    final skip = _hiddenKey(conversationId, '').length;
+    return {
+      for (final key in await _hiddenKeys(conversationId)) key.substring(skip),
+    };
+  }
+
+  /// The [_hiddenKey] of every message hidden for me in [conversationId], or
+  /// in every conversation.
+  Future<Set<String>> _hiddenKeys(String? conversationId) async {
+    final prefix = conversationId == null
+        ? kHiddenMessageStatePrefix
+        : _hiddenKey(conversationId, '');
     final rows = await (_db.select(
       _db.messagingStateEntries,
     )..where((t) => t.stateKey.like('$prefix%'))).get();
-    return {for (final r in rows) r.stateKey.substring(prefix.length)};
+    return {for (final r in rows) r.stateKey};
   }
 
   /// Writes the disappearing-messages timer onto the cached header of
@@ -840,7 +851,9 @@ class MessagingStore {
   /// What on-device message search reads: the cached conversation headers
   /// (all, or just [conversationId]) and the cached messages of those
   /// conversations. A message whose header is not cached is not returned (its
-  /// block state cannot be checked). Read-only; nothing leaves the database.
+  /// block state cannot be checked), nor is one the thread no longer shows:
+  /// hidden for me, or past its disappearing time. Read-only; nothing leaves
+  /// the database.
   Future<SearchCorpus> readSearchCorpus({String? conversationId}) async {
     final headerRows =
         await (_db.select(_db.conversationEntries)..where(
@@ -864,12 +877,17 @@ class MessagingStore {
               ..where((t) => t.conversationId.isIn(ids))
               ..orderBy([(t) => OrderingTerm.desc(t.sortKey)]))
             .get();
+    final hidden = await _hiddenKeys(conversationId);
+    final now = DateTime.now().toUtc();
     final messages = <String, List<pb.Message>>{};
     for (final row in rows) {
+      if (hidden.contains(_hiddenKey(row.conversationId, row.messageId))) {
+        continue;
+      }
       try {
-        messages
-            .putIfAbsent(row.conversationId, () => [])
-            .add(pb.Message.fromBuffer(row.payload));
+        final m = pb.Message.fromBuffer(row.payload);
+        if (messageDisappeared(m, now)) continue;
+        messages.putIfAbsent(row.conversationId, () => []).add(m);
       } catch (_) {
         // Dropped by the next read of its thread.
       }

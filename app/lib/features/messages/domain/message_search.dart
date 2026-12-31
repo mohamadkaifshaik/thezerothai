@@ -118,7 +118,8 @@ bool isSearchableConversation(pb.Conversation conversation) =>
 
 /// Whether [message] may be searched: only a VISIBLE one with text. A deleted
 /// account's or a moderator-removed message (empty text), and an unspecified
-/// state, never match. (The protocol has no "unsend" or per-message hide.)
+/// state, never match. (What was hidden for me or has disappeared never gets
+/// here: the store leaves it out.)
 bool isSearchableMessage(pb.Message message) =>
     message.state == MessageState.MESSAGE_STATE_VISIBLE &&
     message.text.isNotEmpty;

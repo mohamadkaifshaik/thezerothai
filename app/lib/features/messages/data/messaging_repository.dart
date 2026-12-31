@@ -472,7 +472,8 @@ class MessagingRepository {
   /// One older page of [conversationId] for search, NOT written to the cache
   /// (the cache keeps the newest 200 per conversation and would trim it again;
   /// the caller holds it in memory only). [pageToken] comes from
-  /// [olderSearchToken] or the previous page's `nextPageToken`.
+  /// [olderSearchToken] or the previous page's `nextPageToken`. As in the
+  /// thread, without what was hidden for me or has disappeared.
   Future<OlderSearchPage> fetchOlderForSearch(
     String conversationId,
     String pageToken,
@@ -490,7 +491,12 @@ class MessagingRepository {
           session,
         );
       }
-      return OlderSearchPage(kept.toList(), page.nextPageToken);
+      final hidden = await _store.hiddenMessages(conversationId);
+      final now = DateTime.now().toUtc();
+      return OlderSearchPage([
+        for (final m in kept)
+          if (!hidden.contains(m.id) && !messageDisappeared(m, now)) m,
+      ], page.nextPageToken);
     });
   }
 

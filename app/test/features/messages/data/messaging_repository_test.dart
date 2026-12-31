@@ -17,6 +17,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as ts;
 
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/fixtures/messaging_fixtures.dart';
@@ -1458,6 +1460,24 @@ void main() {
       await repo.fetchOlderForSearch('c1', 'tok');
       expect(msgRequests.map((r) => r.pageToken), ['', '', 'older', 'tok']);
       expect(seen, isEmpty);
+    });
+
+    test('a search page leaves out what was deleted for me and what has '
+        'disappeared, as the thread does', () async {
+      await repo.hideMessageForMe(conversationId: 'c1', messageId: hexId(6));
+      final now = DateTime.now().toUtc();
+      msgAnswers.add(
+        thread([
+          msg(8, text: 'gone')
+            ..expiresAt = ts.Timestamp.fromDateTime(
+              now.subtract(const Duration(minutes: 1)),
+            ),
+          msg(7, text: 'kept'),
+          msg(6, text: 'deleted for me'),
+        ]),
+      );
+      final found = await repo.fetchOlderForSearch('c1', 'tok');
+      expect(found.messages.map((m) => m.id), [hexId(7)]);
     });
 
     test('rows say whether they came from a list or from a first-page '
