@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/idna"
@@ -95,7 +96,8 @@ func meaningfulQuery(u *url.URL) string {
 // remaining query sorted and a trailing slash removed, so the same page shared with different tracking parameters
 // matches. A page flagged with its query (youtube.com/watch?v=X) matches only that page; a page flagged without one
 // matches it with any query (so a scammer cannot dodge it by adding ?x=1). nil for anything that is not an http(s)
-// link with a public host name.
+// link with a public host name. A host deeper than maxHostKeys names gives its own key and those of its shortest parents,
+// where a flagged domain is.
 func LinkKeys(raw string) []string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
@@ -115,9 +117,15 @@ func LinkKeys(raw string) []string {
 	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
 		host = ascii
 	}
-	var keys []string
 	labels := strings.Split(host, ".")
+	if len(host) > maxHostLen || slices.ContainsFunc(labels, func(l string) bool { return l == "" || len(l) > maxLabelLen }) {
+		return nil // no DNS name: it opens nothing, and its parents would be keys without bound
+	}
+	var keys []string
 	for i := 0; i+1 < len(labels); i++ {
+		if i > 0 && len(labels)-i > maxHostKeys {
+			continue
+		}
 		keys = append(keys, "host:"+strings.Join(labels[i:], "."))
 	}
 	path := strings.TrimRight(u.EscapedPath(), "/")
@@ -129,6 +137,13 @@ func LinkKeys(raw string) []string {
 	}
 	return keys
 }
+
+// maxHostLen and maxLabelLen are the DNS limits on a name and on each of its parts; maxHostKeys bounds one link's keys.
+const (
+	maxHostLen  = 253
+	maxLabelLen = 63
+	maxHostKeys = 10
+)
 
 // linkKeysOf is the deduplicated keys of every link, the url: keys of all links first (the most specific matches are
 // asked first when the keys are queried in chunks).
