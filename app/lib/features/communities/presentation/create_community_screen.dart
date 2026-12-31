@@ -254,15 +254,12 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
   Future<void> _close() async {
     if (_cubit.state.busy) return;
     if (_dirty(_cubit.state)) {
-      final discard = await showAppAlertConfirm(
+      final discard = await showAppDiscardConfirm(
         context,
         title: _editing ? 'Discard your changes?' : 'Discard this community?',
         message: _editing
             ? 'Your edits to this community will not be saved.'
             : 'What you entered will not be saved.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
-        destructive: true,
       );
       if (!discard) return;
     }

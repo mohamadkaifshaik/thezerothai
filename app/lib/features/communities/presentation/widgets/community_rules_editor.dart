@@ -122,13 +122,9 @@ class _RulesEditorState extends State<_RulesEditor> {
   /// Close, Back and a tap beside the dialog ask before they drop a rule.
   Future<void> _close() async {
     if (!sameCommunityRules(_written, widget.rules)) {
-      final discard = await showAppAlertConfirm(
+      final discard = await showAppDiscardConfirm(
         context,
-        title: 'Discard your changes?',
         message: 'Your edits to the rules will not be kept.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
-        destructive: true,
       );
       if (!discard) return;
     }
