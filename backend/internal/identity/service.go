@@ -318,7 +318,7 @@ func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle
 // CheckHandleAvailability reads once and never writes (a cache hit on the handle map or the 10 s negative handle
 // cache reads nothing). A stale "available" is only a hint; CreateProfile/ChangeHandle stay transactional.
 //
-// Request log (onboarding audit, Phase D): handle_op "check", outcome one of available, taken, held, invalid:<reason>
+// Request log (onboarding audit, Phase D): handle_op "check", outcome one of available, taken, held, held_own, invalid:<reason>
 // or error, and handle_check_cached true when no read was made. The handle itself is not logged.
 func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (bool, string, error) {
 	logger.SetRequestField(ctx, "handle_op", "check")
@@ -343,6 +343,10 @@ func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (b
 	case err == nil:
 		outcome("taken")
 		return false, "", nil
+	case heldForCaller(ctx, err):
+		// Available to this caller only, so it is not cached as free.
+		outcome("held_own")
+		return true, "", nil
 	case errors.Is(err, ErrHandleHeld):
 		// A handle in its release hold is not available to anyone else (handle_hold.go).
 		outcome("held")

@@ -324,7 +324,7 @@ func (r *FirestoreRepo) ResolveHandle(ctx context.Context, handleLower string) (
 	}
 	if d.held() {
 		if d.heldAt(r.now()) {
-			return "", ErrHandleHeld
+			return "", &heldHandleError{heldFor: d.HeldFor}
 		}
 		return "", ErrNotFound // the hold is over; the TTL sweep has not removed the document yet
 	}
