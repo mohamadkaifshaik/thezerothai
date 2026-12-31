@@ -374,7 +374,7 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 	if err != nil {
 		if action == CaseActionTakedown && !replay && s.d.Audit != nil {
 			// The takedown above applied; keep it attributable even though the case write did not commit.
-			_, _ = s.d.Audit.AppendAudit(context.WithoutCancel(ctx), AuditEntry{Actor: a, Action: AuditEnforcement, TargetType: c.TargetType,
+			s.recordAudit(ctx, AuditEntry{Actor: a, Action: AuditEnforcement, TargetType: c.TargetType,
 				TargetID: c.TargetID, Command: "ResolveCase", ReasonCode: m.GetRuleCode(), Outcome: AuditOutcomeOK, Note: note, At: now,
 				IdempotencyKey: "resolve-takedown|" + m.GetIdempotencyKey()})
 		}
@@ -392,7 +392,7 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 			var g errgroup.Group
 			g.SetLimit(reporterOutcomeConcurrency)
 			for _, rep := range d.Reports {
-				if rep.ReporterID == "" {
+				if rep.ReporterID == "" || rep.Status != StatusOpen { // closed by an earlier decision: scored then
 					continue
 				}
 				g.Go(func() error { return updater.UpdateReporterOutcome(ctx, rep.ReporterID, upheld, now) })
@@ -443,7 +443,7 @@ func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	if s.d.Audit != nil {
-		_, _ = s.d.Audit.AppendAudit(context.WithoutCancel(ctx), AuditEntry{
+		s.recordAudit(ctx, AuditEntry{
 			Actor: a, Action: AuditEnforcement, TargetType: TargetPost, TargetID: m.GetPostId(),
 			Command: "SetContentLockdown", Note: reason, Outcome: AuditOutcomeOK, At: now,
 			IdempotencyKey: "lockdown|" + m.GetIdempotencyKey(),
@@ -457,6 +457,20 @@ func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Reque
 }
 
 // --- conversions ---
+
+// auditTimeout bounds an audit write that is cut off from the request.
+const auditTimeout = 5 * time.Second
+
+// recordAudit writes the audit entry of an action that already took effect, whether or not the request is still there. The
+// action is not undone when the write fails, so the failure is an ERROR line: the audit log is missing a decision.
+func (s *AdminServer) recordAudit(ctx context.Context, e AuditEntry) {
+	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditTimeout)
+	defer cancel()
+	if _, err := s.d.Audit.AppendAudit(actx, e); err != nil {
+		slog.ErrorContext(ctx, "moderation_audit_write_failed", "command", e.Command, "target", string(e.TargetType),
+			"actor_hash", logger.HashUID(e.Actor.UID), "error", logger.ScrubErr(err, e.Actor.UID, e.TargetID).Error())
+	}
+}
 
 func ts(t time.Time) *timestamppb.Timestamp {
 	if t.IsZero() {
