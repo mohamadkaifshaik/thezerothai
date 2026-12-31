@@ -182,6 +182,7 @@ class _SocialIconButton extends StatelessWidget {
     return Semantics(
       link: onTap != null,
       label: tooltip,
+      onTap: onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: tooltip,

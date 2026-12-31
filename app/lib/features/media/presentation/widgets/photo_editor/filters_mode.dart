@@ -161,6 +161,7 @@ class _FiltersModeState extends State<FiltersMode> {
       button: true,
       selected: selected,
       label: filter.label,
+      onTap: () => _choose(filter),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

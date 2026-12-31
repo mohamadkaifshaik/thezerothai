@@ -1250,13 +1250,15 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
           : showsLeft
           ? '-${videoClock(left.isNegative ? Duration.zero : left)}'
           : '${videoClock(position)} / ${videoClock(total)}';
+      final swap = ready ? () => setState(() => _timeLeft = !showsLeft) : null;
       return Semantics(
         button: true,
         label: time,
         hint: showsLeft ? 'Show elapsed time' : 'Show time left',
+        onTap: swap,
         excludeSemantics: true,
         child: AppInkWell(
-          onTap: ready ? () => setState(() => _timeLeft = !showsLeft) : null,
+          onTap: swap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppSpacing.minTapTarget,

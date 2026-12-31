@@ -206,7 +206,9 @@ class PlanAreaField extends StatelessWidget {
             Expanded(
               child: Semantics(
                 button: true,
+                enabled: enabled,
                 label: has ? 'Area: $label' : kPlanAreaChoose,
+                onTap: enabled ? onPick : null,
                 excludeSemantics: true,
                 child: AppInkWell(
                   key: const ValueKey('plan-area-field'),

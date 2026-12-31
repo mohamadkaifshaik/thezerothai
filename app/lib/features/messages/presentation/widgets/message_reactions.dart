@@ -42,6 +42,7 @@ class ReactionQuickBar extends StatelessWidget {
             button: true,
             selected: emoji == selected,
             label: '$kReactWithLabel $emoji',
+            onTap: () => onPick(emoji),
             excludeSemantics: true,
             child: AppInkResponse(
               onTap: () => onPick(emoji),
@@ -126,6 +127,7 @@ class ReactionChips extends StatelessWidget {
                 selected: r.mine,
                 label:
                     '${r.emoji} ${r.count}${r.mine ? ', including you' : ''}',
+                onTap: onToggle == null ? null : () => onToggle!(r.emoji),
                 excludeSemantics: true,
                 child: Material(
                   color: r.mine

@@ -614,14 +614,18 @@ class PostCard extends StatelessWidget {
       if (spokenTime.isNotEmpty && !asFocal) spokenTime,
     ].join(', ');
 
+    final openAuthor = authorGone
+        ? null
+        : () => _openProfile(context, author.userId);
     final avatarControl = Semantics(
       button: !authorGone,
       label: authorGone
           ? 'Deleted account'
           : 'Open profile of @${author.handle}',
+      onTap: openAuthor,
       excludeSemantics: true,
       child: AppInkResponse(
-        onTap: authorGone ? null : () => _openProfile(context, author.userId),
+        onTap: openAuthor,
         radius: avatarSize / 2,
         child: SizedBox.square(
           dimension: avatarSize,
@@ -641,10 +645,11 @@ class PostCard extends StatelessWidget {
     final authorButton = Semantics(
       button: !authorGone,
       label: authorLabel,
+      onTap: openAuthor,
       excludeSemantics: true,
       child: AppInkWell(
         focusOutset: AppFocusEdge.aroundText,
-        onTap: authorGone ? null : () => _openProfile(context, author.userId),
+        onTap: openAuthor,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: inConversation && !asFocal ? 0 : kFeedPostAvatar,

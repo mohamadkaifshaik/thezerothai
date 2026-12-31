@@ -198,6 +198,7 @@ class _StyleSwitch extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: () => onChanged(value),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

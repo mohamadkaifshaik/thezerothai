@@ -25,6 +25,7 @@ class TimelineGapRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: loading ? 'Loading more $noun' : 'Show more $noun',
+      onTap: loading ? null : onTap,
       excludeSemantics: true,
       child: AppInkWell(
         onTap: loading ? null : onTap,
