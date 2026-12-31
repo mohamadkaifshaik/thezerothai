@@ -865,3 +865,35 @@ func TestFeatureRegistry_InboxOrganizeNeedsMessaging(t *testing.T) {
 		})
 	}
 }
+
+// TestFeatureRegistry_IncludesLocalSpeech: speech turned into text on the device. All three are off unless set; the
+// transcript of a voice message only makes sense with messaging, captions and dictation do not need it.
+func TestFeatureRegistry_IncludesLocalSpeech(t *testing.T) {
+	names := []string{messaging.LocalVoiceTranscribeFlagName, "local_video_captions", "local_dictation"}
+	for _, tc := range []struct {
+		name            string
+		speech, message string
+		want            []bool
+	}{
+		{"unset is off", "", "on", []bool{false, false, false}},
+		{"on with messaging", "on", "on", []bool{true, true, true}},
+		{"on without messaging", "on", "off", []bool{false, true, true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("FEATURE_MESSAGING", tc.message)
+			for _, k := range []string{"LOCAL_VOICE_TRANSCRIBE", "LOCAL_VIDEO_CAPTIONS", "LOCAL_DICTATION"} {
+				t.Setenv("FEATURE_"+k, tc.speech)
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			reg := featureRegistry(cfg)
+			for i, name := range names {
+				if got := reg.Enabled("uid-a", name); got != tc.want[i] {
+					t.Errorf("%s enabled = %v, want %v", name, got, tc.want[i])
+				}
+			}
+		})
+	}
+}

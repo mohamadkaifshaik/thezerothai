@@ -19,7 +19,7 @@ Photos, GIFs and videos: signed upload links, checks on every file, screening, a
 | `finalize.go` | The main path: check size, type and hash, screen, then publish |
 | `gifscan.go`, `gifscreen.go`, `webpscan.go`, `metascan.go`, `imagedims.go`, `screencap.go` | Reading files that nobody has checked yet |
 | `video.go`, `sheets.go`, `sheets_http.go` | Still frames of a video or GIF, built here or by the `media-screen` service |
-| `vision.go`, `vision_budget.go`, `captions.go` | Cloud Vision screening, its usage counter, and speech to text |
+| `vision.go`, `vision_budget.go`, `captions.go` | Cloud Vision screening, its usage counter, and speech to text (not asked for by an app with `local_video_captions` on) |
 | `attach.go` | What posts and profiles use to attach a finished file |
 | `jobs.go`, `retire.go`, `orphan_sweep.go`, `repo_orphan.go`, `repo_count.go` | Deleting files of deleted posts, replaced avatars, and uploads nothing uses |
 | `gcs.go`, `repo_firestore.go`, `purge.go` | Cloud Storage, Firestore, erasure |

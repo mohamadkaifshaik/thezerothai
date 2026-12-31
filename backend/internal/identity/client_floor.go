@@ -24,6 +24,7 @@ var messagingFamily = []string{
 	"chat_video",
 	"chat_files",
 	"chat_voice",
+	"local_voice_transcribe",
 	"android_push_preview",
 	"inbox_organize",
 	"key_prune",

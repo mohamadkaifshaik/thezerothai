@@ -2,6 +2,7 @@ part of 'message_bubble.dart';
 
 /// Keeps the bubble a single spoken node. The parent supplies the available
 /// message actions and this layer adds only links the viewer may open.
+/// [parts]: what is inside can be reached on its own as well, after the bubble.
 Widget _messageSemantics({
   required String text,
   required bool linksEnabled,
@@ -10,6 +11,7 @@ Widget _messageSemantics({
   required bool? button,
   required VoidCallback? retry,
   required Map<CustomSemanticsAction, VoidCallback> actions,
+  bool parts = false,
   required Widget child,
 }) {
   final links = !linksEnabled
@@ -22,7 +24,8 @@ Widget _messageSemantics({
   return Semantics(
     label: label,
     container: true,
-    excludeSemantics: true,
+    excludeSemantics: !parts,
+    explicitChildNodes: parts,
     button: button,
     onTap: retry,
     customSemanticsActions: links.isEmpty && actions.isEmpty

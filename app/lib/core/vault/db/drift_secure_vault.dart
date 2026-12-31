@@ -405,6 +405,36 @@ class _DriftSecureVault implements SecureVault {
   }
 
   @override
+  Future<Map<String, Uint8List>> transcripts(
+    String conversationId,
+    Iterable<String> messageIds,
+  ) async {
+    _checkOpen();
+    final ids = {...messageIds}.toList();
+    final out = <String, Uint8List>{};
+    for (var from = 0; from < ids.length; from += 500) {
+      final rows =
+          await (_db.select(_db.vaultTranscripts)..where(
+                (t) =>
+                    t.conversationId.equals(conversationId) &
+                    t.messageId.isIn(ids.skip(from).take(500)),
+              ))
+              .get();
+      for (final row in rows) {
+        try {
+          out[row.messageId] = await _openOrCorrupt(_tTranscripts, 'payload', [
+            conversationId,
+            row.messageId,
+          ], row.payload);
+        } on VaultCorruptException {
+          // It can be written down again.
+        }
+      }
+    }
+    return out;
+  }
+
+  @override
   Future<Uint8List?> mediaPart(String objectId, int part) async {
     _checkOpen();
     final row =

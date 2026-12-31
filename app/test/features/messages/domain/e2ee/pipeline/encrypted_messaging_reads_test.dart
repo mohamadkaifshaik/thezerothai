@@ -20,6 +20,7 @@ import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:dzeroth/features/messages/domain/voice_transcript.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
@@ -530,6 +531,35 @@ void main() {
             _mid(1),
           ]);
           expect(await port.search('   '), isEmpty);
+        });
+
+        test('$how: finds what was said in a voice message, and shows those '
+            'words', () async {
+          await joined();
+          await store(_c1, 1, text: 'hello typed');
+          await store(_c1, 2, text: '');
+          await h.rig.device.session.runWrite(
+            (v) => v.transaction(
+              (tx) => tx.putTranscript(
+                _c1,
+                _mid(2),
+                payload: const VoiceTranscript(
+                  languageCode: 'en',
+                  words: [
+                    (text: 'Hello', startMs: 0, endMs: 300, join: false),
+                    (text: 'spoken.', startMs: 400, endMs: 900, join: false),
+                  ],
+                ).encode(),
+                storedAtMicros: 1,
+              ),
+            ),
+          );
+          final hits = await port.search('hello');
+          expect(hits.map((x) => (x.messageId, x.text)), [
+            (_mid(2), 'Hello spoken.'),
+            (_mid(1), 'hello typed'),
+          ]);
+          expect((await port.search('spoken')).single.messageId, _mid(2));
         });
 
         test('$how: returns the newest matches overall when there are more '

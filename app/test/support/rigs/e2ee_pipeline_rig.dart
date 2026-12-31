@@ -1552,6 +1552,12 @@ class _RigVault implements SecureVault {
   Future<List<String>> conversationsToIndex() => _inner.conversationsToIndex();
 
   @override
+  Future<Map<String, Uint8List>> transcripts(
+    String conversationId,
+    Iterable<String> messageIds,
+  ) => _inner.transcripts(conversationId, messageIds);
+
+  @override
   Future<List<int>> searchBlocks(String conversationId) =>
       _inner.searchBlocks(conversationId);
 

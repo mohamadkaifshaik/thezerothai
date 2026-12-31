@@ -2009,6 +2009,11 @@ void main() {
           'hands the session to the store of the chat photos',
       'lib/features/messages/data/vault_chat_media_store.dart':
           'the encrypted photo files (data) go through the session',
+      'lib/app/speech_wiring.dart':
+          'hands the session to the store of the transcripts, and stops the '
+          'engine when the vault closes',
+      'lib/features/messages/data/vault_transcript_store.dart':
+          'the sealed transcripts (data) go through the session',
       _resetScreen: 'the one screen that may run the reset',
     };
 

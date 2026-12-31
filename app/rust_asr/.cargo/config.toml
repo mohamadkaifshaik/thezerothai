@@ -1,0 +1,8 @@
+# The engine's code for 32-bit ARM is written for NEON. Rust leaves it off for this target; the NDK has had it on for every
+# app since r21, because no phone that runs Android 7 (our minSdk, 24) lacks it.
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]
+
+# Every browser we support has SIMD (Safari since 16.4); without it the engine is several times slower than speech.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

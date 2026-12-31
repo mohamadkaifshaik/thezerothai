@@ -810,6 +810,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                                 watchVoiceRecording(context))
                                         ? _voice
                                         : null,
+                                    voiceChat: ChatScope.group(thread.group.id),
                                     onSendVoice: () => _sendVoice(cubit),
                                     header: [
                                       if (_photo.preparing)

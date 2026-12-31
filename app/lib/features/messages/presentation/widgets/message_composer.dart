@@ -206,6 +206,10 @@ class _MessageComposerState extends State<MessageComposer> {
                         watchVoiceRecording(context))
                 ? _voice
                 : null,
+            voiceChat: switch (cubit.conversationId) {
+              null => null,
+              final id => ChatScope.conversation(id),
+            },
             onSendVoice: _sendVoice,
             controller: _controller,
             focusNode: _focus,

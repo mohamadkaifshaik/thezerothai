@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/speech/speech_flow.dart';
+import '../../../../core/speech/speech_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -15,6 +17,7 @@ import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
 import '../../domain/voice_messages.dart';
 import 'chat_image.dart' show maybeChatImages;
 import 'message_bubble.dart' show messageBubbleForeground;
+import 'voice_transcript_view.dart';
 
 abstract final class VoiceCopy {
   static const play = 'Play';
@@ -23,6 +26,7 @@ abstract final class VoiceCopy {
   static const expired = 'No longer available';
   static const failed = "Couldn't play it. Tap to try again.";
   static const sending = 'Sending voice message…';
+  static const position = 'Position';
 }
 
 /// The player above [context], or null when there is none (a chat without a
@@ -61,7 +65,8 @@ Future<void> toggleVoice(
 }
 
 /// A voice message inside a bubble: play and pause, its waveform (a tap goes
-/// there), and how long it is or where it is now.
+/// there), how long it is or where it is now, and what is said in it, once
+/// somebody asks (`voice_transcript_view.dart`).
 class VoiceMessageView extends StatefulWidget {
   const VoiceMessageView({
     super.key,
@@ -111,6 +116,9 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
     }
   }
 
+  /// How far a screen reader's step goes.
+  static const _step = Duration(seconds: 2);
+
   Future<void> _toggle({Duration? from}) async {
     if (_busy) return;
     setState(() {
@@ -141,7 +149,15 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => VoiceTranscriptHost(
+    scope: widget.scope,
+    attachment: widget.attachment,
+    // A message request's sound is not loaded before somebody asks for it.
+    messageId: widget.uploading || !widget.autoLoad ? '' : widget.messageId,
+    builder: _build,
+  );
+
+  Widget _build(BuildContext context, SpeechService? speech, SpeechFlow? flow) {
     final a = widget.attachment;
     final total = Duration(milliseconds: a.durationMs);
     final color = messageBubbleForeground(context, own: widget.own);
@@ -150,10 +166,15 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final player = maybeVoicePlayer(context);
+    final seek = player == null || widget.uploading
+        ? null
+        : (Duration to) => unawaited(_toggle(from: to));
     Widget row(VoicePlayback playback) {
       final mine = playback.id.isNotEmpty && playback.id == a.media.objectId;
       final playing = mine && playback.playing;
       final at = mine ? playback.position : Duration.zero;
+      final later = at + _step < total ? at + _step : total;
+      final earlier = at > _step ? at - _step : Duration.zero;
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -181,20 +202,31 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
                   ),
           ),
           Flexible(
-            child: VoiceWave(
-              key: VoiceMessageView.waveKey,
-              bars: Uint8List.fromList(a.waveform),
-              played: total == Duration.zero
-                  ? 0
-                  : at.inMilliseconds / total.inMilliseconds,
-              color: color,
-              onSeek: player == null || widget.uploading
-                  ? null
-                  : (part) => _toggle(from: total * part),
+            child: Semantics(
+              container: true,
+              slider: true,
+              label: VoiceCopy.position,
+              value: clockOf(at),
+              increasedValue: seek == null ? null : clockOf(later),
+              decreasedValue: seek == null ? null : clockOf(earlier),
+              onIncrease: seek == null ? null : () => seek(later),
+              onDecrease: seek == null ? null : () => seek(earlier),
+              excludeSemantics: true,
+              child: VoiceWave(
+                key: VoiceMessageView.waveKey,
+                bars: Uint8List.fromList(a.waveform),
+                played: total == Duration.zero
+                    ? 0
+                    : at.inMilliseconds / total.inMilliseconds,
+                color: color,
+                onSeek: seek == null ? null : (part) => seek(total * part),
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(clockOf(mine && at > Duration.zero ? at : total), style: style),
+          if (speech != null && flow != null)
+            VoiceTranscribeButton(speech: speech, flow: flow, color: color),
         ],
       );
     }
@@ -212,6 +244,17 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
           ),
         if (_error case final error?)
           Semantics(liveRegion: true, child: Text(error, style: style)),
+        if (speech != null && flow != null)
+          VoiceTranscriptView(
+            speech: speech,
+            flow: flow,
+            color: color,
+            playbackId: a.media.objectId,
+            playback: player?.state,
+            onPlayFrom: player == null
+                ? null
+                : (at) => unawaited(_toggle(from: at)),
+          ),
       ],
     );
   }

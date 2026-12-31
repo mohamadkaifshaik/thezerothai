@@ -51,6 +51,7 @@ import '../post_error_messages.dart';
 import '../drafts/draft_problem_hint.dart';
 import '../shared/loaded_post.dart';
 import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
+import '../../../../shared/widgets/speech/speech_access.dart';
 
 class ReplyComposerScreen extends StatelessWidget {
   const ReplyComposerScreen({
@@ -438,7 +439,11 @@ class _ReplyEditorState extends State<_ReplyEditor>
                             photo: cubit.rules.photo,
                             gif: cubit.rules.showGif ? cubit.rules.gif : null,
                           ),
-                        if (!blocked) emojiTool(enabled: !state.isSubmitting),
+                        if (!blocked) ...[
+                          emojiTool(enabled: !state.isSubmitting),
+                          if (watchDictation(context))
+                            dictationTool(enabled: !state.isSubmitting),
+                        ],
                       ],
                       problem: state.draft.problem == null
                           ? null

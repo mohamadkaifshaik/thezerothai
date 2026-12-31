@@ -701,6 +701,7 @@ class MessageBubble extends StatelessWidget {
                       ): () =>
                           actions(MessageMenuAnchor(_globalRect(context))),
                   },
+                  parts: !tombstone && (attachment?.openParts ?? false),
                   child: core,
                 ),
                 if (reactions.isNotEmpty && !tombstone)
@@ -1197,6 +1198,7 @@ class BubbleAttachment {
     this.bare = false,
     this.actionLabel = '',
     this.onAction,
+    this.openParts = false,
   });
 
   final Widget child;
@@ -1211,9 +1213,13 @@ class BubbleAttachment {
   final bool bare;
 
   /// What assistive technology can do with it (the bubble is one node, so
-  /// [child]'s own buttons are not reachable).
+  /// [child]'s own buttons are not reachable, unless [openParts]).
   final String actionLabel;
   final VoidCallback? onAction;
+
+  /// [child] has more to say or to do than one action: a transcript, and the
+  /// buttons around it.
+  final bool openParts;
 }
 
 /// The inside of a visible bubble: the text, and for a share the card under

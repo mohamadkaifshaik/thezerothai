@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -19,7 +21,9 @@ import '../../domain/chat_images.dart';
 import '../../domain/chat_videos.dart';
 import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
 import 'chat_image.dart' show blurhashPng, chatImageBox, maybeChatImages;
+import 'chat_video_captions.dart';
 import 'file_message.dart' show maybeFileSaver;
+import 'voice_transcript_view.dart' show watchTranscripts;
 
 abstract final class VideoCopy {
   static const play = 'Play video';
@@ -32,6 +36,7 @@ abstract final class VideoCopy {
   static const notSaved = "Couldn't save the video. Try again.";
   static const sending = 'Sending video…';
   static const retry = 'Retry';
+  static const captions = 'Captions';
 }
 
 /// What puts a video before the player above [context], or null.
@@ -283,6 +288,7 @@ class ChatVideoScreen extends StatefulWidget {
 
   static const playKey = ValueKey('video-play');
   static const saveKey = ValueKey('video-save');
+  static const captionsKey = ValueKey('video-captions');
 
   @override
   State<ChatVideoScreen> createState() => _ChatVideoScreenState();
@@ -294,6 +300,9 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
   double? _loaded;
   String? _error;
   double? _saving;
+
+  /// The captions show (`chat_video_captions.dart`).
+  bool _captions = false;
 
   @override
   void initState() {
@@ -397,7 +406,10 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
   @override
   Widget build(BuildContext context) {
     final player = _player;
+    final staged = _staged;
     final still = widget.still;
+    final transcripts = watchTranscripts(context, kFeatureLocalVideoCaptions);
+    unawaited(transcripts?.speech.check());
     return Scaffold(
       backgroundColor: AppColors.photoBackground,
       body: SafeArea(
@@ -472,7 +484,26 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _Controls(player: player, onToggle: _toggle),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_captions && transcripts != null && staged != null)
+                      ChatVideoCaptions(
+                        transcripts: transcripts,
+                        video: widget.video,
+                        source: '${staged.address}',
+                        player: player,
+                        onOff: () => setState(() => _captions = false),
+                      ),
+                    _Controls(
+                      player: player,
+                      onToggle: _toggle,
+                      canCaption: transcripts?.speech.available,
+                      captions: _captions,
+                      onCaptions: () => setState(() => _captions = !_captions),
+                    ),
+                  ],
+                ),
               ),
           ],
         ),
@@ -513,10 +544,21 @@ class _Problem extends StatelessWidget {
 }
 
 class _Controls extends StatelessWidget {
-  const _Controls({required this.player, required this.onToggle});
+  const _Controls({
+    required this.player,
+    required this.onToggle,
+    required this.canCaption,
+    required this.captions,
+    required this.onCaptions,
+  });
 
   final VideoPlayerController player;
   final VoidCallback onToggle;
+
+  /// Whether this device can write captions; null: not for this caller.
+  final ValueListenable<bool?>? canCaption;
+  final bool captions;
+  final VoidCallback onCaptions;
 
   @override
   Widget build(BuildContext context) {
@@ -556,6 +598,29 @@ class _Controls extends StatelessWidget {
                   ),
                 ),
                 Text(clockOf(now.duration), style: style),
+                if (canCaption case final canCaption?) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  ValueListenableBuilder(
+                    valueListenable: canCaption,
+                    builder: (context, can, _) => can ?? false
+                        ? Semantics(
+                            toggled: captions,
+                            child: AppIconButton(
+                              key: ChatVideoScreen.captionsKey,
+                              icon: DzIcons.alt,
+                              tooltip: VideoCopy.captions,
+                              color: captions
+                                  ? AppColors.photoBackground
+                                  : AppColors.onPhotoBackground,
+                              background: captions
+                                  ? AppColors.onPhotoBackground
+                                  : null,
+                              onPressed: onCaptions,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
                 const SizedBox(width: AppSpacing.sm),
               ],
             ),

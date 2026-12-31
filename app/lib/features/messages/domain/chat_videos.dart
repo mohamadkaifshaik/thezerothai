@@ -84,6 +84,9 @@ class ChatVideoReader {
   final pb.MessageAttachment _attachment;
   final String messageId;
 
+  /// The chat it was sent in.
+  ChatScope get scope => _scope;
+
   /// The last few opened parts, newest last: a player reads two places at once.
   final _open = <int, Future<Uint8List>>{};
   static const _keep = 3;

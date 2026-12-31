@@ -25,6 +25,7 @@ client, a Rust encryption core, protobuf contracts and the Terraform that runs i
 | `app/lib/features/<feature>` | One folder per capability; the names line up with the backend modules | [app/lib/features/README.md](app/lib/features/README.md) |
 | `app/lib/core`, `app/lib/shared` | App-wide services; widgets and helpers several features use | [core](app/lib/core/README.md), [shared](app/lib/shared/README.md) |
 | `crypto/` | The Rust workspace of the end-to-end encryption core (MLS) and its web binding | [crypto/README.md](crypto/README.md) |
+| `app/rust_asr/` | The Rust crate that turns speech into text on the device. It shares nothing with `crypto/`. | [app/rust_asr/README.md](app/rust_asr/README.md) |
 | `firebase/` | Firestore and Storage rules, index definitions | [firebase/README.md](firebase/README.md) |
 | `infra/terraform/` | Google Cloud infrastructure: shared `modules/`, and `envs/dev` and `envs/prod` | [infra/README.md](infra/README.md) |
 | `scripts/` | Dev helpers, CI helpers and the fail-closed promotion validators | [scripts/README.md](scripts/README.md) |
@@ -147,6 +148,7 @@ Sign up with any made-up email address; the verification link appears in the emu
 | `make test-int` | Go integration tests against the emulators (build tag `integration`). |
 | `make e2ee-smoke` | The encrypted-messaging pipeline (two users, three devices) against the real API on the emulators. |
 | `make crypto-test` / `make crypto-web` | Check and test the Rust encryption core / build its wasm into `app/web/mls/`. |
+| `make speech-web` | Build the speech engine for the browser into `app/web/asr/`. |
 | `make drift-worker` | Rebuild the web database worker after a `drift` bump. |
 | `make dev` | Emulators, API and Flutter web together. |
 | `make loadtest SCENARIO=<name>` | Run `loadtest/scenarios/<name>.js` with k6. |

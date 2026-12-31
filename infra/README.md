@@ -18,6 +18,7 @@ The Google Cloud projects of Dzeroth, in Terraform. CI checks the code and makes
 |---|---|
 | `cloud-run-api`, `cloud-run-media-screen` | The two services |
 | `firestore`, `media-buckets` | The database with its expiry rules and backups; the storage buckets |
+| `speech-models` | The public bucket the app gets its speech models from ([runbook](../docs/runbooks/on-device-speech-rollout.md)) |
 | `pubsub`, `scheduler` | Topics, their dead-letter queues, and the cron jobs. Both call `/internal/*` on the API. |
 | `firebase`, `apikeys` | Sign-in, Hosting and app registrations; limits on the client API keys |
 | `iam`, `secrets`, `project-services` | Service accounts without keys, Secret Manager, the enabled Google APIs |

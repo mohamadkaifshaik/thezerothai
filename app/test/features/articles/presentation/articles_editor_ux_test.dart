@@ -6,7 +6,9 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/speech/speech_service.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/articles/data/article_local_drafts.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
@@ -25,6 +27,7 @@ import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pbenum.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+import 'package:dzeroth/shared/widgets/speech/dictation_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +35,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fakes/failing_image_cache.dart';
+import '../../../support/fakes/fake_speech.dart';
 
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -128,6 +132,7 @@ Future<_Repo> _open(
   ArticleRecord record, {
   ArticleLocalDrafts? local,
   Size size = const Size(1280, 900),
+  SpeechService? speech,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -136,9 +141,12 @@ Future<_Repo> _open(
   whenListen(
     onboarding,
     const Stream<OnboardingState>.empty(),
-    initialState: const OnboardingState(
+    initialState: OnboardingState(
       status: OnboardingStatus.ready,
-      enabledFeatures: {kFeatureArticleImages},
+      enabledFeatures: {
+        kFeatureArticleImages,
+        if (speech != null) kFeatureLocalDictation,
+      },
     ),
   );
   final repo = _Repo(record);
@@ -151,6 +159,8 @@ Future<_Repo> _open(
         RepositoryProvider<ImagePickerService>.value(value: _picker),
         RepositoryProvider<ImageProcessor>.value(value: _processor),
         RepositoryProvider<MediaRepository>.value(value: _media),
+        if (speech != null)
+          RepositoryProvider<SpeechService>.value(value: speech),
       ],
       child: BlocProvider<OnboardingBloc>.value(
         value: onboarding,
@@ -213,6 +223,34 @@ class _Damaged extends InMemoryArticleLocalDrafts {
 }
 
 void main() {
+  testWidgets('a block is spoken instead of typed; moving to another one ends '
+      'it', (tester) async {
+    final speech = FakeSpeech(here: packsFor(['en']));
+    await _open(
+      tester,
+      _draft([
+        _text(ArticleBlockKind.paragraph, 'One.', bold: true),
+        _text(ArticleBlockKind.paragraph, 'Two.'),
+      ]),
+      speech: speech.service,
+    );
+    await tester.tap(_blockFields().first);
+    await tester.pumpAndSettle();
+    _controller(tester, 0).selection = const TextSelection.collapsed(offset: 4);
+    await tester.pump();
+    await tester.tap(find.byKey(DictationButton.buttonKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    speech.engine.live!.add((finished: wordsOf('And more'), open: ''));
+    await tester.pump();
+    expect(_controller(tester, 0).text, 'One. And more');
+    expect(speech.mic.on, isTrue);
+    await tester.tap(_blockFields().at(1));
+    await tester.pumpAndSettle();
+    expect(speech.mic.on, isFalse);
+    expect(_controller(tester, 1).text, 'Two.');
+  });
+
   testWidgets('discard requires confirmation before editing resumes', (
     tester,
   ) async {

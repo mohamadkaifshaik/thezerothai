@@ -897,7 +897,7 @@ void main() {
         });
         for (final c in await vault.conversationsToIndex()) {
           await vault.transaction(
-            (tx) => tx.indexMessages(c, textOf: (_) => 'PLAIN plain words'),
+            (tx) => tx.indexMessages(c, textOf: (_, _) => 'PLAIN plain words'),
           );
         }
 

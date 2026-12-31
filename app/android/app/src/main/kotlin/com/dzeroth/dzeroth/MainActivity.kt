@@ -20,6 +20,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var galleryChannel: MethodChannel? = null
     private var pipChannel: PipChannel? = null
     private var clipboardChannel: ClipboardChannel? = null
+    private var speechAudioChannel: SpeechAudioChannel? = null
 
     /** Registers its launcher now, before the activity starts. */
     private val saveFileChannel = SaveFileChannel(this)
@@ -45,6 +46,8 @@ class MainActivity : FlutterFragmentActivity() {
         )
         clipboardChannel?.dispose()
         clipboardChannel = ClipboardChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        speechAudioChannel?.dispose()
+        speechAudioChannel = SpeechAudioChannel(flutterEngine.dartExecutor.binaryMessenger)
         saveFileChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
         pipChannel?.dispose()
         pipChannel = PipChannel(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -112,6 +115,8 @@ class MainActivity : FlutterFragmentActivity() {
         pipChannel = null
         clipboardChannel?.dispose()
         clipboardChannel = null
+        speechAudioChannel?.dispose()
+        speechAudioChannel = null
         saveFileChannel.detach()
         super.cleanUpFlutterEngine(flutterEngine)
     }

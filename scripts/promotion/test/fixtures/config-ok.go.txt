@@ -99,3 +99,6 @@
 	featureFeedExplainer, err := flags.LoadSpec("FEED_EXPLAINER", "feed_explainer", flags.Off)
 	featureReportIntegrity, err := flags.LoadSpec("REPORT_INTEGRITY", "report_integrity", flags.Off)
 	featureTransparentReplies, err := flags.LoadSpec("TRANSPARENT_REPLIES", "transparent_replies", flags.Off)
+	featureLocalVoiceTranscribe, err := flags.LoadSpec("LOCAL_VOICE_TRANSCRIBE", "local_voice_transcribe", flags.Off)
+	featureLocalVideoCaptions, err := flags.LoadSpec("LOCAL_VIDEO_CAPTIONS", "local_video_captions", flags.Off)
+	featureLocalDictation, err := flags.LoadSpec("LOCAL_DICTATION", "local_dictation", flags.Off)

@@ -4,6 +4,7 @@ import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/search/message_index.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
+import 'package:dzeroth/features/messages/domain/voice_transcript.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../../support/fakes/fake_vault_cipher.dart';
@@ -56,7 +57,7 @@ void main() {
     inChats,
     query,
     limit: limit,
-    hitOf: (m) => MessageIndex.textOf(m) == null
+    hitOf: (m, said) => MessageIndex.textOf(m, said) == null
         ? null
         : '${m.conversationId}/${m.messageId}',
   );
@@ -112,9 +113,37 @@ void main() {
       ['a'],
       'river',
       limit: 2,
-      hitOf: (m) => m.createdAtMicros > 2 ? null : m.messageId,
+      hitOf: (m, _) => m.createdAtMicros > 2 ? null : m.messageId,
     );
     expect(hits, ['m2', 'm1']);
+  });
+
+  test('a voice message is found by what is said in it', () async {
+    Uint8List said(String text) => VoiceTranscript(
+      languageCode: 'hi',
+      words: [
+        for (final (i, word) in text.split(' ').indexed)
+          (text: word, startMs: i * 300, endMs: i * 300 + 200, join: false),
+      ],
+    ).encode();
+    Future<void> keep(int n, String text) => write(
+      (tx) =>
+          tx.putTranscript('a', 'm$n', payload: said(text), storedAtMicros: 1),
+    );
+    await write((tx) async {
+      await tx.putMessage(message('a', 1, ''));
+      await tx.putMessage(message('a', 2, 'typed'));
+    });
+    expect(await find('नदी'), isEmpty);
+    await keep(1, 'कल नदी पर');
+    expect(await find('नदी'), ['a/m1']);
+    expect(await find('नदी पर'), ['a/m1']);
+    await keep(1, 'kal nadi par');
+    expect(await find('नदी'), isEmpty, reason: 'written again in another way');
+    expect(await find('NADI'), ['a/m1']);
+    await write((tx) => tx.expireMessage('a', 'm1'));
+    expect(await find('nadi'), isEmpty);
+    expect(await find('typed'), ['a/m2']);
   });
 
   test('without a vault it fails, for the caller to say', () async {
@@ -152,6 +181,8 @@ void main() {
     // Seconds on the slowest machine would still pass; what it took is printed.
     expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
     // ignore: avoid_print
-    print('a search over 20,000 messages, blocks not yet open: ${watch.elapsedMilliseconds} ms');
+    print(
+      'a search over 20,000 messages, blocks not yet open: ${watch.elapsedMilliseconds} ms',
+    );
   });
 }

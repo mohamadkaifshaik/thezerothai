@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/inputs/emoji_panel.dart';
+import '../../../../shared/widgets/speech/dictation_button.dart';
 import 'composer_tool_button.dart';
 
 /// What stands under a composer's tools in place of the keyboard.
@@ -69,6 +70,21 @@ mixin ComposerPanelHost<T extends StatefulWidget> on State<T> {
       onPressed: enabled ? () => togglePanel(ComposerPanel.emoji) : null,
     );
   }
+
+  /// Speaks into the words, where the caller can.
+  Widget dictationTool({required bool enabled}) => DictationButton(
+    controller: words,
+    onChanged: wordsChanged,
+    enabled: enabled,
+    builder:
+        ({required icon, required tooltip, required on, required onPressed}) =>
+            ComposerToolButton(
+              icon: icon,
+              tooltip: tooltip,
+              selected: on,
+              onPressed: onPressed,
+            ),
+  );
 
   Widget emojiPanel() {
     final theme = Theme.of(context);

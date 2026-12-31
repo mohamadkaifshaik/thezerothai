@@ -55,7 +55,7 @@ void main() {
     (tx) => tx.indexMessages(
       c,
       limit: limit,
-      textOf: (m) => String.fromCharCodes(m.content!),
+      textOf: (m, _) => String.fromCharCodes(m.content!),
     ),
   );
 

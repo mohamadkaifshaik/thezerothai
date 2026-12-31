@@ -137,6 +137,7 @@ import 'e2ee_wiring.dart';
 import 'restored_session.dart';
 import 'session_encryption_device.dart';
 import 'session_wiring.dart';
+import 'speech_wiring.dart';
 import 'startup_shell.dart';
 import 'web_auth_domain.dart';
 
@@ -958,6 +959,20 @@ Future<Widget> bootstrap(
         )
       : null;
 
+  // Speech to text on this device (flags `local_*`): voice messages, captions
+  // and dictation share one engine. Nothing is loaded before its first use.
+  final speech = buildSpeech(
+    database: database,
+    projectId: firebaseApp.options.projectId,
+  );
+  final chatTranscripts = chatMedia == null
+      ? null
+      : buildChatTranscripts(
+          speech: speech,
+          images: chatMedia.images,
+          vaultSession: vaultSession,
+        );
+
   final messageBackup = e2eeVaultSupported
       ? buildMessageBackup(
           apiClient: apiClient,
@@ -1112,6 +1127,8 @@ Future<Widget> bootstrap(
     encryptedMessaging: encryptedMessaging,
     groupChats: groupChats,
     chatMedia: chatMedia,
+    speech: speech,
+    chatTranscripts: chatTranscripts,
     messageHistory: messageHistory,
     messageBackup: messageBackup,
   );

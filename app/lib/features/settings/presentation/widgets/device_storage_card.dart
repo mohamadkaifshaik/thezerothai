@@ -7,8 +7,9 @@ import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../data/device_storage_usage.dart';
 import '../data_usage_messages.dart';
 
-/// What the app keeps on this device, photos beside messages, and the way to
-/// free the photos (they load again when they are looked at).
+/// What the app keeps on this device, photos beside messages (and what the
+/// speech features downloaded, once there is any), and the way to free the
+/// photos (they load again when they are looked at).
 class DeviceStorageCard extends StatefulWidget {
   const DeviceStorageCard({super.key, required this.storage});
 
@@ -51,9 +52,13 @@ class _DeviceStorageCardState extends State<DeviceStorageCard> {
         final parts = [
           ('Photos', usage?.images, context.appColors.accentText),
           ('Messages', usage?.messages, colors.onSurface),
+          if ((usage?.speech ?? 0) > 0)
+            ('Speech', usage?.speech, colors.onSurfaceVariant),
         ];
         String size(int? bytes) => bytes == null ? '\u2014' : _sizeLabel(bytes);
-        final total = usage == null ? null : usage.images + usage.messages;
+        final total = usage == null
+            ? null
+            : usage.images + usage.messages + usage.speech;
         return SettingsGroup(
           icons: false,
           rows: [

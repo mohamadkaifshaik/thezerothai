@@ -2,6 +2,7 @@ import '../../domain/chat_settings_writer.dart';
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     show Timestamp;
@@ -25,6 +26,7 @@ import '../../domain/e2ee/sender/message_content_codec.dart';
 import '../../domain/chat_settings.dart';
 import '../../domain/message_disclosure.dart';
 import '../../domain/message_pins.dart';
+import '../../domain/voice_transcript.dart';
 import '../data/groups_repository.dart';
 import 'group_crypto.dart';
 import 'group_crypto_ports.dart';
@@ -653,11 +655,13 @@ class GroupChats {
           '$kVaultGroupChatPrefix${g.id}': g,
     };
     if (groups.isEmpty) return const [];
-    GroupSearchHit? hitOf(StoredMessage m) {
-      final text = MessageIndex.textOf(m);
+    GroupSearchHit? hitOf(StoredMessage m, Uint8List? transcript) {
+      final typed = MessageIndex.textOf(m);
+      final text = typed == null
+          ? null
+          : textWith(needle, typed: typed, transcript: transcript);
       final expires = m.expiresAtMicros;
       if (text == null ||
-          !text.toLowerCase().contains(needle) ||
           (expires != null &&
               expires <= DateTime.now().microsecondsSinceEpoch)) {
         return null;

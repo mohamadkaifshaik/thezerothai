@@ -8,12 +8,14 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/speech/speech_access.dart';
 import '../../data/image/image_picker_service.dart';
 import '../../data/image/image_processor_factory.dart';
 import '../../data/image/photo_gallery.dart';
@@ -32,6 +34,7 @@ import 'photo_editor.dart';
 import 'photo_editor/text_mode.dart';
 import 'video_editor/captions_panel.dart';
 import 'video_editor/cover_panel.dart';
+import 'video_editor/speech_captions.dart';
 import 'video_editor/video_settings_sheet.dart';
 import 'video_editor/video_stage.dart';
 import 'video_editor/video_timeline.dart';
@@ -207,6 +210,9 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   String? _progress;
   String _language = 'en-US';
   ProcessingCancellation? _captionWork;
+
+  /// This device writes captions now ([SpeechCaptions]).
+  bool _listening = false;
 
   Duration get _duration => _player.value.duration;
 
@@ -389,6 +395,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     setState(() {
       if (start != null) _project = start;
       _caption = null;
+      _listening = false;
       _tool = null;
       _toolStart = null;
     });
@@ -797,12 +804,83 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     );
   }
 
+  /// The device writes the captions where it can and the flag
+  /// `local_video_captions` is on; else the server does.
+  Widget _captionsTool(BuildContext context, VideoProject project, bool wide) {
+    CaptionsPanel panel({
+      required VoidCallback? onGenerate,
+      String? deviceLanguage,
+      VoidCallback? onPickLanguage,
+      Widget? progress,
+    }) => CaptionsPanel(
+      wide: wide,
+      captions: project.captions,
+      open: _caption,
+      languageCode: _language,
+      busy: _busy || _listening,
+      onLanguage: (code) => setState(() => _language = code),
+      onGenerate: onGenerate,
+      deviceLanguage: deviceLanguage,
+      onPickLanguage: onPickLanguage,
+      progress: progress,
+      onImport: _importCaptions,
+      onRemoveAll: () {
+        _caption = null;
+        _setCaptions(const []);
+      },
+      onOpen: _openCaption,
+      onText: _typeCaption,
+      onClose: _closeCaption,
+      onRemove: () => _closeCaption(remove: true),
+    );
+    Widget server() =>
+        panel(onGenerate: widget.transcribe == null ? null : _generateCaptions);
+    final speech = watchSpeech(context, kFeatureLocalVideoCaptions);
+    if (speech == null) return server();
+    return ValueListenableBuilder(
+      valueListenable: speech.available,
+      builder: (context, available, _) => switch (available) {
+        // Not the server: the person was not told that it would be.
+        null => SpeechCaptionsCheck(
+          speech: speech,
+          panel: (progress) => panel(onGenerate: null, progress: progress),
+        ),
+        false => server(),
+        true => SpeechCaptions(
+          speech: speech,
+          path: widget.path,
+          range: project.range,
+          onBusy: (busy) => setState(() => _listening = busy),
+          onCaptions: (captions) {
+            _setCaptions(captions);
+            _say('Captions generated');
+          },
+          panel:
+              ({
+                required language,
+                required onPickLanguage,
+                required onGenerate,
+                required progress,
+              }) => panel(
+                deviceLanguage: language,
+                onPickLanguage: onPickLanguage,
+                onGenerate: () {
+                  _closeCaption();
+                  onGenerate();
+                },
+                progress: progress,
+              ),
+        ),
+      },
+    );
+  }
+
   Widget _toolFrame(_Tool tool) {
     final project = _project!;
     return EditorFrame(
       title: tool.title,
       onCancel: _cancelTool,
-      onDone: _busy ? null : _doneTool,
+      onDone: _busy || _listening ? null : _doneTool,
       timelineAcross: tool == _Tool.trim,
       stage: _stage(project),
       panel: (context, wide) => Column(
@@ -812,23 +890,8 @@ class _VideoEditorViewState extends State<VideoEditorView> {
           if (!wide && tool != _Tool.cover) _phonePlayback(project),
           switch (tool) {
             _Tool.trim => _trim(project, wide),
-            _Tool.captions => CaptionsPanel(
-              wide: wide,
-              captions: project.captions,
-              open: _caption,
-              languageCode: _language,
-              busy: _busy,
-              onLanguage: (code) => setState(() => _language = code),
-              onGenerate: widget.transcribe == null ? null : _generateCaptions,
-              onImport: _importCaptions,
-              onRemoveAll: () {
-                _caption = null;
-                _setCaptions(const []);
-              },
-              onOpen: _openCaption,
-              onText: _typeCaption,
-              onClose: _closeCaption,
-              onRemove: () => _closeCaption(remove: true),
+            _Tool.captions => Builder(
+              builder: (context) => _captionsTool(context, project, wide),
             ),
             _Tool.cover => _cover(project, wide),
             _Tool.settings => EditorSection(

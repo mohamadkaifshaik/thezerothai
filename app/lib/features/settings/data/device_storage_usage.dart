@@ -5,17 +5,24 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
-typedef DeviceStorageBytes = ({int images, int messages});
+typedef DeviceStorageBytes = ({int images, int messages, int speech});
 
-/// Sizes of the app-managed image files and serialized cached messages.
+/// Sizes of the app-managed image files, serialized cached messages and the
+/// downloads of the speech features.
 class DeviceStorageUsage {
-  DeviceStorageUsage(this._messageBytes);
+  DeviceStorageUsage(this._messageBytes, {Future<int> Function()? speechBytes})
+    : _speechBytes = speechBytes;
 
   final Future<int> Function() _messageBytes;
+  final Future<int> Function()? _speechBytes;
 
   Future<DeviceStorageBytes> read() async {
-    final bytes = await Future.wait([_imageBytes(), _messageBytes()]);
-    return (images: bytes[0], messages: bytes[1]);
+    final bytes = await Future.wait([
+      _imageBytes(),
+      _messageBytes(),
+      _speechBytes?.call() ?? Future.value(0),
+    ]);
+    return (images: bytes[0], messages: bytes[1], speech: bytes[2]);
   }
 
   Future<void> clearImages() async {

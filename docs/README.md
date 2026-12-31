@@ -29,6 +29,7 @@ The README in each code folder explains that folder. The header comment of each 
 | [BEACONS.md](design/BEACONS.md) | plans (called beacons in the code) |
 | [FULL_STORY.md](design/FULL_STORY.md) | context that people add to a post |
 | [LOCATION.md](design/LOCATION.md) | the chosen area, and the consent behind it |
+| [ON_DEVICE_SPEECH.md](design/ON_DEVICE_SPEECH.md) | speech to text on the device: voice messages, captions, dictation |
 | [RANKINGS.md](design/RANKINGS.md) | how a creator earns a place, and what stops cheating |
 | [SUBSCRIPTIONS.md](design/SUBSCRIPTIONS.md) | what Plus gives, and how a purchase becomes a subscription |
 | [creator-studio-follow-ups.md](design/creator-studio-follow-ups.md) | what Creator Studio still lacks |
@@ -56,6 +57,7 @@ The README in each code folder explains that folder. The header comment of each 
 | Sign-in hardening, then the sign-off | [auth-hardening-rollout.md](runbooks/auth-hardening-rollout.md), [auth-production-signoff.md](runbooks/auth-production-signoff.md) |
 | Creator Insights | [creator-insights-rollout.md](runbooks/creator-insights-rollout.md) |
 | Rankings | [rankings-release.md](runbooks/rankings-release.md) |
+| Speech to text on the device | [on-device-speech-rollout.md](runbooks/on-device-speech-rollout.md) |
 | Deleting media nobody can see | [media-gc-rollout.md](runbooks/media-gc-rollout.md) |
 | Subscriptions | [GOOGLE_PLAY_BILLING_SETUP.md](runbooks/GOOGLE_PLAY_BILLING_SETUP.md), [REVENUECAT_FLUTTER_SETUP.md](runbooks/REVENUECAT_FLUTTER_SETUP.md), [PREMIUM_SANDBOX_CHECKLIST.md](runbooks/PREMIUM_SANDBOX_CHECKLIST.md); the earlier rollout is in [REVENUECAT_DEV_ROLLOUT.md](runbooks/REVENUECAT_DEV_ROLLOUT.md) |
 | Checks on real phones, with real people | [phone-and-people-test.md](runbooks/phone-and-people-test.md) |

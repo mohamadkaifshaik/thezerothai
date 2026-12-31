@@ -83,6 +83,10 @@ dependencies:
   # Voice messages: recording (BSD-3-Clause) and playing from memory (MIT).
   record: ^7.2.0
   audioplayers: ^6.8.1
+  # Speech to text (lib/core/speech): calling the engine (app/rust_asr), and the folder its languages are kept in. Both were
+  # here already, through other packages.
+  ffi: ^2.2.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -109,6 +113,9 @@ flutter:
     # Not under fonts:, so the web app does not download them before it can draw.
     - assets/fonts/CourierPrime-Regular.ttf
     - assets/fonts/AbrilFatface-Regular.ttf
+    # Shown on the licence page of Settings > Data usage > Speech to text, and
+    # put beside the models by scripts/asr/publish-models.sh.
+    - assets/licences/speech_models.txt
   fonts:
     - family: Inter
       fonts:

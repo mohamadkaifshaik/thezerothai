@@ -12,6 +12,7 @@ join the features into one app.
 | `feature_flags/` | Asking if a flag is on, and the gate that repositories use | `feature_flags.dart`, `service_feature_gate.dart` |
 | `crypto/` | The encryption engine: one interface, an Android and a web version | `crypto_engine.dart` |
 | `vault/` | The encrypted store for messages and keys | `vault_session.dart` |
+| `speech/` | Speech to text on the device: the engine, its language packs, the steps from sound to text, dictation | `speech_service.dart`, `speech_flow.dart` |
 | `telemetry/` | Crash reports and usage counts. Off without consent. | `telemetry_controller.dart` |
 | `theme/` | Colours, spacing, type, light and dark | `app_theme.dart` |
 | `widgets/` | The frame of the app: bars, rail, layout by width, loading and error views | `widgets/shell/`, `widgets/layout/` |
@@ -19,6 +20,7 @@ join the features into one app.
 | `app_build.dart` | The app's capability level and its request headers | |
 
 `crypto/` and `vault/` are explained in [crypto/README.md](../../../crypto/README.md). Read it before you change them.
+`speech/` is explained in [ON_DEVICE_SPEECH.md](../../../docs/design/ON_DEVICE_SPEECH.md).
 
 ## Extension points
 
@@ -38,5 +40,6 @@ join the features into one app.
 - The vault is wiped when a person signs out on purpose, resets encryption or deletes the account, when a different person signs
   in on the device, and when the loss of its key is confirmed. Nothing else may wipe it.
 - A write that started before a sign-out must not land after it. `SessionEpoch` drops it; a guard test checks that it is used.
+- Nothing that was said, nor the language it was in, may leave `speech/` in a log, an error or a request.
 - Only the two adapter files in `telemetry/` may import the Firebase reporting SDKs.
 - Guard tests name files in this folder. Moving one can blind a guard: search `app/test/guards` first.
