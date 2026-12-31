@@ -16,6 +16,8 @@ name: Nightly
 # engagement-race          the like, repost and notification fold tests under the race detector, 20 times in a row:
 #                          the Go unit tests of engagement and notifications, then the like/repost concurrency and
 #                          hot-counter emulator tests (Engagement audit E-18).
+# android-rust-cache       saves the Rust build of ci.yml's android-build on main, where every pull request can read it (a pull
+#                          request cannot read another's cache). Builds only when the cache for today's lock files is missing.
 # media-coverage           report-only line coverage of the app's media code from its own tests (media audit 4C.3),
 #                          in the run's summary. It fails only when the tests fail, never on a percentage.
 
@@ -285,6 +287,112 @@ jobs:
       - name: Kotlin unit tests (their downloads go into the Gradle cache)
         working-directory: app/android
         run: ./gradlew :app:testDebugUnitTest
+
+  android-rust-cache:
+    name: Android Rust cache for pull requests (${{ matrix.build }})
+    if: github.ref == 'refs/heads/main' # a cache saved on another branch is no use to pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [debug, release]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Key, paths and builds are those of ci.yml's android-build: another path list or cargo setting makes another cache.
+      - name: Is the cache already on main?
+        id: saved
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-ndk
+            app/rust/target
+            app/rust_asr/target
+          key: ci-android-${{ matrix.build }}-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'app/rust_asr/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
+          lookup-only: true
+
+      - name: Setup Flutter
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: Setup Rust (Android targets)
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup-rust
+        with:
+          version: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Cache cargo registry, cargo-ndk and build output
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-ndk
+            app/rust/target
+            app/rust_asr/target
+          key: ci-android-${{ matrix.build }}-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'app/rust_asr/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
+          restore-keys: |
+            ci-android-${{ matrix.build }}-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-
+
+      - name: Restore the Gradle cache
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-unit-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Install cargo-ndk
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: |
+          # The binary refuses to run unless cargo starts it: always `cargo ndk`, never `cargo-ndk`.
+          if cargo ndk --version 2>/dev/null | grep -qF "4.1.2"; then
+            echo "cargo-ndk 4.1.2 restored from the cache"
+          else
+            cargo install --locked --version 4.1.2 cargo-ndk
+          fi
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup-android-ndk
+        with:
+          version: ${{ env.ANDROID_NDK_VERSION }}
+
+      - name: flutter pub get
+        if: steps.saved.outputs.cache-hit != 'true'
+        working-directory: app
+        run: flutter pub get
+
+      - name: flutter build apk --debug (arm, arm64, x64)
+        if: steps.saved.outputs.cache-hit != 'true' && matrix.build == 'debug'
+        working-directory: app
+        run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
+
+      - name: flutter build appbundle --release (R8, obfuscated)
+        if: steps.saved.outputs.cache-hit != 'true' && matrix.build == 'release'
+        working-directory: app
+        env:
+          ORG_GRADLE_PROJECT_dzerothExternalReleaseSigning: "true"
+          ORG_GRADLE_PROJECT_dzerothUploadMapping: "false"
+          CARGO_PROFILE_RELEASE_STRIP: none # Gradle strips the packaged copy; the full one is for reading native crashes
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols
 
   media-coverage:
     name: Media coverage report (Flutter, report-only)

@@ -165,14 +165,15 @@ flutter-analyze:
 
 ## flutter-test: flutter test. SHARD=<index>/<total> (0-based) runs only that shard's test files (scripts/ci/shard.sh),
 ## as CI does with one job per shard. An empty or invalid shard fails; it never falls back to the whole suite.
+## JOBS=<n> runs n test files at once (default: Flutter's own, half the cores). CI passes every core.
 flutter-test:
 	@echo "==> flutter test$(if $(SHARD), (shard $(SHARD)))"
 	@if [ -z "$(SHARD)" ]; then \
-		cd $(APP_DIR) && flutter test; \
+		cd $(APP_DIR) && flutter test $(if $(JOBS),-j $(JOBS)); \
 	else \
 		files=$$(bash scripts/ci/shard.sh flutter-files "$(SHARD)") || exit 1; \
 		echo "$$(echo "$$files" | wc -l | tr -d ' ') test files"; \
-		cd $(APP_DIR) && flutter test $$files; \
+		cd $(APP_DIR) && flutter test $(if $(JOBS),-j $(JOBS)) $$files; \
 	fi
 
 ## emulators: Firebase Emulator Suite only (Firestore, Auth, Pub/Sub, Storage). $0, local dev/test.
