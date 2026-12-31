@@ -539,11 +539,14 @@ class GroupChats {
     MessageIndex? index,
     Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
     notBlocked,
+    Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
+    blockedAmong,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _outboxOn = outboxOn ?? _off,
        _hidden = hidden,
        _index = index,
        _notBlocked = notBlocked,
+       _blockedAmong = blockedAmong,
        _onUnexpectedError = onUnexpectedError,
        _repo = repository,
        _crypto = crypto,
@@ -567,6 +570,12 @@ class GroupChats {
   /// is it known.
   final Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
   _notBlocked;
+
+  /// Those of the given people the user is known to have blocked ([ask] false:
+  /// with no call). For what must not vanish while nothing is known, such as
+  /// the search without a network; a quote asks [_notBlocked]. Null: of nobody.
+  final Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
+  _blockedAmong;
 
   /// The flag `groups_outbox`: whether a message to an encrypted group is
   /// stored before it is sent. Off, what is still stored goes out all the
@@ -639,8 +648,10 @@ class GroupChats {
   }
 
   /// The newest [limit] messages of the encrypted groups on this device, or of
-  /// [groupId] alone, that contain [query], newest first. On this device only:
-  /// nothing is asked of the server. Empty while the vault is closed.
+  /// [groupId] alone, that contain [query], newest first; none of someone the
+  /// user blocked, as in the thread. On this device only: the server is asked
+  /// for nothing but whom of the members the user blocked. Empty while the
+  /// vault is closed.
   Future<List<GroupSearchHit>> search(
     String query, {
     String? groupId,
@@ -655,7 +666,16 @@ class GroupChats {
           '$kVaultGroupChatPrefix${g.id}': g,
     };
     if (groups.isEmpty) return const [];
+    // Of every member, whatever was searched: who is asked about says nothing
+    // of the words or of what they found.
+    final blocked = await _knownBlocked(groups.values, ask: true);
     GroupSearchHit? hitOf(StoredMessage m, Uint8List? transcript) {
+      final group = groups[m.conversationId]!;
+      if (!m.mine &&
+          blocked.isNotEmpty &&
+          blocked.contains(_senderIn(group, m.senderDeviceId))) {
+        return null;
+      }
       final typed = MessageIndex.textOf(m);
       final text = typed == null
           ? null
@@ -667,7 +687,7 @@ class GroupChats {
         return null;
       }
       return GroupSearchHit(
-        group: groups[m.conversationId]!,
+        group: group,
         messageId: m.messageId,
         at: DateTime.fromMicrosecondsSinceEpoch(m.createdAtMicros, isUtc: true),
         mine: m.mine,
@@ -683,6 +703,25 @@ class GroupChats {
         _onUnexpectedError?.call(StateError('groupSearch'), s);
       }
       return const [];
+    }
+  }
+
+  /// The members of [groups] the user is known to have blocked. When that
+  /// cannot be told, nobody: the messages of the others must not vanish.
+  Future<Set<String>> _knownBlocked(
+    Iterable<pb.Group> groups, {
+    required bool ask,
+  }) async {
+    final members = {
+      for (final g in groups)
+        for (final m in g.members)
+          if (m.user.userId.isNotEmpty) m.user.userId,
+    };
+    if (members.isEmpty) return const {};
+    try {
+      return await _blockedAmong?.call(members, ask: ask) ?? const {};
+    } on Object {
+      return const {};
     }
   }
 
@@ -874,17 +913,31 @@ class GroupChats {
     _remember(group);
     final source = GroupThreadSource(page);
     final listed = {for (final m in page.messages) m.id};
-    final oldest = page.messages.isEmpty
-        ? null
-        : page.messages.last.createdAt.toDateTime().microsecondsSinceEpoch;
+    int? at(pb.GroupMessage? m) =>
+        m?.createdAt.toDateTime().microsecondsSinceEpoch;
+    final oldest = at(page.messages.lastOrNull);
+    final newest = at(page.messages.firstOrNull);
+    // What came since the page was kept. Between its rows this device holds
+    // another's message the page does not only where the server left it out:
+    // the user blocked its author.
+    bool since(GroupStoredMessage m) =>
+        !listed.contains(m.messageId) &&
+        (m.mine
+            ? oldest == null || m.createdAtMicros >= oldest
+            : newest == null || m.createdAtMicros > newest);
+    final blocked = await _knownBlocked([group], ask: false);
     final items = await _items(
       groupId,
       [
-        ...page.messages,
-        for (final m in await crypto.messages(groupId, cache: source.rows))
-          if (!listed.contains(m.messageId) &&
-              (oldest == null || m.createdAtMicros >= oldest))
-            _ofStored(group, m),
+        for (final m in [
+          ...page.messages,
+          for (final m in await crypto.messages(groupId, cache: source.rows))
+            if (since(m)) _ofStored(group, m),
+        ])
+          if (m.fromSelf ||
+              m.event != GroupEventKind.GROUP_EVENT_KIND_TEXT ||
+              !blocked.contains(m.senderId))
+            m,
       ],
       true,
       source.rows,
@@ -1331,22 +1384,24 @@ class GroupChats {
     }
   }
 
+  /// The member of [group] whose device [deviceId] is; null for one who left.
+  static String? _senderIn(pb.Group group, Uint8List? deviceId) {
+    if (deviceId == null) return null;
+    final device = utf8.decode(deviceId, allowMalformed: true);
+    return group.members
+        .where((member) => member.deviceIds.contains(device))
+        .map((member) => member.user.userId)
+        .firstOrNull;
+  }
+
   /// The feed message of [m], a row this device holds and no page brought. Its
   /// sender is '' when their device belongs to no member (any more).
   static pb.GroupMessage _ofStored(pb.Group group, GroupStoredMessage m) {
-    final device = m.senderDeviceId == null
-        ? null
-        : utf8.decode(m.senderDeviceId!, allowMalformed: true);
     return pb.GroupMessage(
       id: m.messageId,
       groupId: group.id,
       fromSelf: m.mine,
-      senderId: device == null
-          ? null
-          : group.members
-                .where((member) => member.deviceIds.contains(device))
-                .map((member) => member.user.userId)
-                .firstOrNull,
+      senderId: _senderIn(group, m.senderDeviceId),
       createdAt: Timestamp.fromDateTime(
         DateTime.fromMicrosecondsSinceEpoch(m.createdAtMicros, isUtc: true),
       ),
