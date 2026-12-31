@@ -5,6 +5,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/after_server.dart';
 import '../../../gen/dzeroth/articles/v1/articles.pb.dart' as pb;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
 import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart' show StoryStatus;
@@ -190,7 +191,9 @@ class RpcArticlesRepository implements ArticlesRepository {
         ),
       ),
     );
-    if (article.postId.isNotEmpty) await _store.removePost(article.postId);
+    if (article.postId.isNotEmpty) {
+      await storeAfterServer(() => _store.removePost(article.postId));
+    }
   }
 
   @override
@@ -223,15 +226,17 @@ class RpcArticlesRepository implements ArticlesRepository {
     );
     if (response.hasPost()) {
       final uid = response.post.post.author.userId;
-      await _store.insertOwnPost(
-        response.post,
-        session: epoch,
-        feeds: [
-          const FeedKey.home(),
-          FeedKey.user(uid),
-          FeedKey.user(uid, includeReplies: true),
-          FeedKey.user(uid, tab: UserFeedTab.articles),
-        ],
+      await storeAfterServer(
+        () => _store.insertOwnPost(
+          response.post,
+          session: epoch,
+          feeds: [
+            const FeedKey.home(),
+            FeedKey.user(uid),
+            FeedKey.user(uid, includeReplies: true),
+            FeedKey.user(uid, tab: UserFeedTab.articles),
+          ],
+        ),
       );
     }
     return _from(response.article);
@@ -254,10 +259,12 @@ class RpcArticlesRepository implements ArticlesRepository {
       ),
     );
     if (response.hasPost() && response.post.post.hasArticle()) {
-      await _store.patchArticle(
-        postId: response.post.post.postId,
-        article: response.post.post.article,
-        session: epoch,
+      await storeAfterServer(
+        () => _store.patchArticle(
+          postId: response.post.post.postId,
+          article: response.post.post.article,
+          session: epoch,
+        ),
       );
     }
     return _read(response.article, response.post);

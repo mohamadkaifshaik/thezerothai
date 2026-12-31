@@ -5,6 +5,7 @@ import 'package:connectrpc/connect.dart' as connect;
 import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/connect_error_mapper.dart';
+import '../../../core/storage/after_server.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 
@@ -358,11 +359,11 @@ class GraphRepository {
     // A protected account answers REQUESTED: nothing is followed
     // yet, so the local following set (what Home and the lists trust) must not
     // gain the account until an accept turns it into FOLLOWING.
-    if (relationship.followState == graph.FollowState.FOLLOW_STATE_REQUESTED) {
-      await _database.removeFollowing(userId, epoch: epoch);
-    } else {
-      await _database.upsertFollowing(userId, epoch: epoch);
-    }
+    await storeAfterServer(
+      () => relationship.followState == graph.FollowState.FOLLOW_STATE_REQUESTED
+          ? _database.removeFollowing(userId, epoch: epoch)
+          : _database.upsertFollowing(userId, epoch: epoch),
+    );
     return relationship;
   }
 
@@ -378,7 +379,9 @@ class GraphRepository {
     );
     final relationship = _withUserId(response.relationship, userId);
     _recordMutation(relationship, epoch);
-    await _database.removeFollowing(userId, epoch: epoch);
+    await storeAfterServer(
+      () => _database.removeFollowing(userId, epoch: epoch),
+    );
     return relationship;
   }
 
@@ -400,7 +403,9 @@ class GraphRepository {
     if (_database.sessionEpoch.allowsCache(epoch)) {
       _followedBy[userId] = (false, _now());
     }
-    await _database.removeFollowing(userId, epoch: epoch);
+    await storeAfterServer(
+      () => _database.removeFollowing(userId, epoch: epoch),
+    );
     return relationship;
   }
 
