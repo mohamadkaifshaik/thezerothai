@@ -138,3 +138,42 @@ func TestRankingsRollupHandler_ReadOnlyAndRecover(t *testing.T) {
 		t.Fatalf("panic recovery status = %d, want 500", rec2.Code)
 	}
 }
+
+// deadlineWriter records whether each scoring call came with a time limit.
+type deadlineWriter struct{ unbounded []string }
+
+func (w *deadlineWriter) note(ctx context.Context, what string) {
+	if at, ok := ctx.Deadline(); !ok || time.Until(at) > rankWriteTimeout {
+		w.unbounded = append(w.unbounded, what)
+	}
+}
+
+func (w *deadlineWriter) RecordEngagement(ctx context.Context, in rankings.EngagementInput) error {
+	w.note(ctx, "record "+string(in.Kind))
+	return nil
+}
+
+func (w *deadlineWriter) RevokeEngagement(ctx context.Context, in rankings.RevokeInput) error {
+	w.note(ctx, "revoke "+in.Action)
+	return nil
+}
+
+func (w *deadlineWriter) RevokeContent(ctx context.Context, _ string) error {
+	w.note(ctx, "revoke content")
+	return nil
+}
+
+// Scoring runs before a like, reply or delete is answered, on a context without the request's limit: it needs its own.
+func TestRankingHooks_NeverHoldTheRequest(t *testing.T) {
+	w := &deadlineWriter{}
+	slot := &rankingWriterSlot{w: w}
+	ctx := context.WithoutCancel(context.Background())
+	slot.onEngagement(ctx, "c", "a", "p1", false, false, "like", time.Now())
+	slot.onEngagement(ctx, "", "a", "p1", false, false, "unlike", time.Now())
+	ev := rankingPostEvents{slot: slot, meta: &rankingsPostMetaAdapter{}}
+	ev.Created(ctx, &posts.Post{ID: "r1", AuthorID: "fan", IsReply: true, ReplyToID: "p1", ReplyToAuthorID: "creator"})
+	ev.Deleted(ctx, "p1", "creator")
+	if len(w.unbounded) != 0 {
+		t.Fatalf("no time limit on: %v", w.unbounded)
+	}
+}
