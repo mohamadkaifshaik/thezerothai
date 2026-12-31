@@ -4,6 +4,7 @@ import 'package:fixnum/fixnum.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/app_exception.dart';
+import '../../../core/storage/after_server.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../profile/domain/profile_edit_feature_flag.dart';
@@ -162,10 +163,12 @@ class IdentityRepository {
         listener(response, epoch);
       }
       await _cacheProfile(response.profile, cacheEpoch);
-      await _database.writeAccountSetting(
-        kOwnUserIdKey,
-        response.profile.userId,
-        epoch: epoch,
+      await storeAfterServer(
+        () => _database.writeAccountSetting(
+          kOwnUserIdKey,
+          response.profile.userId,
+          epoch: epoch,
+        ),
       );
       return response;
     });
@@ -450,23 +453,25 @@ class IdentityRepository {
   }
 
   Future<void> _cacheProfile(identity.Profile profile, int epoch) {
-    return _database.upsertProfile(
-      ProfileCacheEntriesCompanion.insert(
-        userId: profile.userId,
-        handle: profile.handle,
-        displayName: profile.displayName,
-        bio: Value(profile.bio),
-        avatarUrl: Value(profile.avatarUrl),
-        avatarThumbUrl: Value(profile.avatarThumbUrl),
-        isPrivate: Value(profile.isPrivate),
-        verified: Value(profile.verified),
-        subscriptionVerified: Value(profile.subscriptionVerified),
-        followersCount: Value(profile.followersCount.toInt()),
-        followingCount: Value(profile.followingCount.toInt()),
-        postsCount: Value(profile.postsCount.toInt()),
-        cachedAt: DateTime.now(),
+    return storeAfterServer(
+      () => _database.upsertProfile(
+        ProfileCacheEntriesCompanion.insert(
+          userId: profile.userId,
+          handle: profile.handle,
+          displayName: profile.displayName,
+          bio: Value(profile.bio),
+          avatarUrl: Value(profile.avatarUrl),
+          avatarThumbUrl: Value(profile.avatarThumbUrl),
+          isPrivate: Value(profile.isPrivate),
+          verified: Value(profile.verified),
+          subscriptionVerified: Value(profile.subscriptionVerified),
+          followersCount: Value(profile.followersCount.toInt()),
+          followingCount: Value(profile.followingCount.toInt()),
+          postsCount: Value(profile.postsCount.toInt()),
+          cachedAt: DateTime.now(),
+        ),
+        epoch: epoch,
       ),
-      epoch: epoch,
     );
   }
 }

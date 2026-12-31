@@ -6,6 +6,7 @@ import 'package:stream_transform/stream_transform.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../core/storage/after_server.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../data/identity_repository.dart';
 import '../../data/onboarding_step_store.dart';
@@ -374,7 +375,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
             resumeArea != resume.contains(OnboardingStep.area) ||
             resumeCommunities != resume.contains(OnboardingStep.communities))) {
       unawaited(
-        _stepStore.write(uid, {
+        _storeSteps(uid, {
           if (resumePhoto) OnboardingStep.photo,
           if (resumeArea) OnboardingStep.area,
           if (resumeCommunities) OnboardingStep.communities,
@@ -642,12 +643,17 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     return true;
   }
 
+  /// The steps only bring an optional page back after a restart: a device that
+  /// cannot store them (a full disk) must not hold the sign-up up.
+  Future<void> _storeSteps(String uid, Set<OnboardingStep> steps) =>
+      storeAfterServer(() => _stepStore.write(uid, steps));
+
   /// The profile was just created: until the optional steps are finished or
   /// skipped, a restart shows them again. Which of them apply is settled by
   /// the flags of the next GetMe that reads them back.
   Future<void> _rememberSteps(String? uid) async {
     if (uid == null) return;
-    await _stepStore.write(uid, const {
+    await _storeSteps(uid, const {
       OnboardingStep.photo,
       OnboardingStep.area,
       OnboardingStep.communities,
@@ -660,7 +666,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     if (uid == null) return;
     final steps = await _stepStore.read(uid);
     if (!steps.contains(step) || _uid != uid) return;
-    await _stepStore.write(uid, {...steps}..remove(step));
+    await _storeSteps(uid, {...steps}..remove(step));
   }
 
   /// The profile exists now; `GetMe` brings the caller's flags. Until it
