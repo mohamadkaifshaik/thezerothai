@@ -3,6 +3,7 @@ package posts
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
@@ -19,9 +20,10 @@ type ArticleEdit interface {
 }
 
 // ArticleEditClaim is a loaded ArticleEdit: Preview is the new title, excerpt and read time (the article id and cover
-// are kept from the post), Apply writes the article side of the edit.
+// are kept from the post), Links are the links of the new body, Apply writes the article side of the edit.
 type ArticleEditClaim interface {
 	Preview() ArticlePreview
+	Links() []string
 	Apply(b store.Batch, postID string)
 }
 
@@ -89,12 +91,14 @@ func (r *FirestoreRepo) EditArticle(ctx context.Context, uid, postID, articleID 
 		next.Title, next.Excerpt, next.ReadMinutes = pv.Title, pv.Excerpt, pv.ReadMinutes
 		next.TextIsTitle = d.Article.TextIsTitle || (d.Text == d.Article.Title && next.Title != d.Article.Title)
 		b := store.NewFirestoreTxBatch(tx)
-		b.Update(ref, []firestore.Update{{Path: "article", Value: &next}})
+		// The keys a site flagged later is matched on: of the post's text and of the body as it reads now.
+		keys := PostLinkKeys(strings.Join(append([]string{d.Text}, claim.Links()...), "\n"))
+		b.Update(ref, []firestore.Update{{Path: "article", Value: &next}, {Path: "linkKeys", Value: keys}})
 		claim.Apply(b, postID)
 		if err = b.Err(); err != nil {
 			return err
 		}
-		d.Article = &next
+		d.Article, d.LinkKeys = &next, keys
 		out = d.toPost(postID)
 		return nil
 	})
