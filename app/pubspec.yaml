@@ -86,7 +86,7 @@ dependencies:
   # Speech to text (lib/core/speech): calling the engine (app/rust_asr), and the folder its languages are kept in. Both were
   # here already, through other packages.
   ffi: ^2.2.0
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_test:
