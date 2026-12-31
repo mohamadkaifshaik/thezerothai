@@ -104,6 +104,28 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  bool _asking = false;
+
+  static bool _unsent(ComposerState reply) =>
+      !reply.isSubmitting && reply.draft.text.trim().isNotEmpty;
+
+  /// Leaves the post with [leave]. Asks first while a reply is written in the
+  /// box, as the reply page does.
+  Future<void> _leave(VoidCallback leave) async {
+    if (_asking) return;
+    if (_unsent(context.read<ComposerCubit>().state)) {
+      _asking = true;
+      final discard = await showAppDiscardConfirm(
+        context,
+        title: 'Discard reply?',
+        message: 'Your reply will be lost.',
+      );
+      _asking = false;
+      if (!mounted || !discard) return;
+    }
+    leave();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocListener(
@@ -221,14 +243,20 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
           );
           final interceptDeepLinkBack =
               header && chain.backToRootPostId != null && !context.canPop();
+          final writing =
+              header && context.select((ComposerCubit c) => _unsent(c.state));
           return PopScope(
-            canPop: !interceptDeepLinkBack,
+            canPop: !interceptDeepLinkBack && !writing,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
               final rootId = chain.backToRootPostId;
-              if (rootId != null) {
-                context.pushReplacement(AppRouter.postPath(rootId));
-              }
+              unawaited(
+                _leave(
+                  () => rootId != null && !context.canPop()
+                      ? context.pushReplacement(AppRouter.postPath(rootId))
+                      : leavePostScreen(context),
+                ),
+              );
             },
             child: Scaffold(
               body: SafeArea(
@@ -241,6 +269,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                           PostPageHeader(
                             threadLength: chain.length,
                             backToRootPostId: chain.backToRootPostId,
+                            onLeave: (leave) => unawaited(_leave(leave)),
                           ),
                           Expanded(child: content),
                         ],

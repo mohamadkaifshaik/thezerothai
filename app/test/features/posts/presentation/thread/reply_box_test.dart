@@ -169,6 +169,41 @@ void main() {
     expect(find.text('Count me in'), findsOneWidget);
   });
 
+  // As the reply page does.
+  for (final (label, back) in <(String, Future<void> Function(WidgetTester))>[
+    ('the Back button', (tester) => tester.tap(find.byTooltip('Back'))),
+    ('system Back', (tester) => tester.binding.handlePopRoute()),
+  ]) {
+    testWidgets('$label asks before a written reply is dropped', (
+      tester,
+    ) async {
+      await _open(tester, _phone);
+      await tester.enterText(_field, 'Count me in');
+      await tester.pump();
+
+      await back(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard reply?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_field).controller!.text, 'Count me in');
+
+      await back(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(_box, findsNothing);
+    });
+
+    testWidgets('$label leaves at once with nothing written', (tester) async {
+      await _open(tester, _phone);
+      await back(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard reply?'), findsNothing);
+      expect(_box, findsNothing);
+    });
+  }
+
   testWidgets('twice the text size: nothing overflows', (tester) async {
     for (final size in [const Size(320, 700), _tablet]) {
       await ThreadShellRig(thread: planPostThread()).pump(
