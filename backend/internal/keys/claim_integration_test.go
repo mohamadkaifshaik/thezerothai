@@ -590,3 +590,39 @@ func TestClaim_ConcurrentSendsOfOneCallTakeOnePackage(t *testing.T) {
 		t.Fatalf("pool = %d, want 9", n)
 	}
 }
+
+// A person's devices are claimed at the same time: starting a chat waits for the slowest one, not for their sum.
+func TestClaim_DevicesAreClaimedTogether(t *testing.T) {
+	e := newRepoEnv(t)
+	uid := uniqueUID()
+	const devices = 3
+	for i := 1; i <= devices; i++ {
+		e.seedDevice(t, uid, i, i*100, 2, nil)
+	}
+	arrived := make(chan struct{}, devices)
+	all := make(chan struct{})
+	go func() {
+		for range devices {
+			<-arrived
+		}
+		close(all)
+	}()
+	e.repo.beforeClaimCommit = func(string) error {
+		arrived <- struct{}{}
+		select {
+		case <-all:
+			return nil
+		case <-time.After(2 * time.Second):
+			return errors.New("the other devices had not started")
+		}
+	}
+	got, err := e.repo.Claim(context.Background(), uid, "", it0)
+	if err != nil || len(got) != devices {
+		t.Fatalf("claim = %+v, %v", got, err)
+	}
+	for i, c := range got {
+		if c.DeviceID != dvc(i+1) || !c.HasKeyPackage {
+			t.Errorf("claim %d = %+v, want device %d in registration order", i, c, i+1)
+		}
+	}
+}
