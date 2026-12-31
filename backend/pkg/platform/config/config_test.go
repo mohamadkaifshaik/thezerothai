@@ -148,6 +148,9 @@ func TestLoad_LocalDefaults(t *testing.T) {
 	if cfg.RateLimit.PerUserPerMinute != 60 {
 		t.Errorf("RateLimit.PerUserPerMinute = %d, want 60", cfg.RateLimit.PerUserPerMinute)
 	}
+	if cfg.RateLimit.PerIPPerMinute != 1200 {
+		t.Errorf("RateLimit.PerIPPerMinute = %d, want 1200 (many signed-in people behind one address)", cfg.RateLimit.PerIPPerMinute)
+	}
 	if cfg.RateLimit.PreAuthIPPerMinute != 120 {
 		t.Errorf("RateLimit.PreAuthIPPerMinute = %d, want 120 (M1 default)", cfg.RateLimit.PreAuthIPPerMinute)
 	}
