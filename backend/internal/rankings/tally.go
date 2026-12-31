@@ -73,9 +73,10 @@ func (d *DailyScore) revoke(le LedgerEntry) {
 	}
 }
 
-// startTally readies the tally, taking over the points of a day that was begun without one.
+// startTally readies the tally, taking over the points of a day that was begun without one. A day that has items has a tally,
+// also when none of its kept people (maxTallyPeople) are left: its points go with their items, not to Before.
 func (d *DailyScore) startTally() {
-	if d.hasUnknownPeople() && !d.Tally.Partial {
+	if d.hasUnknownPeople() && !d.Tally.Partial && len(d.Tally.Items) == 0 {
 		before := d.Breakdown
 		before.PlansPoints, before.PlansCount = 0, 0
 		before.TotalPoints = before.VideosPoints + before.ArticlesPoints + before.PostsPoints

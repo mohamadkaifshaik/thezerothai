@@ -222,3 +222,26 @@ func TestRollup_DaysFromBeforeTheTallyStillRank(t *testing.T) {
 		t.Fatalf("entries = %d, want 3", n)
 	}
 }
+
+// A day keeps the names of a limited number of people. When the kept ones have all taken their like back, the rest of the
+// day's points are still known by post, so they go with the post; they are not the points of a day from before the tally.
+func TestTally_AllPointsGoWithTheirPost(t *testing.T) {
+	var d DailyScore
+	give := func(i int) (RecordEventParams, LedgerEntry) {
+		p := RecordEventParams{ActorUID: fmt.Sprintf("fan-%03d", i), ContentID: "p1", Kind: EventPostLike,
+			Delta: ScoreBreakdown{PostsPoints: 2, TotalPoints: 2, PostsCount: 1}}
+		return p, LedgerEntry{ActorUID: p.ActorUID, ContentID: p.ContentID, Kind: p.Kind, Delta: p.Delta}
+	}
+	const people = maxTallyPeople + 10
+	for i := range people {
+		p, _ := give(i)
+		d.award(p)
+	}
+	for i := range people {
+		_, le := give(i)
+		d.revoke(le)
+	}
+	if d.Breakdown != (ScoreBreakdown{}) || d.Tally.Before != nil {
+		t.Fatalf("points left after every like was taken back: %+v, before = %+v", d.Breakdown, d.Tally.Before)
+	}
+}
