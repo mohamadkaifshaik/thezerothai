@@ -641,9 +641,18 @@ func (s *Service) InvalidateBoardCache() {
 	s.cacheMu.Unlock()
 }
 
+// boardLoadTimeout bounds one shared board read (the board and its creators' profiles).
+const boardLoadTimeout = 5 * time.Second
+
+// getSnapshotCached returns a board through the instance cache. Concurrent callers share one read, which is cut off from the
+// caller that started it: one who leaves must not fail the others.
 func (s *Service) getSnapshotCached(ctx context.Context, boardKey string) (BoardSnapshot, error) {
 	key := pinned(ctx).generation + "/" + boardKey
-	result := s.boardLoads.DoChan(key, func() (any, error) { return s.loadBoard(ctx, boardKey, key) })
+	result := s.boardLoads.DoChan(key, func() (any, error) {
+		load, cancel := context.WithTimeout(context.WithoutCancel(ctx), boardLoadTimeout)
+		defer cancel()
+		return s.loadBoard(load, boardKey, key)
+	})
 	select {
 	case <-ctx.Done():
 		return BoardSnapshot{}, ctx.Err()
