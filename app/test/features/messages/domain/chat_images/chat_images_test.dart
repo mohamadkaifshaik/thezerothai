@@ -165,6 +165,27 @@ void main() {
     expect(api.downloads, isEmpty);
   });
 
+  test(
+    'a file first opened as something else is still checked as a photo',
+    () async {
+      const scope = ChatScope.group('g1');
+      final photo = await send(sender, scope, pngOf(60000, 60000));
+      // The same file sent as a voice message, which nothing unpacks.
+      final voice = photo.deepCopy()..mimeType = 'audio/aac';
+      final sealed = await sender.sealFile(pngOf(60000, 60000), 'audio/aac');
+      api.objects[photo.objectId] = sealed.pieces.single;
+      voice.mediaKey = sealed.media.mediaKey;
+      expect(await receiver.open(scope, voice), isNotEmpty);
+
+      expect(receiver.cached(photo), isNull);
+      await expectLater(
+        receiver.open(scope, photo),
+        throwsA(isA<ChatImageException>()),
+      );
+      expect(receiver.cached(voice), isNotNull);
+    },
+  );
+
   // A file of a few hundred bytes can declare billions of pixels, and showing
   // it would unpack them all: whoever opens the chat runs out of memory.
   for (final (name, bytes, shown) in [

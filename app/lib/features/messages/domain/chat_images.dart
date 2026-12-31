@@ -254,17 +254,32 @@ class ChatImages {
     final hit = _cache.remove(id);
     if (hit != null) {
       _cache[id] = hit;
-      return Future.value(hit);
+      return Future.sync(() => _shown(media, hit));
     }
     // The block form: an arrow would return the removed future itself, and
     // whenComplete would wait on it forever.
-    return _inFlight[id] ??= _load(scope, media, messageId).whenComplete(() {
-      _inFlight.remove(id);
-    });
+    final loading = _inFlight[id] ??= _load(scope, media, messageId)
+        .whenComplete(() {
+          _inFlight.remove(id);
+        });
+    return loading.then((bytes) => _shown(media, bytes));
   }
 
+  /// [bytes] as what [media] says they are: a photo only within the limits of
+  /// [checkedChatPhoto]. Asked each time they are handed out, since what is in
+  /// memory may have been opened for a message that called it something else.
+  static Uint8List _shown(pb.MessageMedia media, Uint8List bytes) =>
+      media.mimeType.startsWith('image/') ? checkedChatPhoto(bytes) : bytes;
+
   /// The opened image of [media] when it is in memory now.
-  Uint8List? cached(pb.MessageMedia media) => _cache[media.objectId];
+  Uint8List? cached(pb.MessageMedia media) {
+    final hit = _cache[media.objectId];
+    try {
+      return hit == null ? null : _shown(media, hit);
+    } on ChatImageException {
+      return null; // [open] says why
+    }
+  }
 
   /// What was [remember]ed under [id], while it is in memory.
   Uint8List? cachedBytes(String id) => _cache[id];
@@ -275,7 +290,6 @@ class ChatImages {
     String messageId,
   ) async {
     final plain = await openPart(scope, media, 0, messageId: messageId);
-    if (media.mimeType.startsWith('image/')) checkedChatPhoto(plain);
     remember(media.objectId, plain);
     return plain;
   }
