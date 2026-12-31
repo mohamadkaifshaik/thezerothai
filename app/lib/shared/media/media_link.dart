@@ -44,6 +44,11 @@ const _kMaxFetchedEntries = 256;
 /// its post again while the link it got still works.
 final _fetched = Expando<Map<String, _Fetched>>();
 
+/// Sign-out or a switch of account: the links were read as the previous
+/// account, whose audience the next one may not be in.
+void forgetFetchedMedia(PostsRepository repository) =>
+    _fetched[repository] = null;
+
 /// A [FreshLink] for media [index] of [postId], read with `GetPost` so the
 /// audience is checked again. Null without a post to ask for.
 FreshLink? postMediaLink(BuildContext context, String? postId, int index) =>

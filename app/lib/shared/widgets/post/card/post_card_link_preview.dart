@@ -19,6 +19,10 @@ const Duration _kInternalPreviewTtl = Duration(minutes: 5);
 final _internalPreviewCache =
     <String, (DateTime, Future<LinkPreviewMetadata?>)>{};
 
+/// Sign-out or a switch of account: a preview of a post or profile was read as
+/// the previous account and can hold a followers-only post's text.
+void forgetInternalLinkPreviews() => _internalPreviewCache.clear();
+
 Future<LinkPreviewMetadata?> _cachedInternalPreview(
   String cacheKey,
   Future<LinkPreviewMetadata?> Function() loader,

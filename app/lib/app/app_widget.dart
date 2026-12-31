@@ -16,6 +16,8 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/network/service_paused_cubit.dart';
+import '../shared/media/media_link.dart';
+import '../shared/widgets/post/card/post_card_link_preview.dart';
 import '../shared/widgets/post/media/feed_autoplay.dart';
 import '../shared/widgets/post/media/video_dock.dart';
 import '../shared/widgets/post/media/video_dock_overlay.dart';
@@ -781,6 +783,11 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ..register('graph', widget.graphRepository.clearCache, idBearing: true)
       ..register('likes', widget.likesRepository.clearSession, idBearing: true)
       ..register('posts', () => widget.postsRepository.clearSession())
+      ..register(
+        'post media links',
+        () => forgetFetchedMedia(widget.postsRepository),
+      )
+      ..register('link previews', forgetInternalLinkPreviews)
       // What the server refused for the previous account (audit P3-13).
       ..register('identity', () => widget.identityRepository.clearSession())
       ..register('search', () => widget.searchRepository?.clearSession())
