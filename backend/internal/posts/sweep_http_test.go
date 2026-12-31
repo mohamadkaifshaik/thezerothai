@@ -35,7 +35,7 @@ func serveSweep(t *testing.T, sw Sweeper, method string) (*httptest.ResponseReco
 	logs := &lockedBuffer{}
 	h := NewSweepHandler(sw, slog.New(slog.NewJSONHandler(logs, nil)), "demo-project")
 	req := httptest.NewRequest(method, "/internal/cron/publish-scheduled", nil)
-	req.Header.Set("X-Cloud-Trace-Context", "trace123/1;o=1")
+	req.Header.Set("X-Cloud-Trace-Context", "abc123/1;o=1")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec, logs
@@ -96,7 +96,7 @@ func TestSweepHandler_OneLinePerRunWith204EvenWhenItemsFail(t *testing.T) {
 			t.Errorf("%s = %v, want %v", k, m[k], v)
 		}
 	}
-	if m["outcome"] != "ok" || m["msg"] != "scheduled_sweep" || m["logging.googleapis.com/trace"] != "projects/demo-project/traces/trace123" {
+	if m["outcome"] != "ok" || m["msg"] != "scheduled_sweep" || m["logging.googleapis.com/trace"] != "projects/demo-project/traces/abc123" {
 		t.Errorf("line = %v", m)
 	}
 	if failed, _ := m["failed"].(map[string]any); failed["media_unavailable"] != float64(2) || failed["expired"] != float64(1) {
