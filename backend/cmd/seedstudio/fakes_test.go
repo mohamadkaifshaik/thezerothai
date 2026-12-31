@@ -166,6 +166,9 @@ type fakeIdentity struct {
 	createProfile int
 	updateProfile int
 	refuseAuth    bool // UpdateProfile answers UNAUTHENTICATED, as the API does for a token cut by a password change
+	// updateErrs are UpdateProfile's next answers, one per call (nil: it succeeds); profileUpdates is what each call asked.
+	updateErrs     []error
+	profileUpdates []*identityv1.UpdateProfileRequest
 }
 
 func newFakeIdentity(t *testing.T) *fakeIdentity {
@@ -188,10 +191,18 @@ func (f *fakeIdentity) CreateProfile(_ context.Context, req *connect.Request[ide
 	}), nil
 }
 
-func (f *fakeIdentity) UpdateProfile(context.Context, *connect.Request[identityv1.UpdateProfileRequest]) (*connect.Response[identityv1.UpdateProfileResponse], error) {
+func (f *fakeIdentity) UpdateProfile(_ context.Context, req *connect.Request[identityv1.UpdateProfileRequest]) (*connect.Response[identityv1.UpdateProfileResponse], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.updateProfile++
+	f.profileUpdates = append(f.profileUpdates, req.Msg)
+	if len(f.updateErrs) > 0 {
+		err := f.updateErrs[0]
+		f.updateErrs = f.updateErrs[1:]
+		if err != nil {
+			return nil, err
+		}
+	}
 	if f.refuseAuth {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("you were signed out on this device, please sign in again"))
 	}

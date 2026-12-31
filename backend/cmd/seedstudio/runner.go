@@ -717,7 +717,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			if in.DelayMins > 0 {
 				due := time.Now().UTC().Add(time.Duration(in.DelayMins) * time.Minute)
 				cp := *in
-				_, err := r.queue.Enqueue(QueueItem{
+				item, err := r.queue.Enqueue(QueueItem{
 					Env:          prof.Name,
 					Kind:         "interaction",
 					AccountKey:   in.ActorKey,
@@ -732,7 +732,11 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 					logEvt(sheetInteractions, in.RowID, "error", err.Error())
 				} else {
 					in.Status = "queued"
-					logEvt(sheetInteractions, in.RowID, "queued", fmt.Sprintf("queued for %s", due.Format(time.RFC3339)))
+					evtStatus := "queued"
+					if item.Status == "done" {
+						in.Status, evtStatus = "done", "skipped"
+					}
+					logEvt(sheetInteractions, in.RowID, evtStatus, "queued for "+queuedTime(item, due))
 				}
 				continue
 			}
@@ -818,17 +822,18 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 		dirty = true
 	}
 	if dirty {
-		if _, err := pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd)); err != nil {
-			// If FEATURE_PROFILE_EXTRAS is off in dev, retry with bio + avatar only so basic sync succeeds.
-			if upd.Location != nil || upd.Website != nil {
-				upd.Location = nil
-				upd.Website = nil
-				if upd.Bio != nil || upd.AvatarMediaId != nil {
-					_, _ = pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd))
-				}
-			} else {
-				return false, fmt.Errorf("UpdateProfile @%s: %w", a.Handle, err)
+		_, err := pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd))
+		if profileExtrasOff(err) {
+			// Location and website are turned off there: write the rest. Under its own key, since this is another request.
+			upd.IdempotencyKey = deterministicIdempotencyKey(prof.Name, "update_profile_basic", a.AccountKey+"|"+a.Bio+"|"+a.AvatarFile)
+			upd.Location, upd.Website = nil, nil
+			err = nil
+			if upd.Bio != nil || upd.AvatarMediaId != nil {
+				_, err = pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd))
 			}
+		}
+		if err != nil {
+			return false, fmt.Errorf("UpdateProfile @%s: %w", a.Handle, err)
 		}
 	}
 	if acc.ProfilePending {
@@ -841,6 +846,12 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 		}
 	}
 	return false, nil
+}
+
+// profileExtrasOff reports the API's refusal of a location or website where FEATURE_PROFILE_EXTRAS is off.
+func profileExtrasOff(err error) bool {
+	var cerr *connect.Error
+	return errors.As(err, &cerr) && apierr.ReasonOf(cerr) == "FEATURE_DISABLED" && apierrFeatureOf(cerr) == "profile_extras"
 }
 
 func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *CommunityRow, mediaRoot string) error {
@@ -1185,7 +1196,7 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 			if err != nil {
 				return "", "", err
 			}
-			msg := fmt.Sprintf("local drip queue %s for %s", item.ID, due.Format(time.RFC3339))
+			msg := fmt.Sprintf("local drip queue %s for %s", item.ID, queuedTime(item, due))
 			if fallbackReason != "" {
 				msg += fmt.Sprintf(" (fallback: %s)", fallbackReason)
 			}
@@ -1200,6 +1211,18 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 	p.PostID = postID
 	p.PublishedAt = time.Now().UTC().Format(time.RFC3339)
 	return "published", fmt.Sprintf("published post %s", postID), nil
+}
+
+// queuedTime is when item runs. A row already in the queue keeps its first time, so the text says so when due is another one.
+func queuedTime(item QueueItem, due time.Time) string {
+	at := item.DueAt.Format(time.RFC3339)
+	switch {
+	case item.Status == "done":
+		return at + " (already done)"
+	case !item.DueAt.Equal(due):
+		return at + " (already queued; cancel it in the Drip Queue to give it another time)"
+	}
+	return at
 }
 
 func (r *Runner) schedulePostNative(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string, publishAt time.Time) (string, error) {
@@ -1380,7 +1403,7 @@ func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow
 			if err != nil {
 				return "", "", err
 			}
-			return "queued", fmt.Sprintf("article queued %s for %s", item.ID, due.Format(time.RFC3339)), nil
+			return "queued", fmt.Sprintf("article queued %s for %s", item.ID, queuedTime(item, due)), nil
 		}
 	}
 	artID, postID, err := r.publishArticleNow(ctx, prof, a, mediaRoot, "")
