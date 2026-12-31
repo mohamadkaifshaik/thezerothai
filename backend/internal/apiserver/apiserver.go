@@ -522,6 +522,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	messagingRepo.WithGroupPhotos(groupPhotoLoader{lib: mediaMod.library}) // UpdateGroupSettings' photo attach
 	mediaMod.jobs.WithGroupImages(messagingRepo)
 	registerGroupPhotoRetirement(ob, messagingRepo, cfg.ProfileMediaRetire)
+	if err := registerEmptyGroupCleanup(ob, messagingRepo, log); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
 	// F-03: every feed drops rows whose author is not ACTIVE through identity's Directory (the page fails closed without it),
 	// so a wiring regression refuses to start instead.
 	timelineDir := identitySvc.(identity.Directory)

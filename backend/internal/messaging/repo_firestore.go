@@ -34,6 +34,8 @@ type FirestoreRepo struct {
 	// Group photos (groups_photo.go): the media seam, and the writer that stages a replaced photo's retire job.
 	photos      GroupPhotoLoader
 	retirePhoto func(b store.Batch, gid string, old GroupPhoto, changedAt time.Time) error
+	// noteEmptyGroup stages the deletion of a group nobody is in any more (SetEmptyGroupCleanup).
+	noteEmptyGroup func(b store.Batch, gid, uid string) error
 }
 
 // raceHooks are test seams. afterTombstoneRead runs after the page query and before its writes. For the takedown

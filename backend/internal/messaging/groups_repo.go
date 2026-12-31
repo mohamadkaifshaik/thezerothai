@@ -209,6 +209,15 @@ func (r *FirestoreRepo) UpdateGroupMLS(ctx context.Context, gid string, w *group
 				return fmt.Errorf("messaging: note a group that was left: %w", err)
 			}
 		}
+		if r.noteEmptyGroup != nil && len(before) > 0 && len(g.Members) == 0 {
+			b := store.NewFirestoreTxBatch(tx)
+			if err := r.noteEmptyGroup(b, gid, before[0]); err != nil {
+				return fmt.Errorf("messaging: note an empty group: %w", err)
+			}
+			if err := b.Err(); err != nil {
+				return fmt.Errorf("messaging: note an empty group: %w", err)
+			}
+		}
 		if movePhoto != nil {
 			b := store.NewFirestoreTxBatch(tx)
 			if err := movePhoto(b); err != nil {
@@ -315,6 +324,29 @@ func (r *FirestoreRepo) ListGroupMessages(ctx context.Context, gid string, q Gro
 			return nil, err
 		}
 		out = append(out, GroupMsgRow{ID: snap.Ref.ID, GroupMsgDoc: m})
+	}
+}
+
+// SetEmptyGroupCleanup installs the writer that stages the deletion of a group whose last member (uid) just left (apiserver,
+// the outbox). It rides the change that emptied the group, so the group goes also when the request that deletes it ends first.
+func (r *FirestoreRepo) SetEmptyGroupCleanup(stage func(b store.Batch, gid, uid string) error) {
+	r.noteEmptyGroup = stage
+}
+
+// DeleteEmptyGroup deletes gid with its messages until nothing is left or ctx ends (an error: run it again). A group with
+// members, or one that is gone, is left alone.
+func (r *FirestoreRepo) DeleteEmptyGroup(ctx context.Context, gid string) error {
+	g, found, err := r.GetGroup(ctx, gid)
+	if err != nil {
+		return redactErr(fmt.Errorf("messaging: read an empty group: %w", err), gid)
+	}
+	if !found || len(g.Members) > 0 {
+		return nil
+	}
+	for {
+		if n, err := r.DeleteGroupTreePage(ctx, gid); err != nil || n == 0 {
+			return err
+		}
 	}
 }
 
