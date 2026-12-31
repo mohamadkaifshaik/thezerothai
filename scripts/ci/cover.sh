@@ -8,8 +8,9 @@
 # 70%). gate runs `go tool cover` from the profile's directory, which must be the Go module (backend/), because the
 # tool reads the source files to find functions.
 # merge refuses an incomplete or mixed set (every index 0..n-1 exactly once, one n, one mode line), so a missing shard
-# can never be gated as if it were the whole run. It writes the first mode line once, then every profile's blocks;
-# `go tool cover` adds up blocks that appear more than once (each test binary reports every -coverpkg package).
+# can never be gated as if it were the whole run. It writes the first mode line once, then every block once with its
+# counts added up (mode set: 1 when any is), as `go tool cover` would: each test binary reports every -coverpkg package, so the
+# profiles of one test-int run hold 16 million lines for 37 thousand blocks, and the gates read them all.
 set -euo pipefail
 fail() { echo "cover.sh: $*" >&2; exit 1; }
 
@@ -64,7 +65,10 @@ merge() {
 	done
 	{
 		echo "$mode"
-		for f in "$@"; do tail -n +2 "$f"; done
+		for f in "$@"; do tail -n +2 "$f"; done | LC_ALL=C awk -v set="$([ "$mode" = "mode: set" ] && echo 1 || echo 0)" '
+			NF != 3 || $3 !~ /^[0-9]+$/ { print "cover.sh: merge: not a coverage block: " $0 >"/dev/stderr"; bad = 1; exit 1 }
+			{ k = $1 " " $2; if (!(k in c)) order[++n] = k; c[k] += $3 }
+			END { if (bad) exit 1; for (i = 1; i <= n; i++) { v = c[order[i]]; printf "%s %.0f\n", order[i], (set && v > 0) ? 1 : v } }'
 	} >"$out"
 	echo "merged $n shard profiles into $out"
 }

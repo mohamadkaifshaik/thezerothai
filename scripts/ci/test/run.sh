@@ -325,13 +325,17 @@ cov=$tmp/cov
 mkdir -p "$cov"
 for i in 0 1 2; do printf 'mode: atomic\npkg/f.go:1.1,2.2 1 %s\npkg/g.go:3.1,4.2 2 0\n' "$i" >"$cov/c-shard-$i-of-3.out"; done
 expect merge-ok 0 bash "$ci/cover.sh" merge "$cov/m.out" "$cov/c-shard-0-of-3.out" "$cov/c-shard-1-of-3.out" "$cov/c-shard-2-of-3.out"
-if [ "$(grep -c '^mode: ' "$cov/m.out")" = 1 ] && [ "$(head -1 "$cov/m.out")" = "mode: atomic" ] && [ "$(wc -l <"$cov/m.out" | tr -d ' ')" = 7 ]; then
+if [ "$(grep -c '^mode: ' "$cov/m.out")" = 1 ] && [ "$(head -1 "$cov/m.out")" = "mode: atomic" ] && [ "$(tail -n +2 "$cov/m.out")" = "$(printf 'pkg/f.go:1.1,2.2 1 3\npkg/g.go:3.1,4.2 2 0')" ]; then
 	pass=$((pass + 1))
 else
-	echo "FAIL merge-ok-content: want one leading mode line and the 6 blocks"
+	echo "FAIL merge-ok-content: want one leading mode line and each of the 2 blocks once, counts added up"
 	sed 's/^/    /' "$cov/m.out"
 	failed=$((failed + 1))
 fi
+printf 'mode: set\npkg/f.go:1.1,2.2 1 1\n' | tee "$cov/t-shard-0-of-2.out" >"$cov/t-shard-1-of-2.out"
+expect_out merge-set-mode "mode: set pkg/f.go:1.1,2.2 1 1" bash -c "bash '$ci/cover.sh' merge '$cov/t.out' '$cov'/t-shard-*-of-2.out >/dev/null && paste -sd' ' '$cov/t.out'"
+printf 'mode: set\npkg/f.go:1.1,2.2 1\n' >"$cov/b-shard-0-of-1.out"
+expect_err merge-broken-line "not a coverage block" bash "$ci/cover.sh" merge "$cov/m.out" "$cov/b-shard-0-of-1.out"
 expect_err merge-missing "shard 1 of 3 is missing" bash "$ci/cover.sh" merge "$cov/m.out" "$cov/c-shard-0-of-3.out" "$cov/c-shard-2-of-3.out"
 expect_err merge-twice "given twice" bash "$ci/cover.sh" merge "$cov/m.out" "$cov/c-shard-0-of-3.out" "$cov/c-shard-0-of-3.out" "$cov/c-shard-2-of-3.out"
 printf 'mode: atomic\n' >"$cov/c-shard-1-of-2.out"

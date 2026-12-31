@@ -36,12 +36,30 @@ dups=$(jqr '[.spec.containers[0].env // [] | .[] | select(.name | startswith("FE
 
 # 2. Effective mode per known flag against the ceiling.
 rank() { case $1 in off) echo 0 ;; allowlist) echo 1 ;; percent) echo 2 ;; on) echo 3 ;; *) echo 99 ;; esac; }
-envval() { jqr --arg n "$1" '(.spec.containers[0].env // [] | map(select(.name == $n)) | last | .value) // empty' "$rev"; }
+# Both files are read once, into arrays: one jq per flag and field took 3.5 s a run. A jq that fails stops the script here.
+declare -A env_value=() ceil_default=() ceil_mode=() ceil_pct=() ceil_allow=()
+# The last entry of a repeated name wins, as at runtime. @tsv escapes backslash, tab and newline, which %b turns back.
+rows=$(jqr '[.spec.containers[0].env // [] | .[] | select(.name | startswith("FEATURE_"))] | group_by(.name) | map(last) | .[]
+  | [.name, ((.value // "") | tostring | gsub("\r"; ""))] | @tsv' "$rev")
+while IFS=$'\t' read -r name value; do
+  [ -n "$name" ] || continue
+  printf -v value '%b' "$value"
+  env_value[$name]=$value
+done <<<"$rows"
+# Split on \x1f and not on a tab: read joins repeated tabs, so an empty field would shift the ones after it.
+rows=$(jqr --arg e "$env" '. as $c | .flags[] as $f | $c.envs[$e].flags[$f] as $x
+  | [$f, ($c.unset_default[$e][$f] // "off"), ($x.mode // ""), ($x.max_percent // 0), ($x.max_allowlist // 0)] | map(tostring) | join("\u001f")' "$ceil")
+while IFS=$'\x1f' read -r flag default cmode maxpct maxal; do
+  [ -n "$flag" ] || continue
+  ceil_default[$flag]=$default ceil_mode[$flag]=$cmode ceil_pct[$flag]=$maxpct ceil_allow[$flag]=$maxal
+done <<<"$rows"
+envval() { printf '%s' "${env_value[$1]:-}"; }
 # fuids <FLAG>: the flag's allowlist entries the way flags.splitCSV reads them (split on "," only, trim each entry's
 # ends, drop empty entries), sorted and unique (the runtime keeps a set). One per line; nothing for an unset or empty
 # list. The one parser for the section 2 count and the section 2b uid comparison. [[:space:]] rather than \s: the
 # Windows jq build mangles the backslash.
 fuids() {
+  [ -n "${env_value[FEATURE_${1}_ALLOWLIST]:-}" ] || return 0
   envval "FEATURE_${1}_ALLOWLIST" |
     jqr -Rs 'split(",") | map(gsub("^[[:space:]]+|[[:space:]]+$"; "")) | map(select(. != "")) | .[]' |
     LC_ALL=C sort -u
@@ -49,9 +67,9 @@ fuids() {
 
 while read -r flag; do
   [ -n "$flag" ] || continue
-  default=$(jqr --arg e "$env" --arg f "$flag" '.unset_default[$e][$f] // "off"' "$ceil")
+  default=${ceil_default[$flag]}
   mode=$(envval "FEATURE_$flag"); mode=${mode:-$default}
-  cmode=$(jqr --arg e "$env" --arg f "$flag" '.envs[$e].flags[$f].mode // empty' "$ceil")
+  cmode=${ceil_mode[$flag]}
   if [ -z "$cmode" ]; then fail "flag $flag has no ceiling for env $env"; continue; fi
   if [ "$(rank "$cmode")" -eq 99 ]; then fail "$flag ceiling mode '$cmode' is not off|allowlist|percent|on"; continue; fi
   if [ "$(rank "$mode")" -eq 99 ]; then fail "$flag has invalid mode '$mode'"; continue; fi
@@ -60,12 +78,12 @@ while read -r flag; do
   pct=$(envval "FEATURE_${flag}_PERCENT"); pct=${pct:-0}
   case $pct in ''|*[!0-9]*) fail "$flag percent is not an integer"; continue ;; esac
   [ "$pct" -le 100 ] || fail "$flag percent $pct > 100"
-  maxpct=$(jqr --arg e "$env" --arg f "$flag" '.envs[$e].flags[$f].max_percent // 0' "$ceil")
+  maxpct=${ceil_pct[$flag]}
   # Percent only takes effect in percent mode, but a stray value is still a config we did not approve.
   [ "$pct" -le "$maxpct" ] || fail "$flag percent $pct exceeds ceiling $maxpct"
 
   count=$(fuids "$flag" | { grep -c . || true; })
-  maxal=$(jqr --arg e "$env" --arg f "$flag" '.envs[$e].flags[$f].max_allowlist // 0' "$ceil")
+  maxal=${ceil_allow[$flag]}
   [ "$count" -le "$maxal" ] || fail "$flag allowlist has $count entries, ceiling is $maxal"
   note "$flag mode=$mode (ceiling $cmode) allowlist=$count/$maxal percent=$pct/$maxpct"
 done <<<"$known"
@@ -86,12 +104,12 @@ done <<<"$known"
 # depend on mirroring coupleE2EE in bash. Cost if that is too strict: DM_SHARE_CHECK has to be on more widely than the
 # server needs while MESSAGING ramps (one stage change).
 # Uids are compared in memory only; output carries names, modes and counts, never a uid.
-# These helpers call envval without guarding it: section 2 has already run envval for every known flag under set -e,
-# so a revision JSON that jq cannot read has stopped the script before here.
+# These helpers call envval without guarding it: section 2 read both files into arrays under set -e, so a JSON that jq
+# cannot read has stopped the script before here.
 fmode() {
   local m
   m=$(envval "FEATURE_$1")
-  [ -n "$m" ] || m=$(jqr --arg e "$env" --arg f "$1" '.unset_default[$e][$f] // "off"' "$ceil")
+  [ -n "$m" ] || m=${ceil_default[$1]}
   printf '%s' "$m"
 }
 fpct() { local v; v=$(envval "FEATURE_${1}_PERCENT"); printf '%s' "${v:-0}"; }

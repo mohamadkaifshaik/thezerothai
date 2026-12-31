@@ -18,10 +18,10 @@ name: CI
 # The MLS core (crypto/, Rust) has its own group: `crypto` (fmt, clippy, tests, cargo-deny, wasm build and browser test)
 # is counted by `make ci` below; `crypto-web-integration` (Flutter web test over the worker) and `crypto-web-vault` (the vault and
 # device-key tests, dart2js and dart2wasm) are required for affected changes.
-# `android-build` (group `android`: the Android debug build on Linux, which compiles the Rust binding with cargo-ndk) is counted.
+# `android-build` (group `android`: the Android debug and release builds on Linux, which compile the Rust binding with cargo-ndk) is counted.
 # `speech` (group `speech`: the speech engine crate with its models) is counted as well.
 # `e2ee-smoke` (group `e2ee_smoke`: make e2ee-smoke, the encrypted-messaging smoke on the emulators) is counted by `make test-int (Firebase emulators)`.
-# About 28 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
+# About 29 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
 
 on:
   pull_request:
@@ -38,7 +38,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FLUTTER_VERSION: "3.50.0"
@@ -325,7 +325,7 @@ jobs:
       - name: make flutter-test
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: make flutter-test SHARD="$SHARD"
+        run: make flutter-test SHARD="$SHARD" JOBS="$(nproc)"
 
   # The MLS core (Rust). `make crypto-test` = rustfmt, clippy, host tests (vectors replay included) and cargo deny; then the
   # wasm build and the binding's own test in headless Chrome (the chromedriver and Chrome preinstalled on the runner image).
@@ -528,14 +528,18 @@ jobs:
           done
           exit "$failed"
 
-  # The Android debug build on Linux: Gradle runs `cargo ndk` for the Rust binding (app/rust_builder) for the three ABIs.
+  # The Android builds on Linux, debug and release side by side: Gradle runs `cargo ndk` for the Rust binding (app/rust_builder) for the three ABIs.
   # Pull-request CI otherwise never builds Android, so the first Linux build would be a release. No secrets, no environment.
   android-build:
-    name: android build (debug APK on Linux, Rust via cargo-ndk, 16 KB page alignment)
+    name: android build (${{ matrix.build }}, on Linux, Rust via cargo-ndk)
     needs: [changes]
     if: needs.changes.outputs.android != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 60 # audit M11: a hung job stops here instead of at GitHub's 360 min
+    strategy:
+      fail-fast: false # report both builds
+      matrix:
+        build: [debug, release]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -554,6 +558,8 @@ jobs:
           version: ${{ env.RUST_VERSION }}
           targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
+      # One cache per build: each compiles another profile. nightly.yml android-rust-cache saves the same two on main (same key and
+      # paths) for new pull requests. "ci-" keeps them out of release-prod.yml, which restores "android-".
       - name: Cache cargo registry, cargo-ndk and build output
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -564,12 +570,25 @@ jobs:
             ~/.cargo/bin/cargo-ndk
             app/rust/target
             app/rust_asr/target
-          key: android-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'app/rust_asr/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
+          key: ci-android-${{ matrix.build }}-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'app/rust_asr/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
           restore-keys: |
-            android-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-
+            ci-android-${{ matrix.build }}-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-
 
+      # Only the debug build saves: it also runs the Kotlin tests, and a cache without their jars makes later runs download them.
       - name: Cache Gradle
+        if: matrix.build == 'debug'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-unit-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Restore the Gradle cache
+        if: matrix.build == 'release'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -600,15 +619,18 @@ jobs:
         run: flutter pub get
 
       - name: flutter build apk --debug (arm, arm64, x64)
+        if: matrix.build == 'debug'
         working-directory: app
         run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
 
       # Notifications and their receiver, on the JVM with Robolectric. The Keystore channel needs a device: nightly.yml crypto-android.
       - name: Kotlin unit tests
+        if: matrix.build == 'debug'
         working-directory: app/android
         run: ./gradlew :app:testDebugUnitTest
 
       - name: The APK does not bundle FFmpeg or GPL native codecs
+        if: matrix.build == 'debug'
         run: |
           set -euo pipefail
           apk=app/build/app/outputs/flutter-apk/app-debug.apk
@@ -620,6 +642,7 @@ jobs:
           echo "Verified APK uses native Media3/MediaCodec without FFmpeg libraries"
 
       - name: The APK carries the Rust library for every ABI, 16 KB aligned
+        if: matrix.build == 'debug'
         run: |
           set -euo pipefail
           apk=app/build/app/outputs/flutter-apk/app-debug.apk
@@ -647,6 +670,7 @@ jobs:
       # The bundle release-prod.yml builds: R8, obfuscation and the stripped Rust library. Only a tag built it before, so a rule R8 needs
       # was found in a release. Unsigned, and nothing is sent to Crashlytics.
       - name: flutter build appbundle --release (R8, obfuscated)
+        if: matrix.build == 'release'
         working-directory: app
         env:
           ORG_GRADLE_PROJECT_dzerothExternalReleaseSigning: "true"
@@ -656,6 +680,7 @@ jobs:
         run: flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols
 
       - name: The release bundle is complete, stripped and readable
+        if: matrix.build == 'release'
         run: |
           bash scripts/ci/check-android-bundle.sh app/build/app/outputs/bundle/release/app-release.aab \
             app/build/app/outputs/symbols app/build/dzmls_flutter/rustJniLibs/release app/build/app/outputs/mapping/release/mapping.txt \
