@@ -71,6 +71,31 @@ func callRestrictedMsg[T any](t *testing.T, rc restrictionGetter, uid, proc stri
 	return err
 }
 
+// What is published without a call of its author asks the same summary, for the same two restrictions.
+func TestPostingBlocked(t *testing.T) {
+	until := restrictNow.Add(time.Hour)
+	for _, tc := range []struct {
+		name string
+		rc   fixedRestrictions
+		want bool
+	}{
+		{"none", fixedRestrictions{}, false},
+		{"posting", fixedRestrictions{r: moderation.Restrictions{PostingUntil: until}}, true},
+		{"temporary suspension", fixedRestrictions{r: moderation.Restrictions{SuspendedUntil: until}}, true},
+		{"posting, over", fixedRestrictions{r: moderation.Restrictions{PostingUntil: restrictNow}}, false},
+		{"messaging only", fixedRestrictions{r: moderation.Restrictions{MessagingUntil: until, LeaderboardUntil: until}}, false},
+	} {
+		got, err := postingBlocked(&tc.rc, func() time.Time { return restrictNow })(context.Background(), "uid-1")
+		if err != nil || got != tc.want {
+			t.Errorf("%s: blocked = %t, %v; want %t", tc.name, got, err, tc.want)
+		}
+	}
+	down := errors.New("restrictions unavailable")
+	if _, err := postingBlocked(&fixedRestrictions{err: down}, nil)(context.Background(), "uid-1"); !errors.Is(err, down) {
+		t.Errorf("err = %v, want the failed read", err)
+	}
+}
+
 func restrictedCode(err error) (connect.Code, string) {
 	var ce *connect.Error
 	if !errors.As(err, &ce) {

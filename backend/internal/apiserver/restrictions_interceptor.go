@@ -110,6 +110,22 @@ type restrictionGetter interface {
 	Get(ctx context.Context, uid string) (moderation.Restrictions, error)
 }
 
+// postingBlocked is the check of the posting restriction for content that is published without a call of its author: a
+// scheduled post, the next plan of a series.
+func postingBlocked(rc restrictionGetter, now func() time.Time) func(ctx context.Context, uid string) (bool, error) {
+	if now == nil {
+		now = time.Now
+	}
+	return func(ctx context.Context, uid string) (bool, error) {
+		r, err := rc.Get(ctx, uid)
+		if err != nil {
+			return false, err
+		}
+		t := now()
+		return r.Suspended(t) || r.Posting(t), nil
+	}
+}
+
 func procedureSet(ps []string) map[string]struct{} {
 	m := make(map[string]struct{}, len(ps))
 	for _, p := range ps {

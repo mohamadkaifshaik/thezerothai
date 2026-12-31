@@ -143,11 +143,18 @@ type OccurrenceStore struct {
 	Repo    *FirestoreRepo
 	Service Service
 	Flags   FlagChecker
+	// OrganiserBlocked reports whether a moderation restriction keeps uid from posting now (as the API's restriction check,
+	// which no call reaches here). Required: without it no plan is created.
+	OrganiserBlocked func(ctx context.Context, uid string) (bool, error)
 }
 
 // One indexed, bounded page. The transaction consumes the parent's marker and creates
-// the next plan with fresh membership. Defer failed items so they cannot starve the page.
+// the next plan with fresh membership. Defer failed items so they cannot starve the page, and those of an organiser who
+// may not post now: the series goes on when the restriction ends.
 func (s OccurrenceStore) MaterializeDue(ctx context.Context, now time.Time, limit int) (int, error) {
+	if s.OrganiserBlocked == nil {
+		return 0, errors.New("beacons: the recurring sweep has no restriction check")
+	}
 	if limit <= 0 || limit > RecurringSweepMax {
 		limit = RecurringSweepMax
 	}
@@ -173,14 +180,20 @@ func (s OccurrenceStore) MaterializeDue(ctx context.Context, now time.Time, limi
 		if err == nil {
 			err = Guard(ctx, s.Flags, d.OrganiserID)
 		}
+		blocked := false
 		if err == nil {
+			blocked, err = s.OrganiserBlocked(ctx, d.OrganiserID)
+		}
+		if err == nil && !blocked {
 			_, err = s.Service.CreateBeacon(ctx, d.OrganiserID, CreateInput{
 				previousID: snap.Ref.ID, Key: idempotency.HashRequest("series:" + snap.Ref.ID), Recurrence: d.Recurrence,
 				CommunityID: d.CommunityID, Activity: Activity(d.Activity), Title: d.Title, Details: d.Details, Venue: d.Venue, AreaID: d.AreaID,
 				StartAt: start, DurationMin: d.DurationMin, OpenSpots: d.OpenSpots, Cost: Cost(d.Cost), ChatPref: ChatPref(d.ChatPref)})
 		}
-		if err != nil {
-			failures = append(failures, err)
+		if err != nil || blocked {
+			if err != nil {
+				failures = append(failures, err)
+			}
 			_, deferErr := snap.Ref.Update(ctx, []firestore.Update{{Path: "recurrenceDue", Value: now.Add(12 * time.Hour)}}, firestore.LastUpdateTime(snap.UpdateTime))
 			if deferErr != nil {
 				failures = append(failures, deferErr)

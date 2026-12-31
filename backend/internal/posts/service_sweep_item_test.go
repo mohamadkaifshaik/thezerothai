@@ -75,6 +75,45 @@ func TestSweepItem_ChecksBeforeTheTransaction(t *testing.T) {
 	}
 }
 
+// A moderation restriction refuses a scheduled post at publish time, as the API refuses the author's own calls: the RPC
+// check never sees a sweep. An author it cannot be read for is tried again, never published.
+func TestSweepItem_RestrictedAuthorIsNotPublished(t *testing.T) {
+	e := newSweepEnv(t, func(d *SweepDeps, _ *sweepEnv) {
+		d.PostingBlocked = func(_ context.Context, uid string) (bool, error) {
+			switch uid {
+			case "uid-restricted":
+				return true, nil
+			case "uid-unknown":
+				return false, errors.New("restrictions unavailable")
+			}
+			return false, nil
+		}
+	})
+	restricted, unknown, free := e.dueItem("uid-restricted", 1), e.dueItem("uid-unknown", 2), e.dueItem("uid-free", 3)
+
+	res, err := e.sweep(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Published != 1 || res.Failed[FailureAccountRestricted] != 1 || res.Transient != 1 {
+		t.Fatalf("res = %+v, want one published, one FAILED ACCOUNT_RESTRICTED and one transient", res)
+	}
+	for _, c := range e.repo.callsOf("publish") {
+		if c.uid != "uid-free" {
+			t.Errorf("the publish transaction ran for %s", c.uid)
+		}
+	}
+	if got := e.repo.doc("uid-restricted", restricted.ID); got.Status != ScheduledFailed || got.Failure != FailureAccountRestricted {
+		t.Errorf("restricted author's item = %s %s, want FAILED ACCOUNT_RESTRICTED", got.Status, got.Failure)
+	}
+	if got := e.repo.doc("uid-unknown", unknown.ID); got.Status != ScheduledPending || got.Attempts != 1 {
+		t.Errorf("unreadable restrictions: item = %s after %d attempts, want PENDING after 1", got.Status, got.Attempts)
+	}
+	if got := e.repo.doc("uid-free", free.ID); got.Status != ScheduledPublished {
+		t.Errorf("free author's item = %s, want PUBLISHED", got.Status)
+	}
+}
+
 func TestSweepItem_BoundaryAndImageOnlyPublish(t *testing.T) {
 	t.Run("exactly SCHEDULED_MAX_LATENESS late is not expired", func(t *testing.T) {
 		e := newSweepEnv(t)

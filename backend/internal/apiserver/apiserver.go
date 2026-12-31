@@ -365,6 +365,14 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if bo.inlinePostDeleteJobs != nil {
 		inlinePostDeleteJobs = bo.inlinePostDeleteJobs(inlinePostDeleteJobs)
 	}
+	// moderation: ReportContent behind FEATURE_REPORTS. It reuses posts.GetForViewer and
+	// identity.GetProfile for target visibility and writes only reports/* and the reports quota. The restrictions it stores
+	// are asked here for the publish sweep, below for the recurring plans, and on every call (restrictions_interceptor.go).
+	moderationRepo := moderation.NewFirestoreRepo(fsClient, quota.New(fsClient)).WithCursorKey(cfg.CursorHMACKey)
+	restrictionCache := moderation.NewRestrictionCache(moderationRepo, nil)
+	moderationRepo.WithRestrictionsChanged(restrictionCache.Forget)
+	blockedFromPosting := postingBlocked(restrictionCache, nil)
+
 	var subscriptionPostLimit func(context.Context, string) (int, error)
 	var subscriptionSchedule func(context.Context, string) error
 	// Rankings scores replies and revokes deleted posts' points through the post events; the writer and the parent
@@ -414,6 +422,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			// A sweep-published post has no authenticated request behind it, so the recipient cap would not know the author is
 			// new (and the profile cache entry is evicted right after the publish): hand it the createdAt the publish read.
 			RecordAuthorAge: actorAges.Record,
+			PostingBlocked:  blockedFromPosting,
 			Limits: posts.SweepLimits{
 				PerAuthorPerRun: cfg.Scheduled.PerAuthorPerRun,
 				Limit:           cfg.Scheduled.SweepLimit, MaxPages: cfg.Scheduled.SweepMaxPages, Concurrency: cfg.Scheduled.SweepConcurrency,
@@ -561,11 +570,6 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err != nil {
 		return nil, nil, fmt.Errorf("account lifecycle: %w", err)
 	}
-	// moderation: ReportContent behind FEATURE_REPORTS. It reuses posts.GetForViewer and
-	// identity.GetProfile for target visibility and writes only reports/* and the reports quota.
-	moderationRepo := moderation.NewFirestoreRepo(fsClient, quota.New(fsClient)).WithCursorKey(cfg.CursorHMACKey)
-	restrictionCache := moderation.NewRestrictionCache(moderationRepo, nil)
-	moderationRepo.WithRestrictionsChanged(restrictionCache.Forget)
 	if err := apilifecycle.RegisterContentLifecycle(lifecycle, fsClient, postsRepo, graphRepo, mediaMod.purger, notifRepo, engagementRepo, moderationRepo, identityRepo); err != nil {
 		return nil, nil, err
 	}
@@ -929,6 +933,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
 		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,
 		beaconsRepo: beaconsRepo, beaconsSvc: beaconsSvc, realtimeHub: realtimeHub, notifSlot: notifSlot,
+		postingBlocked: blockedFromPosting,
 	})
 
 	registerWebPreview(routes, cfg, log, webPreviewDeps{

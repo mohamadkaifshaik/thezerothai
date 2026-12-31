@@ -4,10 +4,11 @@
 //  1. expiry: now - publishAt > SCHEDULED_MAX_LATENESS -> FAILED EXPIRED (no reads)
 //  2. schemaVersion above ours -> FAILED UNSUPPORTED; no draft, an unreadable policy or media shape, or text that no
 //     longer parses -> FAILED INVALID_CONTENT (CPU only)
-//  3. text longer than the author's plan allows now -> FAILED NEEDS_PLUS, which keeps the text and nothing else
-//  4. the publish transaction (repo_publish_scheduled.go): status, media, mentions, then the post
+//  3. a moderation restriction on the author's posting -> FAILED ACCOUNT_RESTRICTED (SweepDeps.PostingBlocked)
+//  4. text longer than the author's plan allows now -> FAILED NEEDS_PLUS, which keeps the text and nothing else
+//  5. the publish transaction (repo_publish_scheduled.go): status, media, mentions, then the post
 //
-// Every write outside the transaction (expiry, UNSUPPORTED, INVALID_CONTENT, attempts++, FAILED after the attempts
+// Every write outside the transaction (expiry, UNSUPPORTED, INVALID_CONTENT, ACCOUNT_RESTRICTED, attempts++, FAILED after the attempts
 // limit or a panic) is an Update with firestore.LastUpdateTime(the query snapshot's UpdateTime). A
 // failed precondition means someone else moved the item on and is a quiet no-op, never "fixed" with an unconditional
 // write, and nothing here ever uses Set or merge: a write after the eraser cannot recreate a purged doc (review L-7).
@@ -72,7 +73,17 @@ func (s *service) sweepItem(ctx context.Context, run runRef, it *ScheduledPost, 
 		return
 	}
 
-	// Revalidate paid access at publication, including renewals and revocations.
+	// 3. The author's restrictions. No API call stands behind a sweep, so nothing else asks.
+	switch blocked, err := s.sweep.PostingBlocked(ctx, it.UID); {
+	case err != nil:
+		s.transient(ctx, it, err, tally)
+		return
+	case blocked:
+		s.endItem(ctx, it, ScheduledTransition{To: ScheduledFailed, Failure: FailureAccountRestricted}, tally)
+		return
+	}
+
+	// 4. Revalidate paid access at publication, including renewals and revocations.
 	// A confirmed limit violation means Plus ended: the text is kept for the author
 	// to save (founder decision 2026-12-30). Verification outages use the existing
 	// bounded transient retry policy.
@@ -92,7 +103,7 @@ func (s *service) sweepItem(ctx context.Context, run runRef, it *ScheduledPost, 
 	// Full Story: the scam-link check runs on the text being published.
 	params.Draft.StoryID = s.scheduledScamStory(ctx, params.Draft.Text)
 	params.Draft.LinkKeys = PostLinkKeys(params.Draft.Text)
-	// 3. The publish transaction.
+	// 5. The publish transaction.
 	res, err := s.sweep.Repo.PublishScheduled(ctx, params)
 	switch {
 	case errors.Is(err, errPublishPanic):

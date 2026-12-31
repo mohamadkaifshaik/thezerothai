@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -46,6 +47,7 @@ type internalRouteDeps struct {
 	notifFanout     *notifications.Fanout
 	beaconsRepo     *beacons.FirestoreRepo
 	beaconsSvc      beacons.Service
+	postingBlocked  func(ctx context.Context, uid string) (bool, error)
 	realtimeHub     *realtime.Hub
 	notifSlot       *emitterSlot
 }
@@ -82,7 +84,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 			Now:         time.Now,
 		}},
 		reportedStep{op: "cron/daily-maintenance/recurring_beacons", log: log, step: beacons.RecurringSweep{
-			Store:       beacons.OccurrenceStore{Repo: d.beaconsRepo, Service: d.beaconsSvc, Flags: featureFlags},
+			Store:       beacons.OccurrenceStore{Repo: d.beaconsRepo, Service: d.beaconsSvc, Flags: featureFlags, OrganiserBlocked: d.postingBlocked},
 			GloballyOff: func() bool { return featureFlags.GloballyOff(beacons.EthicalEngagementFlagName) },
 			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
 			Log:         log,
