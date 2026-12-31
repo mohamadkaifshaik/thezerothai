@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:http/http.dart' as http;
@@ -103,23 +104,70 @@ Future<LinkPreviewMetadata?> _readPreview(http.Client client, Uri uri) async {
   return null;
 }
 
-final _headBlockRe = RegExp(
-  r'<head\b[^>]*>([\s\S]*?)</head\s*>',
-  caseSensitive: false,
-);
+// The page is whatever the other site sent. A pattern that runs from an opening
+// tag to its end reads on to the end of the text from every tag that has none,
+// so 96 KB of "<meta" took half a minute. These find single tags; what is
+// between them is looked up once.
+final _headOpenRe = RegExp(r'<head\b', caseSensitive: false);
+final _headCloseRe = RegExp(r'</head\s*>', caseSensitive: false);
 final _bodyStartRe = RegExp(r'<body\b', caseSensitive: false);
-final _commentRe = RegExp(r'<!--[\s\S]*?-->');
-final _titleRe = RegExp(
-  r'<title\b[^>]*>([\s\S]*?)</title\s*>',
-  caseSensitive: false,
-);
-final _metaTagRe = RegExp(
-  r'''<meta\b((?:"[^"]*"|'[^']*'|[^>"'])*)>''',
-  caseSensitive: false,
-);
+final _titleOpenRe = RegExp(r'<title\b', caseSensitive: false);
+final _titleCloseRe = RegExp(r'</title\s*>', caseSensitive: false);
+final _metaOpenRe = RegExp(r'<meta\b', caseSensitive: false);
 final _attrRe = RegExp(
-  r'''([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))''',
+  r'''([a-zA-Z_:][-a-zA-Z0-9_:.]{0,31})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))''',
 );
+
+/// A longer tag is passed over (an inline image, never a title), and a page
+/// has far fewer than this many.
+const _maxMetaTag = 8 * 1024;
+const _maxMetaTags = 256;
+
+/// What is between the first [open] tag and the first [close] after it, or
+/// null when either is missing.
+String? _between(String text, RegExp open, RegExp close) {
+  final tag = open.firstMatch(text);
+  final start = tag == null ? -1 : text.indexOf('>', tag.end);
+  if (start < 0) return null;
+  final rest = text.substring(start + 1);
+  final end = close.firstMatch(rest);
+  return end == null ? null : rest.substring(0, end.start);
+}
+
+String _withoutComments(String text) {
+  final out = StringBuffer();
+  var at = 0;
+  while (true) {
+    final open = text.indexOf('<!--', at);
+    final end = open < 0 ? -1 : text.indexOf('-->', open + 4);
+    if (end < 0) return (out..write(text.substring(at))).toString();
+    out.write(text.substring(at, open));
+    at = end + 3;
+  }
+}
+
+/// The inside of each meta tag; a ">" in a quoted value does not end it.
+Iterable<String> _metaTags(String text) sync* {
+  var end = 0;
+  for (final open in _metaOpenRe.allMatches(text).take(_maxMetaTags)) {
+    if (open.start < end) continue;
+    final limit = math.min(text.length, open.end + _maxMetaTag);
+    var quote = 0;
+    for (var i = open.end; i < limit; i++) {
+      final c = text.codeUnitAt(i);
+      if (quote != 0) {
+        if (c == quote) quote = 0;
+      } else if (c == 0x22 || c == 0x27) {
+        quote = c;
+      } else if (c == 0x3E) {
+        yield text.substring(open.end, i);
+        end = i + 1;
+        break;
+      }
+    }
+  }
+}
+
 final _entityRe = RegExp(r'&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([a-zA-Z]+));');
 
 String _decodeEntities(String input) => input.replaceAllMapped(_entityRe, (m) {
@@ -164,22 +212,18 @@ String _normalize(String raw, int limit) {
 /// HTML5 DOM parser (`package:html`).
 @visibleForTesting
 LinkPreviewMetadata? parseHtmlMetadata(String markup) {
-  String scope;
-  final headMatch = _headBlockRe.firstMatch(markup);
-  if (headMatch != null) {
-    scope = headMatch.group(1)!;
-  } else {
-    final bodyMatch = _bodyStartRe.firstMatch(markup);
-    scope = bodyMatch != null ? markup.substring(0, bodyMatch.start) : markup;
+  var scope = _between(markup, _headOpenRe, _headCloseRe);
+  if (scope == null) {
+    final body = _bodyStartRe.firstMatch(markup);
+    scope = body == null ? markup : markup.substring(0, body.start);
   }
-  scope = scope.replaceAll(_commentRe, '');
+  scope = _withoutComments(scope);
 
   String? ogTitle;
   String? ogDescription;
   String? metaDescription;
 
-  for (final tag in _metaTagRe.allMatches(scope)) {
-    final attrsRaw = tag.group(1) ?? '';
+  for (final attrsRaw in _metaTags(scope)) {
     String? property;
     String? name;
     String? content;
@@ -209,7 +253,7 @@ LinkPreviewMetadata? parseHtmlMetadata(String markup) {
 
   String title = ogTitle ?? '';
   if (title.isEmpty) {
-    final t = _titleRe.firstMatch(scope)?.group(1);
+    final t = _between(scope, _titleOpenRe, _titleCloseRe);
     if (t != null) title = _normalize(t, 200);
   }
   final description = ogDescription ?? metaDescription ?? '';

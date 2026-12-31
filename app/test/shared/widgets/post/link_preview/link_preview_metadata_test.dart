@@ -85,4 +85,37 @@ void main() {
       expect(meta.description.runes.length, 280);
     });
   });
+
+  // A preview loads by itself when its post comes into view, so what the other
+  // site sends must not keep the phone busy: each of these took 4 to 39 s.
+  group('a page made to be slow is read at once', () {
+    String page(String part) =>
+        (part * (96 * 1024 ~/ part.length + 1)).substring(0, 96 * 1024);
+    for (final (name, markup) in [
+      ('meta tags that never end', page('<meta ')),
+      ('meta tags in open quotes', page('<meta "')),
+      ('one endless attribute name', '<meta ${page('a')}>'),
+      ('many long attribute names', page('<meta ${'a' * 4000}>')),
+      ('comments that never end', page('<!--')),
+      ('titles that never end', page('<title>')),
+      ('heads that never end', page('<head>')),
+      ('entities that never end', '<title>${page('&a')}</title>'),
+    ]) {
+      test(name, () {
+        final watch = Stopwatch()..start();
+        parseHtmlMetadata(markup);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+      });
+    }
+  });
+
+  test('a tag after one that never ends is still read', () {
+    expect(
+      parseHtmlMetadata(
+        '<head><meta name="x" ${'y' * 20000} '
+        '<meta property="og:title" content="A > B"></head>',
+      )?.title,
+      'A > B',
+    );
+  });
 }
