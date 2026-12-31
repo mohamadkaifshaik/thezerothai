@@ -233,6 +233,19 @@ void main() {
       expect(find.text('Nothing to review'), findsOneWidget);
     });
 
+    testWidgets('a key held down answers one post, not every post', (
+      tester,
+    ) async {
+      final rig = await open(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyD);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyD);
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyD);
+      expect(rig.server.count('decline:'), 1);
+      expect(find.text('Second'), findsOneWidget);
+    });
+
     testWidgets('the keys do nothing on another tab', (tester) async {
       final rig = await open(tester);
       await tapCommunityTab(tester, 'Members');
