@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/dzeroth/dzeroth/backend/internal/posts/text"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
@@ -20,7 +21,7 @@ func cleanText(s string) (string, bool) {
 	}
 	s = strings.TrimSpace(s)
 	for _, r := range s {
-		if r != '\n' && r != '\t' && (unicode.IsControl(r) || r == ' ' || r == ' ') {
+		if r != '\n' && r != '\t' && (unicode.IsControl(r) || text.IsBidiControl(r) || r == ' ' || r == ' ') {
 			return "", false
 		}
 	}
