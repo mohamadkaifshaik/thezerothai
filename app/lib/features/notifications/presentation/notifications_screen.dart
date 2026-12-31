@@ -477,7 +477,9 @@ class _NotificationsViewState extends State<_NotificationsView>
     if (plans) {
       unawaited(_joinRequests?.resolve(entries, retryFailed: retryFailed));
     }
-    unawaited(_subjects.resolve(entries, plans: plans));
+    unawaited(
+      _subjects.resolve(entries, plans: plans, retryFailed: retryFailed),
+    );
   }
 
   /// Shows [next]: a new visit, with its own [kFilteredTabAutoPages].
