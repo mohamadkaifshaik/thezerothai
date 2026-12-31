@@ -63,6 +63,30 @@ func TestPushRetry_TransientFailureIsRedeliveredAndPushedOnce(t *testing.T) {
 	}
 }
 
+// TestPushRetry_TimeRunningOutStillOwesThePush: when the delivery's time runs out during the send, the row is there but
+// the push is not, so the mark that owes it must be written all the same. Without it the redelivery sees only a
+// duplicate row and nobody is ever told.
+func TestPushRetry_TimeRunningOutStillOwesThePush(t *testing.T) {
+	r := newRig(t, nil)
+	r.addDevice("bob", "dev-1", "tok-1")
+	ctx, cancel := context.WithCancel(context.Background())
+	r.sender.coded = map[string]string{"tok-1": "UNKNOWN"}
+	r.sender.onSend = cancel
+
+	w := httptest.NewRecorder()
+	r.f.Handler().ServeHTTP(w, envelopeAt(t, followEvent(t), 1).WithContext(ctx))
+	if w.Code != http.StatusInternalServerError || !r.repo.pending["bob/follow_alice"] {
+		t.Fatalf("code = %d pending = %v, want a redelivery that owes the push", w.Code, r.repo.pending)
+	}
+
+	r.sender.coded, r.sender.onSend = nil, nil
+	w = httptest.NewRecorder()
+	r.f.Handler().ServeHTTP(w, envelopeAt(t, followEvent(t), 2))
+	if w.Code != http.StatusNoContent || len(r.sender.sent) != 1 {
+		t.Fatalf("redelivery: code = %d sent = %d, want the push", w.Code, len(r.sender.sent))
+	}
+}
+
 // TestPushRetry_NoRetryWhenAnyDeviceGotIt: one device reached means no redelivery (no device may see it twice).
 func TestPushRetry_NoRetryWhenAnyDeviceGotIt(t *testing.T) {
 	r := newRig(t, nil)
