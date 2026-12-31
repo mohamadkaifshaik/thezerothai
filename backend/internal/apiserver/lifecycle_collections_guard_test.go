@@ -324,7 +324,7 @@ var lifecycleCollections = []collectionRow{
 	{Name: "votes", Sub: true, Disposition: notPersonal, ExportNote: "peer reviewer challenge votes behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation votes (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
 	{Name: "reviewers", Disposition: notPersonal, ExportNote: "high-reliability peer reviewer pool behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation reviewer pool (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
 	{Name: "modLog", Sub: true, Disposition: notPersonal, ExportNote: "sanitized public moderation timeline under posts/{id}/modLog, holds no UIDs", Owner: "moderation", Cite: "ADR-0011 Q10: sanitized public moderation log with zero UIDs (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
-	{Name: "engagement", Sub: true, Disposition: notPersonal, ExportNote: "useful-action streak counters under users/{uid}/engagement/streaks behind FEATURE_ETHICAL_ENGAGEMENT", Owner: "engagement", Cite: "ADR-0011 Q10: opt-in useful-action streak counters (Phase 5, FEATURE_ETHICAL_ENGAGEMENT)"},
+	{Name: "engagement", Sub: true, Disposition: erasedByStep, Step: "engagement", ExportNote: "useful-action streak counters under users/{uid}/engagement/streaks behind FEATURE_ETHICAL_ENGAGEMENT; no code records one yet", Owner: "engagement", Cite: "erasure follows the ADR-0011 Q1 pattern (Phase 5, FEATURE_ETHICAL_ENGAGEMENT)"},
 }
 
 // gcsPrefixRow is one GCS object namespace.

@@ -81,8 +81,13 @@ func (r *FirestoreRepo) PurgeUser(ctx context.Context, uid string, cp Checkpoint
 	default:
 		b := store.NewFirestoreBatch(r.client)
 		b.Delete(r.userLikesRef(uid))
+		streak, err := r.streakRef(uid)
+		if err != nil {
+			return cp, false, err
+		}
+		b.Delete(streak)
 		if err := b.Commit(ctx); err != nil {
-			return cp, false, fmt.Errorf("engagement: purge %s: delete userLikes: %w", logger.HashUID(uid), err)
+			return cp, false, fmt.Errorf("engagement: purge %s: delete userLikes and streak: %w", logger.HashUID(uid), err)
 		}
 		slog.InfoContext(ctx, "engagement_purge_done", "uid_hash", logger.HashUID(uid), "deleted_total", cp.Deleted)
 		return Checkpoint{Step: purgeStepDoc, Deleted: cp.Deleted}, true, nil
