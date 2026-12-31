@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import 'widgets/community_side_boxes.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
@@ -61,7 +60,8 @@ import 'widgets/community_about.dart';
 import 'community_manage_screen.dart' show waitingLabel;
 import 'widgets/community_header.dart';
 import 'widgets/community_pinned_section.dart';
-import 'widgets/community_join_control.dart' show CommunityJoinState;
+import 'widgets/community_join_control.dart'
+    show CommunityJoinState, confirmLeaveCommunity;
 import '../domain/community_feed_rules.dart';
 import 'widgets/community_unavailable_view.dart';
 import 'widgets/community_private_view.dart';
@@ -384,14 +384,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _leave() async {
     final name = _detail.state.community?.name ?? 'this community';
     final withdraw = _detail.state.community?.role == CommunityRole.requested;
-    final confirmed = await showAppAlertConfirm(
+    final confirmed = await confirmLeaveCommunity(
       context,
-      title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
-      message: withdraw
-          ? 'You can ask again later.'
-          : 'Its posts will stop showing up in your communities.',
-      confirmLabel: withdraw ? 'Withdraw' : 'Leave',
-      destructive: true,
+      name: name,
+      withdraw: withdraw,
     );
     if (!confirmed || !mounted) return;
     final error = await _detail.leave();

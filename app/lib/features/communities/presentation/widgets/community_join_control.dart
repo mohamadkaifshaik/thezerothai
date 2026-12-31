@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
 /// What [CommunityJoinControl] shows. The caller maps the server's
 /// `viewer_role` (plus its own in-flight and refused-join state) to one of
@@ -17,6 +18,22 @@ enum CommunityJoinState {
   joined,
   banned,
 }
+
+/// Asks before leaving the community called [name], or before taking back the
+/// request to join it ([withdraw]).
+Future<bool> confirmLeaveCommunity(
+  BuildContext context, {
+  required String name,
+  required bool withdraw,
+}) => showAppAlertConfirm(
+  context,
+  title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
+  message: withdraw
+      ? 'You can ask again later.'
+      : 'Its posts will stop showing up in your communities.',
+  confirmLabel: withdraw ? 'Withdraw' : 'Leave',
+  destructive: true,
+);
 
 /// The spoken and shown text for a banned viewer (the plan's wording).
 const kCommunityBannedText = "You can't join this community";

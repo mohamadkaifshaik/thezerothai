@@ -1,13 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
-    show CommunityStatus;
+    show Community, CommunityStatus;
 import '../../../../shared/format/view_count.dart';
-import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/community_role.dart';
 import '../../../communities/presentation/bloc/community_detail_cubit.dart';
@@ -53,10 +52,8 @@ class PinnedCommunitySummary extends StatelessWidget {
             ? communityMembersText(community)
             : '${formatCompactCount(count)} members';
         final join = CommunityHeader.joinStateOf(state);
-        final joined = join == CommunityJoinState.joined;
-        final canChange = joined
-            ? !community.role.isOwner
-            : community.status != CommunityStatus.COMMUNITY_STATUS_ARCHIVED;
+        final open =
+            community.status != CommunityStatus.COMMUNITY_STATUS_ARCHIVED;
         return Container(
           margin: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -114,35 +111,16 @@ class PinnedCommunitySummary extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.smd),
-              if (join == CommunityJoinState.banned)
-                CommunityJoinControl(
-                  state: join,
-                  name: community.name,
-                  compact: true,
-                )
-              else
-                Semantics(
-                  label: joined
-                      ? 'Joined ${community.name}'
-                      : 'Join ${community.name}',
-                  button: true,
-                  enabled: canChange && !state.joinBusy,
-                  onTap: canChange && !state.joinBusy
-                      ? () => _changeMembership(context, community.name, joined)
-                      : null,
-                  excludeSemantics: true,
-                  child: AppPillButton(
-                    label: joined ? 'Joined' : 'Join',
-                    variant: joined
-                        ? AppButtonVariant.outline
-                        : AppButtonVariant.navy,
-                    compact: true,
-                    onPressed: canChange && !state.joinBusy
-                        ? () =>
-                              _changeMembership(context, community.name, joined)
-                        : null,
-                  ),
-                ),
+              CommunityJoinControl(
+                state: join,
+                name: community.name,
+                busy: state.joinBusy,
+                compact: true,
+                onJoin: open ? () => _join(context) : null,
+                onLeave: community.role.isOwner
+                    ? null
+                    : () => _leave(context, community),
+              ),
             ],
           ),
         );
@@ -150,22 +128,25 @@ class PinnedCommunitySummary extends StatelessWidget {
     ),
   );
 
-  Future<void> _changeMembership(
-    BuildContext context,
-    String name,
-    bool joined,
-  ) async {
+  Future<void> _join(BuildContext context) =>
+      _report(context, context.read<CommunityDetailCubit>().join());
+
+  Future<void> _leave(BuildContext context, Community community) async {
     final detail = context.read<CommunityDetailCubit>();
-    if (joined) {
-      final confirmed = await showAppAlertConfirm(
-        context,
-        title: 'Leave $name?',
-        message: 'Its posts will stop showing up in your communities.',
-        confirmLabel: 'Leave',
-      );
-      if (!confirmed || !context.mounted) return;
-    }
-    final error = joined ? await detail.leave() : await detail.join();
+    final confirmed = await confirmLeaveCommunity(
+      context,
+      name: community.name,
+      withdraw: community.role == CommunityRole.requested,
+    );
+    if (!confirmed || !context.mounted) return;
+    await _report(context, detail.leave());
+  }
+
+  Future<void> _report(
+    BuildContext context,
+    Future<AppException?> change,
+  ) async {
+    final error = await change;
     if (error != null && context.mounted) {
       showAppSnack(context, communitiesErrorMessage(error));
     }
