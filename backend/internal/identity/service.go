@@ -21,7 +21,15 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/handle"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/publicid"
+)
+
+const (
+	// profileReadTimeout bounds a shared users/{uid} read, which outlives the call that started it.
+	profileReadTimeout = 5 * time.Second
+	// profileReadOp names a panic of that read in Error Reporting.
+	profileReadOp = "identity/profile_read"
 )
 
 // service is the default Service implementation: business rules + validation over a Repo, backed by an
@@ -212,19 +220,30 @@ func (s *service) loadProfile(ctx context.Context, uid string, useNegative bool)
 
 // readProfile reads users/{uid}. On the per-request path (shared) concurrent misses for one uid share a single read. GetMe
 // (not shared) always reads for itself: a read that started before another instance's CreateProfile committed must not
-// answer it. A follower whose shared read failed only because the leader's request was cancelled reads again itself.
+// answer it. The shared read runs detached, for at most profileReadTimeout: a caller that hangs up or runs out of time
+// leaves on its own, and the others still get their answer.
 func (s *service) readProfile(ctx context.Context, uid string, shared bool) (Profile, error) {
 	if !shared {
 		return s.repo.GetProfile(ctx, uid)
 	}
-	v, err, _ := s.profileFlight.Do(uid, func() (any, error) { return s.repo.GetProfile(ctx, uid) })
-	if err != nil && errors.Is(err, context.Canceled) && ctx.Err() == nil {
-		return s.repo.GetProfile(ctx, uid)
+	read := s.profileFlight.DoChan(uid, func() (any, error) {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), profileReadTimeout)
+		defer cancel()
+		var p Profile
+		// DoChan re-raises a panic on a goroutine of its own, beyond every recover: make it the read's error.
+		err := mw.RecoverGo(rctx, s.auditLog(), profileReadOp, func() (err error) {
+			p, err = s.repo.GetProfile(rctx, uid)
+			return err
+		})()
+		return p, err
+	})
+	select {
+	case <-ctx.Done():
+		return Profile{}, ctx.Err()
+	case r := <-read:
+		p, _ := r.Val.(Profile)
+		return p, r.Err
 	}
-	if err != nil {
-		return Profile{}, err
-	}
-	return v.(Profile), nil
 }
 
 // CreateProfile: see repo_firestore.go for the transaction. Idempotent by uid: a
