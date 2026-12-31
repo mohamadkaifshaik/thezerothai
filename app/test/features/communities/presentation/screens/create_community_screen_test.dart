@@ -163,6 +163,8 @@ void main() {
     await tester.enterText(field('Rule 1 title'), 'Be kind');
     await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AppPillButton, 'Discard'));
+    await tester.pumpAndSettle();
     expect(find.text('Add'), findsOneWidget);
   });
 
@@ -344,4 +346,115 @@ void main() {
       );
     }
   }, textScales: kMatrixTextScalesLarge);
+
+  group('leaving', () {
+    /// The form over a page called "below".
+    Future<void> openOver(WidgetTester tester, {pb.Community? existing}) async {
+      await pumpThemed(
+        tester,
+        RepositoryProvider<CommunitiesRepository>.value(
+          value: repo,
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RepositoryProvider.value(
+                    value: repo as CommunitiesRepository,
+                    child: CreateCommunityScreen(existing: existing),
+                  ),
+                ),
+              ),
+              child: const Text('below'),
+            ),
+          ),
+        ),
+        size: const Size(360, 800),
+      );
+      await tester.tap(find.text('below'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder dialogButton(String label) =>
+        find.widgetWithText(AppPillButton, label);
+
+    testWidgets('nothing written: Close leaves at once', (tester) async {
+      await openOver(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('below'), findsOneWidget);
+    });
+
+    testWidgets('Close asks before dropping what was written', (tester) async {
+      await openOver(tester);
+      await fillName(tester);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this community?'), findsOneWidget);
+
+      await tester.tap(dialogButton('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chess club'), findsWidgets);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('below'), findsOneWidget);
+    });
+
+    testWidgets('Back asks too, for an edit', (tester) async {
+      await openOver(
+        tester,
+        existing: pb.Community(communityId: '7', name: 'Chess club'),
+      );
+      await fillName(tester, 'Chess circle');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your changes?'), findsOneWidget);
+    });
+
+    testWidgets('Back does not leave while it is being created', (
+      tester,
+    ) async {
+      final answer = Completer<pb.CreateCommunityResponse>();
+      when(
+        () => repo.createCommunity(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          name: any(named: 'name'),
+          description: any(named: 'description'),
+          rules: any(named: 'rules'),
+          category: any(named: 'category'),
+        ),
+      ).thenAnswer((_) => answer.future);
+      await openOver(tester);
+      await fillName(tester);
+      await tester.tap(create);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      // The page going away takes a few frames; the spinner never settles.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byType(CreateCommunityScreen), findsOneWidget);
+      expect(find.text('Discard this community?'), findsNothing);
+    });
+
+    testWidgets('the rules ask before dropping one that was written', (
+      tester,
+    ) async {
+      await openOver(tester);
+      await openRules(tester);
+      await tester.enterText(field('Rule 1 title'), 'Be kind');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your changes?'), findsOneWidget);
+
+      await tester.tap(dialogButton('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('New community'), findsOneWidget);
+    });
+  });
 }
