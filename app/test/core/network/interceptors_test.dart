@@ -4,6 +4,7 @@ import 'dart:io' show HttpException, SocketException;
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/app_build.dart';
 import 'package:dzeroth/core/network/auth_token_provider.dart';
+import 'package:dzeroth/core/network/http_client_io.dart' show kConnectTimeout;
 import 'package:dzeroth/core/network/interceptors.dart';
 import 'package:dzeroth/core/network/request_session.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
@@ -228,6 +229,30 @@ void main() {
       expect(sent, calls);
     });
   }
+
+  testWidgets('a read that waited long for a connection is not sent again', (
+    tester,
+  ) async {
+    // Wi-Fi with no internet behind it: every attempt ends at the connection
+    // timeout, and "No connection" should not come after three of them.
+    var now = DateTime(2026);
+    var sent = 0;
+    final send = RetryInterceptor(now: () => now)
+        .call<String, String>((_) async {
+          sent++;
+          now = now.add(kConnectTimeout);
+          throw const SocketException('Connection timed out');
+        });
+    final check = expectLater(
+      send(_request(kind: connect.Idempotency.noSideEffects)),
+      throwsA(isA<SocketException>()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await check;
+    expect(sent, 1);
+  });
 
   testWidgets('a write whose connection drops is sent once', (tester) async {
     var sent = 0;

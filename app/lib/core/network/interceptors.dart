@@ -293,10 +293,17 @@ final class RetryInterceptor {
   const RetryInterceptor({
     this.maxAttempts = 3,
     this.baseDelay = const Duration(milliseconds: 200),
+    this.now = DateTime.now,
   });
 
   final int maxAttempts;
   final Duration baseDelay;
+  final DateTime Function() now;
+
+  /// A connection that took longer than this to fail is not tried again: with
+  /// no internet behind the Wi-Fi each attempt lasts until the connection
+  /// timeout, and the person is waiting to be told.
+  static const _quickFailure = Duration(seconds: 5);
 
   static const _retryableCodes = {
     connect.Code.unavailable,
@@ -330,10 +337,15 @@ final class RetryInterceptor {
       var attempt = 0;
       while (true) {
         attempt++;
+        final sentAt = now();
         try {
           return await next(request);
         } catch (e) {
           if (attempt >= maxAttempts || !_transient(e)) rethrow;
+          if (e is! connect.ConnectException &&
+              now().difference(sentAt) > _quickFailure) {
+            rethrow;
+          }
           final backoff = baseDelay * pow(2, attempt - 1).toInt();
           final jitter = Duration(milliseconds: Random().nextInt(100));
           // Future.timeout cancels its timer when the signal wins.
