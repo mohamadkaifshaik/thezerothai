@@ -539,3 +539,38 @@ func TestGroups_EraserReachesGroupsTheyLeft(t *testing.T) {
 		})
 	}
 }
+
+// The server never had the words of an encrypted group message: the export says so instead of showing an empty text.
+func TestGroupExport_EncryptedMessagesSaySo(t *testing.T) {
+	e, _ := groupIT(t)
+	ctx := t.Context()
+	const gid = "export-encrypted"
+	if _, err := e.fs.Collection("groups").Doc(gid).Set(ctx, GroupDoc{Name: "Secret", Members: []string{alice, bob}, Enc: groupEncMLS,
+		JoinedAt: map[string]time.Time{alice: e.now()}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.repo.groupMsgRef(gid, "m1").Set(ctx, GroupMsgDoc{SenderID: alice, Event: groupEvText, CreatedAt: e.now(), UpdatedAt: e.now(),
+		Ciphertext: []byte("x"), MlsGen: 1, MlsEpoch: 1}); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := NewExporter(e.repo, e.profs, e.social).ExportUser(ctx, alice, &buf); err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Note   string `json:"note"`
+		Groups []struct {
+			Messages []map[string]any `json:"messages"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &out); err != nil {
+		t.Fatalf("%v in %s", err, buf.String())
+	}
+	if len(out.Groups) != 1 || len(out.Groups[0].Messages) != 1 {
+		t.Fatalf("export = %s", buf.String())
+	}
+	m := out.Groups[0].Messages[0]
+	if _, hasText := m["text"]; hasText || m["encrypted"] != true || out.Note != exportNote {
+		t.Fatalf("message = %v note = %q, want encrypted, no text, and the note", m, out.Note)
+	}
+}

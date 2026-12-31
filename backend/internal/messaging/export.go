@@ -125,11 +125,12 @@ func (x *exporter) writeEnd(ctx context.Context, uid string, w io.Writer, enc *j
 	if _, err := io.WriteString(w, "]"); err != nil {
 		return fmt.Errorf("messaging: write messages export: %w", err)
 	}
-	if err := x.writeGroups(ctx, uid, w, enc); err != nil {
+	encryptedGroups, err := x.writeGroups(ctx, uid, w, enc)
+	if err != nil {
 		return err
 	}
 	tail := "}\n"
-	if anyEncrypted {
+	if anyEncrypted || encryptedGroups {
 		note, err := json.Marshal(exportNote)
 		if err != nil {
 			return fmt.Errorf("messaging: encode messages export note: %w", err)

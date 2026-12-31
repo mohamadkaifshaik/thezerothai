@@ -45,52 +45,55 @@ type exportGroupItem struct {
 	Text     *string    `json:"text,omitempty"`
 	EditedAt *time.Time `json:"editedAt,omitempty"`
 	Unsent   bool       `json:"unsent,omitempty"`
+	// Encrypted: the server never had the words, so there is no text (exportNote says so once for the file).
+	Encrypted bool `json:"encrypted,omitempty"`
 }
 
 // writeGroups writes `,"groups":[...]` (groups newest join first, each one's messages newest first) when the source
-// can export groups and the user is in at least one; nothing otherwise.
-func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc *json.Encoder) error {
+// can export groups and the user is in at least one; nothing otherwise. encrypted: one of the messages was.
+func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc *json.Encoder) (encrypted bool, err error) {
 	src, ok := x.src.(GroupExportSource)
 	if !ok {
-		return nil
+		return false, nil
 	}
 	groups, err := src.ExportGroups(ctx, uid)
 	if err != nil || len(groups) == 0 {
-		return err
+		return false, err
 	}
 	sort.SliceStable(groups, func(i, j int) bool { return groups[i].JoinedAt.After(groups[j].JoinedAt) })
 	if _, err := io.WriteString(w, `,"groups":[`); err != nil {
-		return fmt.Errorf("messaging: write messages export: %w", err)
+		return false, fmt.Errorf("messaging: write messages export: %w", err)
 	}
 	for i, g := range groups {
 		if i > 0 {
 			if _, err := io.WriteString(w, ","); err != nil {
-				return fmt.Errorf("messaging: write messages export: %w", err)
+				return false, fmt.Errorf("messaging: write messages export: %w", err)
 			}
 		}
 		header, err := json.Marshal(exportGroup{Name: g.Name, JoinedAt: g.JoinedAt, Muted: g.Muted})
 		if err != nil {
-			return err
+			return false, err
 		}
 		if _, err = w.Write(header[:len(header)-1]); err != nil {
-			return err
+			return false, err
 		}
 		if _, err = io.WriteString(w, `,"messages":[`); err != nil {
-			return err
+			return false, err
 		}
 		first := true
 		var after *GroupMsgRow
 		for {
 			page, err := src.ExportGroupMessages(ctx, uid, g.ID, after)
 			if err != nil {
-				return err
+				return false, err
 			}
 			for _, m := range page {
 				if m.Event != groupEvText {
 					continue
 				}
-				row := exportGroupItem{At: m.CreatedAt, Unsent: m.Unsent || m.Removed}
-				if !row.Unsent {
+				row := exportGroupItem{At: m.CreatedAt, Unsent: m.Unsent || m.Removed, Encrypted: m.MlsGen > 0}
+				encrypted = encrypted || row.Encrypted
+				if !row.Unsent && !row.Encrypted {
 					t := m.Text
 					row.Text = &t
 				}
@@ -100,12 +103,12 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 				}
 				if !first {
 					if _, err := io.WriteString(w, ","); err != nil {
-						return err
+						return false, err
 					}
 				}
 				first = false
 				if err := enc.Encode(row); err != nil {
-					return fmt.Errorf("messaging: stream group message: %w", err)
+					return false, fmt.Errorf("messaging: stream group message: %w", err)
 				}
 			}
 			if len(page) < lifecyclePage {
@@ -115,13 +118,13 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 			after = &last
 		}
 		if _, err := io.WriteString(w, "]}"); err != nil {
-			return fmt.Errorf("messaging: write messages export: %w", err)
+			return false, fmt.Errorf("messaging: write messages export: %w", err)
 		}
 	}
 	if _, err := io.WriteString(w, "]"); err != nil {
-		return fmt.Errorf("messaging: write messages export: %w", err)
+		return false, fmt.Errorf("messaging: write messages export: %w", err)
 	}
-	return nil
+	return encrypted, nil
 }
 
 // ExportGroups implements GroupExportSource: groups WHERE members array-contains uid (the automatic index).
@@ -157,7 +160,7 @@ func (r *FirestoreRepo) ExportGroupMessages(ctx context.Context, uid, gid string
 	q := r.groupRef(gid).Collection(groupMsgCollection).
 		Where("senderId", "==", uid).
 		OrderBy("createdAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).
-		Select("event", "createdAt", "editedAt", "unsent", "removed", "text")
+		Select("event", "createdAt", "editedAt", "unsent", "removed", "text", "mlsGen")
 	if after != nil {
 		q = q.StartAfter(after.CreatedAt, after.ID)
 	}
