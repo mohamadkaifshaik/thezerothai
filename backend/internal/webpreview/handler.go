@@ -252,10 +252,7 @@ func (h *Handler) serveByKey(
 	}
 	data, err := fetch(r.Context(), key)
 	if err != nil {
-		if !errors.Is(err, ErrNotFound) {
-			h.log.WarnContext(r.Context(), logEvent, "err", logger.ScrubErr(err).Error())
-		}
-		h.renderNotFound(w, r)
+		h.renderFailure(w, r, logEvent, err)
 		return
 	}
 	h.renderHTML(w, r, http.StatusOK, data)
@@ -292,11 +289,11 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 			win = parts[2]
 		}
 		cr, err := h.rankings.GetPublicCreatorRank(r.Context(), handle, win)
-		if err != nil || cr == nil {
-			if err != nil && !errors.Is(err, ErrNotFound) {
-				h.log.WarnContext(r.Context(), "webpreview_creator_rank_error", "err", logger.ScrubErr(err).Error())
-			}
-			h.renderNotFound(w, r)
+		if err == nil && cr == nil {
+			err = ErrNotFound
+		}
+		if err != nil {
+			h.renderFailure(w, r, "webpreview_creator_rank_error", err)
 			return
 		}
 		h.renderHTML(w, r, http.StatusOK, pageData{
@@ -315,11 +312,11 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		lb, err := h.rankings.GetPublicLeaderboard(r.Context(), scope, geo, win, cat)
-		if err != nil || lb == nil {
-			if err != nil && !errors.Is(err, ErrNotFound) {
-				h.log.WarnContext(r.Context(), "webpreview_rankings_error", "err", logger.ScrubErr(err).Error())
-			}
-			h.renderNotFound(w, r)
+		if err == nil && lb == nil {
+			err = ErrNotFound
+		}
+		if err != nil {
+			h.renderFailure(w, r, "webpreview_rankings_error", err)
 			return
 		}
 		h.renderHTML(w, r, http.StatusOK, pageData{
@@ -442,6 +439,23 @@ func (h *Handler) renderNotFound(w http.ResponseWriter, r *http.Request) {
 		Kind: "not_found",
 		Meta: buildNotFoundMeta(h.origin, r.URL.Path),
 	})
+}
+
+// failureRetryAfter is what a browser or crawler is told to wait after a failed read, in seconds.
+const failureRetryAfter = "60"
+
+// renderFailure answers a page that could not be read. Only ErrNotFound is the not-public page: any other failure is ours and
+// temporary, so it is a 503 a crawler retries. A 404 with noindex would drop a live page from search results.
+func (h *Handler) renderFailure(w http.ResponseWriter, r *http.Request, logEvent string, err error) {
+	if errors.Is(err, ErrNotFound) {
+		h.renderNotFound(w, r)
+		return
+	}
+	h.log.WarnContext(r.Context(), logEvent, "err", logger.ScrubErr(err).Error())
+	meta := buildNotFoundMeta(h.origin, r.URL.Path)
+	meta.NoIndex = false
+	w.Header().Set("Retry-After", failureRetryAfter)
+	h.renderHTML(w, r, http.StatusServiceUnavailable, pageData{Kind: "not_found", Meta: meta, RetryPath: r.URL.EscapedPath()})
 }
 
 func (h *Handler) renderHTML(w http.ResponseWriter, r *http.Request, status int, data pageData) {

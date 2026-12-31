@@ -18,6 +18,7 @@ type pageData struct {
 	Community   *CommunityPreview
 	Article     *ArticlePreview
 	Profile     *ProfilePreview
+	RetryPath   string // set with Kind "not_found" when the page exists for all we know but could not be read
 }
 
 var pageTemplates = template.Must(template.New("layout").Funcs(template.FuncMap{
