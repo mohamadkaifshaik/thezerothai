@@ -71,8 +71,17 @@ String safeFileName(String name) {
         ),
         '',
       )
-      .trim()
-      .replaceAll(RegExp(r'^\.+|[. ]+$'), '');
+      .trim();
+  // Not a pattern: "[. ]+$" starts again at every dot of a long name.
+  var start = 0;
+  var end = out.length;
+  while (start < end && out[start] == '.') {
+    start++;
+  }
+  while (end > start && (out[end - 1] == '.' || out[end - 1] == ' ')) {
+    end--;
+  }
+  out = out.substring(start, end);
   if (out.isEmpty) return 'file';
   if (utf8.encode(out).length <= kMaxFileNameBytes) return out;
   final dot = out.lastIndexOf('.');
