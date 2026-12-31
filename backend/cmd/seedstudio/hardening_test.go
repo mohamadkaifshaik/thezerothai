@@ -77,6 +77,45 @@ func TestResetRefusesAProfilePointingAtProd(t *testing.T) {
 	}
 }
 
+// The prod lock holds for whatever writes to prod, not only for the profile named prod: a dev or emulator profile edited to
+// prod's project or API may not write, neither from the dashboard nor from the queue worker.
+func TestWritesAreRefusedForAProfilePointingAtProd(t *testing.T) {
+	srv, v, q, h := newTestServer(t)
+	_, profiles, _ := v.Profiles()
+	prod := profiles[EnvProd]
+	item, err := q.Enqueue(QueueItem{Env: EnvDev, Kind: "post", SourceRowID: "p1", DueAt: time.Now().Add(-time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]func(p *EnvProfile){
+		"project": func(p *EnvProfile) { p.ProjectID = prod.ProjectID },
+		"api":     func(p *EnvProfile) { p.APIURL = prod.APIURL + "/" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dev := profiles[EnvDev]
+			edit(&dev)
+			if err := v.SetEnv(EnvDev, &dev, ""); err != nil {
+				t.Fatal(err)
+			}
+			for path, body := range map[string]string{
+				"/api/compose/post": `{"accountKey":"acc01","text":"hello"}`,
+				"/api/queue/run":    `{"id":"` + item.ID + `"}`,
+			} {
+				if rec := postJSON(t, h, path, body); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "production") {
+					t.Fatalf("%s: %d %s, want 403 naming production", path, rec.Code, rec.Body.String())
+				}
+			}
+			if env := srv.QueueEnv(); env != "" {
+				t.Fatalf("the queue worker may run %q items", env)
+			}
+		})
+	}
+	_ = v.SetEnv(EnvDev, ptr(profiles[EnvDev]), "")
+	if env := srv.QueueEnv(); env != EnvDev {
+		t.Fatalf("the worker's environment = %q, want dev again", env)
+	}
+}
+
 func ptr[T any](v T) *T { return &v }
 
 // Only a reset or a sync runs at a time.

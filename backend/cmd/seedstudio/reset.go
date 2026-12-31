@@ -37,19 +37,27 @@ func (s *Server) handleResetPreview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// resetRefusal is why prof may not be reset ("" when it may). Never prod, and never a profile that points at prod's
-// project or API: the name alone is not enough, since the dev or emulator profile can be edited to prod's values.
+// resetRefusal is why prof may not be reset ("" when it may): never prod, and never a profile that points at prod.
 func (s *Server) resetRefusal(prof EnvProfile) string {
 	if prof.Name == EnvProd {
 		return "Production cannot be reset from Seed Studio."
 	}
+	return s.pointsAtProd(prof)
+}
+
+// pointsAtProd says how a dev or emulator profile was edited to use prod's project or API ("" when it does not): the name of a
+// profile alone is not what keeps prod safe.
+func (s *Server) pointsAtProd(prof EnvProfile) string {
+	if prof.Name == EnvProd {
+		return ""
+	}
 	_, profiles, _ := s.vault.Profiles()
 	prodProf := profiles[EnvProd]
 	if prodProf.ProjectID != "" && strings.EqualFold(strings.TrimSpace(prof.ProjectID), strings.TrimSpace(prodProf.ProjectID)) {
-		return fmt.Sprintf("The %s profile uses production's project ID %q; fix it in Environment Settings before resetting.", prof.Name, prodProf.ProjectID)
+		return fmt.Sprintf("The %s profile uses production's project ID %q; fix it in Environment Settings first.", prof.Name, prodProf.ProjectID)
 	}
 	if u := normalizeURL(prodProf.APIURL); u != "" && normalizeURL(prof.APIURL) == u {
-		return fmt.Sprintf("The %s profile points at production's API %q; fix it in Environment Settings before resetting.", prof.Name, prodProf.APIURL)
+		return fmt.Sprintf("The %s profile points at production's API %q; fix it in Environment Settings first.", prof.Name, prodProf.APIURL)
 	}
 	return ""
 }
