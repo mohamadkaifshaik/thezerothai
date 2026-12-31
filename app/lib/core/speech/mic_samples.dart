@@ -18,7 +18,8 @@ enum MicStart {
 
 /// The microphone as the engine wants it: mono, 16 kHz. Nothing is kept.
 abstract interface class MicSamples {
-  /// Asks for the microphone if needed. The sound ends after [stop].
+  /// Asks for the microphone if needed. The sound begins now, whenever it is
+  /// listened to, and ends after [stop].
   Future<(MicStart, Stream<Float32List>)> start();
   Future<void> stop();
 }
@@ -66,15 +67,30 @@ class DeviceMicSamples implements MicSamples {
   }
 }
 
-/// [bytes] of 16-bit samples, which may be cut in the middle of one.
-Stream<Float32List> samplesOf(Stream<Uint8List> bytes) async* {
+/// The sound of [live], 16-bit samples that may be cut in the middle of one,
+/// from this moment on: what comes before somebody listens is kept for them.
+/// `record` throws away what nobody hears, and the engine may first have to
+/// finish something else.
+Stream<Float32List> samplesOf(Stream<Uint8List> live) {
   var left = Uint8List(0);
-  await for (final chunk in bytes) {
-    final all = Uint8List(left.length + chunk.length)
-      ..setAll(0, left)
-      ..setAll(left.length, chunk);
-    final whole = all.length & ~1;
-    left = Uint8List.sublistView(all, whole);
-    if (whole > 0) yield floatsOfPcm16(Uint8List.sublistView(all, 0, whole));
-  }
+  final sound = StreamController<Float32List>();
+  final hearing = live.listen(
+    (chunk) {
+      final all = Uint8List(left.length + chunk.length)
+        ..setAll(0, left)
+        ..setAll(left.length, chunk);
+      final whole = all.length & ~1;
+      left = Uint8List.sublistView(all, whole);
+      if (whole > 0) {
+        sound.add(floatsOfPcm16(Uint8List.sublistView(all, 0, whole)));
+      }
+    },
+    onError: sound.addError,
+    onDone: sound.close,
+  );
+  // Not its future: nobody has to wait for the microphone to be let go of.
+  sound.onCancel = () {
+    unawaited(hearing.cancel());
+  };
+  return sound.stream;
 }

@@ -25,14 +25,21 @@ self.onmessage = async ({data}) => {
     const wasmBinary = await loadWasmBinary();
     stage = 'core_init';
     const core = await createFFmpegCore({ wasmBinary });
-    stage = 'input_fetch';
-    const inputRes = await fetch(data.url);
-    if (!inputRes.ok) throw new Error('input_fetch');
-    if (data.pcmCommand) {
-      // The sound for the speech engine. The video stays the browser's blob and is read from it a part at a time.
-      stage = 'audio_extraction';
+    if (data.pcmCommand && data.bytes) {
+      // A voice message for the speech engine, small and in memory only.
       core.FS.mkdir('/in');
-      core.FS.mount(core.FS.filesystems.WORKERFS, {blobs: [{name: 'video', data: await inputRes.blob()}]}, '/in');
+      core.FS.writeFile('/in/source', data.bytes);
+    }
+    stage = 'input_fetch';
+    const inputRes = data.bytes ? null : await fetch(data.url);
+    if (inputRes && !inputRes.ok) throw new Error('input_fetch');
+    if (data.pcmCommand) {
+      stage = 'audio_extraction';
+      if (inputRes) {
+        // The sound of a video. That stays the browser's blob and is read from it a part at a time.
+        core.FS.mkdir('/in');
+        core.FS.mount(core.FS.filesystems.WORKERFS, {blobs: [{name: 'source', data: await inputRes.blob()}]}, '/in');
+      }
       if (core.exec(...data.pcmCommand) !== 0) throw new Error('audio_extraction');
       const pcm = core.FS.readFile('sound.f32');
       self.postMessage({pcm}, [pcm.buffer]);

@@ -23,6 +23,9 @@ List<SpeechWord> wordsOf(String text) => [
 class FakeSpeechEngine implements SpeechEngine {
   bool isSupported = true;
 
+  /// It cannot be found out now: no connection to the engine's file.
+  bool unclear = false;
+
   /// What [listen] answers.
   SpeechHeard heard = (
     speechMs: 4000,
@@ -42,7 +45,8 @@ class FakeSpeechEngine implements SpeechEngine {
   int released = 0;
 
   @override
-  Future<bool> supported() async => isSupported;
+  Future<bool> supported() async =>
+      unclear ? throw const SpeechEngineException() : isSupported;
 
   @override
   bool canFollow = true;

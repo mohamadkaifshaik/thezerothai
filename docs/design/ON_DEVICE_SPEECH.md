@@ -24,8 +24,10 @@ so by name.
 
 - **Nothing leaves the device.** Encrypted chats must not be read by any server, ours included. So there is no request, log,
   crash report or analytics event with sound, text or even the detected language, and errors carry no detail.
-- **No fallback to the server.** With `local_video_captions` on, a video is never sent to be transcribed, also after a
-  failure. With the flag off, captions are made by the server as before.
+- **No silent fallback to the server.** With `local_video_captions` on, a device that can make captions never sends a video to
+  be transcribed, also not after a failure, and neither does one that could not find out whether it can: it asks to try again.
+  Only where the device *cannot* (iOS, a build without the engine, a browser without SIMD or private files, which some
+  private windows refuse) does the server make them, as without the flag.
 - **A person decides about every download.** A language is 31 to 40 MB, so its button always states the size. Music or silence
   downloads nothing: the small helpers find out first whether anybody speaks.
 - **Ask instead of guessing a language.** See the rule below.
@@ -132,6 +134,11 @@ better.
 
 ## Watch out
 
+- Somebody else made the recording. A small file can hold days of silence, so nothing is read beyond `kLongestSound`. In a
+  browser only our Android app's recordings go to the browser's decoder, cut to that length first (`adts.dart`); it cannot
+  stop by itself. Everything else goes through FFmpeg, 10 MB to download the first time.
+- The microphone's sound is kept from the moment it is on (`samplesOf`). `record` drops what nobody listens to, and the engine
+  may first have to finish something else.
 - Never log, report or name in an error what was said, a language that was heard, or a file of a message.
 - `dz_asr_file_next` answers an empty text at the end and NULL for a failure. Taking one for the other would cut a transcript
   without a word.

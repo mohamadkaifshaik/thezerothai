@@ -38,7 +38,8 @@ Picking, editing and uploading photos, GIFs and videos. Files are prepared on th
 
 - An upload never carries the Firebase token. It uses a plain HTTP client with a signed link.
 - A retry must reuse the finished parts, or it spends the daily quota again.
-- With `local_video_captions` on, no part of a video may go to `transcribeVideoAudio`, also not after a failure.
+- With `local_video_captions` on, a video goes to `transcribeVideoAudio` only where the device cannot make captions at all: never
+  after a failure, nor while that is not known (`SpeechService.available` is null).
 - Photos wait until the person taps Post. A video starts earlier, when its editor closes.
 
 The table of what the editor can and cannot do is in [app/README.md](../../../README.md#composer-media-editor).

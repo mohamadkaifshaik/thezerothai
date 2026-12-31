@@ -38,6 +38,10 @@ class SpeechPackDownloader {
   /// How much of [pack] is here, 0 to 1; done after 1. Fails with a
   /// [SpeechPackException]. Joins a download that already runs.
   Stream<double> install(SpeechPack pack) async* {
+    // One that was stopped has to let go of its file first.
+    while (_jobs[pack.key]?.isStopped ?? false) {
+      await _jobs[pack.key]!.over;
+    }
     final job = _jobs[pack.key] ??= _start(pack);
     yield job.done;
     yield* job.progress.stream;
@@ -46,7 +50,7 @@ class SpeechPackDownloader {
   }
 
   /// Ends the download of [pack] and keeps nothing of it.
-  void stop(SpeechPack pack) => _jobs[pack.key]?.stopped = true;
+  void stop(SpeechPack pack) => _jobs[pack.key]?.stop();
 
   _Job _start(SpeechPack pack) {
     final job = _Job();
@@ -63,7 +67,13 @@ class SpeechPackDownloader {
     if (await _store.locate(pack) != null) return;
     try {
       final response = await _client
-          .send(http.Request('GET', _base.resolve(pack.file)))
+          .send(
+            http.AbortableRequest(
+              'GET',
+              _base.resolve(pack.file),
+              abortTrigger: job.stopped,
+            ),
+          )
           .timeout(_silence);
       if (response.statusCode != 200) {
         throw const SpeechPackException(SpeechPackProblem.offline);
@@ -71,6 +81,8 @@ class SpeechPackDownloader {
       await _store.write(pack, _checked(pack, response.stream, job));
     } on SpeechPackException {
       rethrow;
+    } on http.RequestAbortedException {
+      throw const SpeechPackException(SpeechPackProblem.stopped);
     } on FormatException {
       // It does not even unzip.
       throw const SpeechPackException(SpeechPackProblem.damaged);
@@ -96,7 +108,7 @@ class SpeechPackDownloader {
     final into = sha256.startChunkedConversion(hash);
     var got = 0;
     await for (final chunk in bytes.timeout(_silence)) {
-      if (job.stopped) {
+      if (job.isStopped) {
         throw const SpeechPackException(SpeechPackProblem.stopped);
       }
       got += chunk.length;
@@ -122,7 +134,16 @@ class _Job {
   final progress = StreamController<double>.broadcast();
   late final Future<void> finished;
   double done = 0;
-  bool stopped = false;
+
+  final _stop = Completer<void>();
+  bool get isStopped => _stop.isCompleted;
+
+  /// Also breaks the connection: one that says nothing would hold the job.
+  Future<void> get stopped => _stop.future;
+  void stop() => isStopped ? null : _stop.complete();
+
+  /// [finished], whatever came of it.
+  Future<void> get over => finished.then((_) {}, onError: (Object _) {});
 
   void at(double part) {
     done = part;

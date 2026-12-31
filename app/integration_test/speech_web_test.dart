@@ -124,6 +124,47 @@ void main() {
       });
     });
 
+    testWidgets('hours of silence in a small file are read for ten minutes, '
+        'whoever recorded it', (tester) async {
+      await tester.runAsync(() async {
+        const tenMinutes = 10 * 60 * 16000;
+        final audio = createSpeechAudio();
+        // A frame of silence of our Android app's recordings: 64 ms in 13 bytes.
+        const frame = [
+          0xff, 0xf1, 0x60, 0x40, 0x01, 0xbf, 0xfc, //
+          0x00, 0xc8, 0x00, 0x80, 0x23, 0x80,
+        ];
+        final hour = Uint8List.fromList([
+          for (var i = 0; i < 56250; i++) ...frame,
+        ]);
+        final aac = await audio.ofBytes(hour, 'audio/aac');
+        expect(aac.length, inInclusiveRange(tenMinutes - 4000, tenMinutes));
+
+        // The same as a WAV, which goes through FFmpeg as a browser's own
+        // recordings do: 12 minutes of 8 kHz in 8 bits.
+        const samples = 12 * 60 * 8000;
+        final header = ByteData(44)
+          ..setUint32(0, 0x52494646)
+          ..setUint32(4, 36 + samples, Endian.little)
+          ..setUint32(8, 0x57415645)
+          ..setUint32(12, 0x666d7420)
+          ..setUint32(16, 16, Endian.little)
+          ..setUint16(20, 1, Endian.little)
+          ..setUint16(22, 1, Endian.little)
+          ..setUint32(24, 8000, Endian.little)
+          ..setUint32(28, 8000, Endian.little)
+          ..setUint16(32, 1, Endian.little)
+          ..setUint16(34, 8, Endian.little)
+          ..setUint32(36, 0x64617461)
+          ..setUint32(40, samples, Endian.little);
+        final wav = Uint8List(44 + samples)
+          ..fillRange(44, 44 + samples, 128)
+          ..setAll(0, header.buffer.asUint8List());
+        final heard = await audio.ofBytes(wav, 'audio/wav');
+        expect(heard.length, closeTo(tenMinutes, 4000));
+      });
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
     testWidgets('sound that is none fails', (tester) async {
       await tester.runAsync(
         () => expectLater(

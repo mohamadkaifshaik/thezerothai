@@ -164,6 +164,27 @@ void main() {
     expect(speech.mic.on, isFalse);
   });
 
+  test(
+    'what the microphone hears before anybody listens is not lost',
+    () async {
+      // As `record` gives it: whoever does not listen yet misses it.
+      final live = StreamController<Uint8List>.broadcast();
+      final sound = samplesOf(live.stream);
+      live.add(Uint8List.fromList([0, 64]));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final heard = sound.toList();
+      live.add(Uint8List.fromList([0, 192]));
+      unawaited(live.close());
+      expect([for (final s in await heard) ...s], [0.5, -0.5]);
+    },
+  );
+
+  test('the microphone is let go of when nobody wants the sound', () async {
+    final live = StreamController<Uint8List>.broadcast();
+    await samplesOf(live.stream).listen((_) {}).cancel();
+    expect(live.hasListener, isFalse);
+  });
+
   test('16-bit samples in odd pieces are put together', () async {
     final pieces = [
       Uint8List.fromList([0, 64, 0]),

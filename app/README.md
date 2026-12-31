@@ -257,7 +257,8 @@ of the upgraded Dzeroth APK, and a live Google transcription test.
 
 Captions are made in one of two places. With the flag `local_video_captions` on, and where the device can, the device
 makes them, in 43 languages, and nothing of the video is sent
-([ON_DEVICE_SPEECH.md](../docs/design/ON_DEVICE_SPEECH.md)). Else the server does, in seven, as follows.
+([ON_DEVICE_SPEECH.md](../docs/design/ON_DEVICE_SPEECH.md)). Where it cannot, and with the flag off, the server does, in seven,
+as follows.
 
 Enable the Speech-to-Text API (`speech.googleapis.com`) in the Google Cloud
 project and set `VIDEO_CAPTIONS=true` on the Go API. The API uses Application

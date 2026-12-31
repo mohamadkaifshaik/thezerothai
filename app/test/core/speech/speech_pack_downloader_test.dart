@@ -229,4 +229,45 @@ void main() {
     await store.delete(pack.key);
     expect(await store.installed(), isEmpty);
   });
+
+  test('stopped on a connection that says nothing more, it ends at once, and '
+      'can be started again', () async {
+    var asked = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      final answer = request.response..contentLength = zipped.length;
+      if (asked++ == 0) {
+        // The first part, and then silence.
+        answer.add(zipped.sublist(0, 200));
+        await answer.flush();
+        return;
+      }
+      answer.add(zipped);
+      await answer.close();
+    });
+    final downloads = SpeechPackDownloader(
+      store: store,
+      base: Uri.parse('http://127.0.0.1:${server.port}/'),
+      client: http.Client(),
+    );
+    final first = expectLater(
+      downloads.install(pack),
+      fails(SpeechPackProblem.stopped),
+    );
+    while (asked == 0 || onDisk().isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    downloads.stop(pack);
+    // Before the first one had time to end: a tap on Cancel, then on Download.
+    final again = await downloads
+        .install(pack)
+        .toList()
+        .timeout(const Duration(seconds: 5));
+    await first;
+    expect(again.last, 1);
+    expect(asked, 2);
+    expect(await store.installed(), {pack.key: content.length});
+    expect(onDisk(), [pack.key]);
+  });
 }

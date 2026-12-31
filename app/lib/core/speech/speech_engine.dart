@@ -30,7 +30,8 @@ typedef SpeechLive = ({List<SpeechWord> finished, String open});
 /// work it lets go of its memory (about 100 MB) by itself.
 abstract interface class SpeechEngine {
   /// Whether this device can do it at all. False where the library is missing
-  /// (iOS, a build without the engine); no speech UI shows then.
+  /// (iOS, a build without the engine) and in a browser that lacks what it needs;
+  /// no speech UI shows then. Fails when it cannot be found out now.
   Future<bool> supported();
 
   /// Finds speech and its language. Needs the helper packs only, so a recording

@@ -151,6 +151,25 @@ void main() {
     expect(speech.engine.stopped, 1);
   });
 
+  testWidgets('when it cannot be told whether the device can, nothing goes to '
+      'the server: it is asked again', (tester) async {
+    speech.engine.unclear = true;
+    await open(tester);
+    expect(find.text('English (US)'), findsNothing);
+    expect(find.text('Generate'), findsNothing);
+    expect(find.text('Import file'), findsOneWidget);
+    expect(
+      find.text("Couldn't get ready. Check your connection and try again."),
+      findsOneWidget,
+    );
+    speech.engine.unclear = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Generate'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
   testWidgets('without the flag, and where the device cannot, the server makes '
       'them as before', (tester) async {
     await open(tester, flags: const {});

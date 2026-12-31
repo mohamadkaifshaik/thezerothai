@@ -51,7 +51,7 @@ class SpeechAudioChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallH
                 val start = (call.argument<Number>("startMs")?.toLong() ?: 0) * 1000
                 val length = (call.argument<Number>("lengthMs")?.toLong() ?: 0) * 1000
                 decode(job, result) { cancelled ->
-                    AudioPcm.decode({ it.setDataSource(source) }, start, start + length, cancelled)
+                    AudioPcm.decode({ it.setDataSource(source) }, start, start + minOf(length, LONGEST_US), cancelled)
                 }
             }
             "cancel" -> {
@@ -80,10 +80,7 @@ class SpeechAudioChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallH
     private fun failed(result: MethodChannel.Result) = result.error("speech_audio", "The sound could not be read.", null)
 
     private companion object {
-        /**
-         * Twice as long as a voice message can be. Somebody else made the file: a small one can hold days of silence,
-         * which would take all the memory there is.
-         */
+        /** `kLongestSound` of speech_audio.dart, which says why. */
         const val LONGEST_US = 10 * 60 * 1_000_000L
     }
 

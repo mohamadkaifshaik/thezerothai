@@ -14,14 +14,19 @@ speech_files() {
     /^ *sha256: / { print file, bytes, $2 }' "$speech_packs"
 }
 
-# speech_fetch <file> <where to>: downloads one and keeps it only when it is exactly the one of the list.
+# speech_fetch <file> <where to>: downloads one and keeps it only when it is exactly the one of the list. From our own dev
+# bucket first, so that CI does not depend on somebody else's server once the models are published there; until then, and
+# if that fails, from Hugging Face.
 speech_fetch() {
-  local file=$1 to=$2 size='' want=''
+  local file=$1 to=$2 size='' want='' revision=''
   read -r size want < <(speech_files | awk -v f="$file" '$1 == f { print $2, $3 }') || true
   [ -n "$want" ] || { echo "speech: $file is not in $speech_packs" >&2; return 1; }
   if [ -f "$to" ] && [ "$(sha256sum "$to" | cut -d' ' -f1)" = "$want" ]; then return 0; fi
-  curl -fsSL --retry 3 --max-filesize "$size" -o "$to.part" \
-    "https://huggingface.co/TelegramMessenger/TinyASR/resolve/$(speech_revision)/models/$file"
+  revision=$(speech_revision)
+  curl -fsSL --max-filesize "$size" -o "$to.part" \
+    "https://storage.googleapis.com/dzeroth-dev-speech-models/${revision:0:8}/$file" 2>/dev/null ||
+    curl -fsSL --retry 3 --max-filesize "$size" -o "$to.part" \
+      "https://huggingface.co/TelegramMessenger/TinyASR/resolve/$revision/models/$file"
   if [ "$(sha256sum "$to.part" | cut -d' ' -f1)" != "$want" ]; then
     echo "speech: $file does not have the hash of the list (kept as $to.part to look at)" >&2
     return 1

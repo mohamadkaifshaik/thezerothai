@@ -24,6 +24,9 @@ abstract final class SpeechCopy {
   static const languages = 'Language';
   static const findLanguage = 'Find a language';
 
+  static const unclear =
+      "Couldn't get ready. Check your connection and try again.";
+
   static const dictate = 'Speak to type';
   static const stopDictating = 'Stop listening';
   static const micDenied =

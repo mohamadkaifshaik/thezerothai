@@ -840,7 +840,11 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     return ValueListenableBuilder(
       valueListenable: speech.available,
       builder: (context, available, _) => switch (available) {
-        null => const SizedBox.shrink(),
+        // Not the server: the person was not told that it would be.
+        null => SpeechCaptionsCheck(
+          speech: speech,
+          panel: (progress) => panel(onGenerate: null, progress: progress),
+        ),
         false => server(),
         true => SpeechCaptions(
           speech: speech,

@@ -15,7 +15,7 @@ import 'speech_worker_web.dart';
 external JSPromise<_Reply> _fetch(String url);
 
 extension type _Reply._(JSObject _) implements JSObject {
-  external bool get ok;
+  external int get status;
   external _Headers get headers;
   external _Body? get body;
 }
@@ -61,20 +61,25 @@ class WorkerSpeechEngine implements SpeechEngine {
   /// file with the app's page.
   Future<bool> _starts() async {
     try {
-      if (!globalContext.has('DecompressionStream') ||
-          !_validate(_simd.toJS) ||
-          !await privateFiles()) {
-        return false;
-      }
-      // Only what kind of file it is, not the file.
-      final reply = await _fetch('asr/dz_asr.wasm').toDart;
-      unawaited(reply.body?.cancel().toDart.then((_) {}, onError: (_) {}));
-      return reply.ok &&
-          (reply.headers.get('content-type') ?? '').contains('wasm');
+      return await _found();
     } on Object {
-      _supported = null; // offline: asked again another time
+      _supported = null; // asked again another time
+      throw const SpeechEngineException();
+    }
+  }
+
+  Future<bool> _found() async {
+    if (!globalContext.has('DecompressionStream') ||
+        !_validate(_simd.toJS) ||
+        !await privateFiles()) {
       return false;
     }
+    // Only what kind of file it is, not the file.
+    final reply = await _fetch('asr/dz_asr.wasm').toDart;
+    unawaited(reply.body?.cancel().toDart.then((_) {}, onError: (_) {}));
+    if (reply.status >= 500) throw const SpeechEngineException();
+    return reply.status == 200 &&
+        (reply.headers.get('content-type') ?? '').contains('wasm');
   }
 
   /// WebAssembly on one thread takes about a third of the time of the speech

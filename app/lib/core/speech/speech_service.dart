@@ -37,8 +37,8 @@ class SpeechService {
   final SpeechPackDownloader _downloader;
   final SpokenLanguages spoken;
 
-  /// Whether this device can do it; null until [check] found out. No speech UI
-  /// shows before that, or where it cannot.
+  /// Whether this device can do it; null until [check] found out, which it may
+  /// fail to. No speech UI shows before that, or where it cannot.
   final available = ValueNotifier<bool?>(null);
 
   /// Finds out, unless it can. Loading the engine costs a little, so this waits
@@ -48,7 +48,7 @@ class SpeechService {
     try {
       available.value = await (_checking ??= engine.supported());
     } on Object {
-      available.value = false;
+      // Nobody knows. That is not a no: with a no, captions go to the server.
     } finally {
       _checking = null;
     }

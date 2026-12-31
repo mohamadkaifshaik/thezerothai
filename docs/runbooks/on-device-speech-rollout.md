@@ -19,7 +19,8 @@ Per environment, dev first. Needs `gcloud auth login` with write access to the b
 
 1. `terraform apply` makes the bucket `<project>-speech-models`. It is public on purpose: the models are, and the app must send
    no token there.
-2. Copy the files (710 MB), each checked against the hash in the app:
+2. Copy the files (710 MB), each checked against the hash in the app. CI also takes its models from the dev bucket from then
+   on, and from Hugging Face only when that fails:
 
    ```bash
    scripts/asr/publish-models.sh <project>-speech-models /tmp/speech-models

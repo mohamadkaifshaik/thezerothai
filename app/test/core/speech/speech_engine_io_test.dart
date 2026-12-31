@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dzeroth/core/speech/mic_samples.dart';
 import 'package:dzeroth/core/speech/speech_engine.dart';
 import 'package:dzeroth/core/speech/speech_engine_io.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
@@ -161,6 +162,35 @@ void main() {
       expect(speechText(words).replaceAll('.', ''), said.replaceAll('.', ''));
       expect(heard.where((h) => h.open.isNotEmpty), isNotEmpty);
       expect(heard.last.open, isEmpty);
+    });
+
+    test('what is said while it is busy with a recording comes after it, and '
+        'none of it is lost', () async {
+      final clip = sound();
+      final busy = engine.transcribe(clip, hindi).last;
+      // It has the turn before the microphone goes on.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final live = StreamController<Uint8List>.broadcast();
+      final words = <SpeechWord>[];
+      final done = engine
+          .follow(samplesOf(live.stream), hindi)
+          .forEach((h) => words.addAll(h.finished));
+      // All of it is said before the engine can listen.
+      final pcm = File('rust_asr/tests/data/hi.wav').readAsBytesSync();
+      for (var at = 44; at < pcm.length; at += 3200) {
+        live.add(
+          Uint8List.sublistView(
+            pcm,
+            at,
+            at + 3200 > pcm.length ? pcm.length : at + 3200,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      }
+      unawaited(live.close());
+      expect(speechText((await busy).words), said);
+      await done;
+      expect(speechText(words).replaceAll('.', ''), said.replaceAll('.', ''));
     });
 
     test('it lets go of its memory when idle, and starts again', () async {
