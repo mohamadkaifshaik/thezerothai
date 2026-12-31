@@ -53,7 +53,7 @@ func TestHandler_SignupThenDuplicate(t *testing.T) {
 	m := NewMemoryStore()
 	h := newTestHandler(m, nil)
 	w, resp := post(h, `{"email":"New@Example.com","platform":"android","source":"hero_play"}`)
-	if w.Code != http.StatusCreated || resp.Status != codeSubscribed || resp.Platform != "android" {
+	if w.Code != http.StatusOK || resp.Status != codeSubscribed || resp.Platform != "android" {
 		t.Fatalf("first = %d %+v", w.Code, resp)
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {
@@ -64,8 +64,33 @@ func TestHandler_SignupThenDuplicate(t *testing.T) {
 		t.Fatalf("stored = %+v", e)
 	}
 	w, resp = post(h, `{"email":"new@example.com","platform":"ios"}`)
-	if w.Code != http.StatusOK || resp.Status != codeAlreadySubscribed || resp.Platform != "both" {
+	if w.Code != http.StatusOK || resp.Status != codeSubscribed || resp.Platform != "ios" {
 		t.Fatalf("duplicate = %d %+v", w.Code, resp)
+	}
+	if e, _ = m.Get("new@example.com"); e.Platform != Both {
+		t.Fatalf("stored platform = %q after a second signup for the other store, want both", e.Platform)
+	}
+}
+
+// Anyone can type anyone's address into the form, so the answer must not say whether it is on the list, or for which
+// store: a new address, a listed one and a bot's all get the same bytes.
+func TestHandler_AnswerDoesNotSayWhoIsOnTheList(t *testing.T) {
+	m := NewMemoryStore()
+	h := newTestHandler(m, nil)
+	if w, _ := post(h, `{"email":"listed@example.com","platform":"both"}`); w.Code != http.StatusOK {
+		t.Fatalf("signup = %d", w.Code)
+	}
+	fresh, _ := post(h, `{"email":"fresh@example.com","platform":"ios"}`)
+	for name, body := range map[string]string{
+		"an address on the list": `{"email":"listed@example.com","platform":"ios"}`,
+		"a bot":                  `{"email":"bot@example.com","platform":"ios","website":"x"}`,
+	} {
+		if w, _ := post(h, body); w.Code != fresh.Code || w.Body.String() != fresh.Body.String() {
+			t.Errorf("%s: %d %s, want the answer of a new address: %d %s", name, w.Code, w.Body, fresh.Code, fresh.Body)
+		}
+	}
+	if _, ok := m.Get("bot@example.com"); ok {
+		t.Error("a honeypot signup was stored")
 	}
 }
 
@@ -111,7 +136,7 @@ func TestHandler_RefererFallbackAndWWW(t *testing.T) {
 		r.Header.Del("Origin")
 		r.Header.Set("Referer", "https://www.dzeroth.com/#waitlist")
 	})
-	if w.Code != http.StatusCreated {
+	if w.Code != http.StatusOK {
 		t.Fatalf("referer fallback = %d", w.Code)
 	}
 }
@@ -180,7 +205,7 @@ func TestHandler_PlainFormGetsAPage(t *testing.T) {
 		return rec
 	}
 	rec := post("email=a%40example.com&platform=android&website=&source=download")
-	if rec.Code != http.StatusCreated || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || !strings.Contains(rec.Body.String(), "on the list") {
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || !strings.Contains(rec.Body.String(), "on the list") {
 		t.Fatalf("signup: %d %q %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 	}
 	if n, err := store.Pending(t.Context(), Android); err != nil || len(n) != 1 {
