@@ -415,6 +415,7 @@ class DraftsRepository {
           existing.replyPolicy == draft.replyAudience.name &&
           existing.paidPartnership == draft.paidPartnership &&
           existing.madeWithAi == draft.madeWithAi &&
+          existing.contentLabel == draft.contentLabel.wire.value &&
           existing.communityId == draft.communityId) {
         return DraftSaveResult.saved;
       }

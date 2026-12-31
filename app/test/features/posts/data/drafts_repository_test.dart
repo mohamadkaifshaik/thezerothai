@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
+import 'package:dzeroth/features/posts/domain/content_label.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,6 +86,41 @@ void main() {
     expect(rows.map((d) => d.id), ['a', 'b']);
     expect(rows.first.text, 'edited');
     expect(rows.first.createdAt.isAtSameMomentAs(kBase), isTrue);
+  });
+
+  test('a change of any one field is stored', () async {
+    final before = draft('a');
+    Object fields(ComposerDraft d) => (
+      d.text,
+      d.poll,
+      d.plan,
+      d.replyAudience,
+      d.paidPartnership,
+      d.madeWithAi,
+      d.contentLabel,
+      d.communityId,
+    );
+    for (final (field, after) in [
+      ('text', before.copyWith(text: 'hello there')),
+      (
+        'poll',
+        before.copyWith(
+          poll: const DraftPoll(choices: ['a', 'b'], durationMinutes: 60),
+        ),
+      ),
+      ('plan', before.copyWith(plan: const DraftPlan(id: 'p1'))),
+      ('audience', before.copyWith(replyAudience: ReplyAudience.mentionedOnly)),
+      ('paid', before.copyWith(paidPartnership: true)),
+      ('ai', before.copyWith(madeWithAi: true)),
+      ('label', before.copyWith(contentLabel: PostContentLabel.humor)),
+      ('community', before.copyWith(communityId: 'c1')),
+    ]) {
+      await repo.upsert(before);
+      await repo.upsert(after);
+      final got = (await list()).single;
+      expect(fields(got), fields(after), reason: field);
+      await repo.delete('u1', ['a']);
+    }
   });
 
   test('each account sees only its own drafts', () async {
