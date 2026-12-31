@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart'
     deferred as ep
     hide CategoryExtension;
@@ -8,6 +6,8 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart'
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as fm show DefaultMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/widgets/states/deferred_page.dart';
 
 /// The colours of an [EmojiPanel]: its [background], the selected category
 /// and backspace ([accent]), the other category icons ([icon]) and the skin
@@ -28,16 +28,23 @@ class EmojiPanelColors {
   final Color skinToneIndicator;
 }
 
+/// The picker's own code and emoji tables.
+@visibleForTesting
+Future<void> loadEmojiPicker() => ep.loadLibrary();
+
+final _picker = DeferredLibrary(loadEmojiPicker);
+
 /// X's emoji panel (`emoji_picker_flutter`), shown in place of the keyboard:
 /// eight columns, smileys first, no search, no recents. Loaded as a deferred
 /// library so the emoji tables stay out of `main.dart.js` until a user opens
-/// the panel.
-class EmojiPanel extends StatefulWidget {
+/// the panel; when that fails, the panel says so and offers to try again.
+class EmojiPanel extends StatelessWidget {
   const EmojiPanel({
     super.key,
     required this.onSelected,
     required this.colors,
     this.height = defaultHeight,
+    @visibleForTesting this.library,
   });
 
   /// The panel's height when the host does not choose one.
@@ -47,67 +54,53 @@ class EmojiPanel extends StatefulWidget {
   final EmojiPanelColors colors;
   final double height;
 
-  @override
-  State<EmojiPanel> createState() => _EmojiPanelState();
-}
-
-class _EmojiPanelState extends State<EmojiPanel> {
-  static bool _loaded = false;
-  static Future<void>? _loadFuture;
+  /// In place of the picker's, in tests.
+  final DeferredLibrary? library;
 
   @override
-  void initState() {
-    super.initState();
-    if (!_loaded) {
-      unawaited(
-        (_loadFuture ??= ep.loadLibrary()).then((_) {
-          _loaded = true;
-          if (mounted) setState(() {});
-        }),
-      );
-    }
-  }
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: DeferredPage(
+      library: library ?? _picker,
+      builder: _emoji,
+      // It opens beside the text being written.
+      mayReload: false,
+    ),
+  );
 
   /// The picker's widgets come from package:flutter/material and need its
   /// localizations, which the app's material_ui does not give. No recents:
   /// they would need storage (and a plugin in tests) for little gain.
-  @override
-  Widget build(BuildContext context) {
-    if (!_loaded) {
-      return SizedBox(
-        height: widget.height,
-        child: ColoredBox(color: widget.colors.background),
-      );
-    }
+  Widget _emoji(BuildContext context) {
     return Localizations.override(
       context: context,
       delegates: const [fm.DefaultMaterialLocalizations.delegate],
       child: ep.EmojiPicker(
-        onEmojiSelected: (_, emoji) => widget.onSelected(emoji.emoji),
+        onEmojiSelected: (_, emoji) => onSelected(emoji.emoji),
         config: ep.Config(
-          height: widget.height,
+          height: height,
           // The English emoji tables whatever the locale: search is off, so the
           // names are never shown, and the package's default (every locale's
           // tables) adds over 1 MB to the app.
           emojiSet: (_) => ep.emojiSetEnglish,
           emojiViewConfig: ep.EmojiViewConfig(
             columns: 8,
-            backgroundColor: widget.colors.background,
+            backgroundColor: colors.background,
             buttonMode: ep.ButtonMode.NONE,
           ),
           categoryViewConfig: ep.CategoryViewConfig(
             initCategory: ep.Category.SMILEYS,
             recentTabBehavior: ep.RecentTabBehavior.NONE,
-            backgroundColor: widget.colors.background,
-            indicatorColor: widget.colors.accent,
-            iconColor: widget.colors.icon,
-            iconColorSelected: widget.colors.accent,
-            backspaceColor: widget.colors.accent,
+            backgroundColor: colors.background,
+            indicatorColor: colors.accent,
+            iconColor: colors.icon,
+            iconColorSelected: colors.accent,
+            backspaceColor: colors.accent,
           ),
           bottomActionBarConfig: ep.BottomActionBarConfig(enabled: false),
           skinToneConfig: ep.SkinToneConfig(
-            dialogBackgroundColor: widget.colors.skinTone,
-            indicatorColor: widget.colors.skinToneIndicator,
+            dialogBackgroundColor: colors.skinTone,
+            indicatorColor: colors.skinToneIndicator,
           ),
         ),
       ),

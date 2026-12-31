@@ -57,11 +57,16 @@ class DeferredPage extends StatefulWidget {
     super.key,
     required this.library,
     required this.builder,
+    this.mayReload = true,
     this.onReload,
   });
 
   final DeferredLibrary library;
   final WidgetBuilder builder;
+
+  /// False for a part of a page that may hold unsent text: Retry never reloads
+  /// the app.
+  final bool mayReload;
 
   /// In place of reloading the browser's page, in tests.
   final VoidCallback? onReload;
@@ -95,7 +100,7 @@ class _DeferredPageState extends State<DeferredPage> {
 
   void _retry() {
     final reload = widget.onReload ?? (kIsWeb ? reloadPage : null);
-    if (_failures > 1 && reload != null) return reload();
+    if (widget.mayReload && _failures > 1 && reload != null) return reload();
     setState(() => _failed = false);
     unawaited(_load());
   }
