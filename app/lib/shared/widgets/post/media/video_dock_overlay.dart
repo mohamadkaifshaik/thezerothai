@@ -164,7 +164,9 @@ class _MiniPlayerState extends State<_MiniPlayer> {
   }
 
   void _autoHide() {
-    if (!mounted) return;
+    // Reaching a button with a screen reader takes longer than this; a tap on
+    // the window still puts the controls away.
+    if (!mounted || MediaQuery.accessibleNavigationOf(context)) return;
     if (_player.value.isPlaying) {
       setState(() => _controls = false);
     }

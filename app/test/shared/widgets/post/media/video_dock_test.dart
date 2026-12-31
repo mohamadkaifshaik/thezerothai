@@ -322,6 +322,30 @@ void main() {
       expect(player.disposed, isTrue);
     });
 
+    for (final screenReader in [false, true]) {
+      testWidgets(
+        'its controls ${screenReader ? 'stay for a screen reader' : 'go away'}',
+        (tester) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              FakeAccessibilityFeatures(accessibleNavigation: screenReader);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          await pump(tester);
+          dock.dock(docked(await playing()));
+          await tester.pumpAndSettle();
+          await tester.tap(window());
+          await tester.pump();
+          expect(find.byTooltip('Pause video'), findsOneWidget);
+          await tester.pump(const Duration(seconds: 10));
+          expect(
+            find.byTooltip('Pause video'),
+            screenReader ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
+
     testWidgets('Expand opens the viewer on the docked clip', (tester) async {
       await pump(tester);
       final player = await playing();

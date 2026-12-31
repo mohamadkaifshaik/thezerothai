@@ -467,6 +467,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     _idle?.cancel();
     _idle = Timer(AppVideoViewer.idle, () {
       if (_disposed || !_fullScreen || _scrub.value != null) return;
+      // Somebody who moves between the controls with a screen reader needs
+      // longer than any idle time.
+      if (!mounted || MediaQuery.accessibleNavigationOf(context)) return;
       if (_player?.value.isPlaying ?? false) _chrome.value = false;
     });
   }

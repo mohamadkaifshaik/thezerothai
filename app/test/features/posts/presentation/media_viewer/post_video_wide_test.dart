@@ -331,6 +331,27 @@ void main() {
       expect(shown(), 1);
     });
 
+    testWidgets('the controls stay for a screen reader', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await open(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(400, 300));
+      addTearDown(mouse.removePointer);
+      await enter(tester);
+      await mouse.moveTo(const Offset(420, 310));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      final fade = find.ancestor(
+        of: find.byTooltip('Exit full screen'),
+        matching: find.byType(AnimatedOpacity),
+      );
+      expect(tester.widget<AnimatedOpacity>(fade.first).opacity, 1);
+    });
+
     testWidgets('a tablet is not turned: no orientation is asked for', (
       tester,
     ) async {
