@@ -10,6 +10,8 @@ import (
 
 	"connectrpc.com/connect"
 
+	beaconsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
@@ -237,5 +239,26 @@ func TestRestrictions_MessagingCoversGroupDetails(t *testing.T) {
 	}
 	if err := update(&messagingv1.UpdateGroupSettingsRequest{Muted: &yes}); err != nil {
 		t.Errorf("muting a group under a messaging restriction = %v, want allowed", err)
+	}
+}
+
+// The note of a join request is a message to the organiser, so a messaging restriction covers it. Asking to join without
+// one stays open.
+func TestRestrictions_MessagingCoversTheJoinNote(t *testing.T) {
+	messaging := &fixedRestrictions{r: moderation.Restrictions{MessagingUntil: restrictNow.Add(time.Hour)}}
+	join := func(rc restrictionGetter, note string) error {
+		t.Helper()
+		return callRestrictedMsg(t, rc, "u", beaconsv1connect.BeaconServiceRequestToJoinProcedure, &beaconsv1.RequestToJoinRequest{BeaconId: "1", Note: note}, false)
+	}
+	if code, _ := restrictedCode(join(messaging, "call me on 98765")); code != connect.CodePermissionDenied {
+		t.Errorf("a join request with a note under a messaging restriction = %v, want permission denied", code)
+	}
+	for _, note := range []string{"", " \n"} {
+		if err := join(messaging, note); err != nil {
+			t.Errorf("a join request with the note %q under a messaging restriction = %v, want allowed", note, err)
+		}
+	}
+	if err := join(&fixedRestrictions{}, "see you there"); err != nil {
+		t.Errorf("a join request with a note and no restriction = %v, want allowed", err)
 	}
 }
