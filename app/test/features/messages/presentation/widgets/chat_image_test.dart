@@ -130,6 +130,61 @@ void main() {
     );
   });
 
+  testWidgets('a bubble unpacks a photo at the size it shows it', (
+    tester,
+  ) async {
+    media
+      ..width = 1600
+      ..height = 1200;
+    await tester.runAsync(
+      () => pumpThemed(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(devicePixelRatio: 2),
+          child: scoped(
+            ChatImageView(
+              scope: const ChatScope.conversation('conv1'),
+              media: media,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    final image = tester
+        .widget<Image>(find.byKey(ChatImageView.imageKey))
+        .image;
+    // 260 logical pixels wide, two to a pixel: not the 1600 it was sent at.
+    expect(image, isA<ResizeImage>().having((i) => i.width, 'width', 520));
+    expect((image as ResizeImage).height, isNull, reason: 'keeps its shape');
+  });
+
+  testWidgets('a very tall photo still fills its bubble', (tester) async {
+    media
+      ..width = 100
+      ..height = 1600;
+    await tester.runAsync(
+      () => pumpThemed(
+        tester,
+        scoped(
+          ChatImageView(
+            scope: const ChatScope.conversation('conv1'),
+            media: media,
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    final image = tester
+        .widget<Image>(find.byKey(ChatImageView.imageKey))
+        .image;
+    // Its bubble is 96 wide (the least), so 96 across are needed, not the 20
+    // that fit the height.
+    expect(image, isA<ResizeImage>().having((i) => i.width, 'width', 96));
+  });
+
   testWidgets('a request photo waits for a tap', (tester) async {
     await pumpThemed(
       tester,
