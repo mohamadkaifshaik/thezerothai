@@ -10,8 +10,10 @@
 /scripts/promotion/flag-ceiling.json           @mohamadkaifshaik
 
 # every workflow (the App identity holds Workflows: write, so any workflow file could otherwise change CI or deploys unseen;
-# deploy-dev.yml is the one that can change dev: traffic, rules, indexes, Hosting) and the ownership file itself
+# deploy-dev.yml is the one that can change dev: traffic, rules, indexes, Hosting), the actions they run, and the ownership
+# file itself
 /.github/workflows/                            @mohamadkaifshaik
+/.github/actions/                              @mohamadkaifshaik
 /.github/CODEOWNERS                            @mohamadkaifshaik
 
 # what the secret and workflow scans (security.yml) are told to ignore

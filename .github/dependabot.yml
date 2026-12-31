@@ -93,6 +93,7 @@ updates:
     directories:
       - /crypto
       - /app/rust
+      - /app/rust_asr
     schedule:
       interval: weekly
     cooldown:
