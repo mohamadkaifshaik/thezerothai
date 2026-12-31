@@ -33,13 +33,16 @@ const (
 	outboxStepMin       = 3 * time.Second
 	outboxRouteDeadline = 25 * time.Second
 	outboxSweepOp       = "cron/outbox-sweep"
+	// outboxBatch is about what one step gets through: 8 items at a time, a tenth of a second each, for outboxStepMax. What
+	// it does not get to stays due.
+	outboxBatch = 400
 )
 
 // newOutbox builds the process's outbox over client and registers every kind's handler: post_delete, and
 // beacon_cancelled (beaconCancel, beacons.NewCancelOutboxHandler: re-reads the accepted list and re-emits the notices).
 // now nil means time.Now (tests pass a clock).
 func newOutbox(client *firestore.Client, postDeleteJobs posts.PostDeleteJobs, beaconCancel outbox.Handler, log *slog.Logger, now func() time.Time) (*outbox.Outbox, error) {
-	ob := outbox.New(client, outbox.Config{Now: now, OnStuck: stuckReporter(log)})
+	ob := outbox.New(client, outbox.Config{Now: now, BatchSize: outboxBatch, OnStuck: stuckReporter(log)})
 	if err := ob.Handle(posts.PostDeleteOutboxKind, postDeleteOutboxHandler(postDeleteJobs, log)); err != nil {
 		return nil, fmt.Errorf("outbox: %w", err)
 	}

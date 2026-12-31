@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 // fakeBackend is an in-memory model of the outbox collection. Every write bumps a doc's update time, so the claim and
 // remove preconditions behave as Firestore's LastUpdateTime does.
 type fakeBackend struct {
+	mu    sync.Mutex // a sweep runs its items concurrently
 	docs  map[string]stored
 	clock time.Time // update times are clock + n ns, strictly increasing
 	ticks int64
@@ -94,6 +97,8 @@ func (f *fakeBackend) claim(_ context.Context, it Item, attempts int, next time.
 	if f.claimErr != nil {
 		return time.Time{}, false, f.claimErr
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	s, ok := f.docs[it.id]
 	if !ok || !s.ut.Equal(it.updateTime) {
 		return time.Time{}, false, nil
@@ -108,6 +113,8 @@ func (f *fakeBackend) remove(_ context.Context, id string, ifUpdated *time.Time)
 	if f.removeErr != nil {
 		return f.removeErr
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	s, ok := f.docs[id]
 	if !ok || (ifUpdated != nil && !s.ut.Equal(*ifUpdated)) {
 		return nil
@@ -282,11 +289,14 @@ func TestBackoff(t *testing.T) {
 
 // recorder is a handler that records the items it ran and fails while err is set.
 type recorder struct {
+	mu  sync.Mutex
 	ran []string
 	err error
 }
 
 func (r *recorder) handle(_ context.Context, it Item) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.ran = append(r.ran, it.Key)
 	return r.err
 }
@@ -522,22 +532,28 @@ func TestSweep_RestagedDuringRunIsNotRemoved(t *testing.T) {
 	}
 }
 
+// When its time is up a run starts nothing new: what is running ends, and the rest is counted and stays due.
 func TestSweep_StopsAtTheDeadline(t *testing.T) {
-	o, _, c := newTestOutbox(t)
+	o, b, c := newTestOutbox(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	n := 0
+	defer cancel()
+	var ran atomic.Int32
 	_ = o.Handle("post_delete", func(context.Context, Item) error {
-		n++
+		ran.Add(1)
 		cancel()
 		return nil
 	})
-	for i := range 5 {
+	const items = 5 * sweepConcurrency
+	for i := range items {
 		_ = o.Stage(nil, entry(fmt.Sprint(i)))
 	}
 	c.advance(DefaultInitialDelay)
 	res, err := o.Sweep(ctx)
-	if err != nil || n != 1 || res.Done != 1 || res.Deferred != 4 || res.Outcome() != "partial" {
+	if n := int(ran.Load()); err != nil || n < 1 || n > sweepConcurrency || res.Done != n || res.Deferred != items-n || res.Outcome() != "partial" {
 		t.Fatalf("res %+v err %v ran %d", res, err, n)
+	}
+	if len(b.docs) != res.Deferred {
+		t.Fatalf("%d items left, want the %d deferred ones", len(b.docs), res.Deferred)
 	}
 }
 
@@ -670,5 +686,36 @@ func TestNew_NoIO(t *testing.T) {
 	o := New(&firestore.Client{}, Config{})
 	if o == nil || o.cfg.BatchSize != DefaultBatchSize || o.cfg.Now == nil {
 		t.Fatalf("New = %+v", o)
+	}
+}
+
+// After a Pub/Sub outage a backlog drains side by side: one slow publish does not hold up the rest of the run.
+func TestSweep_RunsItemsConcurrently(t *testing.T) {
+	o, b, c := newTestOutbox(t)
+	const want = 4
+	var running, peak atomic.Int32
+	together := make(chan struct{})
+	_ = o.Handle("post_delete", func(context.Context, Item) error {
+		if n := running.Add(1); n == want {
+			close(together)
+		}
+		defer running.Add(-1)
+		select {
+		case <-together:
+			peak.Store(want)
+		case <-time.After(2 * time.Second):
+		}
+		return nil
+	})
+	for i := range want {
+		_ = o.Stage(nil, entry(fmt.Sprintf("%019d", i)))
+	}
+	c.advance(DefaultInitialDelay)
+	res, err := o.Sweep(context.Background())
+	if err != nil || res.Done != want || len(b.docs) != 0 {
+		t.Fatalf("res %+v, err %v, left %d", res, err, len(b.docs))
+	}
+	if peak.Load() != want {
+		t.Errorf("the items ran one after another, want %d at once", want)
 	}
 }
