@@ -407,6 +407,8 @@ type fakeModerator struct {
 	bytesErr  error
 	// errBy scripts a per-object SafeSearch error (the other objects still answer).
 	errBy map[string]error
+	// honorCtx makes SafeSearch fail like the real client does when its context ends during the call.
+	honorCtx bool
 }
 
 func (m *fakeModerator) SafeSearchBytes(_ context.Context, image []byte) (SafeSearch, error) {
@@ -422,7 +424,7 @@ func (m *fakeModerator) SafeSearchBytes(_ context.Context, image []byte) (SafeSe
 	return SafeSearch{}, nil
 }
 
-func (m *fakeModerator) SafeSearch(_ context.Context, object string) (SafeSearch, error) {
+func (m *fakeModerator) SafeSearch(ctx context.Context, object string) (SafeSearch, error) {
 	m.mu.Lock()
 	m.calls = append(m.calls, object)
 	hook := m.onCall
@@ -434,6 +436,9 @@ func (m *fakeModerator) SafeSearch(_ context.Context, object string) (SafeSearch
 		if err := hook(); err != nil {
 			return SafeSearch{}, err
 		}
+	}
+	if m.honorCtx && ctx.Err() != nil {
+		return SafeSearch{}, ctx.Err()
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

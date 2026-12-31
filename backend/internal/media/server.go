@@ -119,7 +119,9 @@ func (s *Server) FinalizeUpload(ctx context.Context, req *connect.Request[mediav
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, finalizeDeadline)
+	// Cut off from the client: a phone that drops its connection must not waste a check that is already paid for, nor fail the
+	// retry that joined this call. The retry finds the image READY. finalizeDeadline still ends the work.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finalizeDeadline)
 	defer cancel()
 	m := req.Msg
 	if err := idemKeyIssue(m.GetIdempotencyKey()); err != nil {
