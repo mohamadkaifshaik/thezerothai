@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // AccountRiskFlag is the wire name of FEATURE_ACCOUNT_RISK.
@@ -55,7 +56,7 @@ func verificationTierToProto(t VerificationTier) commonv1.VerificationTier {
 const (
 	riskSignalsCollection = "riskSignals"
 	riskSignalTTL         = 7 * 24 * time.Hour
-	maxSignalSampleUIDs   = 10
+	maxSignalAccounts     = 10
 	// RiskFlagThreshold is the heuristic score (>= 70) at which an account is flagged for operator review.
 	// Accounts are NEVER auto-banned.
 	RiskFlagThreshold = 70
@@ -127,15 +128,16 @@ func ComputeRiskScore(in RiskInputs) RiskAssessment {
 }
 
 type riskSignalDoc struct {
-	Kind       string    `firestore:"kind"`
-	Count      int       `firestore:"count"`
-	SampleUIDs []string  `firestore:"sampleUids,omitempty"`
-	UpdatedAt  time.Time `firestore:"updatedAt"`
-	ExpireAt   time.Time `firestore:"expireAt"`
+	Kind      string    `firestore:"kind"`
+	Count     int       `firestore:"count"`
+	Accounts  []string  `firestore:"accounts,omitempty"` // logger.HashUID of up to maxSignalAccounts of the counted accounts
+	UpdatedAt time.Time `firestore:"updatedAt"`
+	ExpireAt  time.Time `firestore:"expireAt"`
 }
 
 // RecordRiskSignal increments a TTL-backed riskSignals/{hash} counter and returns the new distinct-UID count.
-// Safe no-op (returns 0, nil) if hash is empty.
+// The accounts it tells apart are stored as keyed hashes only: the collection is outside the account erasure and export.
+// Past maxSignalAccounts the count is of signals, not accounts. Safe no-op (returns 0, nil) if hash is empty.
 func (r *FirestoreRepo) RecordRiskSignal(ctx context.Context, kind, hash, uid string, now time.Time) (int, error) {
 	if r == nil || r.client == nil || hash == "" {
 		return 0, nil
@@ -154,9 +156,9 @@ func (r *FirestoreRepo) RecordRiskSignal(ctx context.Context, kind, hash, uid st
 				return err
 			}
 		}
-		if uid != "" && !slices.Contains(d.SampleUIDs, uid) {
-			if len(d.SampleUIDs) < maxSignalSampleUIDs {
-				d.SampleUIDs = append(d.SampleUIDs, uid)
+		if account := logger.HashUID(uid); uid != "" && !slices.Contains(d.Accounts, account) {
+			if len(d.Accounts) < maxSignalAccounts {
+				d.Accounts = append(d.Accounts, account)
 			}
 			d.Count++
 		} else if uid == "" {
