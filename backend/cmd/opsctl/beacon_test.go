@@ -617,3 +617,32 @@ func TestBeaconRestampAreas_DryRunAndErrors(t *testing.T) {
 		t.Fatalf("--dry-run refused: %v", err)
 	}
 }
+
+// One run reaches the last row however many there are. It used to stop after 500 pages and ask for another run, which began at the
+// first row again and so never came further.
+func TestBeaconBackfills_FinishInOneRun(t *testing.T) {
+	const pages = 750
+	ttl, restamp := &fakeTTLBackfiller{}, &fakeRestamper{}
+	for i := range pages {
+		next := fmt.Sprintf("%019d", i+1)
+		if i == pages-1 {
+			next = ""
+		}
+		ttl.pages = append(ttl.pages, beacons.MembershipBackfillPage{Scanned: 1, Next: next})
+		restamp.pages = append(restamp.pages, beacons.AreaRestampPage{Scanned: 1, Next: next})
+	}
+	cat, err := location.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := beaconBackfillMembershipTTL(context.Background(), ttl, "p", false, &out, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	if err := beaconRestampAreas(context.Background(), restamp, cat, "p", false, &out, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	if len(ttl.pages) != 0 || len(restamp.pages) != 0 {
+		t.Fatalf("pages left: %d memberships, %d areas\n%s", len(ttl.pages), len(restamp.pages), out.String())
+	}
+}
