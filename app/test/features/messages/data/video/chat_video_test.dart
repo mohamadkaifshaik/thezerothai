@@ -25,7 +25,10 @@ class _Pipeline extends Mock implements PostVideoPipeline {}
 class _Processor extends Mock implements ImageProcessor {}
 
 void main() {
-  final still = Uint8List.fromList(List.generate(900, (i) => 255 - i % 200));
+  final still = Uint8List.fromList([
+    ...pngOf(640, 360),
+    ...List.generate(867, (i) => 255 - i % 200),
+  ]);
   final film = Uint8List.fromList(
     List.generate(3 * kChatFilePart, (i) => (i * 3 + i ~/ 777) % 251),
   );
@@ -84,6 +87,26 @@ void main() {
       expect(media.api.ranges, hasLength(4));
     },
   );
+
+  test('a still that would unpack to far more pixels is damaged', () async {
+    final bomb = pngOf(60000, 60000);
+    final sealed = await media.images.sealParts(
+      'video/mp4',
+      bomb.length,
+      (from, to) async => Uint8List.sublistView(bomb, from, to),
+    );
+    media.api.objects['c/x/v'] = Uint8List.fromList([
+      for (final p in sealed.pieces) ...p,
+    ]);
+    final video = ChatVideoReader(
+      media.images,
+      const ChatScope.conversation('x'),
+      attachment.deepCopy()
+        ..media = (sealed.media..objectId = 'c/x/v')
+        ..posterBytes = bomb.length,
+    );
+    await expectLater(video.poster(), throwsA(isA<ChatImageException>()));
+  });
 
   test('a part that could not be loaded is asked for again', () async {
     final object = media.api.objects.remove('c/x/v')!;

@@ -14,7 +14,7 @@ import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.da
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fakes/fake_chat_media.dart' show allBytes;
+import '../../../../support/fakes/fake_chat_media.dart' show allBytes, pngOf;
 import '../../../../support/fakes/fake_crypto_engine.dart';
 import '../../../../support/rigs/vault_session_rig.dart';
 
@@ -76,7 +76,7 @@ class _Api implements ChatImagesApi {
 }
 
 ProcessedImage _photo(int fill) => ProcessedImage(
-  fullBytes: Uint8List.fromList(List.filled(300, fill)),
+  fullBytes: Uint8List.fromList([...pngOf(40, 30), ...List.filled(267, fill)]),
   thumbBytes: Uint8List(0),
   width: 40,
   height: 30,

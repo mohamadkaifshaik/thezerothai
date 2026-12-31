@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 
 import '../../../core/crypto/crypto_engine.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../media/domain/image_preflight.dart' show probeImageDims;
 import '../../media/domain/image_processor.dart' show kMaxChatImageBytes;
 import '../../media/domain/processed_image.dart';
 import 'chat_file_format.dart';
@@ -84,6 +85,25 @@ class ChatImageException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// The most pixels a photo from a chat, or a video's still, may unpack to
+/// (64 MB in memory). The app sends 1600 px a side at most.
+const kMaxChatPhotoPixels = 4096 * 4096;
+
+/// [bytes] when they may be shown as a photo. The server cannot look into an
+/// encrypted chat, and a small file can declare billions of pixels, so the size
+/// is read from the file itself, not from the message, before anything unpacks
+/// it. A header this app cannot read is none that it sends.
+Uint8List checkedChatPhoto(Uint8List bytes) {
+  final dims = probeImageDims(bytes);
+  if (dims == null ||
+      dims.width <= 0 ||
+      dims.height <= 0 ||
+      dims.width * dims.height > kMaxChatPhotoPixels) {
+    throw const ChatImageException('This photo is damaged.');
+  }
+  return bytes;
 }
 
 /// A file sealed for a chat: what its message says of it (without an object
@@ -255,6 +275,7 @@ class ChatImages {
     String messageId,
   ) async {
     final plain = await openPart(scope, media, 0, messageId: messageId);
+    if (media.mimeType.startsWith('image/')) checkedChatPhoto(plain);
     remember(media.objectId, plain);
     return plain;
   }

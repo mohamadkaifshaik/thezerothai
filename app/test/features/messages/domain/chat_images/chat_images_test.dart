@@ -13,7 +13,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../../support/fakes/fake_chat_media.dart' show allBytes;
+import '../../../../support/fakes/fake_chat_media.dart' show allBytes, pngOf;
 import '../../../../support/fakes/fake_crypto_engine.dart';
 
 /// The storage and the two RPCs in memory: what was PUT is what GET answers.
@@ -106,7 +106,10 @@ void main() {
     receiver = ChatImages(api: api, engine: () => engine);
   });
 
-  final photo = Uint8List.fromList(List.generate(5000, (i) => i % 251));
+  final photo = Uint8List.fromList([
+    ...pngOf(640, 480),
+    ...List.generate(5000, (i) => i % 251),
+  ]);
 
   test(
     'upload stores only ciphertext and the message carries the key',
@@ -161,6 +164,27 @@ void main() {
     expect(await sender.open(const ChatScope.group('g1'), media), photo);
     expect(api.downloads, isEmpty);
   });
+
+  // A file of a few hundred bytes can declare billions of pixels, and showing
+  // it would unpack them all: whoever opens the chat runs out of memory.
+  for (final (name, bytes, shown) in [
+    ('of the size every app sends', pngOf(1600, 1200), true),
+    ('of more pixels than any app sends', pngOf(60000, 60000), false),
+    ('too wide', pngOf(16777217, 1), false),
+    ('of no pixels', pngOf(0, 10), false),
+    ('of a kind no app sends', Uint8List.fromList(utf8.encode('BM6')), false),
+  ]) {
+    test('a photo $name ${shown ? 'opens' : 'is damaged'}', () async {
+      final media = await send(sender, const ChatScope.group('g1'), bytes);
+      final opened = receiver.open(const ChatScope.group('g1'), media);
+      if (shown) {
+        expect(await opened, bytes);
+      } else {
+        await expectLater(opened, throwsA(isA<ChatImageException>()));
+        expect(receiver.cached(media), isNull);
+      }
+    });
+  }
 
   test('a wrong key, a changed file or a wrong size is damaged', () async {
     final media = await send(sender, const ChatScope.group('g1'), photo);
