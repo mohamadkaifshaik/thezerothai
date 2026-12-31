@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -108,6 +110,11 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       if (!mounted) return;
       setState(() => _error = error);
     }
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    unawaited(_loadView(context.read<GraphRepository?>()));
   }
 
   /// The counts after an action: one GetBeacon; a failure keeps the last
@@ -262,6 +269,9 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         child: AppEmptyView(
           icon: DzIcons.warning,
           title: beaconsErrorMessage(error),
+          action: error is NotFoundException
+              ? null
+              : AppPillButton(label: 'Retry', compact: true, onPressed: _retry),
         ),
       );
     }
