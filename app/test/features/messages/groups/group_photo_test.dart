@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -165,6 +166,37 @@ void main() {
       await tester.tap(find.text(kGroupRemovePhoto));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('settings photo='));
+    });
+
+    testWidgets('a photo on its way is set although the page was left', (
+      tester,
+    ) async {
+      final sent = Completer<String?>();
+      when(photo.upload).thenAnswer((_) => sent.future);
+      chats.thread = GroupThread(group: aGroup(), items: const []);
+      await tester.pumpWidget(
+        MaterialApp(
+          // As the route does it: leaving closes the cubit.
+          home: BlocProvider(
+            create: (_) => GroupThreadCubit(chats, kGroupId)..load(),
+            child: GroupInfoScreen(
+              ownUserId: kOwnId,
+              photo: photo,
+              onBack: () {},
+              onLeft: () {},
+              pickPeople: (_, {exclude = const {}, max = 31}) async => null,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openGroupMenu(tester);
+      await tester.tap(find.text(kGroupAddPhoto));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      sent.complete('m1');
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('settings photo=m1'));
     });
 
     testWidgets('a file that is no photo says so and sends nothing', (

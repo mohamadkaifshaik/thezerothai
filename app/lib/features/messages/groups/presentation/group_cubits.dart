@@ -156,8 +156,8 @@ class GroupListCubit extends Cubit<GroupListState> {
 
   /// The next page, when there is one and none is loading.
   Future<void> loadMore() async {
-    // After a failed page, only a reload (pull, push, re-show) retries: the
-    // viewport fill must not loop on an error.
+    // After a failed page, only a reload (pull, push, re-show) or
+    // [retryLoadMore] retries: the viewport fill must not loop on an error.
     if (!state.hasMore ||
         state.loadingMore ||
         state.loading ||
@@ -192,6 +192,12 @@ class GroupListCubit extends Cubit<GroupListState> {
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(loadingMore: false, error: groupErrorMessage(e)));
     }
+  }
+
+  /// "Couldn't load more. Retry" under the inbox.
+  Future<void> retryLoadMore() {
+    emit(state.copyWith(clearError: true));
+    return loadMore();
   }
 
   /// The first page again, merged into what is loaded (audit M12). Coming
@@ -585,6 +591,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<void> load() async {
     if (state.thread == null) {
       final gen = ++_loadGeneration;
+      if (!state.loading) emit(state.copyWith(loading: true));
       final hidden = await _hidden();
       final stored = await _stored();
       if (isClosed || gen != _loadGeneration) return;
@@ -740,8 +747,12 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   }) async {
     final group = state.thread?.group;
     if (group == null || state.sending) return false;
-    noteInput();
-    emit(state.copyWith(sending: true, clearNotice: true));
+    // A photo sent from a page that was left meanwhile still goes on the
+    // group: only what the page shows is over.
+    if (!isClosed) {
+      noteInput();
+      emit(state.copyWith(sending: true, clearNotice: true));
+    }
     try {
       await action(group);
       if (isClosed) return true;

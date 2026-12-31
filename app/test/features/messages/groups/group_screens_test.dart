@@ -31,6 +31,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.da
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
+import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -1041,6 +1042,17 @@ void main() {
       await tester.tap(find.text('Remove Ada'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('remove u-ada'));
+    });
+
+    testWidgets('a group that did not load says so and can be tried again', (
+      tester,
+    ) async {
+      chats.failNext = const NetworkException('offline');
+      await pumpInfo(tester, aGroup());
+      expect(find.byType(UserListSkeleton), findsNothing);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ada'), findsOneWidget);
     });
 
     testWidgets('a member who is not an admin cannot add people', (

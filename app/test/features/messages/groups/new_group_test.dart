@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/features/messages/domain/people_source.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
@@ -48,6 +50,23 @@ class _Paged implements PeopleSource {
   Future<List<graph.UserListItem>> search(String query) async {
     searches.add(query);
     return [_person('Zara')];
+  }
+}
+
+/// Making a group waits for [hold].
+class _Slow extends FakeGroupChats {
+  _Slow(this.hold);
+
+  final Completer<void> hold;
+
+  @override
+  Future<pb.Group> create({
+    required String name,
+    required List<String> memberIds,
+    String beaconId = '',
+  }) async {
+    await hold.future;
+    return super.create(name: name, memberIds: memberIds, beaconId: beaconId);
   }
 }
 
@@ -122,6 +141,55 @@ void main() {
     await tester.pump();
     expect(chats.calls, ['create Trip u-sam']);
     expect(created.single.name, 'Trip');
+  });
+
+  testWidgets('Back does not leave while the group is being created', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    chats = _Slow(hold);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NewGroupScreen(
+                  chats: chats,
+                  people: FakePeopleSource(people: people),
+                  onCreated: (_) {},
+                  onCancel: () {},
+                ),
+              ),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    Future<void> frames() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(name, 'Trip');
+    await tester.tap(find.text('Ada'));
+    await tester.pump();
+    await tester.tap(find.text('Create'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await frames();
+    expect(find.byType(NewGroupScreen), findsOneWidget);
+
+    // Nothing holds it once the group could not be made.
+    hold.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(NewGroupScreen), findsNothing);
   });
 
   testWidgets('a person is one check for a screen reader', (tester) async {

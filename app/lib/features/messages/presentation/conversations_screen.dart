@@ -894,6 +894,17 @@ class _ConversationsViewState extends State<ConversationsList>
           paging ||
           (groupsOn && groups.loading)) {
         child = const UserListSkeleton(semanticsLabel: 'Loading conversations');
+      } else if (groupsOn && groups.error != null) {
+        // The groups are unknown, so this is no empty inbox.
+        child = AppEmptyView(
+          icon: DzIcons.warning,
+          title: groups.error!,
+          action: AppPillButton(
+            label: 'Retry',
+            variant: AppButtonVariant.outline,
+            onPressed: () => _refresh(cubit),
+          ),
+        );
       } else if (_isInbox) {
         final newMessage = widget.canCompose ? widget.onNewMessage : null;
         // The action follows the view's own alignment: centred on phones,
@@ -1146,14 +1157,20 @@ class _ConversationsViewState extends State<ConversationsList>
     if (state.loadingMore || (_groups != null && groups.loadingMore)) {
       return const AppLoadMoreFooter.loading();
     }
-    if (state.loadMoreFailed) {
+    // Until its next page is here, a failed source also holds back the older
+    // rows of the other one.
+    final groupsFailed = groupsMore && groups.error != null;
+    if (state.loadMoreFailed || groupsFailed) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Center(
           child: AppPillButton(
             label: "Couldn't load more. Retry",
             variant: AppButtonVariant.text,
-            onPressed: cubit.retryLoadMore,
+            onPressed: () {
+              if (state.loadMoreFailed) unawaited(cubit.retryLoadMore());
+              if (groupsFailed) unawaited(_groups!.retryLoadMore());
+            },
           ),
         ),
       );
