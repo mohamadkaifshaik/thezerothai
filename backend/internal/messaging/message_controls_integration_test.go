@@ -120,3 +120,20 @@ func TestDisappearingAndUnsend_Firestore(t *testing.T) {
 		t.Fatalf("after unsend = %+v, %v", list.GetMessages(), err)
 	}
 }
+
+// Who set the timer is kept on the conversation; it goes with their account like the other places that name them.
+func TestEraser_ForgetsWhoSetTheTimer(t *testing.T) {
+	e := newIT(t, nil)
+	convID := ConversationID(alice, bob)
+	if _, err := e.fs.Collection("conversations").Doc(convID).Set(context.Background(), ConvDoc{Kind: kindDirect, Participants: sortedPair(alice, bob),
+		State: stateAccepted, CreatedAt: base, UpdatedAt: base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetMessageTimer(verifiedCtx(), alice, &messagingv1.SetMessageTimerRequest{IdempotencyKey: skey(2), ConversationId: convID, TtlSeconds: 86400}); err != nil {
+		t.Fatal(err)
+	}
+	e.runEraserFor(alice)
+	if c, _ := e.conv(convID); c.MsgTTL != 86400 || c.MsgTTLBy != DeletedUID {
+		t.Fatalf("timer = %d by %q, want it kept, by a deleted account", c.MsgTTL, c.MsgTTLBy)
+	}
+}
