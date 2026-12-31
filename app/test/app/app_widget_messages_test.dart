@@ -122,7 +122,9 @@ void main() {
     int unread = 0,
     int unreadConversations = 0,
     Set<String> needingUpdate = const {},
+    int answer = 0,
   }) => OnboardingState(
+    flagsGeneration: answer,
     status: OnboardingStatus.ready,
     enabledFeatures: flags,
     featuresNeedingUpdate: needingUpdate,
@@ -413,6 +415,47 @@ void main() {
 
       expect(unreadBadge.state, 4);
       expect(messagesBadge(tester).state, 2);
+    });
+
+    testWidgets('a later GetMe that counts as many as before is news: the '
+        'ones it counts came after those the user saw', (tester) async {
+      await pump(
+        tester,
+        onboarding: ready(
+          flags: flags,
+          unread: 1,
+          unreadConversations: 1,
+          answer: 1,
+        ),
+      );
+      await tester.pump();
+      unreadBadge.clear();
+      messagesBadge(tester).clearUnread(conv);
+      expect(messagesBadge(tester).state, 0);
+
+      onboardingStates.add(
+        ready(flags: flags, unread: 1, unreadConversations: 1, answer: 2),
+      );
+      await tester.pump();
+
+      expect(unreadBadge.state, 1);
+      expect(messagesBadge(tester).state, 1);
+
+      // Any other change of the state brings no number.
+      unreadBadge.clear();
+      messagesBadge(tester).clearUnread(conv);
+      onboardingStates.add(
+        ready(
+          flags: flags,
+          unread: 1,
+          unreadConversations: 1,
+          answer: 2,
+        ).copyWith(handle: 'typing'),
+      );
+      await tester.pump();
+
+      expect(unreadBadge.state, 0);
+      expect(messagesBadge(tester).state, 0);
     });
 
     testWidgets('the same GetMe again changes nothing', (tester) async {
