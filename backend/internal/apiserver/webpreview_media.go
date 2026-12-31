@@ -4,16 +4,20 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 // Public previews (webpreview) are served to crawlers and logged-out browsers, outside the Connect interceptor that signs
 // media for the app (media_delivery.go). The media bucket refuses unsigned reads, so every serving-bucket reference a
-// preview adapter hands to webpreview goes through previewMedia.sign first.
+// preview adapter hands to webpreview goes through previewMedia.signAll first.
 //
 // A preview's signed URL must outlive every cache in front of it: the HTML page (s-maxage 300 s) and the /og/media/
 // redirect (webpreview.ogMediaRedirectMaxAge, 10 min). Each URL is signed for webPreviewSignedURLTTL and reused for at
@@ -22,6 +26,8 @@ const (
 	webPreviewSignedURLTTL  = time.Hour
 	webPreviewSignCacheTTL  = 30 * time.Minute
 	webPreviewSignCacheSize = 1024
+	// webPreviewSignBudget is the most time a page waits for the URLs it signs together.
+	webPreviewSignBudget = 3 * time.Second
 )
 
 type previewMedia struct {
@@ -31,6 +37,7 @@ type previewMedia struct {
 	sign   func(context.Context, string, time.Duration) (string, error)
 	cache  *cache.LRU[string, string]
 	log    *slog.Logger
+	budget time.Duration // webPreviewSignBudget; tests shorten it
 }
 
 func newPreviewMedia(base string, sign func(context.Context, string, time.Duration) (string, error), log *slog.Logger) previewMedia {
@@ -42,30 +49,59 @@ func newPreviewMedia(base string, sign func(context.Context, string, time.Durati
 		sign:   sign,
 		cache:  cache.New[string, string](webPreviewSignCacheSize, webPreviewSignCacheTTL),
 		log:    log,
+		budget: webPreviewSignBudget,
 	}
 }
 
-// signed returns raw as a signed URL when it is a serving-bucket reference, raw unchanged when it is anything else (empty,
-// or not a media object), and "" when a reference cannot be signed: the templates then show their fallback, and the
-// unsigned reference (403) is never emitted.
-func (p previewMedia) signed(ctx context.Context, raw string) string {
-	if p.sign == nil || raw == "" {
-		return raw
+// signed is signAll for one reference.
+func (p previewMedia) signed(ctx context.Context, raw string) string { return p.signAll(ctx, raw)[raw] }
+
+// signAll maps each reference of a page to what the page shows for it: a signed URL when it is a serving-bucket reference,
+// the reference unchanged when it is anything else (empty, or not a media object), and "" when it cannot be signed within
+// the page's budget: the templates then show their fallback, and the unsigned reference (403) is never emitted.
+func (p previewMedia) signAll(ctx context.Context, raws ...string) map[string]string {
+	out := make(map[string]string, len(raws))
+	names := map[string]string{} // reference -> object still to sign
+	for _, raw := range raws {
+		name, found := strings.CutPrefix(raw, p.prefix)
+		if p.sign == nil || !found || !servingName.MatchString(name) {
+			out[raw] = raw
+			continue
+		}
+		u, ok := p.cache.Get(name)
+		if out[raw] = u; !ok {
+			names[raw] = name
+		}
 	}
-	name, found := strings.CutPrefix(raw, p.prefix)
-	if !found || !servingName.MatchString(name) {
-		return raw
+	if len(names) == 0 {
+		return out
 	}
-	if u, ok := p.cache.Get(name); ok {
-		return u
+	ctx, cancel := context.WithTimeout(ctx, p.budget)
+	defer cancel()
+	var (
+		mu sync.Mutex
+		g  errgroup.Group
+	)
+	g.SetLimit(mediaSignConcurrency)
+	for raw, name := range names {
+		g.Go(mw.RecoverGo(ctx, p.log, "webpreview/media_sign", func() error {
+			if ctx.Err() != nil {
+				return nil
+			}
+			u, err := p.sign(ctx, name, webPreviewSignedURLTTL)
+			if err != nil {
+				p.log.WarnContext(ctx, "webpreview_media_sign_failed", "error", logger.ScrubErr(err).Error())
+				return nil
+			}
+			p.cache.Set(name, u)
+			mu.Lock()
+			defer mu.Unlock()
+			out[raw] = u
+			return nil
+		}))
 	}
-	u, err := p.sign(ctx, name, webPreviewSignedURLTTL)
-	if err != nil {
-		p.log.WarnContext(ctx, "webpreview_media_sign_failed", "error", logger.ScrubErr(err).Error())
-		return ""
-	}
-	p.cache.Set(name, u)
-	return u
+	_ = g.Wait()
+	return out
 }
 
 // previewMediaSigner is the signer previews use: the serving bucket's, wherever the app's responses are signed too (dev

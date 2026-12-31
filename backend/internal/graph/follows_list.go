@@ -98,12 +98,16 @@ func (s *service) edgePage(ctx context.Context, callerUID string, snap Snapshot,
 	if err != nil {
 		return Page{}, logger.RedactErr(fmt.Errorf("graph: list edges: hydrate: %w", err), append(append([]string{callerUID}, redact...), uids...)...)
 	}
+	hidden, err := s.HiddenByBlock(ctx, callerUID, uids) // no extra read unless the caller's blockedBy list is past its cap
+	if err != nil {
+		return Page{}, logger.RedactErr(fmt.Errorf("graph: list edges: blocks: %w", err), append(append([]string{callerUID}, redact...), uids...)...)
+	}
 	page := Page{}
 	dropped := 0
 	for i, e := range edges {
 		uid := uids[i]
 		p, ok := profiles[uid]
-		if !ok || snap.isBlockedBy(uid) || snap.isBlocked(uid) {
+		if !ok || hidden[uid] {
 			dropped++
 			continue
 		}

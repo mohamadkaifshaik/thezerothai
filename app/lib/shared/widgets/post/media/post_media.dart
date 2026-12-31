@@ -488,7 +488,11 @@ class _RefreshPostMediaState extends State<_RefreshPostMedia> {
   @override
   Widget build(BuildContext context) {
     final refreshed = _refreshed;
-    if (refreshed != null) return widget.render(refreshed);
+    if (refreshed != null) {
+      // These run out too while the post stays open. By hand from here on, so
+      // a picture that never loads is not fetched over and over.
+      return widget.render(refreshed, onRetry: _startLoad);
+    }
     return widget.render(
       widget.initial,
       onExpiredError: _failed ? null : _scheduleRefresh,

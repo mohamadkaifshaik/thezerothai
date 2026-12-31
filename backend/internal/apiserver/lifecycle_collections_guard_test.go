@@ -199,7 +199,8 @@ var lifecycleCollections = []collectionRow{
 	// `messaging` step's groups phase (messaging/groups_eraser.go, after the welcomes) blanks the user's messages (senderId =
 	// DeletedUID, text deleted) and replaces their uid by DeletedUID in system lines' targets, then removes them from the
 	// group (members, admins, joinedAt, unread; createdBy and last.senderId become DeletedUID) and writes a "left" line by
-	// DeletedUID; a group they are alone in is deleted with its messages. The `messages` section exports each group's
+	// DeletedUID; a group they are alone in is deleted with its messages. In groups they had left or were removed from
+	// (users/{uid}/groupReads/state left[]) the same traces go. The `messages` section exports each group's
 	// name and join time with the user's own messages. Seeded proof: messaging/groups_integration_test.go.
 	{Name: "groups", Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
 	{Name: "groupMessages", Sub: true, Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
@@ -209,7 +210,7 @@ var lifecycleCollections = []collectionRow{
 	// history kept with the group until its 30-day expiry. Opaque MLS records the user cannot read: not exported.
 	{Name: "groupCommits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records of a group, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	{Name: "groupWelcomeData", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes of a group, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
-	{Name: "groupReads", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "one document of read marks (group ids and counts), not content; the groups themselves are in the messages section", Owner: "messaging", Cite: "docs/audits/firestore-performance-2026-12-23.md P1-3; ADR-0027 D8 (the messaging step)"},
+	{Name: "groupReads", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "one document of read marks and of groups left (group ids and counts), not content; the groups themselves are in the messages section", Owner: "messaging", Cite: "docs/audits/firestore-performance-2026-12-23.md P1-3; ADR-0027 D8 (the messaging step)"},
 	{Name: "groupWelcomes", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "pointers to opaque MLS Welcomes for the user's devices, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	// Message archives (archives.go): users/{uid}/messageArchives/{id} {sender, target, welcome, header}: an offer of one device
 	// of the user to another. The step deletes them after the group welcomes, and with them the keys of the files, whose
@@ -313,18 +314,19 @@ var lifecycleCollections = []collectionRow{
 	// needs no allowlist entry.
 	{Name: "exploreHidden", Sub: true, Disposition: erasedByStep, Step: "explore_hidden", Section: "explore_hidden", Owner: "search", Cite: "erasure and export follow the ADR-0011 Q1 pattern (as bookmarks, ADR-0023 D6, D8); Explore feed RPC design, 2026-12-07"},
 	// Anti-manipulation, trust & ethical engagement roadmap (Phases 2-5, all behind off-by-default flags):
-	// - reporterStats/{uid}: internal abuse-triage reliability weights (FEATURE_REPORT_INTEGRITY).
+	// - reporterStats/{uid}: internal abuse-triage reliability weights. FEATURE_REPORT_INTEGRITY decides whether they are used;
+	//   every resolved case writes them.
 	// - riskSignals/{hash}: keyed HMAC-SHA256 device/subnet/content counters with 7-day TTL, no raw PII (FEATURE_ACCOUNT_RISK).
 	// - challenges/{id}, challenges/{id}/votes/{uid}, reviewers/{uid}, posts/{id}/modLog/{entryId}: classification
 	//   challenges and sanitized public moderation logs (FEATURE_CONTENT_CHALLENGES).
 	// - users/{uid}/engagement/streaks: useful-action streak counter (FEATURE_ETHICAL_ENGAGEMENT).
-	{Name: "reporterStats", Disposition: notPersonal, ExportNote: "internal anti-brigading reliability weights, not exported", Owner: "moderation", Cite: "ADR-0011 Q10: platform abuse-prevention telemetry (Phase 2, FEATURE_REPORT_INTEGRITY)"},
+	{Name: "reporterStats", Disposition: erasedByStep, Step: "reports", ExportNote: "internal anti-brigading reliability weights keyed by uid; deleted with the account; not exported", Owner: "moderation", Cite: "ADR-0011 Q1 erasure (moderation.purgeReviewData)"},
 	{Name: "riskSignals", Disposition: notPersonal, ExportNote: "keyed HMAC-SHA256 risk counters with 7-day TTL, no raw PII, not exported", Owner: "identity", Cite: "ADR-0011 Q10: ephemeral hashed abuse signals with 7-day TTL (Phase 3, FEATURE_ACCOUNT_RISK)"},
-	{Name: "challenges", Disposition: notPersonal, ExportNote: "classification challenge records behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation records (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
-	{Name: "votes", Sub: true, Disposition: notPersonal, ExportNote: "peer reviewer challenge votes behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation votes (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
-	{Name: "reviewers", Disposition: notPersonal, ExportNote: "high-reliability peer reviewer pool behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation reviewer pool (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
+	{Name: "challenges", Disposition: erasedByStep, Step: "reports", ExportNote: "classification challenge records behind FEATURE_CONTENT_CHALLENGES; the decision stays, the deleted account's uid is cleared as challenger, author and reviewer; not exported", Owner: "moderation", Cite: "ADR-0011 Q1 erasure (moderation.purgeReviewData)"},
+	{Name: "votes", Sub: true, Disposition: erasedByStep, Step: "reports", ExportNote: "peer reviewer challenge votes keyed by uid behind FEATURE_CONTENT_CHALLENGES; deleted with the account, the challenge keeps the count; not exported", Owner: "moderation", Cite: "ADR-0011 Q1 erasure (moderation.purgeReviewData)"},
+	{Name: "reviewers", Disposition: erasedByStep, Step: "reports", ExportNote: "peer reviewer pool keyed by uid behind FEATURE_CONTENT_CHALLENGES; deleted with the account; not exported", Owner: "moderation", Cite: "ADR-0011 Q1 erasure (moderation.purgeReviewData)"},
 	{Name: "modLog", Sub: true, Disposition: notPersonal, ExportNote: "sanitized public moderation timeline under posts/{id}/modLog, holds no UIDs", Owner: "moderation", Cite: "ADR-0011 Q10: sanitized public moderation log with zero UIDs (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
-	{Name: "engagement", Sub: true, Disposition: notPersonal, ExportNote: "useful-action streak counters under users/{uid}/engagement/streaks behind FEATURE_ETHICAL_ENGAGEMENT", Owner: "engagement", Cite: "ADR-0011 Q10: opt-in useful-action streak counters (Phase 5, FEATURE_ETHICAL_ENGAGEMENT)"},
+	{Name: "engagement", Sub: true, Disposition: erasedByStep, Step: "engagement", ExportNote: "useful-action streak counters under users/{uid}/engagement/streaks behind FEATURE_ETHICAL_ENGAGEMENT; no code records one yet", Owner: "engagement", Cite: "erasure follows the ADR-0011 Q1 pattern (Phase 5, FEATURE_ETHICAL_ENGAGEMENT)"},
 }
 
 // gcsPrefixRow is one GCS object namespace.

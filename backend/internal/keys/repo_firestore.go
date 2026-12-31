@@ -7,14 +7,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -702,8 +705,8 @@ type claimTarget struct {
 // (only after a failed batch): at most 15 without contention, at most 5 + 5 x (10 x 2 + 1) = 110 in the worst case.
 // Writes: per device one batch of 2 (only a committed batch writes), at most 10. LastSeenAt is never written. Under a key
 // (withClaimKey) each attempt also reads the claim's record and each batch creates it: 1 read and 1 write more.
-// Not atomic across devices: an error on a later device leaves the packages already taken from earlier ones consumed; the
-// same call sent again under its key gets those back (claim_replay.go).
+// The devices are claimed at the same time. Not atomic across them: an error on one leaves the packages taken from the others
+// consumed; the same call sent again under its key gets those back (claim_replay.go).
 //
 // The removal window (code review Minor 3, security audit L1; accepted, documented in keys.proto ClaimKeyPackages): the
 // removedAt skip is decided on the device query's read, and the claim batch has no precondition on removedAt. A REMOTE
@@ -740,20 +743,38 @@ func (r *FirestoreRepo) Claim(ctx context.Context, targetUID, excludeDeviceID st
 	if excludeDeviceID != "" && !excluded {
 		return nil, ErrExcludeNotFound
 	}
+	// All devices at once, each to its end: one that fails does not cut off another that is taking its package.
+	type result struct {
+		c       Claimed
+		present bool
+		retries int
+		err     error
+	}
+	results := make([]result, len(targets))
+	var g errgroup.Group
+	for i, tg := range targets {
+		g.Go(mw.RecoverGo(ctx, slog.Default(), "keys/claim_worker", func() error {
+			res := &results[i]
+			res.c, res.present, res.retries, res.err = r.claimOne(ctx, tg, r.claimRecordOf(ctx, targetUID, tg.ref.ID))
+			return nil
+		}))
+	}
+	panicked := g.Wait()
 	out := make([]Claimed, 0, len(targets))
-	retries := 0
-	for _, tg := range targets {
-		c, present, n, err := r.claimOne(ctx, tg, r.claimRecordOf(ctx, targetUID, tg.ref.ID))
-		retries += n
-		if err != nil {
-			logger.SetRequestField(ctx, fieldClaimRetries, retries)
-			return nil, logger.RedactErr(err, seen...)
+	retries, failed := 0, panicked
+	for _, res := range results {
+		retries += res.retries
+		if failed == nil {
+			failed = res.err
 		}
-		if present {
-			out = append(out, c)
+		if res.present {
+			out = append(out, res.c)
 		}
 	}
 	logger.SetRequestField(ctx, fieldClaimRetries, retries)
+	if failed != nil {
+		return nil, logger.RedactErr(failed, seen...)
+	}
 	return out, nil
 }
 

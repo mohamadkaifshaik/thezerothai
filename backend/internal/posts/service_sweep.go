@@ -68,7 +68,7 @@ func (s *service) timeLeft(ctx context.Context) time.Duration {
 
 // Sweep implements Sweeper.
 func (s *service) Sweep(ctx context.Context) (SweepResult, error) {
-	if s.sweep.Repo == nil {
+	if s.sweep.Repo == nil || s.sweep.PostingBlocked == nil {
 		return SweepResult{Outcome: SweepError, Failed: map[ScheduledFailure]int{}}, errNoSweepRepo
 	}
 	tally := &sweepTally{res: SweepResult{Outcome: SweepOK, Failed: map[ScheduledFailure]int{}}}

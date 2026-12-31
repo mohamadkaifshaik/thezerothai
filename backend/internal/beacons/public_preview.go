@@ -40,7 +40,8 @@ type PublicReader interface {
 var _ PublicReader = (*service)(nil)
 
 // GetPublicBeacon returns a sanitized public plan preview, or ErrNotFound for any invalid id,
-// missing, hidden, community-scoped, or non-ACTIVE organiser plan (fail-closed, byte-identical).
+// missing, hidden, community-scoped plan, or one whose organiser is not ACTIVE or has a protected account (fail-closed,
+// byte-identical).
 func (s *service) GetPublicBeacon(ctx context.Context, beaconID string) (PublicBeaconView, error) {
 	if err := GuardNotOff(ctx, s.d.Flags, ""); err != nil {
 		return PublicBeaconView{}, ErrNotFound
@@ -67,7 +68,7 @@ func (s *service) GetPublicBeacon(ctx context.Context, beaconID string) (PublicB
 		return PublicBeaconView{}, err
 	}
 	org, ok := profiles[b.OrganiserID]
-	if !ok || org.Status != identity.AccountStatusActive {
+	if !ok || org.Status != identity.AccountStatusActive || org.IsPrivate {
 		return PublicBeaconView{}, ErrNotFound
 	}
 	areaLabel := ""

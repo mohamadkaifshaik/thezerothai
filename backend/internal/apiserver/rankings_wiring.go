@@ -16,6 +16,10 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
+// rankWriteTimeout is how long an action may wait for its scoring. Scoring is best-effort: an award lost here is lost, and what
+// a deleted post still carries is taken back by the post_delete job (rankingDeleteJob).
+const rankWriteTimeout = 3 * time.Second
+
 // rankingWriterSlot lets modules built before rankingsSvc (engagement, beacons) forward events once wired.
 type rankingWriterSlot struct {
 	w rankings.ScoreWriter
@@ -38,6 +42,8 @@ func (s *rankingWriterSlot) onEngagement(ctx context.Context, creatorUID, actorU
 	if s == nil || s.w == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, rankWriteTimeout)
+	defer cancel()
 	switch action {
 	case "unlike", "unrepost", "unbookmark":
 		_ = s.w.RevokeEngagement(ctx, rankings.RevokeInput{ActorUID: actorUID, ContentID: postID, Action: action[2:]})
@@ -100,6 +106,8 @@ func (e rankingPostEvents) Created(ctx context.Context, p *posts.Post) {
 	if e.meta == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, rankWriteTimeout)
+	defer cancel()
 	if m, err := e.meta.RankingPostMeta(ctx, p.AuthorID, p.ReplyToID); err == nil && m != nil {
 		hasVideo = m.HasVideo
 	}
@@ -121,6 +129,8 @@ func (e rankingPostEvents) Deleted(ctx context.Context, postID, _ string) {
 	if e.slot == nil || e.slot.w == nil || postID == "" {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, rankWriteTimeout)
+	defer cancel()
 	_ = e.slot.w.RevokeContent(ctx, postID)
 }
 

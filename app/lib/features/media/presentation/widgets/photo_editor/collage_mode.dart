@@ -275,6 +275,7 @@ class _CollageModeState extends State<CollageMode> {
               child: Semantics(
                 button: true,
                 label: 'Add photo',
+                onTap: () => _pick(i),
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,

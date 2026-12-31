@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
@@ -113,7 +116,12 @@ func scrubCause(err error, it Item) string {
 	return msg
 }
 
-// Sweep runs one pass: the due items (oldest nextAttemptAt first, at most BatchSize), each claimed and then run. Its error
+// sweepConcurrency is how many items of one pass run at once. An item is two Firestore writes and a publish, so a backlog
+// drained one by one took a run's whole budget for about fifty of them.
+const sweepConcurrency = 8
+
+// Sweep runs one pass: the due items (oldest nextAttemptAt first, at most BatchSize), each claimed and then run,
+// sweepConcurrency at a time. Its error
 // is the due query's alone (nothing was processed); per-item outcomes are in Result. It stops early, counting the rest as
 // Deferred, when ctx ends.
 func (o *Outbox) Sweep(ctx context.Context) (Result, error) {
@@ -140,14 +148,42 @@ func (o *Outbox) Sweep(ctx context.Context) (Result, error) {
 		res.WriteFailed += st.pushBackFailed
 		res.noteError("", "write_failed", st.pushBackCause)
 	}
-	for i, it := range items {
-		if ctx.Err() != nil {
-			res.Deferred = len(items) - i
-			break
-		}
-		o.runOne(ctx, it, &res)
+	var (
+		mu sync.Mutex
+		g  errgroup.Group
+	)
+	g.SetLimit(sweepConcurrency)
+	for _, it := range items {
+		g.Go(func() error {
+			var one Result
+			if ctx.Err() != nil {
+				one.Deferred = 1
+			} else {
+				o.runOne(ctx, it, &one)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			res.addItem(one)
+			return nil
+		})
 	}
+	_ = g.Wait()
 	return res, nil
+}
+
+// addItem adds the outcome of one item.
+func (r *Result) addItem(one Result) {
+	r.Done += one.Done
+	r.Failed += one.Failed
+	r.UnknownKind += one.UnknownKind
+	r.Contended += one.Contended
+	r.WriteFailed += one.WriteFailed
+	r.Deferred += one.Deferred
+	r.Stuck += one.Stuck
+	r.StuckItems = append(r.StuckItems, one.StuckItems...)
+	for _, e := range one.Errors {
+		r.noteError(e.Kind, e.Outcome, e.Cause)
+	}
 }
 
 // errNoHandler marks an item of a kind with no registered handler.

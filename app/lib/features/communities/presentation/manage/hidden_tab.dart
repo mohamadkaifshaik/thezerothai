@@ -61,7 +61,8 @@ class _HiddenTabState extends State<HiddenTab> {
     super.dispose();
   }
 
-  /// A read that fails says nothing about the post: the row still restores.
+  /// The post, null when it is gone. A read that fails says nothing about it:
+  /// the row still restores, and the next build of the list reads it again.
   Future<posts_pb.Post?> _read(String postId) =>
       _posts.putIfAbsent(postId, () async {
         final posts = context.read<PostsRepository?>();
@@ -71,7 +72,8 @@ class _HiddenTabState extends State<HiddenTab> {
         } on NotFoundException {
           return null;
         } on AppException {
-          return posts_pb.Post();
+          unawaited(_posts.remove(postId));
+          rethrow;
         }
       });
 
@@ -136,7 +138,9 @@ class _HiddenTabState extends State<HiddenTab> {
       future: _read(id),
       builder: (context, read) {
         final gone =
-            read.connectionState == ConnectionState.done && read.data == null;
+            read.connectionState == ConnectionState.done &&
+            read.data == null &&
+            !read.hasError;
         final post = read.data;
         return ManagePost(
           author: post != null && post.hasAuthor() ? post.author : null,
@@ -144,7 +148,11 @@ class _HiddenTabState extends State<HiddenTab> {
           spokenWhen: at == null
               ? ''
               : 'hidden ${formatRelativeTimeSpoken(at, now)}',
-          text: gone ? 'This post is no longer available.' : post?.text ?? '',
+          text: gone
+              ? 'This post is no longer available.'
+              : read.hasError
+              ? "Couldn't load this post."
+              : post?.text ?? '',
           why: _why(hidden),
           onTap: gone ? null : () => context.push(AppRouter.postPath(id)),
           actions:

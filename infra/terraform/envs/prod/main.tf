@@ -879,16 +879,14 @@ module "apikeys" {
     "https://dzeroth-prod.firebaseapp.com/*",
   ]
 
-  # See envs/dev/main.tf for the full rationale (identical set): Identity
-  # Toolkit + Token Service for Auth, Installations as the harmless baseline
-  # every Firebase app needs. Verified against app/pubspec.yaml and
-  # app/lib/app/bootstrap.dart 2026-09-27 -- the web app has no Firestore,
-  # Storage or Messaging client SDK.
+  # See envs/dev/main.tf for the full rationale (identical set). Checked by
+  # app/test/guards/web_api_key_guard_test.dart.
   browser_api_targets = [
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
     "firebaseappcheck.googleapis.com", # the web app exchanges its reCAPTCHA token here (bootstrap.dart)
+    "fcmregistrations.googleapis.com", # web push gets its device token here (push_messaging.dart)
   ]
 
   # Android/iOS activate real attestation providers (Play Integrity / App

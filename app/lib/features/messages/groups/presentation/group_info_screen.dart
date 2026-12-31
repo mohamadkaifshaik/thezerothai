@@ -16,6 +16,7 @@ import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
@@ -257,7 +258,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       confirmLabel: 'Leave',
       destructive: true,
     );
-    if (ok && await cubit.leave(widget.ownUserId)) widget.onLeft();
+    if (ok && await cubit.leave(widget.ownUserId) && mounted) widget.onLeft();
   }
 
   Future<void> _add(GroupThreadCubit cubit, pb.Group group) async {
@@ -326,7 +327,21 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             actions: [if (thread != null) ?_menu(cubit, state, thread)],
           ),
           body: thread == null
-              ? const UserListSkeleton(semanticsLabel: 'Loading the group')
+              ? state.loading
+                    ? const UserListSkeleton(
+                        semanticsLabel: 'Loading the group',
+                      )
+                    : Center(
+                        child: AppEmptyView(
+                          icon: DzIcons.people,
+                          title: state.error ?? 'This group isn\'t available.',
+                          action: AppPillButton(
+                            label: 'Retry',
+                            variant: AppButtonVariant.outline,
+                            onPressed: cubit.load,
+                          ),
+                        ),
+                      )
               : _body(context, cubit, state, thread),
         );
       },

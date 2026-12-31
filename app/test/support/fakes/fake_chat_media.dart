@@ -164,3 +164,16 @@ ProcessedImage testPhoto(int hue, {int width = 400, int height = 300}) {
     contentType: 'image/png',
   );
 }
+
+/// The start of a PNG whose header declares [width] by [height] pixels: all
+/// that is read of a chat photo before it is shown.
+Uint8List pngOf(int width, int height) {
+  final header = ByteData(33)
+    ..setUint64(0, 0x89504E470D0A1A0A)
+    ..setUint32(8, 13)
+    ..setUint32(12, 0x49484452)
+    ..setUint32(16, width)
+    ..setUint32(20, height)
+    ..setUint32(24, 0x08020000);
+  return header.buffer.asUint8List();
+}

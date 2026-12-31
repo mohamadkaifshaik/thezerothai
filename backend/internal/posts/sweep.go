@@ -94,6 +94,10 @@ type SweepDeps struct {
 	// published by a sweep has no authenticated request behind it, and the profile cache entry was just evicted, so
 	// without this a first-day account would be charged to the ESTABLISHED recipient bucket.
 	RecordAuthorAge func(uid string, createdAt time.Time)
+	// PostingBlocked reports whether a moderation restriction (posting, or a temporary suspension) keeps uid from posting
+	// now. The API's restriction check refuses such an author's calls, but no call stands behind a sweep. Required: without
+	// it the sweep does not run.
+	PostingBlocked func(ctx context.Context, uid string) (bool, error)
 }
 
 var errNoSweepRepo = errors.New("posts: the publish sweep is not configured")

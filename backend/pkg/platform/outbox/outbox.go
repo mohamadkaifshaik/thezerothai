@@ -112,6 +112,7 @@ type Item struct {
 
 // Handler runs one item. A nil error removes the item; an error keeps it for the next backoff step. It must be idempotent.
 // An item whose payload can never succeed (malformed) should be logged and answered with nil, or it retries until its TTL.
+// A sweep runs several items at once, so it must be safe for concurrent use.
 type Handler func(ctx context.Context, it Item) error
 
 // Config tunes an Outbox. Zero fields take the Default* values; Now nil means time.Now.
@@ -124,7 +125,7 @@ type Config struct {
 	StuckAfter   int
 	Now          func() time.Time
 	// OnStuck, when set, is called once per item whose failed attempt crosses StuckAfter, on both the Sweep and the
-	// RunNow path (Sweep also lists them in Result.StuckItems). It must not block.
+	// RunNow path (Sweep also lists them in Result.StuckItems). It must not block, and may be called concurrently.
 	OnStuck func(ctx context.Context, s StuckItem)
 }
 

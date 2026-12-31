@@ -288,21 +288,41 @@ final class _TimerSignal implements connect.AbortSignal {
 /// deliberate per-call decision, not a transport default (the idempotency rule).
 ///
 /// An answer with a reason (DEGRADED_MODE above all) is an answer, not a
-/// failure: it is never asked for again.
+/// failure: it is never asked for again. A dropped connection is a failure.
 final class RetryInterceptor {
   const RetryInterceptor({
     this.maxAttempts = 3,
     this.baseDelay = const Duration(milliseconds: 200),
+    this.now = DateTime.now,
   });
 
   final int maxAttempts;
   final Duration baseDelay;
+  final DateTime Function() now;
+
+  /// A connection that took longer than this to fail is not tried again: with
+  /// no internet behind the Wi-Fi each attempt lasts until the connection
+  /// timeout, and the person is waiting to be told.
+  static const _quickFailure = Duration(seconds: 5);
 
   static const _retryableCodes = {
     connect.Code.unavailable,
     connect.Code.deadlineExceeded,
     connect.Code.unknown,
   };
+
+  /// Whether sending again may get another answer. A connection that failed or
+  /// dropped comes as the client's own error (a `SocketException`, the
+  /// browser's "Failed to fetch"), not as a [connect.ConnectException].
+  static bool _transient(Object e) {
+    if (e is! connect.ConnectException) {
+      return e is! Error && e is! RequestSessionChangedException;
+    }
+    final said = findErrorDetail(e)?.reason;
+    final answered =
+        said != null && said != common.ErrorReason.ERROR_REASON_UNSPECIFIED;
+    return !answered && _retryableCodes.contains(e.code);
+  }
 
   connect.AnyFn<I, O> call<I extends Object, O extends Object>(
     connect.AnyFn<I, O> next,
@@ -317,15 +337,13 @@ final class RetryInterceptor {
       var attempt = 0;
       while (true) {
         attempt++;
+        final sentAt = now();
         try {
           return await next(request);
-        } on connect.ConnectException catch (e) {
-          final isLastAttempt = attempt >= maxAttempts;
-          final said = findErrorDetail(e)?.reason;
-          final answered =
-              said != null &&
-              said != common.ErrorReason.ERROR_REASON_UNSPECIFIED;
-          if (isLastAttempt || answered || !_retryableCodes.contains(e.code)) {
+        } catch (e) {
+          if (attempt >= maxAttempts || !_transient(e)) rethrow;
+          if (e is! connect.ConnectException &&
+              now().difference(sentAt) > _quickFailure) {
             rethrow;
           }
           final backoff = baseDelay * pow(2, attempt - 1).toInt();

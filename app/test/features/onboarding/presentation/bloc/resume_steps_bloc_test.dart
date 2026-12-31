@@ -31,6 +31,13 @@ class _MemoryStore implements OnboardingStepStore {
   }
 }
 
+/// The steps of a device whose disk is full.
+class _FullDiskStore extends _MemoryStore {
+  @override
+  Future<void> write(String uid, Set<OnboardingStep> next) async =>
+      throw StateError('the disk is full');
+}
+
 /// A sign-up the app was closed in picks up its optional steps (photo, area)
 /// on the next start, as long as their flags are on.
 void main() {
@@ -101,6 +108,41 @@ void main() {
         OnboardingStep.area,
         OnboardingStep.communities,
       });
+    },
+  );
+
+  blocTest<OnboardingBloc, OnboardingState>(
+    'a sign-up goes on when the steps cannot be remembered',
+    setUp: () {
+      store = _FullDiskStore();
+      var calls = 0;
+      when(() => repo.getMe()).thenAnswer((_) async {
+        if (calls++ == 0) throw const ProfileRequiredException('no profile');
+        return identity.GetMeResponse(
+          profile: profile,
+          enabledFeatures: ['media', 'location'],
+        );
+      });
+    },
+    build: build,
+    seed: () => const OnboardingState(
+      handle: 'kaif',
+      displayName: 'Kaif',
+      handleCheckStatus: HandleCheckStatus.available,
+    ),
+    act: (b) async {
+      b.add(const OnboardingUserAuthenticated(user));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      b.add(const OnboardingProfileSubmitted());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      b.add(const OnboardingPhotoStepFinished());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    },
+    verify: (b) {
+      expect(b.state.status, OnboardingStatus.ready);
+      expect(b.state.isSubmitting, isFalse);
+      expect(b.state.photoStepPending, isFalse);
+      expect(b.state.areaStepPending, isTrue);
     },
   );
 

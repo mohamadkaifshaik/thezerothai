@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -46,6 +47,7 @@ type mediaDelivery struct {
 	cache  *cache.LRU[string, string]
 	sf     singleflight.Group
 	log    *slog.Logger
+	budget time.Duration // mediaSignBudget; tests shorten it
 }
 
 const (
@@ -64,6 +66,12 @@ const (
 	// 100-200 references took 13-25 rounds of one signBlob round trip each on a new instance; IAM's per-project quota
 	// (60,000 a minute) leaves ample room. MediaDeliveryCold100 measures it.
 	mediaSignConcurrency = 16
+	// mediaSignBudget is the most time one response waits for its signatures, all of them together. A cold page of 200
+	// references needs well under a second; past the budget IAM is in trouble, and the page goes out with what is signed.
+	mediaSignBudget = 5 * time.Second
+	// mediaSignCallTimeout bounds one signBlob. It runs on past the response that started it, so the next one finds the
+	// URL in the cache.
+	mediaSignCallTimeout = 10 * time.Second
 	// fieldMediaSignFailed is the request-log field counting references blanked because they could not be signed.
 	fieldMediaSignFailed = "media_sign_failed"
 )
@@ -76,7 +84,44 @@ func newMediaDelivery(base string, sign func(context.Context, string, time.Durat
 	if log == nil {
 		log = slog.Default()
 	}
-	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](mediaSignCacheSize, mediaSignedCacheTTL), log: log}
+	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](mediaSignCacheSize, mediaSignedCacheTTL), log: log, budget: mediaSignBudget}
+}
+
+// signed returns the signed URL of a serving object: from the cache, or from one signBlob that concurrent callers share.
+// It waits no longer than ctx.
+func (d *mediaDelivery) signed(ctx context.Context, name string) (string, error) {
+	if u, ok := d.cache.Get(name); ok {
+		return u, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	res := d.sf.DoChan(name, func() (any, error) {
+		if u, ok := d.cache.Get(name); ok {
+			return u, nil
+		}
+		// Detached: the callers that share this signature must not lose it when the first of them gives up.
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mediaSignCallTimeout)
+		defer cancel()
+		var u string
+		err := mw.RecoverGo(sctx, d.log, "media_delivery/sign", func() (err error) {
+			u, err = d.sign(sctx, name, mediaSignedURLTTL)
+			return err
+		})()
+		if err != nil {
+			d.log.WarnContext(sctx, "media_delivery_sign_failed", "error", logger.ScrubErr(err).Error())
+			return "", err
+		}
+		d.cache.Set(name, u)
+		return u, nil
+	})
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case r := <-res:
+		u, _ := r.Val.(string)
+		return u, r.Err
+	}
 }
 
 func walkMedia(m protoreflect.Message, visit func(protoreflect.Message, protoreflect.FieldDescriptor, string)) {
@@ -125,61 +170,35 @@ func (d *mediaDelivery) interceptor() connect.UnaryInterceptorFunc {
 			if len(urls) == 0 {
 				return resp, nil
 			}
-			// Each reference is signed on its own: one that cannot be signed (an IAM signBlob error or timeout) is
+			// Each reference is signed on its own: one that cannot be signed in time (an IAM signBlob error or timeout) is
 			// blanked, and the rest of the response still goes out. Failing the whole RPC turned one bad avatar into an
 			// empty feed; a blank field is what clients already render as a placeholder.
+			signCtx, cancel := context.WithTimeout(ctx, d.budget)
+			defer cancel()
 			var (
 				mu     sync.Mutex
-				wg     sync.WaitGroup
 				failed int
+				g      errgroup.Group
 			)
+			g.SetLimit(mediaSignConcurrency)
 			refs := make([]string, 0, len(urls))
 			for raw := range urls {
 				refs = append(refs, raw)
 			}
-			sem := make(chan struct{}, mediaSignConcurrency)
 			for _, raw := range refs {
-				raw := raw
-				wg.Add(1)
-				sem <- struct{}{}
-				go func() {
-					defer func() { <-sem; wg.Done() }()
-					signErr := mw.RecoverGo(ctx, d.log, "media_delivery/sign", func() error {
-						name := strings.TrimPrefix(raw, d.prefix)
-						signed, ok := d.cache.Get(name)
-						if !ok {
-							v, err, _ := d.sf.Do(name, func() (any, error) {
-								if cached, hit := d.cache.Get(name); hit {
-									return cached, nil
-								}
-								signCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-								defer cancel()
-								s, serr := d.sign(signCtx, name, mediaSignedURLTTL)
-								if serr != nil {
-									return "", serr
-								}
-								d.cache.Set(name, s)
-								return s, nil
-							})
-							if err != nil {
-								d.log.WarnContext(ctx, "media_delivery_sign_failed", "error", logger.ScrubErr(err).Error())
-								return err
-							}
-							signed = v.(string)
-						}
-						mu.Lock()
-						urls[raw] = signed
-						mu.Unlock()
-						return nil
-					})()
-					if signErr != nil {
-						mu.Lock()
+				g.Go(func() error {
+					signed, err := d.signed(signCtx, strings.TrimPrefix(raw, d.prefix))
+					mu.Lock()
+					defer mu.Unlock()
+					if err != nil {
 						failed++
-						mu.Unlock()
+						return nil
 					}
-				}()
+					urls[raw] = signed
+					return nil
+				})
 			}
-			wg.Wait()
+			_ = g.Wait()
 			if failed > 0 {
 				logger.SetRequestField(ctx, fieldMediaSignFailed, failed)
 			}

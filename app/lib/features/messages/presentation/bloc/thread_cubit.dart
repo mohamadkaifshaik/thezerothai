@@ -216,6 +216,10 @@ class ThreadState {
 
 const Object _keep = Object();
 
+/// Said when an action failed and the server gave no reason: this device could
+/// not store the answer, say.
+const _somethingWrong = UnknownApiException('Something went wrong.');
+
 /// Drives one conversation over [MessagingRepository] and a [ThreadPoller]
 ///Those two are its only dependencies.
 ///
@@ -860,6 +864,10 @@ class ThreadCubit extends Cubit<ThreadState> {
       }
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('loadOlderMessages'), stack);
+      if (isClosed) return;
+      emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
     }
   }
 
@@ -881,6 +889,8 @@ class ThreadCubit extends Cubit<ThreadState> {
       // Not worth a banner: the count stays and the next arrival or resume
       // tries again with the same key.
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('markConversationRead'), stack);
     } finally {
       _marking = false;
     }
@@ -957,6 +967,9 @@ class ThreadCubit extends Cubit<ThreadState> {
     } on AppException catch (error, stack) {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('editMessage'), stack);
+      return _somethingWrong;
     }
     await _reloadCached('editMessage');
     return null;
@@ -973,6 +986,9 @@ class ThreadCubit extends Cubit<ThreadState> {
     } on AppException catch (error, stack) {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('unsendMessage'), stack);
+      return _somethingWrong;
     }
     await _reloadCached('unsendMessage');
     return null;
@@ -1030,6 +1046,9 @@ class ThreadCubit extends Cubit<ThreadState> {
     } on AppException catch (error, stack) {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('setMessageTimer'), stack);
+      return _somethingWrong;
     }
   }
 
@@ -1045,6 +1064,9 @@ class ThreadCubit extends Cubit<ThreadState> {
       return null;
     } on AppException catch (error) {
       return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('updateChatSettings'), stack);
+      return _somethingWrong;
     }
   }
 
@@ -1070,6 +1092,10 @@ class ThreadCubit extends Cubit<ThreadState> {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       if (!isClosed) emit(state.copyWith(deleting: false));
       return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('deleteConversation'), stack);
+      if (!isClosed) emit(state.copyWith(deleting: false));
+      return _somethingWrong;
     }
   }
 
@@ -1107,6 +1133,10 @@ class ThreadCubit extends Cubit<ThreadState> {
       // The rule: NOT_FOUND means the conversation is not available.
       if (error is NotFoundException) _becameUnavailable();
       return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('acceptRequest'), stack);
+      if (!isClosed) emit(state.copyWith(accepting: false));
+      return _somethingWrong;
     }
   }
 

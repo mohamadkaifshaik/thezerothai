@@ -2,11 +2,13 @@ package apiserver
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
+	beaconsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
@@ -75,8 +77,8 @@ func engagementProcedures() []string {
 	}
 }
 
-// messagingProcedures send or change messages, or what a group shows its members: refused while messaging is restricted,
-// except the requests messagingExempt lets through.
+// messagingProcedures send or change messages, what a group shows its members, or the note a plan's organiser reads:
+// refused while messaging is restricted, except the requests messagingExempt lets through.
 func messagingProcedures() []string {
 	return []string{
 		messagingv1connect.MessagingServiceSendMessageProcedure,
@@ -88,18 +90,22 @@ func messagingProcedures() []string {
 		messagingv1connect.MessagingServiceRenameGroupProcedure,
 		messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure,
 		messagingv1connect.MessagingServiceCreateChatMediaUploadProcedure,
+		beaconsv1connect.BeaconServiceRequestToJoinProcedure,
 	}
 }
 
 // messagingExempt reports whether a messagingProcedures request stays open under a messaging restriction: an encrypted
 // control message (a delete, a receipt or a timer, so the conversation stays consistent for everyone; messaging refuses
-// the flag on a plaintext send), and an UpdateGroupSettings that only mutes the group for the caller.
+// the flag on a plaintext send), an UpdateGroupSettings that only mutes the group for the caller, and a join request
+// without a note.
 func messagingExempt(msg any) bool {
 	switch m := msg.(type) {
 	case interface{ GetControlMessage() bool }:
 		return m.GetControlMessage()
 	case *messagingv1.UpdateGroupSettingsRequest:
 		return m.Muted != nil && m.Description == nil && m.InfoAdminsOnly == nil && m.BeaconId == nil && m.AvatarMediaId == nil
+	case *beaconsv1.RequestToJoinRequest:
+		return strings.TrimSpace(m.GetNote()) == ""
 	default:
 		return false
 	}
@@ -108,6 +114,22 @@ func messagingExempt(msg any) bool {
 // restrictionGetter is moderation.RestrictionCache.
 type restrictionGetter interface {
 	Get(ctx context.Context, uid string) (moderation.Restrictions, error)
+}
+
+// postingBlocked is the check of the posting restriction for content that is published without a call of its author: a
+// scheduled post, the next plan of a series.
+func postingBlocked(rc restrictionGetter, now func() time.Time) func(ctx context.Context, uid string) (bool, error) {
+	if now == nil {
+		now = time.Now
+	}
+	return func(ctx context.Context, uid string) (bool, error) {
+		r, err := rc.Get(ctx, uid)
+		if err != nil {
+			return false, err
+		}
+		t := now()
+		return r.Suspended(t) || r.Posting(t), nil
+	}
 }
 
 func procedureSet(ps []string) map[string]struct{} {

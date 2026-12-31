@@ -19,18 +19,21 @@ import (
 //	(Google-owned prefixes, https://www.gstatic.com/ipranges/goog.json)
 //	  MINUS (Google Cloud customer-assignable prefixes, https://www.gstatic.com/ipranges/cloud.json)
 //
-// i.e. Google-operated infrastructure only — verified (2026-09-27) to never overlap a customer-assignable
+// i.e. Google-operated infrastructure only — verified (2026-12-31) to never overlap a customer-assignable
 // range. The entry the 2026-09-27 security audit directly observed live as Cloud Run's
 // httpRequest.remoteIp for a dev.dzeroth.com/api/** (Firebase Hosting) request is called out below; the
 // rest is the same methodology applied to the remaining published ranges, so a Hosting egress IP on a
 // range we have not personally observed is still recognized instead of silently falling through to the
 // (safe, but un-fixed-M2) rightmost-entry default.
 //
-// A stale or incomplete list only produces false negatives here (an unrecognized Google egress IP falls
-// back to the pre-existing "trust the rightmost entry" behavior) — never a false positive that would let a
-// spoofed entry be trusted — so staleness is safe, not silent. Regenerate by fetching both files above and
-// keeping goog.json prefixes that do not net.overlaps() any cloud.json prefix; see
-// TestIsGoogleEgressIP_ExcludesCustomerAssignableRanges for the property this must keep holding.
+// Staleness is NOT safe. A Google range missing here only costs precision (an unrecognized Hosting egress IP falls back
+// to the "trust the rightmost entry" behavior), but Google also moves ranges it already owns over to customers: six
+// entries verified on 2026-09-27 were rentable by 2026-12-30, and whoever rents an address in a listed range chooses the
+// client IP we see. So check the list against both files, at the latest every quarter, and drop what overlaps:
+//
+//	GOOGLE_RANGES_LIVE=1 go test ./pkg/platform/ratelimit -run MatchLiveLists -count=1
+//
+// Regenerate by keeping the goog.json prefixes that do not net.overlaps() any cloud.json prefix.
 var googleEgressCIDRs = []string{
 	"8.8.4.0/24",
 	"8.8.8.0/24",
@@ -64,7 +67,6 @@ var googleEgressCIDRs = []string{
 	"136.124.0.0/15",
 	"142.250.0.0/15",
 	"152.238.0.0/16",
-	"152.239.128.0/17",
 	"162.120.128.0/17",
 	"172.110.32.0/21",
 	"172.217.0.0/16",
@@ -73,11 +75,6 @@ var googleEgressCIDRs = []string{
 	"177.176.0.0/16",
 	"177.178.0.0/15",
 	"177.208.0.0/15",
-	"179.67.0.0/17",
-	"179.69.128.0/17",
-	"179.193.128.0/17",
-	"179.199.0.0/17",
-	"186.242.0.0/17",
 	"186.245.0.0/16",
 	"187.78.0.0/17",
 	"187.79.0.0/17",

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -40,6 +41,22 @@ func TestTraceFromRequest_MalformedTraceparent(t *testing.T) {
 	r.Header.Set("traceparent", "not-a-valid-traceparent")
 	if got := TraceFromRequest(r, "my-project"); got != "" {
 		t.Errorf("TraceFromRequest() = %q, want empty for malformed header", got)
+	}
+}
+
+// The trace id comes from a request header, so anyone can send anything: only what can be a trace id reaches the logs.
+func TestTraceFromRequest_IgnoresWhatIsNotATraceID(t *testing.T) {
+	for _, tc := range []struct{ header, value string }{
+		{"X-Cloud-Trace-Context", "someone@example.com/1"},
+		{"X-Cloud-Trace-Context", "../../projects/other/traces/1"},
+		{"X-Cloud-Trace-Context", strings.Repeat("a", 33)},
+		{"traceparent", "00-" + strings.Repeat("z", 32) + "-00f067aa0ba902b7-01"},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set(tc.header, tc.value)
+		if got := TraceFromRequest(r, "my-project"); got != "" {
+			t.Errorf("%s: %s = %q, want empty", tc.header, tc.value, got)
+		}
 	}
 }
 

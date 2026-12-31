@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 
 import '../../../core/crypto/crypto_engine.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../media/domain/image_preflight.dart' show probeImageDims;
 import '../../media/domain/image_processor.dart' show kMaxChatImageBytes;
 import '../../media/domain/processed_image.dart';
 import 'chat_file_format.dart';
@@ -84,6 +85,25 @@ class ChatImageException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// The most pixels a photo from a chat, or a video's still, may unpack to
+/// (64 MB in memory). The app sends 1600 px a side at most.
+const kMaxChatPhotoPixels = 4096 * 4096;
+
+/// [bytes] when they may be shown as a photo. The server cannot look into an
+/// encrypted chat, and a small file can declare billions of pixels, so the size
+/// is read from the file itself, not from the message, before anything unpacks
+/// it. A header this app cannot read is none that it sends.
+Uint8List checkedChatPhoto(Uint8List bytes) {
+  final dims = probeImageDims(bytes);
+  if (dims == null ||
+      dims.width <= 0 ||
+      dims.height <= 0 ||
+      dims.width * dims.height > kMaxChatPhotoPixels) {
+    throw const ChatImageException('This photo is damaged.');
+  }
+  return bytes;
 }
 
 /// A file sealed for a chat: what its message says of it (without an object
@@ -234,17 +254,32 @@ class ChatImages {
     final hit = _cache.remove(id);
     if (hit != null) {
       _cache[id] = hit;
-      return Future.value(hit);
+      return Future.sync(() => _shown(media, hit));
     }
     // The block form: an arrow would return the removed future itself, and
     // whenComplete would wait on it forever.
-    return _inFlight[id] ??= _load(scope, media, messageId).whenComplete(() {
-      _inFlight.remove(id);
-    });
+    final loading = _inFlight[id] ??= _load(scope, media, messageId)
+        .whenComplete(() {
+          _inFlight.remove(id);
+        });
+    return loading.then((bytes) => _shown(media, bytes));
   }
 
+  /// [bytes] as what [media] says they are: a photo only within the limits of
+  /// [checkedChatPhoto]. Asked each time they are handed out, since what is in
+  /// memory may have been opened for a message that called it something else.
+  static Uint8List _shown(pb.MessageMedia media, Uint8List bytes) =>
+      media.mimeType.startsWith('image/') ? checkedChatPhoto(bytes) : bytes;
+
   /// The opened image of [media] when it is in memory now.
-  Uint8List? cached(pb.MessageMedia media) => _cache[media.objectId];
+  Uint8List? cached(pb.MessageMedia media) {
+    final hit = _cache[media.objectId];
+    try {
+      return hit == null ? null : _shown(media, hit);
+    } on ChatImageException {
+      return null; // [open] says why
+    }
+  }
 
   /// What was [remember]ed under [id], while it is in memory.
   Uint8List? cachedBytes(String id) => _cache[id];

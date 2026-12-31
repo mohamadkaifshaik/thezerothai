@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -31,6 +33,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.da
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
+import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -41,6 +44,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import 'fake_group_chats.dart';
+
+/// Sending waits for [sent].
+class _SlowSend extends FakeGroupChats {
+  _SlowSend(this.sent);
+
+  final Completer<void> sent;
+
+  @override
+  Future<bool> send(
+    pb.Group group,
+    String text, {
+    String replyTo = '',
+    pb.MessageMedia? media,
+  }) async {
+    await sent.future;
+    return super.send(group, text, replyTo: replyTo, media: media);
+  }
+}
 
 void main() {
   late FakeGroupChats chats;
@@ -478,6 +499,27 @@ void main() {
       await tester.tap(find.byTooltip('Send message'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('send on my way'));
+    });
+
+    testWidgets('what is typed while a message is on its way stays', (
+      tester,
+    ) async {
+      final sent = Completer<void>();
+      chats = _SlowSend(sent);
+      await pumpThread(tester, GroupThread(group: aGroup(), items: const []));
+      await tester.enterText(find.byType(TextField), 'on my way');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'on my way see you at 6');
+      await tester.pump();
+      sent.complete();
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('send on my way'));
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'see you at 6',
+      );
     });
 
     testWidgets('Enter sends on desktop and the web; Shift+Enter does not', (
@@ -1041,6 +1083,17 @@ void main() {
       await tester.tap(find.text('Remove Ada'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('remove u-ada'));
+    });
+
+    testWidgets('a group that did not load says so and can be tried again', (
+      tester,
+    ) async {
+      chats.failNext = const NetworkException('offline');
+      await pumpInfo(tester, aGroup());
+      expect(find.byType(UserListSkeleton), findsNothing);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ada'), findsOneWidget);
     });
 
     testWidgets('a member who is not an admin cannot add people', (

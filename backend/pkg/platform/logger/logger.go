@@ -78,7 +78,8 @@ func TraceAttrs(ctx context.Context) []any {
 }
 
 // TraceFromRequest extracts a Cloud Trace resource name ("projects/{p}/traces/{id}") from the standard
-// W3C `traceparent` header, falling back to Google's `X-Cloud-Trace-Context`. Returns "" if neither is set.
+// W3C `traceparent` header, falling back to Google's `X-Cloud-Trace-Context`. Returns "" if neither holds a trace id
+// (anyone can send these headers, and the id goes on every log line of the request).
 func TraceFromRequest(r *http.Request, projectID string) string {
 	return TraceFromRequestHeader(r.Header, projectID)
 }
@@ -89,7 +90,7 @@ func TraceFromRequestHeader(h http.Header, projectID string) string {
 	if tp := h.Get("traceparent"); tp != "" {
 		// 00-<32 hex trace id>-<16 hex span id>-<2 hex flags>
 		parts := strings.Split(tp, "-")
-		if len(parts) == 4 && len(parts[1]) == 32 {
+		if len(parts) == 4 && len(parts[1]) == 32 && isTraceID(parts[1]) {
 			return "projects/" + projectID + "/traces/" + parts[1]
 		}
 	}
@@ -98,11 +99,24 @@ func TraceFromRequestHeader(h http.Header, projectID string) string {
 		if i := strings.IndexByte(xct, '/'); i >= 0 {
 			id = xct[:i]
 		}
-		if id != "" {
+		if isTraceID(id) {
 			return "projects/" + projectID + "/traces/" + id
 		}
 	}
 	return ""
+}
+
+// isTraceID reports whether id is 1 to 32 hex digits.
+func isTraceID(id string) bool {
+	if id == "" || len(id) > 32 {
+		return false
+	}
+	for _, c := range []byte(id) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 // HashUID is the log pseudonym of a Firebase uid (uid_hash on request lines, and the id inside redacted errors), so logs can

@@ -23,6 +23,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../support/fakes/fake_articles_server.dart';
 import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fakes/full_disk_timeline_store.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
 
 void main() {
@@ -65,6 +66,37 @@ void main() {
       ),
     );
     await check;
+  });
+
+  test('an article the server published is published, also when this device '
+      'cannot store it', () async {
+    final full = FullDiskTimelineStore(db);
+    repo = RpcArticlesRepository(
+      apiClient: ApiClient.withTransport(transport),
+      store: full,
+      gate: PostsFeatureGate(isPostsEnabled: () => enabled),
+      currentUid: () => uid,
+      isReplyAudienceEnabled: () => false,
+    );
+    reply.complete(
+      pb.PublishArticleResponse(
+        article: pb.Article(
+          articleId: 'a' * 32,
+          authorId: 'alice',
+          bodyJson: '[]',
+        ),
+        post: postView(2, authorId: 'alice'),
+      ),
+    );
+    final published = await repo.publish(
+      ArticleRecord(
+        draft: ArticleDraft(id: 'a' * 32, authorId: uid),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+      idempotencyKey: 'key',
+    );
+    expect(published.draft.id, 'a' * 32);
+    expect(full.tried, ['insertOwnPost']);
   });
 
   test(

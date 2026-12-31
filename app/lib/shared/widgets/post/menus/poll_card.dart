@@ -155,6 +155,7 @@ class PollCard extends StatelessWidget {
                 button: true,
                 enabled: !refreshing,
                 label: 'See final results',
+                onTap: refreshing ? null : onSeeFinalResults,
                 excludeSemantics: true,
                 child: AppPillButton(
                   key: const ValueKey('poll-see-final'),
@@ -204,6 +205,7 @@ class _FooterButton extends StatelessWidget {
             container: true,
             button: true,
             label: semanticLabel,
+            onTap: onPressed,
             excludeSemantics: true,
             child: AppPillButton(
               label: label,

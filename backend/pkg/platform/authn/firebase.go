@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -126,10 +127,26 @@ func newAppCheckClient(ctx context.Context, projectID string, opts ...option.Cli
 // AppCheckInterceptor, which rejects the request in enforce mode exactly as it rejects an invalid token.
 type firebaseAppCheckVerifier struct {
 	build func(context.Context) (*appcheck.Client, error)
+	wait  time.Duration // appCheckKeysWait; tests change it
 
-	mu     sync.Mutex
-	client *appcheck.Client
+	mu       sync.Mutex
+	client   *appcheck.Client
+	building *appCheckBuild // the build now running, nil when there is none
 }
+
+// appCheckBuild is one build, shared by every caller that arrives while it runs.
+type appCheckBuild struct {
+	started time.Time
+	done    chan struct{} // closed when client and err are set
+	client  *appcheck.Client
+	err     error
+}
+
+// appCheckKeysWait is how long after a build began requests still wait for it. The key fetch takes a fraction of a second;
+// when it hangs (the SDK gives up after a minute) later requests get errAppCheckKeysPending at once instead of queueing.
+const appCheckKeysWait = 2 * time.Second
+
+var errAppCheckKeysPending = errors.New("authn: app check signing keys are still being fetched")
 
 // NewAppCheckVerifier returns an App Check verifier for the given project. It validates static
 // configuration immediately without making a network call; the JWKS client is built lazily on the
@@ -140,17 +157,27 @@ func NewAppCheckVerifier(_ context.Context, projectID string, opts ...option.Cli
 	}
 	return &firebaseAppCheckVerifier{build: func(ctx context.Context) (*appcheck.Client, error) {
 		return newAppCheckClient(ctx, projectID, opts...)
-	}}, nil
+	}, wait: appCheckKeysWait}, nil
 }
 
 // WarmAppCheck eagerly initializes the underlying App Check JWKS client on v (if supported) so
-// the first request does not pay the HTTPS JWKS fetch, without leaking a throwaway keyfunc goroutine.
+// the first request does not pay the HTTPS JWKS fetch, without leaking a throwaway keyfunc goroutine. It waits for the
+// fetch as long as ctx allows.
 func WarmAppCheck(ctx context.Context, v AppCheckVerifier) error {
-	if fv, ok := v.(*firebaseAppCheckVerifier); ok {
-		_, err := fv.get(ctx)
-		return err
+	fv, ok := v.(*firebaseAppCheckVerifier)
+	if !ok {
+		return nil
 	}
-	return nil
+	client, b := fv.current(ctx)
+	if client != nil {
+		return nil
+	}
+	select {
+	case <-b.done:
+		return b.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // CheckAppCheck builds the App Check client now and returns the error if it cannot, so cmd/api refuses to start
@@ -160,23 +187,51 @@ func CheckAppCheck(ctx context.Context, projectID string, opts ...option.ClientO
 	return err
 }
 
-func (v *firebaseAppCheckVerifier) get(ctx context.Context) (*appcheck.Client, error) {
+// current is the client, or else the build that will make it, started here when none is running.
+func (v *firebaseAppCheckVerifier) current(ctx context.Context) (*appcheck.Client, *appCheckBuild) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if v.client != nil {
-		return v.client, nil
+	if v.client == nil && v.building == nil {
+		v.building = &appCheckBuild{started: time.Now(), done: make(chan struct{})}
+		// Detached from the first caller's context and never cancelled: the SDK hands this context to the key fetch, the
+		// credential lookup and (as keyfunc's Options.Ctx) the 6 h key refresh, so a request ending mid-build must not
+		// break the shared client. (keyfunc v1.9.0 actually runs the refresh on context.Background(); detaching keeps us
+		// safe if that changes.) The SDK's own HTTP client bounds the fetch.
+		go v.runBuild(context.WithoutCancel(ctx), v.building)
 	}
-	// Detach from the first caller's context and never cancel it: the SDK hands this context to the key fetch, the
-	// credential lookup and (as keyfunc's Options.Ctx) the 6 h key refresh, so a request ending mid-build must not
-	// break the shared client. (keyfunc v1.9.0 actually runs the refresh on context.Background(); detaching keeps us
-	// safe if that changes.) The lock is held meanwhile, so concurrent first calls wait for one build instead of
-	// racing; the SDK's own HTTP client bounds the fetch.
-	c, err := v.build(context.WithoutCancel(ctx))
-	if err != nil {
-		return nil, err
+	return v.client, v.building
+}
+
+func (v *firebaseAppCheckVerifier) runBuild(ctx context.Context, b *appCheckBuild) {
+	defer func() {
+		if r := recover(); r != nil { // on this goroutine a panic would end the process
+			b.client, b.err = nil, fmt.Errorf("authn: build app check client: panic of type %T", r)
+		}
+		v.mu.Lock()
+		v.client, v.building = b.client, nil
+		v.mu.Unlock()
+		close(b.done)
+	}()
+	b.client, b.err = v.build(ctx)
+}
+
+// get is the client. While it is being built a caller waits until its own context ends or the build is v.wait old,
+// whichever comes first.
+func (v *firebaseAppCheckVerifier) get(ctx context.Context) (*appcheck.Client, error) {
+	client, b := v.current(ctx)
+	if client != nil {
+		return client, nil
 	}
-	v.client = c
-	return c, nil
+	patience := time.NewTimer(v.wait - time.Since(b.started))
+	defer patience.Stop()
+	select {
+	case <-b.done:
+		return b.client, b.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-patience.C:
+		return nil, errAppCheckKeysPending
+	}
 }
 
 func (v *firebaseAppCheckVerifier) VerifyToken(ctx context.Context, token string) error {

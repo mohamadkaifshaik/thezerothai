@@ -75,7 +75,8 @@ esac
 project=$2
 [[ $project =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "invalid project id" >&2; exit 2; }
 token=$(gcloud auth print-access-token)
-auth=(-H "Authorization: Bearer $token" -H "X-Goog-User-Project: $project")
+# api_call <curl args...>: the token goes in on stdin, so it never shows in the process list.
+api_call() { printf 'Authorization: Bearer %s\n' "$token" | curl -sS --fail-with-body -H @- -H "X-Goog-User-Project: $project" "$@"; }
 
 if [ "$mode" = apply ]; then
   body=$(jq -n --argjson min "$min_length" '{
@@ -86,7 +87,7 @@ if [ "$mode" = apply ]; then
       passwordPolicyVersions: [{customStrengthOptions: {minPasswordLength: $min, maxPasswordLength: 4096}}]
     }
   }')
-  curl -sS --fail-with-body -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
+  api_call -X PATCH -H "Content-Type: application/json" \
     "$api/projects/$project/config?updateMask=emailPrivacyConfig,passwordPolicyConfig" -d "$body" >/dev/null
 fi
-verify "$(curl -sS --fail-with-body "${auth[@]}" "$api/projects/$project/config")"
+verify "$(api_call "$api/projects/$project/config")"

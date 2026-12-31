@@ -39,6 +39,9 @@ type GroupMark struct {
 }
 
 type groupReadsDoc struct {
+	// Left are the groups the user left or was removed from. Account deletion finds groups by their members, so this is how it
+	// reaches the messages in the others (groups_eraser.go). Written with the change that removed the member.
+	Left  []string             `firestore:"left,omitempty"`
 	Marks map[string]GroupMark `firestore:"marks"`
 }
 

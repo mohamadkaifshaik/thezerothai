@@ -293,6 +293,9 @@ func (r *FirestoreRepo) RewriteConversation(ctx context.Context, uid, convID str
 			if conv.RequestTo == uid {
 				ups = append(ups, firestore.Update{Path: "requestTo", Value: DeletedUID})
 			}
+			if conv.MsgTTLBy == uid {
+				ups = append(ups, firestore.Update{Path: "msgTtlBy", Value: DeletedUID})
+			}
 			if _, ok := conv.ClearedAt[uid]; ok {
 				ups = append(ups, firestore.Update{FieldPath: firestore.FieldPath{"clearedAt", uid}, Value: firestore.Delete})
 			}

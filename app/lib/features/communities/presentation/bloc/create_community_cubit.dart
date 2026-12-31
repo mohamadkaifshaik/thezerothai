@@ -12,6 +12,13 @@ import '../../../media/domain/image_processor.dart';
 import '../../data/communities_repository.dart';
 import '../communities_error_messages.dart';
 
+/// The same rules in the same order.
+bool sameCommunityRules(List<pb.CommunityRule> a, List<pb.CommunityRule> b) =>
+    a.length == b.length &&
+    a.indexed.every(
+      (r) => r.$2.title == b[r.$1].title && r.$2.text == b[r.$1].text,
+    );
+
 @immutable
 class CreateCommunityState {
   const CreateCommunityState({
@@ -207,13 +214,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
     }
     final before = existing;
     if (before != null) {
-      final rulesChanged =
-          rules.length != existingRules.length ||
-          [
-            for (var i = 0; i < rules.length; i++)
-              rules[i].title != existingRules[i].title ||
-                  rules[i].text != existingRules[i].text,
-          ].any((c) => c);
+      final rulesChanged = !sameCommunityRules(rules, existingRules);
       final categoryChanged = picked && category != before.category;
       final approvalChanged =
           postApproval !=

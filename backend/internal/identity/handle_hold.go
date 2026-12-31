@@ -1,19 +1,22 @@
 package identity
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // HandleReleaseHold is how long a handle given up by ChangeHandle stays unavailable to every other account. During
 // the hold handles/{old} is a held document: it resolves to nobody (GetProfile by the old handle, mentions and
 // links answer NOT_FOUND), CheckHandleAvailability and SuggestHandles report it taken, and only the account that gave
-// it up can take it back (subject to the normal handle-change cooldown). Without the hold, anyone could claim an old
+// it up can take it back (subject to the normal handle-change cooldown; CheckHandleAvailability tells that account it is
+// available). Without the hold, anyone could claim an old
 // handle the moment it was released and receive every shared link and bookmark that named it.
 const HandleReleaseHold = 14 * 24 * time.Hour
 
@@ -30,6 +33,19 @@ const deletedAccountHeldFor = "deleted-account"
 // ErrHandleHeld is FirestoreRepo.ResolveHandle's answer for a handle in its release hold. It is not ErrNotFound: the
 // handle is not free, but it names no account either.
 var ErrHandleHeld = errors.New("identity: handle is held after a rename")
+
+// heldHandleError is ErrHandleHeld with the hold's owner key, for the check that tells its owner the handle is theirs.
+type heldHandleError struct{ heldFor string }
+
+func (e *heldHandleError) Error() string        { return ErrHandleHeld.Error() }
+func (e *heldHandleError) Is(target error) bool { return target == ErrHandleHeld }
+
+// heldForCaller reports whether err is a hold that ctx's caller can take back.
+func heldForCaller(ctx context.Context, err error) bool {
+	var held *heldHandleError
+	uid, ok := authn.UIDFromContext(ctx)
+	return ok && uid != "" && errors.As(err, &held) && heldBy(held.heldFor, uid)
+}
 
 // HeldHandleOwner is the uid Repo.ResolveHandles reports for a handle in its release hold: present (taken) but
 // naming no account. Callers must neither cache it as an owner nor treat the handle as free.

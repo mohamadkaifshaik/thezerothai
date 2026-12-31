@@ -31,6 +31,7 @@ import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/post/gates/blocked_post_gate.dart';
@@ -137,9 +138,15 @@ class PostPageHeader extends StatelessWidget {
     super.key,
     this.threadLength = 0,
     this.backToRootPostId,
+    this.onLeave = _leaveNow,
   });
 
+  static void _leaveNow(VoidCallback leave) => leave();
+
   final int threadLength;
+
+  /// Runs what leaves the post: at once, or after a question.
+  final void Function(VoidCallback leave) onLeave;
 
   /// When viewing a nested reply/sub-thread, set to the root post id so a
   /// sticky 1-tap "Back to Post" pill jumps straight back to the main post.
@@ -151,7 +158,7 @@ class PostPageHeader extends StatelessWidget {
     return AppBackHeader(
       title: 'Post',
       subtitle: threadLength > 0 ? 'Thread · $threadLength posts' : null,
-      onBack: () => leavePostScreen(context),
+      onBack: () => onLeave(() => leavePostScreen(context)),
       actions: [
         if (rootId != null && rootId.isNotEmpty)
           ConstrainedBox(
@@ -165,7 +172,8 @@ class PostPageHeader extends StatelessWidget {
               variant: AppButtonVariant.text,
               compact: true,
               singleLine: true,
-              onPressed: () => navigateBackToRootPost(context, rootId),
+              onPressed: () =>
+                  onLeave(() => navigateBackToRootPost(context, rootId)),
             ),
           ),
       ],

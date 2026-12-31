@@ -109,3 +109,25 @@ func TestServer_ScheduledUploadAcknowledgedAndBoundToIntent(t *testing.T) {
 		t.Fatal("reusing an upload key across visibility modes must fail")
 	}
 }
+
+// A phone that drops its connection while the photo is being checked must not throw the paid check away: the work ends with a
+// READY image, so the app's retry is answered at once instead of paying for (and using up) another attempt.
+func TestServer_FinalizeSurvivesAClientThatHungUp(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	s := NewServer(e.svc, fakeFlags{FlagName: true})
+	tg := e.upload(t, uidA, PurposePost, "a")
+	ctx, hangUp := context.WithCancel(authedCtx(uidA))
+	defer hangUp()
+	e.mod.onCall = func() error { hangUp(); return nil }
+	e.mod.honorCtx = true
+
+	resp, err := s.FinalizeUpload(ctx, connect.NewRequest(&mediav1.FinalizeUploadRequest{
+		IdempotencyKey: key2, Items: []*mediav1.FinalizeItem{{MediaId: tg.MediaID}},
+	}))
+	if err != nil {
+		t.Fatalf("the check was dropped with the connection: %v", err)
+	}
+	if got := resp.Msg.GetResults()[0].GetStatus(); got != mediav1.MediaStatus_MEDIA_STATUS_READY {
+		t.Fatalf("status = %v, want READY", got)
+	}
+}

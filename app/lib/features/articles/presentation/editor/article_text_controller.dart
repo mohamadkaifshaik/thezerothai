@@ -30,6 +30,9 @@ class ArticleTextController extends TextEditingController {
         before[start] == text[start]) {
       start++;
     }
+    // Two emoji often share half of their UTF-16 pair. A change is of whole
+    // characters: half of one cannot be drawn, nor sent.
+    if (start > 0 && _isHighSurrogate(before.codeUnitAt(start - 1))) start--;
     var oldEnd = before.length;
     var newEnd = text.length;
     while (oldEnd > start &&
@@ -37,6 +40,10 @@ class ArticleTextController extends TextEditingController {
         before[oldEnd - 1] == text[newEnd - 1]) {
       oldEnd--;
       newEnd--;
+    }
+    if (oldEnd < before.length && _isLowSurrogate(before.codeUnitAt(oldEnd))) {
+      oldEnd++;
+      newEnd++;
     }
     final inherited = _at(start > 0 ? start - 1 : start);
     _version++;
@@ -202,6 +209,9 @@ class ArticleTextController extends TextEditingController {
     return TextSpan(style: style, children: children);
   }
 }
+
+bool _isHighSurrogate(int unit) => unit & 0xFC00 == 0xD800;
+bool _isLowSurrogate(int unit) => unit & 0xFC00 == 0xDC00;
 
 TextStyle articleRunStyle(ArticleTextRun run) => TextStyle(
   fontWeight: run.marks.contains(ArticleMark.bold)

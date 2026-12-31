@@ -107,6 +107,7 @@ class PostContextLabel extends StatelessWidget {
       container: true,
       button: tappable,
       label: semanticsLabel ?? text,
+      onTap: onTap,
       excludeSemantics: true,
       // A tappable label (the community) is a compact 24 dp target (the
       // WCAG 2.5.8 minimum), so the line stays as slim as the repost one.

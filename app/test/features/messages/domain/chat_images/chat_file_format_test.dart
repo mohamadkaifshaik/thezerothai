@@ -153,6 +153,13 @@ void main() {
     expect(fileFactsText('README', 999), '999 B');
   });
 
+  // The name comes with the message, and a bubble reads it on every build.
+  test('a file name of dots and spaces is read at once', () {
+    final watch = Stopwatch()..start();
+    expect(safeFileName('${'. ' * 20000}x'), hasLength(kMaxFileNameBytes));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+  });
+
   test('a file in a message: what is taken and what is not', () {
     pb.MessageAttachment file() => pb.MessageAttachment(
       kind: kFileAttachment,

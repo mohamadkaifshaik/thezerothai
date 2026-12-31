@@ -36,6 +36,37 @@ void main() {
     return GraphRepository(apiClient: apiClient, database: database);
   }
 
+  test('a follow, an unfollow and a block the server made stand, also when '
+      'this device cannot store them', () async {
+    final failure = StateError('the disk is full');
+    when(() => database.upsertFollowing(any(), epoch: any(named: 'epoch')))
+        .thenAnswer((_) async => throw failure);
+    when(() => database.removeFollowing(any(), epoch: any(named: 'epoch')))
+        .thenAnswer((_) async => throw failure);
+    final repo = buildRepository(
+      (procedure, input) async => switch (input) {
+        graph.FollowRequest() => graph.FollowResponse(
+          relationship: graph.Relationship(
+            followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+          ),
+        ),
+        graph.UnfollowRequest() => graph.UnfollowResponse(
+          relationship: graph.Relationship(),
+        ),
+        graph.BlockRequest() => graph.BlockResponse(
+          relationship: graph.Relationship(blocking: true),
+        ),
+        _ => throw UnimplementedError(procedure),
+      },
+    );
+    final followed = await repo.follow(userId: 'u', idempotencyKey: 'k1');
+    expect(followed.followState, graph.FollowState.FOLLOW_STATE_FOLLOWING);
+    await repo.unfollow(userId: 'u', idempotencyKey: 'k2');
+    final blocked = await repo.block(userId: 'u', idempotencyKey: 'k3');
+    expect(blocked.blocking, isTrue);
+    expect(repo.cached('u'), blocked);
+  });
+
   for (final block in [true, false]) {
     test(
       'late profile relationship cannot undo ${block ? "block" : "follow"}',

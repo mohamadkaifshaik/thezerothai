@@ -74,6 +74,9 @@ class NotificationSubjects extends ChangeNotifier {
   final BeaconsRepository? _beacons;
   final UnexpectedErrorReporter _report;
   final Set<String> _inFlight = {};
+
+  /// Asked, and lost to the connection or a busy server.
+  final Set<String> _failed = {};
   bool _disposed = false;
 
   /// What [n]'s subject is kept under, or null when it has none. A change to
@@ -102,9 +105,15 @@ class NotificationSubjects extends ChangeNotifier {
         null => null,
       };
 
+  /// Reads what [entries] are about and is not known yet.
+  ///
+  /// A page that lands asks again for what a lost connection left out; a
+  /// rebuild ([retryFailed] false) never does, so a failure is not asked on
+  /// every frame.
   Future<void> resolve(
     Iterable<NotificationEntry> entries, {
     required bool plans,
+    bool retryFailed = true,
   }) async {
     final wanted = <String, pb.Notification>{};
     for (final entry in entries) {
@@ -113,6 +122,7 @@ class NotificationSubjects extends ChangeNotifier {
       if (key == null || _cache[key] != null || _inFlight.contains(key)) {
         continue;
       }
+      if (!retryFailed && _failed.contains(key)) continue;
       if ((key.startsWith('plan/') ? _beacons : _posts) == null) continue;
       wanted[key] = n!;
     }
@@ -137,9 +147,12 @@ class NotificationSubjects extends ChangeNotifier {
                   .trim()
                   .replaceAll(RegExp(r'\s+'), ' '),
             );
-    } on AppException {
+      _failed.remove(key);
+    } on NotFoundException {
       // Deleted or out of reach: not asked again this session.
       _cache[key] = const NotificationSubject.none();
+    } on AppException {
+      _failed.add(key);
     } catch (error, stack) {
       _report(error, stack);
     } finally {

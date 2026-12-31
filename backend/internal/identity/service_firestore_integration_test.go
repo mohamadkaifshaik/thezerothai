@@ -12,6 +12,7 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 )
 
 func TestCreateProfile_Integration_Service(t *testing.T) {
@@ -197,3 +198,32 @@ func TestAccountStatus_Integration_NegativeCache(t *testing.T) {
 // validKeyForIntegration mirrors the unit tests' validKey constant (16-64 chars, [A-Za-z0-9_-]); kept
 // distinct because this file is `package identity_test` (black-box), unlike service_test.go's validKey.
 const validKeyForIntegration = "0123456789abcdef"
+
+// The app promises that a handle given up in a rename is kept for its owner for 14 days, and it asks this check before it
+// lets anyone save a handle: the owner has to hear that it is free for them, and nobody else.
+func TestCheckHandleAvailability_Integration_HeldForItsOwner(t *testing.T) {
+	client := newTestClient(t)
+	repo := identity.NewFirestoreRepo(client, graph.NewFirestoreRepo(client))
+	svc := identity.New(repo, identity.NewCache(time.Minute), 0) // no cooldown between renames
+	as := func(uid string) context.Context {
+		return authn.WithClaims(context.Background(), authn.Claims{UID: uid})
+	}
+	if _, err := svc.CreateProfile(as("uid-1"), "uid-1", validKeyForIntegration, "Alice", "Alice A."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ChangeHandle(as("uid-1"), "uid-1", validKeyForIntegration, "Alicia"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		who  string
+		ctx  context.Context
+		want bool
+	}{{"someone else", as("uid-2"), false}, {"nobody signed in", context.Background(), false}, {"the owner", as("uid-1"), true}, {"someone else, after the owner asked", as("uid-2"), false}} {
+		if got, reason, err := svc.CheckHandleAvailability(tc.ctx, "alice"); err != nil || got != tc.want || reason != "" {
+			t.Errorf("%s: available = %t (%q), %v; want %t", tc.who, got, reason, err, tc.want)
+		}
+	}
+	if p, err := svc.ChangeHandle(as("uid-1"), "uid-1", validKeyForIntegration, "Alice"); err != nil || p.HandleLower != "alice" {
+		t.Fatalf("taking it back: %q, %v", p.HandleLower, err)
+	}
+}

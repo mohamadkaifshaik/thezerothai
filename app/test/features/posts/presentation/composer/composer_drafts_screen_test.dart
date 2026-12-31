@@ -45,6 +45,16 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
+/// A device without room: nothing is written.
+class _FullDisk extends FakeDraftsRepository {
+  @override
+  void autosave(ComposerDraft draft) => autosaves++;
+
+  @override
+  Future<DraftSaveResult> upsert(ComposerDraft draft) async =>
+      throw StateError('disk full');
+}
+
 /// The composer's side of Drafts: the Drafts header button,
 /// autosave, "Save post?", opening a saved draft under the same id, and the
 /// `drafts` flag gate (off: no button, the old prompt).
@@ -290,6 +300,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('home page'), findsOneWidget);
       expect(drafts.rows.single.text, 'keep me');
+    });
+
+    testWidgets('Save that could not be stored stays, and says so', (
+      tester,
+    ) async {
+      drafts = _FullDisk();
+      await open(tester);
+      await type(tester, 'keep me');
+      await cancel(tester);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text(kDraftNotSavedMessage), findsOneWidget);
+      expect(fieldText(tester), 'keep me');
+
+      // Discard still leaves.
+      await cancel(tester);
+      await tester.tap(find.widgetWithText(AppPillButton, 'Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('home page'), findsOneWidget);
+    });
+
+    testWidgets('Drafts does not open over words that could not be stored', (
+      tester,
+    ) async {
+      drafts = _FullDisk();
+      await open(tester, pickFromList: 'other');
+      await type(tester, 'keep me');
+      await tester.tap(draftsButton());
+      await tester.pumpAndSettle();
+      expect(find.text(kDraftNotSavedMessage), findsOneWidget);
+      expect(find.textContaining('drafts list'), findsNothing);
+      expect(fieldText(tester), 'keep me');
     });
 
     testWidgets('Discard removes the row (also after an autosave)', (

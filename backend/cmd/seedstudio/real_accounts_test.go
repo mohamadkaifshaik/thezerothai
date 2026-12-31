@@ -14,6 +14,8 @@ import (
 	"connectrpc.com/connect"
 
 	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 )
 
 // The seed accounts are the founder's real accounts, used daily in the app: Seed Studio must not undo what is
@@ -325,5 +327,42 @@ func TestRefusedTokenIsDroppedSoTheNextTryExplains(t *testing.T) {
 	}
 	if _, _, err := am.GetIDToken(context.Background(), v.ActiveProfile(), "acc01"); !errors.Is(err, errPasswordChanged) {
 		t.Fatalf("next try: %v, want errPasswordChanged", err)
+	}
+}
+
+// A profile that could not be written is an error, and the next sync writes it. It used to be reported as synced, with an
+// empty bio and no picture, whenever the row had a location or a website.
+func TestSyncAccountReportsAProfileItCouldNotWrite(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+	busy := connect.NewError(connect.CodeUnavailable, errors.New("try again later"))
+	api.updateErrs = []error{busy, busy}
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "bio", Website: "https://dzeroth.com"}
+	if _, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, t.TempDir(), false); err == nil {
+		t.Fatal("the profile was not written, but the sync says it was")
+	}
+	api.updateErrs = nil
+	if kept, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, t.TempDir(), false); err != nil || kept {
+		t.Fatalf("second sync: profileKept = %v, err = %v; want the profile written now", kept, err)
+	}
+}
+
+// With location and website turned off on the server, the bio still goes through, under its own idempotency key.
+func TestSyncAccountWritesTheBioWhereProfileExtrasAreOff(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+	api.updateErrs = []error{apierr.ToConnect(flags.DisabledError().WithMeta("feature", "profile_extras"))}
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "bio", Website: "https://dzeroth.com"}
+	if _, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, t.TempDir(), false); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.profileUpdates) != 2 {
+		t.Fatalf("UpdateProfile calls = %d, want 2", len(api.profileUpdates))
+	}
+	first, second := api.profileUpdates[0], api.profileUpdates[1]
+	if second.GetBio() != "bio" || second.Website != nil || second.IdempotencyKey == first.IdempotencyKey {
+		t.Fatalf("retry = %v, want only the bio, under another key than %s", second, first.IdempotencyKey)
 	}
 }

@@ -154,6 +154,7 @@ type editClaim struct {
 	next    record
 	preview posts.ArticlePreview
 	images  ImageClaim
+	links   []string // the links of the edited body
 }
 
 func (e *editIntent) LoadForEdit(ctx context.Context, tx *firestore.Transaction) (posts.ArticleEditClaim, error) {
@@ -200,15 +201,17 @@ func (e *editIntent) LoadForEdit(ctx context.Context, tx *firestore.Transaction)
 	next := a
 	next.Title = e.title
 	next.Body = e.body
+	next.Excerpt = e.info.Excerpt
 	next.ImageMediaIDs = e.info.ImageIDs
 	next.Revision++
 	at := e.now
 	next.EditedAt = &at
 	e.result = &next
-	return &editClaim{ref: ref, next: next, images: claim, preview: posts.ArticlePreview{ArticleID: a.ID, Title: e.title, Excerpt: e.info.Excerpt, ReadMinutes: readMinutes(e.info.Words)}}, nil
+	return &editClaim{ref: ref, next: next, images: claim, links: e.info.Links, preview: posts.ArticlePreview{ArticleID: a.ID, Title: e.title, Excerpt: e.info.Excerpt, ReadMinutes: readMinutes(e.info.Words)}}, nil
 }
 
 func (c *editClaim) Preview() posts.ArticlePreview { return c.preview }
+func (c *editClaim) Links() []string               { return c.links }
 func (c *editClaim) Apply(b store.Batch, postID string) {
 	b.Set(c.ref, &c.next)
 	if c.images != nil {

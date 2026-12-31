@@ -11,6 +11,7 @@ void main() {
     WidgetTester tester,
     DeferredLibrary library, {
     VoidCallback? onReload,
+    bool mayReload = true,
   }) => tester.pumpWidget(
     MaterialApp(
       theme: appLightTheme,
@@ -18,6 +19,7 @@ void main() {
         key: UniqueKey(),
         library: library,
         onReload: onReload,
+        mayReload: mayReload,
         builder: (_) => const Text('The page'),
       ),
     ),
@@ -69,6 +71,23 @@ void main() {
       await tester.tap(find.text('Retry'));
     }
     expect(reloads, 1);
+  });
+
+  testWidgets('beside unsent text it only loads again', (tester) async {
+    var reloads = 0;
+    var loads = 0;
+    final library = DeferredLibrary(() async {
+      loads++;
+      throw StateError('old');
+    });
+    await pump(tester, library, onReload: () => reloads++, mayReload: false);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('Retry'));
+    }
+    expect(reloads, 0);
+    expect(loads, 4);
   });
 
   testWidgets('what cannot be loaded for use says so', (tester) async {

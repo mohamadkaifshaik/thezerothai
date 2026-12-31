@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
@@ -9,6 +10,7 @@ import 'package:dzeroth/features/messages/groups/presentation/group_picture.dart
 import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/inbox_filters.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +67,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<_Flaky> openPaged(
+    WidgetTester tester, {
+    bool directChats = true,
+    bool failFirst = false,
+  }) async {
+    final chats = _Flaky(failFirst: failFirst)
+      ..pageSize = 1
+      ..groups.addAll([
+        aGroup(id: trip, name: 'Trip', lastAt: recent),
+        aGroup(
+          id: team,
+          name: 'Team',
+          lastAt: recent.subtract(const Duration(days: 300)),
+        ),
+      ]);
+    final rig = MessagingFlowRig(
+      server: directChats ? tabletServer() : FakeMessagingServer(),
+      flags: {...kMessagesTabletFlags, 'groups'},
+    );
+    await rig.pump(
+      tester,
+      location: AppRouter.messagesPath,
+      size: const Size(390, 844),
+      hoisted: true,
+      extraProviders: [RepositoryProvider<GroupChats>.value(value: chats)],
+    );
+    await tester.pumpAndSettle();
+    return chats;
+  }
+
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
   Finder controls() => find.byType(InboxFilters);
@@ -87,6 +119,37 @@ void main() {
     await tester.tap(chip(label));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a page of groups that failed can be tried again', (
+    tester,
+  ) async {
+    final chats = await openPaged(tester);
+    await tapChip(tester, 'Groups');
+    // Whatever asked for the page: it is refused, and said.
+    if (find.text('Load more conversations').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Load more conversations'));
+      await tester.pumpAndSettle();
+    }
+    expect(groupRow('Trip'), findsOneWidget);
+    expect(groupRow('Team'), findsNothing);
+    chats.offline = false;
+    await tester.tap(find.text("Couldn't load more. Retry"));
+    await tester.pumpAndSettle();
+    expect(groupRow('Team'), findsOneWidget);
+    await done(tester);
+  });
+
+  testWidgets('groups that did not load are not an empty inbox', (
+    tester,
+  ) async {
+    final chats = await openPaged(tester, directChats: false, failFirst: true);
+    expect(find.text('Welcome to your inbox'), findsNothing);
+    chats.offline = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(groupRow('Trip'), findsOneWidget);
+    await done(tester);
+  });
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
     group('$name (${size.width.toInt()} dp)', () {
@@ -245,5 +308,25 @@ void main() {
         await done(tester);
       });
     });
+  }
+}
+
+/// While [offline], every page but the first is refused; with [failFirst] the
+/// first one too.
+class _Flaky extends FakeGroupChats {
+  _Flaky({required this.failFirst});
+
+  final bool failFirst;
+  bool offline = true;
+
+  @override
+  Future<pb.ListGroupsResponse> listGroups({
+    String pageToken = '',
+    bool archivedOnly = false,
+  }) async {
+    if (offline && (failFirst || pageToken.isNotEmpty)) {
+      throw const AccountRestrictedException('no');
+    }
+    return super.listGroups(pageToken: pageToken, archivedOnly: archivedOnly);
   }
 }

@@ -33,3 +33,17 @@ Future<bool> showAppAlertConfirm(
   );
   return confirmed ?? false;
 }
+
+/// Asks before a form drops what was written in it: Discard or Keep editing.
+Future<bool> showAppDiscardConfirm(
+  BuildContext context, {
+  String title = 'Discard your changes?',
+  required String message,
+}) => showAppAlertConfirm(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: 'Discard',
+  cancelLabel: 'Keep editing',
+  destructive: true,
+);

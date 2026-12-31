@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"sync"
 	"testing"
+	"time"
 )
 
 // CreateShare on the emulator: ten concurrent first shares by one account commit exactly one marker and move shareCount
@@ -181,4 +182,20 @@ func (idleCleanup) RemoveReposts(context.Context, string, bool, int) (int, bool,
 }
 func (idleCleanup) TombstoneQuotes(context.Context, string, int) (int, bool, error) {
 	return 0, false, nil
+}
+
+// The streak holds the days a person was active, under their account: deleting the account must take it too, because a
+// deleted document leaves its subcollections behind.
+func TestPurgeUser_RemovesTheUsefulActionStreak(t *testing.T) {
+	e := newRepoEnv(t)
+	ctx, uid := context.Background(), "streaker"
+	if _, _, err := e.repo.RecordUsefulAction(ctx, uid, UsefulActionStoryNode, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, done, err := e.repo.PurgeUser(ctx, uid, Checkpoint{Step: purgeStepDoc}); err != nil || !done {
+		t.Fatalf("purge = %v, %v", done, err)
+	}
+	if e.exists(t, "users/"+uid+"/engagement/streaks") {
+		t.Error("the streak survived the erasure")
+	}
 }

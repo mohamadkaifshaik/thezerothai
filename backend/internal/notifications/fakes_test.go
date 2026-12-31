@@ -44,9 +44,12 @@ func (f *fakeRepo) PushPending(_ context.Context, uid, id string) (bool, error) 
 	return f.pending[uid+"/"+id], nil
 }
 
-func (f *fakeRepo) SetPushPending(_ context.Context, uid, id string, pending bool) error {
+func (f *fakeRepo) SetPushPending(ctx context.Context, uid, id string, pending bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := ctx.Err(); err != nil { // as Firestore: nothing is written for a request that is over
+		return err
+	}
 	if f.pendingErr != nil {
 		return f.pendingErr
 	}

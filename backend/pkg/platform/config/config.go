@@ -781,7 +781,9 @@ func Load() (Config, error) {
 		// R-N8 (2026-09-28 readiness review): raised from 10 to 20/min.
 		{&rl.CheckHandlePerUserPerMinute, "RATE_LIMIT_CHECK_HANDLE_PER_MIN", 20},
 		{&rl.LikesPerUserPerMinute, "RATE_LIMIT_LIKES_PER_MIN", 30},
-		{&rl.PerIPPerMinute, "RATE_LIMIT_PER_IP_PER_MIN", 120},
+		// Verified callers only (it runs after the token check, and each has limits of their own): sized for the many people
+		// behind one mobile carrier or office address. It was 120, about eight people with the app open.
+		{&rl.PerIPPerMinute, "RATE_LIMIT_PER_IP_PER_MIN", 1200},
 		{&rl.PreAuthIPPerMinute, "RATE_LIMIT_PRE_AUTH_IP_PER_MIN", 120},
 		// Follow/Unfollow 30/min; Block/Unblock/Mute/Unmute 20/min; lists 20/min; GetRelationships
 		// uses PerUserPerMinute (the 60/min default), with no setting of its own.

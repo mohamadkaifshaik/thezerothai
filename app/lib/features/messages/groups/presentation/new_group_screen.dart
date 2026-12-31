@@ -144,60 +144,67 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   @override
   Widget build(BuildContext context) {
     final limit = groupMembersLimit(context);
-    return Scaffold(
-      appBar: AppPageBar.close(
-        title: kNewGroupTitle,
-        busy: _creating,
-        onBack: widget.onCancel,
-        actions: [
-          if (widget.pickPlan != null)
-            AppMoreButton<bool>(
-              tooltip: 'More options',
-              enabled: !_creating,
-              onSelected: (choose) => choose
-                  ? unawaited(_choosePlan())
-                  : setState(() => _plan = null),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: true,
-                  child: AppMenuItemRow(
-                    icon: DzIcons.calendar,
-                    label: _plan == null ? kGroupChoosePlan : kGroupChangePlan,
-                  ),
-                ),
-                if (_plan != null)
-                  const PopupMenuItem(
-                    value: false,
+    // Left while it is being made, the group would be there unseen, and made
+    // a second time.
+    return PopScope(
+      canPop: !_creating,
+      child: Scaffold(
+        appBar: AppPageBar.close(
+          title: kNewGroupTitle,
+          busy: _creating,
+          onBack: widget.onCancel,
+          actions: [
+            if (widget.pickPlan != null)
+              AppMoreButton<bool>(
+                tooltip: 'More options',
+                enabled: !_creating,
+                onSelected: (choose) => choose
+                    ? unawaited(_choosePlan())
+                    : setState(() => _plan = null),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: true,
                     child: AppMenuItemRow(
-                      icon: DzIcons.close,
-                      label: kGroupPlanOff,
+                      icon: DzIcons.calendar,
+                      label: _plan == null
+                          ? kGroupChoosePlan
+                          : kGroupChangePlan,
                     ),
                   ),
-              ],
+                  if (_plan != null)
+                    const PopupMenuItem(
+                      value: false,
+                      child: AppMenuItemRow(
+                        icon: DzIcons.close,
+                        label: kGroupPlanOff,
+                      ),
+                    ),
+                ],
+              ),
+            AppPillButton(
+              label: 'Create',
+              busy: _creating,
+              compact: true,
+              onPressed: _ready ? _create : null,
             ),
-          AppPillButton(
-            label: 'Create',
-            busy: _creating,
-            compact: true,
-            onPressed: _ready ? _create : null,
-          ),
-        ],
-      ),
-      body: AbsorbPointer(
-        absorbing: _creating,
-        child: GroupPeopleList(
-          source: widget.people,
-          picked: _picked,
-          max: limit - 1,
-          onToggle: (p) => setState(() => togglePick(_picked, p)),
-          header: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: _group(context, limit),
-            ),
-            if (_plan case final plan?)
-              PlanLine(view: plan, onTap: _choosePlan),
           ],
+        ),
+        body: AbsorbPointer(
+          absorbing: _creating,
+          child: GroupPeopleList(
+            source: widget.people,
+            picked: _picked,
+            max: limit - 1,
+            onToggle: (p) => setState(() => togglePick(_picked, p)),
+            header: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: _group(context, limit),
+              ),
+              if (_plan case final plan?)
+                PlanLine(view: plan, onTap: _choosePlan),
+            ],
+          ),
         ),
       ),
     );

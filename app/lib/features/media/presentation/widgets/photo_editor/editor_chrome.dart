@@ -189,6 +189,7 @@ class EditorRoundButton extends StatelessWidget {
         enabled: onPressed != null,
         selected: selected,
         label: label,
+        onTap: onPressed,
         excludeSemantics: true,
         child: SizedBox.square(
           dimension: AppSpacing.minTapTarget,
@@ -239,6 +240,7 @@ class EditorToolButton extends StatelessWidget {
       button: true,
       enabled: onPressed != null,
       label: label,
+      onTap: onPressed,
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:blurhash_dart/blurhash_dart.dart';
@@ -205,6 +206,15 @@ class _ChatImageViewState extends State<ChatImageView> {
     );
   }
 
+  /// How wide to unpack the photo so it covers [box] sharply: a whole 1600 px
+  /// photo is 8 MB in memory, and a thread shows many.
+  static int _decodeWidth(Size box, pb.MessageMedia m, double pixelRatio) {
+    final covering = m.width > 0 && m.height > 0
+        ? math.max(box.width, box.height * m.width / m.height)
+        : box.width;
+    return (covering * pixelRatio).ceil();
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = widget.media;
@@ -226,6 +236,11 @@ class _ChatImageViewState extends State<ChatImageView> {
         gaplessPlayback: true,
         width: box.width,
         height: box.height,
+        cacheWidth: _decodeWidth(
+          box,
+          m,
+          MediaQuery.devicePixelRatioOf(context),
+        ),
       );
       if (widget.uploading) {
         child = Stack(

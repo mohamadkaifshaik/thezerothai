@@ -11,6 +11,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/gif"
 	"image/jpeg"
 	_ "image/png"
@@ -150,6 +151,7 @@ func prepareMediaFile(path string, purpose mediav1.MediaPurpose) (*preparedMedia
 		if err != nil {
 			return nil, fmt.Errorf("decode image %q: %w", path, err)
 		}
+		img = upright(img, jpegOrientation(raw))
 		if purpose == mediav1.MediaPurpose_MEDIA_PURPOSE_AVATAR || purpose == mediav1.MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR {
 			fullImg := resizeSquare(img, 400)
 			thumbImg := resizeSquare(img, 96)
@@ -235,6 +237,11 @@ func probeAndThumbVideo(videoPath string) (int, int, []byte, error) {
 	thumbBytes, err := os.ReadFile(tmpThumb)
 	if err != nil {
 		return 0, 0, nil, fmt.Errorf("read video thumbnail: %w", err)
+	}
+	// ffprobe gives the stored size; a phone's upright clip is stored lying down with a note to turn it, which ffmpeg has done
+	// to the thumbnail. The API wants the size it is shown at.
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(thumbBytes)); err == nil && (w > h && cfg.Width < cfg.Height || w < h && cfg.Width > cfg.Height) {
+		w, h = h, w
 	}
 	return w, h, thumbBytes, nil
 }
@@ -421,11 +428,108 @@ func scaleImage(src image.Image, nw, nh int) image.Image {
 	return dst
 }
 
+// jpegOrientation is the EXIF Orientation of a JPEG (1 to 8: how the camera was held), or 1 when there is none.
+func jpegOrientation(raw []byte) int {
+	if len(raw) < 4 || raw[0] != 0xFF || raw[1] != 0xD8 {
+		return 1
+	}
+	for p := 2; p+4 <= len(raw) && raw[p] == 0xFF && raw[p+1] != 0xDA; {
+		size := int(binary.BigEndian.Uint16(raw[p+2:]))
+		if size < 2 || p+2+size > len(raw) {
+			return 1
+		}
+		if tiff, ok := bytes.CutPrefix(raw[p+4:p+2+size], []byte("Exif\x00\x00")); ok && raw[p+1] == 0xE1 {
+			return tiffOrientation(tiff)
+		}
+		p += 2 + size
+	}
+	return 1
+}
+
+func tiffOrientation(tiff []byte) int {
+	if len(tiff) < 8 {
+		return 1
+	}
+	var order binary.ByteOrder = binary.BigEndian
+	if tiff[0] == 'I' {
+		order = binary.LittleEndian
+	}
+	dir := int64(order.Uint32(tiff[4:]))
+	if dir+2 > int64(len(tiff)) {
+		return 1
+	}
+	entries := tiff[dir+2:]
+	for range order.Uint16(tiff[dir:]) {
+		if len(entries) < 12 {
+			return 1
+		}
+		if order.Uint16(entries) == 0x0112 {
+			if o := int(order.Uint16(entries[8:])); o >= 1 && o <= 8 {
+				return o
+			}
+			return 1
+		}
+		entries = entries[12:]
+	}
+	return 1
+}
+
+// upright turns or mirrors src so that a photo with this EXIF orientation shows the way it was taken. Encoding a photo again
+// drops the EXIF block, so the pixels have to be right.
+func upright(src image.Image, orientation int) image.Image {
+	if orientation < 2 || orientation > 8 {
+		return src
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dw, dh := w, h
+	if orientation >= 5 {
+		dw, dh = h, w
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
+	for y := range dh {
+		for x := range dw {
+			var sx, sy int
+			switch orientation {
+			case 2:
+				sx, sy = w-1-x, y
+			case 3:
+				sx, sy = w-1-x, h-1-y
+			case 4:
+				sx, sy = x, h-1-y
+			case 5:
+				sx, sy = y, x
+			case 6:
+				sx, sy = y, h-1-x
+			case 7:
+				sx, sy = w-1-y, h-1-x
+			case 8:
+				sx, sy = w-1-y, x
+			}
+			dst.Set(x, y, src.At(b.Min.X+sx, b.Min.Y+sy))
+		}
+	}
+	return dst
+}
+
+// onWhite is src on a white background: JPEG has no transparency, and a clear pixel is encoded as black.
+func onWhite(src image.Image) image.Image {
+	if o, ok := src.(interface{ Opaque() bool }); ok && o.Opaque() {
+		return src
+	}
+	b := src.Bounds()
+	dst := image.NewRGBA(b)
+	draw.Draw(dst, b, image.White, image.Point{}, draw.Src)
+	draw.Draw(dst, b, src, b.Min, draw.Over)
+	return dst
+}
+
 func encodeJPEGThumb(src image.Image, maxSide int) ([]byte, error) {
 	return encodeJPEGWithin(resizeMaxSide(src, maxSide), maxThumbBytes)
 }
 
 func encodeJPEGWithin(img image.Image, limit int) ([]byte, error) {
+	img = onWhite(img)
 	for _, q := range []int{85, 75, 65, 50, 35} {
 		var buf bytes.Buffer
 		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: q}); err != nil {

@@ -467,6 +467,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     _idle?.cancel();
     _idle = Timer(AppVideoViewer.idle, () {
       if (_disposed || !_fullScreen || _scrub.value != null) return;
+      // Somebody who moves between the controls with a screen reader needs
+      // longer than any idle time.
+      if (!mounted || MediaQuery.accessibleNavigationOf(context)) return;
       if (_player?.value.isPlaying ?? false) _chrome.value = false;
     });
   }
@@ -1247,13 +1250,15 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
           : showsLeft
           ? '-${videoClock(left.isNegative ? Duration.zero : left)}'
           : '${videoClock(position)} / ${videoClock(total)}';
+      final swap = ready ? () => setState(() => _timeLeft = !showsLeft) : null;
       return Semantics(
         button: true,
         label: time,
         hint: showsLeft ? 'Show elapsed time' : 'Show time left',
+        onTap: swap,
         excludeSemantics: true,
         child: AppInkWell(
-          onTap: ready ? () => setState(() => _timeLeft = !showsLeft) : null,
+          onTap: swap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppSpacing.minTapTarget,

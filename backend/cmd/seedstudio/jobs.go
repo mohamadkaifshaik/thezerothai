@@ -156,6 +156,9 @@ func (s *Server) handleSyncCancel(w http.ResponseWriter, r *http.Request) {
 func (s *Server) QueueEnv() EnvName {
 	prof := s.vault.ActiveProfile()
 	if prof.Name != EnvProd {
+		if s.pointsAtProd(prof) != "" {
+			return ""
+		}
 		return prof.Name
 	}
 	if !s.prodUnlocked(prof) {

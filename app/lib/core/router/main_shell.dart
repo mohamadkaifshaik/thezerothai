@@ -786,7 +786,7 @@ bool _isOwnProfileLocation(
   final hasHandle = ownHandle != null && ownHandle.isNotEmpty;
   final hasId = ownUserId != null && ownUserId.isNotEmpty;
   if (!hasHandle && !hasId) return true;
-  final key = Uri.decodeComponent(segments[1]);
+  final key = segments[1]; // [Uri.pathSegments] are decoded
   return switch (segments.first) {
     'profile' => hasHandle && key.toLowerCase() == ownHandle.toLowerCase(),
     'u' => hasId && key == ownUserId,

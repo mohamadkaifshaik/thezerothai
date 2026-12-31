@@ -3,7 +3,9 @@ package webpreview
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image/png"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -324,6 +326,43 @@ func TestFailClosed_FlagOffAndInvalidIDs(t *testing.T) {
 		hOn.ServePlan(r, httptest.NewRequest(http.MethodGet, bad, nil))
 		if r.Code != http.StatusNotFound {
 			t.Errorf("%s: status = %d, want 404", bad, r.Code)
+		}
+	}
+}
+
+type brokenPlans struct{}
+
+func (brokenPlans) GetPublicPlan(context.Context, string) (*PlanPreview, error) {
+	return nil, errors.New("firestore: unavailable")
+}
+
+type brokenRankings struct{}
+
+func (brokenRankings) GetPublicLeaderboard(context.Context, string, string, string, string) (*LeaderboardPreview, error) {
+	return nil, errors.New("firestore: unavailable")
+}
+
+func (brokenRankings) GetPublicCreatorRank(context.Context, string, string) (*CreatorRankPreview, error) {
+	return nil, errors.New("firestore: unavailable")
+}
+
+// A failed read is not a missing page: a 404 with noindex would drop a live page from search results and tell a visitor their
+// link is dead. It answers 503 with Retry-After, uncached.
+func TestReadFailureIsTemporary(t *testing.T) {
+	h := NewHandler(Deps{Origin: "https://dzeroth.com", Flags: fakeFlags{}, Plans: brokenPlans{}, Rankings: brokenRankings{}, Log: slog.New(slog.DiscardHandler)})
+	for path, serve := range map[string]http.HandlerFunc{
+		"/plans/" + testPlanID:               h.ServePlan,
+		"/rankings/creator/asha/week":        h.ServeRankings,
+		"/rankings/city/in.hyd/week/overall": h.ServeRankings,
+	} {
+		rec := httptest.NewRecorder()
+		serve(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		body := rec.Body.String()
+		if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: %d %v, want 503 with Retry-After and no-store", path, rec.Code, rec.Header())
+		}
+		if strings.Contains(body, "noindex") || strings.Contains(body, "This link isn't public") || !strings.Contains(body, "didn't load") {
+			t.Errorf("%s: the page must say it didn't load, not that the link is gone", path)
 		}
 	}
 }

@@ -113,8 +113,10 @@ class TopPostsCard extends StatelessWidget {
     );
     String many(int n, String one, String more) =>
         '${formatCompactCount(n)} ${n == 1 ? one : more}';
+    void open() => context.push(AppRouter.postPath(post.postId));
     return Semantics(
       button: true,
+      onTap: open,
       label: [
         text,
         viewsSemanticsLabel(views),
@@ -124,7 +126,7 @@ class TopPostsCard extends StatelessWidget {
       excludeSemantics: true,
       child: AppInkWell(
         key: ValueKey('insight-top-${post.postId}'),
-        onTap: () => context.push(AppRouter.postPath(post.postId)),
+        onTap: open,
         child: Container(
           padding: EdgeInsets.symmetric(vertical: table ? AppSpacing.sm : 10),
           decoration: BoxDecoration(

@@ -234,6 +234,56 @@ void main() {
     expect(find.text('Appeal sent'), findsOneWidget);
   });
 
+  for (final (label, size) in const [
+    ('a phone sheet', Size(390, 844)),
+    ('a tablet dialog', Size(900, 1000)),
+  ]) {
+    testWidgets('$label: a written appeal is not dropped by a stray tap', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      mine = [posting()];
+      await pumpScreen(tester, repository());
+      final box = find.byKey(const ValueKey('field-What did we get wrong?'));
+
+      // Nothing written: it just closes.
+      await tester.tap(find.text('Appeal'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+
+      await tester.tap(find.text('Appeal'));
+      await tester.pumpAndSettle();
+      await tester.enterText(box, 'These were my own links');
+      await tester.pump();
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your appeal?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('These were my own links'), findsOneWidget);
+      // A drag cannot ask, so it does not close the form.
+      await tester.fling(
+        find.text('Appeal this decision'),
+        const Offset(0, 400),
+        2000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('These were my own links'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      expect(find.text('Appeal'), findsOneWidget);
+    });
+  }
+
   testWidgets('two limits are counted; a suspension speaks for itself', (
     tester,
   ) async {

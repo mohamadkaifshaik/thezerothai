@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -80,7 +81,7 @@ func TestFirestoreArticleUpdateRefreshesPreview(t *testing.T) {
 		t.Fatalf("not published: %v", err)
 	}
 
-	newBody := `[{"kind":"paragraph","runs":[{"text":"Second version, longer."}]},{"kind":"image","runs":[],"mediaId":"` + imageID + `","altText":"alt","caption":""}]`
+	newBody := `[{"kind":"paragraph","runs":[{"text":"Second version, longer."},{"text":" More.","link":"https://added.example/page"}]},{"kind":"image","runs":[],"mediaId":"` + imageID + `","altText":"alt","caption":""}]`
 	info, err := inspectContent("New title", newBody, true)
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +122,14 @@ func TestFirestoreArticleUpdateRefreshesPreview(t *testing.T) {
 	got, err := r.get(ctx, id)
 	if err != nil || got.Revision != published.Revision+1 || got.Title != "New title" || got.Body != newBody || got.EditedAt == nil || !got.UpdatedAt.Equal(published.UpdatedAt) {
 		t.Fatalf("article after edit = %#v, %v", got, err)
+	}
+	// The article's own excerpt is what the author's list and the public web page show.
+	if got.Excerpt != info.Excerpt {
+		t.Errorf("article excerpt after edit = %q, want %q", got.Excerpt, info.Excerpt)
+	}
+	// A link added by an edit is found like one the article was published with, when its site is flagged later.
+	if keyed, err := pr.PostIDsWithLinkKeys(ctx, []string{"host:added.example"}, "", 10); err != nil || !slices.Contains(keyed, postID) {
+		t.Errorf("posts linking to the added site = %v, %v; want the article's post", keyed, err)
 	}
 	if len(got.ImageMediaIDs) != 1 || got.ImageMediaIDs[0] != imageID {
 		t.Fatalf("image ids after edit = %v", got.ImageMediaIDs)

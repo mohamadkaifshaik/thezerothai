@@ -494,11 +494,11 @@ void main() {
       await _open(tester, _draft([_text(ArticleBlockKind.paragraph, 'Body')]));
       await insertImage(tester);
       await tester.pumpAndSettle();
-      expect(find.text('offline'), findsOneWidget);
+      expect(find.text(kNetworkFailureMessage), findsOneWidget);
       expect(find.widgetWithText(AppPillButton, 'Retry'), findsOneWidget);
       await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
       await tester.pumpAndSettle();
-      expect(find.text('offline'), findsNothing);
+      expect(find.text(kNetworkFailureMessage), findsNothing);
     });
   });
 

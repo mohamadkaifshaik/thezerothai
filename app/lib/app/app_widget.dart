@@ -16,6 +16,8 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/network/service_paused_cubit.dart';
+import '../shared/media/media_link.dart';
+import '../shared/widgets/post/card/post_card_link_preview.dart';
 import '../shared/widgets/post/media/feed_autoplay.dart';
 import '../shared/widgets/post/media/video_dock.dart';
 import '../shared/widgets/post/media/video_dock_overlay.dart';
@@ -741,6 +743,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   DateTime? _lastResumeRefresh;
   int _lastUnreadConversations = 0;
 
+  /// The `GetMe` answer the badges were last seeded from.
+  int _seededAnswer = 0;
+
   /// The uid whose session is on screen, to tell a switch from a refresh.
   String? _accountUid;
   int _accountGeneration = 0;
@@ -778,6 +783,11 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ..register('graph', widget.graphRepository.clearCache, idBearing: true)
       ..register('likes', widget.likesRepository.clearSession, idBearing: true)
       ..register('posts', () => widget.postsRepository.clearSession())
+      ..register(
+        'post media links',
+        () => forgetFetchedMedia(widget.postsRepository),
+      )
+      ..register('link previews', forgetInternalLinkPreviews)
       // What the server refused for the previous account (audit P3-13).
       ..register('identity', () => widget.identityRepository.clearSession())
       ..register('search', () => widget.searchRepository?.clearSession())
@@ -1096,16 +1106,20 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         unawaited(widget.messagingRepository.probeAccess());
       }
     }
-    final unreadChanged = _lastUnread != state.unreadNotificationCount;
+    // A fresh answer counts what is unread now: as many as last time are new
+    // ones when the user has seen those.
+    final fresh = _seededAnswer != state.flagsGeneration;
+    final unreadChanged = fresh || _lastUnread != state.unreadNotificationCount;
     final conversationsChanged =
-        _lastUnreadConversations != state.unreadConversationCount;
+        fresh || _lastUnreadConversations != state.unreadConversationCount;
     if (!flagsChanged && !unreadChanged && !conversationsChanged) return;
     _lastFeatures = Set.of(state.enabledFeatures);
+    _seededAnswer = state.flagsGeneration;
     _lastUnread = state.unreadNotificationCount;
     _lastUnreadConversations = state.unreadConversationCount;
-    // Each badge is seeded when its own number (or the flag set) changed, so
-    // a new conversation count never undoes a local mark-seen of the
-    // notifications badge, and the other way round.
+    // Each badge is seeded by a fresh answer, and otherwise only when its own
+    // number (or the flag set) changed: any other change of the state never
+    // undoes a local mark-seen.
     // The Messages badge needs `messaging`, not `notifications` (push).
     if (flagsChanged || conversationsChanged) {
       _messagesBadge.seed(

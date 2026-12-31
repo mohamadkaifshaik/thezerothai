@@ -22,6 +22,7 @@ import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
@@ -49,6 +50,7 @@ import 'widgets/community_rules_editor.dart';
 ///   says what, at the field.
 /// - Limits are counted as the server counts them (`community_text_rules`);
 ///   a refusal of the server shows as its friendly text, with the form kept.
+/// - Close and Back ask before they drop what was written.
 /// - Create opens the new community's page. Save closes with the saved
 ///   community; a form with nothing changed just closes.
 /// - Whether a community is private is chosen once: Edit states it.
@@ -102,14 +104,17 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
   late List<pb.CommunityRule> _rules = widget.existingRules;
 
   /// UNSPECIFIED: none yet. One that is stored cannot be cleared.
-  late pb.CommunityCategory _category =
+  pb.CommunityCategory get _storedCategory =>
       widget.existing?.category ??
       pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED;
-  late bool _private = widget.existing?.isPrivate ?? false;
-  late pb.CommunityPostApproval _approval = switch (widget.existing) {
+  late pb.CommunityCategory _category = _storedCategory;
+  bool get _storedPrivate => widget.existing?.isPrivate ?? false;
+  late bool _private = _storedPrivate;
+  pb.CommunityPostApproval get _storedApproval => switch (widget.existing) {
     final existing? => effectivePostApproval(existing),
     null => pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF,
   };
+  late pb.CommunityPostApproval _approval = _storedApproval;
 
   /// The action was tapped without a name: say so.
   bool _nameMissing = false;
@@ -233,6 +238,34 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
     if (rules != null && mounted) _changed(() => _rules = rules);
   }
 
+  /// Something here would be lost by leaving.
+  bool _dirty(CreateCommunityState state) =>
+      state.avatarChanged ||
+      state.preparingAvatar ||
+      _name.text.trim() != (widget.existing?.name ?? '').trim() ||
+      _description.text.trim() != (widget.existing?.description ?? '').trim() ||
+      _category != _storedCategory ||
+      _private != _storedPrivate ||
+      _approval != _storedApproval ||
+      !sameCommunityRules(_rules, widget.existingRules);
+
+  /// Close acts like Back: nothing written leaves at once, the rest asks
+  /// first, and a save on its way is waited for.
+  Future<void> _close() async {
+    if (_cubit.state.busy) return;
+    if (_dirty(_cubit.state)) {
+      final discard = await showAppDiscardConfirm(
+        context,
+        title: _editing ? 'Discard your changes?' : 'Discard this community?',
+        message: _editing
+            ? 'Your edits to this community will not be saved.'
+            : 'What you entered will not be saved.',
+      );
+      if (!discard) return;
+    }
+    if (mounted) _leave();
+  }
+
   /// Leaves the form: back to the page below with [saved] (null: nothing
   /// saved), or to the page above when it was opened by a link.
   void _leave([pb.Community? saved]) {
@@ -289,13 +322,13 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             listener: _saved,
             builder: (context, state) {
               final busy = state.busy;
-              return Column(
+              final page = Column(
                 children: [
                   AppBackHeader(
                     title: _editing ? 'Edit community' : 'New community',
                     namesRoute: true,
                     close: true,
-                    onBack: busy ? null : _leave,
+                    onBack: busy ? null : _close,
                     actions: [
                       AppPillButton(
                         label: _editing ? 'Save' : 'Create',
@@ -319,6 +352,13 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                     ),
                   ),
                 ],
+              );
+              return PopScope(
+                canPop: !busy && !_dirty(state),
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop) unawaited(_close());
+                },
+                child: page,
               );
             },
           ),

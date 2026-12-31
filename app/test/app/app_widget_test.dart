@@ -20,6 +20,7 @@ import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/session/public_id_transition.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/widgets/layout/app_focus_reveal.dart';
 import 'package:dzeroth/core/widgets/states/service_paused_view.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
@@ -66,6 +67,8 @@ import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
+import 'package:dzeroth/shared/media/media_link.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card_link_preview.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
@@ -82,6 +85,7 @@ import '../support/fixtures/media_fixtures.dart' show MockMediaRepository;
 import '../support/fixtures/notifications_fixtures.dart';
 import '../support/fakes/fake_explore_feed_repository.dart';
 import '../support/fakes/fake_search_repository.dart';
+import '../support/fixtures/posts_fixtures.dart';
 import '../support/fixtures/suggestions_fixtures.dart';
 
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
@@ -1196,6 +1200,74 @@ void main() {
 
     verify(posts.clearSession).called(1);
     expect(search.clears, 1);
+  });
+
+  group('what a post showed belongs to the account (audit 6B-22)', () {
+    const postId = '1000000000000000001';
+    const other = AppUser(
+      uid: 'uid-2',
+      email: 'b@example.com',
+      emailVerified: true,
+      isPasswordProvider: true,
+    );
+
+    for (final (label, next) in [
+      ('sign-out', const AuthState(status: AuthStatus.unauthenticated)),
+      (
+        'a direct switch',
+        const AuthState(status: AuthStatus.authenticated, user: other),
+      ),
+    ]) {
+      testWidgets('$label forgets its media links and its link preview', (
+        tester,
+      ) async {
+        final posts = MockPostsRepository();
+        when(
+          () => posts.getPost(postId),
+        ).thenAnswer((_) async => postView(1, text: 'only for my followers'));
+        Widget preview() => MaterialApp(
+          home: ShareLinksScope(
+            links: const ShareLinks(origin: 'https://dzeroth.com'),
+            child: RepositoryProvider<PostsRepository?>.value(
+              value: posts,
+              child: PostLinkPreview(
+                uri: Uri.parse('https://dzeroth.com/post/$postId'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(preview());
+        await tester.pumpAndSettle();
+        expect(find.text('only for my followers'), findsOneWidget);
+        await loadPostMedia(posts, postId);
+        verify(() => posts.getPost(postId)).called(2);
+
+        await pump(
+          tester,
+          auth: const AuthState(status: AuthStatus.authenticated, user: user),
+          onboarding: ready(),
+          postsRepository: posts,
+        );
+        authStates.add(next);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+
+        // The next account may not see this post any more.
+        when(
+          () => posts.getPost(postId),
+        ).thenAnswer((_) async => throw const NotFoundException('gone'));
+        await expectLater(
+          loadPostMedia(posts, postId),
+          throwsA(isA<NotFoundException>()),
+        );
+        await tester.pumpWidget(preview());
+        await tester.pumpAndSettle();
+        expect(find.text('only for my followers'), findsNothing);
+      });
+    }
   });
 
   testWidgets('sign-out forgets what the server refused (audit P3-13)', (

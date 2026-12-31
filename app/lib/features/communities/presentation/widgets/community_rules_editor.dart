@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
@@ -8,9 +10,11 @@ import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../domain/communities_feature_flag.dart';
 import '../../domain/community_text_rules.dart';
+import '../bloc/create_community_cubit.dart' show sameCommunityRules;
 
 /// Writes the rules of a community: a page on a phone, a dialog from 600 dp.
 /// Answers the rules as written, or null when it was closed without Done.
@@ -91,43 +95,53 @@ class _RulesEditorState extends State<_RulesEditor> {
     rule.dispose();
   }
 
+  /// A rule left wholly empty is no rule.
+  List<pb.CommunityRule> get _written => [
+    for (final rule in _rules)
+      if (rule.title.text.trim().isNotEmpty || rule.text.text.trim().isNotEmpty)
+        pb.CommunityRule(
+          title: rule.title.text.trim(),
+          text: rule.text.text.trim(),
+        ),
+  ];
+
   void _done() {
-    // A rule left wholly empty is no rule.
-    final written = [
-      for (final rule in _rules)
-        if (rule.title.text.trim().isNotEmpty ||
-            rule.text.text.trim().isNotEmpty)
-          rule,
-    ];
+    final written = _written;
     final wrong = written.any(
       (rule) =>
-          communityRuleTitleIssue(rule.title.text) != null ||
-          communityRuleTextIssue(rule.text.text) != null,
+          communityRuleTitleIssue(rule.title) != null ||
+          communityRuleTextIssue(rule.text) != null,
     );
     if (wrong) {
       setState(() => _checked = true);
       return;
     }
-    Navigator.of(context).pop([
-      for (final rule in written)
-        pb.CommunityRule(
-          title: rule.title.text.trim(),
-          text: rule.text.text.trim(),
-        ),
-    ]);
+    Navigator.of(context).pop(written);
+  }
+
+  /// Close, Back and a tap beside the dialog ask before they drop a rule.
+  Future<void> _close() async {
+    if (!sameCommunityRules(_written, widget.rules)) {
+      final discard = await showAppDiscardConfirm(
+        context,
+        message: 'Your edits to the rules will not be kept.',
+      );
+      if (!discard) return;
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final full = _rules.length >= kMaxCommunityRules;
-    return Column(
+    final page = Column(
       children: [
         AppBackHeader(
           title: 'Rules',
           namesRoute: true,
           close: true,
-          onBack: () => Navigator.of(context).pop(),
+          onBack: _close,
           actions: [
             AppPillButton(label: 'Done', compact: true, onPressed: _done),
           ],
@@ -174,6 +188,19 @@ class _RulesEditorState extends State<_RulesEditor> {
           ),
         ),
       ],
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        for (final rule in _rules) ...[rule.title, rule.text],
+      ]),
+      builder: (context, child) => PopScope(
+        canPop: sameCommunityRules(_written, widget.rules),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_close());
+        },
+        child: child!,
+      ),
+      child: page,
     );
   }
 }

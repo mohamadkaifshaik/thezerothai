@@ -37,6 +37,32 @@ Future<Set<String>> knownNotBlocked(
   };
 }
 
+/// How long what waits for [knownBlocked] is held up by a slow network.
+const Duration kKnownBlockedWait = Duration(seconds: 2);
+
+/// Those of [ids] the user is known to have blocked: what this session learned
+/// of them and, with [ask], one call for the others. Without an answer in
+/// [kKnownBlockedWait] it is what was known; the answer counts the next time.
+Future<Set<String>> knownBlocked(
+  GraphRepository graph,
+  Set<String> ids, {
+  required bool ask,
+}) async {
+  if (ask) {
+    try {
+      await graph.relationshipsFor(ids.toList()).timeout(kKnownBlockedWait);
+    } on AppException {
+      // No network, or refused.
+    } on TimeoutException {
+      // It goes on by itself.
+    }
+  }
+  return {
+    for (final id in ids)
+      if (graph.cached(id)?.blocking ?? false) id,
+  };
+}
+
 /// Builds the group chats facade for the app's lifetime (bootstrap keeps it
 /// out of its own file, which is near the split size).
 ///
@@ -113,6 +139,7 @@ GroupChats buildGroupChats({
     hidden: hidden,
     index: index,
     notBlocked: (ids, {required ask}) => knownNotBlocked(graph, ids, ask: ask),
+    blockedAmong: (ids, {required ask}) => knownBlocked(graph, ids, ask: ask),
     outboxOn: () =>
         onboardingBloc.state.enabledFeatures.contains(kFeatureGroupsOutbox),
     onUnexpectedError: onUnexpectedError,

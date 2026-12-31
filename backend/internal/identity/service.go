@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
@@ -21,7 +22,15 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/handle"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/publicid"
+)
+
+const (
+	// profileReadTimeout bounds a shared users/{uid} read, which outlives the call that started it.
+	profileReadTimeout = 5 * time.Second
+	// profileReadOp names a panic of that read in Error Reporting.
+	profileReadOp = "identity/profile_read"
 )
 
 // service is the default Service implementation: business rules + validation over a Repo, backed by an
@@ -212,19 +221,30 @@ func (s *service) loadProfile(ctx context.Context, uid string, useNegative bool)
 
 // readProfile reads users/{uid}. On the per-request path (shared) concurrent misses for one uid share a single read. GetMe
 // (not shared) always reads for itself: a read that started before another instance's CreateProfile committed must not
-// answer it. A follower whose shared read failed only because the leader's request was cancelled reads again itself.
+// answer it. The shared read runs detached, for at most profileReadTimeout: a caller that hangs up or runs out of time
+// leaves on its own, and the others still get their answer.
 func (s *service) readProfile(ctx context.Context, uid string, shared bool) (Profile, error) {
 	if !shared {
 		return s.repo.GetProfile(ctx, uid)
 	}
-	v, err, _ := s.profileFlight.Do(uid, func() (any, error) { return s.repo.GetProfile(ctx, uid) })
-	if err != nil && errors.Is(err, context.Canceled) && ctx.Err() == nil {
-		return s.repo.GetProfile(ctx, uid)
+	read := s.profileFlight.DoChan(uid, func() (any, error) {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), profileReadTimeout)
+		defer cancel()
+		var p Profile
+		// DoChan re-raises a panic on a goroutine of its own, beyond every recover: make it the read's error.
+		err := mw.RecoverGo(rctx, s.auditLog(), profileReadOp, func() (err error) {
+			p, err = s.repo.GetProfile(rctx, uid)
+			return err
+		})()
+		return p, err
+	})
+	select {
+	case <-ctx.Done():
+		return Profile{}, ctx.Err()
+	case r := <-read:
+		p, _ := r.Val.(Profile)
+		return p, r.Err
 	}
-	if err != nil {
-		return Profile{}, err
-	}
-	return v.(Profile), nil
 }
 
 // CreateProfile: see repo_firestore.go for the transaction. Idempotent by uid: a
@@ -299,7 +319,7 @@ func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle
 // CheckHandleAvailability reads once and never writes (a cache hit on the handle map or the 10 s negative handle
 // cache reads nothing). A stale "available" is only a hint; CreateProfile/ChangeHandle stay transactional.
 //
-// Request log (onboarding audit, Phase D): handle_op "check", outcome one of available, taken, held, invalid:<reason>
+// Request log (onboarding audit, Phase D): handle_op "check", outcome one of available, taken, held, held_own, invalid:<reason>
 // or error, and handle_check_cached true when no read was made. The handle itself is not logged.
 func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (bool, string, error) {
 	logger.SetRequestField(ctx, "handle_op", "check")
@@ -324,6 +344,10 @@ func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (b
 	case err == nil:
 		outcome("taken")
 		return false, "", nil
+	case heldForCaller(ctx, err):
+		// Available to this caller only, so it is not cached as free.
+		outcome("held_own")
+		return true, "", nil
 	case errors.Is(err, ErrHandleHeld):
 		// A handle in its release hold is not available to anyone else (handle_hold.go).
 		outcome("held")
@@ -357,33 +381,50 @@ func (s *service) GetMe(ctx context.Context, uid string) (MeResult, error) {
 	profile = s.ensurePublicID(ctx, profile)
 	// Warn-only: no result, no error, no read; it cannot change what GetMe answers.
 	s.auditAuthIdentity(ctx, profile)
-	s.noteSession(ctx, profile)
 	var enabled []string
 	if s.features != nil {
 		enabled = s.features.EnabledFeatures(uid)
 	}
 	// The app version floor (plan 6 section 3.1): a build below it loses the messaging family here, before the badge reads.
 	enabled, needingUpdate := s.applyClientFloor(ctx, enabled)
-	res := MeResult{Profile: s.present(profile), EnabledFeatures: enabled, PendingFollowRequestCount: s.pendingRequests(ctx, profile),
+	res := MeResult{Profile: s.present(profile), EnabledFeatures: enabled,
 		FeaturesNeedingUpdate:   needingUpdate,
 		SignInMethodsNeedReview: signInMethodsNeedReview(ctx, profile, enabled),
 	}
 	s.showPublicID(&res.Profile, profile, uid)
-	res.UnreadConversationCount = s.unreadConversations(ctx, uid, enabled)
 	res.HomeTabs = visibleHomeTabs(profile.HomeTabs(), enabled)
-	if n, ok := s.cache.GetUnreadCount(uid); ok {
-		res.UnreadNotificationCount = n
-		return res, nil
+	// Independent of each other, and none can fail the call: side by side, as the app waits for GetMe when it starts.
+	s.together(ctx,
+		func() { s.noteSession(ctx, profile) },
+		func() { res.PendingFollowRequestCount = s.pendingRequests(ctx, profile) },
+		func() { res.UnreadConversationCount = s.unreadConversations(ctx, uid, enabled) },
+		func() { res.UnreadNotificationCount = s.unreadNotificationCount(ctx, uid, profile.NotificationsSeenAt) },
+	)
+	return res, nil
+}
+
+// together runs fns side by side and waits for all of them. One that panics is reported and leaves its result as it was.
+func (s *service) together(ctx context.Context, fns ...func()) {
+	var g errgroup.Group
+	for _, fn := range fns {
+		g.Go(mw.RecoverGo(ctx, s.auditLog(), "identity/get_me", func() error { fn(); return nil }))
 	}
-	n, err := s.unreadNotifications(ctx, uid, profile.NotificationsSeenAt)
+	_ = g.Wait() // a panic's error is already reported
+}
+
+// unreadNotificationCount is the notifications badge, cached for 30 s.
+func (s *service) unreadNotificationCount(ctx context.Context, uid string, since time.Time) int64 {
+	if n, ok := s.cache.GetUnreadCount(uid); ok {
+		return n
+	}
+	n, err := s.unreadNotifications(ctx, uid, since)
 	if err != nil {
 		// M1: the badge must not fail the bootstrap call. 0, never the raw count (it counts hidden rows), never cached.
 		orDefault(s.notifBadgeLog).WarnContext(ctx, "unread_notifications_failed", append([]any{"uid_hash", logger.HashUID(uid), "error", logger.CauseChain(logger.RedactErr(err, uid))}, logger.TraceAttrs(ctx)...)...)
-		return res, nil
+		return 0
 	}
 	s.cache.SetUnreadCount(uid, n)
-	res.UnreadNotificationCount = n
-	return res, nil
+	return n
 }
 
 // unreadNotifications is the GetMe notifications badge before caching: the NotificationBadge when wired (the rows the

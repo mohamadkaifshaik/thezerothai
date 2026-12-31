@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/media_feature_flag.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -75,6 +77,16 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
     super.dispose();
   }
 
+  /// Back and a tap beside the dialog are easily done by accident, so they
+  /// ask before they drop the text. The close button says what it does.
+  Future<void> _askToLeave() async {
+    final discard = await showAppDiscardConfirm(
+      context,
+      message: 'Your description will not be saved.',
+    );
+    if (discard && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = widget.preview;
@@ -82,7 +94,7 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
       valueListenable: _controller,
       builder: (context, value, _) {
         final remaining = kMaxAltTextLength - value.text.runes.length;
-        return Column(
+        final form = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -159,6 +171,13 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
               ),
             ),
           ],
+        );
+        return PopScope(
+          canPop: value.text == widget.initial,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_askToLeave());
+          },
+          child: form,
         );
       },
     );

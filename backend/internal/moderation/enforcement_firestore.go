@@ -127,10 +127,12 @@ func (r *FirestoreRepo) readEnforcementTx(tx *firestore.Transaction, id string) 
 	return e, true, err
 }
 
-// readAccountEnforcementsTx reads uid's enforcements (at most MaxMyEnforcements; the summary needs only the live
-// ones, and an account with more than that many decisions is a ban case).
+// readAccountEnforcementsTx reads uid's newest enforcements (at most MaxMyEnforcements; the summary needs only the live
+// ones, and an account with more than that many decisions is a ban case). Newest first matters: unordered, old decisions
+// could fill the read and a live restriction would drop out of the summary.
 func (r *FirestoreRepo) readAccountEnforcementsTx(tx *firestore.Transaction, uid string) ([]Enforcement, error) {
-	docs, err := tx.Documents(r.client.Collection(enforcementsCollection).Where("uid", "==", uid).Limit(MaxMyEnforcements)).GetAll()
+	docs, err := tx.Documents(r.client.Collection(enforcementsCollection).Where("uid", "==", uid).
+		OrderBy("createdAt", firestore.Desc).Limit(MaxMyEnforcements)).GetAll()
 	if err != nil {
 		return nil, fmt.Errorf("moderation: account enforcements: %w", err)
 	}

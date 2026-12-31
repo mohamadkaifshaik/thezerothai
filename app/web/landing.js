@@ -145,12 +145,10 @@
     submitBtn.setAttribute('aria-busy', String(busy));
     submitBtn.querySelector('.btn-label').textContent = busy ? 'Joining…' : 'Join the waitlist';
   }
-  function showDone(already, platform) {
+  function showDone(platform) {
     var name = PLATFORM_NAMES[platform] || PLATFORM_NAMES.both;
-    doneTitle.textContent = already ? "You're already on the list." : "You're on the list.";
-    doneText.textContent = already
-      ? 'We have your email. We will tell you when ' + name + ' launches.'
-      : 'We will email you once when ' + name + ' launches.';
+    doneTitle.textContent = "You're on the list.";
+    doneText.textContent = 'We will email you once when ' + name + ' launches.';
     form.hidden = true;
     done.hidden = false;
     done.focus();
@@ -190,8 +188,8 @@
         return res.json().catch(function () { return {}; }).then(function (body) { return { res: res, body: body }; });
       }).then(function (r) {
         var status = r.body && r.body.status;
-        if (r.res.ok && (status === 'subscribed' || status === 'already_subscribed')) {
-          showDone(status === 'already_subscribed', r.body.platform);
+        if (r.res.ok && (status === 'subscribed' || status === 'already_subscribed')) { // the second: an older API
+          showDone(r.body.platform);
           return;
         }
         if (status === 'invalid_email') { setEmailError('Enter an email address like name@example.com.'); emailIn.focus(); return; }

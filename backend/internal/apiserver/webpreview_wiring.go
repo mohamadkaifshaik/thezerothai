@@ -174,11 +174,20 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 		avatarURL = author.AvatarURL
 	}
 
+	refs := []string{avatarURL}
+	if p.Embedded != nil {
+		refs = append(refs, p.Embedded.Author.AvatarURL)
+	}
+	for _, m := range p.Media {
+		refs = append(refs, m.URL, m.ThumbURL)
+	}
+	signed := a.media.signAll(ctx, refs...)
+
 	media := make([]webpreview.MediaPreview, 0, len(p.Media))
 	for _, m := range p.Media {
 		media = append(media, webpreview.MediaPreview{
-			URL:         a.media.signed(ctx, m.URL),
-			ThumbURL:    a.media.signed(ctx, m.ThumbURL),
+			URL:         signed[m.URL],
+			ThumbURL:    signed[m.ThumbURL],
 			Width:       m.Width,
 			Height:      m.Height,
 			AltText:     m.AltText,
@@ -236,7 +245,7 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 				Author: webpreview.AuthorInfo{
 					Handle:      p.Embedded.Author.Handle,
 					DisplayName: p.Embedded.Author.DisplayName,
-					AvatarURL:   a.media.signed(ctx, p.Embedded.Author.AvatarURL),
+					AvatarURL:   signed[p.Embedded.Author.AvatarURL],
 					Verified:    p.Embedded.Author.Verified,
 				},
 				Text:      p.Embedded.Text,
@@ -277,7 +286,7 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 		Author: webpreview.AuthorInfo{
 			Handle:               author.Handle,
 			DisplayName:          author.DisplayName,
-			AvatarURL:            a.media.signed(ctx, avatarURL),
+			AvatarURL:            signed[avatarURL],
 			Verified:             author.Verified,
 			SubscriptionVerified: author.SubscriptionVerified,
 		},
@@ -326,6 +335,11 @@ func (a webPreviewRankingsAdapter) GetPublicLeaderboard(ctx context.Context, sco
 		}
 		return nil, err
 	}
+	avatars := make([]string, 0, len(lb.Entries))
+	for _, e := range lb.Entries {
+		avatars = append(avatars, e.AvatarURL)
+	}
+	signed := a.media.signAll(ctx, avatars...)
 	entries := make([]webpreview.LeaderboardEntryPreview, 0, len(lb.Entries))
 	for _, e := range lb.Entries {
 		var ap *webpreview.ActivePlanTeaser
@@ -343,7 +357,7 @@ func (a webPreviewRankingsAdapter) GetPublicLeaderboard(ctx context.Context, sco
 			Creator: webpreview.AuthorInfo{
 				Handle:               e.Handle,
 				DisplayName:          e.DisplayName,
-				AvatarURL:            a.media.signed(ctx, e.AvatarURL),
+				AvatarURL:            signed[e.AvatarURL],
 				Verified:             e.Verified,
 				SubscriptionVerified: e.SubscriptionVerified,
 			},

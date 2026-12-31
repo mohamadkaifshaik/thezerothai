@@ -5,6 +5,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/rate_limit_hold.dart';
+import '../../../core/storage/after_server.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ContentLabel, ReplyPolicy;
@@ -170,20 +171,22 @@ class PostsRepository {
   /// A new root post of the caller on top of the loaded feeds it belongs to.
   Future<void> _insertOwn(pb.PostView view, int session) {
     final authorId = view.post.author.userId;
-    return _store.insertOwnPost(
-      view,
-      session: session,
-      feeds: [
-        const FeedKey.home(),
-        if (authorId.isNotEmpty) ...[
-          FeedKey.user(authorId),
-          FeedKey.user(authorId, includeReplies: true),
+    return storeAfterServer(
+      () => _store.insertOwnPost(
+        view,
+        session: session,
+        feeds: [
+          const FeedKey.home(),
+          if (authorId.isNotEmpty) ...[
+            FeedKey.user(authorId),
+            FeedKey.user(authorId, includeReplies: true),
+          ],
+          // A post into a community also tops that community's loaded feed,
+          // so going back to its page shows it with no refetch.
+          if (view.post.hasCommunity() && view.post.community.id.isNotEmpty)
+            FeedKey.community(view.post.community.id),
         ],
-        // A post into a community also tops that community's loaded feed,
-        // so going back to its page shows it with no refetch.
-        if (view.post.hasCommunity() && view.post.community.id.isNotEmpty)
-          FeedKey.community(view.post.community.id),
-      ],
+      ),
     );
   }
 
@@ -391,7 +394,7 @@ class PostsRepository {
       }
       return response.post;
     } on NotFoundException {
-      await _store.removePost(postId);
+      await storeAfterServer(() => _store.removePost(postId));
       _removed.add(postId);
       rethrow;
     }
@@ -425,7 +428,7 @@ class PostsRepository {
         ),
       );
     } on NotFoundException {
-      await _store.removePost(postId);
+      await storeAfterServer(() => _store.removePost(postId));
       _removed.add(postId);
       rethrow;
     }
@@ -481,7 +484,7 @@ class PostsRepository {
   /// RPC. Used when the post is already gone on the server (delete confirmed,
   /// or the caller's REPOST was undone:).
   Future<void> forgetPostLocally(String postId) async {
-    await _store.removePost(postId);
+    await storeAfterServer(() => _store.removePost(postId));
     _removed.add(postId);
   }
 }

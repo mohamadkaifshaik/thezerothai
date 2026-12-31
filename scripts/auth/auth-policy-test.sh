@@ -35,5 +35,29 @@ bash "$here/auth-policy.sh" bogus x >/dev/null 2>&1; rc=$?
 if [ "$rc" = 2 ]; then pass=$((pass + 1)); else echo "FAIL usage: exit $rc, want 2"; failed=$((failed + 1)); fi
 bash "$here/auth-policy.sh" check 'Bad_Project' >/dev/null 2>&1; rc=$?
 if [ "$rc" = 2 ]; then pass=$((pass + 1)); else echo "FAIL bad project id: exit $rc, want 2"; failed=$((failed + 1)); fi
+# check and apply against a fake gcloud and curl: the access token must never be on a command line, where every process of the
+# computer can read it.
+mkdir "$tmp/bin"
+printf '#!/usr/bin/env bash\necho fake-access-token\n' >"$tmp/bin/gcloud"
+cat >"$tmp/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${*//$'\n'/ }" >>"$FAKE_ARGS"
+case " $* " in *" -H @- "*) cat >>"$FAKE_STDIN" ;; esac
+case " $* " in *" PATCH "*) ;; *) cat "$FAKE_CONFIG" ;; esac
+EOF
+chmod +x "$tmp/bin/gcloud" "$tmp/bin/curl"
+printf '%s' "$good" >"$tmp/good.json"
+for mode in check apply; do
+  : >"$tmp/args"; : >"$tmp/stdin"
+  PATH="$tmp/bin:$PATH" FAKE_ARGS=$tmp/args FAKE_STDIN=$tmp/stdin FAKE_CONFIG=$tmp/good.json \
+    bash "$here/auth-policy.sh" "$mode" demo-project >"$tmp/out" 2>&1; rc=$?
+  calls=$(grep -c . "$tmp/args"); [ "$mode" = check ] && want=1 || want=2
+  if [ "$rc" = 0 ] && [ "$calls" = "$want" ] && ! grep -q fake-access-token "$tmp/args" "$tmp/out" &&
+    [ "$(grep -cx 'Authorization: Bearer fake-access-token' "$tmp/stdin")" = "$want" ]; then
+    pass=$((pass + 1))
+  else
+    echo "FAIL $mode keeps the token off the command line: exit $rc, $calls call(s)"; sed 's/^/    /' "$tmp/out" "$tmp/args"; failed=$((failed + 1))
+  fi
+done
 echo "auth policy tests: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]

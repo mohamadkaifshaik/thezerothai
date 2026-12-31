@@ -140,4 +140,41 @@ void main() {
       expect(await repo.cachedOwnProfile('me'), isNull);
     });
   });
+
+  group('on a device that cannot store it, the answer still counts:', () {
+    // Reads work and every write fails, as on a full disk.
+    setUp(() => db.customStatement('PRAGMA query_only = ON'));
+
+    final calls = <String, Future<identity.Profile> Function()>{
+      'getMe': () async => (await repo.getMe()).profile,
+      'getProfile': () => repo.getProfile(userId: 'me'),
+      'createProfile': () => repo.createProfile(
+        handle: 'kaif',
+        displayName: 'Kaif',
+        idempotencyKey: 'key-1234567890abcdef',
+      ),
+      'updateProfile': () => repo.updateProfile(
+        idempotencyKey: 'key-1234567890abcdef',
+        displayName: 'Kaif',
+      ),
+      'changeHandle': () => repo.changeHandle(
+        idempotencyKey: 'key-1234567890abcdef',
+        newHandle: 'kaif',
+      ),
+    };
+    for (final MapEntry(key: name, value: call) in calls.entries) {
+      test(name, () async {
+        answer = (procedure) => switch (procedure.split('/').last) {
+          'GetMe' => identity.GetMeResponse(profile: profile()),
+          'GetProfile' => identity.GetProfileResponse(profile: profile()),
+          'CreateProfile' => identity.CreateProfileResponse(profile: profile()),
+          'UpdateProfile' => identity.UpdateProfileResponse(profile: profile()),
+          _ => identity.ChangeHandleResponse(profile: profile()),
+        };
+
+        expect((await call()).handle, 'kaif');
+        expect(await repo.cachedOwnProfile('me'), isNull);
+      });
+    }
+  });
 }

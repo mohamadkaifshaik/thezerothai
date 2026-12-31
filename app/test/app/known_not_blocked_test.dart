@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:dzeroth/app/groups_wiring.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -31,6 +35,45 @@ void main() {
     expect(await knownNotBlocked(repo, {'a', 'b', 'c', 'd'}, ask: true), {
       'a',
       'c',
+    });
+  });
+
+  group('the blocked', () {
+    setUp(() {
+      cache['b'] = graph.Relationship(userId: 'b', blocking: true);
+    });
+
+    test('with no call, only those the session knows', () async {
+      expect(await knownBlocked(repo, {'a', 'b', 'c'}, ask: false), {'b'});
+      verifyNever(() => repo.relationshipsFor(any()));
+    });
+
+    test('asked, those the server names too', () async {
+      when(() => repo.relationshipsFor(any())).thenAnswer((_) async {
+        cache['c'] = graph.Relationship(userId: 'c', blocking: true);
+        return const {};
+      });
+      expect(await knownBlocked(repo, {'a', 'b', 'c'}, ask: true), {'b', 'c'});
+    });
+
+    test('without a network, what the session knows', () async {
+      when(() => repo.relationshipsFor(any()))
+          .thenAnswer((_) async => throw const NetworkException('offline'));
+      expect(await knownBlocked(repo, {'a', 'b'}, ask: true), {'b'});
+    });
+
+    test('a call that hangs holds nothing up for long', () {
+      fakeAsync((async) {
+        when(() => repo.relationshipsFor(any())).thenAnswer(
+          (_) => Completer<Map<String, graph.Relationship>>().future,
+        );
+        Set<String>? answer;
+        unawaited(
+          knownBlocked(repo, {'a', 'b'}, ask: true).then((a) => answer = a),
+        );
+        async.elapse(kKnownBlockedWait);
+        expect(answer, {'b'});
+      });
     });
   });
 }

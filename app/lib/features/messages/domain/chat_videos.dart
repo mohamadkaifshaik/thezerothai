@@ -97,7 +97,7 @@ class ChatVideoReader {
   int get length =>
       chatFileSizeOf(_attachment.media.sizeBytes.toInt()) - _poster;
 
-  Future<Uint8List> poster() => _read(0, _poster);
+  Future<Uint8List> poster() async => checkedChatPhoto(await _read(0, _poster));
 
   /// The bytes of the video from [from] up to [to].
   Future<Uint8List> read(int from, int to) =>

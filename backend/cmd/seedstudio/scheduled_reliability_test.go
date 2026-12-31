@@ -441,3 +441,34 @@ func TestQuickComposerTracksMediaUploadTimeAndGIFAndUIAlerts(t *testing.T) {
 		}
 	}
 }
+
+// A row that is already in the queue keeps its time. Syncing it again with another one says so, instead of naming a time the
+// post will not go out at.
+func TestSyncNamesTheTimeAQueuedRowRunsAt(t *testing.T) {
+	srv, v, q, _ := newTestServer(t)
+	prof := v.ActiveProfile()
+	first := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Second)
+	later := first.Add(24 * time.Hour)
+	sync := func(due time.Time) (string, string) {
+		t.Helper()
+		_, post, err := srv.runner.syncPost(context.Background(), prof, &PostRow{RowID: "p1", AccountKey: "acc01", Text: "x", PostType: "text", Mode: "local_drip", ScheduledAt: due.Format(time.RFC3339)}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, article, err := srv.runner.syncArticle(context.Background(), prof, &ArticleRow{RowID: "a1", AccountKey: "acc01", Title: "x", ScheduledAt: due.Format(time.RFC3339)}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return post, article
+	}
+	sync(first)
+	post, article := sync(later)
+	for name, msg := range map[string]string{"post": post, "article": article} {
+		if !strings.Contains(msg, first.Format(time.RFC3339)) || strings.Contains(msg, later.Format(time.RFC3339)) || !strings.Contains(msg, "already queued") {
+			t.Errorf("%s: %q, want the queued time %s", name, msg, first.Format(time.RFC3339))
+		}
+	}
+	if _, items := q.Snapshot(""); len(items) != 2 {
+		t.Fatalf("queue holds %d items, want 2", len(items))
+	}
+}

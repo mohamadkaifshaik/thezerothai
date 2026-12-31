@@ -3,6 +3,8 @@ import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as ts;
 
 import '../../../support/fixtures/messaging_fixtures.dart';
 
@@ -68,6 +70,47 @@ void main() {
     await seed('a');
     await store.removeConversation('a');
     expect(await search('hello'), isEmpty);
+  });
+
+  test('a message deleted for me is not found again when the server '
+      'sends it once more', () async {
+    final both = [
+      msg(1, conversationId: 'a', text: 'hello one'),
+      msg(2, conversationId: 'a', text: 'hello two'),
+    ];
+    Future<void> open() => store.applyThreadColdOpen(
+      'a',
+      items: both,
+      conversation: conv('a'),
+      sinceToken: 's',
+      nextPageToken: '',
+      session: store.session,
+    );
+    await open();
+    await store.hideMessage('a', hexId(1), session: store.session);
+    await open(); // the server keeps it: it was deleted on this device only
+    final hits = (await search('hello')).single.hits;
+    expect(hits.map((h) => h.message.id), [hexId(2)]);
+  });
+
+  test('a message whose timer ran out is not found', () async {
+    final now = DateTime.now().toUtc();
+    ts.Timestamp at(Duration d) => ts.Timestamp.fromDateTime(now.add(d));
+    await store.applyThreadColdOpen(
+      'a',
+      items: [
+        msg(1, conversationId: 'a', text: 'hello gone')
+          ..expiresAt = at(const Duration(minutes: -1)),
+        msg(2, conversationId: 'a', text: 'hello still here')
+          ..expiresAt = at(const Duration(hours: 1)),
+      ],
+      conversation: conv('a'),
+      sinceToken: 's',
+      nextPageToken: '',
+      session: store.session,
+    );
+    final hits = (await search('hello')).single.hits;
+    expect(hits.map((h) => h.message.id), [hexId(2)]);
   });
 
   test('sign-out (clearAll) leaves nothing to search', () async {

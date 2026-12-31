@@ -39,15 +39,18 @@ class _PlanSeatsState extends State<PlanSeats> {
     if (before.beaconId != now.beaconId ||
         before.acceptedCount != now.acceptedCount ||
         before.updatedAt != now.updatedAt) {
-      if (before.beaconId != now.beaconId) _going = const [];
+      if (before.beaconId != now.beaconId || !_maySee) _going = const [];
       _load();
     }
   }
 
+  /// Someone who left the plan may no longer see who is going.
+  bool get _maySee =>
+      widget.view.viewer.canManage || widget.view.viewer.canLeave;
+
   Future<void> _load() async {
     final view = widget.view;
-    final maySee = view.viewer.canManage || view.viewer.canLeave;
-    if (!maySee || view.beacon.acceptedCount == 0) return;
+    if (!_maySee || view.beacon.acceptedCount == 0) return;
     try {
       final page = await context.read<BeaconsRepository>().listParticipants(
         beaconId: view.beacon.beaconId,
@@ -55,7 +58,9 @@ class _PlanSeatsState extends State<PlanSeats> {
         // The seats drawn beside the host's.
         limit: kAppSeatsMax - 1,
       );
-      if (!mounted || widget.view.beacon.beaconId != view.beacon.beaconId) {
+      if (!mounted ||
+          !_maySee ||
+          widget.view.beacon.beaconId != view.beacon.beaconId) {
         return;
       }
       setState(() => _going = page.participants);

@@ -96,10 +96,17 @@ class _ReviewTabState extends State<ReviewTab> {
     );
     if (!keys) return list;
     return CallbackShortcuts(
+      // One press, one post: a key held down must not run through the list.
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyA): () =>
+        const SingleActivator(
+          LogicalKeyboardKey.keyA,
+          includeRepeats: false,
+        ): () =>
             _answerFirst(ok: true),
-        const SingleActivator(LogicalKeyboardKey.keyD): () =>
+        const SingleActivator(
+          LogicalKeyboardKey.keyD,
+          includeRepeats: false,
+        ): () =>
             _answerFirst(ok: false),
       },
       // For the shortcuts alone: Tab goes to the posts.

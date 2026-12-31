@@ -1,5 +1,5 @@
 // outbox_wiring.go composes the durable outbox (pkg/platform/outbox): the one process-wide Outbox, its handler registry
-// (post_delete and beacon_cancelled; a later kind registers in newOutbox), its sweep and its account-deletion step.
+// (post_delete and beacon_cancelled; later kinds register in newOutbox or beside their module), its sweep and its account-deletion step.
 //
 // The sweep has no Cloud Scheduler job of its own (the free tier holds 3 per billing account and prod keeps the third as
 // headroom). It rides the publish-scheduled cron (every 5 min in prod) as a step AFTER the publish sweep, under the
@@ -18,10 +18,12 @@ import (
 	"cloud.google.com/go/firestore"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
+	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
 // Time budget of the outbox step inside the publish-scheduled request: the request is cut off at outboxCutoff after it
@@ -33,13 +35,16 @@ const (
 	outboxStepMin       = 3 * time.Second
 	outboxRouteDeadline = 25 * time.Second
 	outboxSweepOp       = "cron/outbox-sweep"
+	// outboxBatch is about what one step gets through: 8 items at a time, a tenth of a second each, for outboxStepMax. What
+	// it does not get to stays due.
+	outboxBatch = 400
 )
 
 // newOutbox builds the process's outbox over client and registers every kind's handler: post_delete, and
 // beacon_cancelled (beaconCancel, beacons.NewCancelOutboxHandler: re-reads the accepted list and re-emits the notices).
 // now nil means time.Now (tests pass a clock).
 func newOutbox(client *firestore.Client, postDeleteJobs posts.PostDeleteJobs, beaconCancel outbox.Handler, log *slog.Logger, now func() time.Time) (*outbox.Outbox, error) {
-	ob := outbox.New(client, outbox.Config{Now: now, OnStuck: stuckReporter(log)})
+	ob := outbox.New(client, outbox.Config{Now: now, BatchSize: outboxBatch, OnStuck: stuckReporter(log)})
 	if err := ob.Handle(posts.PostDeleteOutboxKind, postDeleteOutboxHandler(postDeleteJobs, log)); err != nil {
 		return nil, fmt.Errorf("outbox: %w", err)
 	}
@@ -64,6 +69,24 @@ func postDeleteOutboxHandler(jobs posts.PostDeleteJobs, log *slog.Logger) outbox
 		}
 		return nil
 	}
+}
+
+// emptyGroupKind is the outbox item that deletes a group chat nobody is in any more; its key is the group id.
+const emptyGroupKind = "group_empty"
+
+// registerEmptyGroupCleanup stages an item when the last member leaves a group and deletes the group from the sweep. The
+// request that emptied it deletes it too, so the item usually finds nothing; it is for a long group or a lost request.
+func registerEmptyGroupCleanup(ob *outbox.Outbox, repo *messaging.FirestoreRepo, log *slog.Logger) error {
+	repo.SetEmptyGroupCleanup(func(b store.Batch, gid, uid string) error {
+		return ob.Stage(b, outbox.Entry{Kind: emptyGroupKind, Key: gid, UID: uid})
+	})
+	return ob.Handle(emptyGroupKind, func(ctx context.Context, it outbox.Item) error {
+		if !messaging.ValidID(it.Key) {
+			log.WarnContext(ctx, "outbox_item_dropped", append([]any{"kind", it.Kind, "reason", "malformed_key"}, logger.TraceAttrs(ctx)...)...)
+			return nil
+		}
+		return repo.DeleteEmptyGroup(ctx, it.Key)
+	})
 }
 
 // stuckReporter is Config.OnStuck: one `outbox_item_stuck` ERROR line (kind, uid_hash and the scrubbed cause, never the

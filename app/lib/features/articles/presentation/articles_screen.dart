@@ -99,6 +99,7 @@ import '../../posts/presentation/post_error_messages.dart'
 import '../data/article_local_drafts.dart';
 import '../domain/article.dart';
 import '../domain/articles_repository.dart';
+import 'article_error_messages.dart';
 import 'editor/article_text_controller.dart';
 import 'editor/article_text_direction.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -581,11 +582,11 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
             'This article is being published. Try again in a few minutes.',
           'not_published' =>
             'This article is not published any more. Save and publish it.',
-          _ => error.message,
+          _ => kArticleActionFailedMessage,
         }
       : error is AppException
-      ? error.message
-      : 'Could not load or save this article. Please try again.';
+      ? articleErrorMessage(error)
+      : kArticleActionFailedMessage;
   ArticleDraft get _draft => ArticleDraft(
     id: _record!.draft.id,
     authorId: _record!.draft.authorId,

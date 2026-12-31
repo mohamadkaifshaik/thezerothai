@@ -130,6 +130,40 @@ void main() {
     expect(find.byType(CachedNetworkImage), findsNothing);
   });
 
+  // A post can stay open for longer than its links last.
+  testWidgets('media whose new links ran out too can be loaded again', (
+    tester,
+  ) async {
+    useFailingImageCache();
+    final repo = _ReadPosts();
+    common.MediaRef expired(String name) => common.MediaRef(
+      width: 400,
+      height: 300,
+      url:
+          'https://storage.googleapis.com/demo-media/m/$name.jpg?X-Goog-Date=20200101T000000Z&X-Goog-Expires=300',
+      thumbUrl:
+          'https://storage.googleapis.com/demo-media/m/$name.jpg?X-Goog-Date=20200101T000000Z&X-Goog-Expires=300',
+    );
+    when(() => repo.getPost('p')).thenAnswer(
+      (_) async => pb.PostView(post: pb.Post(media: [expired('new')])),
+    );
+    await tester.pumpWidget(
+      RepositoryProvider<PostsRepository>.value(
+        value: repo,
+        child: MaterialApp(
+          home: PostMedia(postId: 'p', media: [expired('old')]),
+        ),
+      ),
+    );
+    await _letImagesFail(tester);
+    await tester.pumpAndSettle();
+    await _letImagesFail(tester);
+    await tester.pumpAndSettle();
+    verify(() => repo.getPost('p')).called(1);
+
+    expect(find.text('Reload media'), findsOneWidget);
+  });
+
   testWidgets(
     'late media and retry keep the scroll anchor in both directions',
     (tester) async {

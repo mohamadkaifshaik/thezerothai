@@ -381,7 +381,8 @@ func newSweepEnv(t *testing.T, mut ...func(*SweepDeps, *sweepEnv)) *sweepEnv {
 		cache: NewCache(time.Minute, 0, 0), logs: &lockedBuffer{}, now: schedNow,
 	}
 	deps := SweepDeps{
-		Repo: e.repo, Limits: defaultSweepLimits(), Flags: sweepFlags{}, Log: slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		PostingBlocked: func(context.Context, string) (bool, error) { return false, nil },
+		Repo:           e.repo, Limits: defaultSweepLimits(), Flags: sweepFlags{}, Log: slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
 	for _, m := range mut {
 		m(&deps, e)

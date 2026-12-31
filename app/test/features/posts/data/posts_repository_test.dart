@@ -21,6 +21,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fakes/full_disk_timeline_store.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
 
 const _create = '/dzeroth.posts.v1.PostService/CreatePost';
@@ -71,6 +72,35 @@ void main() {
   List<String> cachedIds(TimelineSnapshot s) => [
     for (final p in s.posts) p.post.postId,
   ];
+
+  test('a post the server took is sent, and one it deleted is gone, also when '
+      'this device cannot store it', () async {
+    final full = FullDiskTimelineStore(db);
+    final repo = PostsRepository(
+      apiClient: ApiClient.withTransport(transport),
+      store: full,
+      gate: gate,
+    );
+    answer = (_) => pb.CreatePostResponse(post: postView(9, authorId: 'me'));
+    final sent = await repo.createPost(idempotencyKey: 'k', text: 'hi');
+    expect(sent.post.postId, postView(9).post.postId);
+
+    answer = (_) => pb.DeletePostResponse();
+    final gone = repo.removedPosts.first;
+    await repo.deletePost(postId: 'p', idempotencyKey: 'k2');
+    expect(await gone, 'p');
+
+    answer = (_) =>
+        connect.ConnectException(connect.Code.notFound, 'post not found');
+    await expectLater(repo.getPost('p'), throwsA(isA<NotFoundException>()));
+    await expectLater(repo.getThread('p'), throwsA(isA<NotFoundException>()));
+    expect(full.tried, [
+      'insertOwnPost',
+      'removePost',
+      'removePost',
+      'removePost',
+    ]);
+  });
 
   test(
     'createPost sends the request and prepends to loaded feeds only',

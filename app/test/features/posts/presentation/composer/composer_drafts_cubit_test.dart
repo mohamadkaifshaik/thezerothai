@@ -216,6 +216,17 @@ void main() {
       expect(make().leaveAction, LeaveAction.none);
     });
 
+    test('another label on a saved draft: ask', () async {
+      final cubit = make(labels: true)..textChanged('hello');
+      await cubit.saveDraft();
+      expect(cubit.leaveAction, LeaveAction.none);
+      cubit.contentLabelChanged(PostContentLabel.humor);
+      expect(cubit.leaveAction, LeaveAction.savePrompt);
+      await cubit.saveDraft();
+      expect(cubit.leaveAction, LeaveAction.none);
+      expect((await rows()).single.contentLabel, PostContentLabel.humor);
+    });
+
     test('typed: ask; saved as it stands: leave; edited again: ask', () async {
       final cubit = make();
       cubit.textChanged('hello');
@@ -390,7 +401,7 @@ void main() {
     test('save, discard and load report without the message', () async {
       final cubit = make(store: _LeakyRepository(db, secret));
       cubit.textChanged(secret);
-      expect(await cubit.saveDraft(), DraftSaveResult.skipped);
+      expect(await cubit.saveDraft(), DraftSaveResult.failed);
       await cubit.discardDraft();
       final other = make(store: _LeakyRepository(db, secret));
       expect(

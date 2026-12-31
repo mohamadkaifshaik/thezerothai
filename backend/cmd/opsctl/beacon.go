@@ -238,11 +238,8 @@ func beaconClearArea(ctx context.Context, b *backends, project, beaconID string,
 	return nil
 }
 
-// backfillPageSize is the rows one backfill page scans; backfillMaxPages bounds one run (re-run to continue past it).
-const (
-	backfillPageSize = 400
-	backfillMaxPages = 500
-)
+// backfillPageSize is the rows one backfill page scans.
+const backfillPageSize = 400
 
 // beaconBackfillMembershipTTL is `opsctl beacon backfill-membership-ttl` (audit P1-1): it pages through every
 // beaconMemberships row and stamps expireAt on the ones without it (beacons.MembershipTTLBackfiller). Output is counts
@@ -253,8 +250,7 @@ func beaconBackfillMembershipTTL(ctx context.Context, bf beacons.MembershipTTLBa
 	}
 	var scanned, stamped, dangling int
 	after := ""
-	pages := 0
-	for ; pages < backfillMaxPages; pages++ {
+	for {
 		cctx, cancel := context.WithTimeout(ctx, callTimeout)
 		p, err := bf.BackfillMembershipTTL(cctx, after, backfillPageSize, dryRun, now())
 		cancel()
@@ -271,9 +267,6 @@ func beaconBackfillMembershipTTL(ctx context.Context, bf beacons.MembershipTTLBa
 		verb = "would stamp"
 	}
 	fmt.Fprintf(out, "memberships_scanned=%d\nmemberships_%s_from_beacon=%d\nmemberships_%s_dangling=%d\n", scanned, strings.ReplaceAll(verb, " ", "_"), stamped, strings.ReplaceAll(verb, " ", "_"), dangling)
-	if after != "" {
-		fmt.Fprintf(out, "stopped after %d pages; run it again to continue (stamped rows are skipped)\n", pages)
-	}
 	fmt.Fprintf(out, "audit: beacon backfill-membership-ttl project=%s at=%s dry_run=%t scanned=%d stamped=%d dangling=%d\n", project, now().UTC().Format(time.RFC3339), dryRun, scanned, stamped, dangling)
 	return nil
 }
@@ -287,8 +280,7 @@ func beaconRestampAreas(ctx context.Context, rs beacons.AreaRestamper, cat locat
 	}
 	var scanned, withArea, restamped, unresolved int
 	after := ""
-	pages := 0
-	for ; pages < backfillMaxPages; pages++ {
+	for {
 		cctx, cancel := context.WithTimeout(ctx, callTimeout)
 		p, err := rs.RestampAreas(cctx, cat, after, backfillPageSize, dryRun, now())
 		cancel()
@@ -305,9 +297,6 @@ func beaconRestampAreas(ctx context.Context, rs beacons.AreaRestamper, cat locat
 		verb = "would_restamp"
 	}
 	fmt.Fprintf(out, "catalogue_version=%d\nbeacons_scanned=%d\nplans_live_with_area=%d\nplans_%s=%d\nplans_area_unresolved=%d\n", cat.Version(), scanned, withArea, verb, restamped, unresolved)
-	if after != "" {
-		fmt.Fprintf(out, "stopped after %d pages; run it again to continue (plans in step are skipped)\n", pages)
-	}
 	fmt.Fprintf(out, "audit: beacon restamp-areas project=%s at=%s dry_run=%t catalogue_version=%d scanned=%d restamped=%d unresolved=%d\n", project, now().UTC().Format(time.RFC3339), dryRun, cat.Version(), scanned, restamped, unresolved)
 	return nil
 }

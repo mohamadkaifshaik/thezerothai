@@ -70,16 +70,16 @@ type request struct {
 	Website string `json:"website"`
 }
 
-// Response codes the landing page maps to copy.
+// Response codes the landing page maps to copy. There is no code for an address that was already on the list: anyone can
+// type anyone's address, so every accepted signup is answered alike.
 const (
-	codeSubscribed        = "subscribed"
-	codeAlreadySubscribed = "already_subscribed"
-	codeInvalidEmail      = "invalid_email"
-	codeInvalidPlatform   = "invalid_platform"
-	codeBadRequest        = "bad_request"
-	codeForbidden         = "forbidden_origin"
-	codeRateLimited       = "rate_limited"
-	codeUnavailable       = "unavailable"
+	codeSubscribed      = "subscribed"
+	codeInvalidEmail    = "invalid_email"
+	codeInvalidPlatform = "invalid_platform"
+	codeBadRequest      = "bad_request"
+	codeForbidden       = "forbidden_origin"
+	codeRateLimited     = "rate_limited"
+	codeUnavailable     = "unavailable"
 )
 
 type response struct {
@@ -162,12 +162,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusServiceUnavailable, response{Status: codeUnavailable})
 		return
 	}
-	code, st := codeAlreadySubscribed, http.StatusOK
 	if out.Created {
-		code, st = codeSubscribed, http.StatusCreated
 		h.d.Log.InfoContext(r.Context(), "waitlist signup", "doc_hash", docHash(email), "platform", out.Platform)
 	}
-	reply(w, st, response{Status: code, Platform: string(out.Platform)})
+	// The store asked for, not the one stored: that would say the address was listed for the other.
+	reply(w, http.StatusOK, response{Status: codeSubscribed, Platform: string(platform)})
 }
 
 // docHash is the log pseudonym of a signup: keyed, because DocID is a plain hash and anyone can hash an address they know.
@@ -226,10 +225,9 @@ func writeJSON(w http.ResponseWriter, status int, v response) {
 
 // pageText is what a person who sent the form without scripts reads, by response code.
 var pageText = map[string]string{
-	codeSubscribed:        "You are on the list. We will write once, when the app is out.",
-	codeAlreadySubscribed: "You were already on the list. We will write once, when the app is out.",
-	codeInvalidEmail:      "That email address does not look right. Go back and check it.",
-	codeRateLimited:       "Too many tries. Please wait a little and try again.",
+	codeSubscribed:   "You are on the list. We will write once, when the app is out.",
+	codeInvalidEmail: "That email address does not look right. Go back and check it.",
+	codeRateLimited:  "Too many tries. Please wait a little and try again.",
 }
 
 var page = template.Must(template.New("waitlist").Parse(`<!DOCTYPE html>

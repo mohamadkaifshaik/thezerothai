@@ -63,6 +63,7 @@ class FullStoryPill extends StatelessWidget {
       child: Semantics(
         button: true,
         label: '$label. Opens the full story.',
+        onTap: onTap,
         excludeSemantics: true,
         // The pill draws 36 dp tall; the space above and below it takes taps
         // too, so the target is the full 48 dp.

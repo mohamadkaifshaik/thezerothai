@@ -229,3 +229,19 @@ func TestListFollowers_ExactMultipleEndsWithEmptyPage(t *testing.T) {
 		t.Fatalf("p3 = %v %q %v", uidsOf(p3), p3.NextPageToken, err)
 	}
 }
+
+// Past the blockedBy cap the caller's own document no longer names everyone who blocked them. A list must ask the rows'
+// documents then, as search and the own lists do, or it shows people who blocked the caller.
+func TestListFollowers_HidesBlockersPastTheCap(t *testing.T) {
+	repo, dir := followersFixture(3)
+	repo.snapshots["uid-1"] = Snapshot{BlockedByOverflow: true}
+	repo.snapshots["f02"] = Snapshot{Blocked: map[string]bool{"uid-1": true}}
+	svc := newTestServiceWithDirectory(repo, dir, Deps{})
+	page, err := svc.ListFollowers(context.Background(), "uid-1", "uid-t", 20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(uidsOf(page)); got != "[f03 f01]" {
+		t.Errorf("rows = %s, want the follower who blocked the caller left out", got)
+	}
+}

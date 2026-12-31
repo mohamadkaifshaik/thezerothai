@@ -5,6 +5,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -282,5 +283,30 @@ func TestResolveCase_AccountEnforced(t *testing.T) {
 	h, err := repo.AccountHistory(ctx, Case{TargetType: TargetPost, TargetOwnerID: "owner-e"})
 	if err != nil || len(h) != 1 || h[0].Kind != EnforceWarn {
 		t.Fatalf("history = %+v %v", h, err)
+	}
+}
+
+// The account's live restrictions are rebuilt from its decisions on every change. With more decisions than one read returns,
+// the newest are the ones that count: an old warning must not push a live restriction out of the summary.
+func TestRestrictions_ManyOldDecisionsKeepTheLiveOne(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	for i := range MaxMyEnforcements { // ids that sort before any other
+		e := Enforcement{UID: "owner-busy", Kind: EnforceWarn, RuleCode: "SPAM", CreatedAt: enfIT0.Add(-time.Duration(i+1) * 24 * time.Hour), Appeal: AppealNone}
+		if _, err := repo.enforcementRef(fmt.Sprintf("0%031d", i)).Set(ctx, toEnforcementDoc(e)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cs, mod := claimedCase(t, repo, pidN(909), "owner-busy")
+	for i, p := range []EnforceParams{{Kind: EnforceRestrictPosting, Days: 7}, {Kind: EnforceWarn}} {
+		p.CaseID, p.RuleCode, p.Now = cs.ID, "SPAM", enfIT0.Add(time.Duration(i+1)*time.Minute)
+		p.IdempotencyKey = fmt.Sprintf("enforce-many-old-%04d", i)
+		if _, _, err := repo.EnforceAccount(ctx, mod, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r, err := repo.Restrictions(ctx, "owner-busy"); err != nil || !r.Posting(enfIT0.Add(time.Hour)) {
+		t.Fatalf("restrictions = %+v, %v; the later warning lifted a live posting restriction", r, err)
 	}
 }

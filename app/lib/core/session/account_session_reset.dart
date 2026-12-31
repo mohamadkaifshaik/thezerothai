@@ -35,6 +35,9 @@
 /// - Rate-limit holds of `PostsRepository` and `ConnectSearchRepository`,
 ///   released by their `clearSession` steps here: a daily search limit would
 ///   otherwise refuse the next account until midnight without sending a call.
+/// - What a post was last read with, kept outside a repository: its signed
+///   media links (`forgetFetchedMedia`) and the previews of links to our own
+///   posts and profiles (`forgetInternalLinkPreviews`).
 /// - `IdentityRepository`'s remembered refusals (the 10-minute "Protect your
 ///   posts" backoff, `profile_extras`, handle suggestions), released by its
 ///   `clearSession` step here so they never carry over to the next account.

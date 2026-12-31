@@ -249,9 +249,14 @@ func (s *Server) rejectEphemeralProd(w http.ResponseWriter) bool {
 }
 
 // requireWriteUnlockedFor is the prod lock of a write to prof, whichever environment is active: a prod profile is
-// writable only once the founder typed its project ID in this session. Otherwise it writes the 403 and returns false.
+// writable only once the founder typed its project ID in this session, and another profile never while it points at prod.
+// Otherwise it writes the 403 and returns false.
 func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile) bool {
 	if prof.Name != EnvProd {
+		if reason := s.pointsAtProd(prof); reason != "" {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": reason})
+			return false
+		}
 		return true
 	}
 	if s.rejectEphemeralProd(w) {

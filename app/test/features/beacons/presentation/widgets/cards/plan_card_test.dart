@@ -1,6 +1,7 @@
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/plan_seats.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/join_note_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -107,6 +108,40 @@ void main() {
     expect(find.byType(AppAvatar), findsOneWidget);
     expect(tester.widget<AppAvatar>(find.byType(AppAvatar)).name, 'Orla');
     expect(server.calls.where((c) => c.startsWith('people')), isEmpty);
+  });
+
+  testWidgets('someone who left the plan no longer sees who is going', (
+    tester,
+  ) async {
+    server.going[kBeaconIdA] = [participant(userId: 'one', name: 'Aanya Rao')];
+    final going = beaconView(startAt: start, accepted: 2)
+      ..viewer = pb.ViewerState(
+        participantState: pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED,
+        canLeave: true,
+      );
+    final shown = ValueNotifier(going);
+    addTearDown(shown.dispose);
+    await pumpPlansRouter(
+      tester,
+      beacons: server,
+      routes: [
+        GoRoute(
+          path: '/plans',
+          builder: (_, _) => Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              builder: (_, view, _) => PlanSeats(view: view),
+            ),
+          ),
+        ),
+      ],
+    );
+    expect(find.byType(AppAvatar), findsNWidgets(2));
+
+    shown.value = beaconView(startAt: start, accepted: 1);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppAvatar), findsOneWidget);
+    expect(tester.widget<AppAvatar>(find.byType(AppAvatar)).name, 'Orla');
   });
 
   testWidgets('the host sees who is going', (tester) async {

@@ -576,3 +576,56 @@ func TestFirestoreRepo_FairScoring(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A deleted post gives back every like it carried. They go in batches, not one write each: DeletePost waits for this, and a
+// post with thousands of likes would never finish.
+func TestRevokeContentEvents_TakesAwardsBackInBatches(t *testing.T) {
+	repo, client := newIntegrationRepo(t)
+	ctx := context.Background()
+	const awards = 120
+	first := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	creator, post, kept := itUID("creator"), "1000000000000000951", "1000000000000000952"
+	if _, _, err := repo.SetProfile(ctx, creator, itKey(t), "h", RankingProfile{UID: creator, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", UpdatedAt: first}, first); err != nil {
+		t.Fatal(err)
+	}
+	record := func(actor, content string, at time.Time) {
+		t.Helper()
+		p, ok := ScoreDeltaFor(EngagementInput{CreatorUID: creator, ActorUID: actor, ContentID: content, Kind: EventPostLike, At: at})
+		if !ok {
+			t.Fatal("a like is not scored")
+		}
+		if got, err := repo.RecordScoreEvent(ctx, p); err != nil || !got {
+			t.Fatalf("record = %v, %v", got, err)
+		}
+	}
+	for i := range awards { // over two days
+		record(fmt.Sprintf("fan-%03d", i), post, first.Add(time.Duration(i%2)*24*time.Hour))
+	}
+	record("fan-kept", kept, first)
+	days := []string{ISTDay(first), ISTDay(first.Add(24 * time.Hour))}
+
+	if n, err := repo.RevokeContentEvents(ctx, post); err != nil || n != awards {
+		t.Fatalf("RevokeContentEvents = %d, %v, want %d", n, err, awards)
+	}
+	one, _ := ScoreDeltaFor(EngagementInput{CreatorUID: creator, ActorUID: "fan-kept", ContentID: kept, Kind: EventPostLike, At: first})
+	if b, err := repo.GetCreatorWindowScore(ctx, creator, days); err != nil || b.TotalPoints != one.Delta.TotalPoints {
+		t.Fatalf("points left = %+v, %v, want only the other post's like", b, err)
+	}
+	docs, err := client.Collection(colEvents).Where("contentId", "==", post).Documents(ctx).GetAll()
+	if err != nil || len(docs) != awards {
+		t.Fatalf("%d ledger entries, %v", len(docs), err)
+	}
+	commits := map[time.Time]bool{}
+	for _, d := range docs {
+		if revoked, _ := d.DataAt("revoked"); revoked != true {
+			t.Fatalf("award %s is still live", d.Ref.ID)
+		}
+		commits[d.UpdateTime] = true
+	}
+	if len(commits) > 2 {
+		t.Fatalf("%d awards took %d commits, want at most 2", awards, len(commits))
+	}
+	if n, err := repo.RevokeContentEvents(ctx, post); err != nil || n != 0 {
+		t.Fatalf("a second run took back %d, %v", n, err)
+	}
+}

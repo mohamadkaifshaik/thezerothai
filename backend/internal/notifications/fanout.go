@@ -573,7 +573,7 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 			// marker write is a retry too (the redelivery then finds no marker and the push is lost, as before).
 			out.PushRetry++
 			if !pd.resumed {
-				if err := retryStore.SetPushPending(ctx, pd.uid, pd.rowID, true); err != nil {
+				if err := markPush(ctx, retryStore, pd.uid, pd.rowID, true); err != nil {
 					errs = append(errs, fmt.Errorf("push pending: %w", err))
 					continue
 				}
@@ -599,13 +599,24 @@ func (f *Fanout) rowPush(e Event, rowID, r string, ap identity.Profile) Push {
 	return p
 }
 
+// markTimeout bounds a push-pending write that no longer has the delivery's own time.
+const markTimeout = 2 * time.Second
+
+// markPush writes the push-pending marker also when the delivery ran out of time: that is when a push is most likely owed,
+// and without the marker the redelivery sees only a duplicate row.
+func markPush(ctx context.Context, store PushRetryStore, uid, rowID string, pending bool) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), markTimeout)
+	defer cancel()
+	return store.SetPushPending(ctx, uid, rowID, pending)
+}
+
 // settlePush clears the push-pending marker of a resumed row once its push is settled (sent, skipped by a preference
 // or a limit, or given up on the last retrying attempt). A failed clear only costs one more read on a later redelivery.
 func (f *Fanout) settlePush(ctx context.Context, store PushRetryStore, uid, rowID string, resumed bool) {
 	if !resumed || store == nil || rowID == "" {
 		return
 	}
-	if err := store.SetPushPending(ctx, uid, rowID, false); err != nil {
+	if err := markPush(ctx, store, uid, rowID, false); err != nil {
 		f.d.Log.WarnContext(ctx, "notification_push_pending_clear_failed", "uid_hash", logger.HashUID(uid), "row_hash", logger.HashUID(rowID))
 	}
 }

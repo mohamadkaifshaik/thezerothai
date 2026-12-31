@@ -215,40 +215,46 @@ class _AttachmentTileState extends State<AttachmentTile> {
   /// tap during the auto-open) before it shows does not open another.
   bool _opening = false;
 
-  Future<void> _edit(BuildContext context) async {
+  /// One editor or preview at a time, also while its file is still being read:
+  /// a second tap must not open another over it.
+  Future<void> _once(Future<void> Function() open) async {
     if (_opening) return;
     _opening = true;
     try {
-      final cubit = context.read<AttachmentsCubit>();
-      final id = attachment.id;
-      final source = cubit.previewOf(id);
-      // Save to gallery only where it works (Android). Asked here, so an
-      // editor opened right after the pick never misses it.
-      final canSave =
-          source != null &&
-          await canSavePhotoToGallery().catchError((Object _) => false);
-      if (!context.mounted) return;
-      final result = await showPhotoEditor(
-        context,
-        source: source,
-        preview: attachment.previewBytes,
-        initialEdit: cubit.editOf(id),
-        initialAlt: attachment.altText,
-        isGif: attachment.isGif,
-        warning: _shape == null ? null : thinPhotoLine(_shape!),
-        onSaveToGallery: canSave
-            ? (edit) async =>
-                  savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
-            : null,
-      );
-      if (result != null && !cubit.isClosed) {
-        cubit.applyEdit(id, result.edit, result.altText);
-      }
-      if (mounted) _altFocus.requestFocus();
+      await open();
     } finally {
       _opening = false;
     }
   }
+
+  Future<void> _edit(BuildContext context) => _once(() async {
+    final cubit = context.read<AttachmentsCubit>();
+    final id = attachment.id;
+    final source = cubit.previewOf(id);
+    // Save to gallery only where it works (Android). Asked here, so an
+    // editor opened right after the pick never misses it.
+    final canSave =
+        source != null &&
+        await canSavePhotoToGallery().catchError((Object _) => false);
+    if (!context.mounted) return;
+    final result = await showPhotoEditor(
+      context,
+      source: source,
+      preview: attachment.previewBytes,
+      initialEdit: cubit.editOf(id),
+      initialAlt: attachment.altText,
+      isGif: attachment.isGif,
+      warning: _shape == null ? null : thinPhotoLine(_shape!),
+      onSaveToGallery: canSave
+          ? (edit) async =>
+                savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
+          : null,
+    );
+    if (result != null && !cubit.isClosed) {
+      cubit.applyEdit(id, result.edit, result.altText);
+    }
+    if (mounted) _altFocus.requestFocus();
+  });
 
   /// Reopens the editor with every edit restored: on the picked file when
   /// there is one (each Next re-encodes it), else on the posted clip.
@@ -475,7 +481,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                         backgroundColor: colors.surface.withValues(alpha: 0.7),
                         minimumSize: const Size.square(AppSpacing.minTapTarget),
                       ),
-                      onPressed: () => _editVideo(context),
+                      onPressed: () => _once(() => _editVideo(context)),
                     ),
                   ),
                 if (videoImage != null && preview != null && !busy && !problem)
@@ -483,37 +489,39 @@ class _AttachmentTileState extends State<AttachmentTile> {
                     child: IconButton.filled(
                       tooltip: 'Preview video',
                       icon: const DzIcon(DzIcons.play),
-                      onPressed: () => withVideoPreview(videoImage.fullBytes, (
-                        videoPath,
-                      ) async {
-                        if (!context.mounted) return;
-                        await showAppDialog<void>(
-                          context: context,
-                          maxWidth: AppSize.alertDialogMax,
-                          builder: (context) {
-                            return AppDialog(
-                              title: 'Preview',
-                              body: AspectRatio(
-                                aspectRatio:
-                                    videoImage.width / videoImage.height,
-                                child: PostVideo(
-                                  url: videoPath,
-                                  poster: Image.memory(preview),
-                                  previewController: () =>
-                                      pickedVideoController(videoPath),
+                      onPressed: () => _once(
+                        () => withVideoPreview(videoImage.fullBytes, (
+                          videoPath,
+                        ) async {
+                          if (!context.mounted) return;
+                          await showAppDialog<void>(
+                            context: context,
+                            maxWidth: AppSize.alertDialogMax,
+                            builder: (context) {
+                              return AppDialog(
+                                title: 'Preview',
+                                body: AspectRatio(
+                                  aspectRatio:
+                                      videoImage.width / videoImage.height,
+                                  child: PostVideo(
+                                    url: videoPath,
+                                    poster: Image.memory(preview),
+                                    previewController: () =>
+                                        pickedVideoController(videoPath),
+                                  ),
                                 ),
-                              ),
-                              actions: [
-                                AppPillButton(
-                                  label: 'Close',
-                                  variant: AppButtonVariant.outline,
-                                  onPressed: () => Navigator.pop(context),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }),
+                                actions: [
+                                  AppPillButton(
+                                    label: 'Close',
+                                    variant: AppButtonVariant.outline,
+                                    onPressed: () => Navigator.pop(context),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        }),
+                      ),
                     ),
                   ),
                 if (_editable && !attachment.isGif)

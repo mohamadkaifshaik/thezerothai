@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -108,6 +110,28 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
     topic: _topic,
   );
 
+  bool get _dirty {
+    final before = _cubit.existing;
+    return _name.text.trim() != (before?.name ?? '').trim() ||
+        _description.text.trim() != (before?.description ?? '').trim() ||
+        _private != (before?.isPrivate ?? true) ||
+        _topic != (before?.topic ?? pb.ListTopic.LIST_TOPIC_UNSPECIFIED);
+  }
+
+  /// Close, Back and a tap beside the dialog: nothing written leaves at once,
+  /// the rest asks first, and a save on its way is waited for.
+  Future<void> _close() async {
+    if (_cubit.state.busy) return;
+    if (_dirty &&
+        !await showAppDiscardConfirm(
+          context,
+          message: 'What you wrote about this list will not be saved.',
+        )) {
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _confirmDelete() async {
     final yes = await showAppAlertConfirm(
       context,
@@ -133,13 +157,13 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
       listener: (context, state) => Navigator.of(context).pop(state.outcome),
       builder: (context, state) {
         final busy = state.busy;
-        return Column(
+        final form = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AppBackHeader(
               title: editing ? 'Edit list' : 'Create a list',
               close: true,
-              onBack: busy ? null : () => Navigator.of(context).pop(),
+              onBack: busy ? null : _close,
               actions: [
                 AppPillButton(
                   label: 'Save',
@@ -253,6 +277,13 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
               ),
             ),
           ],
+        );
+        return PopScope(
+          canPop: !busy && !_dirty,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_close());
+          },
+          child: form,
         );
       },
     );

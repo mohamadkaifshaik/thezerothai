@@ -161,7 +161,7 @@ for saving 15,000 emoji code points without truncation. Posting itself remains
 Articles, billing and API-server unit suites pass. All 25 draft repository tests
 report passed; the Flutter native process then returns invalid-handle status
 0xC0000008, so this is not a clean command-exit result. Stable Go build cache for
-local verification: `C:\Users\skmk1\.cache\dzeroth-go-build`; the default otherwise
+local verification: `C:\Users\<you>\.cache\dzeroth-go-build`; the default otherwise
 resolves to a sandbox-specific directory and repeatedly recompiles dependencies.
 Emulator launch was retried and still exited before any integration test evidence.
 Targeted Dart analysis and whitespace checks pass. `make ci` was retried after

@@ -11,8 +11,8 @@ says where they are stored, what protects the endpoint, and how to send the laun
   address, so a repeat signup never creates a duplicate. Fields: `email`, `platform` (`android`, `ios` or `both`),
   `source` (which button: `hero_play`, `hero_appstore`, `download`, `nav`, `footer`, ...), `status`
   (`subscribed` or `notified`), `createdAt`, `updatedAt`, `notifiedAndroidAt`, `notifiedIOSAt`.
-- A second signup with the same email answers `already_subscribed` (HTTP 200) and widens the platform to `both` when
-  it differs. Nothing else changes.
+- A second signup with the same email widens the platform to `both` when it differs. Nothing else changes, and the
+  answer is the one a new address gets (`subscribed`), so nobody can use the form to check who is on the list.
 - The entry has no uid and is not linked to an account, so it is not part of the account export or erasure. An
   unsubscribe or erasure request is served by `opsctl waitlist remove`.
 

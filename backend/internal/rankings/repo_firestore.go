@@ -423,65 +423,115 @@ func (r *FirestoreRepo) RevokeScoreEvent(ctx context.Context, eventKeys []string
 	return revoked, err
 }
 
-// RevokeContentEvents uses bounded pages. Revoked awards are skipped on redelivery.
+// revokePage is how many awards RevokeContentEvents takes back in one transaction.
+const revokePage = 100
+
+// RevokeContentEvents takes the awards back a page at a time, each page in one transaction: DeletePost waits for this.
+// Revoked awards are skipped on redelivery.
 func (r *FirestoreRepo) RevokeContentEvents(ctx context.Context, postID string) (int, error) {
 	if postID == "" {
 		return 0, nil
 	}
-	const page = 100
 	n := 0
 	for _, field := range []string{"contentId", "sourceId"} {
-		base := r.client.Collection(colEvents).Where(field, "==", postID).OrderBy(firestore.DocumentID, firestore.Asc).Limit(page)
+		base := r.client.Collection(colEvents).Where(field, "==", postID).OrderBy(firestore.DocumentID, firestore.Asc).Limit(revokePage)
 		q := base
 		for {
 			docs, err := q.Documents(ctx).GetAll()
 			if err != nil {
 				return n, fmt.Errorf("rankings: list awards: %w", err)
 			}
+			var live []*firestore.DocumentRef
 			for _, d := range docs {
 				var entry LedgerEntry
 				if err := d.DataTo(&entry); err != nil {
 					return n, err
 				}
-				if entry.Revoked {
-					continue
-				}
-				ref := d.Ref
-				var done bool
-				err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-					done = false
-					snap, err := tx.Get(ref)
-					if status.Code(err) == codes.NotFound {
-						return nil
-					}
-					if err != nil {
-						return err
-					}
-					var le LedgerEntry
-					if leErr := snap.DataTo(&le); leErr != nil {
-						return leErr
-					}
-					if le.Revoked || le.CreatorUID == "" || (le.ContentID != postID && le.SourceID != postID) {
-						return err
-					}
-					done, err = r.revokeInTx(tx, ref, le)
-					return err
-				})
-				if err != nil {
-					return n, err
-				}
-				if done {
-					n++
+				if !entry.Revoked {
+					live = append(live, d.Ref)
 				}
 			}
-
-			if len(docs) < page {
+			took, err := r.revokeAwards(ctx, live, postID)
+			n += took
+			if err != nil {
+				return n, err
+			}
+			if len(docs) < revokePage {
 				break
 			}
 			q = base.StartAfter(docs[len(docs)-1].Ref.ID)
 		}
 	}
 	return n, nil
+}
+
+// revokeAwards takes back those of refs (at most revokePage) that postID still carries, in one transaction: each day is
+// read and written once. All reads come before the writes.
+func (r *FirestoreRepo) revokeAwards(ctx context.Context, refs []*firestore.DocumentRef, postID string) (took int, err error) {
+	if len(refs) == 0 {
+		return 0, nil
+	}
+	err = r.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		took = 0
+		snaps, err := tx.GetAll(refs)
+		if err != nil {
+			return err
+		}
+		var awards []*firestore.DocumentRef
+		byDay := map[string][]LedgerEntry{}
+		for _, s := range snaps {
+			if !s.Exists() {
+				continue
+			}
+			var le LedgerEntry
+			if err := s.DataTo(&le); err != nil {
+				return err
+			}
+			if le.Revoked || le.CreatorUID == "" || (le.ContentID != postID && le.SourceID != postID) {
+				continue
+			}
+			awards = append(awards, s.Ref)
+			id := dailyID(le.CreatorUID, le.Day, le.RegionEpoch)
+			byDay[id] = append(byDay[id], le)
+		}
+		if len(awards) == 0 {
+			return nil
+		}
+		var dayRefs []*firestore.DocumentRef
+		for id := range byDay {
+			dayRefs = append(dayRefs, r.client.Collection(colDaily).Doc(id))
+		}
+		days, err := tx.GetAll(dayRefs)
+		if err != nil {
+			return err
+		}
+		for _, s := range days {
+			if !s.Exists() {
+				continue
+			}
+			day, err := decodeDaily(s)
+			if err != nil {
+				return err
+			}
+			for _, le := range byDay[s.Ref.ID] {
+				day.revoke(le)
+			}
+			if err := tx.Set(s.Ref, day); err != nil {
+				return err
+			}
+		}
+		for _, ref := range awards {
+			if err := tx.Update(ref, []firestore.Update{{Path: "revoked", Value: true}}); err != nil {
+				return err
+			}
+		}
+		took = len(awards)
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("rankings: take back awards: %w", err)
+	}
+	return took, nil
 }
 
 // revokeInTx subtracts le.Delta from its day and marks the ledger entry revoked. Reads the day first (all reads

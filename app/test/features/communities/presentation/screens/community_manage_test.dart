@@ -233,6 +233,19 @@ void main() {
       expect(find.text('Nothing to review'), findsOneWidget);
     });
 
+    testWidgets('a key held down answers one post, not every post', (
+      tester,
+    ) async {
+      final rig = await open(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyD);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyD);
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyD);
+      expect(rig.server.count('decline:'), 1);
+      expect(find.text('Second'), findsOneWidget);
+    });
+
     testWidgets('the keys do nothing on another tab', (tester) async {
       final rig = await open(tester);
       await tapCommunityTab(tester, 'Members');
@@ -300,6 +313,36 @@ void main() {
         find.textContaining('Reply hidden by a deleted account'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a post that could not be read says so and is read again', (
+      tester,
+    ) async {
+      final rig = _rig();
+      rig.server.hidden = [pb.HiddenCommunityPost(postId: '903')];
+      var offline = true;
+      when(() => rig.posts.getPost('903')).thenAnswer((_) async {
+        if (offline) throw const NetworkException('offline');
+        return posts.PostView(
+          post: posts.Post(postId: '903', text: 'Buy my easel'),
+        );
+      });
+      await rig.pump(
+        tester,
+        location: '${AppRouter.communityPath(kRigCommunityId)}/hidden-posts',
+        width: 360,
+      );
+      expect(find.text("Couldn't load this post."), findsOneWidget);
+      expect(_pill('Restore'), findsOneWidget, reason: 'it still restores');
+
+      offline = false;
+      await tester.fling(
+        find.text("Couldn't load this post."),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Buy my easel'), findsOneWidget);
     });
 
     testWidgets('Restore takes the post out; a failure keeps it', (

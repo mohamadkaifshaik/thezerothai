@@ -4,6 +4,7 @@ import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/rate_limit_hold.dart';
+import '../../../core/storage/after_server.dart';
 import '../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../domain/notification_prefs.dart';
@@ -269,7 +270,7 @@ class NotificationsRepository {
     );
     if (!response.hasSeenAt()) return null;
     final seenAt = response.seenAt.toDateTime();
-    await _store.setSeenAt(seenAt, session: session);
+    await storeAfterServer(() => _store.setSeenAt(seenAt, session: session));
     return seenAt;
   }
 

@@ -685,6 +685,7 @@ class _VoteRow extends StatelessWidget {
         selected: selected,
         button: true,
         label: 'Rate $label, $votes${selected ? ', your rating' : ''}',
+        onTap: tap,
         excludeSemantics: true,
         child: selected
             ? AppPillButton(

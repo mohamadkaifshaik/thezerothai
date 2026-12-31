@@ -262,4 +262,26 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(server.calls, ['get']);
   });
+
+  testWidgets('a plan that could not load offers Retry, and Retry loads it', (
+    tester,
+  ) async {
+    seed(canManage: false);
+    server.refusals.add(const NetworkException('offline'));
+    await open(tester);
+    expect(find.text('Ann'), findsNothing);
+
+    await tester.tap(find.widgetWithText(AppPillButton, 'Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ann'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('a plan that is gone offers no Retry', (tester) async {
+    await open(tester);
+
+    expect(find.text('This plan is unavailable.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
 }

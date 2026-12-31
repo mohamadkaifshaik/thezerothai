@@ -878,20 +878,19 @@ module "apikeys" {
     "http://localhost:8080/*",
   ]
 
-  # Baseline every Firebase app needs (Identity Toolkit + Token Service for
-  # Auth, Installations for anonymous install IDs — required by App Check,
-  # which Android/iOS activate; harmless, no PII, if unused). Everything else
-  # Firebase auto-added (Firestore, Realtime DB, Storage, ML Kit, Remote
-  # Config, sqladmin, ...) is dropped: the app's pubspec.yaml only depends on
-  # firebase_core + firebase_auth + firebase_app_check (verified against
-  # app/pubspec.yaml and app/lib/app/bootstrap.dart 2026-09-27) — Firestore is
-  # server-side only (Go Admin SDK), and media uploads go straight to plain
-  # GCS via signed URLs, never through the Firebase Storage SDK.
+  # What the web app's Firebase packages call: Identity Toolkit + Token Service
+  # for Auth, Installations and FCM registration for push, App Check. Everything
+  # else Firebase auto-added (Firestore, Realtime DB, Storage, ML Kit, Remote
+  # Config, sqladmin, ...) is dropped: Firestore is server-side only (Go Admin
+  # SDK), and media uploads go straight to plain GCS via signed URLs, never
+  # through the Firebase Storage SDK. app/test/guards/web_api_key_guard_test.dart
+  # fails when a package needs a service this list lacks.
   browser_api_targets = [
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
     "firebaseappcheck.googleapis.com", # the web app exchanges its reCAPTCHA token here (bootstrap.dart)
+    "fcmregistrations.googleapis.com", # web push gets its device token here (push_messaging.dart)
   ]
 
   # The same set: Android/iOS call FirebaseAppCheck.activate() with real

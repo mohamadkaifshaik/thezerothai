@@ -3,6 +3,8 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,6 +45,56 @@ func TestPreviewMediaSignsServingReferences(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("signed %d times, want 2", calls)
+	}
+}
+
+// A post of twenty photos has forty references. They are signed together, and all of them share one budget: when IAM is slow
+// the page goes out with its fallbacks instead of waiting for each in turn.
+func TestPreviewMediaSignsAPageTogether(t *testing.T) {
+	const base = "https://storage.googleapis.com/test-media"
+	page := func(kind string, n int) []string {
+		refs := make([]string, n)
+		for i := range refs {
+			refs[i] = fmt.Sprintf("%s/m/%s%018d.jpg", base, kind, i)
+		}
+		return refs
+	}
+	slow := func(delay time.Duration) previewMedia {
+		return newPreviewMedia(base, func(ctx context.Context, object string, _ time.Duration) (string, error) {
+			select {
+			case <-time.After(delay):
+				return "signed:" + object, nil
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+		}, nil)
+	}
+
+	start := time.Now()
+	refs := append(page("1", 40), "", "https://lh3.googleusercontent.com/a/photo")
+	got := slow(20*time.Millisecond).signAll(context.Background(), refs...)
+	if took := time.Since(start); took > 400*time.Millisecond {
+		t.Errorf("40 references took %s, want them signed together", took.Round(time.Millisecond))
+	}
+	for _, raw := range refs[:40] {
+		if got[raw] != "signed:"+strings.TrimPrefix(raw, base+"/") {
+			t.Fatalf("%s = %q, want it signed", raw, got[raw])
+		}
+	}
+	if got[""] != "" || got[refs[41]] != refs[41] {
+		t.Errorf("references outside the bucket were rewritten: %q %q", got[""], got[refs[41]])
+	}
+
+	p := slow(time.Minute)
+	p.budget = 50 * time.Millisecond
+	start = time.Now()
+	for raw, u := range p.signAll(context.Background(), page("2", 40)...) {
+		if u != "" {
+			t.Fatalf("%s = %q, want blank: it was not signed in time", raw, u)
+		}
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("a page whose references cannot be signed took %s, want its 50ms budget", took.Round(time.Millisecond))
 	}
 }
 
