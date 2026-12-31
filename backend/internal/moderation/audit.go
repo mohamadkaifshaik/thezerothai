@@ -243,8 +243,8 @@ func reportState(st Status, res Resolution) string {
 const deletedAccount = "deleted"
 
 // purgeStaffAndAudit is the account-deletion part of the audit model (run by PurgeReporter once the account's reports
-// are anonymised). It deletes staffRoles/{uid}, purges the account from moderation cases (purgeCases) and from
-// enforcements (purgeEnforcements), and in every audit entry that names the account (as the staff actor, or as an
+// are anonymised). It deletes staffRoles/{uid}, purges the account from moderation cases (purgeCases), from
+// enforcements (purgeEnforcements) and from reporter scores and challenges (purgeReviewData), and in every audit entry that names the account (as the staff actor, or as an
 // ACCOUNT or STAFF target) replaces the uid with "deleted". That is the only update any code path makes to an audit
 // entry: the action, states, reason, note and time stay, so the decision record survives without the identity. One
 // page per kind per call; updated entries leave the queries, so the step converges and is self-resuming.
@@ -291,5 +291,9 @@ func (r *FirestoreRepo) purgeStaffAndAudit(ctx context.Context, uid string, cp C
 	if err != nil {
 		return cp, false, err
 	}
-	return cp, done && casesDone && enfDone, nil
+	reviewDone, err := r.purgeReviewData(ctx, uid)
+	if err != nil {
+		return cp, false, err
+	}
+	return cp, done && casesDone && enfDone && reviewDone, nil
 }

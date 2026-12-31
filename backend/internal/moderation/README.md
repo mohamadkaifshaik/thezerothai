@@ -24,6 +24,7 @@ Reports, the cases made from them, decisions against accounts, appeals, staff ro
 | `article.go`, `beacon.go`, `community.go`, `list.go`, `message.go` | One file per kind of thing that can be reported |
 | `integrity.go`, `linkrisk.go` | How much a report weighs, and warning signs in links |
 | `challenges.go`, `challenges_server.go`, `challenges_firestore.go` | Content challenges |
+| `purge_review.go` | What account deletion removes from reporter scores, reviewers and challenges |
 | `repo_firestore.go`, `export.go` | Storage and export |
 
 <details><summary>RPCs</summary>
