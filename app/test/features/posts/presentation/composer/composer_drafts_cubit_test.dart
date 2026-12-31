@@ -216,6 +216,17 @@ void main() {
       expect(make().leaveAction, LeaveAction.none);
     });
 
+    test('another label on a saved draft: ask', () async {
+      final cubit = make(labels: true)..textChanged('hello');
+      await cubit.saveDraft();
+      expect(cubit.leaveAction, LeaveAction.none);
+      cubit.contentLabelChanged(PostContentLabel.humor);
+      expect(cubit.leaveAction, LeaveAction.savePrompt);
+      await cubit.saveDraft();
+      expect(cubit.leaveAction, LeaveAction.none);
+      expect((await rows()).single.contentLabel, PostContentLabel.humor);
+    });
+
     test('typed: ask; saved as it stands: leave; edited again: ask', () async {
       final cubit = make();
       cubit.textChanged('hello');

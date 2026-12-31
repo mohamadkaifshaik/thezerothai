@@ -55,6 +55,7 @@ mixin _ComposerDrafts on _ComposerHost {
             draft.poll != _baseline.poll ||
             draft.plan != _baseline.plan ||
             draft.replyAudience != _baseline.replyAudience ||
+            draft.contentLabel != _baseline.contentLabel ||
             draft.communityId != _baseline.communityId);
   }
 
