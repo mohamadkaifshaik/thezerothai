@@ -288,7 +288,7 @@ final class _TimerSignal implements connect.AbortSignal {
 /// deliberate per-call decision, not a transport default (the idempotency rule).
 ///
 /// An answer with a reason (DEGRADED_MODE above all) is an answer, not a
-/// failure: it is never asked for again.
+/// failure: it is never asked for again. A dropped connection is a failure.
 final class RetryInterceptor {
   const RetryInterceptor({
     this.maxAttempts = 3,
@@ -303,6 +303,19 @@ final class RetryInterceptor {
     connect.Code.deadlineExceeded,
     connect.Code.unknown,
   };
+
+  /// Whether sending again may get another answer. A connection that failed or
+  /// dropped comes as the client's own error (a `SocketException`, the
+  /// browser's "Failed to fetch"), not as a [connect.ConnectException].
+  static bool _transient(Object e) {
+    if (e is! connect.ConnectException) {
+      return e is! Error && e is! RequestSessionChangedException;
+    }
+    final said = findErrorDetail(e)?.reason;
+    final answered =
+        said != null && said != common.ErrorReason.ERROR_REASON_UNSPECIFIED;
+    return !answered && _retryableCodes.contains(e.code);
+  }
 
   connect.AnyFn<I, O> call<I extends Object, O extends Object>(
     connect.AnyFn<I, O> next,
@@ -319,15 +332,8 @@ final class RetryInterceptor {
         attempt++;
         try {
           return await next(request);
-        } on connect.ConnectException catch (e) {
-          final isLastAttempt = attempt >= maxAttempts;
-          final said = findErrorDetail(e)?.reason;
-          final answered =
-              said != null &&
-              said != common.ErrorReason.ERROR_REASON_UNSPECIFIED;
-          if (isLastAttempt || answered || !_retryableCodes.contains(e.code)) {
-            rethrow;
-          }
+        } catch (e) {
+          if (attempt >= maxAttempts || !_transient(e)) rethrow;
           final backoff = baseDelay * pow(2, attempt - 1).toInt();
           final jitter = Duration(milliseconds: Random().nextInt(100));
           // Future.timeout cancels its timer when the signal wins.

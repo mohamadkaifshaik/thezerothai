@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show HttpException, SocketException;
 
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/app_build.dart';
@@ -195,6 +196,51 @@ void main() {
       expect(sent, calls);
     });
   }
+
+  // The client hands these on as they are, not as a ConnectException: a phone
+  // changing networks, a kept-alive connection the server had closed.
+  for (final (name, dropped, calls) in <(String, Object, int)>[
+    ('a socket error', const SocketException('Connection reset by peer'), 3),
+    (
+      'a closed connection',
+      const HttpException('Connection closed before full header was received'),
+      3,
+    ),
+    ('a changed session', const RequestSessionChangedException(), 1),
+    ('a fault of ours', StateError('bug'), 1),
+  ]) {
+    testWidgets('a read that ends in $name is sent $calls times', (
+      tester,
+    ) async {
+      var sent = 0;
+      final send = const RetryInterceptor().call<String, String>((_) async {
+        sent++;
+        throw dropped;
+      });
+      final check = expectLater(
+        send(_request(kind: connect.Idempotency.noSideEffects)),
+        throwsA(same(dropped)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await check;
+      expect(sent, calls);
+    });
+  }
+
+  testWidgets('a write whose connection drops is sent once', (tester) async {
+    var sent = 0;
+    final send = const RetryInterceptor().call<String, String>((_) async {
+      sent++;
+      throw const SocketException('Connection reset by peer');
+    });
+    await expectLater(
+      send(_request(kind: connect.Idempotency.idempotent)),
+      throwsA(isA<SocketException>()),
+    );
+    expect(sent, 1);
+  });
 
   testWidgets('elapsed deadline stops dispatch before the signal fires', (
     tester,
