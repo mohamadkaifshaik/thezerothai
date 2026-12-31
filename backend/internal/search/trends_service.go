@@ -176,13 +176,15 @@ func (c *trendsCache) get(ctx context.Context) (list *trendsServed, hit bool, er
 	if l, ok := c.fresh(); ok {
 		return l, true, nil
 	}
-	// The shared load runs on the first caller's context: the others wait for it, which
-	// matches "one load per instance per TTL". The copy is checked again inside the load: a caller that
+	// The shared load is cut off from the first caller: one who leaves must not fail the callers that wait, nor leave a list
+	// without its Latest row and people in the copy for a whole TTL. The copy is checked again inside the load: a caller that
 	// saw it stale just before another load finished would otherwise start a second read (D-1).
 	v, err, _ := c.sf.Do("current", func() (any, error) {
 		if l, ok := c.fresh(); ok {
 			return trendsLoad{list: l, hit: true}, nil
 		}
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rpcDeadline)
+		defer cancel()
 		d, hidden, err := c.store.Load(ctx)
 		if err != nil {
 			return nil, err

@@ -312,3 +312,30 @@ func TestTrends_NotWiredIsUnimplemented(t *testing.T) {
 		t.Fatalf("code = %v", ae.Code)
 	}
 }
+
+// hangUpStore ends the caller's request while the shared load runs, and reads like Firestore does: a canceled context fails.
+type hangUpStore struct {
+	*fakeTrendsStore
+	hangUp context.CancelFunc
+}
+
+func (h *hangUpStore) Load(ctx context.Context) (*TrendsDoc, []string, error) {
+	h.hangUp()
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	return h.fakeTrendsStore.Load(ctx)
+}
+
+// The first caller leaving must not fail the load the others wait for, nor leave a half-read list in the instance copy.
+func TestTrends_FirstCallerLeavingDoesNotFailTheSharedLoad(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store := &hangUpStore{fakeTrendsStore: &fakeTrendsStore{doc: sampleDoc()}, hangUp: cancel}
+	c := newTrendsCache(store, trendsCacheTTL, (&fakeClock{t: trendsT0}).now)
+	list, _, err := c.get(ctx)
+	if err != nil || list == nil || len(list.Items) != 5 {
+		t.Fatalf("list = %+v, err = %v, want the five items", list, err)
+	}
+}
