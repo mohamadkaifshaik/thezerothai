@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/data/video/video_conversion.dart';
@@ -69,6 +70,25 @@ void main() {
         '00:01.000 --> 00:02.000\nA\n\n00:01.500 --> 00:03.000\nB',
       ),
       throwsFormatException,
+    );
+  });
+
+  test('a caption file that is not UTF-8 says what to do about it', () {
+    const cue = '00:01.000 --> 00:02.000\n';
+    expect(
+      readVideoCaptions(utf8.encode('${cue}Caf\u00e9')).single.text,
+      'Caf\u00e9',
+    );
+    expect(
+      // As an older subtitle editor saves it.
+      () => readVideoCaptions(latin1.encode('${cue}Caf\u00e9')),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          'Save the captions as UTF-8 text, then choose the file again.',
+        ),
+      ),
     );
   });
 

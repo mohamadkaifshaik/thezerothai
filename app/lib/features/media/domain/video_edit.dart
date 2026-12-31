@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import 'edit_layer.dart';
@@ -152,6 +154,19 @@ List<VideoAudioWindow> captionWindows(VideoEdit range) {
         length: range.end - start < maximum ? range.end - start : maximum,
       ),
   ];
+}
+
+/// The cues of a caption file, which must be UTF-8 ([parseVideoCaptions]).
+List<VideoCaption> readVideoCaptions(List<int> bytes) {
+  final String text;
+  try {
+    text = utf8.decode(bytes);
+  } on FormatException {
+    throw const FormatException(
+      'Save the captions as UTF-8 text, then choose the file again.',
+    );
+  }
+  return parseVideoCaptions(text);
 }
 
 /// Read plain-text cues from a WebVTT or SubRip file. Times refer to the

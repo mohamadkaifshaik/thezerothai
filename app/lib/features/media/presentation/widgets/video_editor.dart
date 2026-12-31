@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -564,7 +563,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       if (await file.length() > 64 * 1024) {
         throw const FormatException('Choose a caption file under 64 KiB.');
       }
-      final cues = parseVideoCaptions(utf8.decode(await file.readAsBytes()));
+      final cues = readVideoCaptions(await file.readAsBytes());
       final duration = _duration;
       if (!cues.any((cue) => cue.start < duration)) {
         throw const FormatException('The captions start after the video ends.');
