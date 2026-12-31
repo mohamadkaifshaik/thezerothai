@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
@@ -380,33 +381,50 @@ func (s *service) GetMe(ctx context.Context, uid string) (MeResult, error) {
 	profile = s.ensurePublicID(ctx, profile)
 	// Warn-only: no result, no error, no read; it cannot change what GetMe answers.
 	s.auditAuthIdentity(ctx, profile)
-	s.noteSession(ctx, profile)
 	var enabled []string
 	if s.features != nil {
 		enabled = s.features.EnabledFeatures(uid)
 	}
 	// The app version floor (plan 6 section 3.1): a build below it loses the messaging family here, before the badge reads.
 	enabled, needingUpdate := s.applyClientFloor(ctx, enabled)
-	res := MeResult{Profile: s.present(profile), EnabledFeatures: enabled, PendingFollowRequestCount: s.pendingRequests(ctx, profile),
+	res := MeResult{Profile: s.present(profile), EnabledFeatures: enabled,
 		FeaturesNeedingUpdate:   needingUpdate,
 		SignInMethodsNeedReview: signInMethodsNeedReview(ctx, profile, enabled),
 	}
 	s.showPublicID(&res.Profile, profile, uid)
-	res.UnreadConversationCount = s.unreadConversations(ctx, uid, enabled)
 	res.HomeTabs = visibleHomeTabs(profile.HomeTabs(), enabled)
-	if n, ok := s.cache.GetUnreadCount(uid); ok {
-		res.UnreadNotificationCount = n
-		return res, nil
+	// Independent of each other, and none can fail the call: side by side, as the app waits for GetMe when it starts.
+	s.together(ctx,
+		func() { s.noteSession(ctx, profile) },
+		func() { res.PendingFollowRequestCount = s.pendingRequests(ctx, profile) },
+		func() { res.UnreadConversationCount = s.unreadConversations(ctx, uid, enabled) },
+		func() { res.UnreadNotificationCount = s.unreadNotificationCount(ctx, uid, profile.NotificationsSeenAt) },
+	)
+	return res, nil
+}
+
+// together runs fns side by side and waits for all of them. One that panics is reported and leaves its result as it was.
+func (s *service) together(ctx context.Context, fns ...func()) {
+	var g errgroup.Group
+	for _, fn := range fns {
+		g.Go(mw.RecoverGo(ctx, s.auditLog(), "identity/get_me", func() error { fn(); return nil }))
 	}
-	n, err := s.unreadNotifications(ctx, uid, profile.NotificationsSeenAt)
+	_ = g.Wait() // a panic's error is already reported
+}
+
+// unreadNotificationCount is the notifications badge, cached for 30 s.
+func (s *service) unreadNotificationCount(ctx context.Context, uid string, since time.Time) int64 {
+	if n, ok := s.cache.GetUnreadCount(uid); ok {
+		return n
+	}
+	n, err := s.unreadNotifications(ctx, uid, since)
 	if err != nil {
 		// M1: the badge must not fail the bootstrap call. 0, never the raw count (it counts hidden rows), never cached.
 		orDefault(s.notifBadgeLog).WarnContext(ctx, "unread_notifications_failed", append([]any{"uid_hash", logger.HashUID(uid), "error", logger.CauseChain(logger.RedactErr(err, uid))}, logger.TraceAttrs(ctx)...)...)
-		return res, nil
+		return 0
 	}
 	s.cache.SetUnreadCount(uid, n)
-	res.UnreadNotificationCount = n
-	return res, nil
+	return n
 }
 
 // unreadNotifications is the GetMe notifications badge before caching: the NotificationBadge when wired (the rows the
