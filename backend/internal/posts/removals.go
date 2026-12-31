@@ -205,7 +205,8 @@ func (l *RemovalLog) viewLocked(ctx context.Context, cutoff time.Time, scope Rem
 	defer func() { <-l.sem }()
 	now := l.now()
 	if !l.loaded || now.Sub(l.fetchedAt) >= l.ttl {
-		qctx, cancel := context.WithTimeout(ctx, l.queryTimeout)
+		// Everyone waiting here uses the result, so the caller that happens to run it may leave without failing it.
+		qctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), l.queryTimeout)
 		err := l.refreshLocked(qctx, now)
 		cancel()
 		if err != nil {

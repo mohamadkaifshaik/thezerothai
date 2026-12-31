@@ -386,3 +386,30 @@ func TestRemovalLog_SharedTimestamp(t *testing.T) {
 		t.Fatalf("cutoff at the shared instant: ids=%d trunc=%v, want 0/false", len(ids), trunc)
 	}
 }
+
+// A refresh is shared: everyone waiting gets its answer, so the caller that started it hanging up must not fail it. That
+// logged an error and kept every feed on this instance on old removals for removalRetryBackoff.
+func TestRemovalLog_RefreshOutlivesTheCallerThatStartedIt(t *testing.T) {
+	r := newRemovalRig()
+	r.since(t, r.now.Add(-time.Hour)) // loaded
+	r.now = r.now.Add(testTTL)
+	r.src.put("p1", RemovalRemoved, r.now.Add(-time.Second))
+
+	r.src.block, r.src.entered = make(chan struct{}), make(chan struct{}, 1)
+	ctx, hangUp := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _, _ = r.log.RemovedSince(ctx, r.now.Add(-time.Hour), RemovalScope{Authors: []string{testAuthor}})
+	}()
+	<-r.src.entered
+	hangUp()
+	time.Sleep(20 * time.Millisecond) // the fake gives up as soon as its context does
+	close(r.src.block)
+	<-done
+	r.src.block = nil
+
+	if ids, _, _ := r.since(t, r.now.Add(-time.Hour)); !slices.Equal(ids, []string{"p1"}) {
+		t.Errorf("removed = %v after the first caller hung up, want p1", ids)
+	}
+}
