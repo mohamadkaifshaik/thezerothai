@@ -293,11 +293,23 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       }
       return;
     }
-    final ok = await cubit.send(text, replyTo: _replyTo?.id ?? '');
+    final typed = _controller.text;
+    final replyTo = _replyTo;
+    final ok = await cubit.send(text, replyTo: replyTo?.id ?? '');
     if (ok && mounted) {
+      final now = _controller.text;
       setState(() {
-        _replyTo = null;
-        _controller.clear();
+        if (identical(_replyTo, replyTo)) _replyTo = null;
+        // The words typed after these, while they were on their way, stay.
+        if (now == typed) {
+          _controller.clear();
+        } else if (now.startsWith(typed)) {
+          final rest = now.substring(typed.length).trimLeft();
+          _controller.value = TextEditingValue(
+            text: rest,
+            selection: TextSelection.collapsed(offset: rest.length),
+          );
+        }
       });
       _jumpToNewest();
     }
