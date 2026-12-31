@@ -48,18 +48,19 @@ class _ReplyBoxState extends State<_ReplyBox> {
 
   /// The reply page, with the words typed here: they move there, so they are
   /// never sent twice.
-  void _openPage(ReplyStart start) {
+  Future<void> _openPage(ReplyStart start) async {
     final text = _controller.text;
     final cubit = context.read<ComposerCubit>();
-    unawaited(
-      context.push(
-        AppRouter.composeReplyPath(widget.postId!, start: start),
-        extra: text.isEmpty ? null : text,
-      ),
+    final thread = context.read<ThreadCubit>();
+    final reply = context.push<pb.PostView>(
+      AppRouter.composeReplyPath(widget.postId!, start: start),
+      extra: text.isEmpty ? null : text,
     );
     widget.focusNode.unfocus();
     _controller.clear();
     cubit.textChanged('');
+    final created = await reply;
+    if (created != null && !thread.isClosed) thread.replyPosted(created);
   }
 
   @override
@@ -103,7 +104,9 @@ class _ReplyBoxState extends State<_ReplyBox> {
               ComposerToolButton(
                 icon: icon,
                 tooltip: label,
-                onPressed: state.isSubmitting ? null : () => _openPage(start),
+                onPressed: state.isSubmitting
+                    ? null
+                    : () => unawaited(_openPage(start)),
               );
           final addPhoto = photos
               ? tool(DzIcons.image, 'Add photo', ReplyStart.photo)

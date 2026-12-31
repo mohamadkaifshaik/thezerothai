@@ -143,6 +143,32 @@ void main() {
     expect(tester.getRect(_box).height, 56);
   });
 
+  testWidgets('a reply sent from the reply page is in the thread at once', (
+    tester,
+  ) async {
+    final rig = await _open(tester, _phone);
+    rig.replyResult = postView(9, authorId: 'me', text: 'Count me in')
+      ..post.replyToPostId = postId(1)
+      ..post.conversationId = postId(1);
+    await tester.enterText(_field, 'Count me in');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Expand reply'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send reply'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Count me in'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Count me in'), findsOneWidget);
+  });
+
   testWidgets('twice the text size: nothing overflows', (tester) async {
     for (final size in [const Size(320, 700), _tablet]) {
       await ThreadShellRig(thread: planPostThread()).pump(
