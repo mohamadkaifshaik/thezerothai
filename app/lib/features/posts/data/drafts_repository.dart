@@ -23,6 +23,10 @@ enum DraftSaveResult {
   /// Not written: the session ended since the write started. (An empty draft
   /// removes its row and also answers this.)
   skipped,
+
+  /// The device could not store it (a full disk). The repository throws; the
+  /// composer answers this, and keeps what was typed on the screen.
+  failed,
 }
 
 /// Which RPC a draft send goes to. `CreatePost` and `SchedulePost` keep

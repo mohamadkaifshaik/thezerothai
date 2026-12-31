@@ -401,7 +401,7 @@ void main() {
     test('save, discard and load report without the message', () async {
       final cubit = make(store: _LeakyRepository(db, secret));
       cubit.textChanged(secret);
-      expect(await cubit.saveDraft(), DraftSaveResult.skipped);
+      expect(await cubit.saveDraft(), DraftSaveResult.failed);
       await cubit.discardDraft();
       final other = make(store: _LeakyRepository(db, secret));
       expect(

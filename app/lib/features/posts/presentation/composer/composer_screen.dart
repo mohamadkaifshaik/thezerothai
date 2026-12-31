@@ -93,6 +93,9 @@ part 'composer_widgets.dart';
 
 /// Shown when a picked draft could not be opened.
 const kDraftGoneMessage = 'That draft is no longer available.';
+
+/// The words could not be stored on this device; they stay in the composer.
+const kDraftNotSavedMessage = "Couldn't save that draft. Please try again.";
 const kDraftNeedsNoMediaMessage =
     'That draft has a poll. Remove your photos or GIF to open it.';
 
@@ -641,6 +644,11 @@ class _ComposerViewState extends State<_ComposerView>
     final messenger = ScaffoldMessenger.of(context);
     if (cubit.hasUnsavedDraftChanges) {
       final result = await cubit.saveDraft();
+      // A chosen draft would replace these words, and they are nowhere else.
+      if (result == DraftSaveResult.failed) {
+        messenger.showAppSnack(kDraftNotSavedMessage);
+        return;
+      }
       if (result == DraftSaveResult.savedDroppedOldest) {
         _droppedOldestNotice(messenger);
       }
@@ -999,6 +1007,10 @@ class _ComposerViewState extends State<_ComposerView>
         final messenger = ScaffoldMessenger.of(context);
         if (choice == SavePostChoice.save) {
           final result = await cubit.saveDraft();
+          if (result == DraftSaveResult.failed) {
+            messenger.showAppSnack(kDraftNotSavedMessage);
+            return;
+          }
           if (result == DraftSaveResult.savedDroppedOldest) {
             _droppedOldestNotice(messenger);
           }

@@ -133,7 +133,7 @@ mixin _ComposerDrafts on _ComposerHost {
   }
 
   /// Keeps the content as a draft now ("Save"). Never throws: a storage
-  /// failure is reported without the text and answers `skipped`.
+  /// failure is reported without the text and answers `failed`.
   @override
   Future<DraftSaveResult> saveDraft() async {
     final repo = _drafts;
@@ -148,7 +148,7 @@ mixin _ComposerDrafts on _ComposerHost {
       return result;
     } catch (_, stack) {
       _reportDraftStorage(stack);
-      return DraftSaveResult.skipped;
+      return DraftSaveResult.failed;
     }
   }
 
