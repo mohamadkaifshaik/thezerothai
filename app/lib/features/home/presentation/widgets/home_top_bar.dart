@@ -12,8 +12,8 @@ import '../../../lists/domain/lists_feature_flag.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
 /// The Home header: the header of every main page ([AppTopBar]).
-/// On a phone it is [AppTopBar.brand] (the logo, the DZEROTH wordmark and the
-/// account avatar) with the timeline tabs floating under it; from 600dp it is
+/// On a phone it is [AppTopBar.brand] (the account avatar and the DZEROTH
+/// wordmark) with the timeline tabs floating under it; from 600dp it is
 /// the title "Home", with "Manage pinned tabs", over a pinned tab
 /// bar. With one timeline there is no tab bar.
 abstract final class HomeTopBar {

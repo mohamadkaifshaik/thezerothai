@@ -315,6 +315,7 @@ class _ExploreScreenState extends State<ExploreScreen>
         AppTopBar.search(
           search: searchField,
           searchHeight: searchHeight,
+          menu: !collapseChrome,
           actions: headerActions,
           bottom: tabBar,
           bottomHeight: AppTabBar.heightFor(context),

@@ -54,10 +54,7 @@ void main() {
     test('the four entries, in order, with their icons and labels', () {
       expect(kShellEntries.map((e) => e.kind), ShellKind.values);
       expect(kShellEntries.map((e) => e.label), _labels);
-      expect(kShellEntries.map((e) => e.icon), [
-        DzIcons.studio,
-        DzIcons.trophy,
-      ]);
+      expect(kShellEntries.map((e) => e.icon), [DzIcons.studio, DzIcons.card]);
       expect(kShellEntries.map((e) => e.path), [
         AppRouter.creatorStudioPath,
         AppRouter.premiumPath,
@@ -92,17 +89,16 @@ void main() {
           double top(String label) =>
               tester.getTopLeft(find.text(label).last).dy;
           final order = [
-            top('Articles'),
+            top('Saved'),
             top('Communities'),
-            top('Profile'),
             top('Creator Studio'),
             top('Subscriptions'),
             top('Settings and Privacy'),
           ];
           expect(order, orderedEquals([...order]..sort()));
-          // Tiles share rows (Lists beside Articles, Saved beside
-          // Communities). Dividers: tiles | Profile group, then Profile group |
-          // shell entries, each 1dp thick.
+          // Tiles share rows (Lists beside Saved, Articles beside Communities)
+          // until the text is large. Dividers, each 1dp thick: tiles |
+          // Creator Studio | Subscriptions and Settings.
           double cell(String label) => tester
               .getTopLeft(
                 find
@@ -113,8 +109,9 @@ void main() {
                     .first,
               )
               .dy;
-          expect(cell('Lists'), cell('Articles'));
-          expect(cell('Saved'), cell('Communities'));
+          final shared = scale <= 1.3;
+          expect(cell('Lists') == cell('Saved'), shared);
+          expect(cell('Articles') == cell('Communities'), shared);
           final dividers = find.descendant(
             of: find.byType(AppDrawer),
             matching: find.byType(Divider),
@@ -124,9 +121,9 @@ void main() {
           final second = tester.getRect(dividers.last);
           expect(first.height, 1);
           expect(first.top, greaterThan(top('Communities')));
-          expect(first.top, lessThan(top('Profile')));
-          expect(second.top, greaterThan(top('Profile')));
-          expect(second.top, lessThan(top('Creator Studio')));
+          expect(first.top, lessThan(top('Creator Studio')));
+          expect(second.top, greaterThan(top('Creator Studio')));
+          expect(second.top, lessThan(top('Subscriptions')));
           expectNoOverflow(tester);
         });
       }

@@ -186,7 +186,8 @@ void main() {
   }
 
   Future<void> openDrawer(WidgetTester tester) async {
-    await tester.tap(find.bySemanticsLabel('Open account menu'));
+    // By type: its label also says when a follow request waits.
+    await tester.tap(find.byType(AppAvatarButton));
     await tester.pumpAndSettle();
   }
 
@@ -210,11 +211,16 @@ void main() {
 
     testWidgets('is 320dp wide and the rows are 56dp tall', (tester) async {
       expect(AppSize.drawerWidth, 320);
-      await pump(tester, profile: _alice, size: const Size(412, 800));
+      await pump(
+        tester,
+        profile: _alice.deepCopy()..isPrivate = true,
+        flags: {'graph'},
+        size: const Size(412, 800),
+      );
       await openDrawer(tester);
 
       expectSize(tester, find.byType(Drawer), width: 320);
-      for (final label in ['Profile', 'Settings and Privacy']) {
+      for (final label in ['Follow requests', 'Settings and Privacy']) {
         final row = find.ancestor(
           of: find.text(label),
           matching: find.byType(ConstrainedBox),
@@ -273,11 +279,7 @@ void main() {
           findsOneWidget,
         );
         final y = [
-          for (final l in [
-            'Profile',
-            'Follow requests',
-            'Settings and Privacy',
-          ])
+          for (final l in ['@alice', 'Follow requests', 'Settings and Privacy'])
             tester.getTopLeft(find.text(l)).dy,
         ];
         expect(y[0], lessThan(y[1]));
@@ -464,17 +466,17 @@ void main() {
         }
       });
 
-      testWidgets('is a tile above Profile and Settings, closes the '
+      testWidgets('is a tile between the account and Settings, closes the '
           'drawer and opens /bookmarks', (tester) async {
         await pump(tester, profile: _alice, flags: {'posts', 'bookmarks'});
         await openDrawer(tester);
 
         final y = [
-          for (final l in ['Profile', 'Saved', 'Settings and Privacy'])
+          for (final l in ['@alice', 'Saved', 'Settings and Privacy'])
             tester.getTopLeft(find.text(l)).dy,
         ];
-        expect(y[1], lessThan(y[0]));
-        expect(y[0], lessThan(y[2]));
+        expect(y[0], lessThan(y[1]));
+        expect(y[1], lessThan(y[2]));
         expect(findDz(DzIcons.save), findsOneWidget);
 
         await tester.tap(find.text('Saved'));
@@ -578,18 +580,18 @@ void main() {
       }
 
       final cases = <String, ({Set<String> flags, List<String> rows})>{
-        'no flags': (flags: {}, rows: ['Profile', 'Settings and Privacy']),
+        'no flags': (flags: {}, rows: ['Settings and Privacy']),
         'posts only': (
           flags: {'posts'},
-          rows: ['Articles', 'Profile', 'Settings and Privacy'],
+          rows: ['Articles', 'Settings and Privacy'],
         ),
         'lists and communities': (
           flags: {'lists', 'communities'},
-          rows: ['Lists', 'Communities', 'Profile', 'Settings and Privacy'],
+          rows: ['Lists', 'Communities', 'Settings and Privacy'],
         ),
         'beacons only (Plans is in the bar, not here)': (
           flags: {'beacons'},
-          rows: ['Profile', 'Settings and Privacy'],
+          rows: ['Settings and Privacy'],
         ),
         'everything': (
           flags: {
@@ -601,11 +603,10 @@ void main() {
             'graph',
           },
           rows: [
-            'Articles',
+            'Saved',
             'Lists',
             'Communities',
-            'Saved',
-            'Profile',
+            'Articles',
             'Settings and Privacy',
           ],
         ),
@@ -652,7 +653,7 @@ void main() {
       });
 
       testWidgets('every row is a labelled button of at least 48dp at 360dp, '
-          'text scale 2.0, and Profile stays reachable', (tester) async {
+          'text scale 2.0, and the profile stays reachable', (tester) async {
         final handle = tester.ensureSemantics();
         await pump(
           tester,
@@ -662,7 +663,7 @@ void main() {
         );
         await openDrawer(tester);
 
-        for (final label in ['Profile', 'Articles', 'Lists', 'Communities']) {
+        for (final label in ['Articles', 'Lists', 'Communities']) {
           expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
           final row = find.ancestor(
             of: find.text(label),
@@ -676,14 +677,21 @@ void main() {
         }
         expectNoOverflow(tester);
 
-        await tester.tap(find.text('Profile'));
+        final account = find.bySemanticsLabel(
+          'View your profile, Alice A, @alice',
+        );
+        expect(
+          tester.getSemantics(account),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+        await tester.tap(account);
         await tester.pumpAndSettle();
         expect(find.text('profile alice'), findsOneWidget);
         handle.dispose();
       });
     });
 
-    group('restyle: tile grid, chevrons, header', () {
+    group('tile grid and header', () {
       const tileFlags = {
         'Articles': 'posts',
         'Lists': 'lists',
@@ -701,13 +709,19 @@ void main() {
       Color tileColor(WidgetTester tester, String label) =>
           tester.widget<Material>(tileFor(label)).color!;
 
+      // Saved needs `posts`, which brings Articles: the last tile here.
       Set<String> flagsFor(int n) => {
-        if (n >= 1) 'posts',
-        if (n >= 2) 'lists',
-        if (n >= 3) 'communities',
+        if (n >= 1) 'lists',
+        if (n >= 2) 'communities',
+        if (n >= 3) 'posts',
         if (n >= 4) 'bookmarks',
       };
-      final visible = ['Articles', 'Lists', 'Communities', 'Saved'];
+      List<String> shownFor(int n) => [
+        if (n >= 4) 'Saved',
+        if (n >= 1) 'Lists',
+        if (n >= 2) 'Communities',
+        if (n >= 3) 'Articles',
+      ];
 
       for (var n = 0; n <= 4; n++) {
         testWidgets('grid with $n tile(s) fits, no hole, no overflow', (
@@ -720,20 +734,21 @@ void main() {
             size: const Size(412, 800),
           );
           await openDrawer(tester);
-          for (var i = 0; i < 4; i++) {
+          final shown = shownFor(n);
+          for (final label in shownFor(4)) {
             expect(
-              find.text(visible[i]),
-              i < n ? findsOneWidget : findsNothing,
-              reason: 'tile ${visible[i]} of $n',
+              find.text(label),
+              shown.contains(label) ? findsOneWidget : findsNothing,
+              reason: 'tile $label of $n',
             );
           }
           if (n >= 1) {
-            final first = tileRect(tester, 'Articles');
-            // Two columns of equal width, 12dp apart, inside 16dp padding.
+            final first = tileRect(tester, shown.first);
+            // Two columns of equal width, 8dp apart, inside 16dp padding.
             if (n >= 2) {
-              final second = tileRect(tester, 'Lists');
+              final second = tileRect(tester, shown[1]);
               expect(second.top, first.top);
-              expect(second.left - first.right, AppSpacing.smd);
+              expect(second.left - first.right, AppSpacing.sm);
               expect(second.width, first.width);
             }
             if (n == 1) {
@@ -741,23 +756,21 @@ void main() {
               expect(first.width, 320 - 2 * AppSpacing.md);
             }
             if (n == 3) {
-              final third = tileRect(tester, 'Communities');
+              final third = tileRect(tester, shown[2]);
               // 2 + 1: the last tile spans the full row.
               expect(third.top, greaterThan(first.bottom));
               expect(third.width, 320 - 2 * AppSpacing.md);
             }
             if (n == 4) {
-              final third = tileRect(tester, 'Communities');
-              final fourth = tileRect(tester, 'Saved');
+              final third = tileRect(tester, shown[2]);
+              final fourth = tileRect(tester, shown[3]);
               expect(fourth.top, third.top);
               expect(third.width, first.width);
             }
           }
-          for (var i = 0; i < n; i++) {
-            expect(
-              tileRect(tester, visible[i]).height,
-              greaterThanOrEqualTo(AppSize.drawerTile),
-            );
+          for (final label in shown) {
+            // One line: an icon with its word beside it.
+            expect(tileRect(tester, label).height, AppSize.drawerTile);
           }
           expectNoOverflow(tester);
         });
@@ -777,14 +790,24 @@ void main() {
           final colors = dark ? AppColors.dark : AppColors.light;
           final blue = colors.infoTint;
           final teal = colors.tealTint;
-          expect(tileColor(tester, 'Articles'), blue);
+          expect(tileColor(tester, 'Saved'), blue);
           expect(tileColor(tester, 'Lists'), teal);
           expect(tileColor(tester, 'Communities'), teal);
-          expect(tileColor(tester, 'Saved'), blue);
+          expect(tileColor(tester, 'Articles'), blue);
         }
       });
 
-      testWidgets('tile icons are 32dp in the primary colour', (tester) async {
+      testWidgets('with large text each tile has its own row', (tester) async {
+        await pump(tester, profile: _alice, flags: flagsFor(4), textScale: 2);
+        await openDrawer(tester);
+        final tops = {
+          for (final label in shownFor(4)) tileRect(tester, label).top,
+        };
+        expect(tops, hasLength(4));
+        expectNoOverflow(tester);
+      });
+
+      testWidgets('tile icons are 22dp in the primary colour', (tester) async {
         await pump(tester, profile: _alice, flags: flagsFor(4));
         await openDrawer(tester);
         final icon = tester.widget<DzIcon>(findDz(DzIcons.people));
@@ -827,7 +850,7 @@ void main() {
         final handle = tester.ensureSemantics();
         await pump(tester, profile: _alice, flags: flagsFor(4));
         await openDrawer(tester);
-        for (final label in visible) {
+        for (final label in shownFor(4)) {
           expect(
             tester.getSemantics(find.bySemanticsLabel(label)),
             matchesSemantics(label: label, isButton: true, hasTapAction: true),
@@ -839,57 +862,57 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('every row has a chevron', (tester) async {
-        await pump(tester, profile: _alice, flags: {'graph', 'shells'});
-        await openDrawer(tester);
-        Finder chevronIn(String label) => find.descendant(
-          of: find
-              .ancestor(of: find.text(label), matching: find.byType(InkWell))
-              .first,
-          matching: findDz(DzIcons.chevronRight),
-        );
-        for (final label in [
-          'Profile',
-          'Settings and Privacy',
-          'Creator Studio',
-          'Subscriptions',
-        ]) {
-          expect(chevronIn(label), findsOneWidget, reason: label);
-        }
-        // The build hides Calls and Advertise.
-        expect(find.text('Advertise'), findsNothing);
-        expect(find.text('Calls'), findsNothing);
-      });
-
-      testWidgets('the badge sits before the chevron on Follow requests', (
+      testWidgets('rows have no arrow; only the way to the profile does', (
         tester,
       ) async {
         await pump(
           tester,
           profile: _alice.deepCopy()..isPrivate = true,
-          flags: {'graph'},
-          pending: 7,
+          flags: {'graph', 'shells', 'rankings'},
         );
         await openDrawer(tester);
-        final row = find
-            .ancestor(
-              of: find.text('Follow requests'),
-              matching: find.byType(InkWell),
-            )
-            .first;
-        final badge = find.descendant(
-          of: row,
-          matching: find.byType(FollowRequestCountBadge),
-        );
-        final chevron = find.descendant(
-          of: row,
-          matching: findDz(DzIcons.chevronRight),
-        );
-        expect(badge, findsOneWidget);
+        final arrows = findDz(DzIcons.chevronRight);
+        expect(arrows, findsOneWidget);
         expect(
-          tester.getTopRight(badge).dx,
-          lessThanOrEqualTo(tester.getTopLeft(chevron).dx),
+          find.ancestor(
+            of: arrows,
+            matching: find.byKey(const ValueKey('drawer-profile')),
+          ),
+          findsOneWidget,
         );
+        final tops = [
+          for (final label in [
+            'Follow requests',
+            'Rankings',
+            'Creator Studio',
+            'Subscriptions',
+            'Settings and Privacy',
+          ])
+            tester.getTopLeft(find.text(label)).dy,
+        ];
+        expect(tops, orderedEquals([...tops]..sort()));
+        // The build hides Calls and Advertise.
+        expect(find.text('Advertise'), findsNothing);
+        expect(find.text('Calls'), findsNothing);
+      });
+
+      testWidgets('no two rows or tiles share an icon', (tester) async {
+        await pump(
+          tester,
+          profile: _alice.deepCopy()..isPrivate = true,
+          flags: {...flagsFor(4), 'graph', 'shells', 'rankings'},
+        );
+        await openDrawer(tester);
+        final icons = tester
+            .widgetList<DzIcon>(
+              find.descendant(
+                of: find.byType(AppDrawer),
+                matching: find.byType(DzIcon),
+              ),
+            )
+            .map((icon) => icon.data)
+            .toList();
+        expect(icons.toSet(), hasLength(icons.length));
       });
 
       testWidgets(
@@ -963,7 +986,9 @@ void main() {
       await pump(tester, profile: _alice);
       await openDrawer(tester);
 
-      final style = tester.widget<Text>(find.text('Profile')).style!;
+      final style = tester
+          .widget<Text>(find.text('Settings and Privacy'))
+          .style!;
       expect(style.fontSize, 17);
       expect(style.fontWeight, FontWeight.w400);
       expect(
@@ -975,13 +1000,13 @@ void main() {
       expect(tester.widget<DzIcon>(findDz(DzIcons.gear)).size, AppIconSize.lg);
     });
 
-    testWidgets('Profile closes the drawer and opens /profile/<handle>', (
+    testWidgets('the account closes the drawer and opens /profile/<handle>', (
       tester,
     ) async {
       await pump(tester, profile: _alice);
       await openDrawer(tester);
 
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.text('Alice A'));
       await tester.pumpAndSettle();
 
       expect(find.text('profile alice'), findsOneWidget);
@@ -1045,12 +1070,13 @@ void main() {
       });
     }
 
-    testWidgets('without a profile there is no account block and no Profile '
-        'row, only Settings', (tester) async {
+    testWidgets('without a profile there is no account block, only Settings', (
+      tester,
+    ) async {
       await pump(tester);
       await openDrawer(tester);
 
-      expect(find.text('Profile'), findsNothing);
+      expect(find.byKey(const ValueKey('drawer-profile')), findsNothing);
       expect(find.text('Following', findRichText: true), findsNothing);
       expect(find.text('Settings and Privacy'), findsOneWidget);
       expect(find.text('Sign out'), findsNothing);

@@ -1,22 +1,28 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../features/graph/domain/follow_requests_entry.dart';
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart'
     show PaneWideSliver;
+import '../../icons/dz_icon.dart';
+import '../../icons/dz_icons.dart';
 import '../../theme/app_theme.dart';
 import 'app_shell_scope.dart';
 
 /// The header of a main page as a sliver that floats and snaps: the
 /// [AppHeaderRow] of every other page, and a tab bar under it.
 ///
-/// It takes one of three things: a [title]; [AppTopBar.brand], the logo and
-/// the DZEROTH wordmark with the account avatar at the end (Home on a phone);
-/// or a [search] field that fills the row.
+/// It takes one of three things: a [title]; [AppTopBar.brand], the DZEROTH
+/// wordmark (Home on a phone); or a [search] field that fills the row.
+///
+/// On a phone every main page starts with the account picture, which opens the
+/// drawer from the same side; a page with a Back button has that instead.
 class AppTopBar extends StatelessWidget implements PaneWideSliver {
   const AppTopBar({
     super.key,
@@ -27,6 +33,7 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
     this.bottomHeight = 0,
     this.divider = true,
   }) : brand = false,
+       menu = true,
        search = null,
        searchHeight = 0;
 
@@ -37,6 +44,7 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
     this.bottom,
     this.bottomHeight = 0,
   }) : brand = true,
+       menu = true,
        onBack = null,
        actions = const [],
        divider = true,
@@ -47,6 +55,7 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
     super.key,
     required Widget this.search,
     required this.searchHeight,
+    this.menu = true,
     this.onBack,
     this.actions = const [],
     this.bottom,
@@ -58,6 +67,9 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
   final String? title;
   final bool brand;
   final Widget? search;
+
+  /// False while the search field needs the row (someone types in it).
+  final bool menu;
 
   /// The drawn height of [search] at the ambient text scale.
   final double searchHeight;
@@ -128,12 +140,23 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
   }
 
   Widget _row(BuildContext context) {
-    if (brand) return _Brand(title: title!);
+    // Only the phone shell has a drawer, and so a scope.
+    final account =
+        menu && onBack == null && AppShellScope.maybeOf(context) != null
+        ? const Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: AppSpacing.md - AppAvatarButton.slack,
+            ),
+            child: AppAvatarButton(),
+          )
+        : null;
+    if (brand) return _Brand(title: title!, account: account);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return AppHeaderRow(
       title: title ?? '',
       showBack: onBack != null,
       onBack: onBack,
+      leading: account,
       endInset: search == null ? null : (phone ? 12 : 16),
       // A search's touch target is taller than what it draws.
       verticalPadding: search == null
@@ -154,53 +177,61 @@ class AppTopBar extends StatelessWidget implements PaneWideSliver {
 }
 
 class _Brand extends StatelessWidget {
-  const _Brand({required this.title});
+  const _Brand({required this.title, required this.account});
 
   final String title;
 
+  /// The account picture, or null outside the shell: the logo then stands in
+  /// its place.
+  final Widget? account;
+
   @override
-  Widget build(BuildContext context) {
-    const slack = (AppSpacing.minTapTarget - AppAvatarButton.avatarSize) / 2;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpacing.md,
-        end: 16 - slack,
-      ),
-      child: Row(
-        children: [
-          const ExcludeSemantics(child: DzLogo(size: 32)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Semantics(
-              header: true,
-              label: title,
-              excludeSemantics: true,
-              child: Text(
-                'DZEROTH',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-                style: AppTextStyles.dzWordmark(Theme.of(context)),
-              ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+    child: Row(
+      children: [
+        account ??
+            const Padding(
+              padding: EdgeInsetsDirectional.only(start: AppSpacing.md),
+              child: ExcludeSemantics(child: DzLogo(size: 32)),
+            ),
+        SizedBox(width: account == null ? 10 : AppHeaderTokens.gap),
+        Expanded(
+          child: Semantics(
+            header: true,
+            label: title,
+            excludeSemantics: true,
+            child: Text(
+              'DZEROTH',
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: AppTextStyles.dzWordmark(Theme.of(context)),
             ),
           ),
-          if (AppShellScope.maybeOf(context) != null) const AppAvatarButton(),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }
 
-/// The account avatar at the end of Home's header on a phone: 34 dp in a 48 dp
-/// tap target; opens the drawer of the [AppShellScope] above it.
+/// The account picture that starts the header of a main page on a phone: 34 dp
+/// in a 48 dp tap target; opens the drawer of the [AppShellScope] above it. A
+/// small menu mark tells it from a link to the profile, and a dot says that a
+/// follow request waits inside.
 class AppAvatarButton extends StatelessWidget {
   const AppAvatarButton({super.key});
 
   static const double avatarSize = 34;
+  static const double _markSize = 16;
+
+  /// Between the picture and the edge of its tap target.
+  static const double slack = (AppSpacing.minTapTarget - avatarSize) / 2;
 
   @override
   Widget build(BuildContext context) {
     final scope = AppShellScope.maybeOf(context)!;
+    final colors = Theme.of(context).colorScheme;
     final avatarUrl = context.select(
       (OnboardingBloc bloc) => bloc.state.profile?.avatarThumbUrl ?? '',
     );
@@ -210,22 +241,66 @@ class AppAvatarButton extends StatelessWidget {
       if (profile == null) return '';
       return profile.displayName.isEmpty ? profile.handle : profile.displayName;
     });
+    final waiting = context.select(
+      (OnboardingBloc bloc) =>
+          bloc.state.pendingFollowRequestCount > 0 &&
+          followRequestsAllowed(
+            enabledFeatures: bloc.state.enabledFeatures,
+            isProtected: bloc.state.profile?.isPrivate ?? false,
+          ),
+    );
     return Semantics(
       button: true,
-      label: 'Open account menu',
+      label: waiting
+          ? 'Open account menu, follow requests waiting'
+          : 'Open account menu',
       excludeSemantics: true,
       onTap: scope.openDrawer,
       child: AppInkResponse(
         onTap: scope.openDrawer,
         radius: AppSpacing.minTapTarget / 2,
-        child: SizedBox(
-          width: AppSpacing.minTapTarget,
-          height: AppSpacing.minTapTarget,
+        child: SizedBox.square(
+          dimension: AppSpacing.minTapTarget,
           child: Center(
-            child: AppAvatar(
-              url: avatarUrl,
-              radius: avatarSize / 2,
-              name: name,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AppAvatar(url: avatarUrl, radius: avatarSize / 2, name: name),
+                PositionedDirectional(
+                  end: -4,
+                  bottom: -3,
+                  child: DecoratedBox(
+                    key: const ValueKey('account-menu-mark'),
+                    decoration: ShapeDecoration(
+                      color: colors.surface,
+                      shape: CircleBorder(
+                        side: BorderSide(color: colors.outlineVariant),
+                      ),
+                    ),
+                    child: SizedBox.square(
+                      dimension: _markSize,
+                      child: Center(
+                        child: DzIcon(
+                          DzIcons.menu,
+                          size: 10,
+                          strokeWidth: 3,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (waiting)
+                  PositionedDirectional(
+                    end: -2,
+                    top: -2,
+                    child: AppUnreadDot(
+                      key: const ValueKey('account-menu-waiting'),
+                      semanticsLabel: '',
+                      ringColor: colors.surface,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

@@ -30,6 +30,7 @@ Future<void> _pump(
   double textScale = 1,
   Brightness brightness = Brightness.light,
   VoidCallback? openDrawer,
+  int pending = 0,
 }) {
   final onboarding = _MockOnboardingBloc();
   whenListen(
@@ -37,8 +38,13 @@ Future<void> _pump(
     const Stream<OnboardingState>.empty(),
     initialState: OnboardingState(
       status: OnboardingStatus.ready,
-      enabledFeatures: <String>{},
-      profile: identity.Profile(userId: 'u1', handle: 'alice'),
+      enabledFeatures: const {'graph'},
+      pendingFollowRequestCount: pending,
+      profile: identity.Profile(
+        userId: 'u1',
+        handle: 'alice',
+        isPrivate: pending > 0,
+      ),
     ),
   );
   final page = CustomScrollView(slivers: [bar]);
@@ -87,7 +93,7 @@ void main() {
       expect(two.left - one.right, 4);
       expect(size.width - two.right, end);
       expect(one.size, const Size.square(44));
-      // The account picture is on Home alone.
+      // The account picture needs the phone shell's drawer.
       expect(find.byType(AppAvatar), findsNothing);
     });
 
@@ -138,19 +144,20 @@ void main() {
   group('Home on a phone', () {
     const brand = AppTopBar.brand(title: 'Posts');
 
-    testWidgets('the logo and the wordmark; the account picture ends the row '
-        'and opens the drawer', (tester) async {
+    testWidgets('the account picture starts the row and opens the drawer; the '
+        'wordmark follows', (tester) async {
       final handle = tester.ensureSemantics();
       var opened = 0;
       await _pump(tester, brand, openDrawer: () => opened++);
-      expect(
-        tester.getRect(find.byType(DzLogo)),
-        const Rect.fromLTWH(16, 14, 32, 32),
-      );
-      expect(tester.getRect(find.text('DZEROTH')).left, 16 + 32 + 10);
       final avatar = tester.getRect(find.byType(AppAvatar));
-      expect(avatar.size, const Size.square(34));
-      expect(avatar.right, 390 - 16);
+      expect(avatar, const Rect.fromLTWH(16, 13, 34, 34));
+      expect(
+        tester.getRect(find.text('DZEROTH')).left,
+        greaterThan(avatar.right),
+      );
+      expect(find.byType(DzLogo), findsNothing);
+      expect(find.byKey(const ValueKey('account-menu-mark')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-menu-waiting')), findsNothing);
       final button = find.bySemanticsLabel('Open account menu');
       expect(
         tester.getSemantics(button),
@@ -167,10 +174,60 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('no picture outside the shell', (tester) async {
+    testWidgets('a waiting follow request shows as a dot and is spoken', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, brand, openDrawer: () {}, pending: 2);
+      expect(
+        find.byKey(const ValueKey('account-menu-waiting')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Open account menu, follow requests waiting'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('outside the shell the logo stands in its place', (
+      tester,
+    ) async {
       await _pump(tester, brand);
       expect(find.byType(AppAvatarButton), findsNothing);
+      expect(
+        tester.getRect(find.byType(DzLogo)),
+        const Rect.fromLTWH(16, 14, 32, 32),
+      );
+      expect(tester.getRect(find.text('DZEROTH')).left, 16 + 32 + 10);
     });
+  });
+
+  testWidgets('in the phone shell every main page starts with the account '
+      'picture, unless it has Back or someone searches', (tester) async {
+    const field = SizedBox(key: Key('field'), height: 48);
+    for (final (bar, shown) in [
+      (const AppTopBar(title: 'Plans'), true),
+      (const AppTopBar.search(search: field, searchHeight: 44), true),
+      (
+        const AppTopBar.search(search: field, searchHeight: 44, menu: false),
+        false,
+      ),
+      (AppTopBar(title: 'Rankings', onBack: () {}), false),
+    ]) {
+      await _pump(tester, bar, openDrawer: () {});
+      expect(
+        find.byType(AppAvatarButton),
+        shown ? findsOneWidget : findsNothing,
+      );
+      if (!shown) continue;
+      final avatar = tester.getRect(find.byType(AppAvatar));
+      expect(avatar.left, 16);
+      final next = bar.title == null
+          ? find.byKey(const Key('field'))
+          : find.text('Plans');
+      expect(tester.getRect(next).left, greaterThan(avatar.right));
+    }
   });
 
   testWidgets('a large text size grows the row; a long title is drawn '

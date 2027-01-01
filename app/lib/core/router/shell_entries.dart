@@ -75,7 +75,8 @@ const List<ShellEntry> kShellEntries = [
   ),
   ShellEntry(
     kind: ShellKind.premium,
-    icon: DzIcons.trophy,
+    // As its row in Settings; the trophy is Rankings'.
+    icon: DzIcons.card,
     label: 'Subscriptions',
     path: AppRouter.premiumPath,
     opensAsDialog: true,

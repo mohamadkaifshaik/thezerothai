@@ -310,8 +310,8 @@ abstract final class AppSize {
   static const double drawerAvatar = 64;
 
   /// Minimum height of a quick tile of the drawer grid.
-  static const double drawerTile = 96;
-  static const double drawerTileIcon = 32;
+  static const double drawerTile = 52;
+  static const double drawerTileIcon = 22;
   static const double drawerGlow = 200;
 
   /// Avatars.
