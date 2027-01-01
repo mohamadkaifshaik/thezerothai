@@ -76,7 +76,7 @@ extension _PostCardOps on PostCard {
       handler(uri);
       return;
     }
-    await openExternalLink(context, uri);
+    await openLink(context, uri);
   }
 
   /// The label opens the community only while `communities` is on (false

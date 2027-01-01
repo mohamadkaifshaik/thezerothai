@@ -1,152 +1,66 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../features/onboarding/data/identity_repository.dart';
-import '../../../../features/onboarding/domain/handle_rules.dart';
-import '../../../../features/posts/data/posts_repository.dart';
-import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import '../../../format/view_count.dart';
 import '../link_preview/link_preview_metadata.dart';
 import '../link_preview/open_link.dart';
+import 'dzeroth_link_card.dart';
 import 'post_attachment_frame.dart';
 
-const int _kInternalPreviewCacheMax = 128;
-const Duration _kInternalPreviewTtl = Duration(minutes: 5);
-final _internalPreviewCache =
-    <String, (DateTime, Future<LinkPreviewMetadata?>)>{};
+export 'dzeroth_link_card.dart' show forgetInternalLinkPreviews;
 
-/// Sign-out or a switch of account: a preview of a post or profile was read as
-/// the previous account and can hold a followers-only post's text.
-void forgetInternalLinkPreviews() => _internalPreviewCache.clear();
-
-Future<LinkPreviewMetadata?> _cachedInternalPreview(
-  String cacheKey,
-  Future<LinkPreviewMetadata?> Function() loader,
-) {
-  final now = DateTime.now();
-  final hit = _internalPreviewCache.remove(cacheKey);
-  if (hit != null && now.difference(hit.$1) < _kInternalPreviewTtl) {
-    _internalPreviewCache[cacheKey] = hit;
-    return hit.$2;
-  }
-  if (_internalPreviewCache.length >= _kInternalPreviewCacheMax) {
-    _internalPreviewCache.remove(_internalPreviewCache.keys.first);
-  }
-  final future = loader().catchError((Object _) {
-    _internalPreviewCache.remove(cacheKey);
-    return null;
-  });
-  _internalPreviewCache[cacheKey] = (now, future);
-  return future;
-}
-
-class PostLinkPreview extends StatefulWidget {
+/// The card of a link in a post: what a link to this app leads to
+/// ([DzerothLinkCard]), or the title and description of another site's page.
+class PostLinkPreview extends StatelessWidget {
   const PostLinkPreview({
     super.key,
     required this.uri,
     this.onTap,
     this.compact = false,
-    this.semanticLabel,
   });
 
   final Uri uri;
   final VoidCallback? onTap;
   final bool compact;
-  final String? semanticLabel;
 
   @override
-  State<PostLinkPreview> createState() => _PostLinkPreviewState();
+  Widget build(BuildContext context) {
+    final open = onTap ?? () => openLink(context, uri);
+    return isOwnLink(uri, ShareLinksScope.maybeOf(context)?.origin)
+        ? DzerothLinkCard(uri: uri, onTap: open, compact: compact)
+        : _SitePreview(uri: uri, onTap: open, compact: compact);
+  }
 }
 
-class _PostLinkPreviewState extends State<PostLinkPreview> {
-  bool _appLink = false;
-  (Uri, String?, bool)? _resolved;
-  String? _handle;
-  Future<LinkPreviewMetadata?>? _metadata;
+class _SitePreview extends StatefulWidget {
+  const _SitePreview({
+    required this.uri,
+    required this.onTap,
+    required this.compact,
+  });
+
+  final Uri uri;
+  final VoidCallback onTap;
+  final bool compact;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _resolve();
-  }
+  State<_SitePreview> createState() => _SitePreviewState();
+}
+
+class _SitePreviewState extends State<_SitePreview> {
+  late Future<LinkPreviewMetadata?> _metadata = fetchLinkPreview(widget.uri);
 
   @override
-  void didUpdateWidget(covariant PostLinkPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.uri != widget.uri || oldWidget.compact != widget.compact) {
-      _resolve();
-    }
-  }
-
-  void _resolve() {
-    final uri = widget.uri;
-    final origin = ShareLinksScope.maybeOf(context)?.origin;
-    final compact = widget.compact;
-    if (_resolved == (uri, origin, compact)) return;
-    _resolved = (uri, origin, compact);
-    final segments = uri.pathSegments;
-    _appLink = origin != null && uri.origin == origin;
-    final handle =
-        _appLink &&
-            segments.length == 2 &&
-            segments.first == 'profile' &&
-            kHandlePattern.hasMatch(segments.last.toLowerCase())
-        ? segments.last
-        : null;
-    _handle = handle;
-    if (handle != null) {
-      final locale = Localizations.localeOf(context).toString();
-      final identityRepo = context.read<IdentityRepository?>();
-      _metadata = identityRepo == null
-          ? null
-          : _cachedInternalPreview(
-              'profile:${identityRepo.hashCode}:$handle:$compact:$locale',
-              () => identityRepo.getProfile(handle: handle).then((value) {
-                final name = value.displayName.isEmpty
-                    ? '@${value.handle}'
-                    : value.displayName;
-                final title = compact
-                    ? '$name · profile'
-                    : value.displayName.isEmpty
-                    ? '$name · dzeroth profile'
-                    : '$name (@${value.handle}) · dzeroth profile';
-                return (
-                  title: title,
-                  description: compact ? '' : _profileStats(value),
-                );
-              }),
-            );
-    } else if (_appLink &&
-        segments.length == 2 &&
-        segments.first == 'post' &&
-        RegExp(r'^\d{19}$').hasMatch(segments.last)) {
-      final postsRepo = context.read<PostsRepository?>();
-      _metadata = postsRepo == null
-          ? null
-          : _cachedInternalPreview(
-              'post:${postsRepo.hashCode}:${segments.last}',
-              () => postsRepo.getPost(segments.last).then((view) {
-                final post = view.post;
-                return (
-                  title: post.hasArticle()
-                      ? post.article.title
-                      : post.author.displayName,
-                  description: post.text,
-                );
-              }),
-            );
-    } else {
-      _metadata = _appLink ? null : fetchLinkPreview(uri);
-    }
+  void didUpdateWidget(_SitePreview old) {
+    super.didUpdateWidget(old);
+    if (old.uri != widget.uri) _metadata = fetchLinkPreview(widget.uri);
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<LinkPreviewMetadata?>(
-    key: ValueKey(_resolved),
+    key: ValueKey(widget.uri),
     future: _metadata,
     builder: (context, snapshot) => _preview(
       context,
@@ -157,19 +71,15 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
   Widget _preview(BuildContext context, LinkPreviewMetadata? metadata) {
     final uri = widget.uri;
     final theme = Theme.of(context);
-    final handle = _handle;
-    final fallback = handle != null
-        ? '@$handle · ${widget.compact ? 'profile' : 'dzeroth profile'}'
-        : uri.path.isNotEmpty && uri.path != '/'
+    final fallback = uri.path.isNotEmpty && uri.path != '/'
         ? uri.path
         : uri.host;
     final title = metadata != null && metadata.title.trim().isNotEmpty
         ? metadata.title
         : fallback;
     final description = metadata?.description;
-    final onTap = widget.onTap ?? () => openExternalLink(context, uri);
     final card = PostAttachmentFrame(
-      onTap: onTap,
+      onTap: widget.onTap,
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -178,17 +88,7 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
               width: widget.compact ? 64 : 84,
               color: AppPalette.navyDeep,
               alignment: Alignment.center,
-              child: ExcludeSemantics(
-                child: _appLink
-                    ? Text(
-                        'D0',
-                        style: AppTextStyles.dzMonogram(theme).copyWith(
-                          fontSize: AppFontSize.pageTitle,
-                          color: AppPalette.white,
-                        ),
-                      )
-                    : const DzIcon(DzIcons.link, color: AppPalette.white),
-              ),
+              child: const DzIcon(DzIcons.link, color: AppPalette.white),
             ),
             Expanded(
               child: Padding(
@@ -232,27 +132,6 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
         ),
       ),
     );
-    final label = widget.semanticLabel;
-    if (label == null) {
-      return Semantics(link: true, onTap: onTap, child: card);
-    }
-    return Semantics(
-      container: true,
-      link: true,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: card,
-      ),
-    );
-  }
-
-  String _profileStats(identity.Profile profile) {
-    final posts = profile.postsCount.toInt();
-    final followers = profile.followersCount.toInt();
-    return '${postsCountText(posts)} · '
-        '${formatCompactCount(followers)} ${followers == 1 ? 'follower' : 'followers'}';
+    return Semantics(link: true, onTap: widget.onTap, child: card);
   }
 }

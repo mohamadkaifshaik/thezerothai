@@ -11,6 +11,7 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../format/relative_time.dart';
 import '../../primitives/display/app_avatar.dart';
+import '../../primitives/layout/fair_row.dart';
 import '../../user/verified_badge.dart';
 import '../menus/poll_card.dart';
 import 'post_card_link_preview.dart';
@@ -66,6 +67,7 @@ class EmbeddedPostCard extends StatelessWidget {
     this.showLinkPreviews = false,
     this.onOpenLink,
     this.storyPill,
+    this.spokenAs = 'Quoted post',
   });
 
   final pb.EmbeddedPost embedded;
@@ -82,6 +84,9 @@ class EmbeddedPostCard extends StatelessWidget {
 
   /// The quoted post's Full Story pill (under its text), or null for none.
   final Widget? storyPill;
+
+  /// What a screen reader calls it: a quote, or a post someone linked to.
+  final String spokenAs;
 
   static String placeholderMessage(EmbedPlaceholder placeholder) {
     return switch (placeholder) {
@@ -134,7 +139,9 @@ class EmbeddedPostCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            // Large text: the time gives way before the name does.
+            FairRow(
+              keep: {if (time.isNotEmpty) 2: .5, 0: 1},
               children: [
                 AppAvatar(
                   url: author.avatarUrl,
@@ -168,7 +175,15 @@ class EmbeddedPostCard extends StatelessWidget {
                     style: meta,
                   ),
                 ),
-                if (time.isNotEmpty) Text(' · $time', maxLines: 1, style: meta),
+                if (time.isNotEmpty)
+                  Flexible(
+                    child: Text(
+                      ' · $time',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: meta,
+                    ),
+                  ),
               ],
             ),
             if (embedded.contentLabel !=
@@ -245,7 +260,7 @@ class EmbeddedPostCard extends StatelessWidget {
       container: true,
       button: onTap != null,
       label: [
-        'Quoted post by $name',
+        '$spokenAs by $name',
         // The tick's own node is excluded with the rest: it is said here.
         ?verified?.label,
         '@${author.handle}',
