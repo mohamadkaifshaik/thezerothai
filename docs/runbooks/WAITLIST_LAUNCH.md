@@ -59,7 +59,8 @@ Repeat with `--store ios` for the App Store. A `both` subscriber gets each notic
 the second.
 
 When the store links exist, add the official Google Play and App Store badges (each has its own badge guidelines) to
-the hero of `landing.html`, linked to the listings, and change "Android and iPhone apps are coming soon."
+the hero of `landing.html`, linked to the listings, and change
+"Android comes first" in the waitlist section.
 
 ## Removal requests
 

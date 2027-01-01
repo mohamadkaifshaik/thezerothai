@@ -152,6 +152,34 @@ a:hover { color: var(--text); }
 .btn-outline:hover { color: inherit; border-color: currentColor; }
 .btn-sm { min-height: 44px; padding: 0 20px; font-size: 15px; }
 
+.btn-navy { background: var(--navy); color: var(--on-navy); }
+.btn-navy:hover { background: var(--navy-2); color: var(--on-navy); }
+.btn-strong { background: var(--strong); color: var(--on-strong); }
+.btn-strong:hover { background: var(--text-2); color: var(--on-strong); }
+
+/* ---- Teal band at the top of every page, and the filter chips ------------- */
+
+.band { background: var(--teal); color: var(--navy); }
+.band .site-nav { margin-left: auto; }
+.band .brand line { stroke: #fafafa; } /* the mark's teal stroke would vanish here */
+.band a:hover:not(.btn) { color: var(--navy); }
+.band .btn-outline { border-color: var(--navy); }
+.band :focus-visible { outline-color: var(--navy); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--control);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 700 15px/1.2 var(--font);
+  cursor: pointer;
+}
+.chip:hover { border-color: currentColor; }
+.chip[aria-pressed="true"] { background: var(--strong); border-color: var(--strong); color: var(--on-strong); }
+
 /* ---- Footer ------------------------------------------------------------ */
 
 .site-footer { background: var(--navy); color: var(--on-navy-2); font-size: 15px; }

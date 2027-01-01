@@ -3,201 +3,222 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DZEROTH: Your plans deserve company</title>
-  <meta name="description" content="Dzeroth is a social app for posts, articles, videos and local plans, with Top 10 boards for your city, state and country. Coming soon to Android and iPhone.">
+  <title>DZEROTH: See what your city is up to</title>
+  <meta name="description" content="Dzeroth is a social app for posts, articles, videos and local plans, with Top 10 boards for your city, state and country. Coming first to Android.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0D1528" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0A1020" media="(prefers-color-scheme: dark)">
-  <meta property="og:title" content="DZEROTH: Your plans deserve company">
-  <meta property="og:description" content="Post what you want to do. People in your city ask to join, and you choose who comes. Join the waitlist for Android and iPhone.">
+  <meta name="theme-color" content="#19D3BE">
+  <meta property="og:title" content="DZEROTH: See what your city is up to">
+  <meta property="og:description" content="Post what you want to do. People in your city ask to join, and you choose who comes. Android comes first. Use Dzeroth on the web today.">
   <meta property="og:type" content="website">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:url" content="https://dzeroth.com/">
+  <meta property="og:image" content="https://dzeroth.com/assets/landing/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="See what your city is up to, above a board of sample plans.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="preload" href="/assets/landing/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/landing.css">
+  <noscript><style>.board-filters { display: none; }</style></noscript>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<div class="hero">
+<div class="band hero">
   <header class="wrap site-header">
     <a class="brand" href="/" aria-label="Dzeroth home"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M660 190C660 159.6 684.6 135 715 135L757 135C787.4 135 812 159.6 812 190L812 580C812 738 678 851 502 851C447 851 395 837 349 811L226 866C202 877 180 851 193 830L256 731C220 686 200 633 200 575C200 412 338 281 512 281C567 281 618 297 660 325ZM503 384A173 182 0 1 0 503 748A173 182 0 1 0 503 384Z"/><line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round"/></svg><span class="wordmark">DZEROTH</span></a>
     <nav class="site-nav" aria-label="Primary">
       <a href="#plans">Plans</a>
-      <a href="#inside">Inside the app</a>
+      <a href="#features">Features</a>
       <a href="#rankings">Rankings</a>
       <a href="#security">Privacy</a>
+      <a href="/help.html">Help</a>
+      <a href="/welcome">Sign in</a>
     </nav>
-    <div class="header-actions">
-      <a class="btn btn-primary btn-sm" href="#waitlist" data-source="nav">Join the waitlist</a>
-      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
-    </div>
+    <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
   </header>
   <nav id="mobile-menu" class="wrap mobile-menu" aria-label="Menu" hidden>
     <a href="#plans">Plans</a>
-    <a href="#inside">Inside the app</a>
+    <a href="#features">Features</a>
     <a href="#rankings">Rankings</a>
     <a href="#security">Privacy</a>
+    <a href="/help.html">Help</a>
     <a href="/welcome">Sign in</a>
   </nav>
-
-  <section class="wrap hero-grid" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <h1>See what your city is up to</h1>
     <div class="hero-copy">
-      <h1 id="hero-title">Your plans deserve <span>company.</span></h1>
-      <p>Post what you want to do. People in your city ask to join, and you choose who comes. No GPS, no ads, and private messages that are end-to-end encrypted.</p>
+      <p>Pick a plan and ask to join, or post your own and choose who comes.</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#waitlist" data-source="hero">Join the waitlist</a>
+        <a class="btn btn-navy" href="#waitlist" data-source="hero">Join the waitlist</a>
         <a class="btn btn-outline" href="/welcome">Sign in on the web</a>
       </div>
-      <p class="hero-note">Android and iPhone apps are coming soon.</p>
     </div>
-
-    <div class="hero-stage">
-      <div class="orbit" id="orbit">
-        <svg viewBox="0 0 540 540" fill="none" stroke="#19D3BE" stroke-width="1.5" aria-hidden="true"><circle cx="270" cy="270" r="96" stroke-opacity=".55"/><circle cx="270" cy="270" r="180" stroke-opacity=".34"/><circle cx="270" cy="270" r="264" stroke-opacity=".2"/><circle cx="270" cy="270" r="11" fill="#19D3BE"/><circle cx="270" cy="270" r="26" fill="#19D3BE" fill-opacity=".18" stroke="none"/></svg>
-        <article class="plan-card plan-a"><p class="when">Tonight 6:30 PM</p><h2>Filter coffee and design critique</h2><p class="where">Jubilee Hills, 2 spots left</p></article>
-        <article class="plan-card plan-b"><p class="when">Tonight 7 PM</p><h2>Quiet deep-work sprint</h2><p class="where">Banjara Hills, 3 spots left</p></article>
-        <article class="plan-card plan-c"><p class="when">Tonight 8 PM</p><h2>Doubles badminton</h2><p class="where">Madhapur, 1 spot left</p></article>
-      </div>
-      <div class="chips" role="group" aria-label="When are you free? Changes the sample plans">
-        <span aria-hidden="true">Free when?</span>
-        <button class="chip" type="button" data-when="tonight" aria-pressed="true">Tonight</button>
-        <button class="chip" type="button" data-when="tomorrow" aria-pressed="false">Tomorrow</button>
-        <button class="chip" type="button" data-when="weekend" aria-pressed="false">Weekend</button>
-      </div>
-      <p class="sample-note">Sample plans in Hyderabad</p>
-    </div>
-  </section>
+  </div>
 </div>
 
 <main id="main">
-  <section id="plans" class="wrap section">
-    <h2 class="display">From a post to a table for five</h2>
-    <p class="lede">Every plan shows its venue, start time, length, open spots and who pays before anyone asks to join.</p>
-    <ol class="plan-steps">
-      <li>
-        <div class="scene scene-post"><div><p>Today 6:30 PM, 45 min</p><p class="big">Filter coffee and design critique</p></div><p>Jubilee Hills. Everyone pays their own.</p></div>
-        <div><h3>1. Post the plan</h3><p>Coffee, a walk, a study sprint, badminton. Pick the area where it meets from a list.</p></div>
-      </li>
-      <li>
-        <div class="scene scene-ask"><div class="note"><span class="avatar" aria-hidden="true">V</span><span><strong>Vikram S.</strong><br>I redesigned a metro map last month. Happy to bring it along.</span></div><p class="status">Wants to join your plan</p></div>
-        <div><h3>2. People ask to join</h3><p>Each request comes with a short note, so you know who is asking and why.</p></div>
-      </li>
-      <li>
-        <div class="scene scene-spots"><p class="big">3 of 5 spots taken</p><div class="spots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><p>Two spots still open</p></div>
-        <div><h3>3. You approve</h3><p>Nobody is added until the host says yes.</p></div>
-      </li>
-      <li>
-        <div class="scene scene-chat"><span>Still on for 6:30?</span><span class="mine">Yes. I'll grab the corner table.</span><span>Perfect, see you there.</span></div>
-        <div><h3>4. Meet</h3><p>Sort out the details in a private chat, then put the phone away.</p></div>
-      </li>
-    </ol>
+  <section id="plans" class="wrap" aria-label="Sample plans">
+    <div class="board">
+      <div class="board-filters">
+        <div class="chips" role="group" aria-label="Day">
+          <button class="chip" type="button" data-day="tonight" aria-pressed="true">Tonight</button>
+          <button class="chip" type="button" data-day="tomorrow" aria-pressed="false">Tomorrow</button>
+          <button class="chip" type="button" data-day="weekend" aria-pressed="false">Weekend</button>
+        </div>
+        <div class="chips chips-quiet" role="group" aria-label="Activity">
+          <button class="chip" type="button" data-activity="" aria-pressed="true">All</button>
+          <button class="chip" type="button" data-activity="coffee" aria-pressed="false">Coffee</button>
+          <button class="chip" type="button" data-activity="meal" aria-pressed="false">Meal</button>
+          <button class="chip" type="button" data-activity="study" aria-pressed="false">Study</button>
+          <button class="chip" type="button" data-activity="sports" aria-pressed="false">Sports</button>
+          <button class="chip" type="button" data-activity="walk" aria-pressed="false">Walk</button>
+          <button class="chip" type="button" data-activity="shopping" aria-pressed="false">Shopping</button>
+        </div>
+      </div>
+      <details class="plan" data-day="tonight" data-activity="coffee" open>
+        <summary>
+          <span class="plan-time">6:30 PM</span>
+          <span class="plan-what"><strong>Filter coffee and design critique</strong><span>Coffee in Jubilee Hills</span></span>
+          <span class="plan-facts"><span>Everyone pays their own</span><span>45 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i></i><i></i></span>2 spots left</span>
+        </summary>
+        <div class="plan-more"><p>2 of 4 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="tonight" data-activity="study">
+        <summary>
+          <span class="plan-time">7:00 PM</span>
+          <span class="plan-what"><strong>Quiet deep-work sprint</strong><span>Study in Banjara Hills</span></span>
+          <span class="plan-facts"><span>Free</span><span>90 min, quiet</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i></i><i></i><i></i></span>3 spots left</span>
+        </summary>
+        <div class="plan-more"><p>2 of 5 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="tonight" data-activity="sports">
+        <summary>
+          <span class="plan-time">8:00 PM</span>
+          <span class="plan-what"><strong>Doubles badminton</strong><span>Sports in Madhapur</span></span>
+          <span class="plan-facts"><span>Split evenly</span><span>60 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i></i></span>1 spot left</span>
+        </summary>
+        <div class="plan-more"><p>2 of 3 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="tonight" data-activity="meal">
+        <summary>
+          <span class="plan-time">8:30 PM</span>
+          <span class="plan-what"><strong>Biryani, table for six</strong><span>Meal in Secunderabad</span></span>
+          <span class="plan-facts"><span>Everyone pays their own</span><span>90 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i class="taken"></i><i></i><i></i></span>2 spots left</span>
+        </summary>
+        <div class="plan-more"><p>3 of 5 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="tomorrow" data-activity="walk" hidden>
+        <summary>
+          <span class="plan-time">6:30 AM</span>
+          <span class="plan-what"><strong>Easy 5K before work</strong><span>Walk in Banjara Hills</span></span>
+          <span class="plan-facts"><span>Free</span><span>45 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i></i><i></i><i></i><i></i></span>4 spots left</span>
+        </summary>
+        <div class="plan-more"><p>2 of 6 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="tomorrow" data-activity="study" hidden>
+        <summary>
+          <span class="plan-time">10:00 AM</span>
+          <span class="plan-what"><strong>Library study group</strong><span>Study in Ameerpet</span></span>
+          <span class="plan-facts"><span>Free</span><span>120 min, quiet</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i></i><i></i><i></i></span>3 spots left</span>
+        </summary>
+        <div class="plan-more"><p>1 of 4 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="tomorrow" data-activity="shopping" hidden>
+        <summary>
+          <span class="plan-time">5:00 PM</span>
+          <span class="plan-what"><strong>Market run together</strong><span>Shopping in Begumpet</span></span>
+          <span class="plan-facts"><span>Everyone pays their own</span><span>60 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i></i><i></i></span>2 spots left</span>
+        </summary>
+        <div class="plan-more"><p>1 of 3 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="weekend" data-activity="study" hidden>
+        <summary>
+          <span class="plan-time">Sat 10 AM</span>
+          <span class="plan-what"><strong>Weekend build sprint</strong><span>Study in HITEC City</span></span>
+          <span class="plan-facts"><span>Free</span><span>180 min, task-focused</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i class="taken"></i><i></i><i></i><i></i><i></i><i></i></span>5 spots left</span>
+        </summary>
+        <div class="plan-more"><p>3 of 8 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="weekend" data-activity="walk" hidden>
+        <summary>
+          <span class="plan-time">Sat 4 PM</span>
+          <span class="plan-what"><strong>Film photo walk</strong><span>Walk in Begumpet</span></span>
+          <span class="plan-facts"><span>Free</span><span>90 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i class="taken"></i><i></i><i></i><i></i></span>3 spots left</span>
+        </summary>
+        <div class="plan-more"><p>3 of 6 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <details class="plan" data-day="weekend" data-activity="meal" hidden>
+        <summary>
+          <span class="plan-time">Sun 9 AM</span>
+          <span class="plan-what"><strong>Book swap and breakfast</strong><span>Meal in Kondapur</span></span>
+          <span class="plan-facts"><span>Everyone pays their own</span><span>120 min, open to chat</span></span>
+          <span class="plan-spots"><span class="dots" aria-hidden="true"><i class="taken"></i><i class="taken"></i><i></i><i></i><i></i><i></i></span>4 spots left</span>
+        </summary>
+        <div class="plan-more"><p>2 of 6 spots taken. Add a short note when you ask. The host reads it and decides. You can leave at any time.</p><a class="btn btn-strong btn-sm" href="#waitlist" data-source="download">Ask to join in the app</a></div>
+      </details>
+      <p id="board-none" class="board-none" hidden>No sample plan for that. In the app, this is where you post the first one.</p>
+      <p class="board-note">Sample plans in Hyderabad. Select one to see more.</p>
+      <p id="board-count" class="sr-only" role="status"></p>
+    </div>
   </section>
 
-  <section id="inside" class="inside">
-    <div class="wrap section">
-      <h2 class="display">A social app with a bottom to the feed</h2>
-      <p class="lede">Following is in time order. You catch up, you reach the end, and you get on with your day.</p>
-      <div class="cards">
-        <article class="card card-wide">
-          <div><h3>Home tabs you choose</h3><p>Make a List of people, pin it, and it sits next to Following.</p></div>
-          <div class="feed">
-            <div class="feed-tabs"><span class="on">Following</span><span>Designers</span><span>Hyderabad</span></div>
-            <div class="feed-post">
-              <span class="avatar avatar-sand" aria-hidden="true">P</span>
-              <div>
-                <p class="who"><strong>Priya S.</strong> <span>12m</span></p>
-                <p>Three things I learned running a weekend book swap in Indiranagar. Which day works best for the next one?</p>
-                <div class="poll"><div style="--share:58%"><span>Saturday</span><span>58%</span></div><div style="--share:42%"><span>Sunday</span><span>42%</span></div></div>
-              </div>
-            </div>
-          </div>
-        </article>
-        <article class="card card-navy">
-          <div><h3>Articles with their own reader</h3><p>For the thought that doesn't fit in a post.</p></div>
-          <div class="teaser"><p class="by">Rahul M., 4 min read</p><p class="title">Why calm social wins</p><p>A chronological feed has a bottom. You reach it, and you are done.</p></div>
-        </article>
-        <article class="card card-sage">
-          <div><h3>Communities</h3><p>Join around an interest and post to the people who share it.</p></div>
-          <ul><li>Hyderabad Runners</li><li>Film Photography</li><li>Bengaluru Book Club</li></ul>
-        </article>
-        <article class="card card-wide">
-          <div><h3>Full Story <span class="tag">In preview</span></h3><p>What came before and after a post, with sources, rated by the community before it shows.</p></div>
-          <ol class="timeline">
-            <li><strong>Before</strong>The city announced the flyover closure on 2 Dec.</li>
-            <li class="now"><strong>This post</strong>"Road near Hitech City shut all week?"</li>
-            <li><strong>After</strong>It reopened on 9 Dec, two days early.</li>
-          </ol>
-        </article>
-      </div>
+  <section class="wrap section split">
+    <h2 class="display">You decide who sits at the table</h2>
+    <div class="split-text">
+      <p>Nobody joins until the host says yes. People add a note when they ask, and the host can remove someone later.</p>
+      <p>Places are named, never pinned by GPS. Start with somewhere public and keep it small.</p>
+    </div>
+  </section>
+
+  <section id="features" class="wrap section section-flush">
+    <h2 class="display">Everything else in the app</h2>
+    <div class="features">
+      <div class="feature"><h3>Posts</h3><ul><li>Photos, videos and polls</li><li>Choose who can reply</li><li>Save drafts on your device</li><li>Bookmark posts and find them later</li><li>Repost, or quote with your own words</li></ul></div>
+      <div class="feature"><h3>People</h3><ul><li>Communities with their own rules and moderators</li><li>Lists you pin to Home, next to Following</li><li>Protect your account and approve followers</li><li>Follow a List someone else made</li></ul></div>
+      <div class="feature"><h3>Messages</h3><ul><li>End-to-end encrypted one-to-one chats</li><li>A security code to compare in person</li><li>Search your messages on your device</li><li>Choose who can message you</li></ul></div>
+      <div class="feature"><h3>Creators</h3><ul><li>Top 10 boards for city, state and country</li><li>Your views, likes and new followers over 7 or 28 days</li><li>Articles with their own reader. Publishing needs Plus.</li></ul></div>
+      <div class="feature"><h3>Your control</h3><ul><li>Pick an area from a list. No GPS.</li><li>Report a post, message, plan or person</li><li>Appeal a decision about your account</li><li>Download your data or delete your account</li></ul></div>
     </div>
   </section>
 
   <section id="rankings" class="rankings">
-    <div class="wrap section rankings-grid">
-      <div class="rankings-copy">
-        <h2 class="display">Known in your city for showing up</h2>
-        <p class="lede">Opt in to weekly and monthly Top 10 boards for your city, state and country. Leave whenever you like.</p>
-        <dl class="points">
-          <div><dt>Someone checks in to your plan</dt><dd>+25</dd></div>
-          <div><dt>Video watched</dt><dd>+8</dd></div>
-          <div><dt>Article read</dt><dd>+6</dd></div>
-          <div><dt>Post liked, shared or saved</dt><dd>+2 to +4</dd></div>
-        </dl>
-      </div>
-      <div class="board">
-        <div class="board-top">
-          <div class="seg" role="group" aria-label="Board level">
-            <button class="seg-btn" type="button" data-scope="city" aria-pressed="true">City</button>
-            <button class="seg-btn" type="button" data-scope="state" aria-pressed="false">State</button>
-            <button class="seg-btn" type="button" data-scope="country" aria-pressed="false">Country</button>
-          </div>
-          <p aria-live="polite"><strong id="board-label">Hyderabad</strong>, this week</p>
-        </div>
-        <table>
-          <thead><tr><th scope="col">Rank</th><th scope="col">Creator</th><th scope="col">Points</th></tr></thead>
-          <tbody id="board-rows">
-            <tr><td>1</td><th scope="row">Suresh K.<span>Plans, posts</span></th><td>24,500</td></tr>
-            <tr><td>2</td><th scope="row">Ananya R.<span>Plans, articles</span></th><td>18,200</td></tr>
-            <tr><td>3</td><th scope="row">Rahul M.<span>Articles</span></th><td>15,800</td></tr>
-            <tr><td>4</td><th scope="row">Priya S.<span>Plans, videos</span></th><td>12,400</td></tr>
-            <tr><td>5</td><th scope="row">Amit R.<span>Videos</span></th><td>11,800</td></tr>
-          </tbody>
-        </table>
-        <p class="fine">Sample board, first five of ten.</p>
+    <div class="wrap section split">
+      <h2 class="display">Show up, get known</h2>
+      <div class="split-text">
+        <p>Opt in to the weekly and monthly Top 10 for your city, state and country. Leave whenever you like.</p>
+        <p>A check-in at your plan is worth 25 points. Posting is worth none, one person can give you at most 40 points in 7 days, and a place takes at least 10 different people.</p>
       </div>
     </div>
   </section>
 
   <section id="security" class="security">
-    <div class="wrap section">
-      <h2>Your direct messages are encrypted.</h2>
-      <div class="keys-row">
-        <div class="keys" role="img" aria-label="Your phone and their phone hold the keys. The Dzeroth server in the middle passes along scrambled text.">
-          <div><strong>Your phone</strong><span>See you at 6:30</span><span class="has">Has the key</span></div>
-          <div><strong>Our server</strong><span>9f2c a71e 04bd 58e3</span><span class="none">No key</span></div>
-          <div><strong>Their phone</strong><span>See you at 6:30</span><span class="has">Has the key</span></div>
-        </div>
-        <p>Direct messages are encrypted on your device with Messaging Layer Security (RFC 9420), on Android and the web today. The iPhone app does not have encrypted messages yet.</p>
+    <div class="wrap section split">
+      <h2 class="display">We can't read your direct messages</h2>
+      <div class="split-text">
+        <p>One-to-one chats are end-to-end encrypted on Android and the web with Messaging Layer Security (RFC 9420). Only your devices and theirs hold the keys. Compare the security code in person to be sure.</p>
+        <p>We don't sell your data or run behavioural ads. The details are in the <a href="/privacy.html">Privacy Policy</a>, the <a href="/terms.html">Terms of Service</a> and the <a href="/rules.html">community rules</a>.</p>
       </div>
-      <dl class="promises">
-        <div><dt>No GPS</dt><dd>You pick an area from a list. The app never asks your phone where you are.</dd></div>
-        <div><dt>A code to compare</dt><dd>Every encrypted chat has a security code you can check in person.</dd></div>
-        <div><dt>No ad trackers</dt><dd>We don't sell your data or run behavioural ads.</dd></div>
-        <div><dt>Yours to take or delete</dt><dd>Download your data or delete your account from Settings.</dd></div>
-      </dl>
-      <p class="docs">The details are in the <a href="/privacy.html">Privacy Policy</a>, the <a href="/terms.html">Terms of Service</a> and the <a href="/rules.html">community rules</a>.</p>
     </div>
   </section>
 
   <section id="waitlist" class="waitlist" aria-labelledby="waitlist-title">
     <div class="wrap waitlist-grid">
       <div class="waitlist-copy">
-        <h2 id="waitlist-title">Get the app the day it launches</h2>
-        <p>The Android and iPhone apps are in final testing. We'll write once, when yours is in the store.</p>
+        <h2 id="waitlist-title" class="display">Be there on day one</h2>
+        <p>Android comes first. You can sign in on the web today. We write once, when the app is in your store.</p>
       </div>
       <div class="waitlist-card">
         <form id="waitlist-form" class="waitlist-form" novalidate action="/api/waitlist" method="post">
