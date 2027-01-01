@@ -110,8 +110,9 @@ type PostServiceClient interface {
 	// full_story is off for the caller => FAILED_PRECONDITION + FEATURE_DISABLED metadata["feature"] = "full_story", before any
 	// lookup. It needs quote_of_post_id, and takes no community_id (both VALIDATION field "full_story_reason"); the text needs
 	// at least 15 characters (VALIDATION field "text"). The post is an ordinary quote, and becomes a note of the quoted
-	// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text that
-	// passes AddStoryNode's source checks is the note's source; one that does not is left out, never an error. Refused before
+	// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text,
+	// unless it leads to dzeroth, is the note's source when it passes AddStoryNode's checks, and is left out when it does
+	// not, never an error. Refused before
 	// anything is written, FAILED_PRECONDITION with metadata["reason"]: what AddStoryNode answers for the same account and story
 	// ("account_too_new", "story_locked", "story_full", "daily_limit"), "already_added" for a second answer by the same account,
 	// and "answer_protected" for an account that protects its posts. A replay repeats the post and adds no second note.
@@ -536,8 +537,9 @@ type PostServiceHandler interface {
 	// full_story is off for the caller => FAILED_PRECONDITION + FEATURE_DISABLED metadata["feature"] = "full_story", before any
 	// lookup. It needs quote_of_post_id, and takes no community_id (both VALIDATION field "full_story_reason"); the text needs
 	// at least 15 characters (VALIDATION field "text"). The post is an ordinary quote, and becomes a note of the quoted
-	// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text that
-	// passes AddStoryNode's source checks is the note's source; one that does not is left out, never an error. Refused before
+	// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text,
+	// unless it leads to dzeroth, is the note's source when it passes AddStoryNode's checks, and is left out when it does
+	// not, never an error. Refused before
 	// anything is written, FAILED_PRECONDITION with metadata["reason"]: what AddStoryNode answers for the same account and story
 	// ("account_too_new", "story_locked", "story_full", "daily_limit"), "already_added" for a second answer by the same account,
 	// and "answer_protected" for an account that protects its posts. A replay repeats the post and adds no second note.
