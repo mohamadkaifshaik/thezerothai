@@ -190,9 +190,10 @@ func TestNoContextVotesAreEarned(t *testing.T) {
 	if n := repo.byNode[nodeID]; n.NoContext != 1 || n.Status != nodePending {
 		t.Fatalf("one device dismissed the node: count %d status %s", n.NoContext, n.Status)
 	}
-	// A follower of the author does not count either.
-	if _, err := voteFrom(s, as("u3"), nodeID, sv.StoryVote_STORY_VOTE_NO_CONTEXT_NEEDED, 40, "", ""); err != nil || repo.byNode[nodeID].NoContext != 1 {
-		t.Fatalf("follower's dismissal: %v %d", err, repo.byNode[nodeID].NoContext)
+	// A muted account does not count either, from its own phone.
+	repo.voters["u8"] = &voterDoc{Muted: true}
+	if _, err := voteFrom(s, as("u8"), nodeID, sv.StoryVote_STORY_VOTE_NO_CONTEXT_NEEDED, 40, "phone-u8", ""); err != nil || repo.byNode[nodeID].NoContext != 1 {
+		t.Fatalf("a muted account's dismissal: %v %d", err, repo.byNode[nodeID].NoContext)
 	}
 }
 
@@ -200,6 +201,8 @@ func TestNoContextVotesAreEarned(t *testing.T) {
 func TestReportsAreEarned(t *testing.T) {
 	s, repo, nodeID := brigadeServer(t)
 	n := repo.byNode[nodeID]
+	n.PostAuthorID = "u2"
+	s.follows = fakeFollows{edges: map[string]bool{"u3>u2": true}}
 	n.Status = nodePublished
 	repo.stories[n.StoryID].PublishedNodeCount = 1
 	// Three accounts on one network and one phone: one report counts.
@@ -208,10 +211,10 @@ func TestReportsAreEarned(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A follower of the author and a muted account: recorded, not counted.
+	// A follower of the post's author and a muted account, each from its own phone: recorded, not counted.
 	repo.voters["u8"] = &voterDoc{Muted: true}
 	for i, uid := range []string{"u3", "u8"} {
-		if err := reportFrom(s, as(uid), nodeID, 60+i, "", ""); err != nil {
+		if err := reportFrom(s, as(uid), nodeID, 60+i, "phone-"+uid, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

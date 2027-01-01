@@ -108,6 +108,15 @@ const (
 	// Nobody did it: actor is unset and actor_count is 0; post_id is empty. One row per milestone, ever. Tapping opens the
 	// caller's own profile.
 	NotificationType_NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE NotificationType = 24
+	// Readers' context is now shown under your post (post_id). Nobody did it alone: actor is unset and actor_count is 0. One
+	// row per post, ever. Tapping opens the post.
+	NotificationType_NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST NotificationType = 25
+	// People found your Full Story note helpful: it is now shown under the post (post_id). actor is unset, as above. One row
+	// per note, ever. Tapping opens the post.
+	NotificationType_NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED NotificationType = 26
+	// People did not find your Full Story note helpful, so it is not shown (post_id). actor is unset, as above. One row per
+	// note, ever. Tapping opens the post.
+	NotificationType_NOTIFICATION_TYPE_STORY_NOTE_DECLINED NotificationType = 27
 )
 
 // Enum value maps for NotificationType.
@@ -138,6 +147,9 @@ var (
 		22: "NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED",
 		23: "NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED",
 		24: "NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE",
+		25: "NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST",
+		26: "NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED",
+		27: "NOTIFICATION_TYPE_STORY_NOTE_DECLINED",
 	}
 	NotificationType_value = map[string]int32{
 		"NOTIFICATION_TYPE_UNSPECIFIED":                 0,
@@ -165,6 +177,9 @@ var (
 		"NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED":     22,
 		"NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED":     23,
 		"NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE":      24,
+		"NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST":       25,
+		"NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED":        26,
+		"NOTIFICATION_TYPE_STORY_NOTE_DECLINED":         27,
 	}
 )
 
@@ -1332,7 +1347,7 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12A\n" +
 	"\x05prefs\x18\x02 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs\"d\n" +
 	"\x1fUpdateNotificationPrefsResponse\x12A\n" +
-	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xdc\a\n" +
+	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xe0\b\n" +
 	"\x10NotificationType\x12!\n" +
 	"\x1dNOTIFICATION_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18NOTIFICATION_TYPE_FOLLOW\x10\x01\x12\x1d\n" +
@@ -1359,7 +1374,10 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	")NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED\x10\x15\x12-\n" +
 	")NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED\x10\x16\x12-\n" +
 	")NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED\x10\x17\x12,\n" +
-	"(NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE\x10\x18*\x80\x01\n" +
+	"(NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE\x10\x18\x12+\n" +
+	"'NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST\x10\x19\x12*\n" +
+	"&NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED\x10\x1a\x12)\n" +
+	"%NOTIFICATION_TYPE_STORY_NOTE_DECLINED\x10\x1b*\x80\x01\n" +
 	"\x0eDevicePlatform\x12\x1f\n" +
 	"\x1bDEVICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DEVICE_PLATFORM_IOS\x10\x01\x12\x1b\n" +

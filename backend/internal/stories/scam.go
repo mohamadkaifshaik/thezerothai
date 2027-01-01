@@ -231,9 +231,9 @@ type scamRelinker interface {
 	StageScamRelink(b store.Batch, postID, storyID, previous string)
 }
 
-// scamCopies is the optional posts seam that finds the reposts and quotes of a post and stages their embed's story
+// storyCopies is the optional posts seam that finds the reposts and quotes of a post and stages their embed's story
 // (*posts.FirestoreRepo implements it). Without it copies keep the story frozen when they were made.
-type scamCopies interface {
+type storyCopies interface {
 	RepostAndQuoteIDs(ctx context.Context, postID string) ([]string, error)
 	StageEmbeddedStory(b store.Batch, postID, storyID string)
 }
@@ -305,7 +305,7 @@ func (o *Operator) BackfillScam(ctx context.Context, storyID string) (BackfillRe
 					res.Skipped++
 					continue
 				}
-				n, err := o.markCopies(ctx, id, storyID)
+				n, err := markCopies(ctx, o.client, o.links, id, storyID)
 				res.Copies += n
 				if err != nil {
 					return res, err
@@ -375,30 +375,6 @@ func (o *Operator) linkForScam(ctx context.Context, postID, storyID string) (sca
 		return b.Err()
 	})
 	return outcome, err
-}
-
-// markCopies gives the reposts and quotes of postID the scam story on their embed (scamCopies), in batches.
-func (o *Operator) markCopies(ctx context.Context, postID, storyID string) (int, error) {
-	copies, ok := o.links.(scamCopies)
-	if !ok {
-		return 0, nil
-	}
-	ids, err := copies.RepostAndQuoteIDs(ctx, postID)
-	if err != nil {
-		return 0, fmt.Errorf("stories: backfill: find copies: %w", err)
-	}
-	n := 0
-	for chunk := range slices.Chunk(ids, 400) {
-		b := store.NewFirestoreBatch(o.client)
-		for _, id := range chunk {
-			copies.StageEmbeddedStory(b, id, storyID)
-		}
-		if err := b.Commit(ctx); err != nil {
-			return n, fmt.Errorf("stories: backfill: mark copies: %w", err)
-		}
-		n += len(chunk)
-	}
-	return n, nil
 }
 
 // MaxScamSourceNodes bounds one RejectScamSources run (an operator re-runs it to continue; rejected notes are skipped).

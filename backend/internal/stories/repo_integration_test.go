@@ -117,7 +117,7 @@ func TestFirestoreReviewCycle(t *testing.T) {
 		t.Fatalf("replayed without a record: %v %v", ok, err)
 	}
 
-	// Five earned helpful votes from five devices and networks promote the node; the story is VERIFIED (an AFTER node).
+	// PromoteMinHelpful earned helpful votes from as many devices and networks promote the node; the story is VERIFIED (an AFTER node).
 	for i := range PromoteMinHelpful {
 		e.vote(t, "v"+strconv.Itoa(i), nodeID, voteHelpful, "d"+strconv.Itoa(i), "s"+strconv.Itoa(i))
 	}

@@ -3589,6 +3589,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.PollChoice': $2.PollChoice$json,
   '.dzeroth.posts.v1.ArticlePreview': $2.ArticlePreview$json,
   '.dzeroth.stories.v1.StorySummary': $4.StorySummary$json,
+  '.dzeroth.stories.v1.LeadNote': $4.LeadNote$json,
   '.dzeroth.messaging.v1.Conversation': Conversation$json,
   '.dzeroth.messaging.v1.MessagePreview': MessagePreview$json,
   '.dzeroth.messaging.v1.ChatSettings': ChatSettings$json,

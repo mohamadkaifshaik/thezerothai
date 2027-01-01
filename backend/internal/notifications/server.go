@@ -348,6 +348,12 @@ func typeToProto(t Type) notificationsv1.NotificationType {
 		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED
 	case TypeStoryImpact:
 		return notificationsv1.NotificationType_NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE
+	case TypeStoryContextOnPost:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST
+	case TypeStoryNotePublished:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED
+	case TypeStoryNoteDeclined:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_STORY_NOTE_DECLINED
 	}
 	return notificationsv1.NotificationType_NOTIFICATION_TYPE_UNSPECIFIED
 }

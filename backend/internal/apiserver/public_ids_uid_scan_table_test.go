@@ -443,6 +443,10 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &storiesv1.ListMyStoryNodesRequest{PageSize: 20}
 			}},
+		storiesv1connect.StoryServiceListNotesToRateProcedure: {Phase: uidScanRead, Want: "any", Why: "full_story is off on the emulator chain and the world seeds no story; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.ListNotesToRateRequest{PageSize: 20}
+			}},
 		storiesv1connect.StoryServiceRecordStoryReadProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story and story_rewards are off on the emulator chain and the world seeds no story; either answer is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &storiesv1.RecordStoryReadRequest{StoryId: "uidscan-story", PostId: w.APost}

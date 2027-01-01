@@ -78,6 +78,7 @@ type storiesDeps struct {
 	blocks     graph.BlockLookup
 	flags      posts.FlagChecker
 	ids        stories.IDs
+	outcomes   *stories.Outcomes
 }
 
 // storiesModule is what the rest of the wiring needs from Full Story.
@@ -106,6 +107,8 @@ func registerStories(routes *routeTable, cfg config.Config, d storiesDeps, produ
 		stories.WithVerifiedEmail(cfg.AuthEmulator),
 		// Authors who chose to be named on their published notes.
 		stories.WithPeople(storyPeople{dir: d.directory, graph: d.graph, blocks: d.blocks}),
+		// What follows a note that ratings published or dismissed (story_outcomes_wiring.go).
+		stories.WithOutcomes(d.outcomes),
 	)
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return storiesv1connect.NewStoryServiceHandler(server, o...)

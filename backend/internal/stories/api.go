@@ -34,20 +34,27 @@ const FlagName = "full_story"
 
 // The review thresholds (the state machine of rules.go).
 const (
-	// PromoteMinHelpful and the ratio PromoteRatioNum/PromoteRatioDen: a PENDING node that links a source, with at least 5
+	// Nobody is on duty to approve notes: these rules settle every one of them. The bar is low because the community is
+	// small (few people see a post, and fewer may rate); raise PromoteMinHelpful, PromoteMinNetworks and the Unlinked
+	// ones as it grows.
+	//
+	// PromoteMinHelpful and the ratio PromoteRatioNum/PromoteRatioDen: a PENDING node that links a source, with at least 3
 	// HELPFUL votes and helpful / (helpful + unhelpful) >= 0.75, is PUBLISHED.
-	PromoteMinHelpful = 5
+	PromoteMinHelpful = 3
 	PromoteRatioNum   = 3
 	PromoteRatioDen   = 4
 	// PromoteMinNetworks: once a node's counted votes carry networks, its counted helpful votes must come from at least
 	// this many distinct networks (/24 or /48) before it is PUBLISHED, so a quorum from one or two networks waits.
-	PromoteMinNetworks = 3
-	// The same rule for a node without a source link: nothing but the raters vouches for it, so it needs more of them (10
-	// votes, 0.8, 4 networks).
-	UnlinkedMinHelpful  = 10
+	PromoteMinNetworks = 2
+	// The same rule for a node without a source link: nothing but the raters vouches for it, so it needs more of them (5
+	// votes, 0.8, 3 networks).
+	UnlinkedMinHelpful  = 5
 	UnlinkedRatioNum    = 4
 	UnlinkedRatioDen    = 5
-	UnlinkedMinNetworks = 4
+	UnlinkedMinNetworks = 3
+	// WithdrawMinUnhelpful: a PUBLISHED node with at least 3 UNHELPFUL votes, and at least as many of them as HELPFUL ones,
+	// goes back to PENDING: raters take down what raters published.
+	WithdrawMinUnhelpful = 3
 	// DismissMinNoContext and the ratio DismissRatioNum/DismissRatioDen: a PENDING node with at least 3 votes against it
 	// (NO_CONTEXT_NEEDED or UNHELPFUL), and against / (helpful + against) >= 2/3, is REJECTED.
 	DismissMinNoContext = 3
@@ -55,7 +62,9 @@ const (
 	DismissRatioDen     = 3
 	// FreezeMinReports, FreezeRatioNum/FreezeRatioDen and FreezeMinNetworks: a PUBLISHED node goes back to PENDING
 	// (frozen) and the story is DISPUTED once it has at least 3 counted reports, at least one report per 4 helpful votes
-	// (reports >= ceil(helpful * 0.25)), and reports from at least 2 distinct networks. Only an operator settles it.
+	// (reports >= ceil(helpful * 0.25)), and reports from at least 2 distinct networks. It comes back once its helpful votes
+	// outweigh the reports by the same measure. A node in review with as many reports, and more of them than helpful votes,
+	// is REJECTED.
 	FreezeMinReports  = 3
 	FreezeRatioNum    = 1
 	FreezeRatioDen    = 4
@@ -66,12 +75,16 @@ const (
 const (
 	// VotingMinAccountAge: only accounts older than this, with a verified email or a Google or Apple sign-in, earn a
 	// counted vote.
-	VotingMinAccountAge = 30 * 24 * time.Hour
+	VotingMinAccountAge = 7 * 24 * time.Hour
 	// VelocityMaxHelpful first-time counted helpful votes (one per account, weight > 0) within VelocityWindow on a
 	// PENDING node hold it as FLAGGED_FOR_REVIEW; so does a promotion whose whole quorum (PromoteMinHelpful counted
-	// helpful votes) arrived within VelocityWindow.
+	// helpful votes) arrived within VelocityWindow. Votes still count meanwhile, and HoldFor after the last of them the
+	// usual rules settle the node (Settler).
 	VelocityMaxHelpful = 15
 	VelocityWindow     = 2 * time.Minute
+	HoldFor            = time.Hour
+	// FrozenFor: a frozen node nobody rated for this long is REJECTED (Settler), so a dispute ends.
+	FrozenFor = 7 * 24 * time.Hour
 	// MuteAfterRejectedUpvotes: an account whose helpful votes went to this many nodes that operators rejected as fake is
 	// shadow-muted (its votes are recorded with weight 0).
 	MuteAfterRejectedUpvotes = 3

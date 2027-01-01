@@ -46,6 +46,8 @@ func scanEvent(ty Type) Event {
 		ev.BeaconID = beaconA
 	case ty.needsCommunity():
 		ev.CommunityID = communityA
+	case ty.needsNote():
+		ev.PostID, ev.NoteID = postA, postA
 	case ty.needsPost():
 		ev.PostID = postA
 	case ty.actorless():
@@ -69,7 +71,9 @@ func TestUIDScan_PushPayloadsPerRecipient(t *testing.T) {
 			var out Outcome
 			if ty == TypeBadgeSync || ty.actorless() {
 				for _, u := range []string{scanFlaggedUID, scanUnflaggedUID} {
-					o, err := r.f.Deliver(context.Background(), Event{Type: ty, ActorID: u, RecipientIDs: []string{u}, Milestone: scanEvent(ty).Milestone, At: t0})
+					ev := scanEvent(ty)
+					ev.ActorID, ev.RecipientIDs = u, []string{u}
+					o, err := r.f.Deliver(context.Background(), ev)
 					mustNoErr(t, err)
 					out.Pushed += o.Pushed
 				}

@@ -17,7 +17,7 @@ import (
 // it not globally off: the kill switch strips Post.story from every surface.
 const StoryFlagName = "full_story"
 
-// StorySummary is the lightweight story a post carries (dzeroth.stories.v1.StorySummary): no nodes, ever.
+// StorySummary is the lightweight story a post carries (dzeroth.stories.v1.StorySummary): one note at most, its lead.
 type StorySummary struct {
 	StoryID            string
 	Title              string
@@ -26,6 +26,14 @@ type StorySummary struct {
 	PublishedNodeCount int32
 	PendingNodeCount   int32
 	IsMisleading       bool
+	// Lead is the published note shown under the post; nil for none.
+	Lead *StoryLead
+}
+
+// StoryLead is dzeroth.stories.v1.LeadNote.
+type StoryLead struct {
+	NodeID, Summary, SourceDomain string
+	Reason                        storiesv1.StoryReason
 }
 
 // StorySummaries is the seam to the stories module (stories.NewSummaries; posts imports no other module). One batch read
@@ -146,6 +154,9 @@ func summaryProto(storyID string, vs ViewerSet) *storiesv1.StorySummary {
 	}
 	if s.PublishedNodeCount <= 0 && s.Status != storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING {
 		out.Title = ""
+	}
+	if l := s.Lead; l != nil {
+		out.LeadNote = &storiesv1.LeadNote{NodeId: l.NodeID, Summary: l.Summary, SourceDomain: l.SourceDomain, Reason: l.Reason}
 	}
 	return out
 }

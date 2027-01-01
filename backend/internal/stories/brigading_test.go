@@ -100,25 +100,33 @@ func TestShadowMutedVoteIsInvisible(t *testing.T) {
 func TestUntrustedAccountsDoNotCount(t *testing.T) {
 	s, repo, nodeID := brigadeServer(t)
 	repo.byNode[nodeID].Helpful = 0
-	// A 10-day-old account (past the 7-day add gate, short of the 30-day vote gate).
+	// An account younger than VotingMinAccountAge. Every vote here names its own phone, so only the rule under test drops it.
 	s.accounts.(fakeAccounts)["young"] = struct {
 		created  time.Time
 		verified bool
-	}{created: t0.Add(-10 * 24 * time.Hour)}
-	if _, err := voteFrom(s, as("young"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 11, "", ""); err != nil {
+	}{created: t0.Add(-6 * 24 * time.Hour)}
+	if _, err := voteFrom(s, as("young"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 11, "install-young", ""); err != nil {
 		t.Fatal(err)
 	}
 	// An old password account whose email is not verified.
 	unverified := authn.WithClaims(context.Background(), authn.Claims{UID: "u2", SignInProvider: authn.SignInProviderPassword})
-	if _, err := voteFrom(s, unverified, nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 12, "", ""); err != nil {
+	if _, err := voteFrom(s, unverified, nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 12, "install-u2", ""); err != nil {
 		t.Fatal(err)
 	}
 	// An account that follows the node's author.
-	if _, err := voteFrom(s, as("u3"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 13, "", ""); err != nil {
+	if _, err := voteFrom(s, as("u3"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 13, "install-u3", ""); err != nil {
 		t.Fatal(err)
 	}
 	if repo.byNode[nodeID].Helpful != 0 {
 		t.Fatalf("untrusted votes counted: %d", repo.byNode[nodeID].Helpful)
+	}
+	// So does a week-old one.
+	s.accounts.(fakeAccounts)["young"] = struct {
+		created  time.Time
+		verified bool
+	}{created: t0.Add(-8 * 24 * time.Hour)}
+	if _, err := voteFrom(s, as("young"), nodeID, sv.StoryVote_STORY_VOTE_NO_CONTEXT_NEEDED, 15, "install-young", ""); err != nil || repo.byNode[nodeID].NoContext != 1 {
+		t.Fatalf("a week-old account: %v %d", err, repo.byNode[nodeID].NoContext)
 	}
 	// A trusted, verified, non-following account counts.
 	if _, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 14, "install-u4", ""); err != nil || repo.byNode[nodeID].Helpful != 1 {
@@ -126,10 +134,84 @@ func TestUntrustedAccountsDoNotCount(t *testing.T) {
 	}
 }
 
+// A vote counts unless it serves the voter's own side: the note's author and their followers cannot push it up, and the
+// post's author and their followers cannot push it down. Against their own side both count, or a popular account would
+// have nobody left to rate the context on its posts.
+func TestVotesForTheVotersOwnSideDoNotCount(t *testing.T) {
+	const helpful, against, noNeed = sv.StoryVote_STORY_VOTE_HELPFUL, sv.StoryVote_STORY_VOTE_UNHELPFUL, sv.StoryVote_STORY_VOTE_NO_CONTEXT_NEEDED
+	for _, c := range []struct {
+		name, voter string
+		vote        sv.StoryVote
+		want        int64
+	}{
+		{"a fan of the note's author finds it helpful", "u3", helpful, 0},
+		{"a fan of the note's author does not", "u3", against, 1},
+		{"a fan of the post's author finds it helpful", "u4", helpful, 1},
+		{"a fan of the post's author does not", "u4", against, 0},
+		{"a fan of the post's author sees no need", "u4", noNeed, 0},
+		{"the post's author finds it helpful", "u9", helpful, 1},
+		{"the post's author does not", "u9", against, 0},
+		{"someone else", "u5", against, 1},
+	} {
+		s, repo := newTestServer(t)
+		repo.posts[postA].author = "u9"
+		s.hasher = NewVoteHasher([]byte("test-secret"), 0)
+		s.follows = fakeFollows{edges: map[string]bool{"u3>u0": true, "u4>u9": true}}
+		res, err := s.AddStoryNode(as("u0"), addReq(postA, "Bridge", sv.StoryPhase_STORY_PHASE_BEFORE, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := res.Msg.GetNode().GetNodeId()
+		got, err := voteFrom(s, as(c.voter), id, c.vote, 10, "install-"+c.voter, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := repo.byNode[id]; n.Helpful+n.Unhelpful+n.NoContext != c.want {
+			t.Errorf("%s: counted %d, want %d", c.name, n.Helpful+n.Unhelpful+n.NoContext, c.want)
+		}
+		// The voter cannot tell.
+		if n := got.GetNode(); n.GetHelpfulCount()+n.GetUnhelpfulCount()+n.GetNoContextNeededCount() != 1 {
+			t.Errorf("%s: the voter sees %v", c.name, n)
+		}
+	}
+}
+
+// One person with several accounts and phones cannot publish their own note from one place.
+func TestTheAuthorsOwnNetworkCannotPublish(t *testing.T) {
+	s, repo := newTestServer(t)
+	s.hasher = NewVoteHasher([]byte("test-secret"), 0)
+	req := addReq(postA, "Bridge", sv.StoryPhase_STORY_PHASE_BEFORE, 1)
+	req.Header().Set("X-Forwarded-For", "203.0.113.20")
+	res, err := s.AddStoryNode(as("u0"), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Msg.GetNode().GetNodeId()
+	if n := repo.byNode[id].AuthorNetwork; len(n) != 64 {
+		t.Fatalf("the note keeps %q of its network, want a hash", n)
+	}
+	for i, uid := range []string{"u1", "u2", "u3"} {
+		if _, err := voteFrom(s, as(uid), id, sv.StoryVote_STORY_VOTE_HELPFUL, 10+i, "phone-"+uid, "203.0.113."+strconv.Itoa(30+i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := repo.byNode[id]; n.Helpful != 0 || n.Status != nodePending {
+		t.Fatalf("votes from home: %d helpful, %s", n.Helpful, n.Status)
+	}
+	for i, uid := range []string{"u4", "u5", "u6"} {
+		if _, err := voteFrom(s, as(uid), id, sv.StoryVote_STORY_VOTE_HELPFUL, 20+i, "phone-"+uid, "198.51."+strconv.Itoa(i)+".7"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := repo.byNode[id]; n.Helpful != 3 || n.Status != nodePublished {
+		t.Fatalf("votes from elsewhere: %d helpful, %s, want 3 and published", n.Helpful, n.Status)
+	}
+}
+
 func TestFollowLookupFailureFailsTheVote(t *testing.T) {
 	s, repo, nodeID := brigadeServer(t)
 	s.follows = fakeFollows{err: errors.New("graph down")}
-	_, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 15, "", "")
+	_, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 15, "install-u4", "")
 	if code, _ := reason(err); code != connect.CodeUnavailable || repo.byNode[nodeID].Helpful != 0 {
 		t.Fatalf("got %v, want UNAVAILABLE and nothing written", err)
 	}

@@ -144,6 +144,15 @@ enum NotificationType {
   // Nobody did it: actor is unset and actor_count is 0; post_id is empty. One row per milestone, ever. Tapping opens the
   // caller's own profile.
   NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE = 24;
+  // Readers' context is now shown under your post (post_id). Nobody did it alone: actor is unset and actor_count is 0. One
+  // row per post, ever. Tapping opens the post.
+  NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST = 25;
+  // People found your Full Story note helpful: it is now shown under the post (post_id). actor is unset, as above. One row
+  // per note, ever. Tapping opens the post.
+  NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED = 26;
+  // People did not find your Full Story note helpful, so it is not shown (post_id). actor is unset, as above. One row per
+  // note, ever. Tapping opens the post.
+  NOTIFICATION_TYPE_STORY_NOTE_DECLINED = 27;
 }
 
 enum DevicePlatform {

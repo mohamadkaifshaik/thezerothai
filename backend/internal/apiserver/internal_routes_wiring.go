@@ -18,6 +18,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
+	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
@@ -50,6 +51,7 @@ type internalRouteDeps struct {
 	postingBlocked  func(ctx context.Context, uid string) (bool, error)
 	realtimeHub     *realtime.Hub
 	notifSlot       *emitterSlot
+	storyOutcomes   *stories.Outcomes
 }
 
 func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Logger, d internalRouteDeps) {
@@ -99,7 +101,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	hotStep := newHotCounterStep(d.fsClient, cfg.Degraded == config.DegradedReadonly, log)
 	trendsTick = withHotCounterFold(trendsTick, hotStep, cfg.ProjectID, time.Now)
 	// So does the fold of Full Story opens into its contributors' totals (story_rewards_wiring.go), for the same reason.
-	storyStep := newStoryReadsStep(d.fsClient, ob, d.notifSlot, featureFlags, cfg.Degraded == config.DegradedReadonly, log)
+	storyStep := newStoryReadsStep(d.fsClient, ob, d.storyOutcomes, d.notifSlot, featureFlags, cfg.Degraded == config.DegradedReadonly, log)
 	trendsTick = withStoryReads(trendsTick, storyStep, cfg.ProjectID, time.Now)
 	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(trendsTick, ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, cfg.Degraded == config.DegradedReadonly, log, cfg.ProjectID))

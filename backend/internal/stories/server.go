@@ -55,6 +55,8 @@ type Server struct {
 	redirects Redirects
 	// people names the authors who chose to be named (WithPeople); nil names nobody.
 	people People
+	// outcomes follows up a note that ratings published or dismissed (WithOutcomes); nil follows nothing up.
+	outcomes *Outcomes
 	// readers remembers who opened which story lately, so a repeat counts once (reads.go).
 	readers *cache.LRU[string, struct{}]
 }
@@ -62,7 +64,7 @@ type Server struct {
 // Option configures the anti-brigading seams of the Server.
 type Option func(*Server)
 
-// WithFollows wires follow-graph isolation (votes from followers of the node's or the post's author do not count).
+// WithFollows wires follow-graph isolation (a vote that serves an account the voter follows does not count).
 func WithFollows(f Follows) Option { return func(s *Server) { s.follows = f } }
 
 // WithDomainAges wires the source domain-age rule (sources registered less than 90 days ago are refused).
@@ -81,6 +83,16 @@ func WithScamLinks(l posts.ScamLinks) Option { return func(s *Server) { s.scam =
 // allowAnonymous is true only against the emulator.
 func WithVerifiedEmail(allowAnonymous bool) Option {
 	return func(s *Server) { s.identityGate, s.allowAnonymous = true, allowAnonymous }
+}
+
+// WithOutcomes wires what follows a published or dismissed note: notifications and the copies of its post.
+func WithOutcomes(o *Outcomes) Option {
+	return func(s *Server) {
+		s.outcomes = o
+		if r, ok := s.repo.(*firestoreRepo); ok {
+			r.outbox = o.Outbox
+		}
+	}
 }
 
 var _ storiesv1connect.StoryServiceHandler = (*Server)(nil)
@@ -294,6 +306,7 @@ func (s *Server) AddStoryNode(ctx context.Context, req *connect.Request[sv.AddSt
 	in.PostAuthorID = p.AuthorID
 	in.Now = s.now().UTC()
 	in.NewStoryID, in.NewNodeID = s.ids.Generate(), s.ids.Generate()
+	in.AuthorNetwork = s.hasher.subnet(in.NewNodeID, req.Header())
 	res, err := s.repo.add(ctx, in)
 	if err != nil {
 		return nil, err
@@ -407,11 +420,10 @@ func (s *Server) VoteStoryNode(ctx context.Context, req *connect.Request[sv.Vote
 	if err != nil {
 		return nil, err
 	}
-	in, err := s.earnedInput(ctx, uid, m.GetPostId(), m.GetNodeId(), m.GetDeviceToken(), req.Header(), "you cannot rate your own context")
+	in, err := s.earnedInput(ctx, uid, m.GetPostId(), m.GetNodeId(), m.GetDeviceToken(), v, req.Header(), "you cannot rate your own context")
 	if err != nil {
 		return nil, err
 	}
-	in.Vote = v
 	res, err := s.repo.vote(ctx, in)
 	if errors.Is(err, ErrNodeNotFound) {
 		return nil, errNodeNotFound()
@@ -425,15 +437,16 @@ func (s *Server) VoteStoryNode(ctx context.Context, req *connect.Request[sv.Vote
 	if res.Mine != nil {
 		logger.SetRequestField(ctx, "story_vote_counted", res.Mine.Weight > 0)
 	}
+	s.outcomes.now(ctx, res.Outcome)
 	return connect.NewResponse(&sv.VoteStoryNodeResponse{Node: nodeToWire(res.Node, res.Mine, uid), Story: summaryToWire(res.Story)}), nil
 }
 
 // earnedInput is the part VoteStoryNode and ReportStoryNode share: the device token rule, the node (NOT_FOUND), the
 // story read rule through postID (authorizeStory, NOT_FOUND as for an unknown node), the caller's own node refused
-// before any other read, the earned-vote eligibility and the per-node device and network
+// before any other read, the earned-vote eligibility of this vote ("" for a report) and the per-node device and network
 // hashes. Every vote type and every report is weighed this way, so dismissal (no_context_needed) and the report freeze
 // cannot be brigaded either.
-func (s *Server) earnedInput(ctx context.Context, uid, postID, nodeID, deviceToken string, h http.Header, ownMsg string) (voteInput, error) {
+func (s *Server) earnedInput(ctx context.Context, uid, postID, nodeID, deviceToken, vote string, h http.Header, ownMsg string) (voteInput, error) {
 	if err := validateDeviceToken(deviceToken); err != nil {
 		return voteInput{}, err
 	}
@@ -456,7 +469,7 @@ func (s *Server) earnedInput(ctx context.Context, uid, postID, nodeID, deviceTok
 	if n.AuthorID == uid {
 		return voteInput{}, precondition(reasonOwnNode, ownMsg)
 	}
-	eligible, err := s.eligible(ctx, uid, n)
+	eligible, err := s.eligible(ctx, uid, n, vote)
 	if err != nil {
 		return voteInput{}, err
 	}
@@ -466,7 +479,7 @@ func (s *Server) earnedInput(ctx context.Context, uid, postID, nodeID, deviceTok
 		eligible = false
 	}
 	return voteInput{
-		UID: uid, NodeID: n.ID, Eligible: eligible, Now: s.now().UTC(),
+		UID: uid, NodeID: n.ID, Vote: vote, Eligible: eligible, Now: s.now().UTC(),
 		DeviceHash: s.hasher.device(n.ID, deviceToken), SubnetHash: s.hasher.subnet(n.ID, h),
 	}, nil
 }
@@ -484,7 +497,7 @@ func (s *Server) ReportStoryNode(ctx context.Context, req *connect.Request[sv.Re
 	if err = nodeIDValid(m.GetNodeId()); err != nil {
 		return nil, err
 	}
-	in, err := s.earnedInput(ctx, uid, m.GetPostId(), m.GetNodeId(), m.GetDeviceToken(), req.Header(), "you cannot report your own context")
+	in, err := s.earnedInput(ctx, uid, m.GetPostId(), m.GetNodeId(), m.GetDeviceToken(), voteNone, req.Header(), "you cannot report your own context")
 	if err != nil {
 		return nil, err
 	}
@@ -501,6 +514,7 @@ func (s *Server) ReportStoryNode(ctx context.Context, req *connect.Request[sv.Re
 	if res.Mine != nil {
 		logger.SetRequestField(ctx, "story_report_counted", res.Mine.ReportWeight > 0)
 	}
+	s.outcomes.now(ctx, res.Outcome)
 	return connect.NewResponse(&sv.ReportStoryNodeResponse{}), nil
 }
 
@@ -539,10 +553,14 @@ func visibleTitle(s *storyDoc) string {
 }
 
 func summaryToWire(s *storyDoc) *sv.StorySummary {
-	return &sv.StorySummary{
+	out := &sv.StorySummary{
 		StoryId: s.ID, Title: visibleTitle(s), Status: storyStatusToWire(s.Status), StoryType: storyTypeToWire(s.Type),
 		PublishedNodeCount: clampInt32(s.PublishedNodeCount), PendingNodeCount: clampInt32(pendingCount(s)), IsMisleading: s.IsMisleading || s.Status == storyScam,
 	}
+	if l := visibleLead(s); l != nil {
+		out.LeadNote = &sv.LeadNote{NodeId: l.NodeID, Summary: l.Summary, SourceDomain: l.SourceDomain, Reason: l.Reason}
+	}
+	return out
 }
 
 func storyToWire(s *storyDoc) *sv.Story {

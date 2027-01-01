@@ -53,12 +53,15 @@ const (
 	// StoryServiceRecordStoryReadProcedure is the fully-qualified name of the StoryService's
 	// RecordStoryRead RPC.
 	StoryServiceRecordStoryReadProcedure = "/dzeroth.stories.v1.StoryService/RecordStoryRead"
+	// StoryServiceListNotesToRateProcedure is the fully-qualified name of the StoryService's
+	// ListNotesToRate RPC.
+	StoryServiceListNotesToRateProcedure = "/dzeroth.stories.v1.StoryService/ListNotesToRate"
 )
 
 // StoryServiceClient is a client for the dzeroth.stories.v1.StoryService service.
 type StoryServiceClient interface {
-	// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
-	// tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
+	// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (newest first), each
+	// with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
 	// not visible to the caller or does not belong to the story. At most 100 nodes of each status are returned.
 	GetStory(context.Context, *connect.Request[v1.GetStoryRequest]) (*connect.Response[v1.GetStoryResponse], error)
 	// Adds one PENDING node to the story of post_id. When the post has no story yet, the call links it: to a new story
@@ -89,20 +92,18 @@ type StoryServiceClient interface {
 	// REJECTED node; NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the
 	// node's story.
 	//
-	// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
-	// not muted, not following the node's author or the post's author, the first counted vote on the node from its
-	// device, and one of the first 3 counted votes on the node from its network (/24 IPv4, /48 IPv6). Every other vote is
-	// recorded and answered the same way (the caller's own vote is reflected in the counts the caller sees), so an
-	// excluded voter cannot tell. 15 or more accounts voting helpful within 2 minutes on a PENDING node hold it as
-	// FLAGGED_FOR_REVIEW instead of promoting it (an account switching its vote back and forth counts once).
-	//
-	// Dismissal needs no_context_needed_count >= 3 and at least two thirds of the helpful and no-context votes together,
-	// so a few accounts cannot dismiss context the community finds helpful.
+	// Only earned votes move the counters: an account older than 7 days with a verified email or a Google or Apple sign-in,
+	// not muted, the first counted vote on the node from its device, and one of the first 3 counted votes on the node from
+	// its network (/24 IPv4, /48 IPv6). A vote must also cost its caster something: HELPFUL does not count from an account
+	// that follows the node's author, and a vote against does not count from the post's author or one of their followers
+	// (their HELPFUL does: they speak against their own side). Every other vote is recorded and answered the same way (the
+	// caller's own vote is reflected in the counts the caller sees), so an excluded voter cannot tell. 15 or more accounts
+	// voting helpful within 2 minutes on a PENDING node, or a whole quorum within 2 minutes, hold it as FLAGGED_FOR_REVIEW
+	// for an hour; then the same rules settle it.
 	VoteStoryNode(context.Context, *connect.Request[v1.VoteStoryNodeRequest]) (*connect.Response[v1.VoteStoryNodeResponse], error)
 	// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
-	// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
-	// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
-	// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+	// REJECTED node). Applies the freeze and dismissal rules. A report counts under the same earned-vote rule as a vote, and
+	// never from a follower of the post's author (so reports cannot mass-remove a debunk); every other report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
 	// NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
 	// Reported nodes are listed for operators (opsctl story queue).
 	ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error)
@@ -116,6 +117,11 @@ type StoryServiceClient interface {
 	// a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
 	// who read what is stored. NOT_FOUND as GetStory.
 	RecordStoryRead(context.Context, *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error)
+	// PENDING notes the caller can rate, newest first: on posts the caller may see, not the caller's own, and none the
+	// caller has already rated or reported. Empty for an account whose vote would not count yet (younger than 7 days or
+	// without a verified contact). A page can hold fewer notes than page_size while next_page_token is set. VALIDATION for
+	// a bad page_token.
+	ListNotesToRate(context.Context, *connect.Request[v1.ListNotesToRateRequest]) (*connect.Response[v1.ListNotesToRateResponse], error)
 }
 
 // NewStoryServiceClient constructs a client for the dzeroth.stories.v1.StoryService service. By
@@ -174,6 +180,13 @@ func NewStoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(storyServiceMethods.ByName("RecordStoryRead")),
 			connect.WithClientOptions(opts...),
 		),
+		listNotesToRate: connect.NewClient[v1.ListNotesToRateRequest, v1.ListNotesToRateResponse](
+			httpClient,
+			baseURL+StoryServiceListNotesToRateProcedure,
+			connect.WithSchema(storyServiceMethods.ByName("ListNotesToRate")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -186,6 +199,7 @@ type storyServiceClient struct {
 	getContributorStats *connect.Client[v1.GetContributorStatsRequest, v1.GetContributorStatsResponse]
 	listMyStoryNodes    *connect.Client[v1.ListMyStoryNodesRequest, v1.ListMyStoryNodesResponse]
 	recordStoryRead     *connect.Client[v1.RecordStoryReadRequest, v1.RecordStoryReadResponse]
+	listNotesToRate     *connect.Client[v1.ListNotesToRateRequest, v1.ListNotesToRateResponse]
 }
 
 // GetStory calls dzeroth.stories.v1.StoryService.GetStory.
@@ -223,10 +237,15 @@ func (c *storyServiceClient) RecordStoryRead(ctx context.Context, req *connect.R
 	return c.recordStoryRead.CallUnary(ctx, req)
 }
 
+// ListNotesToRate calls dzeroth.stories.v1.StoryService.ListNotesToRate.
+func (c *storyServiceClient) ListNotesToRate(ctx context.Context, req *connect.Request[v1.ListNotesToRateRequest]) (*connect.Response[v1.ListNotesToRateResponse], error) {
+	return c.listNotesToRate.CallUnary(ctx, req)
+}
+
 // StoryServiceHandler is an implementation of the dzeroth.stories.v1.StoryService service.
 type StoryServiceHandler interface {
-	// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
-	// tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
+	// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (newest first), each
+	// with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
 	// not visible to the caller or does not belong to the story. At most 100 nodes of each status are returned.
 	GetStory(context.Context, *connect.Request[v1.GetStoryRequest]) (*connect.Response[v1.GetStoryResponse], error)
 	// Adds one PENDING node to the story of post_id. When the post has no story yet, the call links it: to a new story
@@ -257,20 +276,18 @@ type StoryServiceHandler interface {
 	// REJECTED node; NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the
 	// node's story.
 	//
-	// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
-	// not muted, not following the node's author or the post's author, the first counted vote on the node from its
-	// device, and one of the first 3 counted votes on the node from its network (/24 IPv4, /48 IPv6). Every other vote is
-	// recorded and answered the same way (the caller's own vote is reflected in the counts the caller sees), so an
-	// excluded voter cannot tell. 15 or more accounts voting helpful within 2 minutes on a PENDING node hold it as
-	// FLAGGED_FOR_REVIEW instead of promoting it (an account switching its vote back and forth counts once).
-	//
-	// Dismissal needs no_context_needed_count >= 3 and at least two thirds of the helpful and no-context votes together,
-	// so a few accounts cannot dismiss context the community finds helpful.
+	// Only earned votes move the counters: an account older than 7 days with a verified email or a Google or Apple sign-in,
+	// not muted, the first counted vote on the node from its device, and one of the first 3 counted votes on the node from
+	// its network (/24 IPv4, /48 IPv6). A vote must also cost its caster something: HELPFUL does not count from an account
+	// that follows the node's author, and a vote against does not count from the post's author or one of their followers
+	// (their HELPFUL does: they speak against their own side). Every other vote is recorded and answered the same way (the
+	// caller's own vote is reflected in the counts the caller sees), so an excluded voter cannot tell. 15 or more accounts
+	// voting helpful within 2 minutes on a PENDING node, or a whole quorum within 2 minutes, hold it as FLAGGED_FOR_REVIEW
+	// for an hour; then the same rules settle it.
 	VoteStoryNode(context.Context, *connect.Request[v1.VoteStoryNodeRequest]) (*connect.Response[v1.VoteStoryNodeResponse], error)
 	// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
-	// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
-	// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
-	// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+	// REJECTED node). Applies the freeze and dismissal rules. A report counts under the same earned-vote rule as a vote, and
+	// never from a follower of the post's author (so reports cannot mass-remove a debunk); every other report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
 	// NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
 	// Reported nodes are listed for operators (opsctl story queue).
 	ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error)
@@ -284,6 +301,11 @@ type StoryServiceHandler interface {
 	// a repeat by the same account within a day usually counts once, the authors of its notes never count, and nothing about
 	// who read what is stored. NOT_FOUND as GetStory.
 	RecordStoryRead(context.Context, *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error)
+	// PENDING notes the caller can rate, newest first: on posts the caller may see, not the caller's own, and none the
+	// caller has already rated or reported. Empty for an account whose vote would not count yet (younger than 7 days or
+	// without a verified contact). A page can hold fewer notes than page_size while next_page_token is set. VALIDATION for
+	// a bad page_token.
+	ListNotesToRate(context.Context, *connect.Request[v1.ListNotesToRateRequest]) (*connect.Response[v1.ListNotesToRateResponse], error)
 }
 
 // NewStoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -338,6 +360,13 @@ func NewStoryServiceHandler(svc StoryServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(storyServiceMethods.ByName("RecordStoryRead")),
 		connect.WithHandlerOptions(opts...),
 	)
+	storyServiceListNotesToRateHandler := connect.NewUnaryHandler(
+		StoryServiceListNotesToRateProcedure,
+		svc.ListNotesToRate,
+		connect.WithSchema(storyServiceMethods.ByName("ListNotesToRate")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.stories.v1.StoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StoryServiceGetStoryProcedure:
@@ -354,6 +383,8 @@ func NewStoryServiceHandler(svc StoryServiceHandler, opts ...connect.HandlerOpti
 			storyServiceListMyStoryNodesHandler.ServeHTTP(w, r)
 		case StoryServiceRecordStoryReadProcedure:
 			storyServiceRecordStoryReadHandler.ServeHTTP(w, r)
+		case StoryServiceListNotesToRateProcedure:
+			storyServiceListNotesToRateHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -389,4 +420,8 @@ func (UnimplementedStoryServiceHandler) ListMyStoryNodes(context.Context, *conne
 
 func (UnimplementedStoryServiceHandler) RecordStoryRead(context.Context, *connect.Request[v1.RecordStoryReadRequest]) (*connect.Response[v1.RecordStoryReadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.stories.v1.StoryService.RecordStoryRead is not implemented"))
+}
+
+func (UnimplementedStoryServiceHandler) ListNotesToRate(context.Context, *connect.Request[v1.ListNotesToRateRequest]) (*connect.Response[v1.ListNotesToRateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.stories.v1.StoryService.ListNotesToRate is not implemented"))
 }

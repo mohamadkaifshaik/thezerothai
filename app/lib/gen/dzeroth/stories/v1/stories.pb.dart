@@ -25,7 +25,104 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'stories.pbenum.dart';
 
-/// The lightweight story every feed carries (dzeroth.posts.v1.Post.story). Never carries nodes.
+/// The published note shown under a post. It never says who wrote it: the sheet does, when its author asked for it.
+class LeadNote extends $pb.GeneratedMessage {
+  factory LeadNote({
+    $core.String? nodeId,
+    $core.String? summary,
+    $core.String? sourceDomain,
+    StoryReason? reason,
+  }) {
+    final result = LeadNote._();
+    if (nodeId != null) result.nodeId = nodeId;
+    if (summary != null) result.summary = summary;
+    if (sourceDomain != null) result.sourceDomain = sourceDomain;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  LeadNote._();
+
+  factory LeadNote.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LeadNote()..mergeFromBuffer(data, registry);
+  factory LeadNote.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LeadNote()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LeadNote',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: LeadNote.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'nodeId')
+    ..aOS(2, _omitFieldNames ? '' : 'summary')
+    ..aOS(3, _omitFieldNames ? '' : 'sourceDomain')
+    ..aE<StoryReason>(4, _omitFieldNames ? '' : 'reason',
+        enumValues: StoryReason.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LeadNote clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LeadNote copyWith(void Function(LeadNote) updates) =>
+      super.copyWith((message) => updates(message as LeadNote)) as LeadNote;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LeadNote() / LeadNote.new instead')
+  static LeadNote create() => LeadNote._();
+  static $pb.GeneratedMessage $_createMessage() => LeadNote._();
+  @$core.override
+  LeadNote createEmptyInstance() => LeadNote._();
+  @$core.pragma('dart2js:noInline')
+  static LeadNote getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LeadNote>(LeadNote.$_createMessage);
+  static LeadNote? _defaultInstance;
+
+  /// 19-digit Snowflake.
+  @$pb.TagNumber(1)
+  $core.String get nodeId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set nodeId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNodeId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNodeId() => $_clearField(1);
+
+  /// At most 280 code points, plain text.
+  @$pb.TagNumber(2)
+  $core.String get summary => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set summary($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSummary() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSummary() => $_clearField(2);
+
+  /// The registrable root domain of its source link, as StoryNode.source_domain; empty without one.
+  @$pb.TagNumber(3)
+  $core.String get sourceDomain => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set sourceDomain($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSourceDomain() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSourceDomain() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  StoryReason get reason => $_getN(3);
+  @$pb.TagNumber(4)
+  set reason(StoryReason value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReason() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReason() => $_clearField(4);
+}
+
+/// The lightweight story every feed carries (dzeroth.posts.v1.Post.story). It carries one note at most, lead_note.
 class StorySummary extends $pb.GeneratedMessage {
   factory StorySummary({
     $core.String? storyId,
@@ -35,6 +132,7 @@ class StorySummary extends $pb.GeneratedMessage {
     $core.int? publishedNodeCount,
     $core.bool? isMisleading,
     $core.int? pendingNodeCount,
+    LeadNote? leadNote,
   }) {
     final result = StorySummary._();
     if (storyId != null) result.storyId = storyId;
@@ -45,6 +143,7 @@ class StorySummary extends $pb.GeneratedMessage {
       result.publishedNodeCount = publishedNodeCount;
     if (isMisleading != null) result.isMisleading = isMisleading;
     if (pendingNodeCount != null) result.pendingNodeCount = pendingNodeCount;
+    if (leadNote != null) result.leadNote = leadNote;
     return result;
   }
 
@@ -71,6 +170,8 @@ class StorySummary extends $pb.GeneratedMessage {
     ..aI(5, _omitFieldNames ? '' : 'publishedNodeCount')
     ..aOB(6, _omitFieldNames ? '' : 'isMisleading')
     ..aI(7, _omitFieldNames ? '' : 'pendingNodeCount')
+    ..aOM<LeadNote>(8, _omitFieldNames ? '' : 'leadNote',
+        subBuilder: LeadNote.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -152,8 +253,8 @@ class StorySummary extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearIsMisleading() => $_clearField(6);
 
-  /// Notes still in review (a frozen one, which only an operator settles, is not counted). Clients draw the "needs votes"
-  /// dot from it, only for accounts old enough to rate (30 days).
+  /// Notes still in review (a frozen one is not counted). While nothing is published, clients draw the line that invites
+  /// people to rate them, only for accounts old enough to rate (7 days).
   @$pb.TagNumber(7)
   $core.int get pendingNodeCount => $_getIZ(6);
   @$pb.TagNumber(7)
@@ -162,6 +263,19 @@ class StorySummary extends $pb.GeneratedMessage {
   $core.bool hasPendingNodeCount() => $_has(6);
   @$pb.TagNumber(7)
   void clearPendingNodeCount() => $_clearField(7);
+
+  /// The PUBLISHED note with the most helpful votes. Unset while there is none, on a SCAM_WARNING story, and on one whose
+  /// notes were all published before the field existed (until the next vote on one of them).
+  @$pb.TagNumber(8)
+  LeadNote get leadNote => $_getN(7);
+  @$pb.TagNumber(8)
+  set leadNote(LeadNote value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasLeadNote() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearLeadNote() => $_clearField(8);
+  @$pb.TagNumber(8)
+  LeadNote ensureLeadNote() => $_ensure(7);
 }
 
 /// One piece of context. Nodes are anonymous unless their author chose to show their name (author).
@@ -1926,14 +2040,283 @@ class RecordStoryReadResponse extends $pb.GeneratedMessage {
   static RecordStoryReadResponse? _defaultInstance;
 }
 
-/// Full Story: a shared, sourced three-act timeline (Before -> this post -> After) attached to posts that need context.
+class ListNotesToRateRequest extends $pb.GeneratedMessage {
+  factory ListNotesToRateRequest({
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListNotesToRateRequest._();
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListNotesToRateRequest._();
+
+  factory ListNotesToRateRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListNotesToRateRequest()..mergeFromBuffer(data, registry);
+  factory ListNotesToRateRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListNotesToRateRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListNotesToRateRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: ListNotesToRateRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListNotesToRateRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListNotesToRateRequest copyWith(
+          void Function(ListNotesToRateRequest) updates) =>
+      super.copyWith((message) => updates(message as ListNotesToRateRequest))
+          as ListNotesToRateRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListNotesToRateRequest() / ListNotesToRateRequest.new instead')
+  static ListNotesToRateRequest create() => ListNotesToRateRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListNotesToRateRequest._();
+  @$core.override
+  ListNotesToRateRequest createEmptyInstance() => ListNotesToRateRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListNotesToRateRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListNotesToRateRequest>(
+          ListNotesToRateRequest.$_createMessage);
+  static ListNotesToRateRequest? _defaultInstance;
+
+  /// 0 => 20; max 30 (clamped).
+  @$pb.TagNumber(1)
+  $core.int get pageSize => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set pageSize($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPageSize() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPageSize() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageToken() => $_clearField(2);
+}
+
+/// A note to rate with enough of its post to judge it.
+class NoteToRate extends $pb.GeneratedMessage {
+  factory NoteToRate({
+    StoryNode? node,
+    $core.String? storyId,
+    $core.String? postId,
+    $1.AuthorSnapshot? postAuthor,
+    $core.String? postText,
+    $core.int? postMediaCount,
+  }) {
+    final result = NoteToRate._();
+    if (node != null) result.node = node;
+    if (storyId != null) result.storyId = storyId;
+    if (postId != null) result.postId = postId;
+    if (postAuthor != null) result.postAuthor = postAuthor;
+    if (postText != null) result.postText = postText;
+    if (postMediaCount != null) result.postMediaCount = postMediaCount;
+    return result;
+  }
+
+  NoteToRate._();
+
+  factory NoteToRate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NoteToRate()..mergeFromBuffer(data, registry);
+  factory NoteToRate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NoteToRate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NoteToRate',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: NoteToRate.$_createMessage)
+    ..aOM<StoryNode>(1, _omitFieldNames ? '' : 'node',
+        subBuilder: StoryNode.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'storyId')
+    ..aOS(3, _omitFieldNames ? '' : 'postId')
+    ..aOM<$1.AuthorSnapshot>(4, _omitFieldNames ? '' : 'postAuthor',
+        subBuilder: $1.AuthorSnapshot.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'postText')
+    ..aI(6, _omitFieldNames ? '' : 'postMediaCount')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NoteToRate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NoteToRate copyWith(void Function(NoteToRate) updates) =>
+      super.copyWith((message) => updates(message as NoteToRate)) as NoteToRate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NoteToRate() / NoteToRate.new instead')
+  static NoteToRate create() => NoteToRate._();
+  static $pb.GeneratedMessage $_createMessage() => NoteToRate._();
+  @$core.override
+  NoteToRate createEmptyInstance() => NoteToRate._();
+  @$core.pragma('dart2js:noInline')
+  static NoteToRate getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<NoteToRate>(NoteToRate.$_createMessage);
+  static NoteToRate? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  StoryNode get node => $_getN(0);
+  @$pb.TagNumber(1)
+  set node(StoryNode value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNode() => $_clearField(1);
+  @$pb.TagNumber(1)
+  StoryNode ensureNode() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get storyId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set storyId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStoryId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStoryId() => $_clearField(2);
+
+  /// The post the note was added from: what VoteStoryNode, ReportStoryNode and GetStory take.
+  @$pb.TagNumber(3)
+  $core.String get postId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set postId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPostId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPostId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $1.AuthorSnapshot get postAuthor => $_getN(3);
+  @$pb.TagNumber(4)
+  set postAuthor($1.AuthorSnapshot value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPostAuthor() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPostAuthor() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $1.AuthorSnapshot ensurePostAuthor() => $_ensure(3);
+
+  /// The post's text, as it is; empty for a post of only media.
+  @$pb.TagNumber(5)
+  $core.String get postText => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set postText($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPostText() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPostText() => $_clearField(5);
+
+  /// How many photos or videos the post has.
+  @$pb.TagNumber(6)
+  $core.int get postMediaCount => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set postMediaCount($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPostMediaCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPostMediaCount() => $_clearField(6);
+}
+
+class ListNotesToRateResponse extends $pb.GeneratedMessage {
+  factory ListNotesToRateResponse({
+    $core.Iterable<NoteToRate>? notes,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListNotesToRateResponse._();
+    if (notes != null) result.notes.addAll(notes);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListNotesToRateResponse._();
+
+  factory ListNotesToRateResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListNotesToRateResponse()..mergeFromBuffer(data, registry);
+  factory ListNotesToRateResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListNotesToRateResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListNotesToRateResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
+      createEmptyInstance: ListNotesToRateResponse.$_createMessage)
+    ..pPM<NoteToRate>(1, _omitFieldNames ? '' : 'notes',
+        subBuilder: NoteToRate.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListNotesToRateResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListNotesToRateResponse copyWith(
+          void Function(ListNotesToRateResponse) updates) =>
+      super.copyWith((message) => updates(message as ListNotesToRateResponse))
+          as ListNotesToRateResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListNotesToRateResponse() / ListNotesToRateResponse.new instead')
+  static ListNotesToRateResponse create() => ListNotesToRateResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListNotesToRateResponse._();
+  @$core.override
+  ListNotesToRateResponse createEmptyInstance() => ListNotesToRateResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListNotesToRateResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListNotesToRateResponse>(
+          ListNotesToRateResponse.$_createMessage);
+  static ListNotesToRateResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<NoteToRate> get notes => $_getList(0);
+
+  /// "" => no more notes.
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+/// Full Story: shared, sourced notes attached to posts that need context. Each says what came before or after the post
+/// (phase, which clients keep but no longer draw as a timeline) and why it was added (reason).
 /// Many posts of the same incident (re-uploads, cropped clips) point at one story, so the context is written once.
 ///
 /// Invisible by default. A post carries no story until someone adds context to it. Once it does,
-/// dzeroth.posts.v1.Post.story carries the StorySummary, but clients draw the pill only once the story has at least one
-/// PUBLISHED node (published_node_count > 0) or is SCAM_WARNING; until then the title is sent empty and the story is
-/// reached from the post's menu, so the community can rate its pending context. Feeds never read nodes: Post.story is
-/// read for a whole page in one batch. Nodes are read only by GetStory, when the reader opens the Full Story sheet.
+/// dzeroth.posts.v1.Post.story carries the StorySummary. Under the post clients draw lead_note, the most helpful PUBLISHED
+/// node, and before anything is published one line that invites people to rate the pending ones (pending_node_count > 0),
+/// never their words; until then the title is sent empty. Feeds never read nodes: the story keeps a copy of its lead
+/// note, and Post.story is read for a whole page in one batch. Nodes are read only by GetStory, when the reader opens the
+/// Full Story sheet, and by ListNotesToRate.
 ///
 /// Every RPC acts on a story through a post the caller can see (post_id): NOT_FOUND, the same bytes, when the post is
 /// not visible to the caller (missing, deleted, withheld, a block in either direction, followers-only, a community the
@@ -1944,20 +2327,22 @@ class RecordStoryReadResponse extends $pb.GeneratedMessage {
 /// surface while it is globally off (the kill switch). Clients show the pill, the sheet and the "Add Missing Context"
 /// row only when GetMe.enabled_features lists "full_story".
 ///
-/// Community review (the state machine, decided in one Firestore transaction per vote or report):
+/// Community review (the state machine, decided in one Firestore transaction per vote or report). Ratings alone settle
+/// every node: no state waits for an operator, who may still step in.
 /// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
-/// - Promotion: a PENDING node with a source link, helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its
-///   counted helpful votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by
-///   one. A node without a source link needs more: 10 votes, 0.8 and 4 networks. A node
-///   that reports would already freeze is held as FLAGGED_FOR_REVIEW instead, and a node of a SCAM_WARNING story is never
-///   published by votes.
-/// - Dismissal: a PENDING node with no_context_needed_count >= 3, and no-context votes at least two thirds of the
-///   helpful and no-context votes together, becomes REJECTED (trolls on harmless posts). REJECTED is final and is never
-///   returned by GetStory.
+/// - Promotion: a PENDING node with a source link, helpful_count >= 3 and helpful / (helpful + unhelpful) >= 0.75, its
+///   counted helpful votes from at least 2 networks, becomes PUBLISHED, and the story's published_node_count goes up by
+///   one. A node without a source link needs more: 5 votes, 0.8 and 3 networks. A node that reports would already
+///   freeze waits until its helpful votes outweigh them, and a node of a SCAM_WARNING story is never published by votes.
+/// - Withdrawal: a PUBLISHED node with unhelpful_count >= 3, and at least as many unhelpful votes as helpful ones, goes
+///   back to PENDING. It can be published again by the promotion rule, or dismissed.
+/// - Dismissal: a PENDING node with at least 3 votes against it (NO_CONTEXT_NEEDED or UNHELPFUL), and those at least two
+///   thirds of all its votes, becomes REJECTED (trolls on harmless posts). So does one with at least 3 reports from 2
+///   networks that has more reports than helpful votes. REJECTED is final and is never returned by GetStory.
 /// - Reports: one report per account per node. A PUBLISHED node with report_count >= 3 is frozen back to PENDING, the
-///   story's published_node_count goes down by one, and the story becomes DISPUTED. It stays DISPUTED while any frozen
-///   node waits for an operator.
+///   story's published_node_count goes down by one, and the story becomes DISPUTED. It stays DISPUTED until the node is
+///   published again (its helpful votes outweigh its reports), dismissed, or has had no vote for 7 days, which rejects it.
 /// - Story status after a promotion: VERIFIED once it has a published AFTER node that says how it ended (its reason is
 ///   LATER_UPDATE or unset), DEVELOPING otherwise.
 ///
@@ -1975,8 +2360,8 @@ class StoryServiceApi {
 
   StoryServiceApi(this._client);
 
-  /// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
-  /// tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
+  /// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (newest first), each
+  /// with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
   /// not visible to the caller or does not belong to the story. At most 100 nodes of each status are returned.
   $async.Future<GetStoryResponse> getStory(
           $pb.ClientContext? ctx, GetStoryRequest request) =>
@@ -2015,24 +2400,22 @@ class StoryServiceApi {
   /// REJECTED node; NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the
   /// node's story.
   ///
-  /// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
-  /// not muted, not following the node's author or the post's author, the first counted vote on the node from its
-  /// device, and one of the first 3 counted votes on the node from its network (/24 IPv4, /48 IPv6). Every other vote is
-  /// recorded and answered the same way (the caller's own vote is reflected in the counts the caller sees), so an
-  /// excluded voter cannot tell. 15 or more accounts voting helpful within 2 minutes on a PENDING node hold it as
-  /// FLAGGED_FOR_REVIEW instead of promoting it (an account switching its vote back and forth counts once).
-  ///
-  /// Dismissal needs no_context_needed_count >= 3 and at least two thirds of the helpful and no-context votes together,
-  /// so a few accounts cannot dismiss context the community finds helpful.
+  /// Only earned votes move the counters: an account older than 7 days with a verified email or a Google or Apple sign-in,
+  /// not muted, the first counted vote on the node from its device, and one of the first 3 counted votes on the node from
+  /// its network (/24 IPv4, /48 IPv6). A vote must also cost its caster something: HELPFUL does not count from an account
+  /// that follows the node's author, and a vote against does not count from the post's author or one of their followers
+  /// (their HELPFUL does: they speak against their own side). Every other vote is recorded and answered the same way (the
+  /// caller's own vote is reflected in the counts the caller sees), so an excluded voter cannot tell. 15 or more accounts
+  /// voting helpful within 2 minutes on a PENDING node, or a whole quorum within 2 minutes, hold it as FLAGGED_FOR_REVIEW
+  /// for an hour; then the same rules settle it.
   $async.Future<VoteStoryNodeResponse> voteStoryNode(
           $pb.ClientContext? ctx, VoteStoryNodeRequest request) =>
       _client.invoke<VoteStoryNodeResponse>(ctx, 'StoryService',
           'VoteStoryNode', request, VoteStoryNodeResponse());
 
   /// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
-  /// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
-  /// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
-  /// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+  /// REJECTED node). Applies the freeze and dismissal rules. A report counts under the same earned-vote rule as a vote, and
+  /// never from a follower of the post's author (so reports cannot mass-remove a debunk); every other report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
   /// NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
   /// Reported nodes are listed for operators (opsctl story queue).
   $async.Future<ReportStoryNodeResponse> reportStoryNode(
@@ -2061,6 +2444,15 @@ class StoryServiceApi {
           $pb.ClientContext? ctx, RecordStoryReadRequest request) =>
       _client.invoke<RecordStoryReadResponse>(ctx, 'StoryService',
           'RecordStoryRead', request, RecordStoryReadResponse());
+
+  /// PENDING notes the caller can rate, newest first: on posts the caller may see, not the caller's own, and none the
+  /// caller has already rated or reported. Empty for an account whose vote would not count yet (younger than 7 days or
+  /// without a verified contact). A page can hold fewer notes than page_size while next_page_token is set. VALIDATION for
+  /// a bad page_token.
+  $async.Future<ListNotesToRateResponse> listNotesToRate(
+          $pb.ClientContext? ctx, ListNotesToRateRequest request) =>
+      _client.invoke<ListNotesToRateResponse>(ctx, 'StoryService',
+          'ListNotesToRate', request, ListNotesToRateResponse());
 }
 
 const $core.bool _omitFieldNames =

@@ -205,6 +205,20 @@ func (m *memRepo) myNodes(_ context.Context, uid, after string, limit int) ([]*n
 	return out[:min(limit, len(out))], nil
 }
 
+func (m *memRepo) pending(_ context.Context, before string, limit int) ([]*nodeDoc, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*nodeDoc
+	for _, n := range m.byNode {
+		if n.Status == nodePending && (before == "" || n.ID < before) {
+			cp := *n
+			out = append(out, &cp)
+		}
+	}
+	slices.SortFunc(out, func(a, b *nodeDoc) int { return strings.Compare(b.ID, a.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
 func (m *memRepo) wroteIn(_ context.Context, uid, storyID string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -233,6 +247,15 @@ func (m *memRepo) commit(res voteResult, uid, nodeID string) {
 	}
 	m.votesBy[voteDocID(nodeID, uid)] = res.Mine
 	m.byNode[nodeID] = res.Node
+	if trackLead(res.Story, res.Node) {
+		var ns []*nodeDoc
+		for _, n := range m.byNode {
+			if n.StoryID == res.Story.ID {
+				ns = append(ns, n)
+			}
+		}
+		res.Story.Lead = bestLead(ns, nodeID)
+	}
 	m.stories[res.Story.ID] = res.Story
 }
 
@@ -316,14 +339,18 @@ type fakeFlags map[string]bool
 
 func (f fakeFlags) Enabled(_, name string) bool { return f[name] }
 
-type fakeAudience struct{ repo *memRepo }
+// hidden lists the posts a viewer may not see (uid|post).
+type fakeAudience struct {
+	repo   *memRepo
+	hidden map[string]bool
+}
 
-func (a fakeAudience) GetForViewer(_ context.Context, _, postID string) (*posts.Post, error) {
+func (a fakeAudience) GetForViewer(_ context.Context, viewer, postID string) (*posts.Post, error) {
 	p, ok := a.repo.posts[postID]
-	if !ok {
+	if !ok || a.hidden[viewer+"|"+postID] {
 		return nil, posts.ErrNotFound
 	}
-	return &posts.Post{ID: postID, Kind: p.kind, StoryID: p.storyID, Text: p.text, AuthorID: p.author}, nil
+	return &posts.Post{ID: postID, Kind: p.kind, StoryID: p.storyID, Text: p.text, AuthorID: p.author, Author: posts.AuthorSnapshot{UserID: p.author, Handle: "h_" + p.author}}, nil
 }
 
 type fakeAccounts map[string]struct {
@@ -373,7 +400,7 @@ func newTestServer(t *testing.T) (*Server, *memRepo) {
 			verified bool
 		}{created: old}
 	}
-	s := &Server{repo: repo, audience: fakeAudience{repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock(), readers: newReaders()}
+	s := &Server{repo: repo, audience: fakeAudience{repo: repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock(), readers: newReaders()}
 	return s, repo
 }
 

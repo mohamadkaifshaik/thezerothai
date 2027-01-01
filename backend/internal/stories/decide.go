@@ -85,7 +85,7 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 		ID: in.NewNodeID, AuthorID: in.UID, Phase: in.Phase, Summary: in.Summary,
 		SourceURL: in.SourceURL, Status: nodePending, CreatedAt: in.Now, UpdatedAt: in.Now, RequestHash: in.RequestHash,
 		PostID: in.PostID, PostAuthorID: in.PostAuthorID, SourceKeys: posts.LinkKeys(in.SourceURL),
-		Reason: in.Reason, ShowAuthor: in.ShowAuthor,
+		Reason: in.Reason, ShowAuthor: in.ShowAuthor, AuthorNetwork: in.AuthorNetwork,
 	}
 	plan := addPlan{Link: current == ""}
 	switch {
@@ -154,8 +154,7 @@ func titleOf(reason string) string {
 // voteInput is one VoteStoryNode call after the reads outside the transaction.
 type voteInput struct {
 	UID, NodeID, Vote string
-	// Eligible is the part of the earned-vote rule known before the transaction: an account older than
-	// VotingMinAccountAge with a verified contact, not following the node's or the post's author.
+	// Eligible is the part of the earned-vote rule known before the transaction (Server.eligible).
 	Eligible bool
 	// DeviceHash and SubnetHash are the node-salted keyed hashes ("" when unknown).
 	DeviceHash, SubnetHash string
@@ -182,8 +181,12 @@ func subnetFull(c *claimDoc, uid string) bool {
 }
 
 // voteWeight is the earned-vote rule: 1 only for an eligible, unmuted account whose device has no other account's
-// counted vote on the node and whose network has fewer than MaxCountedPerSubnet.
+// counted vote on the node and whose network has fewer than MaxCountedPerSubnet. A helpful vote from the network the node
+// was added from is its author's own household, or their other accounts.
 func voteWeight(in voteInput, st voteState) int64 {
+	if in.Vote == voteHelpful && in.SubnetHash != "" && in.SubnetHash == st.Node.AuthorNetwork {
+		return 0
+	}
 	if !in.Eligible || (st.Voter != nil && st.Voter.Muted) || deviceTaken(st.DeviceClaim, in.UID) || subnetFull(st.Subnet, in.UID) {
 		return 0
 	}

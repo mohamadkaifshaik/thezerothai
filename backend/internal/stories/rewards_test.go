@@ -12,15 +12,15 @@ func unlinkedNode(phase string) *nodeDoc {
 	return n
 }
 
-// A note without a source link needs a higher bar than one with it: 10 votes, 4/5 and 4 networks.
+// A note without a source link needs a higher bar than one with it: 5 votes, 4/5 and 3 networks.
 func TestUnlinkedNoteNeedsAHigherBar(t *testing.T) {
 	cases := []struct {
 		helpful, unhelpful int64
 		want               bool
 	}{
-		{5, 0, false}, // enough with a link
-		{9, 0, false},
-		{10, 0, true},
+		{3, 0, false}, // enough with a link
+		{4, 0, false},
+		{5, 0, true},
 		{12, 3, true},  // 12/15 = 0.8 exactly
 		{12, 4, false}, // 0.75: enough with a link
 	}
@@ -32,44 +32,44 @@ func TestUnlinkedNoteNeedsAHigherBar(t *testing.T) {
 		}
 	}
 	n := unlinkedNode(phaseBefore)
-	n.NetworksTracked, n.HelpfulNetworks = true, []string{"a", "b", "c"}
+	n.NetworksTracked, n.HelpfulNetworks = true, []string{"a", "b"}
 	if networksDiverse(n) {
-		t.Error("three networks are enough for a note without a link")
+		t.Error("two networks are enough for a note without a link")
 	}
-	if n.HelpfulNetworks = append(n.HelpfulNetworks, "d"); !networksDiverse(n) {
-		t.Error("four networks are not enough for a note without a link")
+	if n.HelpfulNetworks = append(n.HelpfulNetworks, "c"); !networksDiverse(n) {
+		t.Error("three networks are not enough for a note without a link")
 	}
 }
 
-func TestUnlinkedNotePublishesAtTenthHelpful(t *testing.T) {
+func TestUnlinkedNotePublishesAtFifthHelpful(t *testing.T) {
 	n, s := unlinkedNode(phaseBefore), newStory()
-	if got := vote(n, s, voteHelpful, 9); got != transitionNone || n.Status != nodePending {
-		t.Fatalf("after 9 helpful: %q %q, want pending", got, n.Status)
+	if got := vote(n, s, voteHelpful, 4); got != transitionNone || n.Status != nodePending {
+		t.Fatalf("after 4 helpful: %q %q, want pending", got, n.Status)
 	}
 	if got := vote(n, s, voteHelpful, 1); got != transitionPromoted {
-		t.Fatalf("10th helpful: %q, want promoted", got)
+		t.Fatalf("5th helpful: %q, want promoted", got)
 	}
 }
 
-// The burst half of the breaker measures the note's own quorum: a note without a link whose last 5 votes arrived together
-// is not a burst promotion, one whose 10 did is.
+// The burst half of the breaker measures the note's own quorum: a note without a link whose last 3 votes arrived together
+// is not a burst promotion, one whose 5 did is.
 func TestBurstUsesTheNotesOwnQuorum(t *testing.T) {
 	n, s := unlinkedNode(phaseBefore), newStory()
-	vote(n, s, voteHelpful, 5)
+	vote(n, s, voteHelpful, 2)
 	now := voteClock.Add(time.Hour)
 	var last transition
-	for range 5 {
+	for range 3 {
 		last = applyVote(n, s, voteNone, 1, voteHelpful, 1, true, now)
 	}
 	if last != transitionPromoted {
-		t.Fatalf("5 slow and 5 quick votes: %q, want promoted", last)
+		t.Fatalf("2 slow and 3 quick votes: %q, want promoted", last)
 	}
 	n, s = unlinkedNode(phaseBefore), newStory()
-	for range 10 {
+	for range 5 {
 		last = applyVote(n, s, voteNone, 1, voteHelpful, 1, true, now)
 	}
 	if last != transitionFlagged || n.Status != nodeFlagged {
-		t.Fatalf("10 votes at once: %q %q, want flagged", last, n.Status)
+		t.Fatalf("5 votes at once: %q %q, want flagged", last, n.Status)
 	}
 }
 
