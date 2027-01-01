@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -8,6 +10,7 @@ import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
+import 'package:dzeroth/features/media/domain/video_edit.dart' show VideoLabel;
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -21,6 +24,7 @@ import 'package:dzeroth/shared/widgets/post/card/embedded_post_card.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card_link_preview.dart';
 import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_network_image.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:fixnum/fixnum.dart';
@@ -180,6 +184,31 @@ void main() {
     expect(find.text('Asha'), findsOneWidget);
     expect(find.text('Post with 1 photo'), findsOneWidget);
     expect(find.byType(VerifiedBadge), findsOneWidget);
+  });
+
+  testWidgets('that row marks a video, and shows nothing of one marked as '
+      'sensitive', (tester) async {
+    for (final (labels, pictures, icon) in [
+      (0, findsOneWidget, DzIcons.play),
+      (VideoLabel.ai.bit, findsOneWidget, DzIcons.play),
+      (VideoLabel.violence.bit, findsNothing, DzIcons.eyeOff),
+    ]) {
+      forgetInternalLinkPreviews();
+      final view = _post(photos: 1);
+      view.post.media.single
+        ..contentType = 'video/mp4'
+        ..videoLabels = labels;
+      answer(view);
+      await show(tester, '/post/$_id', compact: true);
+      await tester.pump();
+      expect(find.byType(AppNetworkImage), pictures, reason: '$labels');
+      expect(
+        find.byWidgetPredicate((w) => w is DzIcon && w.data == icon),
+        findsOneWidget,
+        reason: '$labels',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a post of someone the viewer blocked stays hidden', (

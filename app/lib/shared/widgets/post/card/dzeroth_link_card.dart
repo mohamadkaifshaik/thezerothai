@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
@@ -18,6 +19,7 @@ import '../../../../features/engagement/presentation/widgets/post_engagement_bar
     show quotePreviewOf;
 import '../../../../features/graph/data/graph_repository.dart';
 import '../../../../features/lists/data/lists_repository.dart';
+import '../../../../features/media/domain/video_edit.dart' show VideoLabel;
 import '../../../../features/onboarding/data/identity_repository.dart';
 import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../features/stories/domain/stories_feature_flag.dart';
@@ -270,15 +272,8 @@ class _PostLink extends StatelessWidget {
       final name = author.displayName.isEmpty
           ? '@${author.handle}'
           : author.displayName;
-      final photo = post.media.isEmpty ? '' : post.media.first.thumbUrl;
       return _LinkRow(
-        leading: photo.isNotEmpty
-            ? _Photo(photo)
-            : AppAvatar(
-                url: author.avatarUrl,
-                radius: _LinkRow.leadingSize / 2,
-                name: name,
-              ),
+        leading: PostPicture(post: post, size: _LinkRow.leadingSize),
         title: name,
         tick: verifiedKindOf(
           brand: author.verified,
@@ -539,22 +534,77 @@ class _Glyph extends StatelessWidget {
       AppTileIcon(icon: icon, size: _LinkRow.leadingSize);
 }
 
+/// A post's picture in a small place: its first photo or the still of its
+/// video, else its author. A video marked as sensitive shows none of itself,
+/// as where it plays.
+class PostPicture extends StatelessWidget {
+  const PostPicture({super.key, required this.post, required this.size});
+
+  final pb.EmbeddedPost post;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final author = post.author;
+    final media = post.media.firstOrNull;
+    if (media == null || media.thumbUrl.isEmpty) {
+      return AppAvatar(
+        url: author.avatarUrl,
+        radius: size / 2,
+        name: author.displayName.isEmpty
+            ? '@${author.handle}'
+            : author.displayName,
+      );
+    }
+    if (VideoLabel.warnings(media.videoLabels).isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
+        child: SizedBox.square(
+          dimension: size,
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            child: const Center(child: DzIcon(DzIcons.eyeOff, size: 20)),
+          ),
+        ),
+      );
+    }
+    final photo = _Photo(media.thumbUrl, size: size);
+    if (!media.contentType.startsWith('video/')) return photo;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        photo,
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppPalette.photoScrim,
+            shape: BoxShape.circle,
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(AppSpacing.xs),
+            child: DzIcon(DzIcons.play, size: 16, color: AppPalette.white),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Photo extends StatelessWidget {
-  const _Photo(this.url);
+  const _Photo(this.url, {this.size = _LinkRow.leadingSize});
 
   final String url;
+  final double size;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(AppRadius.thumb),
     child: SizedBox.square(
-      dimension: _LinkRow.leadingSize,
+      dimension: size,
       child: AppNetworkImage(
         url,
         expand: true,
-        decodeWidth:
-            (_LinkRow.leadingSize * 2 * MediaQuery.devicePixelRatioOf(context))
-                .round(),
+        decodeWidth: (size * 2 * MediaQuery.devicePixelRatioOf(context))
+            .round(),
       ),
     ),
   );

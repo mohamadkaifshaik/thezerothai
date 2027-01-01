@@ -65,8 +65,8 @@ name. It is an ordinary quote everywhere (profile, feeds, replies), and it is a 
 - **Its source** is the first link in the post that leads outside dzeroth, checked like a note's. A link that fails the check is
   not an error: the answer then counts as one without a link and needs more ratings.
 - **Readers see the post itself, never a copy of its words.** The wire names it (`answer_post_id`, with an empty `summary`) and the
-  app reads it as the reader: a block, a protected account or a removal hides it. Under the original stand its first photo,
-  its author and its words; the sheet and the page of notes to rate show it whole, and a tap opens it. Where it can't be
+  app reads it as the reader: a block, a protected account or a removal hides it. Under the original stand its first photo
+  (or the still of its video, unless that is marked as sensitive), its author and its words; the sheet and the page of notes to rate show it whole, and a tap opens it. Where it can't be
   read, the lead note says only "Readers added context" and the page of notes to rate leaves it out.
 - **On the answer itself** the context of the quoted post would be the answer again, so it says "Readers found this full story
   helpful" instead.

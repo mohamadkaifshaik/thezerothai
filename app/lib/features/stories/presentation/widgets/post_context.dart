@@ -10,11 +10,9 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/card/dzeroth_link_card.dart'
-    show LinkedPost;
+    show LinkedPost, PostPicture;
 import '../../../../shared/widgets/post/card/post_attachment_frame.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
-import '../../../../shared/widgets/primitives/display/app_avatar.dart';
-import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -275,9 +273,6 @@ class _AnswerLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final post = this.post;
-    final photo = post == null || post.media.isEmpty
-        ? ''
-        : post.media.first.thumbUrl;
     final tick = post == null
         ? null
         : verifiedKindOf(
@@ -292,28 +287,14 @@ class _AnswerLine extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: _leading,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.thumb),
-              child: post == null
-                  ? ColoredBox(color: context.appColors.tealTint)
-                  : photo.isNotEmpty
-                  ? AppNetworkImage(
-                      photo,
-                      expand: true,
-                      decodeWidth:
-                          (_leading *
-                                  2 *
-                                  MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                    )
-                  : Center(
-                      child: AppAvatar(
-                        url: post.author.avatarUrl,
-                        radius: _leading / 2,
-                        name: StoryLeadCard._nameOf(post),
-                      ),
+            child: post == null
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: context.appColors.tealTint,
+                      borderRadius: BorderRadius.circular(AppRadius.thumb),
                     ),
-            ),
+                  )
+                : PostPicture(post: post, size: _leading),
           ),
           const SizedBox(width: AppSpacing.smd),
           Expanded(
