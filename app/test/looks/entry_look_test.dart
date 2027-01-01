@@ -22,6 +22,7 @@ import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/location/presentation/onboarding_area_screen.dart';
 import 'package:dzeroth/features/location/presentation/widgets/area_row.dart';
+import 'package:dzeroth/features/location/presentation/widgets/location_adult_tick.dart';
 import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/media/data/upload/media_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
@@ -32,7 +33,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/create_profile_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/onboarding_communities_screen.dart';
-import 'package:dzeroth/features/onboarding/presentation/profile_photo_step_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/session_error_screen.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
     as communities_pb;
@@ -226,7 +226,6 @@ void main() {
     for (final (i, text) in const [
       'ira@example.com',
       'sunrise-walk-by-lake',
-      'sunrise-walk-by-lake',
     ].indexed) {
       await tester.enterText(find.byType(TextField).at(i), text);
     }
@@ -340,7 +339,6 @@ void main() {
         status: OnboardingStatus.ready,
         handle: 'ira',
         displayName: 'Ira Menon',
-        bio: 'Slow mornings, sketchbooks and any excuse to be outdoors.',
         handleCheckStatus: HandleCheckStatus.available,
         profile: identity.Profile(
           userId: 'u',
@@ -424,16 +422,14 @@ void main() {
     (tester, look) => openStep(tester, look, const CreateProfileScreen()),
     looks: stepLooks,
   );
-  pictureScreen(
-    'step_photo',
-    (tester, look) => openStep(tester, look, const ProfilePhotoStepScreen()),
-    looks: stepLooks,
-  );
   pictureScreen('step_area', (tester, look) async {
     await openStep(tester, look, const OnboardingAreaScreen());
     final row = find.byType(AreaRow).first;
     await tester.ensureVisible(row);
     await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(LocationAdultTick));
+    await tester.tap(find.byType(LocationAdultTick));
     await tester.pumpAndSettle();
   }, looks: stepLooks);
   pictureScreen('step_communities', (tester, look) async {

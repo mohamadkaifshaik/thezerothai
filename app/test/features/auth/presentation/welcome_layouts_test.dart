@@ -14,7 +14,6 @@ import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/session_ended_notice.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/entry_help.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/entry_page.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -138,9 +137,9 @@ void main() {
     }
   }
 
-  Finder heroHeadline() => find.text('Your plans\ndeserve company.');
+  Finder heroHeadline() => find.text('See what your city is up to');
   Finder panelHeadline() => find.text('Welcome to DZEROTH');
-  Finder email() => find.widgetWithText(AppPillButton, 'Continue with email');
+  Finder email() => find.bySemanticsLabel('Continue with email');
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
@@ -150,30 +149,30 @@ void main() {
 
   group('one page at every size', () {
     for (final size in [const Size(360, 640), phone, tablet]) {
-      testWidgets('${size.width.toInt()}: the plan, the headline, then the '
+      testWidgets('${size.width.toInt()}: the headline, the board, then the '
           'ways in', (tester) async {
         await pump(tester, size: size);
         expect(find.text('DZEROTH'), findsOneWidget);
         expect(panelHeadline(), findsNothing);
-        final plan = tester.getRect(find.byType(EntryPlanCard));
+        final plan = tester.getRect(find.byType(EntryBoard));
         final headline = tester.getRect(heroHeadline());
         final google = tester.getRect(
           find.bySemanticsLabel('Continue with Google'),
         );
-        expect(plan.bottom, lessThan(headline.top));
-        expect(headline.bottom, lessThan(google.top));
+        expect(headline.bottom, lessThan(plan.top));
+        expect(plan.bottom, lessThan(google.top));
         expect(google.bottom, lessThan(tester.getRect(email()).top));
         expect(find.byType(EntryLegalLine), findsOneWidget);
       });
     }
 
     for (final size in [const Size(1024, 768), desktop]) {
-      testWidgets('${size.width.toInt()}: the panel beside the ways in', (
+      testWidgets('${size.width.toInt()}: the board beside the ways in', (
         tester,
       ) async {
         await pump(tester, size: size);
-        final panel = tester.getRect(find.byType(EntryPanel));
-        expect(tester.getRect(heroHeadline()).right, lessThan(panel.right));
+        final panel = tester.getRect(find.byType(EntryBoard));
+        expect(tester.getRect(heroHeadline()).bottom, lessThan(panel.top));
         expect(find.text('DZEROTH'), findsOneWidget);
         expect(panelHeadline(), findsOneWidget);
         expect(
@@ -185,13 +184,13 @@ void main() {
       });
     }
 
-    testWidgets('the plan is a drawing: a screen reader is not told of it', (
+    testWidgets('the board is a drawing: a screen reader is not told of it', (
       tester,
     ) async {
       await pump(tester);
-      expect(find.text('Filter coffee and sketching'), findsOneWidget);
+      expect(find.text('Filter coffee and design critique'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('coffee')), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('Ask to join')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('left')), findsNothing);
     });
   });
 

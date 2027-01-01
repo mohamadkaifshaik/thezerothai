@@ -87,14 +87,13 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'user@example.com');
     await tester.enterText(fields.at(1), 'password1 long enough');
-    await tester.enterText(fields.at(2), 'password1 long enough');
     await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('We couldn’t request'), findsOneWidget);
-    await tester.ensureVisible(find.text('Resend email'));
-    await tester.tap(find.text('Resend email'));
+    await tester.ensureVisible(find.text('Send it again'));
+    await tester.tap(find.text('Send it again'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Verification email requested'), findsOneWidget);
     verify(
@@ -117,39 +116,7 @@ void main() {
 
     tearDown(() => authBloc.close());
 
-    testWidgets('rejects mismatched passwords without calling the repository', (
-      tester,
-    ) async {
-      await tester.pumpWidget(wrap(authBloc));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
-      await tester.enterText(
-        find.byType(TextField).at(1),
-        'password1 long enough',
-      );
-      await tester.enterText(
-        find.byType(TextField).at(2),
-        'password2 long enough',
-      );
-      await tester.ensureVisible(
-        find.widgetWithText(AppPillButton, 'Create account'),
-      );
-      await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
-      await tester.pump();
-
-      expect(find.text('Passwords do not match'), findsOneWidget);
-      verifyNever(
-        () => authRepository.signUpWithEmail(
-          email: any(named: 'email'),
-          password: any(named: 'password'),
-        ),
-      );
-    });
-
-    testWidgets('submits matching credentials to the repository', (
-      tester,
-    ) async {
+    testWidgets('submits the credentials to the repository', (tester) async {
       when(
         () => authRepository.signUpWithEmail(
           email: 'user@example.com',
@@ -163,10 +130,6 @@ void main() {
       await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
       await tester.enterText(
         find.byType(TextField).at(1),
-        'password1 long enough',
-      );
-      await tester.enterText(
-        find.byType(TextField).at(2),
         'password1 long enough',
       );
       await tester.ensureVisible(
@@ -200,10 +163,6 @@ void main() {
       await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
       await tester.enterText(
         find.byType(TextField).at(1),
-        'password1 long enough',
-      );
-      await tester.enterText(
-        find.byType(TextField).at(2),
         'password1 long enough',
       );
       await tester.ensureVisible(
@@ -242,8 +201,8 @@ void main() {
       // One consent line, with the Terms and the Privacy Policy as links.
       expect(
         find.textContaining(
-          "By creating an account you confirm you're 13 or older and agree to "
-          'our Terms and Privacy Policy.',
+          "By continuing you confirm you're 13 or older and agree to the "
+          'Terms and Privacy Policy.',
           findRichText: true,
         ),
         findsOneWidget,

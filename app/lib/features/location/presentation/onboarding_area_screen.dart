@@ -2,8 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/icons/dz_icons.dart';
-import '../../../core/icons/dz_icon.dart';
 import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -18,17 +16,20 @@ import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../../onboarding/presentation/widgets/step_page.dart';
 import '../data/location_repository.dart';
 import '../domain/area_search.dart';
+import '../domain/location_copy.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
 import 'bloc/location_settings_cubit.dart';
 import 'location_error_messages.dart';
-import 'widgets/area_map.dart';
 import 'widgets/area_row.dart';
+import 'widgets/location_adult_tick.dart';
+import 'widgets/location_notice.dart';
 import 'widgets/location_settings_scope.dart';
 
-/// Where the plans to show first are: a map, a search and a few cities with
-/// about how many plans each has. Nothing is chosen for the user: the button
-/// waits for a tap.
+/// Where the plans to show first are: a search and a few cities with about how
+/// many plans each has. Nothing is chosen for the user: the button waits for a
+/// tap. Plans by area are for adults, and the step says so before anyone picks:
+/// the consent is asked for here, on the same page.
 class OnboardingAreaScreen extends StatelessWidget {
   const OnboardingAreaScreen({super.key});
 
@@ -52,6 +53,16 @@ class _AreaStep extends StatefulWidget {
 
 class _AreaStepState extends State<_AreaStep> {
   bool saving = false;
+  bool adult = false;
+
+  /// The button was pressed without the tick.
+  bool tickMissing = false;
+
+  /// The server asked for a consent the stored settings did not.
+  bool askAgain = false;
+
+  bool needsConsent(LocationSettingsCubit? cubit) =>
+      askAgain || !(cubit?.state.consentValid ?? false);
 
   /// The step is done (saved or skipped): it is not shown again, even after a
   /// restart, and then [path] opens. A step resumed after a restart is held by
@@ -87,25 +98,29 @@ class _AreaStepState extends State<_AreaStep> {
         showError(cubit.state.error);
         return;
       }
-      ConsentGrantData? consent;
-      if (!cubit.state.consentValid) {
-        consent = await context.push<ConsentGrantData>(
-          AppRouter.locationConsentPath,
-        );
-        if (!mounted || consent == null) return;
+      final asks = needsConsent(cubit);
+      if (asks && !adult) {
+        setState(() => tickMissing = true);
+        return;
       }
-      var result = await cubit.setArea(area, consent: consent);
-      if (!mounted) return;
-      if (result == SetAreaResult.consentRequired) {
-        consent = await context.push<ConsentGrantData>(
-          AppRouter.locationConsentPath,
-        );
-        if (!mounted || consent == null) return;
-        result = await cubit.setArea(area, consent: consent);
-      }
+      final result = await cubit.setArea(
+        area,
+        consent: asks
+            ? const ConsentGrantData(
+                copyVersion: kLocationConsentCopyVersion,
+                adultConfirmed: true,
+              )
+            : null,
+      );
       if (!mounted) return;
       if (result == SetAreaResult.ok) {
         await leave(AppRouter.plansPath);
+      } else if (result == SetAreaResult.consentRequired) {
+        setState(() {
+          askAgain = true;
+          adult = false;
+          tickMissing = true;
+        });
       } else {
         showError(cubit.state.error);
       }
@@ -118,27 +133,11 @@ class _AreaStepState extends State<_AreaStep> {
   Widget build(BuildContext context) {
     final state = context.watch<AreaPickerCubit>().state;
     final area = state.chosen;
-    // Side by side once the card has room for both.
-    final beside = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
-    final places = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppSearchBox(
-          label: 'Search an area',
-          hint: 'Search an area',
-          onChanged: context.read<AreaPickerCubit>().search,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _list(context, state),
-      ],
-    );
     final onboarding = context.read<OnboardingBloc?>()?.state;
     return StepPage(
       step: OnboardingStep.area,
       enabledFeatures: onboarding?.enabledFeatures,
-      title: 'Plans happen close by',
-      message: 'Choose an area to see public plans in and around it.',
-      width: beside ? 840 : 560,
+      title: 'Where to?',
       topAction: AppTextAction(
         label: 'Skip',
         onPressed: saving ? null : () => leave(AppRouter.homePath),
@@ -157,48 +156,71 @@ class _AreaStepState extends State<_AreaStep> {
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
         children: [
-          if (beside)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 20,
-              children: [
-                Expanded(child: _map(area, 328)),
-                SizedBox(width: 350, child: places),
-              ],
-            )
-          else ...[
-            _map(area, 150),
-            places,
-          ],
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              DzIcon(
-                DzIcons.lock,
-                size: 18,
-                color: context.appColors.accentText,
-              ),
-              Expanded(
-                child: Text(
-                  'We only use the area you pick, never your exact location. '
-                  'Change it any time in Settings.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
+          AppSearchBox(
+            label: 'Search an area',
+            hint: 'Search a city or area',
+            onChanged: context.read<AreaPickerCubit>().search,
           ),
+          const SizedBox(height: AppSpacing.sm),
+          _list(context, state),
+          if (needsConsent(context.watch<LocationSettingsCubit?>())) ...[
+            const SizedBox(height: 14),
+            _consent(context),
+          ],
         ],
+      ),
+      below: Text(
+        'Plans by area are for people aged 18 or older. Younger? Choose Skip '
+        'and carry on.',
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }
 
-  Widget _map(AreaRef? area, double height) =>
-      AreaMap(name: area?.name ?? 'Choose an area', height: height);
+  Widget _consent(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LocationAdultTick(
+          ticked: adult,
+          onTap: () {
+            if (saving) return;
+            setState(() {
+              adult = !adult;
+              tickMissing = false;
+            });
+          },
+        ),
+        if (tickMissing)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Tick this to see plans by area, or choose Skip.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 10),
+        Text(
+          "We store the one area you pick, never your device's location. Only "
+          'you see it.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        AppTextAction(
+          label: kLocationReadNotice,
+          tall: true,
+          onPressed: () => showLocationNotice(context),
+        ),
+      ],
+    );
+  }
 
   /// The cities to begin with, or what the search found.
   Widget _list(BuildContext context, AreaPickerState state) {

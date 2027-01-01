@@ -1,25 +1,17 @@
 import '../../communities/domain/communities_feature_flag.dart';
 import '../../location/domain/location_feature_flag.dart';
-import '../../media/domain/media_feature_flag.dart';
 
 /// The sign-up steps, in the order they show.
 enum OnboardingStep {
-  /// Create profile (handle and name). Every account has it.
-  profile('Profile'),
+  /// Who the account is: a photo for whoever wants one, a name and a handle.
+  /// Every account has it.
+  profile,
 
-  /// "Add a profile photo", when `media` is on.
-  photo('Photo'),
-
-  /// "Plans happen nearby" (the area), when `location` is on.
-  area('Area'),
+  /// "Where to?" (the area), when `location` is on.
+  area,
 
   /// "Make Home yours" (pick communities), when `communities` is on.
-  communities('Communities');
-
-  const OnboardingStep(this.label);
-
-  /// What the progress calls it.
-  final String label;
+  communities,
 }
 
 /// Where [step] sits in the sign-up an account with [enabledFeatures] gets:
@@ -44,7 +36,6 @@ enum OnboardingStep {
 
 bool _shows(OnboardingStep step, Set<String> enabledFeatures) => switch (step) {
   OnboardingStep.profile => true,
-  OnboardingStep.photo => enabledFeatures.contains(kFeatureMedia),
   OnboardingStep.area => enabledFeatures.contains(kFeatureLocation),
   OnboardingStep.communities => enabledFeatures.contains(kFeatureCommunities),
 };

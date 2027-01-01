@@ -83,11 +83,7 @@ class AppRouter {
   /// The optional area step, shown after profile setup when location is on.
   static const onboardingAreaPath = '/onboarding/area';
 
-  /// The optional "Add a profile photo" step right after this session's
-  /// CreateProfile (`media` on); see [OnboardingState.photoStepPending].
-  static const onboardingPhotoPath = '/onboarding/photo';
-
-  /// The optional "Make Home yours" step after photo/area (`communities` on);
+  /// The optional "Make Home yours" step after the area (`communities` on);
   /// see [OnboardingState.communitiesStepPending].
   static const onboardingCommunitiesPath = '/onboarding/communities';
 
@@ -494,7 +490,6 @@ class AppRouter {
       path == signUpPath ||
       path == onboardingPath ||
       path == onboardingAreaPath ||
-      path == onboardingPhotoPath ||
       path == onboardingCommunitiesPath ||
       path == sessionErrorPath;
 
@@ -592,7 +587,8 @@ class AppRouter {
         _pendingAuthRoute = null;
         return null;
       }
-      return _pendingAuthRoute ?? welcomePath;
+      return _pendingAuthRoute ??
+          (_authBloc.replacedEmail == null ? welcomePath : signUpPath);
     }
 
     // Signed in (authenticated or needsEmailVerification).
@@ -613,30 +609,22 @@ class AppRouter {
             ? null
             : onboardingPath;
       case OnboardingStatus.ready:
-        // Right after this session's CreateProfile (media on): the optional
-        // photo step, then Home. Skipping or finishing clears the flag, which
-        // refreshes this redirect. A later visit to the path goes Home.
-        if (_onboardingBloc.state.photoStepPending) {
-          return loc == onboardingPhotoPath ? null : onboardingPhotoPath;
-        }
-        // Then the area step, also at the next start when the app was closed
-        // before it was finished or skipped, unless a shared link is on its
-        // way or the visitor already settled on a page. The consent page
-        // the step pushes stays reachable.
+        // Right after this session's CreateProfile the area step, also at the
+        // next start when the app was closed before it was finished or
+        // skipped, unless a shared link is on its way or the visitor already
+        // settled on a page.
         if (_onboardingBloc.state.areaStepPending &&
             !_landed &&
             _pendingTarget == null &&
             _onboardingBloc.state.enabledFeatures.contains(kFeatureLocation)) {
-          return (loc == onboardingAreaPath || loc == locationConsentPath)
-              ? null
-              : onboardingAreaPath;
+          return loc == onboardingAreaPath ? null : onboardingAreaPath;
         }
-        if ((loc == onboardingPath || loc == onboardingPhotoPath) &&
+        if (loc == onboardingPath &&
             _pendingTarget == null &&
             _onboardingBloc.state.enabledFeatures.contains(kFeatureLocation)) {
           return onboardingAreaPath;
         }
-        // Optional starter communities step: shown right after photo/area (or
+        // Optional starter communities step: shown right after the area (or
         // resumed after a restart) while `communities` is on, unless a shared
         // link is on its way or the visitor already settled on a page.
         if (_onboardingBloc.state.communitiesStepPending &&
@@ -650,7 +638,6 @@ class AppRouter {
               : onboardingCommunitiesPath;
         }
         if (loc == onboardingCommunitiesPath) return _landingPath;
-        if (loc == onboardingPhotoPath) return _landingPath;
         if (loc == onboardingPath || loc == sessionErrorPath) {
           return _landingPath;
         }
@@ -1014,7 +1001,6 @@ class AppRouter {
 class _OnboardingRedirectKey {
   const _OnboardingRedirectKey({
     required this.status,
-    required this.photoStepPending,
     required this.areaStepPending,
     required this.communitiesStepPending,
     required this.flagsPending,
@@ -1027,7 +1013,6 @@ class _OnboardingRedirectKey {
   factory _OnboardingRedirectKey.from(OnboardingState state) =>
       _OnboardingRedirectKey(
         status: state.status,
-        photoStepPending: state.photoStepPending,
         areaStepPending: state.areaStepPending,
         communitiesStepPending: state.communitiesStepPending,
         flagsPending: state.flagsPending,
@@ -1038,7 +1023,6 @@ class _OnboardingRedirectKey {
       );
 
   final OnboardingStatus status;
-  final bool photoStepPending;
   final bool areaStepPending;
   final bool communitiesStepPending;
   final bool flagsPending;
@@ -1051,7 +1035,6 @@ class _OnboardingRedirectKey {
   bool operator ==(Object other) =>
       other is _OnboardingRedirectKey &&
       status == other.status &&
-      photoStepPending == other.photoStepPending &&
       areaStepPending == other.areaStepPending &&
       communitiesStepPending == other.communitiesStepPending &&
       flagsPending == other.flagsPending &&
@@ -1063,7 +1046,6 @@ class _OnboardingRedirectKey {
   @override
   int get hashCode => Object.hash(
     status,
-    photoStepPending,
     areaStepPending,
     communitiesStepPending,
     flagsPending,

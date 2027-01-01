@@ -307,7 +307,7 @@ void main() {
     });
   }
 
-  testWidgets('sign-up: no chips while the handle is not taken', (
+  testWidgets('sign-up: no chips while there is nothing to suggest', (
     tester,
   ) async {
     final bloc = _MockOnboarding();
@@ -324,7 +324,6 @@ void main() {
         status: OnboardingStatus.profileRequired,
         handle: 'kaif',
         handleCheckStatus: HandleCheckStatus.available,
-        handleSuggestions: ['kaif_1'],
       ),
     );
     await tester.pumpWidget(

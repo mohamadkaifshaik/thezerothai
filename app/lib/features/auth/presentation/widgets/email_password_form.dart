@@ -9,8 +9,7 @@ import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../domain/password_policy.dart';
 import 'password_reset_dialog.dart';
 
-/// Lays out the form's two parts; the page decides where the submit button
-/// sits (pinned to the bottom on phones, under the fields on wider screens).
+/// Lays out the form's two parts on the page.
 typedef EmailPasswordFormBuilder = Widget Function(
   BuildContext context,
   Widget fields,
@@ -26,7 +25,8 @@ class EmailPasswordForm extends StatefulWidget {
     required this.onSubmit,
     required this.isSubmitting,
     this.showSubmitSpinner = true,
-    this.confirmPassword = false,
+    this.newPassword = false,
+    this.initialEmail,
     required this.builder,
     this.notice,
     this.formError,
@@ -35,7 +35,11 @@ class EmailPasswordForm extends StatefulWidget {
   final String submitLabel;
   final bool isSubmitting;
   final bool showSubmitSpinner;
-  final bool confirmPassword;
+
+  /// The password is chosen here, not an existing one. It is typed once: it can
+  /// be shown to check it, and there is a reset for the day it is forgotten.
+  final bool newPassword;
+  final String? initialEmail;
   final void Function(String email, String password) onSubmit;
 
   final EmailPasswordFormBuilder builder;
@@ -52,22 +56,43 @@ class EmailPasswordForm extends StatefulWidget {
   State<EmailPasswordForm> createState() => _EmailPasswordFormState();
 }
 
-enum _Entry { email, password, confirm }
+enum _Entry { email, password }
 
 class _EmailPasswordFormState extends State<EmailPasswordForm> {
-  final _emailController = TextEditingController();
+  late final _emailController = TextEditingController(
+    text: widget.initialEmail,
+  );
   final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
+  late final _emailFocus = _left(_Entry.email, _emailController);
+  late final _passwordFocus = _left(_Entry.password, _passwordController);
 
-  /// A field says what is wrong with it once the person has typed in it or
-  /// tried to send, so an untouched one never shows an error early.
+  /// A field says what is wrong with it once the person has left it with
+  /// something in it, or tried to send: never while they are still typing it
+  /// for the first time. From then on it follows the typing.
   final _checked = ValueNotifier(const <_Entry>{});
+
+  FocusNode _left(_Entry entry, TextEditingController text) {
+    final node = FocusNode();
+    return node..addListener(() {
+      if (!node.hasFocus && text.text.isNotEmpty) _check(entry);
+    });
+  }
+
+  @override
+  void didUpdateWidget(EmailPasswordForm old) {
+    super.didUpdateWidget(old);
+    // Another rule for the password: what was typed is not wrong yet.
+    if (old.newPassword != widget.newPassword) {
+      _checked.value = {..._checked.value}..remove(_Entry.password);
+    }
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _confirmController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     _checked.dispose();
     super.dispose();
   }
@@ -77,13 +102,9 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
     _Entry.password when _passwordController.text.isEmpty =>
       'Enter your password',
     _Entry.password
-        when widget.confirmPassword &&
+        when widget.newPassword &&
             !meetsPasswordMinimum(_passwordController.text) =>
       'Use at least $kMinNewPasswordLength characters',
-    _Entry.confirm
-        when widget.confirmPassword &&
-            _confirmController.text != _passwordController.text =>
-      'Passwords do not match',
     _ => null,
   };
 
@@ -104,9 +125,6 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
   static const double _gap = 2;
 
   Widget _fields(BuildContext context) {
-    final match =
-        _confirmController.text.isNotEmpty &&
-        _confirmController.text == _passwordController.text;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -118,35 +136,32 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           label: 'Email address',
           kind: AppFieldKind.email,
           controller: _emailController,
+          focusNode: _emailFocus,
           enabled: !widget.isSubmitting,
           textInputAction: TextInputAction.next,
           hint: 'you@example.com',
           prefixIcon: DzIcons.mail,
           error: _error(_Entry.email),
           keepsMessageLine: true,
-          onChanged: (_) => _check(_Entry.email),
         ),
         const SizedBox(height: _gap),
         AppTextField(
-          label: widget.confirmPassword ? 'Create a password' : 'Password',
-          kind: widget.confirmPassword
+          label: widget.newPassword ? 'Create a password' : 'Password',
+          kind: widget.newPassword
               ? AppFieldKind.newPassword
               : AppFieldKind.currentPassword,
           controller: _passwordController,
+          focusNode: _passwordFocus,
           enabled: !widget.isSubmitting,
-          textInputAction: widget.confirmPassword
-              ? TextInputAction.next
-              : TextInputAction.done,
+          textInputAction: TextInputAction.done,
           prefixIcon: DzIcons.lock,
           error: _error(_Entry.password),
-          onChanged: (_) => _check(_Entry.password),
-          onSubmitted: widget.confirmPassword ? null : (_) => _submit(),
+          keepsMessageLine: widget.newPassword,
+          onSubmitted: (_) => _submit(),
         ),
-        if (widget.confirmPassword) ...[
-          const SizedBox(height: AppSpacing.sm),
-          PasswordMeter(password: _passwordController),
-        ],
-        if (!widget.confirmPassword)
+        if (widget.newPassword)
+          PasswordMeter(password: _passwordController)
+        else
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: Align(
@@ -162,36 +177,17 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               ),
             ),
           ),
-        if (widget.confirmPassword) ...[
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            label: 'Confirm password',
-            kind: AppFieldKind.newPassword,
-            controller: _confirmController,
-            enabled: !widget.isSubmitting,
-            textInputAction: TextInputAction.done,
-            prefixIcon: DzIcons.lock,
-            error: _error(_Entry.confirm),
-            helper: match ? 'Passwords match' : null,
-            helperColor: context.appColors.accentText,
-            keepsMessageLine: true,
-            onChanged: (_) => _check(_Entry.confirm),
-            onSubmitted: (_) => _submit(),
-          ),
-        ],
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Only the fields follow the typing, not the page around them. The second
-    // password is checked again as the first one changes.
+    // Only the fields follow the typing, not the page around them.
     final fields = ListenableBuilder(
       listenable: Listenable.merge([
         _emailController,
         _passwordController,
-        _confirmController,
         _checked,
       ]),
       builder: (context, _) => _fields(context),
@@ -272,9 +268,8 @@ class AuthFormError extends StatelessWidget {
   }
 }
 
-/// How strong the new password is, as it is typed: four bars and a word.
-/// Until it is long enough the word is the one rule there is (the same
-/// minimum the form validates), so the line never changes height.
+/// How strong the new password is, as it is typed: four bars and a word, over
+/// the one rule there is, with a way to meet it.
 class PasswordMeter extends StatelessWidget {
   const PasswordMeter({super.key, required this.password});
 
@@ -296,8 +291,9 @@ class PasswordMeter extends StatelessWidget {
     return value.runes.length >= 20 || kinds >= 3 ? 3 : 2;
   }
 
-  static const _short = 'At least $kMinNewPasswordLength characters';
-  static const _labels = [_short, _short, 'Good', 'Strong'];
+  static const _rule =
+      '$kMinNewPasswordLength characters or more. A few words work well.';
+  static const _words = ['', 'Too short', 'Good', 'Strong'];
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -305,46 +301,55 @@ class PasswordMeter extends StatelessWidget {
     builder: (context, _) {
       final theme = Theme.of(context);
       final level = strength(password.text);
+      // Not red while it is still being typed.
       final fill = level == 1
-          ? theme.colorScheme.error
+          ? theme.colorScheme.onSurfaceVariant
           : context.appColors.accentText;
       return Semantics(
-        label: 'Password strength: ${_labels[level]}',
+        label: [
+          if (level > 0) 'Password strength: ${_words[level]}',
+          _rule,
+        ].join('. '),
         excludeSemantics: true,
-        child: LayoutBuilder(
-          builder: (context, box) => Row(
-            spacing: 10,
-            children: [
-              for (var i = 1; i <= 4; i++)
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 160),
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: i <= _bars[level]
-                          ? fill
-                          : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 4,
+          children: [
+            Row(
+              spacing: 6,
+              children: [
+                for (var i = 1; i <= 4; i++)
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: i <= _bars[level]
+                            ? fill
+                            : theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
                     ),
                   ),
-                ),
-              // Large text wraps before it takes the bars' room.
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
-                child: Text(
-                  _labels[level],
+                // Keeps the line's height while there is no word.
+                Text(
+                  _words[level],
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: level >= 2
-                        ? context.appColors.accentText
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: level >= 2 ? AppTypeTokens.weightUi : null,
+                    color: fill,
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
                 ),
+              ],
+            ),
+            Text(
+              _rule,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     },

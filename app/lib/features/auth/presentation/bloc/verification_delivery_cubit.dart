@@ -9,7 +9,7 @@ enum VerificationDelivery {
   failed,
   throttled,
 
-  /// "I've verified" was checked, and the email is not verified.
+  /// "I opened the link" was checked, and the email is not verified.
   unverified,
 }
 
@@ -58,7 +58,7 @@ class VerificationDeliveryCubit extends Cubit<VerificationDelivery> {
     }
   }
 
-  /// "I've verified" found the email still unverified.
+  /// "I opened the link" found the email still unverified.
   void notVerified() {
     if (!isClosed && !sending) emit(VerificationDelivery.unverified);
   }

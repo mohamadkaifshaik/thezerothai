@@ -19,6 +19,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     required this.onChanged,
     this.isEnabled,
     this.large = false,
+    this.onBand = false,
   });
 
   /// The spoken name of the group.
@@ -30,6 +31,9 @@ class AppSegmentedChoice<T> extends StatelessWidget {
 
   /// The switch between two forms: taller, with larger words.
   final bool large;
+
+  /// On the teal band: the choice is navy.
+  final bool onBand;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -60,8 +64,16 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     final onChanged = this.onChanged;
     final enabled = onChanged != null && (isEnabled?.call(value) ?? true);
     final radius = BorderRadius.circular(AppRadius.card - 4);
-    final ink = isSelected ? colors.onSurface : colors.onSurfaceVariant;
-    final fill = isSelected ? colors.surfaceContainer : Colors.transparent;
+    final ink = !isSelected
+        ? colors.onSurfaceVariant
+        : onBand
+        ? AppPalette.white
+        : colors.onSurface;
+    final fill = !isSelected
+        ? Colors.transparent
+        : onBand
+        ? AppPalette.navy
+        : colors.surfaceContainer;
     return Semantics(
       checked: isSelected,
       inMutuallyExclusiveGroup: true,

@@ -69,7 +69,7 @@ I will not help, because I want to see where the app does not."
 | # | Ask them to | Watch | Managed when |
 | --- | --- | --- | --- |
 | 1 | "What do you think this app is for?" (first screen, 10 seconds) | Their own words | They mention meeting people or plans nearby |
-| 2 | Create an account and get to the start | Where they stop; whether "Confirm password" annoys | Under 3 minutes, no help |
+| 2 | Create an account and get to the start | Where they stop; whether the one password field is enough | Under 3 minutes, no help |
 | 3 | "Find something to do this weekend near you" | Where they look first | They reach Plans within 30 seconds |
 | 4 | Ask to join one | What they think happens next | They know they wait for an answer |
 | 5 | Ask the organiser a question | How they get to the chat | Sent, no help |
@@ -87,9 +87,9 @@ needs a new design, not a new word.
 
 Each is a choice, not a fault; watch before changing.
 
-1. On the newcomer's "Create profile" step, the red "Delete account" stands
-   right under the form. Does anybody press it, or is anybody put off?
-2. "Confirm password" is there although the password can be shown. Does it
-   catch a mistake, or only cost time?
+1. On the newcomer's first step ("Who's coming?"), a quiet "Delete account"
+   stands under the form. Does anybody press it, or is anybody put off?
+2. Sign-up asks for the password once, and it can be shown. Does anybody
+   mistype it and get stuck at the next sign-in?
 3. After signing up people land on Home, not on Plans. Do they find task 3
    from there?

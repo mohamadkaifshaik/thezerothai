@@ -1,12 +1,12 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
+import '../../../shared/widgets/primitives/layout/app_board_page.dart';
 import '../domain/auth_failure.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';
@@ -17,10 +17,10 @@ import 'widgets/entry_page.dart';
 import 'widgets/session_ended_notice.dart';
 import 'widgets/social_sign_in_buttons.dart';
 
-/// The signed-out front door: a plan that says what the app is for, one
-/// headline and one way in at a time. From [AppBreakpoints.expanded] up the
-/// plan and the headline are on the dark panel beside the ways in; below that
-/// the whole page is that panel, with the ways in at its foot.
+/// The signed-out front door, and the first screen of the website carried into
+/// the app: its headline on the teal band, its board of sample plans, then the
+/// ways in. From [AppBreakpoints.expanded] up the ways in are on a card beside
+/// the board.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -46,143 +46,100 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       setState(() => _error = failure.message);
       context.read<AuthBloc>().add(const AuthFailureDismissed());
     },
-    builder: (context, state) =>
-        EntryPage.isSplit(context) ? _split(context, state) : _single(state),
+    builder: (context, state) => EntryPage.isSplit(context)
+        ? _split(context, state)
+        : _single(context, state),
   );
 
-  /// Google, Apple where it is offered, then email.
-  Widget _ways(AuthState state, {required bool onDark}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      SocialSignInButtons(
-        stacked: true,
-        onDark: onDark,
-        isSubmitting: state.isSubmitting,
-        googleBusy:
-            state.isSubmitting &&
-            state.submittingAction == AuthSubmitAction.google,
-        appleBusy:
-            state.isSubmitting &&
-            state.submittingAction == AuthSubmitAction.apple,
-        onGoogleTap: () => _provider(const AuthGoogleSignInRequested()),
-        onAppleTap: () => _provider(const AuthAppleSignInRequested()),
-      ),
-      AppPillButton(
-        label: 'Continue with email',
-        icon: DzIcons.mail,
-        variant: onDark ? AppButtonVariant.outline : AppButtonVariant.primary,
-        size: AppButtonSize.large,
-        onDark: onDark,
-        onPressed: state.isSubmitting
-            ? null
-            : () => context.go(AppRouter.signUpPath),
-      ),
-    ],
+  /// Google, then Apple where it is offered and email.
+  Widget _ways(AuthState state) => WelcomeSignInButtons(
+    isSubmitting: state.isSubmitting,
+    googleBusy:
+        state.isSubmitting && state.submittingAction == AuthSubmitAction.google,
+    appleBusy:
+        state.isSubmitting && state.submittingAction == AuthSubmitAction.apple,
+    onGoogleTap: () => _provider(const AuthGoogleSignInRequested()),
+    onAppleTap: () => _provider(const AuthAppleSignInRequested()),
+    onEmailTap: () => context.go(AppRouter.signUpPath),
   );
 
   VoidCallback? _signIn(AuthState state) =>
       state.isSubmitting ? null : () => context.go(AppRouter.signInPath);
 
+  /// What a session that ended, or a refused request, has to say.
+  List<Widget> _notices(AuthState state) => [
+    if (state.showsSessionEndNotice) ...[
+      const SizedBox(height: AppSpacing.sm),
+      SessionEndedNotice.of(state),
+    ],
+    AuthFormError(message: _error),
+  ];
+
   Widget _split(BuildContext context, AuthState state) {
     final theme = Theme.of(context);
     return EntryPage(
+      title: 'Welcome to DZEROTH',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Welcome to DZEROTH',
-              style: AppTextStyles.dzEntryTitle(context),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
           Text(
             'No ads. Private messages are end-to-end encrypted.',
             style: AppTextStyles.dzLead(theme),
           ),
-          if (state.showsSessionEndNotice) ...[
-            const SizedBox(height: AppSpacing.md),
-            SessionEndedNotice.of(state),
-          ],
-          AuthFormError(message: _error),
+          ..._notices(state),
+          _ways(state),
         ],
       ),
-      actions: _ways(state, onDark: false),
-      after: Column(
+      below: const EntryLegalLine(),
+      bottom: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
         children: [
-          const SizedBox(height: AppSpacing.lg),
-          const EntryLegalLine(),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Already have an account?',
-                style: AppTextStyles.dzBody(theme),
-              ),
-              AppPillButton(
-                label: 'Sign in',
-                variant: AppButtonVariant.text,
-                onPressed: _signIn(state),
-              ),
-            ],
+          Text('Already have an account?', style: AppTextStyles.dzBody(theme)),
+          AppTextAction(
+            label: 'Sign in',
+            tall: true,
+            onPressed: _signIn(state),
           ),
         ],
       ),
     );
   }
 
-  Widget _single(AuthState state) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
-    child: Theme(
-      data: appDarkTheme,
-      child: Scaffold(
-        backgroundColor: AppPalette.navy,
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: EntryFill(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(child: EntryBrand(onDark: true)),
-                      AppPillButton(
-                        label: 'Sign in',
-                        variant: AppButtonVariant.text,
-                        onDark: true,
-                        onPressed: _signIn(state),
-                      ),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                    child: EntryPlanCard(coverHeight: 150),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const EntryPitch(size: 42),
-                      if (state.showsSessionEndNotice) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        SessionEndedNotice.of(state),
-                      ],
-                      AuthFormError(message: _error),
-                      _ways(state, onDark: true),
-                      const SizedBox(height: AppSpacing.md),
-                      const EntryLegalLine(),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+  Widget _single(BuildContext context, AuthState state) {
+    final width = MediaQuery.sizeOf(context).width;
+    final phone = width < AppBreakpoints.mobile;
+    final ways = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._notices(state),
+        _ways(state),
+        const SizedBox(height: 14),
+        const EntryLegalLine(),
+      ],
+    );
+    return AppBoardPage(
+      top: Row(
+        children: [
+          const Expanded(child: EntryBrand()),
+          AppPillButton(
+            label: 'Sign in',
+            variant: AppButtonVariant.outline,
+            onPressed: _signIn(state),
           ),
-        ),
+        ],
       ),
-    ),
-  );
+      title: kEntryHeadline,
+      titleSize: switch (width) {
+        < 360 => 38,
+        < AppBreakpoints.mobile => 46,
+        _ => 60,
+      },
+      cardPadding: const EdgeInsets.fromLTRB(18, 6, 18, 14),
+      card: const EntryBoard(bare: true),
+      // Within a thumb's reach on a phone.
+      below: phone ? null : ways,
+      bottom: phone ? ways : null,
+    );
+  }
 }

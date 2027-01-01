@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../domain/auth_failure.dart';
@@ -46,6 +45,9 @@ class _AuthScreenState extends State<AuthScreen> {
       });
     }
   }
+
+  /// The address given up on "One link and you're in", to correct it.
+  late final String? _email = context.read<AuthBloc>().takeReplacedEmail();
 
   bool get signUp => widget.signUp;
 
@@ -98,7 +100,8 @@ class _AuthScreenState extends State<AuthScreen> {
         showSubmitSpinner:
             state.submittingAction == null ||
             state.submittingAction == AuthSubmitAction.email,
-        confirmPassword: signUp,
+        newPassword: signUp,
+        initialEmail: _email,
         builder: (context, fields, submit) =>
             _page(context, state, fields: fields, submit: submit),
         formError: _formError,
@@ -134,82 +137,36 @@ class _AuthScreenState extends State<AuthScreen> {
     required Widget fields,
     required Widget submit,
   }) {
-    final theme = Theme.of(context);
     final busy = state.isSubmitting;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final providers = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const AuthOrDivider(),
-        SocialSignInButtons(
-          isSubmitting: busy,
-          googleBusy: busy && state.submittingAction == AuthSubmitAction.google,
-          appleBusy: busy && state.submittingAction == AuthSubmitAction.apple,
-          onGoogleTap: () => _provider(const AuthGoogleSignInRequested()),
-          onAppleTap: () => _provider(const AuthAppleSignInRequested()),
-        ),
-      ],
-    );
     return EntryPage(
       showBack: true,
       onBack: busy ? null : () => context.go(AppRouter.welcomePath),
+      title: signUp ? 'Create your account' : 'Good to see you again',
+      switcher: (onBand) => AppSegmentedChoice<bool>(
+        large: true,
+        onBand: onBand,
+        label: 'Sign in or create an account',
+        choices: const [(false, 'Sign in'), (true, 'Create account')],
+        selected: signUp,
+        onChanged: busy ? null : (value) => _switchMode(value),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              signUp ? 'Create an account' : 'Good to see you again',
-              style: AppTextStyles.dzEntryTitle(context)
-                  .copyWith(fontSize: 30, height: 35 / 30, letterSpacing: -.9),
-            ),
-          ),
-          if (phone) ...[
-            const SizedBox(height: 6),
-            Text(
-              signUp
-                  ? 'Meet people nearby through real plans.'
-                  : 'Sign in with the email you used to join.',
-              style: AppTextStyles.dzLead(theme),
-            ),
-          ],
-          SizedBox(height: phone ? 22 : 20),
-          AppSegmentedChoice<bool>(
-            large: true,
-            label: 'Sign in or create an account',
-            choices: const [(false, 'Sign in'), (true, 'Create account')],
-            selected: signUp,
-            onChanged: busy ? null : (value) => _switchMode(value),
-          ),
-          SizedBox(height: phone ? 22 : 20),
           fields,
-          // On a phone the button is pinned under the page, so the other ways
-          // in come before it.
-          if (phone) providers,
-        ],
-      ),
-      actions: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (signUp && phone) ...[
-            const SizedBox(height: AppSpacing.smd),
-            const EntryLegalLine.signUp(),
-          ],
           submit,
+          const AuthOrDivider(),
+          SocialSignInButtons(
+            isSubmitting: busy,
+            googleBusy:
+                busy && state.submittingAction == AuthSubmitAction.google,
+            appleBusy: busy && state.submittingAction == AuthSubmitAction.apple,
+            onGoogleTap: () => _provider(const AuthGoogleSignInRequested()),
+            onAppleTap: () => _provider(const AuthAppleSignInRequested()),
+          ),
         ],
       ),
-      after: phone
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                providers,
-                if (signUp) ...[
-                  const SizedBox(height: 20),
-                  const EntryLegalLine.signUp(),
-                ],
-              ],
-            ),
+      below: const EntryLegalLine(),
     );
   }
 }

@@ -60,22 +60,28 @@ bool _hasVaultToLose(BuildContext context) {
 /// the drawer closes itself before it calls this, so the row's own context is
 /// gone by the time the dialog opens, and the dialog uses the root navigator.
 /// 0 RPCs; nothing about a draft is logged.
-Future<void> requestSignOut(BuildContext context) async {
+///
+/// [replacesEmail]: see [AuthSignOutRequested.replacesEmail].
+Future<void> requestSignOut(
+  BuildContext context, {
+  bool replacesEmail = false,
+}) async {
   final auth = context.read<AuthBloc>();
   final uid = auth.state.user?.uid;
   final drafts = context.read<DraftsRepository?>();
+  final signOut = AuthSignOutRequested(uid: uid, replacesEmail: replacesEmail);
   // Every request carries the uid it was expressed for (captured here,
   // before any await), so a user switch meanwhile never wipes the other
   // account's vault.
   if (uid == null || uid.isEmpty) {
-    auth.add(AuthSignOutRequested(uid: uid));
+    auth.add(signOut);
     return;
   }
   // Read before the first await; false when there is no device, no vault, an
   // unsupported platform or any failure to read it.
   final warnVault = _hasVaultToLose(context);
   if (drafts == null && !warnVault) {
-    auth.add(AuthSignOutRequested(uid: uid));
+    auth.add(signOut);
     return;
   }
   if (_deciding[auth] ?? false) return;
@@ -110,7 +116,7 @@ Future<void> requestSignOut(BuildContext context) async {
       if (!confirmed) return;
     }
     if (drafts == null) {
-      auth.add(AuthSignOutRequested(uid: uid));
+      auth.add(signOut);
       return;
     }
     int count;
@@ -122,7 +128,7 @@ Future<void> requestSignOut(BuildContext context) async {
       count = 0;
     }
     if (count == 0) {
-      auth.add(AuthSignOutRequested(uid: uid));
+      auth.add(signOut);
       return;
     }
     if (!navigator.mounted) return;
@@ -137,7 +143,7 @@ Future<void> requestSignOut(BuildContext context) async {
         return;
       }
     }
-    auth.add(AuthSignOutRequested(uid: uid));
+    auth.add(signOut);
   } finally {
     _deciding[auth] = false;
   }

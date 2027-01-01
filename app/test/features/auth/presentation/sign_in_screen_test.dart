@@ -113,17 +113,17 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Create account'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Create an account'), findsOneWidget);
+      expect(find.text('Create your account'), findsOneWidget);
     });
 
-    testWidgets('asks for no consent: that belongs to creating an account', (
+    testWidgets('has the age line: Google and Apple can make an account here', (
       tester,
     ) async {
       await tester.pumpWidget(wrap(authBloc));
 
       expect(
         find.textContaining('13 or older', findRichText: true),
-        findsNothing,
+        findsOneWidget,
       );
     });
   });

@@ -10,11 +10,9 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_copy.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
-import 'package:dzeroth/features/location/presentation/location_rationale_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
-import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/features/location/presentation/widgets/area_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,10 +100,6 @@ Future<GoRouter> _open(
     initialLocation: AppRouter.onboardingAreaPath,
     routes: [
       ...locationRootRoutes(),
-      GoRoute(
-        path: AppRouter.locationConsentPath,
-        builder: (_, _) => const LocationRationaleScreen(),
-      ),
       for (final path in [AppRouter.homePath, AppRouter.plansPath])
         GoRoute(
           path: path,
@@ -160,7 +154,10 @@ void main() {
       orderedEquals(['Bengaluru', 'Testville', 'Otherton']),
     );
     expect(tester.widgetList<AreaRow>(rows).any((r) => r.chosen), isFalse);
-    expect(find.text('Choose an area'), findsOneWidget);
+    expect(
+      find.textContaining('aged 18 or older. Younger? Choose Skip'),
+      findsOneWidget,
+    );
     expect(find.text('See plans'), findsOneWidget);
     expect(
       tester
@@ -170,11 +167,7 @@ void main() {
           .onPressed,
       isNull,
     );
-    // The map, the search, the list; the button at the bottom.
-    expect(
-      tester.getRect(find.byType(AreaMap)).bottom,
-      lessThan(tester.getRect(find.byType(TextField)).top),
-    );
+    // The search, the list; the button at the bottom.
     expect(
       tester.getRect(find.byType(TextField)).bottom,
       lessThan(tester.getRect(rows.first).top),
@@ -186,7 +179,6 @@ void main() {
 
     await tester.tap(find.text('Testville'));
     await tester.pumpAndSettle();
-    expect(find.text('Testville'), findsNWidgets(2));
     expect(find.text('See plans in Testville'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Kora');
@@ -219,44 +211,47 @@ void main() {
     expect(find.textContaining('See plans'), findsNothing);
   });
 
-  testWidgets('search uses the full catalogue and saves through consent', (
-    tester,
-  ) async {
-    final repo = _OnboardingRepository();
-    final router = await _open(tester, repo);
-    final search = find.byType(TextField);
-    await tester.enterText(search, 'missing area');
-    await tester.pumpAndSettle();
-    expect(find.text('No areas found'), findsOneWidget);
-    expect(
-      tester
-          .widget<AppPillButton>(
-            find.widgetWithText(AppPillButton, 'See plans'),
-          )
-          .onPressed,
-      isNull,
-    );
+  testWidgets(
+    'search uses the full catalogue and saves with the consent on the page',
+    (tester) async {
+      final repo = _OnboardingRepository();
+      final router = await _open(tester, repo);
+      final search = find.byType(TextField);
+      await tester.enterText(search, 'missing area');
+      await tester.pumpAndSettle();
+      expect(find.text('No areas found'), findsOneWidget);
+      expect(
+        tester
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'See plans'),
+            )
+            .onPressed,
+        isNull,
+      );
 
-    await tester.enterText(search, 'Bee Town');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(fakeAreaTwo.name));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('See plans in ${fakeAreaTwo.name}'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LocationRationaleScreen), findsOneWidget);
+      await tester.enterText(search, 'Bee Town');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(fakeAreaTwo.name));
+      await tester.pumpAndSettle();
+      // Without the tick nothing is sent, and the page says what is missing.
+      final save = find.text('See plans in ${fakeAreaTwo.name}');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tick this to see plans'), findsOneWidget);
+      expect(repo.calls.where((c) => c.startsWith('set:')), isEmpty);
 
-    final adult = find.text(kLocationAdultTick);
-    await tester.ensureVisible(adult);
-    await tester.tap(adult);
-    await tester.pumpAndSettle();
-    final continueButton = find.text(kLocationContinue);
-    await tester.ensureVisible(continueButton);
-    await tester.tap(continueButton);
-    await tester.pumpAndSettle();
-    expect(repo.settings.area, fakeAreaTwo);
-    expect(repo.lastConsent?.adultConfirmed, isTrue);
-    expect(router.state.uri.path, AppRouter.plansPath);
-  });
+      final adult = find.text(kLocationAdultTick);
+      await tester.ensureVisible(adult);
+      await tester.tap(adult);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tick this to see plans'), findsNothing);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(repo.settings.area, fakeAreaTwo);
+      expect(repo.lastConsent?.adultConfirmed, isTrue);
+      expect(router.state.uri.path, AppRouter.plansPath);
+    },
+  );
 
   testWidgets('save waits for the stored settings and stops if they fail', (
     tester,
@@ -273,7 +268,7 @@ void main() {
     // for on a guess.
     expect(repo.calls.where((c) => c == 'get'), hasLength(2));
     expect(repo.calls.where((c) => c.startsWith('set:')), isEmpty);
-    expect(find.byType(LocationRationaleScreen), findsNothing);
+    expect(find.textContaining('Tick this to see plans'), findsNothing);
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
@@ -296,18 +291,38 @@ void main() {
     expect(repo.settings.area, isNull);
   });
 
-  testWidgets('the step count leaves out a photo step this account lacks', (
-    tester,
-  ) async {
-    await _open(
-      tester,
-      _OnboardingRepository(),
-      onboarding: _onboardingWith({'location'}),
-    );
-    expect(find.bySemanticsLabel('Step 2 of 2'), findsOneWidget);
+  testWidgets('the whole notice is one tap away', (tester) async {
+    await _open(tester, _OnboardingRepository());
+    final read = find.text(kLocationReadNotice);
+    await tester.ensureVisible(read);
+    await tester.tap(read);
+    await tester.pumpAndSettle();
+    expect(find.text(kLocationRationaleTitle), findsOneWidget);
+    expect(find.text(kLocationRationaleStored), findsOneWidget);
   });
 
-  testWidgets('with the photo step on, the area step is 3 of 3', (
+  testWidgets('a consent that still stands is not asked for again', (
+    tester,
+  ) async {
+    final repo = _OnboardingRepository()
+      ..settings = LocationSettingsData(
+        consent: ConsentInfo(
+          granted: true,
+          copyVersion: kLocationConsentCopyVersion,
+          at: DateTime.now(),
+        ),
+      );
+    final router = await _open(tester, repo);
+    expect(find.text(kLocationAdultTick), findsNothing);
+    await tester.tap(find.text('Testville'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See plans in Testville'));
+    await tester.pumpAndSettle();
+    expect(repo.lastConsent, isNull);
+    expect(router.state.uri.path, AppRouter.plansPath);
+  });
+
+  testWidgets('the photo is not a step of its own: the area is 2 of 2', (
     tester,
   ) async {
     await _open(
@@ -315,6 +330,6 @@ void main() {
       _OnboardingRepository(),
       onboarding: _onboardingWith({'media', 'location'}),
     );
-    expect(find.bySemanticsLabel('Step 3 of 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 2 of 2'), findsOneWidget);
   });
 }

@@ -1,7 +1,7 @@
-# Authentication screens: design and behaviour
+# Authentication and onboarding screens: design and behaviour
 
-This covers the welcome, sign-in and sign-up routes in `app/lib/features/auth/presentation/`. It describes the code as
-of the auth audit's Phase 3 (2026-12). Code wins if the two ever disagree; update this file in the same change.
+This covers the welcome, sign-in, sign-up and "check your email" screens in `app/lib/features/auth/presentation/` and
+the three onboarding steps. It describes the "City board" design KK picked on 2027-01-01. Code wins if the two ever disagree; update this file in the same change.
 
 ## Design system
 
@@ -15,27 +15,44 @@ of the auth audit's Phase 3 (2026-12). Code wins if the two ever disagree; updat
   `test/features/auth/presentation/auth_contrast_test.dart` pins every one of them at WCAG AA (4.5:1) on the surface
   in both themes.
 - **Type (`core/theme/app_typography.dart`):** Inter Display for headings, display text and the wordmark, and Inter
-  for everything else. The fonts are bundled, never loaded from the network. Headlines use `_Headline`, which sets
-  the lead words in `onSurface` and the accent word in `accentText`.
+  for everything else. The fonts are bundled, never loaded from the network. Page titles sit on
+  the teal band in `AppBandTitle`.
 - **Spacing, sizes and radii:** `AppSpacing`, `AppIconSize`, `AppRadius` and the auth-specific `AppAuthLayout` tokens
   in `core/theme/app_surface_tokens.dart`. No raw colours or font families live in the auth widgets.
 - **Shared primitives:** `AppPillButton` for submit, `TextButton` and `OutlinedButton` through the app theme, and
   `showAppMaterialDialog` for help and password reset.
 
-## Layout: the phone is the source of truth
+## Layout: a teal band and a board
 
-`AuthLook.of(width)` in `widgets/auth_page_layout.dart` picks one of three looks from the app breakpoints
-(`AppBreakpoints`):
+Every screen is a teal band with the page title, and a white card (the board) that starts on the band. The landing page
+uses the same two parts.
 
-| Look | Width | Shape |
-|---|---|---|
-| phone | < 600 | One column. The submit button is pinned to the bottom, and the actions sit under the form. |
-| tablet | 600 to 839 | A centred card with field icons, help and the appearance menu. |
-| desktop | ≥ 840 | A brand panel and a form panel, split 1:1 below 1200 and 1.6:1 from 1200. |
+- `AppBoardPage` (`shared/widgets/primitives/layout/app_board_page.dart`) is the page: top row, title, card, and a
+  pinned footer. The onboarding steps use it through `widgets/step_page.dart`.
+- `EntryPage` (`widgets/entry_page.dart`) is the auth version. From the expanded width, `EntrySplit` puts `EntryBoard`
+  (the headline and sample plans) beside the form.
+- `appBandTheme` gives anything on the band its colours. Text on teal is always navy, in both themes.
 
-All three looks build the **same** `EmailPasswordForm`, the same `SocialSignInButtons` and the same notices, from one
-`AuthScreen` state. A window resize keeps typed input and focus, because the form has a single `GlobalKey`. When a
-wider look needs a change, start from the phone layout and add to it. Never fork the form.
+A window resize keeps typed input and focus, because the form has a single `GlobalKey`.
+
+## From welcome to Home
+
+1. **Welcome:** the sample plans come first, then Google, Apple and email. The line under them says that continuing
+   confirms an age of 13 or older and agrees to the Terms and the Privacy Policy. It also stands on sign-in, because a
+   provider sign-in there can make an account.
+2. **Create account:** email and one password field. No confirm field, because the password can be shown.
+3. **Check your email:** the page checks by itself every 5 seconds for 10 minutes, and again when the app comes back
+   to the front. *Use a different email* signs out and opens sign-up with the old address filled in. The address is
+   only kept in memory.
+4. **Who's coming?** (step 1 of 3): optional photo, name and handle. The name comes from the sign-in provider when it
+   has one, and the handle follows the name until the person edits it. A photo that cannot be saved never stops the
+   step.
+5. **Where to?** (step 2 of 3): one area. An area needs the 18+ tick and the location notice, which are on the page;
+   the consent is sent with the area. People under 18 choose *Skip*.
+6. **Communities** (step 3 of 3): can be skipped.
+
+The link in the email returns to the site through `ActionCodeSettings`. The site must be in Firebase's authorized
+domains; when Firebase refuses it, the email is sent without the return button.
 
 ## States the screens show
 
@@ -45,7 +62,7 @@ Every message sits inline, in a place reserved for it, so the page does not jump
 | State | Where | Copy |
 |---|---|---|
 | Request error (wrong credentials, network, rate limit) | `AuthFormError`, the reserved line above submit | `AuthFailure.message` |
-| Field validation | the reserved helper line under each field | "Enter a valid email", "Use at least 8 characters", "Passwords do not match" |
+| Field validation | the reserved helper line under each field | "Enter a valid email", and the password rule, on leaving the field or on submit |
 | Sign-up: email already has an account | notice slot | "An account with this email already exists." plus *Sign in instead* (KK's decision: sign-up stays explicit) |
 | Provider conflict, link pending (`AuthState.linkPending`) | notice slot, `LinkPendingNotice` | "This email already uses another sign-in method." plus how to continue. Actions: *Sign in instead* (sign-up only) and *Not now* |
 | Signed out without asking | notice slot, `SessionEndedNotice` | one of three fixed texts, none naming a device |
@@ -68,8 +85,8 @@ Every message sits inline, in a place reserved for it, so the page does not jump
 
 ## Accessibility
 
-- **Tap targets are 48 dp or larger.** This includes the phone's *Forgot password?* and *Create an account* text
-  actions, which were 44 dp before Phase 3, and both actions of the link note. The layout test checks
+- **Tap targets are 48 dp or larger.** A text action on a line
+  of its own uses `AppTextAction(tall: true)`, and both actions of the link note count too. The layout test checks
   `androidTapTargetGuideline` and `labeledTapTargetGuideline` on both phone screens, in both themes, with and without
   the link note.
 - **Fields carry their visible label as their semantics label.** The label text itself is excluded, so it is read
@@ -91,3 +108,4 @@ Every message sits inline, in a place reserved for it, so the page does not jump
 - `test/features/auth/presentation/bloc/auth_bloc_test.dart`: the bloc, including the pending-link state machine.
 - `test/features/auth/data/auth_repository_test.dart`: error mapping, enumeration-neutral copy, linking and the
   nonce.
+- `test/looks/entry_look_test.dart`: every screen on phone, tablet and desktop, in both themes and with large text.

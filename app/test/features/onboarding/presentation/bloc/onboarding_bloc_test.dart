@@ -5,8 +5,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
-import 'package:dzeroth/features/onboarding/domain/handle_rules.dart'
-    show HandleCheckStatus;
+import 'package:dzeroth/features/onboarding/domain/handle_rules.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -366,114 +365,93 @@ void main() {
       },
     );
 
-    group('the bio of the first step', () {
-      final created = identity.Profile(userId: 'uid-1', handle: 'kaif');
-      Future<identity.Profile> saveBio() => identityRepository.updateProfile(
-        idempotencyKey: any(named: 'idempotencyKey'),
-        bio: any(named: 'bio'),
-      );
-      Future<void> submit(OnboardingBloc bloc) async {
-        bloc.add(const OnboardingUserAuthenticated(user));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        bloc
-          ..add(const OnboardingBioChanged(' Sketching. '))
-          ..add(const OnboardingProfileSubmitted());
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+    group('the handle follows the name', () {
+      Future<void> type(OnboardingBloc bloc, OnboardingEvent event) async {
+        bloc.add(event);
+        await Future<void>.delayed(
+          kHandleCheckDebounce + const Duration(milliseconds: 30),
+        );
       }
 
-      setUp(() {
-        when(() => identityRepository.getMe())
-            .thenThrow(const ProfileRequiredException('create a profile'));
-        when(
-          () => identityRepository.createProfile(
-            handle: any(named: 'handle'),
-            displayName: any(named: 'displayName'),
-            idempotencyKey: any(named: 'idempotencyKey'),
-          ),
-        ).thenAnswer((_) async => created);
-      });
-
-      const seed = OnboardingState(
-        handle: 'kaif',
-        displayName: 'Kaif',
-        handleCheckStatus: HandleCheckStatus.available,
-      );
-
-      blocTest<OnboardingBloc, OnboardingState>(
-        'is saved right after the profile is made',
-        setUp: () => when(saveBio).thenAnswer((_) async => created),
-        build: () => OnboardingBloc(identityRepository: identityRepository),
-        seed: () => seed,
-        act: submit,
-        verify: (_) => verify(
-          () => identityRepository.updateProfile(
-            idempotencyKey: any(named: 'idempotencyKey'),
-            bio: 'Sketching.',
-          ),
-        ).called(1),
-      );
-
-      blocTest<OnboardingBloc, OnboardingState>(
-        'is saved too when only the answer to the create was lost',
-        setUp: () {
-          var asked = 0;
-          when(() => identityRepository.getMe()).thenAnswer((_) async {
-            if (asked++ == 0) {
-              throw const ProfileRequiredException('create a profile');
-            }
-            return identity.GetMeResponse(profile: created);
-          });
+      void answer({required bool available}) =>
           when(
-            () => identityRepository.createProfile(
-              handle: any(named: 'handle'),
-              displayName: any(named: 'displayName'),
-              idempotencyKey: any(named: 'idempotencyKey'),
-            ),
-          ).thenThrow(const NetworkException('lost'));
-          when(saveBio)
-              .thenAnswer((_) async => created.deepCopy()..bio = 'Sketching.');
+            () => identityRepository.checkHandleAvailability(any()),
+          ).thenAnswer(
+            (_) async =>
+                identity.CheckHandleAvailabilityResponse(available: available),
+          );
+
+      blocTest<OnboardingBloc, OnboardingState>(
+        'until the person writes their own',
+        setUp: () => answer(available: true),
+        build: () => OnboardingBloc(identityRepository: identityRepository),
+        act: (bloc) async {
+          await type(bloc, const OnboardingDisplayNameChanged('Ira Menon'));
+          expect(bloc.state.handle, 'ira_menon');
+          expect(bloc.state.handleCheckStatus, HandleCheckStatus.available);
+          await type(bloc, const OnboardingHandleChanged('ira_draws'));
+          await type(bloc, const OnboardingDisplayNameChanged('Ira M'));
+        },
+        verify: (bloc) => expect(bloc.state.handle, 'ira_draws'),
+      );
+
+      blocTest<OnboardingBloc, OnboardingState>(
+        'and a free one takes the place of a taken one nobody asked for',
+        setUp: () {
+          answer(available: false);
+          when(() => identityRepository.suggestHandles('ira_menon'))
+              .thenAnswer((_) async => ['iramenon', 'ira_m']);
         },
         build: () => OnboardingBloc(identityRepository: identityRepository),
-        seed: () => seed,
-        act: submit,
+        act: (bloc) =>
+            type(bloc, const OnboardingDisplayNameChanged('Ira Menon')),
         verify: (bloc) {
-          verify(
-            () => identityRepository.updateProfile(
-              idempotencyKey: any(named: 'idempotencyKey'),
-              bio: 'Sketching.',
-            ),
-          ).called(1);
-          expect(bloc.state.profile?.bio, 'Sketching.');
+          expect(bloc.state.handle, 'iramenon');
+          expect(bloc.state.handleCheckStatus, HandleCheckStatus.available);
+          expect(bloc.state.handleSuggestions, ['ira_m']);
         },
       );
 
-      final messages = <String>[];
       blocTest<OnboardingBloc, OnboardingState>(
-        'that did not make it is said, and the profile stands',
+        'starting with the name the sign-in provider knows',
         setUp: () {
-          messages.clear();
-          when(saveBio).thenThrow(const NetworkException('offline'));
+          answer(available: true);
+          when(() => identityRepository.getMe())
+              .thenThrow(const ProfileRequiredException('create a profile'));
         },
         build: () => OnboardingBloc(identityRepository: identityRepository),
-        seed: () => seed,
-        act: (bloc) async {
-          final sub = bloc.stream.listen((s) {
-            if (s.error case final error?) messages.add(error.message);
-          });
-          await submit(bloc);
-          await sub.cancel();
-        },
-        verify: (_) {
-          expect(messages, contains(kBioNotSavedMessage));
-          verify(
-            () => identityRepository.createProfile(
-              handle: any(named: 'handle'),
-              displayName: any(named: 'displayName'),
-              idempotencyKey: any(named: 'idempotencyKey'),
+        act: (bloc) => type(
+          bloc,
+          const OnboardingUserAuthenticated(
+            AppUser(
+              uid: 'uid-1',
+              email: 'a@example.com',
+              emailVerified: true,
+              isPasswordProvider: false,
+              displayName: 'Ira Menon',
             ),
-          ).called(1);
+          ),
+        ),
+        verify: (bloc) {
+          expect(bloc.state.status, OnboardingStatus.profileRequired);
+          expect(bloc.state.displayName, 'Ira Menon');
+          expect(bloc.state.handle, 'ira_menon');
+          expect(bloc.state.canSubmit, isTrue);
         },
       );
+    });
+
+    test('a handle from a name', () {
+      for (final (name, handle) in [
+        ('Ira Menon', 'ira_menon'),
+        ('  Dr. Jean-Luc  ', 'dr_jean_luc'),
+        ('Venkatanarasimha Rao', 'venkatanarasimh'),
+        ('Li', ''),
+        ('Admin', ''),
+        ('काव्या', ''),
+      ]) {
+        expect(handleFromName(name), handle, reason: name);
+      }
     });
 
     blocTest<OnboardingBloc, OnboardingState>(

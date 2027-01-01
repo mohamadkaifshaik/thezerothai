@@ -1,37 +1,41 @@
-import 'dart:math' as math;
-
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
-import '../../../../shared/widgets/primitives/display/app_scene.dart';
-import '../../../../shared/widgets/primitives/display/app_seats.dart';
 import '../../../../shared/widgets/primitives/display/dz_mark.dart';
+import '../../../../shared/widgets/primitives/layout/app_board_page.dart';
 import 'entry_help.dart';
 
 /// The page of someone who is not in yet: signing in, and what may stand
-/// between signing in and Home.
+/// between signing in and Home. It carries on from the website: its teal
+/// band, its words and its board of plans.
 ///
-/// From [AppBreakpoints.expanded] up the dark [EntryPanel] stands beside the
-/// [body]; below that the page is one column with a header. On a phone
-/// [actions] are pinned at the bottom, above the keyboard; where the window is
-/// too low for that, and on wider windows, they follow the body. [after]
-/// comes last.
+/// From [AppBreakpoints.expanded] up the board stands beside a card with the
+/// [title] and the [body]; below that the title is on the band and the card
+/// under it, with [below] after it and [bottom] at the foot of the window.
 class EntryPage extends StatelessWidget {
   const EntryPage({
     super.key,
+    required this.title,
     required this.body,
-    required this.actions,
-    this.after,
+    this.switcher,
+    this.below,
+    this.bottom,
     this.onBack,
     this.showBack = false,
-    this.centred = false,
+    this.announce = false,
   });
 
+  final String title;
   final Widget body;
-  final Widget actions;
-  final Widget? after;
+
+  /// Between the title and the body, built for the band ([onBand] true) or for
+  /// the card.
+  final Widget Function(bool onBand)? switcher;
+  final Widget? below;
+  final Widget? bottom;
 
   /// The way back to Welcome; null while it is not possible now.
   final VoidCallback? onBack;
@@ -39,217 +43,163 @@ class EntryPage extends StatelessWidget {
   /// A back button in the header; without it the header names the app.
   final bool showBack;
 
-  /// The body in the middle of the page on phones, not at the top.
-  final bool centred;
+  /// The page may take the place of the one that was open: say its title.
+  final bool announce;
 
-  static const double formWidth = 400;
   static const String backLabel = 'All sign-in options';
 
-  /// Whether the dark panel has room beside the page.
+  /// Whether the board has room beside the page.
   static bool isSplit(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final split = isSplit(context);
-    final phone = media.size.width < AppBreakpoints.mobile;
-    // Pinned actions must leave room for a field above the keyboard.
-    final pinned =
-        phone &&
-        media.size.height - media.viewInsets.bottom >=
-            360 * media.textScaler.scale(1);
-    final back = showBack
-        ? AppIconButton(
-            icon: DzIcons.back,
-            glyphSize: 24,
-            tooltip: backLabel,
-            onPressed: onBack,
-          )
-        : null;
-    const help = AuthHelpButton();
-    final column = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [body, if (!pinned) actions, ?after],
-    );
-    final Widget page;
-    if (split) {
-      page = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const EntryPanel(),
-          Expanded(
-            child: SafeArea(
-              left: false,
-              child: Stack(
-                children: [
-                  _CentredScroll(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xl,
-                      vertical: 64,
-                    ),
-                    child: column,
-                  ),
-                  if (back != null)
-                    PositionedDirectional(top: 12, start: 12, child: back),
-                  const PositionedDirectional(top: 12, end: 12, child: help),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
-    } else {
-      final gutter = phone ? 20.0 : 32.0;
-      page = SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: back == null
-                  ? EdgeInsets.fromLTRB(gutter, 20, AppSpacing.sm, 0)
-                  : const EdgeInsets.fromLTRB(
-                      AppSpacing.xs,
-                      AppSpacing.sm,
-                      AppSpacing.sm,
-                      0,
-                    ),
-              child: Row(
-                children: [
-                  if (back != null) ...[
-                    back,
-                    const Spacer(),
-                  ] else
-                    const Expanded(child: EntryBrand()),
-                  help,
-                ],
-              ),
-            ),
-            Expanded(
-              child: centred || !phone
-                  ? _CentredScroll(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: gutter,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: column,
-                    )
-                  : SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        gutter,
-                        AppSpacing.sm,
-                        gutter,
-                        20,
-                      ),
-                      child: column,
-                    ),
-            ),
-            if (pinned)
-              Padding(
-                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 20),
-                child: actions,
-              ),
-          ],
-        ),
-      );
-    }
-    return Scaffold(body: page);
-  }
-}
-
-/// [child] in the middle, at most [EntryPage.formWidth] wide; it scrolls when
-/// it is taller than the window.
-class _CentredScroll extends StatelessWidget {
-  const _CentredScroll({required this.child, required this.padding});
-
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: padding,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: EntryPage.formWidth),
-        child: child,
-      ),
-    ),
-  );
-}
-
-/// The app's icon and name.
-class EntryBrand extends StatelessWidget {
-  const EntryBrand({super.key, this.onDark = false, this.size = 36});
-
-  /// On the navy panel, where the icon is light, in both themes.
-  final bool onDark;
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final light = onDark || Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 12,
+    final top = Row(
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: light ? AppPalette.white : AppPalette.navy,
-            borderRadius: BorderRadius.circular(10),
+        if (showBack)
+          Transform.translate(
+            // The glyph, not its tap area, on the margin.
+            offset: Offset(
+              Directionality.of(context) == TextDirection.ltr ? -10 : 10,
+              0,
+            ),
+            child: AppIconButton(
+              icon: DzIcons.back,
+              glyphSize: 24,
+              tooltip: backLabel,
+              onPressed: onBack,
+            ),
           ),
-          child: DzMark(
-            size: size,
-            color: light ? AppPalette.navy : AppPalette.white,
-          ),
+        Expanded(
+          child: showBack && !isSplit(context)
+              ? const SizedBox.shrink()
+              : const EntryBrand(),
         ),
-        Flexible(
-          child: Text(
-            'DZEROTH',
-            style: AppTextStyles.wordmark(
-              onDark ? appDarkTheme : Theme.of(context),
-            ).copyWith(fontSize: AppFontSize.body, letterSpacing: 1.2),
-          ),
-        ),
+        const AuthHelpButton(),
       ],
     );
+    final switcher = this.switcher;
+    if (!isSplit(context)) {
+      return AppBoardPage(
+        top: top,
+        title: title,
+        titleSize: MediaQuery.sizeOf(context).width < 360 ? 30 : 36,
+        announce: announce,
+        head: switcher?.call(true),
+        card: body,
+        below: below,
+        bottom: bottom,
+      );
+    }
+    return EntrySplit(
+      top: top,
+      card: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: announce,
+            container: announce,
+            child: Semantics(
+              header: true,
+              child: Text(title, style: AppTextStyles.dzEntryTitle(context)),
+            ),
+          ),
+          const SizedBox(height: 18),
+          if (switcher != null) ...[
+            switcher(false),
+            const SizedBox(height: 20),
+          ],
+          body,
+          if (below case final below?) ...[
+            const SizedBox(height: AppSpacing.md),
+            below,
+          ],
+          if (bottom case final bottom?) ...[
+            const SizedBox(height: AppSpacing.smd),
+            bottom,
+          ],
+        ],
+      ),
+    );
   }
 }
 
-const kEntryHeadline = 'Your plans\ndeserve company.';
-const kEntryPitch = 'Share what you want to do. Someone nearby wants that too.';
+/// The entry pages on a wide window: the website's headline and board, with
+/// the [card] beside them.
+class EntrySplit extends StatelessWidget {
+  const EntrySplit({super.key, required this.top, required this.card});
 
-/// The dark side of the entry pages on tablet and desktop: what the app is
-/// for, shown by a plan. Navy in both themes.
-class EntryPanel extends StatelessWidget {
-  const EntryPanel({super.key});
+  final Widget top;
+  final Widget card;
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final desktop = size.width >= AppBreakpoints.desktop;
-    final padding = desktop ? 64.0 : 40.0;
-    return Theme(
-      data: appDarkTheme,
-      child: ColoredBox(
-        color: AppPalette.navy,
-        child: SizedBox(
-          width: math.min(700, size.width * (desktop ? .49 : .45)),
-          child: SafeArea(
-            right: false,
-            child: EntryFill(
-              padding: EdgeInsets.all(padding),
-              children: [
-                const EntryBrand(onDark: true, size: 40),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: EntryPlanCard(coverHeight: desktop ? 180 : 130),
+    final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Stack(
+                children: [
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 440,
+                    child: ColoredBox(color: AppPalette.tealElectric),
                   ),
-                ),
-                EntryPitch(size: desktop ? 56 : 40, lead: desktop ? 18 : 16),
-              ],
+                  SafeArea(
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1184),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.xl,
+                            20,
+                            AppSpacing.xl,
+                            AppSpacing.xxl,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Theme(data: appBandTheme, child: top),
+                              SizedBox(height: desktop ? AppSpacing.xl : 20),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: desktop ? 56 : 32,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        AppBandTitle(
+                                          kEntryHeadline,
+                                          size: desktop ? 72 : 46,
+                                        ),
+                                        SizedBox(height: desktop ? 40 : 28),
+                                        const EntryBoard(rows: 4),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: desktop ? 440 : 400,
+                                    child: AppBoardCard(child: card),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -284,147 +234,180 @@ class EntryFill extends StatelessWidget {
   );
 }
 
-/// The headline of the app and the sentence under it, on navy.
-class EntryPitch extends StatelessWidget {
-  const EntryPitch({super.key, required this.size, this.lead = 16});
+/// The app's icon and name.
+class EntryBrand extends StatelessWidget {
+  const EntryBrand({super.key, this.size = 36});
 
   final double size;
 
-  /// The size of the sentence.
-  final double lead;
-
   @override
-  Widget build(BuildContext context) {
-    final text = appDarkTheme.textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          // Already large: at twice the text the longest word would not fit.
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.4,
-            child: Text(
-              kEntryHeadline,
-              style: text.displaySmall?.copyWith(
-                fontSize: size,
-                height: 1.045,
-                letterSpacing: -.035 * size,
-                color: AppPalette.white,
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 12,
+    children: [
+      DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppPalette.navy,
+          borderRadius: BorderRadius.circular(10),
         ),
-        const SizedBox(height: AppSpacing.smd),
-        Text(
-          kEntryPitch,
-          style: AppTextStyles.dzLead(appDarkTheme)
-              .copyWith(fontSize: lead, height: lead == 18 ? 28 / 18 : 24 / 16),
+        child: DzMark(size: size, color: AppPalette.white),
+      ),
+      Flexible(
+        child: Text(
+          'DZEROTH',
+          style: AppTextStyles.wordmark(Theme.of(context))
+              .copyWith(fontSize: AppFontSize.body, letterSpacing: 1.2),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
-/// A plan as the app shows one, to say what it is for before any words do. It
-/// is a drawing: nobody's plan, not to be opened, and silent to a screen
-/// reader. For the navy pages, so always dark.
-class EntryPlanCard extends StatelessWidget {
-  const EntryPlanCard({super.key, required this.coverHeight});
+/// The headline of the website's first page.
+const kEntryHeadline = 'See what your city is up to';
+const _kSampleNote = 'Sample plans in Hyderabad.';
 
-  final double coverHeight;
+typedef _SamplePlan = ({
+  String time,
+  String title,
+  String place,
+  int spots,
+  int taken,
+});
+
+/// The first rows of the board on the website (`web/landing.html`).
+const List<_SamplePlan> _samplePlans = [
+  (
+    time: '6:30 PM',
+    title: 'Filter coffee and design critique',
+    place: 'Jubilee Hills',
+    spots: 4,
+    taken: 2,
+  ),
+  (
+    time: '7:00 PM',
+    title: 'Quiet deep-work sprint',
+    place: 'Banjara Hills',
+    spots: 5,
+    taken: 2,
+  ),
+  (
+    time: '8:00 PM',
+    title: 'Doubles badminton',
+    place: 'Madhapur',
+    spots: 3,
+    taken: 2,
+  ),
+  (
+    time: '8:30 PM',
+    title: 'Biryani, table for six',
+    place: 'Secunderabad',
+    spots: 5,
+    taken: 3,
+  ),
+];
+
+/// The board of plans, to say what the app is for. A drawing, and it says so:
+/// nobody's plans, not to be opened, and silent to a screen reader.
+class EntryBoard extends StatelessWidget {
+  const EntryBoard({super.key, this.rows = 3, this.bare = false});
+
+  final int rows;
+
+  /// Without a card of its own: it is in one.
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
-    final colors = appDarkTheme.colorScheme;
-    final text = appDarkTheme.textTheme;
-    return ExcludeSemantics(
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.2,
-        child: Theme(
-          data: appDarkTheme,
-          child: Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.dark.controlBorder),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final board = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, plan) in _samplePlans.take(rows).indexed) ...[
+          if (i > 0) Divider(height: 1, color: context.appColors.hairline),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(
+              spacing: 14,
               children: [
-                SizedBox(
-                  height: coverHeight,
-                  child: const AppScene(AppSceneKind.coffee),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: AppSpacing.smd,
+                Text(
+                  plan.time,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: AppTypeTokens.weightUi,
                   ),
-                  child: Row(
-                    spacing: 12,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Today, 5:30 PM',
-                              style: text.bodySmall?.copyWith(
-                                fontWeight: AppTypeTokens.weightUi,
-                                color: AppColors.dark.accentText,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Filter coffee and sketching',
-                              style: AppTextStyles.dzRowTitle(appDarkTheme)
-                                  .copyWith(height: 21 / 16),
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                const AppSeats(total: 5, taken: 2, size: 18),
-                                Text(
-                                  '3 spots left',
-                                  style: text.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      Text(
+                        plan.title,
+                        style: AppTextStyles.dzRowTitle(
+                          theme,
+                        ).copyWith(fontSize: AppFontSize.body, height: 19 / 15),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: 9,
-                        ),
-                        decoration: const ShapeDecoration(
-                          color: AppPalette.white,
-                          shape: StadiumBorder(),
-                        ),
-                        child: Text(
-                          'Ask to join',
-                          style: text.labelMedium?.copyWith(
-                            color: AppPalette.navy,
-                            fontWeight: AppTypeTokens.weightUi,
-                          ),
-                        ),
-                      ),
+                      Text(plan.place, style: small),
                     ],
                   ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 4,
+                  children: [
+                    Row(
+                      spacing: 4,
+                      children: [
+                        for (var s = 0; s < plan.spots; s++)
+                          Container(
+                            width: 11,
+                            height: 11,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: s < plan.taken
+                                  ? theme.colorScheme.onSurface
+                                  : null,
+                              border: Border.all(
+                                color: theme.colorScheme.onSurface,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Text(
+                      '${plan.spots - plan.taken} left',
+                      style: small?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: AppTypeTokens.weightUi,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-        ),
+        ],
+        const SizedBox(height: AppSpacing.xs),
+        Text(_kSampleNote, style: small),
+      ],
+    );
+    return ExcludeSemantics(
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: bare
+            ? board
+            : AppBoardCard(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  18,
+                ),
+                child: board,
+              ),
       ),
     );
   }

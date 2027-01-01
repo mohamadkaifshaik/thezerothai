@@ -38,8 +38,8 @@ class _NoThemeStore implements ThemeModeStore {
   Future<void> write(String value) async {}
 }
 
-/// The optional profile photo step: the router holds a ready session on
-/// `/onboarding/photo` only while `photoStepPending`, and never loops.
+/// After the profile the router goes on to the area step, and an old link to
+/// the photo step, which is part of the profile now, leads nowhere.
 void main() {
   late MockAuthBloc authBloc;
   late MockOnboardingBloc onboardingBloc;
@@ -97,41 +97,7 @@ void main() {
 
   const auth = AuthState(status: AuthStatus.authenticated, user: user);
 
-  testWidgets('pending: /onboarding and any other page go to the photo step', (
-    tester,
-  ) async {
-    for (final path in [
-      AppRouter.onboardingPath,
-      AppRouter.deleteAccountPath,
-      AppRouter.onboardingPhotoPath,
-    ]) {
-      final result = await openUserRoute(
-        tester,
-        auth: auth,
-        onboarding: const OnboardingState(
-          status: OnboardingStatus.ready,
-          photoStepPending: true,
-        ),
-        path: path,
-      );
-      expect(result, AppRouter.onboardingPhotoPath, reason: path);
-    }
-  });
-
-  testWidgets('not pending: the photo path is never kept (no loop)', (
-    tester,
-  ) async {
-    final result = await openUserRoute(
-      tester,
-      auth: auth,
-      onboarding: const OnboardingState(status: OnboardingStatus.ready),
-      path: AppRouter.onboardingPhotoPath,
-    );
-    expect(result, isNot(AppRouter.onboardingPhotoPath));
-    expect(result, AppRouter.homePath);
-  });
-
-  testWidgets('finishing the photo step offers area setup with location on', (
+  testWidgets('a profile just made offers the area step with location on', (
     tester,
   ) async {
     final result = await openUserRoute(
@@ -141,7 +107,7 @@ void main() {
         status: OnboardingStatus.ready,
         enabledFeatures: {'location'},
       ),
-      path: AppRouter.onboardingPhotoPath,
+      path: AppRouter.onboardingPath,
       repositories: [
         RepositoryProvider<LocationRepository>.value(
           value: FakeLocationRepository(),
@@ -150,17 +116,36 @@ void main() {
     );
 
     expect(result, AppRouter.onboardingAreaPath);
-    expect(find.text('Plans happen close by'), findsOneWidget);
+    expect(find.text('Where to?'), findsOneWidget);
   });
 
-  testWidgets('a signed-out visitor never sees the photo step', (tester) async {
-    final result = await openUserRoute(
-      tester,
-      auth: const AuthState(status: AuthStatus.unauthenticated),
-      onboarding: const OnboardingState(photoStepPending: true),
-      path: AppRouter.onboardingPhotoPath,
-    );
-    expect(result, AppRouter.welcomePath);
+  group('leaving the account', () {
+    const signedOut = AuthState(status: AuthStatus.unauthenticated);
+
+    testWidgets('opens Welcome', (tester) async {
+      expect(
+        await openUserRoute(
+          tester,
+          auth: signedOut,
+          onboarding: const OnboardingState(),
+        ),
+        AppRouter.welcomePath,
+      );
+    });
+
+    testWidgets('to use another email opens Create account', (tester) async {
+      when(() => authBloc.replacedEmail).thenReturn('ira@exmaple.com');
+      when(authBloc.takeReplacedEmail).thenReturn('ira@exmaple.com');
+      expect(
+        await openUserRoute(
+          tester,
+          auth: signedOut,
+          onboarding: const OnboardingState(),
+        ),
+        AppRouter.signUpPath,
+      );
+      expect(find.text('ira@exmaple.com'), findsOneWidget);
+    });
   });
 
   testWidgets('a restart in the middle of sign-up opens the area step again', (

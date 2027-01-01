@@ -174,6 +174,9 @@ abstract final class AppRadius {
   /// Cards, groups of settings, dialogs and sheets.
   static const double card = 24;
 
+  /// The card on the teal band (sign-up, sign-in and onboarding).
+  static const double board = 28;
+
   /// The boxes of the side column.
   static const double box = 20;
 

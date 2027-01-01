@@ -20,9 +20,12 @@ void main() {
   });
 
   test('keeps the steps per account', () async {
-    await store.write('u1', {OnboardingStep.photo, OnboardingStep.area});
+    await store.write('u1', {OnboardingStep.area, OnboardingStep.communities});
     await store.write('u2', {OnboardingStep.area});
-    expect(await store.read('u1'), {OnboardingStep.photo, OnboardingStep.area});
+    expect(await store.read('u1'), {
+      OnboardingStep.area,
+      OnboardingStep.communities,
+    });
     expect(await store.read('u2'), {OnboardingStep.area});
   });
 
@@ -30,22 +33,16 @@ void main() {
     await store.write('u1', {OnboardingStep.area});
     await store.write('u1', const {});
     expect(await store.read('u1'), isEmpty);
-    expect(
-      await db.readSetting(DatabaseOnboardingStepStore.key('u1')),
-      isNull,
-    );
+    expect(await db.readSetting(DatabaseOnboardingStepStore.key('u1')), isNull);
   });
 
-  test('an unknown step name is ignored', () async {
-    await db.writeSetting(
-      DatabaseOnboardingStepStore.key('u1'),
-      'photo,somethingElse',
-    );
-    expect(await store.read('u1'), {OnboardingStep.photo});
+  test('a step there is no more (the photo) is ignored', () async {
+    await db.writeSetting(DatabaseOnboardingStepStore.key('u1'), 'photo,area');
+    expect(await store.read('u1'), {OnboardingStep.area});
   });
 
   test('sign-out wipes it (an account setting)', () async {
-    await store.write('u1', {OnboardingStep.photo});
+    await store.write('u1', {OnboardingStep.area});
     await db.clearAll();
     expect(await store.read('u1'), isEmpty);
   });

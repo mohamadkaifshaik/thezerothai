@@ -77,6 +77,21 @@ String? localHandleIssue(String handle) {
   return null;
 }
 
+/// A handle made from a [name], for the person to keep or change: "Ira Menon"
+/// gives `ira_menon`. Empty when the name has too few letters a handle can
+/// have, or makes a reserved one.
+String handleFromName(String name) {
+  var handle = name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s\-_.]+'), '_')
+      .replaceAll(RegExp('[^a-z0-9_]'), '');
+  if (handle.length > kMaxHandleLength) {
+    handle = handle.substring(0, kMaxHandleLength);
+  }
+  handle = handle.replaceAll(RegExp(r'^_+|_+$'), '');
+  return localHandleIssue(handle) == null ? handle : '';
+}
+
 /// The `enabled_features` name of handle suggestions (Change handle only; the
 /// sign-up form has no flag set yet and relies on the server's answer).
 const kFeatureHandleSuggestions = 'handle_suggestions';

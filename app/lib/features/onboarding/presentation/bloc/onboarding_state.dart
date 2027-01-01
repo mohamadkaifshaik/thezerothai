@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../media/domain/processed_image.dart';
 import '../../domain/handle_rules.dart' show HandleCheckStatus;
 
 part 'onboarding_state.freezed.dart';
@@ -33,8 +34,8 @@ abstract class OnboardingState with _$OnboardingState {
     identity.Profile? profile,
     @Default('') String handle,
     @Default('') String displayName,
-    // CreateProfile has no field for it: it is saved right after.
-    @Default('') String bio,
+    // Prepared on the device; sent once the profile exists.
+    ProcessedImage? photo,
     @Default(HandleCheckStatus.idle) HandleCheckStatus handleCheckStatus,
     @Default('') String handleCheckMessage,
     // Free handles near a taken one (SuggestHandles), at most 5; empty while
@@ -90,11 +91,6 @@ abstract class OnboardingState with _$OnboardingState {
     // keeps the splash instead of drawing the flags-off placeholder.
     // Cleared by any GetMe outcome.
     @Default(false) bool flagsPending,
-    // This session's CreateProfile just succeeded and `media` is on, or the
-    // app restarted before the photo step was finished or skipped
-    // (`OnboardingStepStore`): the optional "Add a profile photo" step shows
-    // before Home. Cleared by finishing or skipping the step and by sign-out.
-    @Default(false) bool photoStepPending,
     // The app restarted before the area step was finished or skipped, and
     // `location` is on (`OnboardingStepStore`): the router opens the area
     // step on this start. Right after this session's CreateProfile the

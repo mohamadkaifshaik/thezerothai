@@ -16,19 +16,19 @@ import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
-import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/domain/auth_failure.dart' show kAuthUnknownMessage;
 import '../../auth/presentation/request_sign_out.dart';
 import '../../auth/presentation/widgets/verify_email_view.dart';
 import '../../profile/domain/profile_extras_rules.dart'
-    show kMaxBioLength, kMaxDisplayNameLength;
+    show kMaxDisplayNameLength;
 import '../domain/handle_rules.dart';
 import '../domain/onboarding_steps.dart';
 import 'bloc/onboarding_bloc.dart';
 import 'bloc/onboarding_event.dart';
 import 'bloc/onboarding_state.dart';
 import 'widgets/handle_suggestion_chips.dart';
+import 'widgets/profile_photo_field.dart';
 import 'widgets/step_page.dart';
 
 /// Shown as [OnboardingStatus.emailVerificationRequired]'s banner when the
@@ -38,8 +38,8 @@ import 'widgets/step_page.dart';
 const _emailNotVerifiedBanner =
     "Verify your email before we can create your profile.";
 
-/// The first step: a name, a handle and, for whoever wants one, a bio. On a
-/// desktop the profile they make stands beside it.
+/// The first step: a name, a handle and, for whoever wants one, a photo. What a
+/// host will see of them fills in as they type.
 class CreateProfileScreen extends StatefulWidget {
   const CreateProfileScreen({super.key});
 
@@ -50,7 +50,15 @@ class CreateProfileScreen extends StatefulWidget {
 class _CreateProfileScreenState extends State<CreateProfileScreen> {
   late final TextEditingController _handleController;
   late final TextEditingController _displayNameController;
-  late final TextEditingController _bioController;
+
+  final _nameFocus = FocusNode();
+  final _handleFocus = FocusNode();
+
+  /// Continue was pressed with something missing: the fields say what.
+  bool _tried = false;
+
+  /// The last error that was shown.
+  Object? _said;
 
   @override
   void initState() {
@@ -58,14 +66,14 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     final draft = context.read<OnboardingBloc>().state;
     _handleController = TextEditingController(text: draft.handle);
     _displayNameController = TextEditingController(text: draft.displayName);
-    _bioController = TextEditingController(text: draft.bio);
   }
 
   @override
   void dispose() {
     _handleController.dispose();
     _displayNameController.dispose();
-    _bioController.dispose();
+    _nameFocus.dispose();
+    _handleFocus.dispose();
     super.dispose();
   }
 
@@ -75,8 +83,25 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
   void _changeHandle(String value) =>
       context.read<OnboardingBloc>().add(OnboardingHandleChanged(value));
 
-  void _changeBio(String value) =>
-      context.read<OnboardingBloc>().add(OnboardingBioChanged(value));
+  /// The handle follows the name until the person writes their own. Never in
+  /// the field they are writing in.
+  void _showHandle(String handle) {
+    if (!_handleFocus.hasFocus && _handleController.text != handle) {
+      _handleController.text = handle;
+    }
+  }
+
+  static bool _noName(OnboardingState state) =>
+      state.displayName.trim().isEmpty;
+
+  void _continue(OnboardingState state) {
+    if (state.canSubmit) {
+      context.read<OnboardingBloc>().add(const OnboardingProfileSubmitted());
+      return;
+    }
+    setState(() => _tried = true);
+    (_noName(state) ? _nameFocus : _handleFocus).requestFocus();
+  }
 
   void _chooseHandle(String handle) {
     _handleController.value = TextEditingValue(
@@ -109,12 +134,15 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       // VerifyEmailView's banner (see the early return above) rather than
       // a redundant snackbar.
       listenWhen: (previous, current) =>
-          current.error != null &&
-          previous.error != current.error &&
-          current.status != OnboardingStatus.emailVerificationRequired,
+          previous.handle != current.handle ||
+          (current.error != null &&
+              previous.error != current.error &&
+              current.status != OnboardingStatus.emailVerificationRequired),
       listener: (context, state) {
+        _showHandle(state.handle);
         final error = state.error;
-        if (error == null) return;
+        if (error == null || identical(error, _said)) return;
+        _said = error;
         showAppSnack(
           context,
           error.message.isEmpty ? kAuthUnknownMessage : error.message,
@@ -125,18 +153,18 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
   }
 
   Widget _step(BuildContext context, OnboardingState state) {
-    final submit = state.canSubmit
-        ? () => context.read<OnboardingBloc>().add(
-            const OnboardingProfileSubmitted(),
-          )
-        : null;
     // The fields hold what Continue sends: locked while it is in flight
     // (onboarding audit P3).
     final editable = !state.isSubmitting;
+    final preview = _Preview(
+      name: state.displayName.trim(),
+      handle: state.handle,
+      photo: state.photo?.thumbBytes,
+    );
+    final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     return StepPage(
       step: OnboardingStep.profile,
-      title: 'Create your profile',
-      message: 'This is how people nearby will know you.',
+      title: "Who's coming?",
       topAction: AppTextAction(
         label: 'Sign out',
         muted: true,
@@ -146,25 +174,36 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         label: 'Continue',
         size: AppButtonSize.large,
         busy: state.isSubmitting,
-        onPressed: submit,
+        // Off only while there is an answer to wait for.
+        onPressed:
+            state.isSubmitting ||
+                (state.handleCheckStatus == HandleCheckStatus.checking &&
+                    !_noName(state))
+            ? null
+            : () => _continue(state),
       ),
-      after: const Padding(
-        padding: EdgeInsets.only(top: AppSpacing.sm),
-        child: Center(child: DeleteAccountLink()),
-      ),
-      aside: _Preview(
-        name: state.displayName.trim(),
-        handle: state.handle,
-        bio: state.bio.trim(),
+      aside: preview,
+      below: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!desktop) ...[preview, const SizedBox(height: AppSpacing.xs)],
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: DeleteAccountLink(),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ProfilePhotoField(photo: state.photo, enabled: editable),
           AppTextField(
-            label: 'Display name',
+            label: 'Your name',
             controller: _displayNameController,
+            focusNode: _nameFocus,
             enabled: editable,
-            hint: 'Your name',
+            hint: 'What people call you',
+            error: _tried && _noName(state) ? 'Enter your name' : null,
             limit: kMaxDisplayNameLength,
             remaining: kMaxDisplayNameLength - state.displayName.runes.length,
             textInputAction: TextInputAction.next,
@@ -178,10 +217,9 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             gapAbove: AppSpacing.md,
           ),
           _handleField(context, state, editable: editable),
-          // After a TAKEN answer: free handles close to it. A tap fills the
-          // field and checks that handle again.
-          if (state.handleCheckStatus == HandleCheckStatus.unavailable &&
-              state.handleSuggestions.isNotEmpty) ...[
+          // Free handles close to a taken one, or beside the one made from the
+          // name. A tap fills the field and checks that handle again.
+          if (state.handleSuggestions.isNotEmpty) ...[
             const SizedBox(height: 10),
             HandleSuggestionChips(
               handles: state.handleSuggestions,
@@ -189,20 +227,6 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
               enabled: editable,
             ),
           ],
-          AppTextField(
-            label: 'Bio',
-            controller: _bioController,
-            enabled: editable,
-            helper: 'Optional',
-            limit: kMaxBioLength,
-            remaining: kMaxBioLength - state.bio.runes.length,
-            minLines: 3,
-            maxLines: 5,
-            textCapitalization: TextCapitalization.sentences,
-            inputFormatters: const [MaxRunesTextFormatter(kMaxBioLength)],
-            onChanged: _changeBio,
-            gapAbove: AppSpacing.md,
-          ),
         ],
       ),
     );
@@ -220,24 +244,32 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     // Half a handle is not a mistake yet: the rule stays a hint.
     final refused =
         status == HandleCheckStatus.unavailable &&
-        (said != kHandleFormatMessage || handleHasBadCharacter(state.handle));
+        (_tried ||
+            said != kHandleFormatMessage ||
+            handleHasBadCharacter(state.handle));
     return AppTextField(
       label: 'Handle',
       controller: _handleController,
+      focusNode: _handleFocus,
       enabled: editable,
       prefixText: '@',
       kind: AppFieldKind.verbatim,
-      textInputAction: TextInputAction.next,
+      textInputAction: TextInputAction.done,
       autofillHints: const [AutofillHints.newUsername],
       // Handles are stored lower case: show what will be saved.
       inputFormatters: [
         const LowerCaseTextFormatter(),
         LengthLimitingTextInputFormatter(kMaxHandleLength),
       ],
-      error: refused ? (said.isEmpty ? kHandleTakenMessage : said) : null,
+      error: _tried && state.handle.isEmpty
+          ? 'Choose a handle'
+          : refused
+          ? (said.isEmpty ? kHandleTakenMessage : said)
+          : null,
       helper: switch (status) {
         HandleCheckStatus.checking => 'Checking availability…',
-        HandleCheckStatus.available => 'Handle is available',
+        HandleCheckStatus.available =>
+          'This one is free. You can change it later.',
         HandleCheckStatus.unknown => said,
         _ => kHandleFormatHint,
       },
@@ -263,13 +295,17 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
   }
 }
 
-/// The profile as others will see it, filled in as it is typed.
+/// Who a host sees when this person asks to join, filled in as it is typed.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.name, required this.handle, required this.bio});
+  const _Preview({
+    required this.name,
+    required this.handle,
+    required this.photo,
+  });
 
   final String name;
   final String handle;
-  final String bio;
+  final Uint8List? photo;
 
   @override
   Widget build(BuildContext context) {
@@ -278,54 +314,29 @@ class _Preview extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     return ExcludeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        spacing: 12,
         children: [
-          Text(
-            'How others will see you',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 10),
-          AppSurface(
-            padding: const EdgeInsets.all(20),
+          AppAvatar(url: '', name: name, radius: 20, bytes: photo),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppAvatar(url: '', name: name, radius: 42),
-                const SizedBox(height: AppSpacing.smd),
-                Text(
-                  name.isEmpty ? 'Your name' : name,
-                  style: theme.textTheme.headlineMedium,
-                ),
-                Text('@${handle.isEmpty ? 'handle' : handle}', style: muted),
-                if (bio.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(bio, style: AppTextStyles.dzBody(theme)),
-                ],
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: AppSpacing.md,
-                  children: [
-                    for (final what in const ['plans', 'followers'])
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '0',
-                              style: TextStyle(
-                                fontWeight: AppTypeTokens.weightUi,
-                                color: theme.colorScheme.onSurface,
-                              ),
-                            ),
-                            TextSpan(text: ' $what'),
-                          ],
-                        ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: name.isEmpty ? 'Your name' : name,
+                        style: AppTextStyles.dzRowTitle(theme),
+                      ),
+                      TextSpan(
+                        text: ' @${handle.isEmpty ? 'handle' : handle}',
                         style: muted,
                       ),
-                  ],
+                    ],
+                  ),
                 ),
+                Text('How a host sees you', style: muted),
               ],
             ),
           ),

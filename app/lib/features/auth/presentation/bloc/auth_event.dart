@@ -47,9 +47,12 @@ final class AuthEmailVerificationResendRequested extends AuthEvent {
   const AuthEmailVerificationResendRequested();
 }
 
-/// The user tapped "I've verified my email" on the verification prompt.
+/// The user tapped "I opened the link" on the verification prompt, or the page
+/// looks by itself ([silent]): that one shows no progress, no failure and no
+/// "not verified yet".
 final class AuthEmailVerificationCheckRequested extends AuthEvent {
-  const AuthEmailVerificationCheckRequested();
+  const AuthEmailVerificationCheckRequested({this.silent = false});
+  final bool silent;
 }
 
 /// The explicit intent to leave the account. [reason] is
@@ -70,6 +73,7 @@ final class AuthSignOutRequested extends AuthEvent {
     this.reason = SessionEnd.userSignedOut,
     this.uid,
     this.arm = true,
+    this.replacesEmail = false,
   }) : assert(reason != SessionEnd.sessionLost);
   final SessionEnd reason;
   final String? uid;
@@ -80,15 +84,20 @@ final class AuthSignOutRequested extends AuthEvent {
   /// explicit hook runs, so the vault treats it as a lost session (kept).
   final bool arm;
 
+  /// "Use a different email": the next page is Create account, with the
+  /// address still there to correct.
+  final bool replacesEmail;
+
   @override
   bool operator ==(Object other) =>
       other is AuthSignOutRequested &&
       other.reason == reason &&
       other.uid == uid &&
-      other.arm == arm;
+      other.arm == arm &&
+      other.replacesEmail == replacesEmail;
 
   @override
-  int get hashCode => Object.hash(reason, uid, arm);
+  int get hashCode => Object.hash(reason, uid, arm, replacesEmail);
 }
 
 /// Internal: the server ended [uid]'s session (SESSION_ENDED, and again after
