@@ -224,7 +224,7 @@ void main() {
     await tester.tap(find.widgetWithText(AppPillButton, 'Post'));
     await tester.pumpAndSettle();
 
-    expect(find.text("I've verified"), findsOneWidget);
+    expect(find.text('I opened the link'), findsOneWidget);
     expect(
       find.text('Please verify your email address to post.'),
       findsOneWidget,

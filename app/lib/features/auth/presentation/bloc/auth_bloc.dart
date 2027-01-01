@@ -585,6 +585,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     if (state.isSubmitting || verificationDelivery.sending) return;
+    if (event.silent) return _checkVerificationSilently();
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -615,6 +616,51 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     add(AuthUserChanged(user));
   }
 
+  bool _checkingSilently = false;
+
+  /// The page's own look at whether the link was opened. Only a yes changes
+  /// anything: a failure is not the person's, and the next look may work.
+  Future<void> _checkVerificationSilently() async {
+    final uid = state.user?.uid;
+    if (_checkingSilently ||
+        state.isSigningOut ||
+        state.status != AuthStatus.needsEmailVerification) {
+      return;
+    }
+    _checkingSilently = true;
+    try {
+      await _authRepository.reloadUser();
+      final user = _authRepository.currentUser;
+      if (user == null || user.uid != uid || !user.emailVerified) return;
+      try {
+        // As above: the claim the server reads is in the token.
+        await _authRepository.getIdToken(forceRefresh: true);
+      } catch (_) {
+        // The next call refreshes it.
+      }
+      if (!isClosed && _authRepository.currentUser?.uid == uid) {
+        add(AuthUserChanged(user));
+      }
+    } catch (_) {
+      // Ignored: see above.
+    } finally {
+      _checkingSilently = false;
+    }
+  }
+
+  String? _replacedEmail;
+
+  /// The address of the account left with "Use a different email"; null after
+  /// any other sign-out.
+  String? get replacedEmail => _replacedEmail;
+
+  /// [replacedEmail], once: Create account opens with it.
+  String? takeReplacedEmail() {
+    final email = _replacedEmail;
+    _replacedEmail = null;
+    return email;
+  }
+
   Future<void> _onSignOutRequested(
     AuthSignOutRequested event,
     Emitter<AuthState> emit,
@@ -629,6 +675,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final uid = state.user?.uid;
     if (uid != null && event.uid != null && event.uid != uid) return;
     final attempt = ++_signOutAttempt;
+    _replacedEmail = event.replacesEmail ? state.user?.email : null;
     emit(state.copyWith(isSigningOut: true, failure: null));
     // An intent is armed only for a signed-in user and an arming request; a
     // non-arming one ([AuthSignOutRequested.arm] false) signs out without
@@ -666,6 +713,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       // explicit end, and its null user must read so.
       final stillSignedIn =
           uid != null && _authRepository.currentUser?.uid == uid;
+      if (stillSignedIn) _replacedEmail = null;
       if (uid == null || stillSignedIn) {
         emit(
           state.copyWith(

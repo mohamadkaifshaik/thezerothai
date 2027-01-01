@@ -126,7 +126,7 @@ void main() {
     );
     expect(find.byType(VerifyEmailView), findsOneWidget);
 
-    // "I've verified": authenticated; GetMe loads, then answers no profile.
+    // "I opened the link": authenticated; GetMe loads, then answers no profile.
     when(() => auth.state).thenReturn(
       const AuthState(status: AuthStatus.authenticated, user: verifiedUser),
     );

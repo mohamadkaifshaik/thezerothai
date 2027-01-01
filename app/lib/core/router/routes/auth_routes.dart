@@ -8,7 +8,6 @@ import '../../../features/auth/presentation/welcome_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/onboarding/presentation/create_profile_screen.dart';
 import '../../../features/onboarding/presentation/onboarding_communities_screen.dart';
-import '../../../features/onboarding/presentation/profile_photo_step_screen.dart';
 import '../../../features/onboarding/presentation/session_error_screen.dart';
 import '../../widgets/states/splash_screen.dart';
 import '../app_router.dart';
@@ -34,11 +33,6 @@ List<RouteBase> authRoutes() => [
   GoRoute(
     path: AppRouter.onboardingPath,
     builder: (context, state) => const AuthGate(child: CreateProfileScreen()),
-  ),
-  GoRoute(
-    path: AppRouter.onboardingPhotoPath,
-    builder: (context, state) =>
-        const AuthGate(child: ProfilePhotoStepScreen()),
   ),
   GoRoute(
     path: AppRouter.onboardingCommunitiesPath,

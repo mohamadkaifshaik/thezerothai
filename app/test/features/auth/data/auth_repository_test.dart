@@ -455,22 +455,24 @@ void main() {
       expect(seen, ['uid-1']);
     });
 
-    test('reportSignInRefused tells onServerRefusedSignIn only (audit P2-3)',
-        () {
-      final repo = AuthRepository(
-        firebaseAuth: firebaseAuth,
-        googleSignIn: googleSignIn,
-      );
-      repo.reportSignInRefused('uid-1');
-      final refused = <String>[];
-      final ended = <String>[];
-      repo
-        ..onServerRefusedSignIn = refused.add
-        ..onServerEndedSession = ended.add;
-      repo.reportSignInRefused('uid-1');
-      expect(refused, ['uid-1']);
-      expect(ended, isEmpty);
-    });
+    test(
+      'reportSignInRefused tells onServerRefusedSignIn only (audit P2-3)',
+      () {
+        final repo = AuthRepository(
+          firebaseAuth: firebaseAuth,
+          googleSignIn: googleSignIn,
+        );
+        repo.reportSignInRefused('uid-1');
+        final refused = <String>[];
+        final ended = <String>[];
+        repo
+          ..onServerRefusedSignIn = refused.add
+          ..onServerEndedSession = ended.add;
+        repo.reportSignInRefused('uid-1');
+        expect(refused, ['uid-1']);
+        expect(ended, isEmpty);
+      },
+    );
   });
 
   // Fix round ruling 4 (CR M2, SA L5): "straight to the password prompt"
@@ -627,6 +629,50 @@ void main() {
         },
       );
     }
+  });
+
+  group('the way back from the verification mail', () {
+    late _MockUser user;
+    AuthRepository repository() => AuthRepository(
+      firebaseAuth: firebaseAuth,
+      googleSignIn: googleSignIn,
+      verificationReturnUrl: 'https://dzeroth.com/sign-in',
+    );
+
+    setUpAll(
+      () => registerFallbackValue(fb.ActionCodeSettings(url: 'https://x.test')),
+    );
+    setUp(() {
+      user = _MockUser();
+      when(() => firebaseAuth.currentUser).thenReturn(user);
+      when(() => user.sendEmailVerification(any())).thenAnswer((_) async {});
+    });
+
+    test('is the sign-in page', () async {
+      await repository().sendEmailVerification();
+      final settings =
+          verify(() => user.sendEmailVerification(captureAny())).captured.single
+              as fb.ActionCodeSettings;
+      expect(settings.url, 'https://dzeroth.com/sign-in');
+    });
+
+    test('is left out where Firebase does not know the site', () async {
+      when(
+        () => user.sendEmailVerification(any(that: isNotNull)),
+      ).thenThrow(fb.FirebaseAuthException(code: 'unauthorized-continue-uri'));
+      await repository().sendEmailVerification();
+      verify(user.sendEmailVerification).called(1);
+    });
+
+    test('does not send a second mail after another refusal', () async {
+      when(() => user.sendEmailVerification(any(that: isNotNull)))
+          .thenThrow(fb.FirebaseAuthException(code: 'too-many-requests'));
+      await expectLater(
+        repository().sendEmailVerification(),
+        throwsA(const AuthFailure.tooManyRequests()),
+      );
+      verifyNever(user.sendEmailVerification);
+    });
   });
 
   group('password reset', () {
@@ -1495,9 +1541,8 @@ void main() {
   group('account linking on a provider conflict', () {
     late DateTime now;
     late _MockUser user;
-    final appleCredential = fb.OAuthProvider(
-      'apple.com',
-    ).credential(idToken: 'apple-id-token', rawNonce: 'nonce');
+    final appleCredential = fb.OAuthProvider('apple.com')
+        .credential(idToken: 'apple-id-token', rawNonce: 'nonce');
 
     AuthRepository webRepo() => AuthRepository(
       firebaseAuth: firebaseAuth,
@@ -1540,9 +1585,8 @@ void main() {
     setUp(() {
       now = DateTime.now();
       user = _MockUser();
-      when(
-        () => user.linkWithCredential(any()),
-      ).thenAnswer((_) async => _MockUserCredential());
+      when(() => user.linkWithCredential(any()))
+          .thenAnswer((_) async => _MockUserCredential());
     });
 
     test('the conflict is a neutral failure that names no method', () async {
@@ -1556,29 +1600,33 @@ void main() {
       expect(repo.hasPendingLink, isTrue);
     });
 
-    test('signing in with the same email links the refused credential once',
-        () async {
-      final repo = webRepo();
-      await conflict(repo);
-      signInSucceedsAs('person@example.com');
-      await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
-      verify(() => user.linkWithCredential(appleCredential)).called(1);
-      expect(repo.hasPendingLink, isFalse);
+    test(
+      'signing in with the same email links the refused credential once',
+      () async {
+        final repo = webRepo();
+        await conflict(repo);
+        signInSucceedsAs('person@example.com');
+        await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
+        verify(() => user.linkWithCredential(appleCredential)).called(1);
+        expect(repo.hasPendingLink, isFalse);
 
-      // Consumed: a later sign-in links nothing.
-      await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
-      verifyNever(() => user.linkWithCredential(any()));
-    });
+        // Consumed: a later sign-in links nothing.
+        await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
+        verifyNever(() => user.linkWithCredential(any()));
+      },
+    );
 
-    test('another email is never linked, and the credential is dropped',
-        () async {
-      final repo = webRepo();
-      await conflict(repo);
-      signInSucceedsAs('someone.else@example.com');
-      await repo.signInWithEmail(email: 'x@example.com', password: 'pw');
-      verifyNever(() => user.linkWithCredential(any()));
-      expect(repo.hasPendingLink, isFalse);
-    });
+    test(
+      'another email is never linked, and the credential is dropped',
+      () async {
+        final repo = webRepo();
+        await conflict(repo);
+        signInSucceedsAs('someone.else@example.com');
+        await repo.signInWithEmail(email: 'x@example.com', password: 'pw');
+        verifyNever(() => user.linkWithCredential(any()));
+        expect(repo.hasPendingLink, isFalse);
+      },
+    );
 
     test('a credential older than the window is not linked', () async {
       final repo = webRepo();
@@ -1604,9 +1652,8 @@ void main() {
       for (final code in ['credential-already-in-use', 'internal-error']) {
         await conflict(repo);
         signInSucceedsAs('person@example.com');
-        when(
-          () => user.linkWithCredential(any()),
-        ).thenThrow(fb.FirebaseAuthException(code: code));
+        when(() => user.linkWithCredential(any()))
+            .thenThrow(fb.FirebaseAuthException(code: code));
         await expectLater(
           repo.signInWithEmail(email: 'person@example.com', password: 'pw'),
           completes,
@@ -1666,9 +1713,8 @@ void main() {
     });
 
     test('a refused change never calls the hook', () async {
-      when(
-        () => user.updatePassword(any()),
-      ).thenThrow(fb.FirebaseAuthException(code: 'weak-password'));
+      when(() => user.updatePassword(any()))
+          .thenThrow(fb.FirebaseAuthException(code: 'weak-password'));
       var told = 0;
       final repo = AuthRepository(
         firebaseAuth: firebaseAuth,

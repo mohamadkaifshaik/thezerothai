@@ -5,79 +5,65 @@ import 'entry_page.dart';
 
 /// A page that stands between signing in and the app, and says why: a sign, a
 /// title, a sentence, what belongs to it ([children]) and the [actions], the
-/// main one first. On a phone the actions are pinned at the bottom.
+/// main one first.
 class EntryGate extends StatelessWidget {
   const EntryGate({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     required this.message,
     required this.actions,
     this.children = const [],
+    this.bottom,
     this.tint,
   });
 
-  final Widget icon;
+  final Widget? icon;
   final String title;
   final String message;
   final List<Widget> children;
   final List<Widget> actions;
 
+  /// Lesser ways out, at the foot of a phone.
+  final Widget? bottom;
+
   /// Behind [icon]; the app's mint when null.
   final Color? tint;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return EntryPage(
-      centred: true,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ExcludeSemantics(
-            child: Container(
-              width: 72,
-              height: 72,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: tint ?? context.appColors.tealTint,
-                shape: BoxShape.circle,
-              ),
-              child: icon,
-            ),
-          ),
-          const SizedBox(height: 26),
-          // Announced: the page may take the place of the one that was open.
-          Semantics(
-            liveRegion: true,
-            container: true,
-            explicitChildNodes: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: AppTextStyles.dzEntryTitle(context),
-                  ),
+  Widget build(BuildContext context) => EntryPage(
+    title: title,
+    announce: true,
+    bottom: bottom,
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (icon case final icon?) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ExcludeSemantics(
+              child: Container(
+                width: 64,
+                height: 64,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tint ?? context.appColors.tealTint,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 10),
-                Text(message, style: AppTextStyles.dzLead(theme)),
-              ],
+                child: icon,
+              ),
             ),
           ),
-          for (final child in children) ...[const SizedBox(height: 10), child],
+          const SizedBox(height: 18),
         ],
-      ),
-      actions: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: actions,
-        ),
-      ),
-    );
-  }
+        Text(message, style: AppTextStyles.dzLead(Theme.of(context))),
+        for (final child in children) ...[const SizedBox(height: 10), child],
+        const SizedBox(height: 20),
+        for (final (i, action) in actions.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          action,
+        ],
+      ],
+    ),
+  );
 }

@@ -55,22 +55,10 @@ void showAuthHelp(BuildContext context) => showAppDialog<void>(
 );
 
 /// What going on means, with the Terms and the Privacy Policy as links in the
-/// sentence: "By continuing you agree to the Terms and Privacy Policy."
+/// sentence. On every page that can make an account: Google and Apple make one
+/// from the sign-in page too.
 class EntryLegalLine extends StatefulWidget {
-  const EntryLegalLine({super.key})
-    : lead = 'By continuing you agree to the ',
-      align = TextAlign.center;
-
-  /// Creating an account also confirms the age, the only place the entry pages
-  /// ask for it.
-  const EntryLegalLine.signUp({super.key})
-    : lead =
-          "By creating an account you confirm you're 13 or older and agree to "
-          'our ',
-      align = TextAlign.start;
-
-  final String lead;
-  final TextAlign align;
+  const EntryLegalLine({super.key});
 
   @override
   State<EntryLegalLine> createState() => _EntryLegalLineState();
@@ -99,7 +87,9 @@ class _EntryLegalLineState extends State<EntryLegalLine> {
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: widget.lead),
+          const TextSpan(
+            text: "By continuing you confirm you're 13 or older and agree to the ",
+          ),
           TextSpan(text: 'Terms', style: link, recognizer: _terms),
           const TextSpan(text: ' and '),
           TextSpan(text: 'Privacy Policy', style: link, recognizer: _privacy),
@@ -110,7 +100,6 @@ class _EntryLegalLineState extends State<EntryLegalLine> {
         color: theme.colorScheme.onSurfaceVariant,
         height: 19 / 13,
       ),
-      textAlign: widget.align,
     );
   }
 }

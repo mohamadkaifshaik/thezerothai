@@ -56,6 +56,7 @@ class AuthRepository implements AuthTokenProvider {
     this.googleIosClientId,
     this.appleServiceId,
     this.appleRedirectUri,
+    this.verificationReturnUrl,
     @visibleForTesting bool isWeb = kIsWeb,
     @visibleForTesting TargetPlatform? platform,
     @visibleForTesting DateTime Function()? clock,
@@ -88,6 +89,9 @@ class AuthRepository implements AuthTokenProvider {
   final String? googleIosClientId;
   final String? appleServiceId;
   final String? appleRedirectUri;
+
+  /// Where the page behind the verification link leads on to.
+  final String? verificationReturnUrl;
   final TargetPlatform _platform;
 
   String? get _googleClientId =>
@@ -261,7 +265,7 @@ class AuthRepository implements AuthTokenProvider {
       // The account already exists. A mail failure must never invite a
       // second attempt to create it.
       try {
-        await user.sendEmailVerification();
+        await _sendVerification(user);
         return (uid: user.uid, accepted: true);
       } catch (_) {
         return (uid: user.uid, accepted: false);
@@ -287,11 +291,34 @@ class AuthRepository implements AuthTokenProvider {
     await _linkPendingCredential();
   }
 
+  /// The mail's link ends on a page of Firebase's. With [verificationReturnUrl]
+  /// that page has a button back to DZEROTH. Firebase refuses an address that
+  /// is not among the project's authorized domains: the mail itself matters
+  /// more, so it then goes without the button.
+  Future<void> _sendVerification(fb.User user) async {
+    final url = verificationReturnUrl;
+    if (url == null || url.isEmpty) return user.sendEmailVerification();
+    try {
+      await user.sendEmailVerification(fb.ActionCodeSettings(url: url));
+    } on fb.FirebaseAuthException catch (e, stack) {
+      const refused = {
+        'unauthorized-continue-uri',
+        'invalid-continue-uri',
+        'missing-continue-uri',
+        // What the Android and iOS SDKs call it.
+        'unauthorized-domain',
+      };
+      if (!refused.contains(e.code)) rethrow;
+      _onUnexpectedError?.call(e, stack);
+      await user.sendEmailVerification();
+    }
+  }
+
   Future<void> sendEmailVerification() async {
     final user = _firebaseAuth.currentUser;
     if (user == null) throw const AuthFailure.cancelled();
     try {
-      await user.sendEmailVerification();
+      await _sendVerification(user);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     }
@@ -370,7 +397,7 @@ class AuthRepository implements AuthTokenProvider {
   Future<void> Function(String uid)? onPasswordChanged;
 
   /// Re-fetches the user from Firebase so `emailVerified` reflects a recent
-  /// confirmation. Call after the user taps "I've verified my email".
+  /// confirmation. Call after the user taps "I opened the link".
   Future<void> reloadUser() async {
     try {
       await _firebaseAuth.currentUser?.reload();

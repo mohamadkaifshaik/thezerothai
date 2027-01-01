@@ -18,6 +18,7 @@ import 'package:logging/logging.dart';
 
 import 'package:uuid/uuid.dart';
 
+import '../core/router/app_router.dart';
 import '../core/platform/app_session_marker.dart';
 import '../core/crypto/crypto_engine.dart';
 import '../core/crypto/crypto_engine_factory.dart';
@@ -109,6 +110,7 @@ import 'message_index_wiring.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
+import '../features/onboarding/data/profile_photo_saver.dart';
 import '../features/onboarding/data/identity_repository.dart';
 import '../features/onboarding/data/onboarding_step_store.dart';
 import '../core/widgets/states/privacy_policy_link.dart' show staticPagesOrigin;
@@ -223,6 +225,7 @@ Future<Widget> bootstrap(
     },
     appleServiceId: config.appleServiceId,
     appleRedirectUri: config.appleRedirectUri,
+    verificationReturnUrl: '${config.shareOrigin}${AppRouter.signInPath}',
     onUnexpectedError: reportUnexpectedError,
   );
   final restoredUid = await readRestoredSession(
@@ -464,6 +467,18 @@ Future<Widget> bootstrap(
   final onboardingBloc = OnboardingBloc(
     identityRepository: identityRepository,
     stepStore: DatabaseOnboardingStepStore(database),
+    savePhoto: profilePhotoSaver(
+      identityRepository: identityRepository,
+      // Of its own: the bloc has the answer that turns media on before the
+      // gate of the shared one does.
+      mediaRepository: MediaRepository(
+        apiClient: apiClient,
+        httpClient: http.Client(),
+        isMediaEnabled: () => true,
+        onUnexpectedError: reportUnexpectedError,
+      ),
+      onUnexpectedError: reportUnexpectedError,
+    ),
   );
   // Every fresh GetMe re-applies the decision with its flags (0 extra reads).
   onboardingBloc.stream.listen((state) {

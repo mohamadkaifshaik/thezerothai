@@ -11,6 +11,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/create_profile_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_board_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,22 +105,22 @@ void main() {
   Finder cont() => find.widgetWithText(AppPillButton, 'Continue');
 
   testWidgets('phone: Sign out at the top, Continue pinned to the bottom and '
-      'above the keyboard, the name before the handle before the bio', (
-    tester,
-  ) async {
+      'above the keyboard, the name before the handle', (tester) async {
     await open(tester, size: phone);
-    expect(find.text('Create your profile'), findsOneWidget);
+    expect(find.text("Who's coming?"), findsOneWidget);
     expect(
       tester.getRect(find.text('Sign out')).bottom,
-      lessThan(tester.getRect(find.text('Create your profile')).top),
+      lessThan(tester.getRect(find.text("Who's coming?")).top),
     );
     final button = tester.getRect(cont());
     expect(button.width, phone.width - 40);
     expect(button.bottom, phone.height - 20);
     double top(String label) => tester.getRect(find.text(label)).top;
-    expect(top('Display name'), lessThan(top('Handle')));
-    expect(top('Handle'), lessThan(top('Bio')));
-    expect(find.text('Handle is available'), findsOneWidget);
+    expect(top('Your name'), lessThan(top('Handle')));
+    expect(
+      find.text('This one is free. You can change it later.'),
+      findsOneWidget,
+    );
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
@@ -142,7 +143,9 @@ void main() {
       ),
     );
     await open(tester, size: phone);
-    expect(tester.widget<AppPillButton>(cont()).onPressed, isNull);
+    await tester.tap(cont());
+    await tester.pump();
+    verifyNever(() => bloc.add(const OnboardingProfileSubmitted()));
     expect(find.text('That handle is taken.'), findsOneWidget);
     await tester.tap(find.text('@kaif_builds'));
     await tester.pump();
@@ -156,55 +159,35 @@ void main() {
     verify(() => bloc.add(any(that: isA<OnboardingHandleChanged>()))).called(1);
   });
 
-  testWidgets(
-    'tablet: one card in the middle; desktop: the profile beside it',
-    (tester) async {
-      await open(tester, size: tablet);
+  testWidgets('what a host will see is under the card, and beside it on a '
+      'desktop', (tester) async {
+    final preview = find.text('How a host sees you');
+    for (final size in [phone, tablet]) {
+      await open(tester, size: size);
       expect(
-        tester.getRect(cont()).center.dx,
-        moreOrLessEquals(tablet.width / 2),
+        tester.getRect(preview).top,
+        greaterThan(tester.getRect(find.byType(AppBoardCard)).bottom),
       );
-      expect(find.text('How others will see you'), findsNothing);
-      await open(tester, size: desktop);
-      final preview = find.text('How others will see you');
-      expect(preview, findsOneWidget);
-      expect(
-        tester.getRect(preview).left,
-        greaterThan(tester.getRect(cont()).right),
-      );
-    },
-  );
+    }
+    await open(tester, size: desktop);
+    expect(
+      tester.getRect(preview).left,
+      greaterThan(tester.getRect(cont()).right),
+    );
+  });
 
   testWidgets('says which step it is of every step there can be', (
     tester,
   ) async {
     await open(tester, size: phone);
-    expect(find.bySemanticsLabel('Step 1 of 4'), findsOneWidget);
-  });
-
-  testWidgets('the bio is optional and counted', (tester) async {
-    await open(tester, size: phone);
-    expect(find.text('Optional'), findsOneWidget);
-    expect(find.text('0 / 160'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('field-Bio')), 'Hello');
-    verify(
-      () => bloc.add(
-        any(
-          that: isA<OnboardingBioChanged>().having(
-            (e) => e.bio,
-            'bio',
-            'Hello',
-          ),
-        ),
-      ),
-    ).called(1);
+    expect(find.bySemanticsLabel('Step 1 of 3'), findsOneWidget);
   });
 
   testWidgets('the same actions at every width', (tester) async {
     for (final size in [phone, tablet, desktop]) {
       await open(tester, size: size);
       await tester.tap(cont());
-      final delete = find.widgetWithText(AppPillButton, 'Delete account');
+      final delete = find.text('Delete account');
       await tester.ensureVisible(delete);
       await tester.pumpAndSettle();
       await tester.tap(delete);

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -15,10 +17,15 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/create_profile_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_text_action.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../support/fixtures/media_fixtures.dart';
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -58,21 +65,108 @@ void main() {
     );
   }
 
-  testWidgets('disables Continue until a handle is available and named', (
+  testWidgets('Continue says what is missing instead of being off', (
     tester,
   ) async {
     whenListen(
       onboardingBloc,
-      Stream<OnboardingState>.empty(),
+      const Stream<OnboardingState>.empty(),
       initialState: const OnboardingState(),
     );
-
     await tester.pumpWidget(wrap());
+    expect(find.text('Enter your name'), findsNothing);
+    await tester.tap(find.widgetWithText(AppPillButton, 'Continue'));
+    await tester.pump();
+    expect(find.text('Enter your name'), findsOneWidget);
+    expect(find.text('Choose a handle'), findsOneWidget);
+    verifyNever(() => onboardingBloc.add(any()));
+  });
 
-    final continueButton = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'Continue'),
+  testWidgets('Continue waits for the check of the handle', (tester) async {
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: const OnboardingState(
+        handle: 'kaif',
+        displayName: 'Kaif',
+        handleCheckStatus: HandleCheckStatus.checking,
+      ),
     );
-    expect(continueButton.onPressed, isNull);
+    await tester.pumpWidget(wrap());
+    expect(
+      tester
+          .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Continue'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('the field shows the handle made from the name', (tester) async {
+    whenListen(
+      onboardingBloc,
+      Stream.value(
+        const OnboardingState(
+          handle: 'ira_menon',
+          displayName: 'Ira Menon',
+          handleCheckStatus: HandleCheckStatus.available,
+        ),
+      ),
+      initialState: const OnboardingState(),
+    );
+    await tester.pumpWidget(wrap());
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('field-Handle')))
+          .controller!
+          .text,
+      'ira_menon',
+    );
+  });
+
+  group('the photo', () {
+    Future<void> open(WidgetTester tester, Uint8List? picked) async {
+      whenListen(
+        onboardingBloc,
+        const Stream<OnboardingState>.empty(),
+        initialState: const OnboardingState(),
+      );
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<ImagePickerService>.value(
+              value: FakeImagePicker()..nextAvatar = picked,
+            ),
+            RepositoryProvider<ImageProcessor>.value(
+              value: FakeImageProcessor(),
+            ),
+          ],
+          child: wrap(),
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel('Add a photo'));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('is kept on the device until Continue', (tester) async {
+      await open(tester, imageBytes('a'));
+      final event =
+          verify(() => onboardingBloc.add(captureAny())).captured.single
+              as OnboardingPhotoChanged;
+      expect(event.photo, isNotNull);
+    });
+
+    testWidgets('that cannot be used says so', (tester) async {
+      await open(tester, badBytes);
+      verifyNever(() => onboardingBloc.add(any()));
+      expect(find.textContaining("can't be used as a photo"), findsOneWidget);
+    });
+
+    testWidgets('picking none changes nothing', (tester) async {
+      await open(tester, null);
+      verifyNever(() => onboardingBloc.add(any()));
+    });
   });
 
   testWidgets('offers Delete account, which opens the delete page (L-5)', (
@@ -104,11 +198,11 @@ void main() {
       ),
     );
 
-    final link = find.widgetWithText(AppPillButton, 'Delete account');
+    final link = find.widgetWithText(AppTextAction, 'Delete account');
     expect(link, findsOneWidget);
-    expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
     await tester.ensureVisible(link);
-    await tester.tap(link);
+    // 48 dp high to a thumb.
+    await tester.tapAt(tester.getCenter(link) + const Offset(0, 22));
     await tester.pumpAndSettle();
 
     expect(find.text('delete stub'), findsOneWidget);
@@ -214,10 +308,10 @@ void main() {
 
       await tester.pumpWidget(wrap());
 
-      expect(find.text("I've verified"), findsOneWidget);
+      expect(find.text('I opened the link'), findsOneWidget);
       expect(find.text('please verify your email'), findsOneWidget);
       // The create-profile form is gone, not just covered.
-      expect(find.text('Create your profile'), findsNothing);
+      expect(find.text("Who's coming?"), findsNothing);
       expect(find.widgetWithText(AppPillButton, 'Continue'), findsNothing);
     },
   );

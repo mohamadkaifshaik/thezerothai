@@ -38,7 +38,7 @@ class _FullDiskStore extends _MemoryStore {
       throw StateError('the disk is full');
 }
 
-/// A sign-up the app was closed in picks up its optional steps (photo, area)
+/// A sign-up the app was closed in picks up its optional steps (area, communities)
 /// on the next start, as long as their flags are on.
 void main() {
   late _MockRepo repo;
@@ -82,7 +82,7 @@ void main() {
         if (calls++ == 0) throw const ProfileRequiredException('no profile');
         return identity.GetMeResponse(
           profile: profile,
-          enabledFeatures: ['media', 'location'],
+          enabledFeatures: ['location', 'communities'],
         );
       });
     },
@@ -100,11 +100,10 @@ void main() {
     },
     verify: (b) {
       expect(b.state.status, OnboardingStatus.ready);
-      expect(b.state.photoStepPending, isTrue);
+      expect(b.state.communitiesStepPending, isTrue);
       // Else the router leaves it for the communities step.
       expect(b.state.areaStepPending, isTrue);
       expect(store.steps['uid-1'], {
-        OnboardingStep.photo,
         OnboardingStep.area,
         OnboardingStep.communities,
       });
@@ -120,7 +119,7 @@ void main() {
         if (calls++ == 0) throw const ProfileRequiredException('no profile');
         return identity.GetMeResponse(
           profile: profile,
-          enabledFeatures: ['media', 'location'],
+          enabledFeatures: ['location', 'communities'],
         );
       });
     },
@@ -135,13 +134,13 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       b.add(const OnboardingProfileSubmitted());
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      b.add(const OnboardingPhotoStepFinished());
+      b.add(const OnboardingCommunitiesStepFinished());
       await Future<void>.delayed(const Duration(milliseconds: 20));
     },
     verify: (b) {
       expect(b.state.status, OnboardingStatus.ready);
       expect(b.state.isSubmitting, isFalse);
-      expect(b.state.photoStepPending, isFalse);
+      expect(b.state.communitiesStepPending, isFalse);
       expect(b.state.areaStepPending, isTrue);
     },
   );
@@ -149,14 +148,14 @@ void main() {
   blocTest<OnboardingBloc, OnboardingState>(
     'a restart before either step shows both again',
     setUp: () {
-      getMeWith(['media', 'location']);
-      store.steps['uid-1'] = {OnboardingStep.photo, OnboardingStep.area};
+      getMeWith(['location', 'communities']);
+      store.steps['uid-1'] = {OnboardingStep.area, OnboardingStep.communities};
     },
     build: build,
     act: (b) => b.add(const OnboardingUserAuthenticated(user)),
     verify: (b) {
       expect(b.state.status, OnboardingStatus.ready);
-      expect(b.state.photoStepPending, isTrue);
+      expect(b.state.communitiesStepPending, isTrue);
       expect(b.state.areaStepPending, isTrue);
     },
   );
@@ -165,7 +164,7 @@ void main() {
     'a step whose flag is off is not shown and is forgotten',
     setUp: () {
       getMeWith(['location']);
-      store.steps['uid-1'] = {OnboardingStep.photo, OnboardingStep.area};
+      store.steps['uid-1'] = {OnboardingStep.area, OnboardingStep.communities};
     },
     build: build,
     act: (b) async {
@@ -173,7 +172,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     },
     verify: (b) {
-      expect(b.state.photoStepPending, isFalse);
+      expect(b.state.communitiesStepPending, isFalse);
       expect(b.state.areaStepPending, isTrue);
       expect(store.steps['uid-1'], {OnboardingStep.area});
     },
@@ -182,20 +181,20 @@ void main() {
   blocTest<OnboardingBloc, OnboardingState>(
     'finishing each step clears it and the device forgets it',
     setUp: () {
-      getMeWith(['media', 'location']);
-      store.steps['uid-1'] = {OnboardingStep.photo, OnboardingStep.area};
+      getMeWith(['location', 'communities']);
+      store.steps['uid-1'] = {OnboardingStep.area, OnboardingStep.communities};
     },
     build: build,
     act: (b) async {
       b.add(const OnboardingUserAuthenticated(user));
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      b.add(const OnboardingPhotoStepFinished());
+      b.add(const OnboardingCommunitiesStepFinished());
       await Future<void>.delayed(const Duration(milliseconds: 20));
       b.add(const OnboardingAreaStepFinished());
       await Future<void>.delayed(const Duration(milliseconds: 20));
     },
     verify: (b) {
-      expect(b.state.photoStepPending, isFalse);
+      expect(b.state.communitiesStepPending, isFalse);
       expect(b.state.areaStepPending, isFalse);
       expect(store.steps, isEmpty);
     },
@@ -203,11 +202,11 @@ void main() {
 
   blocTest<OnboardingBloc, OnboardingState>(
     'an account with nothing remembered starts as before',
-    setUp: () => getMeWith(['media', 'location']),
+    setUp: () => getMeWith(['location', 'communities']),
     build: build,
     act: (b) => b.add(const OnboardingUserAuthenticated(user)),
     verify: (b) {
-      expect(b.state.photoStepPending, isFalse);
+      expect(b.state.communitiesStepPending, isFalse);
       expect(b.state.areaStepPending, isFalse);
     },
   );

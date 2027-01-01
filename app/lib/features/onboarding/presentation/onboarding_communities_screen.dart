@@ -233,8 +233,8 @@ class _OnboardingCommunitiesScreenState
       enabledFeatures: context.read<OnboardingBloc?>()?.state.enabledFeatures,
       title: 'Make Home yours',
       message:
-          'Communities you pick become tabs on Home. '
-          'Up to $kMaxOnboardingPinnedCommunities.',
+          'Pick as many communities as you like. The first '
+          '$kMaxOnboardingPinnedCommunities become tabs on Home.',
       width: 840,
       topAction: AppTextAction(
         label: 'Skip',

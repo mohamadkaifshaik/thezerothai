@@ -63,8 +63,8 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
               large: true,
               title: 'Check your email',
               note:
-                  'If an account uses that email, you’ll receive a password '
-                  'reset link. Check your inbox and spam folder.',
+                  'If an account uses ${_email.text.trim()}, you’ll receive a '
+                  'password reset link. Check your inbox and spam folder.',
               cancel: false,
               action: AppPillButton(
                 label: 'Done',

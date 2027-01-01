@@ -1,7 +1,7 @@
 import '../../../core/storage/app_database.dart';
 import '../domain/onboarding_steps.dart';
 
-/// The optional sign-up steps (photo, area) an account has not finished or
+/// The optional sign-up steps (area, communities) an account has not finished or
 /// skipped yet, kept on the device so a restart in the middle of sign-up
 /// picks them up again instead of dropping the account on Home.
 abstract interface class OnboardingStepStore {

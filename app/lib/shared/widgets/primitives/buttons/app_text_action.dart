@@ -13,6 +13,7 @@ class AppTextAction extends StatelessWidget {
     required this.onPressed,
     this.semanticsLabel,
     this.muted = false,
+    this.tall = false,
   });
 
   final String label;
@@ -24,8 +25,24 @@ class AppTextAction extends StatelessWidget {
   /// A way out that is not the way on (Sign out of the first step).
   final bool muted;
 
+  /// Takes its whole tap area up in the layout: a line of its own, with
+  /// nothing around it that would hold the rest of the area.
+  final bool tall;
+
   @override
-  Widget build(BuildContext context) => AppTapArea(
+  Widget build(BuildContext context) => tall
+      ? ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: _action(context),
+          ),
+        )
+      : _action(context);
+
+  Widget _action(BuildContext context) => AppTapArea(
     child: Semantics(
       button: true,
       enabled: onPressed != null,

@@ -1,5 +1,6 @@
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../auth/domain/app_user.dart';
+import '../../../media/domain/processed_image.dart';
 
 sealed class OnboardingEvent {
   const OnboardingEvent();
@@ -40,14 +41,17 @@ final class OnboardingHandleCheckRequested extends OnboardingEvent {
   final String handle;
 }
 
+/// The name changed. The handle follows it until the person writes their own.
 final class OnboardingDisplayNameChanged extends OnboardingEvent {
   const OnboardingDisplayNameChanged(this.displayName);
   final String displayName;
 }
 
-final class OnboardingBioChanged extends OnboardingEvent {
-  const OnboardingBioChanged(this.bio);
-  final String bio;
+/// A photo was chosen for the profile and prepared on the device; null takes it
+/// away again.
+final class OnboardingPhotoChanged extends OnboardingEvent {
+  const OnboardingPhotoChanged(this.photo);
+  final ProcessedImage? photo;
 }
 
 /// The caller's own profile was edited (UpdateProfile / ChangeHandle
@@ -55,11 +59,6 @@ final class OnboardingBioChanged extends OnboardingEvent {
 final class OnboardingProfileUpdated extends OnboardingEvent {
   const OnboardingProfileUpdated(this.profile);
   final identity.Profile profile;
-}
-
-/// The optional profile photo step was finished or skipped: Home opens.
-final class OnboardingPhotoStepFinished extends OnboardingEvent {
-  const OnboardingPhotoStepFinished();
 }
 
 /// The optional area step was finished or skipped: it is not shown again.

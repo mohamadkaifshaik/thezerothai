@@ -67,7 +67,7 @@ void main() {
       expect(
         tester
             .widget<AppPillButton>(
-              find.widgetWithText(AppPillButton, 'Resend email'),
+              find.widgetWithText(AppPillButton, 'Send it again'),
             )
             .onPressed,
         isNull,
@@ -93,7 +93,7 @@ void main() {
       expect(
         tester
             .widget<AppPillButton>(
-              find.widgetWithText(AppPillButton, 'Resend email'),
+              find.widgetWithText(AppPillButton, 'Send it again'),
             )
             .onPressed,
         isNotNull,
@@ -130,7 +130,7 @@ void main() {
     );
   });
 
-  testWidgets("tapping I've verified dispatches the check event", (
+  testWidgets("tapping I opened the link dispatches the check event", (
     tester,
   ) async {
     whenListen(
@@ -143,7 +143,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
-    await tester.tap(find.text("I've verified"));
+    await tester.tap(find.text('I opened the link'));
 
     verify(() => authBloc.add(const AuthEmailVerificationCheckRequested()))
         .called(1);
@@ -169,7 +169,7 @@ void main() {
         .called(1);
   });
 
-  testWidgets('tapping Resend email dispatches the resend event', (
+  testWidgets('tapping Send it again dispatches the resend event', (
     tester,
   ) async {
     whenListen(
@@ -182,8 +182,8 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
-    await tester.ensureVisible(find.text('Resend email'));
-    await tester.tap(find.text('Resend email'));
+    await tester.ensureVisible(find.text('Send it again'));
+    await tester.tap(find.text('Send it again'));
 
     verify(() => authBloc.add(const AuthEmailVerificationResendRequested()))
         .called(1);
@@ -219,14 +219,14 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('email requested'), findsOneWidget);
-      expect(find.text('Resend email in 60s'), findsOneWidget);
-      expect(resendButton(tester, 'Resend email in 60s').onPressed, isNull);
+      expect(find.text('Send it again in 60s'), findsOneWidget);
+      expect(resendButton(tester, 'Send it again in 60s').onPressed, isNull);
 
       await tester.pump(const Duration(seconds: 59));
-      expect(find.text('Resend email in 1s'), findsOneWidget);
+      expect(find.text('Send it again in 1s'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 1));
-      expect(resendButton(tester, 'Resend email').onPressed, isNotNull);
+      expect(resendButton(tester, 'Send it again').onPressed, isNotNull);
     });
 
     testWidgets('a resend that failed does not wait', (tester) async {
@@ -241,10 +241,10 @@ void main() {
         find.text('Too many attempts. Please wait and try again.'),
         findsOneWidget,
       );
-      expect(resendButton(tester, 'Resend email').onPressed, isNotNull);
+      expect(resendButton(tester, 'Send it again').onPressed, isNotNull);
     });
 
-    testWidgets('an "I\'ve verified" check that finds nothing says so, and '
+    testWidgets('an "I opened the link" check that finds nothing says so, and '
         'sends no one to wait', (tester) async {
       final states = StreamController<AuthState>();
       addTearDown(states.close);
@@ -252,8 +252,8 @@ void main() {
 
       await tester.pumpWidget(wrap());
       // A tap on Resend that the bloc dropped must not count for the check.
-      await tester.tap(find.text('Resend email'));
-      await tester.tap(find.text("I've verified"));
+      await tester.tap(find.text('Send it again'));
+      await tester.tap(find.text('I opened the link'));
       states.add(resending);
       await tester.pump();
       states.add(idle);
@@ -261,7 +261,7 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining("isn't verified yet"), findsOneWidget);
-      expect(find.text('Resend email'), findsOneWidget);
+      expect(find.text('Send it again'), findsOneWidget);
     });
   });
 
@@ -312,5 +312,65 @@ void main() {
     await tester.ensureVisible(find.text('Go back'));
     await tester.tap(find.text('Go back'));
     expect(backTapped, isTrue);
+  });
+
+  group('moves on by itself', () {
+    void listen([AuthStatus status = AuthStatus.needsEmailVerification]) =>
+        whenListen(
+          authBloc,
+          const Stream<AuthState>.empty(),
+          initialState: AuthState(status: status, user: user),
+        );
+    int looks() => verify(
+      () =>
+          authBloc.add(const AuthEmailVerificationCheckRequested(silent: true)),
+    ).callCount;
+    void noLook() => verifyNever(
+      () =>
+          authBloc.add(const AuthEmailVerificationCheckRequested(silent: true)),
+    );
+
+    testWidgets('it looks every few seconds, and stops after a while', (
+      tester,
+    ) async {
+      listen();
+      await tester.pumpWidget(wrap());
+      await tester.pump(kVerificationPollEvery * 3);
+      expect(looks(), 3);
+      await tester.pump(kVerificationPollFor);
+      expect(
+        looks(),
+        kVerificationPollFor.inSeconds ~/ kVerificationPollEvery.inSeconds - 3,
+      );
+      await tester.pump(kVerificationPollFor);
+      noLook();
+    });
+
+    testWidgets('not while the app is away, and at once when it is back', (
+      tester,
+    ) async {
+      listen();
+      await tester.pumpWidget(wrap());
+      final binding = tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(kVerificationPollEvery * 3);
+      noLook();
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(looks(), 1);
+    });
+
+    testWidgets('not for an account that is not waiting for its email', (
+      tester,
+    ) async {
+      listen(AuthStatus.authenticated);
+      await tester.pumpWidget(wrap());
+      await tester.pump(kVerificationPollEvery * 2);
+      noLook();
+    });
   });
 }

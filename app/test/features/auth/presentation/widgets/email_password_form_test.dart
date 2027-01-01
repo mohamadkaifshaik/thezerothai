@@ -30,7 +30,7 @@ void main() {
           body: SingleChildScrollView(
             child: EmailPasswordForm(
               submitLabel: 'Go',
-              confirmPassword: signUp,
+              newPassword: signUp,
               isSubmitting: busy,
               showSubmitSpinner: false,
               onSubmit: (email, password) => sent.add((email, password)),
@@ -66,7 +66,8 @@ void main() {
     await pump(tester, signUp: true);
     expect(at(tester, 0).autofillHints, [AutofillHints.email]);
     expect(at(tester, 1).autofillHints, [AutofillHints.newPassword]);
-    expect(at(tester, 2).autofillHints, [AutofillHints.newPassword]);
+    // Once: it can be shown to check it.
+    expect(find.byType(TextField), findsNWidgets(2));
   });
 
   testWidgets('the email has the keyboard with the @', (tester) async {
@@ -81,20 +82,12 @@ void main() {
     tester,
   ) async {
     await pump(tester, signUp: true);
-    for (final i in [1, 2]) {
-      expect(at(tester, i).obscureText, isTrue);
-      expect(at(tester, i).autocorrect, isFalse);
-      expect(at(tester, i).enableSuggestions, isFalse);
-    }
-  });
-
-  testWidgets('each password can be shown on its own', (tester) async {
-    await pump(tester, signUp: true);
-    expect(find.byTooltip('Show password'), findsNWidgets(2));
-    await tester.tap(find.byTooltip('Show password').last);
-    await tester.pump();
     expect(at(tester, 1).obscureText, isTrue);
-    expect(at(tester, 2).obscureText, isFalse);
+    expect(at(tester, 1).autocorrect, isFalse);
+    expect(at(tester, 1).enableSuggestions, isFalse);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(at(tester, 1).obscureText, isFalse);
   });
 
   for (final length in [14, 15, 64]) {
@@ -103,7 +96,6 @@ void main() {
       final password = '${'x' * (length - 1)}🙂';
       await type(tester, 0, 'a@b.co');
       await type(tester, 1, password);
-      await type(tester, 2, password);
       await tester.tap(find.text('Go'));
       await tester.pump();
       if (length < 15) {
@@ -120,25 +112,34 @@ void main() {
   ) async {
     await pump(tester, signUp: true);
     expect(at(tester, 0).textInputAction, TextInputAction.next);
-    expect(at(tester, 1).textInputAction, TextInputAction.next);
-    expect(at(tester, 2).textInputAction, TextInputAction.done);
+    expect(at(tester, 1).textInputAction, TextInputAction.done);
     await type(tester, 0, ' a@b.co ');
     await type(tester, 1, 'password1 long enough');
-    await type(tester, 2, 'password1 long enough');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     expect(sent, [('a@b.co', 'password1 long enough')]);
   });
 
-  testWidgets('a field says what is wrong once it was typed in, not before', (
-    tester,
-  ) async {
+  testWidgets('a field says what is wrong once it was left, not while it is '
+      'typed in for the first time', (tester) async {
     await pump(tester, signUp: true);
     await type(tester, 0, 'a');
+    expect(find.text('Enter a valid email'), findsNothing);
+    await type(tester, 1, 'short');
     expect(find.text('Enter a valid email'), findsOneWidget);
-    expect(find.text('Enter your password'), findsNothing);
-    expect(find.text('Passwords do not match'), findsNothing);
+    expect(find.text('Use at least 15 characters'), findsNothing);
+    // From then on it follows the typing.
     await type(tester, 0, 'a@b.co');
     expect(find.text('Enter a valid email'), findsNothing);
+    expect(find.text('Use at least 15 characters'), findsOneWidget);
+  });
+
+  testWidgets('a field left empty says nothing', (tester) async {
+    await pump(tester, signUp: true);
+    await tester.tap(field(0));
+    await tester.pump();
+    await tester.tap(field(1));
+    await tester.pump();
+    expect(find.text('Enter your email'), findsNothing);
   });
 
   testWidgets('sending shows what is missing everywhere, and nothing is sent', (
@@ -155,22 +156,12 @@ void main() {
     expect(find.text('Enter your password'), findsOneWidget);
   });
 
-  testWidgets('a password that is changed later no longer matches', (
-    tester,
-  ) async {
-    await pump(tester, signUp: true);
-    await type(tester, 1, 'password1 long enough');
-    await type(tester, 2, 'password1 long enough');
-    expect(find.text('Passwords match'), findsOneWidget);
-    await type(tester, 1, 'password1 long enough2');
-    expect(find.text('Passwords match'), findsNothing);
-    expect(find.text('Passwords do not match'), findsOneWidget);
-  });
-
   testWidgets('an error of the email does not move the page', (tester) async {
     await pump(tester, signUp: false);
     final before = tester.getTopLeft(field(1));
     await type(tester, 0, 'a');
+    await tester.tap(field(1));
+    await tester.pump();
     expect(find.text('Enter a valid email'), findsOneWidget);
     expect(tester.getTopLeft(field(1)), before);
   });
@@ -181,14 +172,12 @@ void main() {
     await pump(tester, signUp: true);
     await type(tester, 0, 'a');
     await type(tester, 1, 'password1 long enough');
-    await type(tester, 2, 'password');
-    expect(find.text('Passwords do not match'), findsOneWidget);
     expect(pages, 1);
   });
 
   testWidgets('while it sends, the fields are off', (tester) async {
     await pump(tester, signUp: true, busy: true);
-    for (final i in [0, 1, 2]) {
+    for (final i in [0, 1]) {
       expect(at(tester, i).enabled, isFalse);
     }
   });

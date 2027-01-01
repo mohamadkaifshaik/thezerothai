@@ -107,6 +107,71 @@ void main() {
       },
     );
 
+    group('the silent check', () {
+      const check = AuthEmailVerificationCheckRequested(silent: true);
+
+      Future<(AuthBloc, List<AuthState>)> waiting() async {
+        final bloc = AuthBloc(authRepository: authRepository);
+        addTearDown(bloc.close);
+        bloc.add(const AuthUserChanged(unverifiedUser));
+        await pumpEventQueue();
+        final states = <AuthState>[];
+        bloc.stream.listen(states.add);
+        when(authRepository.reloadUser).thenAnswer((_) async {});
+        when(() => authRepository.getIdToken(forceRefresh: true))
+            .thenAnswer((_) async => 'token');
+        return (bloc, states);
+      }
+
+      test('that finds nothing shows nothing', () async {
+        final (bloc, states) = await waiting();
+        when(() => authRepository.currentUser).thenReturn(unverifiedUser);
+        bloc.add(check);
+        await pumpEventQueue();
+        expect(states, isEmpty);
+        expect(bloc.verificationDelivery.state, VerificationDelivery.idle);
+        verifyNever(() => authRepository.getIdToken(forceRefresh: true));
+      });
+
+      test('that fails shows nothing', () async {
+        final (bloc, states) = await waiting();
+        when(authRepository.reloadUser)
+            .thenThrow(const AuthFailure.tooManyRequests());
+        bloc.add(check);
+        await pumpEventQueue();
+        expect(states, isEmpty);
+      });
+
+      test(
+        'that finds the email verified moves on, with a new token',
+        () async {
+          final (bloc, _) = await waiting();
+          when(() => authRepository.currentUser).thenReturn(verifiedUser);
+          bloc.add(check);
+          await pumpEventQueue();
+          expect(bloc.state.status, AuthStatus.authenticated);
+          verify(() => authRepository.getIdToken(forceRefresh: true)).called(1);
+        },
+      );
+    });
+
+    test('"Use a different email" keeps the address once; a plain sign-out '
+        'keeps none', () async {
+      when(authRepository.signOut).thenAnswer((_) async {});
+      final bloc = AuthBloc(authRepository: authRepository);
+      addTearDown(bloc.close);
+      for (final replaces in [true, false]) {
+        bloc.add(const AuthUserChanged(unverifiedUser));
+        await pumpEventQueue();
+        bloc.add(AuthSignOutRequested(uid: 'uid-1', replacesEmail: replaces));
+        await pumpEventQueue();
+        bloc.add(const AuthUserChanged(null));
+        await pumpEventQueue();
+        expect(bloc.takeReplacedEmail(), replaces ? 'a@example.com' : isNull);
+        expect(bloc.replacedEmail, isNull);
+      }
+    });
+
     test('late auth event preserves acceptance and sign-out discards pending resend', () async {
       final bloc = AuthBloc(authRepository: authRepository);
       addTearDown(bloc.close);

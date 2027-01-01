@@ -13,6 +13,7 @@ import 'package:dzeroth/features/auth/presentation/widgets/entry_help.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/entry_page.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/link_pending_notice.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_board_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -111,7 +112,6 @@ void main() {
       fields.at(1),
       signup ? 'password1 long enough' : 'password1',
     );
-    if (signup) await tester.enterText(fields.at(2), 'password1 long enough');
   }
 
   Finder submitButton(String label) =>
@@ -122,7 +122,7 @@ void main() {
     final screen = signup
         ? const AuthScreen(signUp: true)
         : const AuthScreen(signUp: false);
-    final heading = signup ? 'Create an account' : 'Good to see you again';
+    final heading = signup ? 'Create your account' : 'Good to see you again';
     final submit = signup ? 'Create account' : 'Sign in';
     final other = signup ? 'Sign in' : 'Create account';
     for (final brightness in Brightness.values) {
@@ -149,7 +149,7 @@ void main() {
             expect(tester.takeException(), isNull);
             // The same form, providers and actions at every size.
             expect(find.text(heading), findsOneWidget);
-            expect(find.byType(TextField), findsNWidgets(signup ? 3 : 2));
+            expect(find.byType(TextField), findsNWidgets(2));
             expect(submitButton(submit), findsOneWidget);
             expect(find.bySemanticsLabel('Continue with Google'), findsOne);
             expect(find.bySemanticsLabel('Continue with Apple'), findsOne);
@@ -163,11 +163,11 @@ void main() {
             expect(find.byTooltip('All sign-in options'), findsOneWidget);
             expect(
               find.textContaining('13 or older', findRichText: true),
-              signup ? findsOneWidget : findsNothing,
+              findsOneWidget,
             );
-            // What differs: the dark panel, where there is room beside it.
+            // What differs: the board, where there is room beside it.
             expect(
-              find.byType(EntryPanel),
+              find.byType(EntryBoard),
               size.width >= AppBreakpoints.expanded
                   ? findsOneWidget
                   : findsNothing,
@@ -179,21 +179,21 @@ void main() {
       }
     }
 
-    testWidgets('$mode phone keeps its button at the bottom, above the '
-        'keyboard', (tester) async {
+    testWidgets('$mode phone: everything is on the card, the button right '
+        'under the fields', (tester) async {
       await open(tester, screen);
-      final button = submitButton(submit);
-      expect(tester.getRect(button).bottom, 844 - 20);
-      expect(tester.getSize(button).height, 52);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(button).bottom, 844 - 300 - 20);
-      if (signup) {
-        // The age line sits by the button it belongs to.
-        final consent = tester.getRect(find.byType(EntryLegalLine));
-        expect(consent.bottom, lessThan(tester.getRect(button).top));
-      }
+      final card = tester.getRect(find.byType(AppBoardCard));
+      final button = tester.getRect(submitButton(submit));
+      expect(button.height, 52);
+      expect(
+        button.top,
+        greaterThan(tester.getRect(find.byType(TextField).last).bottom),
+      );
+      expect(card.expandToInclude(button), card);
+      expect(
+        tester.getRect(find.byType(EntryLegalLine)).top,
+        greaterThan(card.bottom),
+      );
     });
 
     testWidgets(
@@ -263,7 +263,6 @@ void main() {
           fields[1].controller!.text,
           signup ? 'password1 long enough' : 'password1',
         );
-        if (signup) expect(fields[2].controller!.text, 'password1 long enough');
       }
       verifyNever(() => bloc.add(any()));
     });
@@ -350,35 +349,41 @@ void main() {
     }
   }
 
-  testWidgets('desktop hero stays dark in light appearance', (tester) async {
-    await open(
-      tester,
-      const AuthScreen(signUp: false),
-      size: const Size(1440, 900),
-    );
-    expect(
-      Theme.of(tester.element(find.text(kEntryHeadline))).brightness,
-      Brightness.dark,
-    );
-    expect(
-      Theme.of(tester.element(find.byType(TextField).first)).brightness,
-      Brightness.light,
-    );
+  testWidgets('the band keeps its navy words in dark appearance', (
+    tester,
+  ) async {
+    for (final size in const [Size(390, 844), Size(1440, 900)]) {
+      await open(
+        tester,
+        const AuthScreen(signUp: false),
+        size: size,
+        brightness: Brightness.dark,
+      );
+      expect(
+        tester.widget<Text>(find.byType(Text).first).style?.color ??
+            Theme.of(tester.element(find.byTooltip('Help')))
+                .colorScheme
+                .onSurface,
+        AppPalette.navy,
+      );
+      expect(
+        Theme.of(tester.element(find.byType(TextField).first)).brightness,
+        Brightness.dark,
+      );
+    }
   });
 
-  testWidgets('signup validation preserves password minimum and confirmation', (
+  testWidgets('signup validation preserves the password minimum', (
     tester,
   ) async {
     await open(tester, const AuthScreen(signUp: true));
     await tester.enterText(find.byType(TextField).at(0), 'invalid');
     await tester.enterText(find.byType(TextField).at(1), 'short');
-    await tester.enterText(find.byType(TextField).at(2), 'different');
     await tester.ensureVisible(submitButton('Create account'));
     await tester.tap(submitButton('Create account'));
     await tester.pump();
     expect(find.text('Enter a valid email'), findsOneWidget);
     expect(find.text('Use at least 15 characters'), findsWidgets);
-    expect(find.text('Passwords do not match'), findsOneWidget);
     verifyNever(() => bloc.add(any()));
   });
 
@@ -469,7 +474,7 @@ void main() {
         await tester.ensureVisible(modeChoice('Create account'));
         await tester.tap(modeChoice('Create account'));
         await tester.pumpAndSettle();
-        expect(find.text('Create an account'), findsOneWidget);
+        expect(find.text('Create your account'), findsOneWidget);
         await tester.ensureVisible(modeChoice('Sign in'));
         await tester.tap(modeChoice('Sign in'));
         await tester.pumpAndSettle();
@@ -505,32 +510,37 @@ void main() {
       router.routeInformationProvider.value.uri.path,
       AppRouter.signUpPath,
     );
-    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('a@example.com'), findsOneWidget);
     expect(find.text('Incorrect email or password.'), findsNothing);
   });
 
-  testWidgets('the password says how strong it is and the second one whether '
-      'it matches', (tester) async {
+  testWidgets('the password says how strong it is, over its one rule', (
+    tester,
+  ) async {
     await open(tester, const AuthScreen(signUp: true));
-    final fields = find.byType(TextField);
-    expect(find.text('At least 15 characters'), findsOneWidget);
+    const rule = '15 characters or more. A few words work well.';
+    expect(find.text(rule), findsOneWidget);
     for (final (text, says) in [
-      ('short', 'At least 15 characters'),
+      ('short', 'Too short'),
       ('longerpasswords', 'Good'),
       ('sunrise-walk-27', 'Strong'),
     ]) {
-      await tester.enterText(fields.at(1), text);
+      await tester.enterText(find.byType(TextField).at(1), text);
       await tester.pumpAndSettle();
       expect(find.text(says), findsOneWidget);
-      expect(find.bySemanticsLabel('Password strength: $says'), findsOneWidget);
+      expect(find.text(rule), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Password strength: $says. $rule'),
+        findsOneWidget,
+      );
     }
-    await tester.enterText(fields.at(2), 'sunrise-walk-2');
-    await tester.pumpAndSettle();
-    expect(find.text('Passwords match'), findsNothing);
-    await tester.enterText(fields.at(2), 'sunrise-walk-27');
-    await tester.pumpAndSettle();
-    expect(find.text('Passwords match'), findsOneWidget);
+  });
+
+  testWidgets('an address given up on is there to correct', (tester) async {
+    when(bloc.takeReplacedEmail).thenReturn('ira@exmaple.com');
+    await open(tester, const AuthScreen(signUp: true));
+    expect(find.text('ira@exmaple.com'), findsOneWidget);
   });
 
   testWidgets('desktop help explains the options', (tester) async {
@@ -566,7 +576,7 @@ void main() {
       verify(() => repository.sendPasswordResetEmail('person@example.com'))
           .called(1);
       expect(
-        find.textContaining('If an account uses that email'),
+        find.textContaining('If an account uses person@example.com'),
         findsOneWidget,
       );
       await tester.tap(find.text('Done'));
@@ -634,13 +644,16 @@ void main() {
     await restored.close();
   });
 
-  testWidgets('only signup retains the age consent', (tester) async {
-    await open(tester, const AuthScreen(signUp: false));
-    final age = find.textContaining('13 or older', findRichText: true);
-    expect(age, findsNothing);
-    await open(tester, const AuthScreen(signUp: true));
-    expect(age, findsOneWidget);
-  });
+  testWidgets(
+    'sign-in has the age line too: Google and Apple make an account',
+    (tester) async {
+      await open(tester, const AuthScreen(signUp: false));
+      final age = find.textContaining('13 or older', findRichText: true);
+      expect(age, findsOneWidget);
+      await open(tester, const AuthScreen(signUp: true));
+      expect(age, findsOneWidget);
+    },
+  );
 
   // Auth audit P2-2 / Phase 3: the pending-link note.
   group('pending account link', () {
