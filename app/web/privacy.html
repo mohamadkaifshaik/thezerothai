@@ -29,7 +29,7 @@
   <div class="wrap band-title">
     <h1>Privacy Policy</h1>
     <p>What we collect when you use Dzeroth, why, where it is stored and how you can control it.</p>
-    <p class="updated">Last updated 30 December 2026</p>
+    <p class="updated">Last updated 1 January 2027</p>
   </div>
 </div>
 <main id="main">
@@ -90,7 +90,8 @@ also store whether your account is protected, when you joined, counts
 of your posts, followers and following, and your settings, such as
 the lists you pinned as tabs on your Home screen. Your profile is
 visible to other signed-in users, also when your account is
-protected.
+protected. Unless your account is protected, people who aren't signed
+in can see it on the web too (see "Posts, likes and bookmarks" below).
 </li>
 <li>
 <strong>Location area and plan areas.</strong> Only if you choose
@@ -104,7 +105,8 @@ coordinates or your device's location.
 accounts that follow you, the accounts you block, and the accounts
 you mute. For each follow we store when it happened. We also keep a
 follower count and a following count on each profile. Your
-follower and following counts are visible to other signed-in users.
+follower and following counts are visible to anyone who can see your
+profile.
 Your follower and following lists are too, unless your account is
 protected (see "Protected accounts" below). Your blocked and muted
 lists are not: only you can see them. Blocks and mutes are stored as
@@ -153,8 +155,8 @@ it. If you allow push notifications on Android, we store a push
 token for each of your devices (up to 5) so that we can send them.
 </li>
 <li>
-<strong>Reports.</strong> If you report a post, an account, a list
-or a message, we store your report: what you reported, the reason
+<strong>Reports.</strong> If you report a post, an account, a list,
+a plan, a community or a message, we store your report: what you reported, the reason
 and any note you add. See "Reports and moderation" below.
 </li>
 <li>
@@ -218,18 +220,22 @@ screens, in a box on your Home screen.
 <strong>A plan's area.</strong> When you organise a plan you can give
 it the area where it meets. That area belongs to the plan, not to
 you: everyone who can see the plan sees it, and people who choose that
-area see the plan in Nearby. Please pick where the plan meets, never
+area see the plan in Nearby. Anyone can open the plan on the
+web without signing in, unless your account is protected or the plan
+was made for a community. Please pick where the plan meets, never
 where you live; we don't check this.
 </li>
 </ul>
 <p>
 You can clear your area at any time in Settings &gt; Location. That
 deletes the area at once and adds a record that you withdrew; it
-doesn't change the area of a plan you organised, which you can edit or
-delete on the plan. We keep your area and the record of your agreeing
+doesn't change the area of a plan you organised, which you can change
+or remove by editing the plan. We keep your area and the record of your agreeing
 and withdrawing until you clear the area or delete your account, and
 then delete the area; the record is deleted when you delete your
-account. A plan's area is kept as long as the plan. Our server logs
+account. A plan's area is kept as long as the plan, and a plan is
+deleted 30 days after its start time, also if it was cancelled. Our
+server logs
 note that a location request happened and whether an area was set,
 never which area. See "How long we keep it" and "Your rights" below.
 </p>
@@ -249,19 +255,19 @@ Cloud Vision to recognise faces or read text. An image that fails
 the check is not published.
 </li>
 <li>
-<strong>Who can see images.</strong> Images are stored as files with
-hard-to-guess web addresses. The app shows an image only to people
-who can see the post or profile it belongs to, but anyone who has an
-image's web address can open it, even without signing in. This
-includes images in posts from protected accounts.
+<strong>Who can see images.</strong> Images are kept in private
+storage. The app shows an image only to people who can see the post or
+profile it belongs to, and loads it through a link that stops working
+after about an hour. Until then, anyone who has that link can open the
+image, even without signing in. This includes images in posts from
+protected accounts.
 </li>
 <li>
 <strong>Deleting images.</strong> When you delete a post, its images
 are deleted. An upload that never completes is deleted within about
 2 days. An image you added to a post but then didn't post may be
 kept until you delete your account. If you replace or remove your
-profile photo, the old file is deleted later, at the
-latest when you delete your account. A browser or a network cache
+profile photo, the old file is deleted within about 2 days. A browser or a network cache
 that already holds a copy of an image may keep showing it for a
 while after we delete it.
 </li>
@@ -317,8 +323,8 @@ there.
 <div class="prose">
 <ul>
 <li>
-<strong>Search.</strong> Search looks up accounts by their @handle and
-posts by hashtag. We do not store what you search for on our
+<strong>Search.</strong> Search looks up accounts by their @handle,
+posts by hashtag, and lists and communities by name. We do not store what you search for on our
 servers. Your recent searches stay on your device and are deleted
 when you sign out. On the web, the browser history may keep the
 search page address.
@@ -344,7 +350,9 @@ If you join the waitlist on our home page, we store your email address, whether 
 the iPhone app or both, which button you used to sign up, and when. We use it only to email you when the
 app you asked for is available, and we record when we sent that email. It is not linked to a Dzeroth account
 and is not used for advertising. Your email is stored in Google Cloud Firestore with the rest of our data.
-To be removed from the waitlist at any time, email
+If you ask for both apps, you get one email for each. We send these emails from the founder's mailbox, so your
+address passes through that email service and its mail merge tool. We keep your address until you ask us to remove
+it; we have not set a fixed period yet. To be removed from the waitlist at any time, email
 <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a> from that address.
 </p>
 </div>
@@ -435,6 +443,19 @@ have blocked you, and, if your account is protected, anyone you
 haven't approved. For each post you choose who can reply.
 </li>
 <li>
+<strong>Public pages on the web.</strong> If your account is not
+protected, anyone can open your profile, your posts, the start of your
+articles and the public plans you organise on the web, without signing
+in. That includes their photos, videos and poll results, and search
+engines can list these pages. Your place on a Top 10 board can be seen
+there too, if you joined, and so can the name, description and member
+count of a public community. Someone you blocked could open these pages
+while signed out. We never show there who joined a plan, who follows
+you, posts in private communities or plans made for a community. To
+take your profile, posts and plans off the web, protect your account;
+a search engine may keep its own copy for a while.
+</li>
+<li>
 <strong>Likes.</strong> The number of likes on a post is visible to
 anyone who can see the post, and the person who wrote it can be told
 in their notifications that you liked it. The list of posts you have
@@ -473,7 +494,8 @@ shows that your post is no longer available.
 <ul>
 <li>
 <strong>Follows are public.</strong> Other signed-in users can see who
-you follow and who follows you. People who aren't signed in can't.
+you follow and who follows you. People who aren't signed in can see
+only how many there are.
 If your account is protected, only you and the followers you have
 approved can see these lists.
 </li>
@@ -518,9 +540,9 @@ accepted and those people start following you.
 </li>
 <li>
 <strong>Limits.</strong> Protecting your account doesn't take back
-what people have already seen or saved, and images in your posts
-are files that anyone with their web address can open (see "Photos
-and GIFs" below).
+what people have already seen or saved, and a link to an image in
+your posts works for about an hour for anyone who has it (see "Photos
+and GIFs" above).
 </li>
 </ul>
 </div>
@@ -654,8 +676,8 @@ yet.
 <div class="prose">
 <ul>
 <li>
-<strong>Reporting.</strong> You can report a post, an account, a list
-or a message. We never tell the person you reported who reported
+<strong>Reporting.</strong> You can report a post, an account, a list,
+a plan, a community or a message. We never tell the person you reported who reported
 them.
 </li>
 <li>
@@ -676,8 +698,12 @@ resolve it, even if you delete your account in the meantime.
 <li>
 <strong>What we can do.</strong> If something breaks our
 <a href="/rules.html">community rules</a>, we can remove a post or a
-message, hide a list, clear parts of a profile (such as a website or
-a photo), or suspend an account. When we remove a post, we keep a
+message, hide a list or clear parts of a profile (such as a website or
+a photo). We can also warn an account, limit its posting or messages
+for up to 30 days, take it off the Top 10 boards for up to 90 days,
+suspend it for up to 30 days, or ban it. You can read each decision in
+Settings &gt; Account status and appeal it once. We keep the decision
+and your appeal for one year after it ends. When we remove a post, we keep a
 short record of it (the post's ID and its author's account ID) for
 32 days, so that it disappears from everyone's timelines.
 </li>
@@ -747,8 +773,9 @@ app, so Google sees the same request details when an image is shown.
 </li>
 <li>
 <strong>RevenueCat, and Google Play or the App Store (paid
-subscriptions).</strong> Only if you buy or restore a Plus
-subscription. Google Play or the App Store takes the payment; we never
+subscriptions).</strong> Only if you open the Plus page in the mobile
+app while Plus is on sale, or buy or restore a Plus subscription.
+Google Play or the App Store takes the payment; we never
 receive your card or bank details. RevenueCat (RevenueCat, Inc.) keeps
 the subscription's status in step with the store. We give RevenueCat a
 random billing ID made for your account, never your name, email,
@@ -778,9 +805,10 @@ the request.
 <p>
 We don't use analytics or a crash-reporting service, and the app shows
 no advertising. If we add analytics or crash reporting, we will
-describe it here before we switch it on. Web bot protection (Firebase
-App Check with reCAPTCHA) is not switched on; if it is, this section
-will say so.
+describe it here before we switch it on. To keep bots out, the web app
+uses Firebase App Check with Google reCAPTCHA. It runs in the
+background, and Google receives technical details about your browser and
+your visit for it, such as your IP address.
 </p>
 </div>
 </details>
@@ -827,11 +855,13 @@ finishes within a day after it.
 <li>Lists you make: until you delete them or your account.</li>
 <li>Drafts: only on your device. See "Drafts" above for when they are deleted.</li>
 <li>Reports: until we have dealt with them, then 90 days; a copy of a reported message at most 180 days. See "Reports and moderation" above.</li>
-<li>Your location area: until you clear it or delete your account. The record of when you agreed to or withdrew it: until you delete your account. A plan's area: as long as the plan. See "Location and plan areas" above.</li>
+<li>Your location area: until you clear it or delete your account. The record of when you agreed to or withdrew it: until you delete your account. A plan and its area: 30 days after the plan's start time, sooner if you delete your account. See "Location and plan areas" above.</li>
 <li>Duplicate-request records (see below): 24 hours, then deleted automatically, usually within a day.</li>
 <li>Data export files: 7 days, then deleted.</li>
 <li>Server logs: kept for about 30 days (Google Cloud Logging's default), then deleted.</li>
 <li>Database backups: weekly, each kept for 14 days, then deleted.</li>
+<li>App waitlist: until you ask us to remove you. We have not set a fixed period yet. See "App waitlist" above.</li>
+<li>Decisions about your account: one year after they end, and a ban for as long as it lasts; sooner if you delete your account. See "Reports and moderation" above.</li>
 <li>Mail to privacy@dzeroth.com: kept in the founder's Gmail inbox. We have not set a fixed retention period for these emails yet.</li>
 </ul>
 </div>
@@ -841,12 +871,13 @@ finishes within a day after it.
 <div class="prose">
 <p>
 We rely on Firebase Authentication for sign-in and Google Cloud's
-infrastructure security, encryption at rest and access controls. Every
-request to our servers needs a valid sign-in, and the database can't
-be read directly from the app or browser. This means people who aren't
-signed in can't see profiles or follower lists. The exception is
-images: anyone who has an image's web address can open it (see
-"Photos and GIFs" above). Direct messages on Android and the web are
+infrastructure security, encryption at rest and access controls. The
+database can't be read directly from the app or browser. Requests from
+the app need a valid sign-in. Without one, people can see only the
+public pages on the web (see "Posts, likes and bookmarks" above) and
+join the app waitlist. They can't see protected accounts or anyone's
+follower lists. Links to images work for about an hour for anyone who
+has them (see "Photos and GIFs" above). Direct messages on Android and the web are
 end-to-end encrypted (see "Direct messages" above). No
 system is perfectly secure, but we keep access to production data
 restricted and monitor for unusual activity.
@@ -877,9 +908,10 @@ email requests by hand and will get back to you within 30 days; an
 export is sent to the email address on your account.
 </p>
 <p>
-If <strong>Download my data</strong> and <strong>Delete account</strong>
-appear in the app's Settings, you can also do those two things
-yourself. An export you request in the app is usually ready within
+You can also delete your account yourself with <strong>Delete
+account</strong> in the app's Settings. If <strong>Download my
+data</strong> appears there, you can get your export yourself too. An
+export you request in the app is usually ready within
 minutes. Its download link works for 15 minutes (you can get a new
 link while the file exists), you can request one export a day, and
 the file is deleted after 7 days. Deleting your account in the app

@@ -70,7 +70,7 @@
   var againBtn = document.getElementById('wl-again');
   var card = document.querySelector('.waitlist-card');
   var EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
-  var PLATFORM_NAMES = { android: 'the Android app', ios: 'the iPhone app', both: 'the Android and iPhone apps' };
+  var PLATFORM_NAMES = { android: 'the Android app', ios: 'the iPhone app' };
 
   function setPlatform(p) {
     var r = document.getElementById(p === 'android' ? 'wl-android' : p === 'ios' ? 'wl-ios' : 'wl-both');
@@ -113,9 +113,10 @@
     submitBtn.querySelector('.btn-label').textContent = busy ? 'Joining…' : 'Join the waitlist';
   }
   function showDone(platform) {
-    var name = PLATFORM_NAMES[platform] || PLATFORM_NAMES.both;
     doneTitle.textContent = "You're on the list.";
-    doneText.textContent = 'We will email you once when ' + name + ' launches.';
+    doneText.textContent = platform === 'android' || platform === 'ios'
+      ? 'We will email you once when ' + PLATFORM_NAMES[platform] + ' launches.'
+      : 'We will email you once when the Android app launches, and once for the iPhone app.';
     form.hidden = true;
     done.hidden = false;
     done.focus();

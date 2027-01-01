@@ -61,9 +61,10 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
       (Delete them / Keep / Cancel, request_sign_out.dart) and the Settings row "Delete unsent posts on this
       device" (unsent_posts_row.dart, shown while the account has drafts here, whatever the drafts flag says).
       In-app account deletion still deletes this uid's drafts (delete_account_screen.dart, deleteAll).
-  13. Replaced profile photos and header images: the text says "at the latest when you delete your account",
-      which holds whatever PROFILE_MEDIA_RETIRE is (default off). When prod runs PROFILE_MEDIA_RETIRE=all, change
-      it to "within about 2 days" (ADR-0024 Amendment 1 A4).
+  13. Replaced profile photos: the text says "within about 2 days" since 2027-01-01. That is true only with
+      PROFILE_MEDIA_RETIRE=all, the default of prod's profile_media_retire (envs/prod/variables.tf), and with the
+      media bucket's customTime rule applied. Confirm both in prod before this text is deployed (ADR-0024
+      Amendment 1 A4).
   14. Images in caches: public objects carry Cache-Control "public, max-age=31536000, immutable"
       (backend/internal/media/gcs.go). How long a deleted public image can still be served from a browser or
       Google's cache is not measured; "for a while" stays until it is (W6-55 PR, security follow-up).
@@ -75,15 +76,16 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
       to the App Check sentence, and iPhone push, before any iOS build reaches users. Founder 2026-11-01: no iOS
       build has reached anyone outside the team.
   17. Web bot protection: bootstrap.dart activates App Check with reCAPTCHA Enterprise on the web whenever the
-      build gets RECAPTCHA_SITE_KEY (GitHub variables DEV_/PROD_RECAPTCHA_SITE_KEY). "Not switched on" holds only
-      while PROD_RECAPTCHA_SITE_KEY is empty; free-tier-budget says $8/month past 10k. Founder 2026-11-01: it is not
-      set.
+      build gets RECAPTCHA_SITE_KEY (GitHub variables DEV_/PROD_RECAPTCHA_SITE_KEY). promote-prod.yml refuses a web
+      build without the key (check-recaptcha-site-key.sh), so since 2027-01-01 the text says it is used.
+      free-tier-budget says $8/month past 10k.
   18. GIFs: the "Photos and GIFs" sentence describes W6-30 (#577): the client strips comment, plain-text and
       non-loop application blocks (XMP, ICC) and trailing bytes without re-encoding (image_processor.dart
       stripGifBytes), and the server refuses a GIF that still has them (media/gifscan.go). Since W6-58 (#586) the
       client also reduces the loop block to its loop count and the server refuses any other loop block; the text
       stays true without naming it.
-  19. "Hard-to-guess web addresses" is true of uploads since W3-39 (128-bit random name suffix, media/service.go).
+  19. (No longer in the text since 2027-01-01: the bucket is private and the app gets signed links that last 60
+      minutes, apiserver/media_delivery.go.) "Hard-to-guess web addresses" is true of uploads since W3-39 (128-bit random name suffix, media/service.go).
       Images uploaded before W3-39 keep "m/{mediaId}.{ext}", which is derived from a time-ordered id. Re-check if
       any such image exists in prod. Checked 2026-11-01: none can exist. FEATURE_MEDIA has never been on in prod,
       and the three prod Hosting releases (2026-09-28, 2026-10-11, 2026-10-21, confirmed by the founder from the
@@ -96,4 +98,10 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
       script ignored) and no Dart call to either SDK until TEL-4. Founder 2026-11-01: neither Google Analytics
       nor Crashlytics is on for dzeroth-prod in the
       Firebase console. Keep both off there while the text says we use neither.
+  22. Public pages (2027-01-01): "Public pages on the web" describes backend/internal/webpreview, which FEATURE_WEB_PREVIEW
+      switches on. While it is off in prod, nobody can open these pages and the text says more than is true.
+  23. Waitlist (2027-01-01): no retention period is set, and the text says so. Pick one, then change the waitlist
+      section and "How long we keep it".
+  24. Not in the text yet: what plans, Top 10, communities, articles, videos, viewed posts, sign-in sessions and the
+      newer profile fields store, and the same gaps in the export and deletion lists.
 ```
