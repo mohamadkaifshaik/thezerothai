@@ -1,8 +1,9 @@
-// Package stories is Full Story (FEATURE_FULL_STORY): a shared, sourced three-act timeline (Before -> this post ->
-// After) that the community attaches to posts that need context, reviewed by votes and reports (dzeroth.stories.v1).
+// Package stories is Full Story (FEATURE_FULL_STORY): sourced notes that the community attaches to posts that need
+// context, published, withdrawn and settled by its votes and reports alone (dzeroth.stories.v1).
 //
 // The module owns these collections:
-//   - stories/{storyId}: the story (title, type, status, the operator-set misleading mark and its counters);
+//   - stories/{storyId}: the story (title, type, status, the operator-set misleading mark, its counters and a copy of its
+//     lead note, the one shown under a post);
 //   - storyNodes/{nodeId}: one sourced piece of context, PENDING until the community promotes it;
 //   - storyNodeVotes/{nodeId}_{uid}: one account's vote and report on one node (a natural key, so a vote is an upsert
 //     and a report is counted once).

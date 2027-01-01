@@ -117,7 +117,7 @@ type nodeDoc struct {
 	ReportNetworks []string `firestore:"reportNetworks,omitempty"`
 	// HelpfulNetworks is the distinct node-salted network hashes of the counted helpful votes (at most
 	// maxHelpfulNetworks), and NetworksTracked is set once a counted helpful vote carried a network: from then on a
-	// promotion needs counted helpful votes from at least PromoteMinNetworks networks (a quorum from one or two networks
+	// promotion needs counted helpful votes from at least PromoteMinNetworks networks (a quorum from fewer
 	// waits for more). A node no counted vote of which ever carried a network (tests, the emulator) promotes as before.
 	HelpfulNetworks []string  `firestore:"helpfulNetworks,omitempty"`
 	NetworksTracked bool      `firestore:"networksTracked,omitempty"`
