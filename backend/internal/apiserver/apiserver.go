@@ -640,6 +640,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// The moderation console: every RPC checks the caller's staff role (staffRoles/{uid}) server-side.
 	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
 		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
+		Answers:      stories.NewLifecycle(fsClient),
 		Enforcements: moderationRepo,
 		ReauthMaxAge: cfg.StaffReauthMaxAge,
 	})

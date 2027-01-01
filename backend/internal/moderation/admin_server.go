@@ -55,6 +55,12 @@ type PostCopyCleanup interface {
 	TombstoneQuotes(ctx context.Context, postID string, limit int) (int, bool, error)
 }
 
+// StoryAnswers is stories.Lifecycle: a taken-down post that was the full story of another one leaves that story, or the
+// other post would go on saying that readers added context nobody can read.
+type StoryAnswers interface {
+	AnswerDeleted(ctx context.Context, postID string) (int, error)
+}
+
 // AdminDeps is everything NewAdminServer needs.
 type AdminDeps struct {
 	Staff   StaffStore
@@ -62,6 +68,8 @@ type AdminDeps struct {
 	Audit   AuditLog
 	Posts   PostTakedown
 	Cleanup PostCopyCleanup
+	// Answers is optional.
+	Answers StoryAnswers
 	// Enforcements serves EnforceAccount, ListAppeals and ResolveAppeal.
 	Enforcements StaffEnforcementStore
 	// ReauthMaxAge is how recent the staff member's sign-in (the ID token's auth_time) must be for a decision:
@@ -367,6 +375,12 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 				return nil, logger.RedactErr(fmt.Errorf("moderation: takedown: %w", err), a.UID)
 			}
 			s.cleanupCopies(ctx, c.TargetID)
+			if s.d.Answers != nil {
+				if _, err := s.d.Answers.AnswerDeleted(ctx, c.TargetID); err != nil {
+					// `opsctl takedown-post` finishes it, as it does the copies.
+					slog.WarnContext(ctx, "moderation_story_answer_incomplete", "target", "POST")
+				}
+			}
 		}
 	}
 	res, err := s.d.Cases.ResolveCase(ctx, a, ResolveCaseParams{ID: c.ID, Expected: m.GetExpectedVersion(), Action: action,

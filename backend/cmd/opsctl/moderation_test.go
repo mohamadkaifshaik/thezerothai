@@ -219,7 +219,19 @@ func (f *fakeCleanup) TombstoneQuotes(_ context.Context, id string, _ int) (int,
 	return 1, false, nil
 }
 
+// fakeAnswers is the Full Story step of a takedown: testPostID answered another post.
+type fakeAnswers struct {
+	left []string
+	err  error
+}
+
+func (f *fakeAnswers) AnswerDeleted(_ context.Context, id string) (int, error) {
+	f.left = append(f.left, id)
+	return 1, f.err
+}
+
 type modFixture struct {
+	answers  *fakeAnswers
 	removals *fakeRemovals
 	plat     *fakePlatform
 	copied   *fakeCopied
@@ -242,7 +254,7 @@ type modFixture struct {
 }
 
 func newModFixture() *modFixture {
-	m := &modFixture{ops: &fakeOps{}, mod: &fakeModerator{}, acc: &fakeAccounts{}, sweep: &fakeSweeper{},
+	m := &modFixture{answers: &fakeAnswers{}, ops: &fakeOps{}, mod: &fakeModerator{}, acc: &fakeAccounts{}, sweep: &fakeSweeper{},
 		copied: &fakeCopied{}, cleanup: &fakeCleanup{moreFor: map[string]bool{}}, removals: &fakeRemovals{}, plat: &fakePlatform{},
 		staff: &fakeStaff{}, audit: &memAudit{}}
 	m.sweep.order = &m.order
@@ -260,7 +272,7 @@ func (m *modFixture) run(stdin string, args ...string) (code int, stdout, stderr
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
 		b := &backends{
-			removals: m.removals, communities: m.plat, reports: m.ops, moderator: m.mod, accounts: m.acc, actorSweeper: m.sweep, copied: m.copied, cleanup: m.cleanup,
+			removals: m.removals, communities: m.plat, reports: m.ops, moderator: m.mod, accounts: m.acc, actorSweeper: m.sweep, copied: m.copied, cleanup: m.cleanup, answers: m.answers,
 			postsPlanner: fakePostsPlanner{posts.PurgePlan{Posts: cmp.Or(m.plannedPosts, 7)}},
 			profile: func(context.Context, string) (identity.Profile, error) {
 				return identity.Profile{Status: identity.AccountStatusActive}, nil
@@ -377,6 +389,14 @@ func TestTakedownRestore(t *testing.T) {
 	if !strings.Contains(out, "VISIBLE -> TAKEN_DOWN") {
 		t.Errorf("out=%q", out)
 	}
+	if len(f.answers.left) != 1 || f.answers.left[0] != testPostID || !strings.Contains(out, "no longer stands under the post it answered") {
+		t.Errorf("full story: %v out=%q", f.answers.left, out)
+	}
+	f.answers.err = errors.New("firestore is down")
+	if code, _, stderr = f.run("", "takedown-post", "--project", "dzeroth-dev", "--post", testPostID); code != 1 || !strings.Contains(stderr, "re-run takedown-post") {
+		t.Errorf("a story that kept the post: code=%d stderr=%q", code, stderr)
+	}
+	f.answers.err = nil
 	code, out, _ = f.run("", "restore-post", "--project", "dzeroth-dev", "--post", testPostID)
 	if code != 0 || !strings.Contains(out, "unsuspend-user restores it") {
 		t.Errorf("restore: code=%d out=%q", code, out)

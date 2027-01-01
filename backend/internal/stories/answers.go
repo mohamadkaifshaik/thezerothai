@@ -230,12 +230,12 @@ func (s *Server) answerSource(ctx context.Context, text, original string) (strin
 	return "", nil
 }
 
-// AnswerDeleted takes the note of a deleted post out of its story, with its ratings: it loses its context points and
+// AnswerDeleted takes the note of a post that was deleted or taken down out of its story, with its ratings: it loses its context points and
 // does not count against its author. It answers how many notes it took out (0 or 1).
 func (l *Lifecycle) AnswerDeleted(ctx context.Context, postID string) (int, error) {
 	docs, err := l.client.Collection(nodesCollection).Where("answerPostId", "==", postID).Limit(2).Documents(ctx).GetAll()
 	if err != nil {
-		return 0, fmt.Errorf("stories: find the note of a deleted post: %w", err)
+		return 0, fmt.Errorf("stories: find the note of a removed post: %w", err)
 	}
 	r, op := &firestoreRepo{client: l.client}, &Operator{client: l.client, now: l.now}
 	for _, d := range docs {

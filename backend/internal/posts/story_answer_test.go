@@ -71,7 +71,7 @@ func TestCreate_FullStoryAnswer(t *testing.T) {
 	other := answerInput(key1)
 	other.FullStoryReason = storiesv1.StoryReason_STORY_REASON_MISLEADING
 	_, err = e.create(other)
-	wantAPIError(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED)
+	_ = wantAPIError(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED)
 
 	// A new answer the stories module refuses creates nothing.
 	before := e.repo.postsCount
@@ -109,7 +109,7 @@ func TestCreate_FullStoryAnswerShape(t *testing.T) {
 			t.Errorf("%s: created", name)
 			continue
 		}
-		wantAPIError(t, err, c.code, c.reason)
+		_ = wantAPIError(t, err, c.code, c.reason)
 		if len(f.asked) != 0 || e.repo.createCalls != 0 {
 			t.Errorf("%s: read or wrote something", name)
 		}

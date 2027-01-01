@@ -19,6 +19,7 @@ Full Story: context that people add to a post (what came before, what came after
 | `rules.go`, `decide.go`, `review.go`, `trust.go` | How a note is published, hidden or frozen, and how votes are weighed |
 | `settler.go` | Settles held and frozen notes by the clock, on the cron tick |
 | `lead.go` | The note a feed shows under a post |
+| `answers.go` | A note that is a post: its check before the post, its note after it, its deletion |
 | `outcomes.go` | What follows a published or dismissed note: notifications, and the post's quotes and reposts |
 | `source.go`, `rdap.go` | Checks on a source link, and the age of its domain |
 | `scam.go` | Warning about posts that share a known scam link |
@@ -44,6 +45,7 @@ Full Story: context that people add to a post (what came before, what came after
 - A story is reached only through a post that the caller can see.
 - Feeds never read the notes, only the summary. It holds a copy of the lead note: a transaction that moves a note calls `keepLead`.
 - Nobody is on duty: a state that waits for an operator would wait forever. Ratings or the Settler must end it.
+- An answer's words are the post's. Never put them on the wire to anyone but its author: the post decides who may read it.
 - Points are a ledger. Correct a mistake with a new entry, never by changing an old one.
 
 ## See also

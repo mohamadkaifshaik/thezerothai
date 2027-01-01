@@ -89,6 +89,8 @@ type backends struct {
 	requestPending messaging.RequestPendingChecker
 	// cleanup removes the REPOSTs and tombstones the quote embeds of a taken-down post.
 	cleanup posts.Cleanup
+	// answers takes a taken-down post out of the Full Story it answered.
+	answers moderation.StoryAnswers
 	// copied lists the suspended author's posts that have copies, for suspend-user's copy cleanup (#151).
 	copied posts.CopiedLister
 	// backfiller serves backfill-has-media: the posts repo helper that owns the hasMedia rule.
@@ -267,6 +269,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		requestPending:           msgRepo,
 		moderator:                postsRepo,
 		cleanup:                  postsRepo,
+		answers:                  stories.NewLifecycle(client),
 		copied:                   postsRepo,
 		backfiller:               postsRepo,
 		threadBackfiller:         postsRepo,
