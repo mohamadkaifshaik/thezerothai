@@ -105,11 +105,11 @@ bool isCommunityType(NotificationType type) =>
     ' to your post',
   ),
   NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED => (
-    'Your note is live',
+    'Your context is live',
     '. People found it helpful, so it shows under the post',
   ),
   NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED => (
-    "Your note isn't shown",
+    "Your context isn't shown",
     ". People didn't find it helpful enough this time",
   ),
   _ => null,

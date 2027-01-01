@@ -90,6 +90,8 @@ extension _PostCardStory on PostCard {
     final repo = _storiesRepository(context);
     if (story == null || repo == null || !_fullStoryOn(context)) return null;
     if (!PostContext.shows(story, canRate: false)) return null;
+    // The quote is that context itself: [_contextBlock] says so.
+    if (_isFullStoryOf(story)) return null;
     return PostContext(
       repository: repo,
       postId: _post.embedded.postId,
@@ -148,20 +150,61 @@ extension _PostCardStory on PostCard {
     ),
   );
 
+  /// Whether this quote is the context shown under the post it quotes.
+  bool _isFullStoryOf(st.StorySummary? story) =>
+      story != null &&
+      story.leadNote.answerPostId.isNotEmpty &&
+      story.leadNote.answerPostId == _post.postId;
+
+  /// Opens the composer to answer the row's post with a post of one's own;
+  /// null where the server would refuse the quote: quotes are off, someone
+  /// else's protected post, a members-only post, or a protected viewer.
+  StoryAnswerOpener? _answerWithPost(BuildContext context) {
+    final own = _isOwnRow;
+    if (_post.communityMembersOnly || heldByCommunity(_post)) return null;
+    final profile = context.read<OnboardingBloc>().state.profile;
+    if (profile?.isPrivate ?? false) return null;
+    if (own &&
+        _post.visibility == pbenum.Visibility.VISIBILITY_FOLLOWERS &&
+        _post.author.userId != profile?.userId) {
+      return null;
+    }
+    try {
+      if (!quoteCreationAllowed(context)) return null;
+    } on ProviderNotFoundException {
+      return null;
+    }
+    return (reason) {
+      if (!context.mounted) return;
+      unawaited(
+        context.push(
+          AppRouter.composeFullStoryPath(
+            _storyPostId,
+            reason: reason?.name ?? '',
+          ),
+          extra: quotePreviewOf(view),
+        ),
+      );
+    };
+  }
+
   /// Readers' context above the actions, or the line that asks to rate it;
   /// null for neither. [full] draws the whole note.
   Widget? _contextBlock(BuildContext context, {required bool full}) {
     final story = _rowStory;
     final repo = _storiesRepository(context);
-    if (story == null || repo == null || !_fullStoryOn(context)) return null;
+    if (repo == null || !_fullStoryOn(context)) return null;
     final canRate = watchCanRateStories(context, now: now);
-    if (!PostContext.shows(story, canRate: canRate)) return null;
+    if (story == null || !PostContext.shows(story, canRate: canRate)) {
+      return _isFullStoryOf(_embedStory) ? const StoryAnswerMark() : null;
+    }
     return PostContext(
       repository: repo,
       postId: _storyPostId,
       summary: story,
       canRate: canRate,
       maxLines: full ? null : 4,
+      onAnswer: _answerWithPost(context),
     );
   }
 
@@ -206,6 +249,7 @@ extension _PostCardStory on PostCard {
       repository: repo,
       postId: _storyPostId,
       story: story,
+      onAnswer: _answerWithPost(context),
     );
     if (r == null) return;
     messenger?.showAppSnack('Thanks. Your note is waiting for ratings.');

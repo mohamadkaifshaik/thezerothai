@@ -15,6 +15,7 @@ pb.StorySummary storySummary({
   String lead = 'This is from 2019, not from this week.',
   StoryReason reason = StoryReason.STORY_REASON_OLD_CLIP,
   String leadSource = 'example.org',
+  String leadPost = '',
 }) => pb.StorySummary(
   storyId: id,
   title: title,
@@ -28,7 +29,8 @@ pb.StorySummary storySummary({
       ? null
       : pb.LeadNote(
           nodeId: 'p1',
-          summary: lead,
+          summary: leadPost.isEmpty ? lead : '',
+          answerPostId: leadPost,
           sourceDomain: leadSource,
           reason: reason,
         ),

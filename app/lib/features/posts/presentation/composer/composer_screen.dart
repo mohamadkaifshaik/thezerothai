@@ -30,6 +30,8 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pbenum.dart' as beacons;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_text_action.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/post/card/embedded_post_card.dart';
 import '../../../beacons/domain/beacons_feature_flag.dart';
@@ -63,6 +65,9 @@ import 'composer_cubit.dart';
 import '../drafts/pending_posts_cubit.dart';
 import 'post_sender.dart';
 import '../../../premium/presentation/bloc/subscription_cubit.dart';
+import '../../../stories/domain/stories_feature_flag.dart';
+import '../../../stories/domain/story_labels.dart';
+import '../../../stories/domain/story_reason.dart';
 import '../../../premium/presentation/plus_upsell.dart';
 import '../post_error_messages.dart';
 import '../quote_gate.dart';
@@ -90,6 +95,7 @@ part 'composer_exit_guard.dart';
 part 'composer_pills.dart';
 part 'composer_recent_photos.dart';
 part 'composer_widgets.dart';
+part 'story_answer_fields.dart';
 
 /// Shown when a picked draft could not be opened.
 const kDraftGoneMessage = 'That draft is no longer available.';
@@ -122,6 +128,7 @@ class ComposerScreen extends StatelessWidget {
     super.key,
     this.quoteOfPostId = '',
     this.quotePreview,
+    this.answer,
     this.planId = '',
     this.planPreview,
     this.draftId = '',
@@ -164,6 +171,11 @@ class ComposerScreen extends StatelessWidget {
   /// belongs to another account) opens a new post under a fresh id.
   final String draftId;
   final pb.EmbeddedPost? quotePreview;
+
+  /// `/compose?quote=<id>&story=<reason>`: the quote is the full story of the
+  /// quoted post, for that reason or one still to pick. Only with `full_story`
+  /// on; otherwise an ordinary quote.
+  final ({StoryQuickReason? reason})? answer;
 
   /// The clock the Schedule dialog reads, both for the time it opens on and
   /// for the check on Confirm (null: the device clock). A seam for tests: the
@@ -258,7 +270,12 @@ class ComposerScreen extends StatelessWidget {
     }
     // The audience picker: `communities` on and the caller not
     // protected (the server answers PROTECTED_ACCOUNT to a community post).
+    final answer = featureEnabledSnapshot(context, kFeatureFullStory)
+        ? this.answer
+        : null;
     final communitiesOn =
+        // A full story is for everyone who can see the post.
+        answer == null &&
         featureEnabledSnapshot(context, kFeatureCommunities) &&
         !(profile?.isPrivate ?? false);
     return MultiBlocProvider(
@@ -310,6 +327,7 @@ class ComposerScreen extends StatelessWidget {
                   ),
             author: viewerAuthorSnapshot(profile),
             quoteOfPostId: quoteOfPostId,
+            answer: answer,
             plan: _plansOn(context) ? _askedPlan : null,
             planFlag: _plansOn(context),
             attachments: mediaEnabled ? context.read<AttachmentsCubit>() : null,
@@ -786,6 +804,8 @@ class _ComposerViewState extends State<_ComposerView>
       // The messenger is app-level, so the snackbar outlives this screen.
       if (state.replyPolicyNotApplied) {
         showAppSnack(context, kReplyPolicyNotAppliedMessage);
+      } else if (state.answer != null) {
+        showAppSnack(context, kStoryAnswerPosted);
       }
       return _leave(context);
     }
@@ -821,6 +841,8 @@ class _ComposerViewState extends State<_ComposerView>
               )
             : state.isScheduling || _refusedScheduling(error)
             ? scheduleErrorMessage(error)
+            : state.answer != null && error is StateConflictException
+            ? storyAnswerErrorMessage(error)
             : context.read<ComposerCubit>().quoteOfPostId.isNotEmpty
             ? quoteErrorMessage(error)
             : state.hasPlan
@@ -859,6 +881,8 @@ class _ComposerViewState extends State<_ComposerView>
       decoration: InputDecoration(
         hintText: state.hasPoll
             ? kPollQuestionHint
+            : state.answer != null
+            ? state.answer?.reason?.question ?? 'Tell the full story'
             : isQuote
             ? 'Add a comment'
             // One prompt on every layout.
@@ -1098,7 +1122,11 @@ class _ComposerViewState extends State<_ComposerView>
               body: SafeArea(
                 child: AppMainColumn(
                   child: ComposerFrame(
-                    title: isQuote ? 'Quote' : 'New post',
+                    title: state.answer != null
+                        ? 'Post the full story'
+                        : isQuote
+                        ? 'Quote'
+                        : 'New post',
                     onClose: submitting ? null : () => _requestClose(context),
                     onDrafts: cubit.draftsActive
                         ? () => _openDrafts(context)
@@ -1223,10 +1251,20 @@ class _ComposerViewState extends State<_ComposerView>
               runSpacing: AppSpacing.smd,
               children: pills,
             ),
+          if (state.answer case final answer?)
+            _StoryReasons(
+              selected: answer.reason,
+              onPicked: submitting ? null : cubit.storyReasonPicked,
+            ),
           _field(context, state, isQuote),
           if (widget.mediaEnabled && state.hasAttachments)
             AttachmentGrid(enabled: !submitting),
           if (isQuote) _QuotePreview(preview: widget.quotePreview),
+          if (state.answer != null)
+            _StoryAnswerNote(
+              state: state,
+              onQuoteOnly: submitting ? null : cubit.storyAnswerDropped,
+            ),
           if (state.poll case final poll?)
             ComposerPollBuilder(
               poll: poll,

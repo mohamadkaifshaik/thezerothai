@@ -144,6 +144,7 @@ class _Linked<R extends Object, T extends Object> extends StatefulWidget {
     required this.load,
     required this.builder,
     required this.onTap,
+    this.otherwise,
   });
 
   final String id;
@@ -153,6 +154,9 @@ class _Linked<R extends Object, T extends Object> extends StatefulWidget {
   final Future<T> Function(R repository, String id) load;
   final Widget Function(BuildContext context, T value) builder;
   final VoidCallback onTap;
+
+  /// Drawn instead of the logo card.
+  final Widget Function(BuildContext context, {required bool gone})? otherwise;
 
   @override
   State<_Linked<R, T>> createState() => _LinkedState<R, T>();
@@ -180,6 +184,9 @@ class _LinkedState<R extends Object, T extends Object>
     builder: (context, snapshot) {
       final value = snapshot.hasError ? null : snapshot.data;
       if (value is T) return widget.builder(context, value);
+      if (widget.otherwise case final otherwise?) {
+        return otherwise(context, gone: snapshot.error is NotFoundException);
+      }
       return _LogoCard(
         title: 'dzeroth ${widget.kind}',
         line: snapshot.error is NotFoundException
@@ -190,6 +197,38 @@ class _LinkedState<R extends Object, T extends Object>
         onTap: widget.onTap,
       );
     },
+  );
+}
+
+/// A post known by its id, read as the link cards read theirs: [builder] gets
+/// it as a quote would show it, or null while it loads, when it can't be read
+/// and, with `gone`, when the viewer may not see it (deleted, a block, a
+/// protected account).
+class LinkedPost extends StatelessWidget {
+  const LinkedPost({super.key, required this.id, required this.builder});
+
+  final String id;
+  final Widget Function(
+    BuildContext context,
+    pb.EmbeddedPost? post, {
+    required bool gone,
+  })
+  builder;
+
+  @override
+  Widget build(BuildContext context) => _Linked<PostsRepository, pb.PostView>(
+    key: ValueKey(id),
+    id: id,
+    kind: 'post',
+    onTap: () {},
+    load: (repository, id) => repository.getPost(id),
+    builder: (context, view) {
+      final post = _PostLink._snapshotOf(view);
+      return _PostLink._hidden(context, post) == null
+          ? builder(context, post, gone: false)
+          : builder(context, null, gone: true);
+    },
+    otherwise: (context, {required gone}) => builder(context, null, gone: gone),
   );
 }
 

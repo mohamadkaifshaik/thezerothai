@@ -6,15 +6,22 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
+import '../../../../shared/widgets/post/card/dzeroth_link_card.dart'
+    show LinkedPost;
 import '../../../../shared/widgets/post/card/post_attachment_frame.dart';
 import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
 import '../../domain/story_reason.dart';
 import '../bloc/full_story_cubit.dart';
 import 'full_story_sheet.dart';
+import 'quick_full_story_sheet.dart' show StoryAnswerOpener;
 import 'story_note_row.dart';
 
 /// Full Story under a post, above its actions: the note most people found
@@ -33,6 +40,7 @@ class PostContext extends StatefulWidget {
     required this.summary,
     this.canRate = false,
     this.maxLines,
+    this.onAnswer,
   });
 
   final StoriesRepository repository;
@@ -44,6 +52,9 @@ class PostContext extends StatefulWidget {
 
   /// The lines of the note that are drawn; all of them when null.
   final int? maxLines;
+
+  /// As [showFullStorySheet]'s.
+  final StoryAnswerOpener? onAnswer;
 
   /// Whether a post with [s] has anything to draw here.
   static bool shows(pb.StorySummary s, {required bool canRate}) =>
@@ -73,6 +84,7 @@ class _PostContextState extends State<PostContext> {
       postId: widget.postId,
       summary: _seen?.summary ?? asked,
       toRate: toRate,
+      onAnswer: widget.onAnswer,
     );
     if (!mounted || seen.status != FullStoryStatus.ready) return;
     if (asked == widget.summary) setState(() => _seen = seen);
@@ -120,13 +132,17 @@ class StoryLeadCard extends StatelessWidget {
   static const title = 'Readers added context';
 
   /// The whole card as a screen reader says it.
-  static String spoken(pb.StorySummary s) {
+  static String spoken(pb.StorySummary s, [posts.EmbeddedPost? answer]) {
     final note = s.leadNote;
     return [
       title,
       ?StoryQuickReason.of(note.reason)?.label,
       if (_disputed(s)) 'Disputed',
       if (note.summary.isNotEmpty) note.summary,
+      if (answer != null)
+        [_nameOf(answer), if (answer.text.isNotEmpty) answer.text].join(', ')
+      else if (note.answerPostId.isNotEmpty)
+        'A reader answered with a post',
       if (note.sourceDomain.isNotEmpty) 'Source: ${note.sourceDomain}',
     ].join('. ');
   }
@@ -134,8 +150,27 @@ class StoryLeadCard extends StatelessWidget {
   static bool _disputed(pb.StorySummary s) =>
       s.status == StoryStatus.STORY_STATUS_DISPUTED;
 
+  static String _nameOf(posts.EmbeddedPost post) =>
+      post.author.displayName.isEmpty
+      ? '@${post.author.handle}'
+      : post.author.displayName;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => summary.leadNote.answerPostId.isEmpty
+      ? _card(context)
+      : LinkedPost(
+          id: summary.leadNote.answerPostId,
+          builder: (context, post, {required gone}) =>
+              _card(context, answer: post, loading: post == null && !gone),
+        );
+
+  /// [answer] is the post that is the note, once it is read; one its reader
+  /// may not see leaves only the way to the full story.
+  Widget _card(
+    BuildContext context, {
+    posts.EmbeddedPost? answer,
+    bool loading = false,
+  }) {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final note = summary.leadNote;
@@ -144,7 +179,7 @@ class StoryLeadCard extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: '${spoken(summary)}. See full story',
+      label: '${spoken(summary, answer)}. See full story',
       excludeSemantics: true,
       onTap: onTap,
       child: PostAttachmentFrame(
@@ -194,6 +229,11 @@ class StoryLeadCard extends StatelessWidget {
                   style: AppTextStyles.dzBody(theme),
                 ),
               ],
+              if (answer != null || loading) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _AnswerLine(post: answer, maxLines: maxLines ?? 6),
+                const SizedBox(height: 2),
+              ],
               const SizedBox(height: AppSpacing.actionGap),
               Text.rich(
                 TextSpan(
@@ -215,6 +255,129 @@ class StoryLeadCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The post that is the note, small: its first photo (or its author), who
+/// wrote it and what it says. The same height while it loads.
+class _AnswerLine extends StatelessWidget {
+  const _AnswerLine({required this.post, required this.maxLines});
+
+  final posts.EmbeddedPost? post;
+  final int maxLines;
+
+  static const _leading = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final post = this.post;
+    final photo = post == null || post.media.isEmpty
+        ? ''
+        : post.media.first.thumbUrl;
+    final tick = post == null
+        ? null
+        : verifiedKindOf(
+            brand: post.author.verified,
+            subscriber: post.author.subscriptionVerified,
+          );
+    final nameStyle = theme.textTheme.titleSmall;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _leading),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox.square(
+            dimension: _leading,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.thumb),
+              child: post == null
+                  ? ColoredBox(color: context.appColors.tealTint)
+                  : photo.isNotEmpty
+                  ? AppNetworkImage(
+                      photo,
+                      expand: true,
+                      decodeWidth:
+                          (_leading *
+                                  2 *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                    )
+                  : Center(
+                      child: AppAvatar(
+                        url: post.author.avatarUrl,
+                        radius: _leading / 2,
+                        name: StoryLeadCard._nameOf(post),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.smd),
+          Expanded(
+            child: post == null
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              StoryLeadCard._nameOf(post),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: nameStyle,
+                            ),
+                          ),
+                          if (tick != null) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            VerifiedBadge(kind: tick, nameStyle: nameStyle),
+                          ],
+                        ],
+                      ),
+                      if (post.text.isNotEmpty)
+                        Text(
+                          post.text,
+                          maxLines: maxLines,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.dzBody(theme),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// On a post that is somebody's full story and that readers found helpful: the
+/// post it quotes shows it, so it says what it became instead of itself again.
+class StoryAnswerMark extends StatelessWidget {
+  const StoryAnswerMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.smd),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            DzIcon(DzIcons.book, size: 18, color: context.appColors.accentText),
+            const SizedBox(width: AppSpacing.actionGap),
+            Expanded(
+              child: Text(
+                'Readers found this full story helpful',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

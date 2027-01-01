@@ -13,6 +13,7 @@ import '../../../features/posts/presentation/drafts/drafts_screen.dart';
 import '../../../features/posts/presentation/media_viewer/post_photo_screen.dart';
 import '../../../features/posts/presentation/composer/reply_composer_screen.dart';
 import '../../../features/search/presentation/explore_feed_viewer_screen.dart';
+import '../../../features/stories/domain/story_reason.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../app_router.dart';
 import '../shell_framed_page.dart';
@@ -96,6 +97,12 @@ GoRoute buildComposeRoute() => GoRoute(
     final draft = state.uri.queryParameters['draft'] ?? '';
     final community = state.uri.queryParameters['community'] ?? '';
     final quoteId = _postIdPattern.hasMatch(quote) ? quote : '';
+    // `&story=`, empty or the name of a reason: the full story of the quoted
+    // post.
+    final story = state.uri.queryParameters['story'];
+    final answer = quoteId.isEmpty || story == null
+        ? null
+        : (reason: StoryQuickReason.values.asNameMap()[story]);
     // A failed background post being edited (the status row's Edit).
     final seed = state.extra is PostEditSeed
         ? state.extra as PostEditSeed
@@ -129,13 +136,18 @@ GoRoute buildComposeRoute() => GoRoute(
           child: ComposerRouteFrame(
             pageKey: state.pageKey,
             reply: false,
-            semanticLabel: quoteId.isEmpty ? 'New post' : 'Quote',
+            semanticLabel: quoteId.isEmpty
+                ? 'New post'
+                : answer != null
+                ? 'Post the full story'
+                : 'Quote',
             editor: ComposerScreen(
               // Only a well-formed community id (19 digits) preselects
               // one.
               communityId: _postIdPattern.hasMatch(community) ? community : '',
               // Only a well-formed post id (19 digits) starts a quote.
               quoteOfPostId: quoteId,
+              answer: answer,
               // Only a well-formed draft id (16 lower-case hex) opens a
               // draft; an unknown one starts a new post (it never adopts
               // the id).

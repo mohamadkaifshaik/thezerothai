@@ -163,20 +163,28 @@ class _NoteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
+    // A full story is a post of its own; a note opens the post it is about.
+    final answer = node.node.answerPostId;
+    final opens = answer.isEmpty ? node.postId : answer;
     final live =
         node.node.status == StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED;
     final line = [
       myNoteStatus(node.node.status),
       if (node.contextPoints > 0) '+${node.contextPoints} points',
       if (node.node.sourceUrl.isNotEmpty) sourceChipLabel(node.node),
-      if (node.showsAuthor) 'With your name' else 'Without your name',
+      if (answer.isNotEmpty)
+        'Your post'
+      else if (node.showsAuthor)
+        'With your name'
+      else
+        'Without your name',
     ].join(' · ');
     return MergeSemantics(
       child: Semantics(
-        button: node.postId.isNotEmpty,
+        button: opens.isNotEmpty,
         child: AppInkWell(
           key: ValueKey('my-note-${node.node.nodeId}'),
-          onTap: node.postId.isEmpty ? null : () => onOpen(node.postId),
+          onTap: opens.isEmpty ? null : () => onOpen(opens),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,

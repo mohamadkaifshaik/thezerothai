@@ -16,11 +16,12 @@ upgrade of 2026-12-28 moved the entry point into the post's action row, made the
 added contributor recognition behind its own flag, `FEATURE_STORY_REWARDS` (wire name `story_rewards`, off everywhere).
 On 2027-01-01 the app replaced the timeline with one list and the three rating buttons with one row ("The notes"), and
 because no operator works the queue, the rules changed so that ratings alone settle everything, context moved under the
-post ("Under the post") and the Full Story page, the notes-to-rate list and three notifications were added. The rules
-below are as of then.
+post ("Under the post") and the Full Story page, the notes-to-rate list and three notifications were added. The same day
+a post of one's own became a second kind of context ("Answering with a post"). The rules below are as of then.
 
 - `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode,
   ListNotesToRate, and behind `story_rewards` GetContributorStats, ListMyStoryNodes, RecordStoryRead).
+  `CreatePostRequest.full_story_reason` publishes a quote as the full story of the post it quotes.
   Every call on a story names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
   a `StorySummary` (id, title, status, published and pending note counts, the lead note) on every post producer.
 - `backend/internal/stories`: Firestore layout `stories/{id}`, `storyNodes/{id}`, `storyNodeVotes/{nodeId}_{uid}`,
@@ -44,6 +45,37 @@ below are as of then.
   transaction that moves a note keeps it right: a vote, a report, the Settler, an operator and an erasure. When the lead
   leaves, the next best is read in the same transaction.
 
+## Answering with a post
+
+"Post the full story" answers a post with a post of one's own: a quote, with up to 20 photos or a video, under its author's
+name. It is an ordinary quote everywhere (profile, feeds, replies), and it is a note of the original's story too.
+
+- **Writing it** is the quote composer (`/compose?quote=<id>&story=<reason>`) with the six reasons on top and the reason's
+  question in the field. Post needs a reason and 15 characters. "Just quote" drops the reason and keeps the words.
+- **The ways there**: the quick form, which passes on the reason already picked, and the Full Story sheet, beside "Write a
+  note". Neither offers it where the server would refuse the quote: `quotes` off, a members-only post, somebody else's
+  protected post, a protected viewer. Those still take a note.
+- **The rules are those of a note**: the identity and 7-day gate, the daily limit, the story's room, the ratings that publish it
+  and take it down. An account adds one answer per post; its notes have their own places beside it. A protected account
+  can't answer (`answer_protected`), since few readers could see the post. Its words can't be edited either, as no post's can.
+- **All or nothing.** CreatePost checks every rule first (`PrepareAnswer`, a dry run of AddStoryNode) and posts nothing when one
+  fails: the author chooses between fixing it and a plain quote. The post and the work that adds its note commit together
+  (outbox kind `story_answer`); the note is added right after, or by the sweep. Only a story that closed in
+  between (a scam warning, the last place taken) leaves the post a plain quote.
+- **Its source** is the first link in the post that leads outside dzeroth, checked like a note's. A link that fails the check is
+  not an error: the answer then counts as one without a link and needs more ratings.
+- **Readers see the post itself, never a copy of its words.** The wire names it (`answer_post_id`, with an empty `summary`) and the
+  app reads it as the reader: a block, a protected account or a removal hides it. Under the original stand its first photo,
+  its author and its words; the sheet and the page of notes to rate show it whole, and a tap opens it. Where it can't be
+  read, the lead note says only "Readers added context" and the page of notes to rate leaves it out.
+- **On the answer itself** the context of the quoted post would be the answer again, so it says "Readers found this full story
+  helpful" instead.
+- **Deleting the post**, or a moderator taking it down (the console and `opsctl takedown-post`), takes its note out of the story
+  with its ratings and points (`AnswerDeleted`). A deletion is retried until that is done; a takedown that could not finish it
+  says so, and running `opsctl takedown-post` again does. It does not count against the author, who may answer again, and
+  `restore-post` brings the post back as a plain quote.
+- It is rated knowing who wrote it, unlike a note. That is the price of a post: its author is part of it.
+
 ## The Full Story page
 
 `/full-story`, from the drawer and the rail's More menu: the notes that wait for ratings, each under its post
@@ -58,7 +90,7 @@ ratings.
 - A row too narrow for all its actions gives up the views stat, so it stays on one line.
 - Replies have no book; there, and on a card without an action row, "Add Full Story" is in the menu. A repost row adds
   to its original's story.
-- **The form** (`QuickFullStorySheet`) needs a quick reason and 15 characters. No reason is preset: it labels the note for
+- **The form** (`QuickFullStorySheet`) offers "Post the full story" first. A note needs a quick reason and 15 characters. No reason is preset: it labels the note for
   every reader. Each asks its own question, since "What is missing?" got comments. It also settles the story type and the
   side the server files the note under, which nobody is asked about or shown:
 
@@ -115,7 +147,7 @@ ratings.
 
 ## What people are told (`full_story`)
 
-- The note's author, once when it is published and once when it is dismissed. The post's author, once per post, when
+- The author of a note or an answer, once when it is published and once when it is dismissed. The post's author, once per post, when
   context first stands under it (not about their own note). Raters decided it together, so none of the three names
   anyone. Each opens the post.
 - The follow-up (`outcomes.go`) is staged in the outbox by the transaction that moved the note, tried right after it, and
@@ -244,6 +276,9 @@ or device token is stored anywhere.
 - `internal/stories/outcomes_integration_test.go`: who is told what and once, a failed follow-up left in the outbox, a
   quote that gets the story, the lead note and its successor after a withdrawal and an erasure, the Settler's clock, and
   the pages of notes in review.
+- `internal/stories/answers_integration_test.go`, `internal/posts/story_answer_test.go` and
+  `internal/apiserver/story_answer_chain_integration_test.go`: a post that answers, over the real API too: its rules, a
+  replay, a join that failed and is retried, its source, who may see it, and its deletion.
 - `internal/stories/rewards_integration_test.go`: the award, freeze, republish and reject cycle with the ledger checked
   against the totals at every step, votes arriving together on the boundary, the fold of opens run twice, a milestone
   whose notification failed, paging, the guardrail, erasure and export.
@@ -251,8 +286,8 @@ or device token is stored anywhere.
   them.
 - Explore's misleading filter, including its fail-closed path: `internal/search/explore_misleading_test.go`.
 - App: `test/features/stories/` (labels, tones, loading, offline retry, a 320 dp screen, the quick form, the Full Story
-  page, recognition), `test/shared/widgets/post/card/post_card_full_story_test.dart` (the context under a post, its
-  quotes and reposts, the line that asks for ratings), `test/looks/full_story_look_test.dart` (pictures on phone, tablet and desktop, large text,
+  page, recognition; `story_answer_test.dart` for answering with a post), `test/shared/widgets/post/card/post_card_full_story_test.dart` (the context under a post, its
+  quotes and reposts, the line that asks for ratings), `test/looks/full_story_look_test.dart` and `story_answer_look_test.dart` (pictures on phone, tablet and desktop, large text,
   contrast, spoken labels, keyboard focus) and `test/features/articles/data/rpc_articles_repository_test.dart` (an Article's scam story).
 - Load: `loadtest/scenarios/full_story.js` (k6 against the emulators; not run in CI).
 - `TestStoryVoteClaimsTTLFieldIsInTerraform` keeps the Terraform TTL entry and the code in step.
@@ -264,6 +299,11 @@ or device token is stored anywhere.
   already.
 - A note published before the lead note existed shows "Readers added context" without its words until the next vote on
   one of its story's notes.
+- An answer under a post is read when its card is first drawn: one GetPost, kept five minutes, like a link card's.
+- While the author of an answer is suspended or has made their account protected, the original still says "Readers added
+  context", with the way to the full story and without the post.
+- An answer's author is known while it is rated, so people can rate the person. The rules on who counts (followers, networks,
+  one's own side) are what stands against that.
 - A feed answers from a summary cached for 30 seconds per instance, so a note that was just published or withdrawn can take
   that long to follow. The reader who rated it sees it at once.
 - Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched, and

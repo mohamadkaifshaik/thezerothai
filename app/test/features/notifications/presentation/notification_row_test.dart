@@ -123,12 +123,12 @@ void main() {
       ),
       (
         NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED,
-        'Your note is live. People found it helpful, so it shows under the '
+        'Your context is live. People found it helpful, so it shows under the '
             'post, Free phones!',
       ),
       (
         NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED,
-        "Your note isn't shown. People didn't find it helpful enough this "
+        "Your context isn't shown. People didn't find it helpful enough this "
             'time, Free phones!',
       ),
     ]) {

@@ -9,12 +9,14 @@ import '../../../core/storage/after_server.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ContentLabel, ReplyPolicy;
+import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart' show StoryReason;
 import '../../timeline/data/timeline_store.dart';
 import '../../timeline/domain/feed_key.dart';
 import '../../communities/domain/communities_feature_flag.dart'
     show kFeatureCommunities;
 import '../../beacons/domain/beacons_feature_flag.dart'
     show kFeaturePostBeaconEmbed;
+import '../../stories/domain/stories_feature_flag.dart' show kFeatureFullStory;
 import '../domain/composer_attachment_rules.dart' show kFeaturePolls;
 import '../domain/composer_draft.dart' show DraftPoll;
 import '../domain/content_label.dart'
@@ -116,6 +118,7 @@ class PostsRepository {
     DraftPoll? poll,
     String communityId = '',
     String beaconId = '',
+    StoryReason fullStoryReason = StoryReason.STORY_REASON_UNSPECIFIED,
   }) async {
     final session = _store.session;
     final response = await _gate.run(
@@ -141,6 +144,11 @@ class PostsRepository {
           // Set only for a post that shares one of the caller's plans
           // (`post_beacon_embed`): never with a reply, quote or poll.
           beaconId: beaconId.isEmpty ? null : beaconId,
+          // Set only for a quote that is the full story of what it quotes.
+          fullStoryReason:
+              fullStoryReason == StoryReason.STORY_REASON_UNSPECIFIED
+              ? null
+              : fullStoryReason,
         ),
       ),
       requires: [
@@ -150,6 +158,8 @@ class PostsRepository {
         if (poll != null) kFeaturePolls,
         if (communityId.isNotEmpty) kFeatureCommunities,
         if (beaconId.isNotEmpty) kFeaturePostBeaconEmbed,
+        if (fullStoryReason != StoryReason.STORY_REASON_UNSPECIFIED)
+          kFeatureFullStory,
         // Only a chosen audience needs the flag; UNSPECIFIED never does.
         if (replyPolicy != ReplyPolicy.REPLY_POLICY_UNSPECIFIED)
           kFeatureReplyAudience,

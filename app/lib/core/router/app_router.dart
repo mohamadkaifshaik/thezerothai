@@ -322,6 +322,11 @@ class AppRouter {
   static String composeQuotePath(String postId) =>
       '$composePath?quote=${Uri.encodeQueryComponent(postId)}';
 
+  /// The quote composer opened to publish the full story of [postId], for the
+  /// reason named [reason] or one still to pick.
+  static String composeFullStoryPath(String postId, {String reason = ''}) =>
+      '${composeQuotePath(postId)}&story=${Uri.encodeQueryComponent(reason)}';
+
   /// The composer with the caller's plan [beaconId] attached:
   /// `/compose?plan=<id>` (a post that shares the plan, behind
   /// `post_beacon_embed`). Pass the plan's `BeaconPreview` as `extra` for the

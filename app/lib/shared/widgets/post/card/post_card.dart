@@ -53,6 +53,8 @@ import '../../../../features/search/domain/search_feature_flags.dart';
 import '../../../../features/search/domain/search_query.dart';
 import '../../../../features/search/domain/search_routes.dart';
 import '../../../../features/search/domain/search_results_tab.dart';
+import '../../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../../features/posts/presentation/quote_gate.dart';
 import '../../../../features/stories/data/stories_repository.dart';
 import '../../../../features/stories/domain/stories_feature_flag.dart';
 import '../../../../features/stories/domain/story_labels.dart';
@@ -70,6 +72,9 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as st;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ContentLabel, PostKind;
+import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
+    as pbenum
+    show Visibility;
 import '../../../format/relative_time.dart';
 import '../../primitives/display/app_avatar.dart';
 import '../../primitives/display/app_badge.dart';

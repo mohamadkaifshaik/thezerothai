@@ -125,12 +125,12 @@ import 'notification_location.dart';
     icon: DzIcons.book,
   ),
   kNotificationTypeStoryNotePublished => (
-    title: 'Your note is live',
-    action: 'People found your context helpful',
+    title: 'Your context is live',
+    action: 'People found it helpful',
     icon: DzIcons.book,
   ),
   kNotificationTypeStoryNoteDeclined => (
-    title: "Your note isn't shown",
+    title: "Your context isn't shown",
     action: "People didn't find it helpful enough this time",
     icon: DzIcons.book,
   ),

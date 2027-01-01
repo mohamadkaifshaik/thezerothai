@@ -3,9 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
@@ -17,14 +20,20 @@ import '../../domain/stories_feature_flag.dart';
 import '../../domain/story_labels.dart';
 import '../../domain/story_reason.dart';
 
+/// Opens the composer to answer a post with a post of one's own, for a reason
+/// already picked or none.
+typedef StoryAnswerOpener = void Function(StoryQuickReason? reason);
+
 /// Opens the quick "add context" form for [postId]. [story] is the post's
-/// story when it has one. Resolves to the new note (it waits in Pending
-/// Review), or null when the form was closed.
+/// story when it has one. Resolves to the new note (it waits for ratings), or
+/// null when the form was closed. With [onAnswer] it also offers to post the
+/// full story instead, which closes the form first.
 Future<pb.AddStoryNodeResponse?> showQuickFullStorySheet(
   BuildContext context, {
   required StoriesRepository repository,
   required String postId,
   pb.StorySummary? story,
+  StoryAnswerOpener? onAnswer,
 }) {
   final rewards = storyRewardsOn(context);
   return showAppSheet<pb.AddStoryNodeResponse>(
@@ -36,6 +45,7 @@ Future<pb.AddStoryNodeResponse?> showQuickFullStorySheet(
       postId: postId,
       story: story,
       showPoints: rewards,
+      onAnswer: onAnswer,
     ),
   );
 }
@@ -60,6 +70,7 @@ class QuickFullStorySheet extends StatefulWidget {
     required this.postId,
     this.story,
     this.showPoints = false,
+    this.onAnswer,
   });
 
   final StoriesRepository repository;
@@ -68,6 +79,9 @@ class QuickFullStorySheet extends StatefulWidget {
 
   /// Say what a helpful note earns (`story_rewards`).
   final bool showPoints;
+
+  /// Null where a post can't answer (quotes are off, a protected account).
+  final StoryAnswerOpener? onAnswer;
 
   @override
   State<QuickFullStorySheet> createState() => _QuickFullStorySheetState();
@@ -207,6 +221,19 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Add Full Story', style: theme.textTheme.titleLarge),
+            if (widget.onAnswer case final onAnswer?) ...[
+              const SizedBox(height: AppSpacing.smd),
+              _PostInstead(
+                onTap: _sending
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        onAnswer(_reason);
+                      },
+              ),
+              const SizedBox(height: AppSpacing.smd),
+              Text('Or write a note', style: theme.textTheme.titleSmall),
+            ],
             const SizedBox(height: AppSpacing.xs),
             Text('Pick a reason. It labels your note.', style: muted),
             const SizedBox(height: AppSpacing.sm),
@@ -319,6 +346,65 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
               style: muted,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The other way to add context: a post of one's own, with photos or a video.
+class _PostInstead extends StatelessWidget {
+  const _PostInstead({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    const title = 'Post the full story';
+    const line = 'With photos or a video, under your name';
+    return Semantics(
+      button: true,
+      label: '$title. $line',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: colors.tealTint,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: AppInkWell(
+          key: const ValueKey('quick-story-post'),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.smd),
+            child: Row(
+              children: [
+                DzIcon(DzIcons.image, color: colors.accentText),
+                const SizedBox(width: AppSpacing.smd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: theme.textTheme.titleSmall),
+                      Text(
+                        line,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                DzIcon(
+                  DzIcons.chevronRight,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

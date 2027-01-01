@@ -5,6 +5,8 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart'
+    show StoryReason;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/posts_fixtures.dart';
@@ -99,6 +101,7 @@ class FakePostsServer extends Fake implements PostsRepository {
     String communityId = '',
     String beaconId = '',
     ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
+    StoryReason fullStoryReason = StoryReason.STORY_REASON_UNSPECIFIED,
   }) async {
     receivedKeys.add(idempotencyKey);
     if (refusals.isNotEmpty) throw refusals.removeAt(0);
@@ -107,7 +110,7 @@ class FakePostsServer extends Fake implements PostsRepository {
     final body =
         'post|$text|${mediaIds.join(',')}|${mediaAltTexts.join(',')}'
         '|${replyPolicy.value}|${poll?.choices.join(',')}|$communityId'
-        '|$beaconId|${contentLabel.value}';
+        '|$beaconId|${contentLabel.value}|${fullStoryReason.value}';
     final seen = _byKey['post:$idempotencyKey'];
     if (seen != null) {
       if (seen.body != body) {

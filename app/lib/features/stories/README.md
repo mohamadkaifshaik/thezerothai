@@ -28,12 +28,14 @@ Full Story: notes that add context to a post, votes on them, and recognition for
 ## How to extend
 
 - **A new action on a note:** `FullStoryCubit`, then `story_note_row.dart` (its menu) or `story_rating_row.dart`.
+- **Answering with a post:** the quote composer does it (`posts/presentation/composer/story_answer_fields.dart`); `post_card_story.dart` decides where it is offered.
 - **A new reason:** `story_reason.dart`: its label, its question and where the server files it.
 
 ## Watch out
 
 - Other features show its widgets: a post shows its context through `PostContext`. Wrap links with `story_guards.dart`.
 - Every call names the post through which the story was opened.
+- A note with an `answerPostId` is a post: draw it with `LinkedPost`, which reads it as the viewer and says when it is gone.
 
 ## See also
 

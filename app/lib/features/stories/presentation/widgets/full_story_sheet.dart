@@ -22,14 +22,15 @@ import 'story_note_row.dart';
 /// Opens [postId]'s Full Story: one list, the published notes first and then
 /// the ones people still rate, with "Add context" at the bottom. [summary] is
 /// what the feed already knows; the sheet loads the rest. [toRate] says it was
-/// opened to rate notes, not to read them. Answers how the story stood when it
-/// closed.
+/// opened to rate notes, not to read them. [onAnswer] offers to post the full
+/// story beside writing a note. Answers how the story stood when it closed.
 Future<FullStoryState> showFullStorySheet(
   BuildContext context, {
   required StoriesRepository repository,
   required String postId,
   required pb.StorySummary summary,
   bool toRate = false,
+  StoryAnswerOpener? onAnswer,
   DateTime? now,
 }) async {
   final cubit = FullStoryCubit(
@@ -45,7 +46,12 @@ Future<FullStoryState> showFullStorySheet(
     semanticLabel: 'Full story',
     builder: (_) => BlocProvider(
       create: (_) => cubit, // closed with the sheet; its state stays readable
-      child: FullStorySheet(repository: repository, postId: postId, now: now),
+      child: FullStorySheet(
+        repository: repository,
+        postId: postId,
+        onAnswer: onAnswer,
+        now: now,
+      ),
     ),
   );
   return cubit.state;
@@ -56,11 +62,15 @@ class FullStorySheet extends StatefulWidget {
     super.key,
     required this.repository,
     required this.postId,
+    this.onAnswer,
     this.now,
   });
 
   final StoriesRepository repository;
   final String postId;
+
+  /// Null where a post can't answer.
+  final StoryAnswerOpener? onAnswer;
 
   /// The time the notes' ages are counted from; the clock's when null.
   final DateTime? now;
@@ -147,12 +157,15 @@ class _FullStorySheetState extends State<FullStorySheet> {
                       AppSpacing.md,
                       AppSpacing.md,
                     ),
-                    child: AppPillButton(
-                      key: const ValueKey('full-story-add'),
-                      label: 'Add context',
-                      icon: DzIcons.plus,
-                      stretch: true,
-                      onPressed: widget.postId.isEmpty ? null : _add,
+                    child: _AddButtons(
+                      onNote: widget.postId.isEmpty ? null : _add,
+                      onPost: switch (widget.onAnswer) {
+                        final onAnswer? when widget.postId.isNotEmpty => () {
+                          Navigator.of(context).pop();
+                          onAnswer(null);
+                        },
+                        _ => null,
+                      },
                     ),
                   ),
                 ),
@@ -160,6 +173,56 @@ class _FullStorySheetState extends State<FullStorySheet> {
           ],
         );
       },
+    );
+  }
+}
+
+/// The ways to add context: a note, and with [onPost] a post of one's own.
+class _AddButtons extends StatelessWidget {
+  const _AddButtons({required this.onNote, required this.onPost});
+
+  final VoidCallback? onNote;
+  final VoidCallback? onPost;
+
+  /// Side by side from here on; stacked in less, and with large text.
+  static const _sideBySide = 340.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPost = this.onPost;
+    final note = AppPillButton(
+      key: const ValueKey('full-story-add'),
+      label: onPost == null ? 'Add context' : 'Write a note',
+      icon: onPost == null ? DzIcons.plus : null,
+      variant: onPost == null
+          ? AppButtonVariant.primary
+          : AppButtonVariant.outline,
+      stretch: true,
+      onPressed: onNote,
+    );
+    if (onPost == null) return note;
+    final post = AppPillButton(
+      key: const ValueKey('full-story-post'),
+      label: 'Post the full story',
+      stretch: true,
+      onPressed: onPost,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth >= _sideBySide &&
+              MediaQuery.textScalerOf(context).scale(1) <= 1.15
+          ? Row(
+              spacing: AppSpacing.sm,
+              children: [
+                Expanded(flex: 4, child: note),
+                Expanded(flex: 5, child: post),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.sm,
+              children: [post, note],
+            ),
     );
   }
 }

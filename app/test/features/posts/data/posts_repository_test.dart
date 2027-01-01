@@ -18,6 +18,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPolicy;
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fakes/fake_transport.dart';
@@ -123,6 +124,41 @@ void main() {
       expect((await store.read(FeedKey.user('me'))).entries, isEmpty);
     },
   );
+
+  test('the full story of a post goes with its reason, and not at all once '
+      'the server said Full Story is off', () async {
+    answer = (_) => pb.CreatePostResponse(post: postView(9, authorId: 'me'));
+    Future<void> post(String key) => repo.createPost(
+      idempotencyKey: key,
+      text: 'the whole video',
+      quoteOfPostId: postId(5),
+      fullStoryReason: StoryReason.STORY_REASON_OLD_CLIP,
+    );
+
+    await post('k1');
+    final sent = requests.single as pb.CreatePostRequest;
+    expect(sent.quoteOfPostId, postId(5));
+    expect(sent.fullStoryReason, StoryReason.STORY_REASON_OLD_CLIP);
+
+    await repo.createPost(idempotencyKey: 'k2', text: 'plain');
+    expect(
+      (requests.last as pb.CreatePostRequest).hasFullStoryReason(),
+      isFalse,
+    );
+
+    gate.recordDisabled(
+      const FeatureDisabledException('off', feature: 'full_story'),
+    );
+    await expectLater(post('k3'), throwsA(isA<FeatureDisabledException>()));
+    expect(requests, hasLength(2));
+    // An ordinary quote still goes.
+    await repo.createPost(
+      idempotencyKey: 'k4',
+      text: 'plain',
+      quoteOfPostId: postId(5),
+    );
+    expect(requests, hasLength(3));
+  });
 
   test('a post created while the session ends is not written back', () async {
     await seed(const FeedKey.home(), [5]);

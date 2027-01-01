@@ -1,14 +1,20 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/post/card/dzeroth_link_card.dart'
+    show LinkedPost;
+import '../../../../shared/widgets/post/card/embedded_post_card.dart';
 import '../../../../shared/widgets/post/card/post_attachment_frame.dart';
+import '../../../../shared/widgets/post/gates/unavailable_post_box.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -50,10 +56,15 @@ class StoryNoteRow extends StatelessWidget {
   String? get _standing {
     if (_held) return 'Many ratings came at once. On hold for about an hour.';
     if (!node.authoredByViewer) return null;
-    if (!_published) return 'Others rate your note.';
+    if (!_published) {
+      return node.answerPostId.isEmpty
+          ? 'Others rate your note.'
+          : 'Others rate your post.';
+    }
     return [
       if (node.helpfulCount > 0) '${node.helpfulCount} rated helpful',
-      if (!node.hasAuthor()) 'Shown without your name',
+      if (!node.hasAuthor() && node.answerPostId.isEmpty)
+        'Shown without your name',
     ].join(' · ');
   }
 
@@ -75,9 +86,14 @@ class StoryNoteRow extends StatelessWidget {
         children: [
           _Header(node: node, now: now ?? DateTime.now(), onReport: onReport),
           _Labels(node: node),
-          Text(node.summary, style: AppTextStyles.dzBody(theme)),
-          const SizedBox(height: AppSpacing.sm),
-          _Source(node: node),
+          if (node.answerPostId.isNotEmpty)
+            _Answer(node: node)
+          else ...[
+            Text(node.summary, style: AppTextStyles.dzBody(theme)),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (node.answerPostId.isEmpty || node.sourceUrl.isNotEmpty)
+            _Source(node: node),
           if (standing == null)
             StoryRatingRow(node: node, onRate: onRate)
           else if (standing.isEmpty)
@@ -117,8 +133,12 @@ class _Header extends StatelessWidget {
     final colors = context.appColors;
     final muted = AppTextStyles.dzBody(theme)
         .copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final author = node.hasAuthor() ? node.author : null;
-    final name = author == null
+    // A post says itself who wrote it.
+    final answer = node.answerPostId.isNotEmpty;
+    final author = node.hasAuthor() && !answer ? node.author : null;
+    final name = answer
+        ? (node.authoredByViewer ? 'Your post' : "A reader's post")
+        : author == null
         ? (node.authoredByViewer ? 'Your note' : 'Community member')
         : author.displayName.isEmpty
         ? '@${author.handle}'
@@ -222,6 +242,31 @@ class _Header extends StatelessWidget {
   Future<void> _report(BuildContext context) async {
     if (await confirmReportNote(context)) onReport();
   }
+}
+
+/// The post that is the note, as a quote would show it; a tap opens it.
+class _Answer extends StatelessWidget {
+  const _Answer({required this.node});
+
+  final pb.StoryNode node;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
+    child: LinkedPost(
+      id: node.answerPostId,
+      builder: (context, post, {required gone}) => post != null
+          ? EmbeddedPostCard(
+              embedded: post,
+              spokenAs: 'Post',
+              maxTextLines: 12,
+              onTap: () => context.push(AppRouter.postPath(node.answerPostId)),
+            )
+          : UnavailablePostBox(
+              message: gone ? "This post isn't available" : 'Loading the post…',
+            ),
+    ),
+  );
 }
 
 /// Why the note was added, and its author's tier.

@@ -86,6 +86,7 @@ class ComposerState {
     this.communityNotApplied = false,
     this.sessionEnded = false,
     this.plan,
+    this.answer,
   });
 
   final PostDraft draft;
@@ -179,6 +180,10 @@ class ComposerState {
   /// (FEATURE_DISABLED `post_beacon_embed`) the same way.
   final DraftPlan? plan;
 
+  /// Set while the quote is to be published as the full story of the post it
+  /// quotes (`CreatePost.full_story_reason`), with the reason once picked.
+  final ({StoryQuickReason? reason})? answer;
+
   bool get hasPlan => plan != null;
 
   /// [plan]'s id, empty for none.
@@ -188,6 +193,12 @@ class ComposerState {
   bool get isSubmitting => status == ComposerStatus.submitting;
   bool get canSubmit {
     if (status != ComposerStatus.editing || sessionEnded) return false;
+    // A full story says why and what, photos or not.
+    final answer = this.answer;
+    if (answer != null &&
+        (answer.reason == null || !storySummaryLongEnough(draft.text))) {
+      return false;
+    }
     // A poll needs its question (the post text) and every rule to hold; it
     // never travels with photos.
     final poll = this.poll;
@@ -224,6 +235,8 @@ class ComposerState {
     bool? communityNotApplied,
     bool? sessionEnded,
     DraftPlan? plan,
+    ({StoryQuickReason? reason})? answer,
+    bool clearAnswer = false,
     bool clearPlan = false,
     bool clearSendConflict = false,
     bool clearPoll = false,
@@ -260,5 +273,6 @@ class ComposerState {
     communityNotApplied: communityNotApplied ?? this.communityNotApplied,
     sessionEnded: sessionEnded ?? this.sessionEnded,
     plan: clearPlan ? null : (plan ?? this.plan),
+    answer: clearAnswer ? null : (answer ?? this.answer),
   );
 }

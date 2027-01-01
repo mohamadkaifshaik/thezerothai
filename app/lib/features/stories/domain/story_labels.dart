@@ -61,10 +61,25 @@ String storyErrorMessage(AppException error) => switch (error) {
     'link_not_allowed' =>
       "Only the post's author can add it to an existing story.",
     'story_locked' => "Context can't be added to a scam warning.",
+    'answer_protected' =>
+      'Your posts are protected, so readers could not see this one. Add a '
+          'note instead.',
     _ => "That can't be done right now. Please try again later.",
   },
   _ => error.message,
 };
+
+/// What a post that was to be the full story was refused for: nothing was
+/// posted.
+String storyAnswerErrorMessage(StateConflictException error) =>
+    error.reason == 'already_added'
+    ? 'You already posted your full story of this post. You can still just '
+          'quote it.'
+    : storyErrorMessage(error);
+
+/// What someone who posted a full story is told.
+const kStoryAnswerPosted =
+    'Posted. It joins the Full Story once readers find it helpful.';
 
 /// What someone who reported a note is told.
 const kStoryReported = 'Thanks. Notes that several people report come down.';
