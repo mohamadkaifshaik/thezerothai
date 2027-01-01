@@ -132,6 +132,9 @@ func (s *Server) CreatePost(ctx context.Context, req *connect.Request[postsv1.Cr
 		CommunitiesEnabled:     s.communitiesEnabled(uid),
 		CommunitiesGloballyOff: s.communitiesGloballyOff(),
 		FullStoryGloballyOff:   s.fullStoryGloballyOff(),
+		FullStoryReason:        m.GetFullStoryReason(),
+		FullStoryEnabled:       s.flags != nil && s.flags.Enabled(uid, StoryFlagName),
+		Header:                 req.Header(),
 
 		BeaconID:             m.GetBeaconId(),
 		BeaconEmbedEnabled:   s.flags != nil && s.flags.Enabled(uid, PostBeaconFlagName),

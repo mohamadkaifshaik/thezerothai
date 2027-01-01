@@ -102,6 +102,9 @@ type nodeDoc struct {
 	// or one of their followers does not count (Server.eligible). Never on the wire.
 	PostID       string `firestore:"postId"`
 	PostAuthorID string `firestore:"postAuthorId"`
+	// AnswerPostID is the post that is this note ("" for a written one): a quote of PostID its author published as the full
+	// story (answers.go). Summary is then an excerpt for its author's own list and for operators; readers get the post.
+	AnswerPostID string `firestore:"answerPostId,omitempty"`
 	// AuthorNetwork is the node-salted keyed hash of the network the node was added from ("" when unknown): a helpful vote
 	// from it does not count, so one person with several accounts cannot publish their own note from one place.
 	AuthorNetwork string `firestore:"authorNetwork,omitempty"`
@@ -135,6 +138,9 @@ type nodeDoc struct {
 	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
 	RequestHash string `firestore:"requestHash"`
 }
+
+// isAnswer reports whether the note is a post.
+func (n *nodeDoc) isAnswer() bool { return n.AnswerPostID != "" }
 
 // voteDoc is storyNodeVotes/{nodeId}_{uid}: one account's vote and report on one node.
 type voteDoc struct {

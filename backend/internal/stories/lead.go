@@ -14,12 +14,18 @@ type leadNote struct {
 	Summary      string `firestore:"summary"`
 	SourceDomain string `firestore:"sourceDomain,omitempty"`
 	Reason       string `firestore:"reason,omitempty"`
+	// AnswerPostID is nodeDoc.AnswerPostID; Summary is then empty: readers get the post itself, or nothing of it.
+	AnswerPostID string `firestore:"answerPostId,omitempty"`
 	// Helpful is the node's helpful votes, which another node has to beat.
 	Helpful int64 `firestore:"helpful"`
 }
 
 func leadOf(n *nodeDoc) *leadNote {
-	return &leadNote{NodeID: n.ID, Summary: n.Summary, SourceDomain: DisplayDomain(RootDomain(n.SourceURL)), Reason: n.Reason, Helpful: n.Helpful}
+	l := &leadNote{NodeID: n.ID, Summary: n.Summary, SourceDomain: DisplayDomain(RootDomain(n.SourceURL)), Reason: n.Reason, AnswerPostID: n.AnswerPostID, Helpful: n.Helpful}
+	if n.isAnswer() {
+		l.Summary = ""
+	}
+	return l
 }
 
 // trackLead keeps s.Lead right after n moved: a published node takes the place when it is free or when more people found
@@ -89,5 +95,5 @@ func visibleLead(s *storyDoc) *posts.StoryLead {
 	if s.Lead == nil || s.PublishedNodeCount <= 0 || s.Status == storyScam {
 		return nil
 	}
-	return &posts.StoryLead{NodeID: s.Lead.NodeID, Summary: s.Lead.Summary, SourceDomain: s.Lead.SourceDomain, Reason: reasonToWire(s.Lead.Reason)}
+	return &posts.StoryLead{NodeID: s.Lead.NodeID, Summary: s.Lead.Summary, SourceDomain: s.Lead.SourceDomain, Reason: reasonToWire(s.Lead.Reason), AnswerPostID: s.Lead.AnswerPostID}
 }

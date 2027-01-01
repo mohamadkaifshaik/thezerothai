@@ -32,12 +32,14 @@ class LeadNote extends $pb.GeneratedMessage {
     $core.String? summary,
     $core.String? sourceDomain,
     StoryReason? reason,
+    $core.String? answerPostId,
   }) {
     final result = LeadNote._();
     if (nodeId != null) result.nodeId = nodeId;
     if (summary != null) result.summary = summary;
     if (sourceDomain != null) result.sourceDomain = sourceDomain;
     if (reason != null) result.reason = reason;
+    if (answerPostId != null) result.answerPostId = answerPostId;
     return result;
   }
 
@@ -60,6 +62,7 @@ class LeadNote extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'sourceDomain')
     ..aE<StoryReason>(4, _omitFieldNames ? '' : 'reason',
         enumValues: StoryReason.values)
+    ..aOS(5, _omitFieldNames ? '' : 'answerPostId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -92,7 +95,7 @@ class LeadNote extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearNodeId() => $_clearField(1);
 
-  /// At most 280 code points, plain text.
+  /// At most 280 code points, plain text. Empty with an answer_post_id.
   @$pb.TagNumber(2)
   $core.String get summary => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -120,6 +123,16 @@ class LeadNote extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(3);
   @$pb.TagNumber(4)
   void clearReason() => $_clearField(4);
+
+  /// As StoryNode.answer_post_id.
+  @$pb.TagNumber(5)
+  $core.String get answerPostId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set answerPostId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAnswerPostId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAnswerPostId() => $_clearField(5);
 }
 
 /// The lightweight story every feed carries (dzeroth.posts.v1.Post.story). It carries one note at most, lead_note.
@@ -297,6 +310,7 @@ class StoryNode extends $pb.GeneratedMessage {
     StoryReason? reason,
     $1.AuthorSnapshot? author,
     ContributorTier? authorTier,
+    $core.String? answerPostId,
   }) {
     final result = StoryNode._();
     if (nodeId != null) result.nodeId = nodeId;
@@ -316,6 +330,7 @@ class StoryNode extends $pb.GeneratedMessage {
     if (reason != null) result.reason = reason;
     if (author != null) result.author = author;
     if (authorTier != null) result.authorTier = authorTier;
+    if (answerPostId != null) result.answerPostId = answerPostId;
     return result;
   }
 
@@ -356,6 +371,7 @@ class StoryNode extends $pb.GeneratedMessage {
         subBuilder: $1.AuthorSnapshot.$_createMessage)
     ..aE<ContributorTier>(16, _omitFieldNames ? '' : 'authorTier',
         enumValues: ContributorTier.values)
+    ..aOS(17, _omitFieldNames ? '' : 'answerPostId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -397,7 +413,7 @@ class StoryNode extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearPhase() => $_clearField(2);
 
-  /// At most 280 code points, plain text.
+  /// At most 280 code points, plain text. Empty with an answer_post_id, except for the node's own author.
   @$pb.TagNumber(3)
   $core.String get summary => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -536,6 +552,19 @@ class StoryNode extends $pb.GeneratedMessage {
   $core.bool hasAuthorTier() => $_has(15);
   @$pb.TagNumber(16)
   void clearAuthorTier() => $_clearField(16);
+
+  /// The note is a post: a quote of the story's post that its author published as the full story
+  /// (CreatePostRequest.full_story_reason), a 19-digit Snowflake; empty for a written note. Clients read it with GetPost,
+  /// so it shows only to someone who may see it, as it is now, and its author and words are never copied here. Its author
+  /// is public from the start, author (above) still only once it is published. Deleting the post removes the note.
+  @$pb.TagNumber(17)
+  $core.String get answerPostId => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set answerPostId($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasAnswerPostId() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearAnswerPostId() => $_clearField(17);
 }
 
 class Story extends $pb.GeneratedMessage {
@@ -2329,6 +2358,8 @@ class ListNotesToRateResponse extends $pb.GeneratedMessage {
 ///
 /// Community review (the state machine, decided in one Firestore transaction per vote or report). Ratings alone settle
 /// every node: no state waits for an operator, who may still step in.
+/// - A node is a written note (AddStoryNode) or a post that answers the story's post (CreatePostRequest.full_story_reason);
+///   the rules are the same. An account adds at most one answer to a story, beside its notes.
 /// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
 /// - Promotion: a PENDING node with a source link, helpful_count >= 3 and helpful / (helpful + unhelpful) >= 0.75, its

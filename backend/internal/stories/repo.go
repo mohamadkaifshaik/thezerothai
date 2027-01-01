@@ -40,6 +40,11 @@ type addInput struct {
 	Reason                string
 	ShowAuthor            bool
 	NewStoryID, NewNodeID string
+	// Answer says the note is a post (AnswerPostID; not known yet on a DryRun).
+	Answer       bool
+	AnswerPostID string
+	// DryRun applies every rule and writes nothing.
+	DryRun bool
 	// AuthorNetwork is the keyed hash of the caller's network on the new node (nodeDoc.AuthorNetwork).
 	AuthorNetwork        string
 	IdemKey, RequestHash string
@@ -226,6 +231,14 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 		case !errors.Is(err, idempotency.ErrNotFound):
 			return err
 		}
+		if in.AnswerPostID != "" {
+			// Read here, so that an answer deleted at the same moment either never joins or is taken out by its deletion.
+			if _, _, err = r.links.ReadStoryLink(tx, in.AnswerPostID); errors.Is(err, posts.ErrNotFound) {
+				return errPostNotFound()
+			} else if err != nil {
+				return err
+			}
+		}
 		kind, current, err := r.links.ReadStoryLink(tx, in.PostID)
 		if err != nil {
 			if errors.Is(err, posts.ErrNotFound) {
@@ -249,7 +262,7 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 				if existing, err = decodeStory(snap); err != nil {
 					return err
 				}
-				q := r.client.Collection(nodesCollection).Where("storyId", "==", target).Where("authorId", "==", in.UID).Limit(4)
+				q := r.client.Collection(nodesCollection).Where("storyId", "==", target).Where("authorId", "==", in.UID).Limit(8)
 				docs, err := tx.Documents(q).GetAll()
 				if err != nil {
 					return fmt.Errorf("stories: list own nodes: %w", err)
@@ -273,6 +286,9 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 		}
 		if err = totals.countAdd(in.Now); err != nil {
 			return err
+		}
+		if in.DryRun {
+			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Set(r.contributorRef(in.UID), totals)

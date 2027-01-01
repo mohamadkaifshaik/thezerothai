@@ -654,6 +654,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		articles: articles.NewPostDeleteJobs(fsClient, postGone{postsRepo}),
 		// A reply's or quote's count release that DeletePost could not apply inline is finished here.
 		counters: posts.NewCounterReleaseJobs(postsRepo),
+		// A post that was somebody's full story leaves that story.
+		stories: storyAnswerDeleteJob{lifecycle: stories.NewLifecycle(fsClient), gone: postGone{postsRepo}},
 	}
 	if err := lifecycle.RegisterJobHandler(media.JobKindPostDelete, postDeleteJob); err != nil {
 		return nil, nil, fmt.Errorf("post_delete job handler: %w", err)
@@ -841,7 +843,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// and the create-time scam-link check. Its lifecycle step is appended after rankings.
 	storiesMod, err := registerStories(routes, cfg, storiesDeps{
 		fsClient: fsClient, postsRepo: postsRepo, postsCache: postsCache, postsSvc: postsSvc,
-		directory: identitySvc.(identity.Directory), graph: graphSvc, blocks: graphSvc, flags: featureFlags, ids: snowflakeNode, outcomes: storyOutcomes,
+		directory: identitySvc.(identity.Directory), graph: graphSvc, blocks: graphSvc, flags: featureFlags, ids: snowflakeNode, outcomes: storyOutcomes, outbox: ob, log: log,
 	}, postsServer, timelineServer, engagementServer, articlesServer)
 	if err != nil {
 		return nil, nil, err

@@ -67,6 +67,10 @@ type CreateParams struct {
 	// TextAccessError is evaluated before the transaction, enforced only after
 	// the replay lookup. A completed publication survives later plan expiry.
 	TextAccessError error
+	// StoryJoin, for a quote that is the full story of the post it quotes, rides in the transaction that creates it;
+	// StoryError is why it cannot be one, enforced like TextAccessError.
+	StoryJoin  StoryJoin
+	StoryError error
 	// QuotaLimit is the caller's daily post cap (the new-account tier already applied); 0 or less turns the cap and
 	// the repeat-text check off, and the transaction then reads and writes no quota doc.
 	QuotaLimit int64
@@ -253,6 +257,9 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 	if p.TextAccessError != nil {
 		return CreateResult{}, nil, p.TextAccessError
 	}
+	if p.StoryError != nil {
+		return CreateResult{}, nil, p.StoryError
+	}
 
 	// The daily post cap, before anything is staged.
 	var qrec quota.Record
@@ -367,6 +374,11 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 	}
 	if claim != nil {
 		claim.Attach(b, id)
+	}
+	if p.StoryJoin != nil {
+		if err := p.StoryJoin.Stage(b, id); err != nil {
+			return CreateResult{}, nil, err
+		}
 	}
 	r.w.Counters.AddPostsCount(b, p.AuthorID, 1)
 	committed := func() {}

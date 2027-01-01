@@ -29,6 +29,8 @@ const (
 	reasonDailyLimit = "daily_limit"
 	// reasonLinkNotAllowed: only the post's own author may link it to an existing story, and never to a SCAM_WARNING one.
 	reasonLinkNotAllowed = "link_not_allowed"
+	// reasonAnswerProtected: an account that protects its posts cannot answer with one (few readers could see it).
+	reasonAnswerProtected = "answer_protected"
 	// reasonStoryLocked: a SCAM_WARNING story takes no community context (its warning carries only what operators wrote).
 	reasonStoryLocked = "story_locked"
 	// reasonSourceUnreachable: the source_url could not be resolved (redirects, timeout or a refused address).
@@ -85,7 +87,7 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 		ID: in.NewNodeID, AuthorID: in.UID, Phase: in.Phase, Summary: in.Summary,
 		SourceURL: in.SourceURL, Status: nodePending, CreatedAt: in.Now, UpdatedAt: in.Now, RequestHash: in.RequestHash,
 		PostID: in.PostID, PostAuthorID: in.PostAuthorID, SourceKeys: posts.LinkKeys(in.SourceURL),
-		Reason: in.Reason, ShowAuthor: in.ShowAuthor, AuthorNetwork: in.AuthorNetwork,
+		Reason: in.Reason, ShowAuthor: in.ShowAuthor, AuthorNetwork: in.AuthorNetwork, AnswerPostID: in.AnswerPostID,
 	}
 	plan := addPlan{Link: current == ""}
 	switch {
@@ -115,6 +117,13 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 			return addPlan{}, precondition(reasonStoryFull, "this story has reached its limit of 100 context notes")
 		}
 		for _, n := range mine {
+			// One answer an account, whatever it is about; a note beside it has its own places.
+			if in.Answer != n.isAnswer() {
+				continue
+			}
+			if in.Answer {
+				return addPlan{}, precondition(reasonAlreadyAdded, "you already answered this post with your full story")
+			}
 			// One note per part of the story. "What happened later" is a part of its own: someone who added missing context
 			// can still come back with how it ended.
 			if n.Phase == in.Phase && givesOutcome(n) == givesOutcome(node) {

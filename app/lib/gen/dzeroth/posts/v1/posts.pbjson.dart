@@ -785,6 +785,14 @@ const CreatePostRequest$json = {
       '6': '.dzeroth.posts.v1.ContentLabel',
       '10': 'contentLabel'
     },
+    {
+      '1': 'full_story_reason',
+      '3': 14,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.stories.v1.StoryReason',
+      '10': 'fullStoryReason'
+    },
   ],
 };
 
@@ -800,7 +808,8 @@ final $typed_data.Uint8List createPostRequestDescriptor = $convert.base64Decode(
     'IbLmR6ZXJvdGgucG9zdHMudjEuUG9sbERyYWZ0UgRwb2xsEiEKDGNvbW11bml0eV9pZBgLIAEo'
     'CVILY29tbXVuaXR5SWQSGwoJYmVhY29uX2lkGAwgASgJUghiZWFjb25JZBJDCg1jb250ZW50X2'
     'xhYmVsGA0gASgOMh4uZHplcm90aC5wb3N0cy52MS5Db250ZW50TGFiZWxSDGNvbnRlbnRMYWJl'
-    'bA==');
+    'bBJLChFmdWxsX3N0b3J5X3JlYXNvbhgOIAEoDjIfLmR6ZXJvdGguc3Rvcmllcy52MS5TdG9yeV'
+    'JlYXNvblIPZnVsbFN0b3J5UmVhc29u');
 
 @$core.Deprecated('Use createPostResponseDescriptor instead')
 const CreatePostResponse$json = {

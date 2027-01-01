@@ -282,7 +282,7 @@ func (l *Lifecycle) WriteSection(ctx context.Context, uid string, w io.Writer) e
 			return nil, err
 		}
 		return map[string]any{"nodeId": n.ID, "storyId": n.StoryID, "phase": n.Phase, "summary": n.Summary, "sourceUrl": n.SourceURL, "status": n.Status,
-			"reason": n.Reason, "showsAuthor": n.ShowAuthor, "contextPoints": n.RewardPoints, "createdAt": n.CreatedAt}, nil
+			"reason": n.Reason, "answerPostId": n.AnswerPostID, "showsAuthor": n.ShowAuthor, "contextPoints": n.RewardPoints, "createdAt": n.CreatedAt}, nil
 	}); err != nil {
 		return err
 	}

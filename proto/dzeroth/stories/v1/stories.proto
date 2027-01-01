@@ -29,6 +29,8 @@ option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;s
 //
 // Community review (the state machine, decided in one Firestore transaction per vote or report). Ratings alone settle
 // every node: no state waits for an operator, who may still step in.
+// - A node is a written note (AddStoryNode) or a post that answers the story's post (CreatePostRequest.full_story_reason);
+//   the rules are the same. An account adds at most one answer to a story, beside its notes.
 // - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 //   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
 // - Promotion: a PENDING node with a source link, helpful_count >= 3 and helpful / (helpful + unhelpful) >= 0.75, its
@@ -204,11 +206,13 @@ enum StoryVote {
 message LeadNote {
   // 19-digit Snowflake.
   string node_id = 1;
-  // At most 280 code points, plain text.
+  // At most 280 code points, plain text. Empty with an answer_post_id.
   string summary = 2;
   // The registrable root domain of its source link, as StoryNode.source_domain; empty without one.
   string source_domain = 3;
   StoryReason reason = 4;
+  // As StoryNode.answer_post_id.
+  string answer_post_id = 5;
 }
 
 // The lightweight story every feed carries (dzeroth.posts.v1.Post.story). It carries one note at most, lead_note.
@@ -235,7 +239,7 @@ message StoryNode {
   // 19-digit Snowflake.
   string node_id = 1;
   StoryPhase phase = 2;
-  // At most 280 code points, plain text.
+  // At most 280 code points, plain text. Empty with an answer_post_id, except for the node's own author.
   string summary = 3;
   // An absolute http or https URL, checked by the server; empty when the note has no source link.
   string source_url = 4;
@@ -259,6 +263,11 @@ message StoryNode {
   dzeroth.common.v1.AuthorSnapshot author = 15;
   // The author's public tier, set only with author and while FEATURE_STORY_REWARDS is on for the caller.
   ContributorTier author_tier = 16;
+  // The note is a post: a quote of the story's post that its author published as the full story
+  // (CreatePostRequest.full_story_reason), a 19-digit Snowflake; empty for a written note. Clients read it with GetPost,
+  // so it shows only to someone who may see it, as it is now, and its author and words are never copied here. Its author
+  // is public from the start, author (above) still only once it is published. Deleting the post removes the note.
+  string answer_post_id = 17;
 }
 
 message Story {

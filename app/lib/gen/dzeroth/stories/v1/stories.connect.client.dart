@@ -25,6 +25,8 @@ import "stories.connect.spec.dart" as specs;
 /// row only when GetMe.enabled_features lists "full_story".
 /// Community review (the state machine, decided in one Firestore transaction per vote or report). Ratings alone settle
 /// every node: no state waits for an operator, who may still step in.
+/// - A node is a written note (AddStoryNode) or a post that answers the story's post (CreatePostRequest.full_story_reason);
+///   the rules are the same. An account adds at most one answer to a story, beside its notes.
 /// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
 /// - Promotion: a PENDING node with a source link, helpful_count >= 3 and helpful / (helpful + unhelpful) >= 0.75, its

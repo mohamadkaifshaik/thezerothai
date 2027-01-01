@@ -42,6 +42,7 @@ type memPost struct {
 	storyID string
 	text    string
 	author  string
+	quoteOf string
 }
 
 func newMemRepo() *memRepo {
@@ -111,7 +112,7 @@ func (m *memRepo) add(_ context.Context, in addInput) (addResult, error) {
 		return addResult{Story: &s, Node: &n}, nil
 	}
 	p, ok := m.posts[in.PostID]
-	if !ok {
+	if !ok || (in.AnswerPostID != "" && m.posts[in.AnswerPostID] == nil) {
 		return addResult{}, errPostNotFound()
 	}
 	target := p.storyID
@@ -132,6 +133,9 @@ func (m *memRepo) add(_ context.Context, in addInput) (addResult, error) {
 	c := m.contributor(in.UID)
 	if err = c.countAdd(in.Now); err != nil {
 		return addResult{}, err
+	}
+	if in.DryRun {
+		return addResult{}, nil
 	}
 	m.totals[in.UID] = c
 	m.stories[plan.Story.ID] = plan.Story
@@ -350,7 +354,11 @@ func (a fakeAudience) GetForViewer(_ context.Context, viewer, postID string) (*p
 	if !ok || a.hidden[viewer+"|"+postID] {
 		return nil, posts.ErrNotFound
 	}
-	return &posts.Post{ID: postID, Kind: p.kind, StoryID: p.storyID, Text: p.text, AuthorID: p.author, Author: posts.AuthorSnapshot{UserID: p.author, Handle: "h_" + p.author}}, nil
+	var quoted *posts.Embedded
+	if q := a.repo.posts[p.quoteOf]; q != nil {
+		quoted = &posts.Embedded{PostID: p.quoteOf, Text: q.text}
+	}
+	return &posts.Post{ID: postID, QuoteOfID: p.quoteOf, Embedded: quoted, Kind: p.kind, StoryID: p.storyID, Text: p.text, AuthorID: p.author, Author: posts.AuthorSnapshot{UserID: p.author, Handle: "h_" + p.author}}, nil
 }
 
 type fakeAccounts map[string]struct {

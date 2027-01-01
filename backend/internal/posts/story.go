@@ -3,6 +3,7 @@ package posts
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
@@ -32,8 +33,8 @@ type StorySummary struct {
 
 // StoryLead is dzeroth.stories.v1.LeadNote.
 type StoryLead struct {
-	NodeID, Summary, SourceDomain string
-	Reason                        storiesv1.StoryReason
+	NodeID, Summary, SourceDomain, AnswerPostID string
+	Reason                                      storiesv1.StoryReason
 }
 
 // StorySummaries is the seam to the stories module (stories.NewSummaries; posts imports no other module). One batch read
@@ -52,6 +53,37 @@ type StoryLinker interface {
 	// post deleted in between fails the commit with NotFound.
 	StageStoryLink(b store.Batch, postID, storyID string)
 }
+
+// StoryAnswers lets a quote be the full story of the post it quotes (CreatePostRequest.full_story_reason). The stories
+// module implements it; posts never learns what a story is.
+type StoryAnswers interface {
+	// PrepareAnswer refuses an answer that could not join the story, before anything is written. The refusal counts only
+	// for a new post: a replay of one that was created answers with that post.
+	PrepareAnswer(ctx context.Context, a StoryAnswer) (StoryJoin, error)
+}
+
+// StoryAnswer is a quote about to be created.
+type StoryAnswer struct {
+	UserID   string
+	Original *Post
+	Text     string
+	Reason   storiesv1.StoryReason
+	// AuthorProtected is the caller's account protecting its posts.
+	AuthorProtected bool
+	// Header is the request's, for the network the answer comes from (only a keyed hash of it is kept).
+	Header http.Header
+}
+
+// StoryJoin is a prepared answer.
+type StoryJoin interface {
+	// Stage makes the join durable in the batch that creates postID. It may run once per attempt of the transaction.
+	Stage(b store.Batch, postID string) error
+	// Join adds the created post to the story. It never fails the post: what it cannot do now, the outbox does later.
+	Join(ctx context.Context, postID string)
+}
+
+// SetStoryAnswers wires the stories module (apiserver); without it a full_story_reason is FEATURE_DISABLED.
+func (s *service) SetStoryAnswers(a StoryAnswers) { s.answers = a }
 
 var _ StoryLinker = (*FirestoreRepo)(nil)
 
@@ -156,7 +188,7 @@ func summaryProto(storyID string, vs ViewerSet) *storiesv1.StorySummary {
 		out.Title = ""
 	}
 	if l := s.Lead; l != nil {
-		out.LeadNote = &storiesv1.LeadNote{NodeId: l.NodeID, Summary: l.Summary, SourceDomain: l.SourceDomain, Reason: l.Reason}
+		out.LeadNote = &storiesv1.LeadNote{NodeId: l.NodeID, Summary: l.Summary, SourceDomain: l.SourceDomain, Reason: l.Reason, AnswerPostId: l.AnswerPostID}
 	}
 	return out
 }

@@ -55,6 +55,8 @@ type Server struct {
 	redirects Redirects
 	// people names the authors who chose to be named (WithPeople); nil names nobody.
 	people People
+	// answers makes the join of an answer durable (WithAnswers); nil only tries it once.
+	answers WorkOutbox
 	// outcomes follows up a note that ratings published or dismissed (WithOutcomes); nil follows nothing up.
 	outcomes *Outcomes
 	// readers remembers who opened which story lately, so a repeat counts once (reads.go).
@@ -84,6 +86,9 @@ func WithScamLinks(l posts.ScamLinks) Option { return func(s *Server) { s.scam =
 func WithVerifiedEmail(allowAnonymous bool) Option {
 	return func(s *Server) { s.identityGate, s.allowAnonymous = true, allowAnonymous }
 }
+
+// WithAnswers wires the outbox of the posts that answer with a full story (answers.go).
+func WithAnswers(o WorkOutbox) Option { return func(s *Server) { s.answers = o } }
 
 // WithOutcomes wires what follows a published or dismissed note: notifications and the copies of its post.
 func WithOutcomes(o *Outcomes) Option {
@@ -558,7 +563,7 @@ func summaryToWire(s *storyDoc) *sv.StorySummary {
 		PublishedNodeCount: clampInt32(s.PublishedNodeCount), PendingNodeCount: clampInt32(pendingCount(s)), IsMisleading: s.IsMisleading || s.Status == storyScam,
 	}
 	if l := visibleLead(s); l != nil {
-		out.LeadNote = &sv.LeadNote{NodeId: l.NodeID, Summary: l.Summary, SourceDomain: l.SourceDomain, Reason: l.Reason}
+		out.LeadNote = &sv.LeadNote{NodeId: l.NodeID, Summary: l.Summary, SourceDomain: l.SourceDomain, Reason: l.Reason, AnswerPostId: l.AnswerPostID}
 	}
 	return out
 }
@@ -598,7 +603,10 @@ func nodeToWire(n *nodeDoc, mine *voteDoc, uid string) *sv.StoryNode {
 		NodeId: n.ID, Summary: n.Summary, SourceUrl: n.SourceURL, SourceDomain: DisplayDomain(RootDomain(n.SourceURL)),
 		HelpfulCount: clampInt32(helpful), UnhelpfulCount: clampInt32(unhelpful), NoContextNeededCount: clampInt32(noContext),
 		CreatedAt: timestamppb.New(n.CreatedAt), AuthoredByViewer: n.AuthorID == uid,
-		Reason: reasonToWire(n.Reason),
+		Reason: reasonToWire(n.Reason), AnswerPostId: n.AnswerPostID,
+	}
+	if n.isAnswer() && n.AuthorID != uid {
+		out.Summary = "" // the post says it, to whom may see it
 	}
 	if n.Phase == phaseAfter {
 		out.Phase = sv.StoryPhase_STORY_PHASE_AFTER

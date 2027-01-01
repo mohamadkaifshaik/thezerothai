@@ -48,6 +48,16 @@ service PostService {
   // a caller who may not see the post gets NOT_FOUND "post not found" (the visibility check above), and an approved
   // follower gets FAILED_PRECONDITION + PROTECTED_ACCOUNT; both write nothing. A reply to such a post by an approved
   // follower is allowed and is public: it shows its own text, never the parent's.
+  // Full Story answers (FEATURE_FULL_STORY, wire name "full_story"; dzeroth.stories.v1 header): a full_story_reason while
+  // full_story is off for the caller => FAILED_PRECONDITION + FEATURE_DISABLED metadata["feature"] = "full_story", before any
+  // lookup. It needs quote_of_post_id, and takes no community_id (both VALIDATION field "full_story_reason"); the text needs
+  // at least 15 characters (VALIDATION field "text"). The post is an ordinary quote, and becomes a note of the quoted
+  // post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text,
+  // unless it leads to dzeroth, is the note's source when it passes AddStoryNode's checks, and is left out when it does
+  // not, never an error. Refused before
+  // anything is written, FAILED_PRECONDITION with metadata["reason"]: what AddStoryNode answers for the same account and story
+  // ("account_too_new", "story_locked", "story_full", "daily_limit"), "already_added" for a second answer by the same account,
+  // and "answer_protected" for an account that protects its posts. A replay repeats the post and adds no second note.
   // Replies (plan replies-and-threads.md): reply_to_post_id is honoured when FEATURE_REPLIES is on for the caller (else
   // FEATURE_DISABLED, metadata["feature"]="replies"). The parent must be visible to the caller by the GetPost
   // rules (missing, deleted, hidden, suspended author or an author who blocks the caller => NOT_FOUND
@@ -720,6 +730,9 @@ message CreatePostRequest {
   string beacon_id = 12;
   // Author-chosen content classification; FEATURE_CONTENT_LABELS.
   ContentLabel content_label = 13;
+  // Publish this quote as the full story of the post it quotes, for this reason; FEATURE_FULL_STORY. UNSPECIFIED => an
+  // ordinary quote. Rules in the CreatePost comment.
+  dzeroth.stories.v1.StoryReason full_story_reason = 14;
 }
 
 message CreatePostResponse {

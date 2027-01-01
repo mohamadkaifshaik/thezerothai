@@ -421,11 +421,13 @@ type LeadNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 19-digit Snowflake.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	// At most 280 code points, plain text.
+	// At most 280 code points, plain text. Empty with an answer_post_id.
 	Summary string `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
 	// The registrable root domain of its source link, as StoryNode.source_domain; empty without one.
-	SourceDomain  string      `protobuf:"bytes,3,opt,name=source_domain,json=sourceDomain,proto3" json:"source_domain,omitempty"`
-	Reason        StoryReason `protobuf:"varint,4,opt,name=reason,proto3,enum=dzeroth.stories.v1.StoryReason" json:"reason,omitempty"`
+	SourceDomain string      `protobuf:"bytes,3,opt,name=source_domain,json=sourceDomain,proto3" json:"source_domain,omitempty"`
+	Reason       StoryReason `protobuf:"varint,4,opt,name=reason,proto3,enum=dzeroth.stories.v1.StoryReason" json:"reason,omitempty"`
+	// As StoryNode.answer_post_id.
+	AnswerPostId  string `protobuf:"bytes,5,opt,name=answer_post_id,json=answerPostId,proto3" json:"answer_post_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -486,6 +488,13 @@ func (x *LeadNote) GetReason() StoryReason {
 		return x.Reason
 	}
 	return StoryReason_STORY_REASON_UNSPECIFIED
+}
+
+func (x *LeadNote) GetAnswerPostId() string {
+	if x != nil {
+		return x.AnswerPostId
+	}
+	return ""
 }
 
 // The lightweight story every feed carries (dzeroth.posts.v1.Post.story). It carries one note at most, lead_note.
@@ -602,7 +611,7 @@ type StoryNode struct {
 	// 19-digit Snowflake.
 	NodeId string     `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Phase  StoryPhase `protobuf:"varint,2,opt,name=phase,proto3,enum=dzeroth.stories.v1.StoryPhase" json:"phase,omitempty"`
-	// At most 280 code points, plain text.
+	// At most 280 code points, plain text. Empty with an answer_post_id, except for the node's own author.
 	Summary string `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
 	// An absolute http or https URL, checked by the server; empty when the note has no source link.
 	SourceUrl            string                 `protobuf:"bytes,4,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
@@ -625,7 +634,12 @@ type StoryNode struct {
 	// note still in review, so nobody rates a person.
 	Author *v1.AuthorSnapshot `protobuf:"bytes,15,opt,name=author,proto3" json:"author,omitempty"`
 	// The author's public tier, set only with author and while FEATURE_STORY_REWARDS is on for the caller.
-	AuthorTier    ContributorTier `protobuf:"varint,16,opt,name=author_tier,json=authorTier,proto3,enum=dzeroth.stories.v1.ContributorTier" json:"author_tier,omitempty"`
+	AuthorTier ContributorTier `protobuf:"varint,16,opt,name=author_tier,json=authorTier,proto3,enum=dzeroth.stories.v1.ContributorTier" json:"author_tier,omitempty"`
+	// The note is a post: a quote of the story's post that its author published as the full story
+	// (CreatePostRequest.full_story_reason), a 19-digit Snowflake; empty for a written note. Clients read it with GetPost,
+	// so it shows only to someone who may see it, as it is now, and its author and words are never copied here. Its author
+	// is public from the start, author (above) still only once it is published. Deleting the post removes the note.
+	AnswerPostId  string `protobuf:"bytes,17,opt,name=answer_post_id,json=answerPostId,proto3" json:"answer_post_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -770,6 +784,13 @@ func (x *StoryNode) GetAuthorTier() ContributorTier {
 		return x.AuthorTier
 	}
 	return ContributorTier_CONTRIBUTOR_TIER_UNSPECIFIED
+}
+
+func (x *StoryNode) GetAnswerPostId() string {
+	if x != nil {
+		return x.AnswerPostId
+	}
+	return ""
 }
 
 type Story struct {
@@ -2044,12 +2065,13 @@ var File_dzeroth_stories_v1_stories_proto protoreflect.FileDescriptor
 
 const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\n" +
-	" dzeroth/stories/v1/stories.proto\x12\x12dzeroth.stories.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x01\n" +
+	" dzeroth/stories/v1/stories.proto\x12\x12dzeroth.stories.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc1\x01\n" +
 	"\bLeadNote\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12#\n" +
 	"\rsource_domain\x18\x03 \x01(\tR\fsourceDomain\x127\n" +
-	"\x06reason\x18\x04 \x01(\x0e2\x1f.dzeroth.stories.v1.StoryReasonR\x06reason\"\xf6\x02\n" +
+	"\x06reason\x18\x04 \x01(\x0e2\x1f.dzeroth.stories.v1.StoryReasonR\x06reason\x12$\n" +
+	"\x0eanswer_post_id\x18\x05 \x01(\tR\fanswerPostId\"\xf6\x02\n" +
 	"\fStorySummary\x12\x19\n" +
 	"\bstory_id\x18\x01 \x01(\tR\astoryId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x127\n" +
@@ -2059,7 +2081,7 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x14published_node_count\x18\x05 \x01(\x05R\x12publishedNodeCount\x12#\n" +
 	"\ris_misleading\x18\x06 \x01(\bR\fisMisleading\x12,\n" +
 	"\x12pending_node_count\x18\a \x01(\x05R\x10pendingNodeCount\x129\n" +
-	"\tlead_note\x18\b \x01(\v2\x1c.dzeroth.stories.v1.LeadNoteR\bleadNote\"\x8b\x06\n" +
+	"\tlead_note\x18\b \x01(\v2\x1c.dzeroth.stories.v1.LeadNoteR\bleadNote\"\xb1\x06\n" +
 	"\tStoryNode\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x124\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1e.dzeroth.stories.v1.StoryPhaseR\x05phase\x12\x18\n" +
@@ -2081,7 +2103,8 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x06reason\x18\x0e \x01(\x0e2\x1f.dzeroth.stories.v1.StoryReasonR\x06reason\x129\n" +
 	"\x06author\x18\x0f \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06author\x12D\n" +
 	"\vauthor_tier\x18\x10 \x01(\x0e2#.dzeroth.stories.v1.ContributorTierR\n" +
-	"authorTier\"\xb9\x01\n" +
+	"authorTier\x12$\n" +
+	"\x0eanswer_post_id\x18\x11 \x01(\tR\fanswerPostId\"\xb9\x01\n" +
 	"\x05Story\x12:\n" +
 	"\asummary\x18\x01 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\asummary\x129\n" +
 	"\n" +

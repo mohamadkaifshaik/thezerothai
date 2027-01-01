@@ -85,9 +85,9 @@ func pushText(t Type) (title, body string) {
 	case TypeStoryContextOnPost:
 		return "Readers added context to your post", "People found it helpful, so it's now shown under your post"
 	case TypeStoryNotePublished:
-		return "Your note is live", "People found your context helpful. It's now shown under the post"
+		return "Your context is live", "People found it helpful. It's now shown under the post"
 	case TypeStoryNoteDeclined:
-		return "Your note isn't shown", "People didn't find your context helpful enough this time"
+		return "Your context isn't shown", "People didn't find it helpful enough this time"
 	}
 	return "Notification", "You have a new notification"
 }

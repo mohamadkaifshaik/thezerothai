@@ -106,6 +106,15 @@ type PostServiceClient interface {
 	// a caller who may not see the post gets NOT_FOUND "post not found" (the visibility check above), and an approved
 	// follower gets FAILED_PRECONDITION + PROTECTED_ACCOUNT; both write nothing. A reply to such a post by an approved
 	// follower is allowed and is public: it shows its own text, never the parent's.
+	// Full Story answers (FEATURE_FULL_STORY, wire name "full_story"; dzeroth.stories.v1 header): a full_story_reason while
+	// full_story is off for the caller => FAILED_PRECONDITION + FEATURE_DISABLED metadata["feature"] = "full_story", before any
+	// lookup. It needs quote_of_post_id, and takes no community_id (both VALIDATION field "full_story_reason"); the text needs
+	// at least 15 characters (VALIDATION field "text"). The post is an ordinary quote, and becomes a note of the quoted
+	// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text that
+	// passes AddStoryNode's source checks is the note's source; one that does not is left out, never an error. Refused before
+	// anything is written, FAILED_PRECONDITION with metadata["reason"]: what AddStoryNode answers for the same account and story
+	// ("account_too_new", "story_locked", "story_full", "daily_limit"), "already_added" for a second answer by the same account,
+	// and "answer_protected" for an account that protects its posts. A replay repeats the post and adds no second note.
 	// Replies (plan replies-and-threads.md): reply_to_post_id is honoured when FEATURE_REPLIES is on for the caller (else
 	// FEATURE_DISABLED, metadata["feature"]="replies"). The parent must be visible to the caller by the GetPost
 	// rules (missing, deleted, hidden, suspended author or an author who blocks the caller => NOT_FOUND
@@ -523,6 +532,15 @@ type PostServiceHandler interface {
 	// a caller who may not see the post gets NOT_FOUND "post not found" (the visibility check above), and an approved
 	// follower gets FAILED_PRECONDITION + PROTECTED_ACCOUNT; both write nothing. A reply to such a post by an approved
 	// follower is allowed and is public: it shows its own text, never the parent's.
+	// Full Story answers (FEATURE_FULL_STORY, wire name "full_story"; dzeroth.stories.v1 header): a full_story_reason while
+	// full_story is off for the caller => FAILED_PRECONDITION + FEATURE_DISABLED metadata["feature"] = "full_story", before any
+	// lookup. It needs quote_of_post_id, and takes no community_id (both VALIDATION field "full_story_reason"); the text needs
+	// at least 15 characters (VALIDATION field "text"). The post is an ordinary quote, and becomes a note of the quoted
+	// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text that
+	// passes AddStoryNode's source checks is the note's source; one that does not is left out, never an error. Refused before
+	// anything is written, FAILED_PRECONDITION with metadata["reason"]: what AddStoryNode answers for the same account and story
+	// ("account_too_new", "story_locked", "story_full", "daily_limit"), "already_added" for a second answer by the same account,
+	// and "answer_protected" for an account that protects its posts. A replay repeats the post and adds no second note.
 	// Replies (plan replies-and-threads.md): reply_to_post_id is honoured when FEATURE_REPLIES is on for the caller (else
 	// FEATURE_DISABLED, metadata["feature"]="replies"). The parent must be visible to the caller by the GetPost
 	// rules (missing, deleted, hidden, suspended author or an author who blocks the caller => NOT_FOUND

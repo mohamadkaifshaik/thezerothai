@@ -98,23 +98,34 @@ func (s *Server) ListNotesToRate(ctx context.Context, req *connect.Request[sv.Li
 	return connect.NewResponse(out), nil
 }
 
-// postsOf is the post of each of ns as uid sees it, nil where they may not.
+// postsOf is the post of each of ns as uid sees it, nil where they may not, or may not see the post that is the note.
 func (s *Server) postsOf(ctx context.Context, uid string, ns []*nodeDoc) ([]*posts.Post, error) {
 	out := make([]*posts.Post, len(ns))
 	g, ctx := errgroup.WithContext(ctx)
 	g.SetLimit(ratePostReads)
 	for i, n := range ns {
 		g.Go(func() error {
-			p, err := s.audience.GetForViewer(ctx, uid, n.PostID)
-			switch {
-			case err == nil:
-				out[i] = p
-			case errors.Is(err, posts.ErrNotFound) || apierr.ToConnect(err).Code() == connect.CodeNotFound:
-			default:
+			p, err := s.visible(ctx, uid, n.PostID)
+			if err != nil || p == nil {
 				return err
 			}
+			if n.isAnswer() {
+				if answer, err := s.visible(ctx, uid, n.AnswerPostID); err != nil || answer == nil {
+					return err
+				}
+			}
+			out[i] = p
 			return nil
 		})
 	}
 	return out, g.Wait()
+}
+
+// visible is a post as uid sees it, nil where they may not.
+func (s *Server) visible(ctx context.Context, uid, postID string) (*posts.Post, error) {
+	p, err := s.audience.GetForViewer(ctx, uid, postID)
+	if err != nil && (errors.Is(err, posts.ErrNotFound) || apierr.ToConnect(err).Code() == connect.CodeNotFound) {
+		return nil, nil
+	}
+	return p, err
 }

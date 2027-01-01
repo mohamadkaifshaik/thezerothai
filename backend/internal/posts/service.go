@@ -94,6 +94,8 @@ type service struct {
 	newAccountWindow      time.Duration
 	// allowAnonymous is set only by WithAllowAnonymous (wired from config.AuthEmulator); the default is false.
 	allowAnonymous bool
+	// answers joins a quote to the Full Story of the post it quotes (SetStoryAnswers); nil refuses a full_story_reason.
+	answers StoryAnswers
 	// protected is the protected-set loader (WithProtectedAuthors); nil until it is wired, then nobody is protected.
 	protected identity.ProtectedAuthors
 	aud       *Audience

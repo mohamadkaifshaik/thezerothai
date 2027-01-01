@@ -4,16 +4,19 @@ package apiserver
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"cloud.google.com/go/firestore"
 
+	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+	validids "github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
@@ -56,6 +59,46 @@ func storyOutcomeOutboxHandler(o *stories.Outcomes, log *slog.Logger) outbox.Han
 		}
 		return logger.RedactErr(o.Run(ctx, w), w.NoteAuthorID, w.PostAuthorID)
 	}
+}
+
+// storyAnswerOutboxHandler joins an answer whose first try was cut short. A malformed payload is logged and dropped.
+func storyAnswerOutboxHandler(join func(context.Context, stories.AnswerWork) error, log *slog.Logger) outbox.Handler {
+	return func(ctx context.Context, it outbox.Item) error {
+		w, err := stories.DecodeAnswerWork(it.Payload)
+		if err != nil {
+			log.WarnContext(ctx, "outbox_item_dropped", append([]any{"kind", it.Kind, "reason", "malformed_payload", "uid_hash", logger.HashUID(it.UID)}, logger.TraceAttrs(ctx)...)...)
+			return nil
+		}
+		return logger.RedactErr(join(ctx, w), w.UserID, w.PostAuthorID)
+	}
+}
+
+// storyAnswerRemoved is the outcome of a post_delete job whose post was an answer.
+const storyAnswerRemoved = "story_answer_removed"
+
+// storyAnswerDeleteJob is the Full Story step of the post_delete job. Like the other steps it checks that the post is gone
+// before it touches anything.
+type storyAnswerDeleteJob struct {
+	lifecycle *stories.Lifecycle
+	gone      postGone
+}
+
+func (j storyAnswerDeleteJob) Handle(ctx context.Context, data []byte) (string, error) {
+	var msg media.PostDeleteMessage
+	if json.Unmarshal(data, &msg) != nil || msg.Kind != media.JobKindPostDelete || !validids.ValidPostID(msg.PostID) {
+		return "dropped:invalid_message", nil
+	}
+	if gone, err := j.gone.PostGone(ctx, msg.PostID); err != nil || !gone {
+		return "noop", err
+	}
+	n, err := j.lifecycle.AnswerDeleted(ctx, msg.PostID)
+	if err != nil {
+		return "", logger.RedactErr(err, msg.UID)
+	}
+	if n == 0 {
+		return "noop", nil
+	}
+	return storyAnswerRemoved, nil
 }
 
 const storySettleOp = "cron/story-settle"
