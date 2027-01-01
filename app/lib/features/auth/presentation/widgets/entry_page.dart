@@ -110,9 +110,12 @@ class EntryPage extends StatelessWidget {
             const SizedBox(height: 20),
           ],
           body,
-          if (below case final below?) ...[const SizedBox(height: 16), below],
+          if (below case final below?) ...[
+            const SizedBox(height: AppSpacing.md),
+            below,
+          ],
           if (bottom case final bottom?) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.smd),
             bottom,
           ],
         ],
@@ -154,12 +157,17 @@ class EntrySplit extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1184),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(32, 20, 32, 48),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.xl,
+                            20,
+                            AppSpacing.xl,
+                            AppSpacing.xxl,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Theme(data: appBandTheme, child: top),
-                              SizedBox(height: desktop ? 32 : 20),
+                              SizedBox(height: desktop ? AppSpacing.xl : 20),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 spacing: desktop ? 56 : 32,
@@ -337,8 +345,9 @@ class EntryBoard extends StatelessWidget {
                     children: [
                       Text(
                         plan.title,
-                        style: AppTextStyles.dzRowTitle(theme)
-                            .copyWith(fontSize: 15, height: 19 / 15),
+                        style: AppTextStyles.dzRowTitle(
+                          theme,
+                        ).copyWith(fontSize: AppFontSize.body, height: 19 / 15),
                       ),
                       Text(plan.place, style: small),
                     ],
@@ -381,7 +390,7 @@ class EntryBoard extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Text(_kSampleNote, style: small),
       ],
     );
@@ -391,7 +400,12 @@ class EntryBoard extends StatelessWidget {
         child: bare
             ? board
             : AppBoardCard(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 18),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  18,
+                ),
                 child: board,
               ),
       ),

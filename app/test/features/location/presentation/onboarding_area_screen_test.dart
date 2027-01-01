@@ -309,7 +309,7 @@ void main() {
         consent: ConsentInfo(
           granted: true,
           copyVersion: kLocationConsentCopyVersion,
-          at: DateTime(2027),
+          at: DateTime.now(),
         ),
       );
     final router = await _open(tester, repo);

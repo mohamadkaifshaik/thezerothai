@@ -136,7 +136,7 @@ class AppBoardPage extends StatelessWidget {
               child: top,
             ),
           ),
-          SizedBox(height: phone ? 12 : 20),
+          SizedBox(height: phone ? AppSpacing.smd : 20),
           Semantics(
             liveRegion: announce,
             container: announce,
@@ -155,7 +155,7 @@ class AppBoardPage extends StatelessWidget {
         ColoredBox(
           color: AppPalette.tealElectric,
           child: Padding(
-            padding: EdgeInsets.only(top: phone ? 8 : 20),
+            padding: EdgeInsets.only(top: phone ? AppSpacing.sm : 20),
             child: column(onBand, gutter),
           ),
         ),
@@ -177,7 +177,9 @@ class AppBoardPage extends StatelessWidget {
                       children: [
                         Expanded(child: panel),
                         Padding(
-                          padding: const EdgeInsets.only(top: _overlap + 16),
+                          padding: const EdgeInsets.only(
+                            top: _overlap + AppSpacing.md,
+                          ),
                           child: SizedBox(width: asideWidth, child: aside),
                         ),
                       ],
@@ -233,7 +235,10 @@ class AppBoardPage extends StatelessWidget {
             ),
             if (footer case final footer?)
               Padding(
-                padding: EdgeInsets.only(top: 8, bottom: 20 + safe.bottom),
+                padding: EdgeInsets.only(
+                  top: AppSpacing.sm,
+                  bottom: 20 + safe.bottom,
+                ),
                 child: column(footer, gutter),
               ),
           ],
@@ -256,7 +261,7 @@ class AppBoardCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadius.board),
         border: Border.all(color: context.appColors.hairline),
       ),
       child: Material(

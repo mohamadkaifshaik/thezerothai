@@ -186,7 +186,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       below: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!desktop) ...[preview, const SizedBox(height: 4)],
+          if (!desktop) ...[preview, const SizedBox(height: AppSpacing.xs)],
           const Align(
             alignment: AlignmentDirectional.centerStart,
             child: DeleteAccountLink(),

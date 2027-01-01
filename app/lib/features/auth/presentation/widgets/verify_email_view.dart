@@ -212,7 +212,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
             'It can take a few minutes, so check your spam folder too.',
             style: small,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
