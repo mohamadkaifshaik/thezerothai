@@ -25,23 +25,46 @@ Future<void> showMyStoryNotesSheet(
 }) => showAppSheet<void>(
   context: context,
   semanticLabel: 'Your Full Story notes',
-  builder: (sheet) => MyStoryNotes(
-    repository: repository,
-    onOpenPost: (postId) {
-      Navigator.of(sheet).pop();
-      unawaited(context.push(AppRouter.postPath(postId)));
-    },
+  builder: (sheet) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: math.min(MediaQuery.sizeOf(sheet).height * 0.7, 640.0),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Text(
+            'Your Full Story notes',
+            style: Theme.of(sheet).textTheme.titleLarge,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Flexible(
+          child: MyStoryNotes(
+            repository: repository,
+            onOpenPost: (postId) {
+              Navigator.of(sheet).pop();
+              unawaited(context.push(AppRouter.postPath(postId)));
+            },
+          ),
+        ),
+      ],
+    ),
   ),
 );
 
 /// Where a note stands, in its author's words.
 String myNoteStatus(StoryNodeStatus status) => switch (status) {
   StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED => 'Live',
-  StoryNodeStatus.STORY_NODE_STATUS_REJECTED => 'Not published',
-  StoryNodeStatus.STORY_NODE_STATUS_FLAGGED_FOR_REVIEW => 'Held for review',
-  _ => 'In review',
+  StoryNodeStatus.STORY_NODE_STATUS_REJECTED => 'Not shown',
+  StoryNodeStatus.STORY_NODE_STATUS_FLAGGED_FOR_REVIEW =>
+    'On hold for about an hour',
+  _ => 'Waiting for ratings',
 };
 
+/// The list itself, as the sheet and the Full Story page show it.
 class MyStoryNotes extends StatefulWidget {
   const MyStoryNotes({
     super.key,
@@ -96,56 +119,35 @@ class _MyStoryNotesState extends State<MyStoryNotes> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final height = math.min(MediaQuery.sizeOf(context).height * 0.7, 640.0);
     final error = _error;
-    final Widget body;
     if (_nodes.isEmpty && error != null) {
-      body = AppEmptyView(
+      return AppEmptyView(
         title: "Couldn't load your notes.",
         centered: true,
         action: AppPillButton(label: 'Retry', compact: true, onPressed: _load),
       );
-    } else if (_nodes.isEmpty && !_loading) {
-      body = const AppEmptyView(
+    }
+    if (_nodes.isEmpty && !_loading) {
+      return const AppEmptyView(
         title: "You haven't added any context yet.",
         centered: true,
       );
-    } else {
-      body = NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: ListView.separated(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          itemCount: _nodes.length + 1,
-          separatorBuilder: (_, _) =>
-              Divider(height: 1, color: context.appColors.hairline),
-          itemBuilder: (context, i) => i < _nodes.length
-              ? _NoteRow(node: _nodes[i], onOpen: widget.onOpenPost)
-              : error != null
-              ? AppLoadMoreFooter.failed(error: error, onRetry: _load)
-              : _loading
-              ? const AppLoadMoreFooter.loading()
-              : const SizedBox.shrink(),
-        ),
-      );
     }
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: height),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Text(
-              'Your Full Story notes',
-              style: theme.textTheme.titleLarge,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Flexible(child: body),
-        ],
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        itemCount: _nodes.length + 1,
+        separatorBuilder: (_, _) =>
+            Divider(height: 1, color: context.appColors.hairline),
+        itemBuilder: (context, i) => i < _nodes.length
+            ? _NoteRow(node: _nodes[i], onOpen: widget.onOpenPost)
+            : error != null
+            ? AppLoadMoreFooter.failed(error: error, onRetry: _load)
+            : _loading
+            ? const AppLoadMoreFooter.loading()
+            : const SizedBox.shrink(),
       ),
     );
   }

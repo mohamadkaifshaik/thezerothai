@@ -23,6 +23,7 @@ import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../features/stories/domain/stories_feature_flag.dart';
 import '../../../../features/stories/domain/story_labels.dart';
 import '../../../../features/stories/presentation/widgets/full_story_pill.dart';
+import '../../../../features/stories/presentation/widgets/post_context.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as communities;
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -220,6 +221,10 @@ class _PostLink extends StatelessWidget {
           spokenAs: 'Post',
           onTap: hidden == null ? onTap : null,
           storyPill: _scamPill(context, post),
+          contextCard: _contextCard(context, post),
+          spokenContext: _contextCard(context, post) == null
+              ? null
+              : StoryLeadCard.spoken(post.story),
         );
       }
       final author = post.author;
@@ -278,14 +283,29 @@ class _PostLink extends StatelessWidget {
     return null;
   }
 
-  /// A link must not launder a scam warning: the card carries it.
-  Widget? _scamPill(BuildContext context, pb.EmbeddedPost post) {
-    if (!post.hasStory() || !storyIsScam(post.story)) return null;
+  static bool _storyOn(BuildContext context, pb.EmbeddedPost post) {
     try {
-      if (!isFeatureEnabled(context, kFeatureFullStory)) return null;
+      return post.hasStory() && isFeatureEnabled(context, kFeatureFullStory);
     } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
+  /// Nor the context readers added: the post itself opens the full story.
+  Widget? _contextCard(BuildContext context, pb.EmbeddedPost post) {
+    if (!_storyOn(context, post) ||
+        !PostContext.shows(post.story, canRate: false)) {
       return null;
     }
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.smd),
+      child: StoryLeadCard(summary: post.story, maxLines: 3, onTap: onTap),
+    );
+  }
+
+  /// A link must not launder a scam warning: the card carries it.
+  Widget? _scamPill(BuildContext context, pb.EmbeddedPost post) {
+    if (!_storyOn(context, post) || !storyIsScam(post.story)) return null;
     return Padding(
       // The pill's own tap slop already adds space above it.
       padding: const EdgeInsets.only(

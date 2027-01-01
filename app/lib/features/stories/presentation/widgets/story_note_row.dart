@@ -48,7 +48,7 @@ class StoryNoteRow extends StatelessWidget {
   /// Where a note stands when nobody can rate it here ('' for nothing to add),
   /// or null where the reader can.
   String? get _standing {
-    if (_held) return 'Held for review';
+    if (_held) return 'Many ratings came at once. On hold for about an hour.';
     if (!node.authoredByViewer) return null;
     if (!_published) return 'Others rate your note.';
     return [
@@ -263,13 +263,24 @@ class StoryReasonTag extends StatelessWidget {
   final StoryQuickReason reason;
 
   @override
+  Widget build(BuildContext context) => StoryTag(
+    label: reason.label,
+    tone: reason == StoryQuickReason.laterUpdate
+        ? StoryPillTone.verified
+        : StoryPillTone.developing,
+  );
+}
+
+/// A word about a note or its story, in a small pill tinted by [tone].
+class StoryTag extends StatelessWidget {
+  const StoryTag({super.key, required this.label, required this.tone});
+
+  final String label;
+  final StoryPillTone tone;
+
+  @override
   Widget build(BuildContext context) {
-    final c = storyToneColors(
-      context,
-      reason == StoryQuickReason.laterUpdate
-          ? StoryPillTone.verified
-          : StoryPillTone.developing,
-    );
+    final c = storyToneColors(context, tone);
     return DecoratedBox(
       decoration: ShapeDecoration(color: c.bg, shape: const StadiumBorder()),
       child: Padding(
@@ -278,7 +289,7 @@ class StoryReasonTag extends StatelessWidget {
           vertical: 2,
         ),
         child: Text(
-          reason.label,
+          label,
           style: Theme.of(context).textTheme.labelSmall
               ?.copyWith(color: c.fg, fontWeight: AppTypeTokens.weightUi),
         ),

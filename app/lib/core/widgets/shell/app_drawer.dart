@@ -32,7 +32,7 @@ import '../../theme/app_theme.dart';
 /// bottom: the account header (avatar, name and handle, which open the profile,
 /// the Following / Followers counts, an aqua corner glow), up to four small
 /// tinted tiles (Saved, Lists, Communities, Articles), then rows in groups:
-/// Follow requests; Rankings and Creator Studio; Subscriptions and Settings and
+/// Follow requests; Rankings, Full Story and Creator Studio; Subscriptions and Settings and
 /// Privacy (Sign out lives in Settings, not here). Type is plain:
 /// regular-weight row labels, medium tile labels, a semibold name. Every row
 /// opens something, so none has an arrow. Plans is a primary destination (bar

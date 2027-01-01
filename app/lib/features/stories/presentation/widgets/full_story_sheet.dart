@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,30 +22,33 @@ import 'story_note_row.dart';
 /// Opens [postId]'s Full Story: one list, the published notes first and then
 /// the ones people still rate, with "Add context" at the bottom. [summary] is
 /// what the feed already knows; the sheet loads the rest. [toRate] says it was
-/// opened to rate notes, not to read them.
-Future<void> showFullStorySheet(
+/// opened to rate notes, not to read them. Answers how the story stood when it
+/// closed.
+Future<FullStoryState> showFullStorySheet(
   BuildContext context, {
   required StoriesRepository repository,
   required String postId,
   required pb.StorySummary summary,
   bool toRate = false,
   DateTime? now,
-}) {
-  final recordReads = !toRate && storyRewardsOn(context);
-  return showAppSheet<void>(
+}) async {
+  final cubit = FullStoryCubit(
+    repository: repository,
+    postId: postId,
+    storyId: summary.storyId,
+    recordReads: !toRate && storyRewardsOn(context),
+    initial: summary,
+  );
+  unawaited(cubit.load());
+  await showAppSheet<void>(
     context: context,
     semanticLabel: 'Full story',
     builder: (_) => BlocProvider(
-      create: (_) => FullStoryCubit(
-        repository: repository,
-        postId: postId,
-        storyId: summary.storyId,
-        recordReads: recordReads,
-        initial: summary,
-      )..load(),
+      create: (_) => cubit, // closed with the sheet; its state stays readable
       child: FullStorySheet(repository: repository, postId: postId, now: now),
     ),
   );
+  return cubit.state;
 }
 
 class FullStorySheet extends StatefulWidget {

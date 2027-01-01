@@ -5,6 +5,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
+import 'package:dzeroth/features/stories/presentation/full_story_screen.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/contributor_badge.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/full_story_impact_card.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/full_story_sheet.dart';
@@ -181,11 +182,30 @@ void main() {
     );
   });
 
-  PostCard card(int i, String text, pb.StorySummary? story) => PostCard(
+  PostCard card(
+    int i,
+    String text,
+    pb.StorySummary? story, {
+    pb.StorySummary? quoting,
+  }) => PostCard(
     view: posts.PostView(
       post: posts.Post(
         postId: '$i'.padLeft(19, '0'),
-        kind: PostKind.POST_KIND_POST,
+        kind: quoting == null
+            ? PostKind.POST_KIND_POST
+            : PostKind.POST_KIND_QUOTE,
+        embedded: quoting == null
+            ? null
+            : posts.EmbeddedPost(
+                postId: '9'.padLeft(19, '0'),
+                text: 'The new bridge collapsed this morning!',
+                author: common.AuthorSnapshot(
+                  userId: 'u9',
+                  handle: 'bob',
+                  displayName: 'Bob Iyer',
+                ),
+                story: quoting,
+              ),
         text: text,
         author: common.AuthorSnapshot(
           userId: 'u$i',
@@ -231,11 +251,32 @@ void main() {
                     'A note here waits for ratings.',
                     storySummary(published: 0, pending: 1, title: ''),
                   ),
-                  card(3, 'This one has its full story.', storySummary()),
+                  card(
+                    3,
+                    'The new bridge collapsed this morning!',
+                    storySummary(
+                      lead:
+                          'This clip is from 2019, when the old bridge was '
+                          'taken down on purpose. The new one is open.',
+                    ),
+                  ),
                   card(
                     4,
-                    'Part of this story is disputed.',
-                    storySummary(status: StoryStatus.STORY_STATUS_DISPUTED),
+                    'They are giving away phones, just sign up with your card.',
+                    storySummary(
+                      status: StoryStatus.STORY_STATUS_DISPUTED,
+                      lead: 'The company says it runs no such offer.',
+                      leadSource: '',
+                      reason: StoryReason.STORY_REASON_SCAM_OR_FAKE,
+                    ),
+                  ),
+                  card(
+                    5,
+                    'Can you believe this?',
+                    null,
+                    quoting: storySummary(
+                      lead: 'The bridge in the clip was replaced in 2020.',
+                    ),
                   ),
                 ],
               ),
@@ -246,6 +287,46 @@ void main() {
     ),
     looks: [...kScreenLooks, kPhoneLargeText],
   );
+
+  pictureScreen('full_story_page', (tester, look) {
+    pb.NoteToRate waiting(
+      int i,
+      String post,
+      pb.StoryNode node, {
+      int media = 0,
+    }) => pb.NoteToRate(
+      node: node,
+      storyId: 's$i',
+      postId: '$i'.padLeft(19, '0'),
+      postAuthor: common.AuthorSnapshot(
+        userId: 'u$i',
+        handle: 'alice',
+        displayName: 'Alice Rao',
+      ),
+      postText: post,
+      postMediaCount: media,
+    );
+    repo.toRatePages[''] = pb.ListNotesToRateResponse(
+      notes: [
+        waiting(
+          1,
+          'They are giving away phones, just sign up with your card.',
+          repo.detail.pending.first,
+          media: 2,
+        ),
+        waiting(
+          2,
+          'The new bridge collapsed this morning!',
+          storyNode('n3', summary: 'The bridge was closed for repairs.')
+            ..reason = StoryReason.STORY_REASON_MISSING_CONTEXT
+            ..createdAt = Timestamp.fromDateTime(
+              _now.subtract(const Duration(hours: 2)),
+            ),
+        ),
+      ],
+    );
+    return show(tester, look, (_) => FullStoryScreen(now: _now));
+  }, looks: [...kScreenLooks, kPhoneLargeText]);
 
   pictureScreen('full_story_quick_form', (tester, look) async {
     await show(
@@ -339,20 +420,25 @@ void main() {
                         ContributorBadge(tier: tier, compact: true),
                       ],
                     ),
-                  NotificationRow(
-                    notification: notifications.Notification(
-                      id: 'story_impact_250',
-                      type: NotificationType
-                          .NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE,
-                      milestone: Int64(250),
-                      createdAt: Timestamp.fromDateTime(
-                        _now.subtract(const Duration(minutes: 20)),
+                  for (final type in const [
+                    NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE,
+                    NotificationType.NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST,
+                    NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED,
+                    NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED,
+                  ])
+                    NotificationRow(
+                      notification: notifications.Notification(
+                        id: type.name,
+                        type: type,
+                        milestone: Int64(250),
+                        createdAt: Timestamp.fromDateTime(
+                          _now.subtract(const Duration(minutes: 20)),
+                        ),
                       ),
+                      unread: true,
+                      now: _now,
+                      onTap: () {},
                     ),
-                    unread: true,
-                    now: _now,
-                    onTap: () {},
-                  ),
                 ],
               ),
             ),

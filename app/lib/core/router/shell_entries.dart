@@ -2,19 +2,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/creator_insights/domain/creator_insights_feature_flag.dart';
+import '../../features/stories/domain/stories_feature_flag.dart';
 import '../icons/dz_icon_data.dart';
 import '../icons/dz_icons.dart';
 import '../feature_flags/feature_flags.dart';
 import 'app_router.dart';
 import '../feature_flags/shells_feature_flag.dart';
 
-/// The read-only "shell" destinations of wave W8.
-enum ShellKind { creatorStudio, premium }
+/// The destinations behind the drawer and the rail's More menu: Full Story and
+/// the read-only "shells" of wave W8.
+enum ShellKind { fullStory, creatorStudio, premium }
 
 /// Which shells exist at all (plan decision F1): a shell outside this set has
 /// no entry point and no route. Const so Dart's tree-shaker can eliminate
 /// unreachable shell code in release/web builds.
 const Set<ShellKind> kVisibleShells = {
+  ShellKind.fullStory,
   ShellKind.creatorStudio,
   ShellKind.premium,
 };
@@ -68,6 +71,12 @@ class ShellEntry {
 /// only place a shell's icon and label are named.
 const List<ShellEntry> kShellEntries = [
   ShellEntry(
+    kind: ShellKind.fullStory,
+    icon: DzIcons.book,
+    label: 'Full Story',
+    path: AppRouter.fullStoryPath,
+  ),
+  ShellEntry(
     kind: ShellKind.creatorStudio,
     icon: DzIcons.studio,
     label: 'Creator Studio',
@@ -83,20 +92,28 @@ const List<ShellEntry> kShellEntries = [
   ),
 ];
 
-/// Whether the shell [kind] is there for someone with [features]: with
-/// `shells`, and Creator Studio with `creator_insights` too, whose numbers it
-/// shows.
+/// Whether the shell [kind] is there for someone with [features]: Full Story
+/// with `full_story`, the others with `shells`, and Creator Studio with
+/// `creator_insights` too, whose numbers it shows.
 bool shellEnabled(ShellKind kind, Set<String> features) =>
     kVisibleShells.contains(kind) &&
-    (features.contains(kFeatureShells) ||
-        kind == ShellKind.creatorStudio &&
-            features.contains(kFeatureCreatorInsights));
+    switch (kind) {
+      ShellKind.fullStory => features.contains(kFeatureFullStory),
+      ShellKind.creatorStudio =>
+        features.contains(kFeatureShells) ||
+            features.contains(kFeatureCreatorInsights),
+      ShellKind.premium => features.contains(kFeatureShells),
+    };
 
 /// The entries to offer the caller ([shellEnabled]). Rebuilds the caller when
 /// a flag changes; 0 RPCs.
 List<ShellEntry> shellEntriesFor(BuildContext context) {
   final features = {
-    for (final name in const [kFeatureShells, kFeatureCreatorInsights])
+    for (final name in const [
+      kFeatureShells,
+      kFeatureCreatorInsights,
+      kFeatureFullStory,
+    ])
       if (isFeatureEnabled(context, name)) name,
   };
   return [

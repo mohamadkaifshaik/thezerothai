@@ -253,11 +253,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('In review'), findsOneWidget);
+      expect(find.textContaining('Waiting for ratings'), findsOneWidget);
       expect(find.textContaining('Live · +15 points'), findsOneWidget);
       await tester.drag(find.byType(ListView), const Offset(0, -40));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Not published'), findsOneWidget);
+      expect(find.textContaining('Not shown'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('my-note-2')));
       expect(opened, ['post-2']);
     });

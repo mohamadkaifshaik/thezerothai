@@ -67,6 +67,8 @@ class EmbeddedPostCard extends StatelessWidget {
     this.showLinkPreviews = false,
     this.onOpenLink,
     this.storyPill,
+    this.contextCard,
+    this.spokenContext,
     this.spokenAs = 'Quoted post',
   });
 
@@ -84,6 +86,11 @@ class EmbeddedPostCard extends StatelessWidget {
 
   /// The quoted post's Full Story pill (under its text), or null for none.
   final Widget? storyPill;
+
+  /// Readers' context on the quoted post, after everything it carries, and its
+  /// words for a screen reader (the card is one node).
+  final Widget? contextCard;
+  final String? spokenContext;
 
   /// What a screen reader calls it: a quote, or a post someone linked to.
   final String spokenAs;
@@ -251,6 +258,7 @@ class EmbeddedPostCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               PollEmbedSummary(poll: embedded.poll, now: reference),
             ],
+            ?contextCard,
           ],
         ),
       ),
@@ -269,6 +277,7 @@ class EmbeddedPostCard extends StatelessWidget {
         ?spokenMedia(embedded.media),
         if (embedded.hasPoll())
           PollEmbedSummary.summary(embedded.poll, reference),
+        ?spokenContext,
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,

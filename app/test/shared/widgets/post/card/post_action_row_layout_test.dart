@@ -13,8 +13,12 @@ PostActionBar _bar({
   int reply = 0,
   int repost = 0,
   int like = 0,
+  int? views,
+  VoidCallback? onAddFullStory,
 }) => PostActionBar(
   layout: layout,
+  viewCount: views,
+  onAddFullStory: onAddFullStory,
   replyCount: reply,
   repostCount: repost,
   likeCount: like,
@@ -47,6 +51,37 @@ Future<void> _pump(
 );
 
 void main() {
+  testWidgets('the Full Story book stands before Save, as one more action, and '
+      'the views go before the row wraps', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    PostActionBar bar({int counts = 0, int? views}) => _bar(
+      reply: counts,
+      repost: counts,
+      like: counts,
+      views: views,
+      onAddFullStory: () => taps++,
+    );
+    await _pump(tester, bar(counts: 1), width: 360);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(PostActionBar)).height, 44);
+    final book = actionBoxOf(tester, DzIcons.book);
+    expect(book.size, const Size.square(44));
+    expect(book.right, actionBoxOf(tester, DzIcons.save).left);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.tap(find.bySemanticsLabel('Add Full Story'));
+    expect(taps, 1);
+    semantics.dispose();
+
+    await _pump(tester, bar(counts: 1, views: 4200), width: 360);
+    expect(find.text('4.2K'), findsNothing);
+    expect(tester.getSize(find.byType(PostActionBar)).height, 44);
+    await _pump(tester, bar(counts: 12, views: 4200), width: 640);
+    expect(find.text('4.2K'), findsOneWidget);
+    expect(tester.getSize(find.byType(PostActionBar)).height, 44);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('DzHome compact row (${brightness.name}): 44 tall, content '
         'width 10 + 19 + 10, the row hung 10 dp into the gutter, save and '

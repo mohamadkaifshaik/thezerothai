@@ -1,5 +1,7 @@
 import 'package:dzeroth/features/notifications/data/push_messaging.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/notifications/domain/notification_location.dart';
+import 'package:dzeroth/features/notifications/domain/social_push_copy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -370,5 +372,23 @@ void main() {
       ),
       '/notifications',
     );
+  });
+
+  test('what became of a Full Story note opens the post it is about', () {
+    for (final type in [
+      kNotificationTypeStoryContext,
+      kNotificationTypeStoryNotePublished,
+      kNotificationTypeStoryNoteDeclined,
+    ]) {
+      expect(
+        notificationLocation(
+          type: type,
+          postId: '1000000000000000001',
+          actorId: '',
+        ),
+        '/post/1000000000000000001',
+      );
+      expect(socialPushCopy(type).icon, DzIcons.book, reason: type);
+    }
   });
 }

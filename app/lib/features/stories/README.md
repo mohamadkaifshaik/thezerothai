@@ -15,12 +15,13 @@ Full Story: notes that add context to a post, votes on them, and recognition for
 |---|---|
 | `data` | `StoriesRepository`, the only caller of `StoryService` |
 | `domain` | Labels, reasons, flags |
-| `presentation/bloc` | `FullStoryCubit`: one story |
-| `presentation/widgets` | The pill on a post, the sheets, badges, and the checks that hide all of it while the flag is off |
+| `presentation/full_story_screen.dart` | `/full-story`: the notes to rate and the viewer's own |
+| `presentation/bloc` | `FullStoryCubit`: one story; `NotesToRateCubit`: the notes to rate |
+| `presentation/widgets` | The context under a post (`post_context.dart`), the sheets, badges, and the checks that hide all of it while the flag is off |
 
 <details><summary>RPCs it calls</summary>
 
-- **StoryService**: addStoryNode, getContributorStats, getStory, listMyStoryNodes, recordStoryRead, reportStoryNode, voteStoryNode
+- **StoryService**: addStoryNode, getContributorStats, getStory, listMyStoryNodes, listNotesToRate, recordStoryRead, reportStoryNode, voteStoryNode
 
 </details>
 
@@ -31,7 +32,7 @@ Full Story: notes that add context to a post, votes on them, and recognition for
 
 ## Watch out
 
-- It has no screen: other features show its widgets. Wrap them with `story_guards.dart`.
+- Other features show its widgets: a post shows its context through `PostContext`. Wrap links with `story_guards.dart`.
 - Every call names the post through which the story was opened.
 
 ## See also

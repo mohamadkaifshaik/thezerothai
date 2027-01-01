@@ -9,8 +9,6 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
-import '../../../../features/stories/domain/full_story_action.dart';
-import '../../../../features/stories/presentation/widgets/full_story_action_button.dart';
 import '../../../format/view_count.dart';
 import '../../primitives/buttons/app_ink_well.dart';
 import '../menus/post_share_menu.dart';
@@ -106,12 +104,12 @@ class PostActionBar extends StatelessWidget {
     this.style = PostActionBarStyle.feed,
     this.layout = PostActionBarLayout.compact,
     this.showCounts = true,
-    this.fullStory,
+    this.onAddFullStory,
   });
 
-  /// The Full Story button, before Save; null draws none. A row too narrow for
-  /// its words shortens them, and gives up the views stat, before it wraps.
-  final FullStoryAction? fullStory;
+  /// Adds context to the post: the book before Save; null draws none. A row too
+  /// narrow for all of them gives up the views stat before it wraps.
+  final VoidCallback? onAddFullStory;
 
   /// The look; see [PostActionBarStyle].
   final PostActionBarStyle style;
@@ -183,7 +181,7 @@ class PostActionBar extends StatelessWidget {
     // Compact: reply, repost and like are as wide as their content; save
     // and share are square boxes. In a conversation they are at least as wide
     // as one with a single digit.
-    final story = fullStory;
+    final story = onAddFullStory;
     final countedWidth = compact
         ? 0.0
         // Six actions share a reply's width: the boxes give up the room kept
@@ -306,11 +304,9 @@ class PostActionBar extends StatelessWidget {
     // [room] is the row's width, unbounded when it is not known.
     List<Widget> trailingIn(double room) {
       if (story == null) return [?saved, ?share, ?views];
-      final fit = _fitStory(
+      final keepViews = _viewsFit(
         context,
-        story: story,
-        room: room,
-        target: target,
+        room: room - target,
         glyph: iconSize,
         others: [
           if (_shows(actions.onReply) || replyDisabledHint != null)
@@ -321,20 +317,24 @@ class PostActionBar extends StatelessWidget {
           if (saved != null) (null, target),
           if (share != null) (shown(shareCount), target),
         ],
-        views: views == null ? null : viewCount,
+        views: viewCount ?? 0,
         weight: weight,
       );
       return [
-        FullStoryActionButton(
-          action: story,
-          label: fit.label,
+        _ActionButton(
+          key: const ValueKey('full-story-action'),
+          icon: DzIcons.book,
           iconSize: iconSize,
           target: target,
+          minWidth: target,
+          alignStart: conversation,
           idleColor: idle,
+          label: 'Add Full Story',
+          onPressed: story,
         ),
         ?saved,
         ?share,
-        if (fit.keepViews) ?views,
+        if (keepViews) ?views,
       ];
     }
 
@@ -423,20 +423,17 @@ class PostActionBar extends StatelessWidget {
   }
 }
 
-/// The widest Full Story label that leaves the row on one line with [others]
-/// (each a count or null, and its least width) and the [views] stat; the views
-/// go first when not even the glyph fits beside them.
-({FullStoryLabel label, bool keepViews}) _fitStory(
+/// Whether the [views] stat fits on one line with [others] (each a count or
+/// null, and its least width) in [room].
+bool _viewsFit(
   BuildContext context, {
-  required FullStoryAction story,
   required double room,
-  required double target,
   required double glyph,
   required List<(int?, double)> others,
-  required int? views,
+  required int views,
   required FontWeight weight,
 }) {
-  if (room.isInfinite) return (label: FullStoryLabel.full, keepViews: true);
+  if (room.isInfinite) return true;
   final theme = Theme.of(context);
   double textWidth(int count, TextStyle? style) {
     final painter = TextPainter(
@@ -461,30 +458,15 @@ class PostActionBar extends StatelessWidget {
       2 * AppIconSize.actionSidePadding + glyph + counted,
     );
   }
-  final viewsWidth = views == null
-      ? 0.0
-      : glyph +
-            AppSpacing.actionGap +
-            textWidth(
-              views,
-              theme.textTheme.bodySmall?.copyWith(
-                fontWeight: AppTypeTokens.weightLabel,
-              ),
-            );
-  for (final keepViews in [true, false]) {
-    for (final label in FullStoryLabel.values) {
-      final width = FullStoryActionButton.widthOf(
-        context,
-        state: story.state,
-        label: label,
-        target: target,
-      );
-      if (width <= free - (keepViews ? viewsWidth : 0)) {
-        return (label: label, keepViews: keepViews);
-      }
-    }
-  }
-  return (label: FullStoryLabel.icon, keepViews: false);
+  return glyph +
+          AppSpacing.actionGap +
+          textWidth(
+            views,
+            theme.textTheme.bodySmall?.copyWith(
+              fontWeight: AppTypeTokens.weightLabel,
+            ),
+          ) <=
+      free;
 }
 
 /// A counted action of a conversation row with one digit: side padding,
@@ -493,6 +475,7 @@ const _conversationActionMin = 54.0;
 
 class _ActionButton extends StatefulWidget {
   const _ActionButton({
+    super.key,
     required this.icon,
     required this.iconSize,
     required this.target,

@@ -28,7 +28,6 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../posts/domain/posts_feature_flag.dart';
 import '../../../posts/domain/reply_audience.dart';
 import '../../../posts/presentation/quote_gate.dart';
-import '../../../stories/domain/full_story_action.dart';
 import '../../domain/bookmarks_feature_flag.dart';
 import '../../domain/engagement_entry.dart';
 import '../../domain/share_count_feature_flag.dart';
@@ -92,11 +91,11 @@ class PostEngagementBar extends StatelessWidget {
     this.onShowReplies,
     this.shareUrl,
     this.onBeforeShare,
-    this.fullStory,
+    this.onAddFullStory,
   });
 
-  /// The Full Story button of the row (see [PostActionBar.fullStory]).
-  final FullStoryAction? fullStory;
+  /// The book of the row (see [PostActionBar.onAddFullStory]).
+  final VoidCallback? onAddFullStory;
 
   /// Runs when Share or Repost is tapped, before its menu opens. The post
   /// card passes the Full Story nudge here; it never stops the share.
@@ -237,7 +236,7 @@ class PostEngagementBar extends StatelessWidget {
           showDisabled: false,
           style: style,
           layout: layout,
-          fullStory: fullStory,
+          onAddFullStory: onAddFullStory,
           showCounts: showCounts && !countsLine,
           iconSize: iconSize,
           replyDisabledHint: replyBlocked ? replyNotAllowedHint(view) : null,

@@ -93,6 +93,28 @@ bool isCommunityType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED;
 
+/// What happened to the reader where nobody did it alone (the Full Story
+/// types): the bold start of the sentence and the rest, or null.
+(String, String)? _happened(pb.Notification n) => switch (n.type) {
+  NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE => (
+    'You helped ${formatFullCount(n.milestone.toInt())} people',
+    ' see the full story',
+  ),
+  NotificationType.NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST => (
+    'Readers added context',
+    ' to your post',
+  ),
+  NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED => (
+    'Your note is live',
+    '. People found it helpful, so it shows under the post',
+  ),
+  NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED => (
+    "Your note isn't shown",
+    ". People didn't find it helpful enough this time",
+  ),
+  _ => null,
+};
+
 /// Lines of the sentence a row shows before it ends in an ellipsis; larger
 /// text gets as many more as it needs for the same words.
 const kNotificationTextLines = 3;
@@ -166,12 +188,10 @@ class NotificationRow extends StatelessWidget {
           )
         : null;
     final others = n.actorCount - 1;
-    // Something nobody did: the row says what happened to the reader.
-    final milestone =
-        type == NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE;
+    final happened = _happened(n);
     final after = <_Words>[
-      if (milestone)
-        (' see the full story', bold: false)
+      if (happened != null)
+        (happened.$2, bold: false)
       else if (planLeads && move != null) ...[
         (' moved to ', bold: false),
         (move.to, bold: true),
@@ -203,15 +223,15 @@ class NotificationRow extends StatelessWidget {
         subject?.text ??
         '';
     // The tick of the person named, said after the name.
-    final verified = planLeads
+    final verified = planLeads || happened != null
         ? null
         : verifiedKindOf(
             brand: actor.verified,
             subscriber: actor.subscriptionVerified,
           );
     final created = n.hasCreatedAt() ? n.createdAt.toDateTime() : null;
-    final lead = milestone
-        ? 'You helped ${formatFullCount(n.milestone.toInt())} people'
+    final lead = happened != null
+        ? happened.$1
         : planLeads
         ? title
         : name;
@@ -266,6 +286,7 @@ class NotificationRow extends StatelessWidget {
                           actor,
                       ],
                       plan: planLeads ? plan : null,
+                      nobody: happened != null,
                     ),
                   ),
                   Expanded(
@@ -398,11 +419,19 @@ class NotificationRow extends StatelessWidget {
 /// Who or what a row starts with, 44 dp: one photo, two overlapping ones, or
 /// the drawing of a [plan]; the mark of what happened sits on its corner.
 class _Lead extends StatelessWidget {
-  const _Lead({required this.type, required this.actors, this.plan});
+  const _Lead({
+    required this.type,
+    required this.actors,
+    this.plan,
+    this.nobody = false,
+  });
 
   final NotificationType type;
   final List<common.AuthorSnapshot> actors;
   final beacons.BeaconView? plan;
+
+  /// Nobody did it alone ([_happened]): the Full Story book, with no mark.
+  final bool nobody;
 
   static const _size = 44.0;
 
@@ -432,8 +461,7 @@ class _Lead extends StatelessWidget {
             top: 14,
             child: _photo(actors[1], 30, ring: 2),
           ),
-        ] else if (type ==
-            NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE)
+        ] else if (nobody)
           AppIconDisc(
             icon: DzIcons.book,
             size: _size,
@@ -442,7 +470,7 @@ class _Lead extends StatelessWidget {
           )
         else
           _photo(actors.first, _size),
-        if (type != NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE)
+        if (!nobody)
           PositionedDirectional(
             end: -4 - _Mark.ring,
             bottom: -4 - _Mark.ring,
@@ -568,5 +596,11 @@ String notificationTypeWire(NotificationType type) => switch (type) {
     kNotificationTypeCommunityPostDeclined,
   NotificationType.NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE =>
     kNotificationTypeStoryImpact,
+  NotificationType.NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST =>
+    kNotificationTypeStoryContext,
+  NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED =>
+    kNotificationTypeStoryNotePublished,
+  NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED =>
+    kNotificationTypeStoryNoteDeclined,
   _ => '',
 };

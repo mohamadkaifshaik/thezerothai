@@ -11,7 +11,7 @@ import '../../domain/story_labels.dart';
 /// The words of the snackbar offered before sharing or reposting a post
 /// whose story is still developing.
 const kStoryStillDevelopingPrompt =
-    'Context is still developing. Read Full Story first?';
+    'Readers added context to this post. Read it first?';
 
 /// Before an outside link of a post with a scam warning opens: one dialog
 /// that names where the link goes and what our team wrote about it.
@@ -127,7 +127,7 @@ Future<bool> confirmReportNote(BuildContext context) async {
         title: 'Report this note?',
         body: const Text(
           'Report a note that is false, misleading or links to a bad source. '
-          'Notes that several people report are reviewed by our team.',
+          'Notes that several people report come down.',
         ),
         actions: [
           AppPillButton(

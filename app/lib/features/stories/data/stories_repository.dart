@@ -62,6 +62,9 @@ abstract class StoriesRepository {
   /// The viewer's own notes, newest first.
   Future<pb.ListMyStoryNodesResponse> myNodes({String pageToken = ''});
 
+  /// The notes in review the viewer can rate, newest first.
+  Future<pb.ListNotesToRateResponse> notesToRate({String pageToken = ''});
+
   /// A fresh key for one add intent.
   static String newIdempotencyKey() => 'story_add_${_randomString(24)}';
 }
@@ -202,6 +205,14 @@ class ApiStoriesRepository implements StoriesRepository {
       guardApiCall(
         () => _api.stories.listMyStoryNodes(
           pb.ListMyStoryNodesRequest(pageToken: pageToken),
+        ),
+      );
+
+  @override
+  Future<pb.ListNotesToRateResponse> notesToRate({String pageToken = ''}) =>
+      guardApiCall(
+        () => _api.stories.listNotesToRate(
+          pb.ListNotesToRateRequest(pageToken: pageToken),
         ),
       );
 }

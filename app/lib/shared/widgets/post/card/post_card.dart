@@ -34,7 +34,6 @@ import '../../../../features/posts/domain/reply_audience.dart'
     show heldByCommunity;
 import '../../../../features/profile/presentation/bloc/profile_cubit.dart';
 import '../../../../features/profile/presentation/bloc/user_summary_cubit.dart';
-import '../../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../../features/engagement/domain/engagement_entry.dart';
 import '../../../../features/engagement/domain/impression_target.dart';
 import '../../../../features/engagement/presentation/widgets/impression_detector.dart';
@@ -56,10 +55,11 @@ import '../../../../features/search/domain/search_routes.dart';
 import '../../../../features/search/domain/search_results_tab.dart';
 import '../../../../features/stories/data/stories_repository.dart';
 import '../../../../features/stories/domain/stories_feature_flag.dart';
-import '../../../../features/stories/domain/full_story_action.dart';
 import '../../../../features/stories/domain/story_labels.dart';
+import '../../../../features/stories/presentation/story_rater.dart';
 import '../../../../features/stories/presentation/widgets/full_story_pill.dart';
 import '../../../../features/stories/presentation/widgets/full_story_sheet.dart';
+import '../../../../features/stories/presentation/widgets/post_context.dart';
 import '../../../../features/stories/presentation/widgets/quick_full_story_sheet.dart';
 import '../../../../features/stories/presentation/widgets/story_guards.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -389,7 +389,6 @@ class PostCard extends StatelessWidget {
                 pinControl: pinControl,
                 moderationControl: moderationControl,
                 onAddContext: _addContextAction(context),
-                onRateContext: _rateContextAction(context),
                 longPressOnly: true,
               ),
             ),
@@ -450,7 +449,6 @@ class PostCard extends StatelessWidget {
                 moderationControl: moderationControl,
                 onRelationshipChanged: onRelationshipChanged,
                 onAddContext: _addContextAction(context),
-                onRateContext: _rateContextAction(context),
               ),
       );
     }
@@ -690,7 +688,6 @@ class PostCard extends StatelessWidget {
       moderationControl: moderationControl,
       onRelationshipChanged: onRelationshipChanged,
       onAddContext: _addContextAction(context, hasRow: hasRow),
-      onRateContext: _rateContextAction(context, hasRow: hasRow),
     );
     final spokenPosition = threadPosition?.replaceFirst('/', ' of ');
     final header = Row(
@@ -718,6 +715,7 @@ class PostCard extends StatelessWidget {
       ],
     );
 
+    final quotedContext = placeholder == null ? _embedContext(context) : null;
     final content = <Widget>[
       if ((isRepost ? embedded!.contentLabel : _post.contentLabel) !=
               pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED ||
@@ -794,7 +792,7 @@ class PostCard extends StatelessWidget {
             onHashtagTap: onHashtagTap ?? (tag) => _openHashtag(context, tag),
           ),
         ),
-      ?_storyPill(context, hasRow: hasRow),
+      ?_scamPill(context),
       for (final link in links)
         Padding(
           padding: EdgeInsets.only(top: inConversation ? AppSpacing.sm : 10),
@@ -865,10 +863,15 @@ class PostCard extends StatelessWidget {
               ? () => _openPost(context, embedded.postId)
               : null,
           // Full Story: the quoted post's own pill and scam-link warning.
-          storyPill: placeholder == null ? _embedStoryPill(context) : null,
+          storyPill: placeholder == null ? _embedScamPill(context) : null,
+          contextCard: quotedContext,
+          spokenContext: quotedContext == null
+              ? null
+              : StoryLeadCard.spoken(quotedContext.summary),
           onOpenLink: (uri) => _openEmbedLink(context, uri),
         ),
       ],
+      ?_contextBlock(context, full: asFocal),
     ];
 
     // One order at every width: reply, repost, like, save, share. In a list
@@ -889,7 +892,7 @@ class PostCard extends StatelessWidget {
             liked: view.likedByViewer,
             reposted: view.repostedByViewer,
             actions: actions!,
-            fullStory: _storyAction(context),
+            onAddFullStory: _storyAction(context),
             iconSize: asFocal
                 ? AppFocalPost.actionIcon
                 : AppIconSize.postAction,
@@ -899,7 +902,7 @@ class PostCard extends StatelessWidget {
         ? PostEngagementBar(
             view: view,
             onBeforeShare: _beforeShare(context),
-            fullStory: _storyAction(context),
+            onAddFullStory: _storyAction(context),
             showReply: showReply,
             bookmarkEnabled: bookmarkEnabled,
             onReply: onReply,

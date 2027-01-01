@@ -66,6 +66,9 @@ String storyErrorMessage(AppException error) => switch (error) {
   _ => error.message,
 };
 
+/// What someone who reported a note is told.
+const kStoryReported = 'Thanks. Notes that several people report come down.';
+
 /// Maximum summary length, in characters (the server counts code points).
 const kStorySummaryMax = 280;
 

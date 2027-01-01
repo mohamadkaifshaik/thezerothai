@@ -53,9 +53,14 @@ void main() {
   group('descriptors', () {
     test('the four entries, in order, with their icons and labels', () {
       expect(kShellEntries.map((e) => e.kind), ShellKind.values);
-      expect(kShellEntries.map((e) => e.label), _labels);
-      expect(kShellEntries.map((e) => e.icon), [DzIcons.studio, DzIcons.card]);
+      expect(kShellEntries.map((e) => e.label), ['Full Story', ..._labels]);
+      expect(kShellEntries.map((e) => e.icon), [
+        DzIcons.book,
+        DzIcons.studio,
+        DzIcons.card,
+      ]);
       expect(kShellEntries.map((e) => e.path), [
+        AppRouter.fullStoryPath,
         AppRouter.creatorStudioPath,
         AppRouter.premiumPath,
       ]);
@@ -63,7 +68,7 @@ void main() {
         ShellKind.premium,
       ]);
       // Calls and Advertise are hidden until those features exist.
-      expect(shipped, {ShellKind.creatorStudio, ShellKind.premium});
+      expect(shipped, ShellKind.values.toSet());
     });
   });
 

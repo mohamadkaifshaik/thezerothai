@@ -115,6 +115,49 @@ void main() {
     }
   });
 
+  testWidgets('what became of a Full Story note names nobody', (tester) async {
+    for (final (type, said) in [
+      (
+        NotificationType.NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST,
+        'Readers added context to your post, Free phones!',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED,
+        'Your note is live. People found it helpful, so it shows under the '
+            'post, Free phones!',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED,
+        "Your note isn't shown. People didn't find it helpful enough this "
+            'time, Free phones!',
+      ),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appDarkTheme,
+          home: Scaffold(
+            body: NotificationRow(
+              notification: pb.Notification(id: 'n', type: type, postId: '1'),
+              unread: false,
+              now: kNotifBase,
+              subject: const NotificationSubject.post('Free phones!'),
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(NotificationRow)).label,
+        said,
+        reason: '$type',
+      );
+      expect(find.byType(AppAvatar), findsNothing);
+      // The book alone: no mark of what someone did.
+      expect(tester.widget<DzIcon>(mark).data, same(DzIcons.book));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test('a mark is readable on its fill in both themes (3:1)', () {
     double contrast((Color, Color) tone) {
       final (a, b) = (

@@ -37,6 +37,14 @@ class FullStoryState {
   /// Full Story is switched off for this account (FEATURE_DISABLED).
   final bool featureOff;
 
+  /// Whether a note still waits for this viewer's rating.
+  bool get leftToRate => pending.any(
+    (n) =>
+        !n.authoredByViewer &&
+        !n.reportedByViewer &&
+        n.viewerVote == StoryVote.STORY_VOTE_UNSPECIFIED,
+  );
+
   FullStoryState copyWith({
     FullStoryStatus? status,
     pb.StorySummary? summary,
@@ -187,7 +195,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     try {
       await _repository.report(postId: postId, nodeId: nodeId);
       if (!isClosed) {
-        emit(state.copyWith(message: "Thanks. We'll take a look."));
+        emit(state.copyWith(message: kStoryReported));
       }
     } catch (e) {
       if (isClosed) return;
@@ -253,7 +261,6 @@ class FullStoryCubit extends Cubit<FullStoryState> {
 
 /// [node] as it reads once the viewer's vote moves from its current one to
 /// [vote] (the server's counts replace it when the answer comes).
-@visibleForTesting
 pb.StoryNode applyLocalVote(pb.StoryNode node, StoryVote vote) {
   final n = node.deepCopy();
   void bump(StoryVote v, int d) {

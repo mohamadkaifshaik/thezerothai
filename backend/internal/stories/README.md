@@ -15,8 +15,11 @@ Full Story: context that people add to a post (what came before, what came after
 | File | Role |
 |---|---|
 | `api.go`, `validate.go` | Interfaces and input rules |
-| `server.go`, `server_rewards.go` | Handlers |
+| `server.go`, `server_rewards.go`, `server_rate.go` | Handlers; the last lists the notes to rate |
 | `rules.go`, `decide.go`, `review.go`, `trust.go` | How a note is published, hidden or frozen, and how votes are weighed |
+| `settler.go` | Settles held and frozen notes by the clock, on the cron tick |
+| `lead.go` | The note a feed shows under a post |
+| `outcomes.go` | What follows a published or dismissed note: notifications, and the post's quotes and reposts |
 | `source.go`, `rdap.go` | Checks on a source link, and the age of its domain |
 | `scam.go` | Warning about posts that share a known scam link |
 | `rewards.go`, `reads.go` | Points, tiers and "people helped" |
@@ -24,7 +27,7 @@ Full Story: context that people add to a post (what came before, what came after
 
 <details><summary>RPCs</summary>
 
-- **StoryService**: GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode, GetContributorStats, ListMyStoryNodes, RecordStoryRead
+- **StoryService**: GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode, GetContributorStats, ListMyStoryNodes, RecordStoryRead, ListNotesToRate
 
 </details>
 
@@ -39,7 +42,8 @@ Full Story: context that people add to a post (what came before, what came after
 ## Watch out
 
 - A story is reached only through a post that the caller can see.
-- Feeds never read the notes, only the summary.
+- Feeds never read the notes, only the summary. It holds a copy of the lead note: a transaction that moves a note calls `keepLead`.
+- Nobody is on duty: a state that waits for an operator would wait forever. Ratings or the Settler must end it.
 - Points are a ledger. Correct a mistake with a new entry, never by changing an old one.
 
 ## See also

@@ -814,7 +814,7 @@ void main() {
     expect(find.text(kStoryStillDevelopingPrompt), findsOneWidget);
     expect(
       kStoryStillDevelopingPrompt,
-      'Context is still developing. Read Full Story first?',
+      'Readers added context to this post. Read it first?',
     );
     await tester.tap(find.text('Read'));
     expect(reads, 1);

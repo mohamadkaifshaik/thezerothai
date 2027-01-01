@@ -47,6 +47,7 @@ void main() {
           'graph',
           'rankings',
           'shells',
+          'full_story',
         },
         profile: identity.Profile(
           userId: 'u1',
