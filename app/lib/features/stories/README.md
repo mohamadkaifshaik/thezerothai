@@ -26,7 +26,8 @@ Full Story: notes that add context to a post, votes on them, and recognition for
 
 ## How to extend
 
-- **A new action on a note:** `FullStoryCubit`, then `full_story_sheet.dart`.
+- **A new action on a note:** `FullStoryCubit`, then `story_note_row.dart` (its menu) or `story_rating_row.dart`.
+- **A new reason:** `story_reason.dart`: its label, its question and where the server files it.
 
 ## Watch out
 

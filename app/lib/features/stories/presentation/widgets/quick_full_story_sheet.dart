@@ -3,17 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
-import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
-import '../../../../shared/widgets/primitives/buttons/app_ink_well.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
-import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -55,9 +50,9 @@ bool storyRewardsOn(BuildContext context) {
   }
 }
 
-/// Context in about ten seconds: tap a reason, say what is missing, send. The
-/// link is optional, and the title, the kind of story and the place on the
-/// timeline follow from the reason (they can be changed under the options).
+/// Context in about ten seconds: tap a reason, answer its question, send. The
+/// link is optional, and the kind of story and the note's place in it follow
+/// from the reason.
 class QuickFullStorySheet extends StatefulWidget {
   const QuickFullStorySheet({
     super.key,
@@ -79,14 +74,14 @@ class QuickFullStorySheet extends StatefulWidget {
 }
 
 class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
-  final _title = TextEditingController();
   final _summary = TextEditingController();
   final _url = TextEditingController();
-  var _reason = StoryQuickReason.missingContext;
-  late StoryType _type = _reason.type;
-  late StoryPhase _phase = _reason.phase;
+
+  /// None until it is tapped: it labels the note for every reader, so a preset
+  /// one would be wrong on most of them.
+  StoryQuickReason? _reason;
+  final _summaryFocus = FocusNode();
   bool _showAuthor = false;
-  bool _options = false;
   bool _sending = false;
 
   /// The key of the last add sent and what it carried. Sending the same note
@@ -98,30 +93,24 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
   String? _keyedRequest;
   String? _urlError;
   String? _summaryError;
-  String? _titleError;
   String? _error;
-
-  bool get _newStory => (widget.story?.storyId ?? '').isEmpty;
-
-  StoryType get _effectiveType => _newStory
-      ? _type
-      : (widget.story?.storyType ?? StoryType.STORY_TYPE_EVENT);
 
   @override
   void dispose() {
-    _title.dispose();
+    _summaryFocus.dispose();
     _summary.dispose();
     _url.dispose();
     super.dispose();
   }
 
-  void _pick(StoryQuickReason reason) => setState(() {
-    _reason = reason;
-    _type = reason.type;
-    _phase = reason.phase;
-  });
+  void _pick(StoryQuickReason reason) {
+    setState(() => _reason = reason);
+    // On to its question.
+    if (_summary.text.isEmpty) _summaryFocus.requestFocus();
+  }
 
-  bool get _canSend => !_sending && storySummaryLongEnough(_summary.text);
+  bool get _canSend =>
+      !_sending && _reason != null && storySummaryLongEnough(_summary.text);
 
   Future<void> _paste() async {
     String? text;
@@ -142,21 +131,18 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
   }
 
   Future<void> _submit() async {
+    final reason = _reason;
+    if (reason == null) return;
     final urlError = sourceUrlError(_url.text);
     setState(() {
       _urlError = urlError;
-      _titleError = null;
       _summaryError = null;
       _error = null;
     });
     if (urlError != null) return;
-    final title = _newStory ? _title.text.trim() : '';
     final request = [
       widget.story?.storyId ?? '',
-      title,
-      _effectiveType.value,
-      _phase.value,
-      _reason.wire.value,
+      reason.wire.value,
       _showAuthor,
       _summary.text,
       _url.text,
@@ -170,10 +156,9 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
       final r = await widget.repository.addNode(
         postId: widget.postId,
         storyId: widget.story?.storyId ?? '',
-        title: title,
-        type: _effectiveType,
-        phase: _phase,
-        reason: _reason.wire,
+        type: reason.type,
+        phase: reason.phase,
+        reason: reason.wire,
         summary: _summary.text,
         sourceUrl: _url.text,
         showAuthor: _showAuthor,
@@ -187,9 +172,6 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
         switch (e.field) {
           case 'source_url':
             _urlError = e.message;
-          case 'title':
-            _titleError = e.message;
-            _options = true;
           case 'summary':
             _summaryError = e.message;
           default:
@@ -226,6 +208,8 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
           children: [
             Text('Add Full Story', style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.xs),
+            Text('Pick a reason. It labels your note.', style: muted),
+            const SizedBox(height: AppSpacing.sm),
             Semantics(
               container: true,
               explicitChildNodes: true,
@@ -247,9 +231,9 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
             const SizedBox(height: AppSpacing.sm),
             AppTextField(
               key: const ValueKey('quick-story-summary'),
-              label: 'What is missing?',
+              label: _reason?.question ?? 'What should readers know?',
               controller: _summary,
-              autofocus: true,
+              focusNode: _summaryFocus,
               minLines: 3,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
@@ -257,9 +241,11 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
                 LengthLimitingTextInputFormatter(kStorySummaryMax),
               ],
               onChanged: (_) => setState(() => _summaryError = null),
-              helper: storySummaryLongEnough(_summary.text)
-                  ? null
-                  : 'At least $kStorySummaryMin characters.',
+              helper: !storySummaryLongEnough(_summary.text)
+                  ? 'At least $kStorySummaryMin characters.'
+                  : _reason == null
+                  ? 'Pick a reason above to send it.'
+                  : null,
               error: _summaryError,
               limit: kStorySummaryMax,
               remaining: kStorySummaryMax - _summary.text.characters.length,
@@ -296,16 +282,11 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
               title: 'Show my name on this note',
               subtitle: _showAuthor
                   ? 'Your name shows once the note is live.'
-                  : 'Shown as "Context by a community member".',
+                  : 'Shown as "Community member".',
               toggled: _showAuthor,
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
               onTap: () => setState(() => _showAuthor = !_showAuthor),
             ),
-            _OptionsHeader(
-              open: _options,
-              onTap: () => setState(() => _options = !_options),
-            ),
-            if (_options) ..._optionFields(theme),
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Semantics(
@@ -338,92 +319,6 @@ class _QuickFullStorySheetState extends State<QuickFullStorySheet> {
               style: muted,
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _optionFields(ThemeData theme) {
-    final labels = StoryActLabels.of(_effectiveType);
-    String cap(String s) => s.isEmpty ? s : s[0] + s.substring(1).toLowerCase();
-    return [
-      if (_newStory) ...[
-        AppTextField(
-          key: const ValueKey('quick-story-title'),
-          label: 'Custom story title',
-          controller: _title,
-          hint: _reason.label,
-          textInputAction: TextInputAction.next,
-          inputFormatters: [LengthLimitingTextInputFormatter(kStoryTitleMax)],
-          onChanged: (_) => setState(() => _titleError = null),
-          error: _titleError,
-          limit: kStoryTitleMax,
-          remaining: kStoryTitleMax - _title.text.characters.length,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppSegmentedChoice<StoryType>(
-          key: const ValueKey('quick-story-type'),
-          label: 'Story type',
-          choices: const [
-            (StoryType.STORY_TYPE_EVENT, 'Event'),
-            (StoryType.STORY_TYPE_CLAIM, 'Claim'),
-          ],
-          selected: _type,
-          onChanged: (type) => setState(() => _type = type),
-        ),
-        const SizedBox(height: AppSpacing.md),
-      ],
-      Text('Where does it go?', style: theme.textTheme.labelLarge),
-      const SizedBox(height: AppSpacing.sm),
-      AppSegmentedChoice<StoryPhase>(
-        key: const ValueKey('quick-story-phase'),
-        label: 'Where does it go?',
-        choices: [
-          (StoryPhase.STORY_PHASE_BEFORE, cap(labels.before)),
-          (StoryPhase.STORY_PHASE_AFTER, cap(labels.after)),
-        ],
-        selected: _phase,
-        onChanged: (phase) => setState(() => _phase = phase),
-      ),
-      const SizedBox(height: AppSpacing.sm),
-    ];
-  }
-}
-
-/// The row that opens and closes the options.
-class _OptionsHeader extends StatelessWidget {
-  const _OptionsHeader({required this.open, required this.onTap});
-
-  final bool open;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      expanded: open,
-      child: AppInkWell(
-        key: const ValueKey('quick-story-options'),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Custom title & timeline options (optional)',
-                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
-                ),
-              ),
-              DzIcon(
-                open ? DzIcons.chevronUp : DzIcons.chevronDown,
-                size: AppIconSize.action,
-                color: color,
-              ),
-            ],
-          ),
         ),
       ),
     );

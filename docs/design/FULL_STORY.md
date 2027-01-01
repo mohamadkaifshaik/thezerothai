@@ -2,7 +2,7 @@
 
 Full Story lets people add context to a post, with a source link when they have one: what happened before it and what happened after. Context notes
 ("nodes") join a story; the community rates each note, and a note that enough independent, established accounts rate
-helpful is published on the story's timeline. A story is DEVELOPING, VERIFIED (a published AFTER note), DISPUTED (a
+helpful is published with the story. A story is DEVELOPING, VERIFIED (a published AFTER note), DISPUTED (a
 published note was frozen by reports and waits for an operator) or a SCAM_WARNING that an operator set. The feature is
 behind `FEATURE_FULL_STORY` (wire name `full_story`), off by default everywhere. This record says what shipped, the
 rules the backend enforces, how an operator works the queue, and what still holds the verdict.
@@ -13,7 +13,8 @@ PR #1233 (`feat/full-story`), merged to main on 2026-12-11 (commit f6f2769a) and
 The production-readiness audit of 2026-12-19 hardened it in four phases (A to D). The discovery, quick form and rewards
 upgrade of 2026-12-28 moved the entry point into the post's action row, made the source link and the title optional and
 added contributor recognition behind its own flag, `FEATURE_STORY_REWARDS` (wire name `story_rewards`, off everywhere).
-The rules below are as of that upgrade.
+On 2027-01-01 the app replaced the timeline with one list and the three rating buttons with one row ("The notes"); the
+server's rules did not change. The rules below are as of then.
 
 - `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode,
   and behind `story_rewards` GetContributorStats, ListMyStoryNodes, RecordStoryRead).
@@ -24,37 +25,50 @@ The rules below are as of that upgrade.
   `storyContributors/{uid}`, `storyReadCounts/{window}_{storyId}_{shard}`; the state machine (`rules.go`, `decide.go`), the Firestore
   repository, the source checks, the operator levers and the account eraser and export sections.
 - `backend/cmd/opsctl`: `opsctl story` (below).
-- `app/`: the button in the action row, the timeline sheet, the quick form and votes, behind `enabled_features`
+- `app/`: the button in the action row, the sheet of notes, the quick form and votes, behind `enabled_features`
   `full_story`; the badge, the impact card, the list of own notes and the milestone row, behind `story_rewards` too.
 
 ## The button and the quick form
 
 - **One button, before Save** (`FullStoryActionButton`). No story: a quiet book that opens the form. Notes in review: the
   same with a teal dot, only for accounts old enough to rate (30 days; younger ones are not shown notes in review), and
-  it opens Pending Review. Something published: a filled pill that opens the timeline, teal, or violet while disputed. A
+  it opens the notes to rate. Something published: a filled pill that opens the notes, teal, or violet while disputed. A
   scam warning has no button: its red pill stays under the text.
 - The row measures itself: "Full Story", then "Story", then the glyph, then no views stat, so it stays on one line. The
   tooltip and the spoken label never change.
 - Replies show the button only where there is context; elsewhere, and on a card without an action row, "Add Full Story"
   is in the menu. A repost row adds to and reads its original's story.
-- **The form** (`QuickFullStorySheet`) needs a quick reason (preset) and 15 characters. The reason settles the story type
-  and the side of the timeline:
+- **The form** (`QuickFullStorySheet`) needs a quick reason and 15 characters. No reason is preset: it labels the note for
+  every reader. Each asks its own question, since "What is missing?" got comments. It also settles the story type and the
+  side the server files the note under, which nobody is asked about or shown:
 
-| Reason | Type | Side |
-|---|---|---|
-| Missing context | event | after |
-| Old clip | event | before |
-| Misleading | claim | before |
-| Edited / AI | claim | before |
-| Scam / Fake | claim | after |
-| Later update | event | after |
+| Reason | Asks | Type | Side |
+|---|---|---|---|
+| Missing context | What should readers know? | event | after |
+| Old clip | When and where is it really from? | event | before |
+| Misleading | What is wrong, and what is true? | claim | before |
+| Edited / AI | What was changed? | claim | before |
+| Scam / Fake | How does the scam work? | claim | after |
+| Later update | What happened next? | event | after |
 
-- A story started without a title is named after the reason. Like any title it stays hidden until an operator approves it.
+- The app sends no title: a story is named after the reason. Like any title it stays hidden until an operator approves it.
 - **Only a later update is an outcome.** A published AFTER note makes the story VERIFIED ("Outcome added") only when its
   reason is Later update or unset (`givesOutcome`). One account may add one outcome and one other note on that side.
 - **Notes are anonymous unless their author says otherwise.** "Show my name on this note" is off by default. The name is
   sent only on a PUBLISHED note, so nobody rates a person, and only to a viewer who may see the author (active, no block
   or mute). A failed lookup leaves the note anonymous.
+
+## The notes
+
+- **One list, no timeline** (`FullStorySheet`). Published notes come first, the most helpful on top, then the ones waiting
+  for ratings. Before and After said little to readers, and a tab hid the notes that needed ratings. The order is set when
+  the notes load: a rating never moves a row under the reader's finger.
+- **A note is laid out like a post** (`StoryNoteRow`): who and when, its reason as a label, its words, its source. Report is
+  in its menu. The label is amber, or teal for a later update, never the red of a scam warning.
+- **Rating is one slim row** (`StoryRatingRow`): Helpful, Not helpful and, while the note is in review, Not needed (spoken as
+  "No context needed"). A published note can be rated Helpful or Not helpful too; the server always took those votes. The
+  words stay beside the glyphs. Where they don't fit, a narrow screen shows glyphs and counts, and large text takes a
+  second line.
 
 ## Contributor recognition (`story_rewards`)
 
@@ -72,7 +86,7 @@ The rules below are as of that upgrade.
   (`daily_limit`) instead of 20.
 - **What others see** counts only notes the author put their name on, so a public number never gives away who wrote an
   anonymous one.
-- **People helped** is about how many people opened a published timeline that shows one of the account's notes. The
+- **People helped** is about how many people opened a story that shows one of the account's published notes. The
   authors of a story's notes do not count, a repeat within a day usually does not, and nothing about who read what is
   stored, so it is an estimate. Counts are folded into the totals on the existing cron ticks (`/internal/cron/story-reads`
   runs it alone).
@@ -93,7 +107,7 @@ The rules below are as of that upgrade.
 - **What readers are told.** The wire's VERIFIED means a published AFTER note says how it ended. It is community-rated,
   so the app labels it "Full Story · Outcome added" with a timeline icon, never "Verified" or a check mark (which would
   read as the account badge). A disputed story is violet everywhere, so it never reads
-  as one still developing; a note still being rated is labelled "PROPOSED · <act>" in Pending Review. The pill's tap
+  as one still developing; notes still being rated stand under "Waiting for ratings". The pill's tap
   target is 48 dp (its drawn height stays 36 dp).
 - **Scam warnings are the operators' word.** A SCAM_WARNING story takes no new notes (`FAILED_PRECONDITION`
   `story_locked`), votes never publish a note inside one, and the app's link warning shows only the warning's approved
@@ -123,7 +137,7 @@ The rules below are as of that upgrade.
   networks waits). One without a link needs 10 votes, 4/5 and 4 networks (`Unlinked*`): only its raters vouch for it.
   A pending note that reports would already freeze is held as FLAGGED_FOR_REVIEW instead of published. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
   handful of votes cannot bury a note that most people found helpful.
-- **Reports freeze.** Counted reports take a published note off the timeline (frozen) and mark the story DISPUTED once
+- **Reports freeze.** Counted reports take a published note down (frozen) and mark the story DISPUTED once
   there are at least 3, at least one per 4 helpful votes, from at least 2 networks. Only an operator settles a frozen
   note: votes never promote or dismiss it.
 - **Scam links in posts.** Every link of a new post is checked against the scam-link list (shortened links are

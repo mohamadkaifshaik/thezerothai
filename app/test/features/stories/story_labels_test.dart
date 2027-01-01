@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/stories/domain/story_labels.dart';
+import 'package:dzeroth/features/stories/domain/story_reason.dart';
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,18 +37,17 @@ void main() {
     expect(storyErrorMessage(const NetworkException('off')), 'off');
   });
 
-  test('act labels follow the story type', () {
-    final e = StoryActLabels.of(StoryType.STORY_TYPE_EVENT);
-    expect(
-      [e.before, e.here, e.after],
-      ['BEFORE', 'THIS CLIP (YOU ARE HERE)', 'AFTER'],
-    );
-    final c = StoryActLabels.of(StoryType.STORY_TYPE_CLAIM);
-    expect(
-      [c.before, c.here, c.after],
-      ['ORIGINAL SOURCE', 'THIS POST', 'LATER CONTEXT'],
-    );
-    expect(c.phase(StoryPhase.STORY_PHASE_AFTER), 'LATER CONTEXT');
+  test('a note is labelled by the reason it was added for', () {
+    for (final reason in StoryQuickReason.values) {
+      expect(StoryQuickReason.of(reason.wire), reason);
+    }
+    expect(StoryQuickReason.of(StoryReason.STORY_REASON_UNSPECIFIED), isNull);
+  });
+
+  test('every reason asks its own question', () {
+    final questions = {for (final r in StoryQuickReason.values) r.question};
+    expect(questions, hasLength(StoryQuickReason.values.length));
+    expect(questions, everyElement(endsWith('?')));
   });
 
   test('pill tone and words follow the status', () {
@@ -149,13 +149,5 @@ void main() {
     );
     expect(LinkDestination.of('github.io').rootDomain, 'github.io');
     expect(LinkDestination.of('docs.github.com').rootDomain, 'github.com');
-  });
-
-  test('a note still being rated reads as proposed', () {
-    expect(proposedLabel('AFTER'), 'PROPOSED · AFTER');
-    expect(
-      proposedLabel(StoryActLabels.claim.after),
-      'PROPOSED · LATER CONTEXT',
-    );
   });
 }

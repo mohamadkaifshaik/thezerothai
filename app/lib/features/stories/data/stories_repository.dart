@@ -4,7 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 
-/// A story as the timeline sheet shows it.
+/// A story as its sheet shows it.
 class StoryDetail {
   const StoryDetail({
     required this.summary,
@@ -52,7 +52,7 @@ abstract class StoriesRepository {
 
   Future<void> report({required String postId, required String nodeId});
 
-  /// Tells the server that a published timeline was shown (`story_rewards`).
+  /// Tells the server that the published notes were shown (`story_rewards`).
   /// Best effort: it never fails the reader.
   Future<void> recordRead({required String postId, required String storyId});
 

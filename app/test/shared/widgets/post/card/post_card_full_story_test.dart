@@ -6,6 +6,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/quick_full_story_sheet.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/full_story_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -124,12 +125,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the pill opens the timeline sheet', (tester) async {
+  testWidgets('the pill opens the full story', (tester) async {
     await pumpCard(tester, view(story: storySummary()));
     expect(find.text('Full Story · Developing'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('full-story-pill')));
     await tester.pumpAndSettle();
-    expect(find.text('THIS CLIP (YOU ARE HERE)'), findsOneWidget);
+    expect(find.byType(FullStorySheet), findsOneWidget);
     expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
   });
 
@@ -443,6 +444,10 @@ void main() {
       await pumpCard(tester, repost, actions: row());
       await tester.tap(button);
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('quick-story-reason-oldClip')),
+      );
+      await tester.pump();
       await tester.enterText(
         find.byKey(const ValueKey('quick-story-summary')),
         'Filmed in 2019, not now.',

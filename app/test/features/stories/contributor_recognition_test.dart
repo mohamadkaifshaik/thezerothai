@@ -192,10 +192,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Context by @asha'), findsOneWidget);
+    expect(find.text('@asha'), findsOneWidget);
     expect(find.text('Context Builder'), findsOneWidget);
-    expect(find.text('Context by a community member'), findsOneWidget);
-    expect(find.text('Source linked'), findsOneWidget);
+    expect(find.text('Community member'), findsOneWidget);
     expect(find.text('No link attached'), findsOneWidget);
     expect(find.byKey(const ValueKey('story-source-p1')), findsOneWidget);
     expect(find.byKey(const ValueKey('story-source-p2')), findsNothing);

@@ -24,6 +24,9 @@ class FullStoryState {
 
   final FullStoryStatus status;
   final pb.StorySummary? summary;
+
+  /// The most helpful first, as they were when they loaded: a rating never
+  /// moves the row under the reader's finger.
   final List<pb.StoryNode> published;
   final List<pb.StoryNode> pending;
 
@@ -33,16 +36,6 @@ class FullStoryState {
 
   /// Full Story is switched off for this account (FEATURE_DISABLED).
   final bool featureOff;
-
-  List<pb.StoryNode> get before => [
-    for (final n in published)
-      if (n.phase == StoryPhase.STORY_PHASE_BEFORE) n,
-  ];
-
-  List<pb.StoryNode> get after => [
-    for (final n in published)
-      if (n.phase == StoryPhase.STORY_PHASE_AFTER) n,
-  ];
 
   FullStoryState copyWith({
     FullStoryStatus? status,
@@ -62,7 +55,7 @@ class FullStoryState {
   );
 }
 
-/// One story's timeline sheet: load, optimistic votes (rolled back when the
+/// One story's sheet: load, optimistic votes (rolled back when the
 /// server refuses), reports, and the node the viewer just added.
 class FullStoryCubit extends Cubit<FullStoryState> {
   FullStoryCubit({
@@ -82,7 +75,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
   /// '' when the post has no story yet (the sheet only offers to add one).
   final String storyId;
 
-  /// Tell the server once that the published timeline was shown
+  /// Tell the server once that the published notes were shown
   /// (`story_rewards`): its authors' "people helped".
   final bool recordReads;
   bool _readRecorded = false;
@@ -121,7 +114,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
           status: FullStoryStatus.ready,
           featureOff: false,
           summary: d.summary,
-          published: d.published.map(_merge).toList(),
+          published: _mostHelpfulFirst(d.published.map(_merge)),
           pending: d.pending.map(_merge).toList(),
         ),
       );
@@ -208,11 +201,21 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     }
   }
 
+  static List<pb.StoryNode> _mostHelpfulFirst(Iterable<pb.StoryNode> notes) {
+    // The server's order breaks a tie.
+    final sorted = notes.indexed.toList()
+      ..sort((a, b) {
+        final byHelpful = b.$2.helpfulCount.compareTo(a.$2.helpfulCount);
+        return byHelpful != 0 ? byHelpful : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, note) in sorted) note];
+  }
+
   static String _failureMessage(Object e) => e is AppException
       ? storyErrorMessage(e)
       : "Couldn't save that. Please try again.";
 
-  /// The node the viewer just added (it waits in Pending Review).
+  /// The node the viewer just added (it waits for ratings).
   void added(pb.AddStoryNodeResponse r) {
     _generation++;
     emit(

@@ -65,12 +65,49 @@ void main() {
     },
   );
 
-  test('load splits the acts', () {
+  test('load lists the published notes and the ones in review', () {
     expect(cubit.state.status, FullStoryStatus.ready);
-    expect(cubit.state.before.map((n) => n.nodeId), ['p1']);
-    expect(cubit.state.after.map((n) => n.nodeId), ['p2']);
+    expect(cubit.state.published.map((n) => n.nodeId), ['p1', 'p2']);
     expect(cubit.state.pending.single.nodeId, 'n1');
   });
+
+  test(
+    'the most helpful note comes first, and a rating moves no row',
+    () async {
+      final sorted = FullStoryCubit(
+        repository: FakeStoriesRepository(
+          detail: StoryDetail(
+            summary: storySummary(),
+            published: [
+              for (final (id, helpful) in [('a', 5), ('b', 9), ('c', 5)])
+                storyNode(
+                  id,
+                  status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+                  helpful: helpful,
+                ),
+              storyNode(
+                'd',
+                status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+                helpful: 8,
+              ),
+            ],
+            pending: const [],
+          ),
+        ),
+        postId: 'post1',
+        storyId: 's1',
+      );
+      addTearDown(sorted.close);
+      await sorted.load();
+      List<String> order() => [
+        for (final n in sorted.state.published) n.nodeId,
+      ];
+      expect(order(), ['b', 'd', 'a', 'c']);
+      await sorted.vote('d', StoryVote.STORY_VOTE_HELPFUL);
+      await sorted.vote('d', StoryVote.STORY_VOTE_UNHELPFUL);
+      expect(order(), ['b', 'd', 'a', 'c']);
+    },
+  );
 
   test('a vote shows at once and the server answer replaces it', () async {
     repo.voteGate = Completer<void>();
@@ -133,7 +170,7 @@ void main() {
     expect(cubit.state.message, 'Not yet.');
   });
 
-  test('an added node waits in Pending Review', () async {
+  test('an added node waits for ratings', () async {
     final r = await repo.addNode(
       postId: 'post1',
       storyId: 's1',

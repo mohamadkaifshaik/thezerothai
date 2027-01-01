@@ -115,7 +115,7 @@ class ScamLinkDialog extends StatelessWidget {
 }
 
 /// Asks once before a context note is reported: reports from several people
-/// take a published note off the timeline until it is reviewed. Resolves to
+/// take a published note down until it is reviewed. Resolves to
 /// true only when the user confirms.
 Future<bool> confirmReportNote(BuildContext context) async {
   final report = await showAppDialog<bool>(
@@ -162,7 +162,7 @@ Future<bool> confirmUnreviewedSource(BuildContext context, Uri uri) async {
       return AppDialog(
         title: 'This source has not been reviewed yet',
         body: Text(
-          'This note is still in Pending Review, so nobody has checked its '
+          'This note is still waiting for ratings, so nobody has checked its '
           'source. It goes to ${d.rootDomain}.'
           '${d.lookalike ? ' The address uses non-Latin characters that can imitate another site.' : ''}',
         ),

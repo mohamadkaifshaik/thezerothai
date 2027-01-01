@@ -31,7 +31,7 @@ import '../../domain/story_labels.dart';
 
 /// The "Full Story" pill under a post's text. It shows only once the story
 /// has a published node, or carries a scam warning (the server sends the
-/// summary only then); a tap opens the timeline sheet.
+/// summary only then); a tap opens the story's notes.
 class FullStoryPill extends StatelessWidget {
   const FullStoryPill({super.key, required this.summary, required this.onTap});
 

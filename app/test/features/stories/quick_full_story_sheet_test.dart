@@ -62,19 +62,49 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> pick(WidgetTester tester, String reason) async {
+    await tester.tap(find.byKey(ValueKey('quick-story-reason-$reason')));
+    await tester.pump();
+  }
+
+  testWidgets('a reason asks its own question and moves on to it', (
+    tester,
+  ) async {
+    await pump(tester);
+    bool focused() => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .focusNode
+        .hasFocus;
+    expect(find.text('What should readers know?'), findsOneWidget);
+    expect(focused(), isFalse, reason: 'the keyboard would hide the reasons');
+    await pick(tester, 'oldClip');
+    expect(find.text('When and where is it really from?'), findsOneWidget);
+    expect(focused(), isTrue);
+    await pick(tester, 'scamOrFake');
+    expect(find.text('How does the scam work?'), findsOneWidget);
+  });
+
+  testWidgets('nobody is asked about a title, a type or a timeline', (
+    tester,
+  ) async {
+    await pump(tester);
+    await pick(tester, 'misleading');
+    for (final key in ['options', 'title', 'type', 'phase']) {
+      expect(find.byKey(ValueKey('quick-story-$key')), findsNothing);
+    }
+  });
+
   testWidgets('a reason and 15 characters are enough', (tester) async {
     await pump(tester);
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText).first).focusNode,
-      isA<FocusNode>().having((n) => n.hasFocus, 'has focus', isTrue),
-      reason: 'the explanation is focused from the start',
-    );
     expect(enabled(tester), isFalse);
     await tester.enterText(summary, '  ${'a' * 14}  ');
     await tester.pump();
     expect(enabled(tester), isFalse);
     await tester.enterText(summary, 'a' * 15);
     await tester.pump();
+    expect(enabled(tester), isFalse, reason: 'no reason yet');
+    expect(find.text('Pick a reason above to send it.'), findsOneWidget);
+    await pick(tester, 'missingContext');
     expect(enabled(tester), isTrue);
     await send(tester);
     expect(repo.adds.single, containsPair('title', ''));
@@ -100,7 +130,7 @@ void main() {
   for (final MapEntry(key: name, value: (type, phase)) in mapping.entries) {
     testWidgets('$name settles the type and the place', (tester) async {
       await pump(tester);
-      await tester.tap(find.byKey(ValueKey('quick-story-reason-$name')));
+      await pick(tester, name);
       await tester.enterText(summary, 'The clip is from 2019.');
       await tester.pump();
       await send(tester);
@@ -108,47 +138,6 @@ void main() {
       expect(repo.adds.single, containsPair('phase', phase));
     });
   }
-
-  testWidgets('the options change the title, type and place', (tester) async {
-    await pump(tester);
-    expect(find.byKey(const ValueKey('quick-story-title')), findsNothing);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('quick-story-options')),
-    );
-    await tester.tap(find.byKey(const ValueKey('quick-story-options')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('quick-story-title')),
-      'Bridge clip',
-    );
-    await tester.enterText(summary, 'The clip is from 2019.');
-    await tester.pump();
-    await tester.ensureVisible(find.text('Claim'));
-    await tester.tap(find.text('Claim'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('Original source'));
-    await tester.tap(find.text('Original source'));
-    await tester.pump();
-    await send(tester);
-    expect(repo.adds.single, containsPair('title', 'Bridge clip'));
-    expect(repo.adds.single, containsPair('type', StoryType.STORY_TYPE_CLAIM));
-    expect(
-      repo.adds.single,
-      containsPair('phase', StoryPhase.STORY_PHASE_BEFORE),
-    );
-  });
-
-  testWidgets('a post with a story keeps its title and type', (tester) async {
-    await pump(tester, story: storySummary());
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('quick-story-options')),
-    );
-    await tester.tap(find.byKey(const ValueKey('quick-story-options')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('quick-story-title')), findsNothing);
-    expect(find.byKey(const ValueKey('quick-story-type')), findsNothing);
-    expect(find.byKey(const ValueKey('quick-story-phase')), findsOneWidget);
-  });
 
   testWidgets('Paste fills the link, or says why not', (tester) async {
     String? clipboard = 'https://news.example.com/2019 ';
@@ -184,10 +173,8 @@ void main() {
 
   testWidgets('the name is off until it is asked for', (tester) async {
     await pump(tester);
-    expect(
-      find.text('Shown as "Context by a community member".'),
-      findsOneWidget,
-    );
+    expect(find.text('Shown as "Community member".'), findsOneWidget);
+    await pick(tester, 'oldClip');
     await tester.enterText(summary, 'The clip is from 2019.');
     final name = find.byKey(const ValueKey('quick-story-show-name'));
     await tester.ensureVisible(name);
@@ -215,12 +202,6 @@ void main() {
     testWidgets('fits ${size.width} dp at text scale $scale', (tester) async {
       final semantics = tester.ensureSemantics();
       await pump(tester, size: size, textScale: scale, showPoints: true);
-      expect(tester.takeException(), isNull);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('quick-story-options')),
-      );
-      await tester.tap(find.byKey(const ValueKey('quick-story-options')));
-      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       semantics.dispose();

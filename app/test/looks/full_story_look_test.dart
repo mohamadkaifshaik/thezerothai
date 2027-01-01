@@ -33,7 +33,7 @@ import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 
 // How Full Story looks: its button in the action row, the quick form, the
-// timeline, and what a contributor sees of their own impact.
+// notes, and what a contributor sees of their own impact.
 
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -97,15 +97,20 @@ void main() {
     String summary, {
     bool linked = true,
     ContributorTier? by,
-    StoryPhase phase = StoryPhase.STORY_PHASE_BEFORE,
+    required StoryReason reason,
+    int helpful = 12,
   }) {
-    final n = storyNode(
-      id,
-      summary: summary,
-      status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
-      phase: phase,
-      helpful: 12,
-    );
+    final n =
+        storyNode(
+            id,
+            summary: summary,
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+            helpful: helpful,
+          )
+          ..reason = reason
+          ..createdAt = Timestamp.fromDateTime(
+            _now.subtract(const Duration(days: 2)),
+          );
     if (!linked) {
       n
         ..clearSourceUrl()
@@ -113,7 +118,11 @@ void main() {
     }
     if (by != null) {
       n
-        ..author = common.AuthorSnapshot(userId: 'u7', handle: 'asha')
+        ..author = common.AuthorSnapshot(
+          userId: 'u7',
+          handle: 'asha',
+          displayName: 'Asha',
+        )
         ..authorTier = by;
     }
     return n;
@@ -128,15 +137,34 @@ void main() {
             'p1',
             'Filmed in 2019, during the first repair works.',
             by: ContributorTier.CONTRIBUTOR_TIER_TRUSTED_CONTRIBUTOR,
+            reason: StoryReason.STORY_REASON_OLD_CLIP,
           ),
           live(
             'p2',
             'The bridge reopened the following spring.',
             linked: false,
-            phase: StoryPhase.STORY_PHASE_AFTER,
+            reason: StoryReason.STORY_REASON_LATER_UPDATE,
+            helpful: 6,
           ),
         ],
-        pending: const [],
+        pending: [
+          storyNode(
+              'n1',
+              summary: 'Nobody was on the bridge: it closed in March.',
+              helpful: 3,
+            )
+            ..unhelpfulCount = 1
+            ..viewerVote = StoryVote.STORY_VOTE_HELPFUL
+            ..reason = StoryReason.STORY_REASON_MISLEADING
+            ..createdAt = Timestamp.fromDateTime(
+              _now.subtract(const Duration(hours: 11)),
+            ),
+          storyNode('n2', summary: 'Look at the old road sign.', mine: true)
+            ..reason = StoryReason.STORY_REASON_OLD_CLIP
+            ..createdAt = Timestamp.fromDateTime(
+              _now.subtract(const Duration(hours: 1)),
+            ),
+        ],
       ),
     );
     repo.stats[''] = pb.ContributorStats(
@@ -236,6 +264,8 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-story-reason-oldClip')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('quick-story-summary')),
       'This clip is from the 2019 floods, not from this week.',
@@ -245,7 +275,7 @@ void main() {
     await tester.pumpAndSettle();
   }, looks: [...kScreenLooks, kPhoneLargeText]);
 
-  pictureScreen('full_story_timeline', (tester, look) async {
+  Future<void> openNotes(WidgetTester tester, ScreenLook look) async {
     await show(
       tester,
       look,
@@ -256,6 +286,7 @@ void main() {
             repository: repo,
             postId: 'post1',
             summary: repo.detail.summary,
+            now: _now,
           ),
           child: const Text('open'),
         ),
@@ -263,6 +294,21 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+  }
+
+  pictureScreen(
+    'full_story_notes',
+    openNotes,
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+
+  pictureScreen('full_story_rating', (tester, look) async {
+    repo.detail = StoryDetail(
+      summary: storySummary(published: 0, pending: 2, title: ''),
+      published: const [],
+      pending: repo.detail.pending,
+    );
+    await openNotes(tester, look);
   });
 
   pictureScreen(

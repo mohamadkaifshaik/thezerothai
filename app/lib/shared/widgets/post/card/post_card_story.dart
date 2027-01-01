@@ -137,7 +137,7 @@ extension _PostCardStory on PostCard {
         FullStoryActionState.pending => () => _openStory(
           context,
           story!,
-          pending: true,
+          toRate: true,
         ),
         FullStoryActionState.approved ||
         FullStoryActionState.disputed => () => _openStory(context, story!),
@@ -192,13 +192,13 @@ extension _PostCardStory on PostCard {
     if (!_fullStoryOn(context) || !_canRate(context)) return null;
     if (hasRow && _storyAction(context) != null) return null;
     if (_storiesRepository(context) == null) return null;
-    return () => _openStory(context, story, pending: true);
+    return () => _openStory(context, story, toRate: true);
   }
 
   void _openStory(
     BuildContext context,
     st.StorySummary story, {
-    bool pending = false,
+    bool toRate = false,
   }) {
     final repo = _storiesRepository(context);
     if (repo == null) return;
@@ -208,7 +208,7 @@ extension _PostCardStory on PostCard {
         repository: repo,
         postId: _storyPostId,
         summary: story,
-        pending: pending,
+        toRate: toRate,
       ),
     );
   }
@@ -239,7 +239,7 @@ extension _PostCardStory on PostCard {
       story: story,
     );
     if (r == null) return;
-    messenger?.showAppSnack('Thanks. Your note is in Pending Review.');
+    messenger?.showAppSnack('Thanks. Your note is waiting for ratings.');
   }
 
   /// The nudge before Share or Repost, or null when there is none to give.
