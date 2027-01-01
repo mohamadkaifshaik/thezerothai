@@ -23,69 +23,36 @@
     window.matchMedia('(min-width: 861px)').addEventListener('change', function (m) { if (m.matches) setMenu(false); });
   }
 
-  function el(tag, text) {
-    var n = document.createElement(tag);
-    if (text != null) n.textContent = text;
-    return n;
+  // ---- Plans board: sample plans by day and activity ----
+  var plans = Array.prototype.slice.call(document.querySelectorAll('.plan'));
+  var none = document.getElementById('board-none');
+  var count = document.getElementById('board-count');
+  var picked = { day: 'tonight', activity: '' };
+  function showPlans() {
+    var shown = 0;
+    plans.forEach(function (p) {
+      var fits = p.getAttribute('data-day') === picked.day && (!picked.activity || p.getAttribute('data-activity') === picked.activity);
+      p.hidden = !fits;
+      p.open = false;
+      if (fits) shown += 1;
+    });
+    none.hidden = shown > 0;
+    count.textContent = shown === 1 ? '1 sample plan' : shown + ' sample plans';
   }
-  // A row of buttons where exactly one is pressed.
-  function choice(selector, pick) {
-    var btns = document.querySelectorAll(selector);
+  ['day', 'activity'].forEach(function (key) {
+    var btns = document.querySelectorAll('.chip[data-' + key + ']');
     btns.forEach(function (b) {
       b.addEventListener('click', function () {
         btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        pick(b);
+        picked[key] = b.getAttribute('data-' + key);
+        showPlans();
       });
     });
-  }
-
-  // ---- Hero: sample plans by when you are free ----
-  var plans = {
-    tonight: [
-      ['Tonight 6:30 PM', 'Filter coffee and design critique', 'Jubilee Hills, 2 spots left'],
-      ['Tonight 7 PM', 'Quiet deep-work sprint', 'Banjara Hills, 3 spots left'],
-      ['Tonight 8 PM', 'Doubles badminton', 'Madhapur, 1 spot left']
-    ],
-    tomorrow: [
-      ['Tomorrow 6:30 AM', '5K loop at KBR Park', 'Main gate, 4 spots left'],
-      ['Tomorrow 1 PM', 'Biryani lunch, table for six', 'Secunderabad, 2 spots left'],
-      ['Tomorrow 7 PM', 'Board games for beginners', 'Kondapur, 3 spots left']
-    ],
-    weekend: [
-      ['Saturday 10 AM', 'Weekend build sprint', 'Hitech City, 5 spots left'],
-      ['Saturday 4 PM', 'Film photo walk', 'Charminar, 3 spots left'],
-      ['Sunday 9 AM', 'Book swap and breakfast', 'Himayatnagar, 4 spots left']
-    ]
-  };
-  choice('.chip', function (b) {
-    document.querySelectorAll('#orbit .plan-card').forEach(function (c, i) {
-      var p = plans[b.getAttribute('data-when')][i];
-      c.querySelector('.when').textContent = p[0];
-      c.querySelector('h2').textContent = p[1];
-      c.querySelector('.where').textContent = p[2];
-    });
   });
-
-  // ---- Rankings: sample board per level (the city board is in the HTML) ----
-  var boards = {
-    city: ['Hyderabad', [['Suresh K.', 'Plans, posts', '24,500'], ['Ananya R.', 'Plans, articles', '18,200'], ['Rahul M.', 'Articles', '15,800'], ['Priya S.', 'Plans, videos', '12,400'], ['Amit R.', 'Videos', '11,800']]],
-    state: ['Telangana', [['Suresh K.', 'Hyderabad', '24,500'], ['Lakshmi V.', 'Warangal', '21,900'], ['Ananya R.', 'Hyderabad', '18,200'], ['Rahul M.', 'Hyderabad', '15,800'], ['Sai P.', 'Karimnagar', '14,300']]],
-    country: ['India', [['Aditi M.', 'Mumbai', '41,200'], ['Karthik S.', 'Bengaluru', '38,750'], ['Riya P.', 'Pune', '33,400'], ['Imran K.', 'Delhi', '30,900'], ['Suresh K.', 'Hyderabad', '24,500']]]
-  };
-  choice('.seg-btn', function (b) {
-    var board = boards[b.getAttribute('data-scope')];
-    document.getElementById('board-label').textContent = board[0];
-    var rows = document.getElementById('board-rows');
-    rows.textContent = '';
-    board[1].forEach(function (r, i) {
-      var tr = el('tr');
-      tr.appendChild(el('td', String(i + 1)));
-      var who = el('th', r[0]);
-      who.scope = 'row';
-      who.appendChild(el('span', r[1]));
-      tr.appendChild(who);
-      tr.appendChild(el('td', r[2]));
-      rows.appendChild(tr);
+  // One plan is open at a time. A key press on a summary is a click too.
+  plans.forEach(function (p) {
+    p.querySelector('summary').addEventListener('click', function () {
+      plans.forEach(function (x) { if (x !== p) x.open = false; });
     });
   });
 
