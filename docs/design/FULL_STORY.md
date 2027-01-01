@@ -304,7 +304,7 @@ or device token is stored anywhere.
   fails without it.
 - The `FEATURE_STORY_REWARDS` ceiling (`off` in prod) and the Terraform `feature_story_rewards*` variables (default `off`).
 - Whether the privacy page should name context points and people helped before `story_rewards` turns on for real users.
-- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment). The Terraform
+- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` may be `on` in dev and is `off` in prod). The Terraform
   `feature_full_story*` variables exist and default to `off`; `terraform_data.full_story_ttl_guard` refuses a plan above
   `off` while the `storyVoteClaims` TTL policy is missing.
 - Whether the per-install device token may be kept across sign-out (privacy review).
