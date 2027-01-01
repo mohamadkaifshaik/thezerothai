@@ -389,9 +389,12 @@ const (
 
 // tickingClock starts at t0 and moves 30 seconds per read, so the votes of one test are spread out like real ones (a
 // fixed clock would put every vote in one velocity-breaker burst).
-func tickingClock() func() time.Time {
+func tickingClock() func() time.Time { return steppingClock(30 * time.Second) }
+
+// steppingClock is a clock that moves on by step with every look at it.
+func steppingClock(step time.Duration) func() time.Time {
 	var calls atomic.Int64
-	return func() time.Time { return t0.Add(time.Duration(calls.Add(1)-1) * 30 * time.Second) }
+	return func() time.Time { return t0.Add(time.Duration(calls.Add(1)-1) * step) }
 }
 
 func newTestServer(t *testing.T) (*Server, *memRepo) {
@@ -662,6 +665,8 @@ func TestConcurrentVotesPromoteOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	nodeID := res.Msg.GetNode().GetNodeId()
+	// Whatever order they commit in, no two votes are a burst: the velocity breaker would hold the note.
+	s.now = steppingClock(VelocityWindow)
 	var wg sync.WaitGroup
 	for i := 1; i < 12; i++ {
 		wg.Add(1)
