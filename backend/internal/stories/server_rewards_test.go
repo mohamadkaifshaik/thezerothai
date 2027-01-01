@@ -123,7 +123,7 @@ func TestPublishingAwardsTheAuthor(t *testing.T) {
 	m := quick(postA, sv.StoryReason_STORY_REASON_OLD_CLIP, sv.StoryPhase_STORY_PHASE_BEFORE, 1)
 	m.SourceUrl = "https://news.example.com/2019"
 	id := mustAdd(t, s, "u1", m).Node.NodeId
-	rate(t, s, id, 4)
+	rate(t, s, id, 2)
 	stats := func(viewer, target string) *sv.ContributorStats {
 		t.Helper()
 		r, err := s.GetContributorStats(as(viewer), connect.NewRequest(&sv.GetContributorStatsRequest{UserId: target}))
@@ -135,7 +135,7 @@ func TestPublishingAwardsTheAuthor(t *testing.T) {
 	if got := stats("u1", ""); got.ContextPoints != 0 || got.HelpfulCount != 0 || !got.HasNotes || len(repo.events) != 0 {
 		t.Fatalf("before publication: %+v, %d ledger records", got, len(repo.events))
 	}
-	rate(t, s, id, 5) // four repeats change nothing, the fifth publishes
+	rate(t, s, id, 3) // two repeats change nothing, the third publishes
 	got := stats("u1", "u1")
 	if got.ContextPoints != 15 || got.HelpfulCount != 1 || got.RatedCount != 1 || got.AccuracyPercent != nil || len(repo.events) != 1 {
 		t.Fatalf("after publication: %+v, %d ledger records", got, len(repo.events))

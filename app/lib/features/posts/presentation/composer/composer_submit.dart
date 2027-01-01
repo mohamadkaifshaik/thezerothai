@@ -209,9 +209,15 @@ mixin _ComposerSubmit on _ComposerHost {
     final withBeacon = beaconId.isEmpty
         ? withQuote
         : 'b:$beaconId\u0001$withQuote';
-    final intent = contentLabel == pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED
+    final withLabel = contentLabel == pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED
         ? withBeacon
         : 'l:${contentLabel.value}\u0001$withBeacon';
+    // The full story of a post and an ordinary quote of it, too.
+    final storyReason =
+        state.answer?.reason?.wire ?? StoryReason.STORY_REASON_UNSPECIFIED;
+    final intent = storyReason == StoryReason.STORY_REASON_UNSPECIFIED
+        ? withLabel
+        : 'f:${storyReason.value}\u0001$withLabel';
     // The last check before anything leaves: no await from here to the
     // repository reading the session as createPost starts, and no optimistic
     // row of the old account.
@@ -249,6 +255,7 @@ mixin _ComposerSubmit on _ComposerHost {
               ),
         communityId: communityId,
         beaconId: beaconId,
+        fullStoryReason: storyReason,
       );
       // The server accepted the post: reported even if the screen closed.
       _usage.log(
@@ -513,6 +520,9 @@ mixin _ComposerSubmit on _ComposerHost {
         error.feature == kFeatureReplyAudience;
     final pollsRefused =
         error is FeatureDisabledException && error.feature == kFeaturePolls;
+    // Full Story went off: what is left is an ordinary quote.
+    final answerRefused =
+        error is FeatureDisabledException && error.feature == kFeatureFullStory;
     // The server turned plan embeds off: the plan leaves, the text stays, so
     // the user can still post.
     final planRefused =
@@ -565,6 +575,7 @@ mixin _ComposerSubmit on _ComposerHost {
         // stays, so the user can still post.
         clearPoll: pollsRefused,
         clearPlan: planRefused,
+        clearAnswer: answerRefused,
       ),
     );
   }

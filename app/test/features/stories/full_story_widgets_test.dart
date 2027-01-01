@@ -1,3 +1,4 @@
+import '../../support/helpers/app_fonts.dart';
 import '../../support/helpers/dz_finders.dart';
 
 import 'dart:async';
@@ -10,13 +11,14 @@ import 'package:dzeroth/features/stories/presentation/widgets/quick_full_story_s
 import 'package:dzeroth/features/stories/presentation/widgets/full_story_pill.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/full_story_sheet.dart';
 import 'package:dzeroth/features/stories/presentation/widgets/story_guards.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/story_rating_row.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_text_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import 'fake_stories_repository.dart';
 
@@ -58,6 +60,9 @@ Widget _host(void Function(BuildContext) onTap) => MaterialApp(
 );
 
 void main() {
+  // Whether the rating words fit depends on their real widths.
+  setUpAll(loadAppFonts);
+
   testWidgets('pill colours and words follow the status', (tester) async {
     var taps = 0;
     Future<void> pump(pb.StorySummary s) => tester.pumpWidget(
@@ -195,11 +200,12 @@ void main() {
     expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
     expect(repo.gets, 2);
 
-    await tester.tap(find.text('Pending Review (1)'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(ValueKey('vote-${StoryVote.STORY_VOTE_HELPFUL.name}-n1')),
+    final helpful = find.byKey(
+      ValueKey('vote-${StoryVote.STORY_VOTE_HELPFUL.name}-n1'),
     );
+    await tester.ensureVisible(helpful);
+    await tester.pumpAndSettle();
+    await tester.tap(helpful);
     await tester.pumpAndSettle();
     expect(repo.votes, [('n1', StoryVote.STORY_VOTE_HELPFUL)]);
     expect(repo.postIds, everyElement('post1'));
@@ -246,9 +252,8 @@ void main() {
     );
   });
 
-  testWidgets('the sheet shows three acts, votes and adds context', (
-    tester,
-  ) async {
+  testWidgets('one list: published notes, then the ones to rate; a vote and '
+      'a new note', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
@@ -266,37 +271,49 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('BEFORE'), findsOneWidget);
-    expect(find.text('THIS CLIP (YOU ARE HERE)'), findsOneWidget);
-    expect(find.text('AFTER'), findsOneWidget);
-    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
-    expect(find.text('example.org'), findsWidgets);
-    expect(find.text('Pending Review (1)'), findsOneWidget);
-    expect(find.byKey(const ValueKey('full-story-add')), findsOneWidget);
+    final tops = [
+      for (final text in [
+        'Context',
+        'Filmed in 2019, not this week.',
+        'The city repaired it in 2020.',
+        'Waiting for ratings',
+        'Another angle of the clip.',
+      ])
+        tester.getTopLeft(find.text(text)).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(find.byType(TabBarView), findsNothing);
+    for (final gone in ['BEFORE', 'AFTER', 'Timeline']) {
+      expect(find.textContaining(gone), findsNothing, reason: gone);
+    }
+    expect(find.text('example.org'), findsNWidgets(3));
+    // No zero counts, as in the feed.
+    final n1 = find.byKey(const ValueKey('story-node-n1'));
+    Finder inN1(String text) =>
+        find.descendant(of: n1, matching: find.text(text));
+    expect(inN1('Helpful'), findsOneWidget);
+    expect(inN1('Not helpful'), findsOneWidget);
+    expect(inN1('Not needed'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('story-node-p1')),
+        matching: find.text('Not needed'),
+      ),
+      findsNothing,
+      reason: 'people already found a published note needed',
+    );
 
-    await tester.tap(find.text('Pending Review (1)'));
+    await tester.ensureVisible(inN1('Helpful'));
     await tester.pumpAndSettle();
-    expect(find.text('Another angle of the clip.'), findsOneWidget);
-    expect(find.text('PROPOSED · BEFORE'), findsOneWidget);
-    expect(find.text('Helpful · 0'), findsOneWidget);
-    await tester.tap(find.text('Helpful · 0'));
+    await tester.tap(inN1('Helpful'));
     await tester.pumpAndSettle();
-    expect(find.text('Helpful · 1'), findsOneWidget);
+    expect(inN1('Helpful 1'), findsOneWidget);
     expect(repo.votes.single.$2, StoryVote.STORY_VOTE_HELPFUL);
 
-    // Add context from the sticky button. The place on the timeline is
-    // under the options.
     await tester.tap(find.byKey(const ValueKey('full-story-add')));
     await tester.pumpAndSettle();
     expect(find.byType(QuickFullStorySheet), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('quick-story-title')),
-      findsNothing,
-      reason: 'the story already has a title',
-    );
-    await tester.tap(find.byKey(const ValueKey('quick-story-options')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Before'));
+    await tester.tap(find.byKey(const ValueKey('quick-story-reason-oldClip')));
     await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('quick-story-summary')),
@@ -315,8 +332,131 @@ void main() {
     expect(find.byType(QuickFullStorySheet), findsNothing);
     expect(repo.adds.single['phase'], StoryPhase.STORY_PHASE_BEFORE);
     expect(repo.adds.single['storyId'], 's1');
-    expect(find.text('Your note. Others rate it.'), findsOneWidget);
+    final own = find.text('Others rate your note.');
+    expect(own.hitTestable(), findsOneWidget, reason: 'scrolled into view');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('story-node-new')),
+        matching: find.text('Helpful'),
+      ),
+      findsNothing,
+      reason: 'nobody rates their own note',
+    );
   });
+
+  testWidgets('a note says why it was added, who wrote it and when', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final repo = FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: storySummary(),
+        published: [
+          storyNode('p1', status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED)
+            ..reason = StoryReason.STORY_REASON_OLD_CLIP
+            ..author = common.AuthorSnapshot(
+              userId: 'u7',
+              handle: 'asha',
+              displayName: 'Asha',
+            )
+            ..createdAt = Timestamp.fromDateTime(
+              now.subtract(const Duration(days: 2)),
+            ),
+        ],
+        pending: [
+          storyNode('n1', summary: 'Nobody was on the bridge.')
+            ..reason = StoryReason.STORY_REASON_MISLEADING
+            ..clearSourceUrl()
+            ..clearSourceDomain()
+            ..createdAt = Timestamp.fromDateTime(
+              now.subtract(const Duration(hours: 11)),
+            ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+          now: now,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    for (final text in [
+      'Asha',
+      '@asha',
+      '2d',
+      'Old clip',
+      'Community member',
+      '11h',
+      'Misleading',
+      'No link attached',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+  });
+
+  for (final (width, scale, label) in const [
+    (390.0, 1.0, 'one line with words'),
+    (320.0, 1.0, 'one line of glyphs and counts'),
+    (390.0, 2.0, 'large text keeps its words'),
+  ]) {
+    testWidgets('rating at $width dp, text x$scale: $label', (tester) async {
+      final node = storyNode('n1', helpful: 12)
+        ..unhelpfulCount = 11
+        ..noContextNeededCount = 2;
+      final rated = <StoryVote>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(width, 800),
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: StoryRatingRow(node: node, onRate: rated.add),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final words = width > 320;
+      expect(find.text('Helpful 12'), words ? findsOneWidget : findsNothing);
+      expect(find.text('12'), words ? findsNothing : findsOneWidget);
+      // Spoken in full whatever is drawn.
+      expect(find.bySemanticsLabel('Rate Helpful, 12 votes'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Rate No context needed, 2 votes'),
+        findsOneWidget,
+      );
+      final tops = {
+        for (final v in StoryVote.values.skip(1))
+          tester.getTopLeft(find.byKey(ValueKey('vote-${v.name}-n1'))).dy,
+      };
+      expect(tops.length, scale > 1 ? greaterThan(1) : 1);
+      await tester.tap(
+        find.byKey(
+          ValueKey('vote-${StoryVote.STORY_VOTE_NO_CONTEXT_NEEDED.name}-n1'),
+        ),
+      );
+      expect(rated, [StoryVote.STORY_VOTE_NO_CONTEXT_NEEDED]);
+    });
+  }
 
   testWidgets('reporting a note asks first and buttons are full size', (
     tester,
@@ -338,32 +478,38 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('story-report-p1')));
-    await tester.pumpAndSettle();
+    Future<void> report() async {
+      await tester.tap(find.byKey(const ValueKey('story-more-p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('story-report-p1')));
+      await tester.pumpAndSettle();
+    }
+
+    await report();
     expect(find.text('Report this note?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('report-note-cancel')));
     await tester.pumpAndSettle();
     expect(repo.reports, isEmpty);
 
-    await tester.tap(find.byKey(const ValueKey('story-report-p1')));
-    await tester.pumpAndSettle();
+    await report();
     await tester.tap(find.byKey(const ValueKey('report-note-confirm')));
     await tester.pumpAndSettle();
     expect(repo.reports, ['p1']);
     expect(repo.postIds.last, 'post1');
 
-    await tester.tap(find.text('Pending Review (1)'));
-    await tester.pumpAndSettle();
-    final vote = find.text('Helpful · 0');
-    expect(
-      tester
-          .getSize(
-            find.ancestor(of: vote, matching: find.byType(AppPillButton)),
-          )
-          .height,
-      greaterThanOrEqualTo(48),
+    expect(find.text('Reported'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story-more-p1')), findsNothing);
+    final vote = find.byKey(
+      ValueKey('vote-${StoryVote.STORY_VOTE_HELPFUL.name}-n1'),
     );
-    expect(find.bySemanticsLabel('Rate Helpful, 0 votes'), findsOneWidget);
+    expect(
+      tester.getSemantics(vote).rect.height,
+      greaterThanOrEqualTo(AppSpacing.minTapTarget),
+    );
+    expect(
+      tester.getSemantics(vote),
+      isSemantics(label: 'Rate Helpful, 0 votes', isButton: true),
+    );
   });
 
   testWidgets('a pending note\'s source asks first: nobody reviewed it', (
@@ -385,7 +531,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pending Review (1)'));
+    await tester.ensureVisible(find.byKey(const ValueKey('story-source-n1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('story-source-n1')));
     await tester.pumpAndSettle();
@@ -441,28 +587,6 @@ void main() {
     expect(find.text('This address can imitate another site'), findsNothing);
   });
 
-  testWidgets('claim stories use the claim labels', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.6;
-    addTearDown(tester.view.reset);
-    final repo = _repo(type: StoryType.STORY_TYPE_CLAIM);
-    await tester.pumpWidget(
-      _host(
-        (c) => showFullStorySheet(
-          c,
-          repository: repo,
-          postId: 'post1',
-          summary: repo.detail.summary,
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text('ORIGINAL SOURCE'), findsOneWidget);
-    expect(find.text('THIS POST'), findsOneWidget);
-    expect(find.text('LATER CONTEXT'), findsOneWidget);
-  });
-
   testWidgets('the form checks the link and shows the server message', (
     tester,
   ) async {
@@ -486,14 +610,10 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    // A title is optional, and out of the way.
-    expect(find.byKey(const ValueKey('quick-story-title')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('quick-story-options')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('quick-story-title')),
-      'Free phone giveaway',
+    await tester.tap(
+      find.byKey(const ValueKey('quick-story-reason-scamOrFake')),
     );
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('quick-story-summary')),
       'x' * 300,
@@ -531,7 +651,6 @@ void main() {
       find.text('Link shorteners are not accepted. Paste the full link.'),
       findsOneWidget,
     );
-    expect(repo.adds.single['title'], 'Free phone giveaway');
     expect(result, isNull);
   });
 
@@ -555,6 +674,8 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-story-reason-oldClip')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('quick-story-summary')),
       'The clip is from 2019.',
@@ -604,6 +725,8 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-story-reason-oldClip')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('quick-story-summary')),
       'The clip is from 2019.',
@@ -691,7 +814,7 @@ void main() {
     expect(find.text(kStoryStillDevelopingPrompt), findsOneWidget);
     expect(
       kStoryStillDevelopingPrompt,
-      'Context is still developing. Read Full Story first?',
+      'Readers added context to this post. Read it first?',
     );
     await tester.tap(find.text('Read'));
     expect(reads, 1);

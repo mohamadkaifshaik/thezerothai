@@ -17,6 +17,7 @@ import (
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	storiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/posts/text"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -66,6 +67,13 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	}
 	if in.QuoteOfPostID != "" && in.ReplyToPostID != "" {
 		return nil, apierr.Validation("quote_of_post_id", "a post cannot both reply to and quote another post")
+	}
+	answer := in.FullStoryReason != storiesv1.StoryReason_STORY_REASON_UNSPECIFIED
+	if answer && (!in.FullStoryEnabled || s.answers == nil) {
+		return nil, featureDisabled(StoryFlagName)
+	}
+	if answer && (in.QuoteOfPostID == "" || in.CommunityID != "") {
+		return nil, apierr.Validation("full_story_reason", "a full story quotes the post it is about, and is posted to everyone")
 	}
 	hasMedia := len(in.MediaIDs) > 0 || len(in.MediaAltTexts) > 0
 	if hasMedia && !in.MediaEnabled {
@@ -216,6 +224,9 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	if contentLabel != ContentLabelUnspecified {
 		hashBase += "|label=" + string(contentLabel)
 	}
+	if answer {
+		hashBase += "|story=" + in.FullStoryReason.String()
+	}
 	reqHash := idempotency.HashRequest(hashBase)
 	reqHash = articleRequestHash(reqHash, in.Article)
 	reqHash = beaconRequestHash(reqHash, in.BeaconID)
@@ -259,6 +270,11 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	}
 	if quoted != nil {
 		applyQuote(&params, quoted)
+	}
+	if answer {
+		params.StoryJoin, params.StoryError = s.answers.PrepareAnswer(ctx, StoryAnswer{
+			UserID: uid, Original: quoted, Text: parsed.Text, Reason: in.FullStoryReason, AuthorProtected: author.IsPrivate, Header: in.Header,
+		})
 	}
 	if label != nil {
 		s.applyCommunity(&params, label, author)
@@ -337,6 +353,9 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	}
 	s.directory.Forget(uid) // users.postsCount changed by a blind increment
 	s.events.Created(ctx, post)
+	if params.StoryJoin != nil {
+		params.StoryJoin.Join(ctx, post.ID)
+	}
 	logger.SetRequestField(ctx, fieldOutcome, outcomeCreated)
 	return post, nil
 }

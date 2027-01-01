@@ -4,13 +4,6 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-/// The Full Story button's tooltip. `find.byTooltip` skips one that is left out
-/// of the semantics (the button's own label says it).
-Finder findStoryTooltip(String message) =>
-    find.byWidgetPredicate((w) => w is Tooltip && w.message == message);
 
 pb.StorySummary storySummary({
   String id = 's1',
@@ -19,6 +12,10 @@ pb.StorySummary storySummary({
   int published = 1,
   int pending = 0,
   String title = 'Bridge collapse clip',
+  String lead = 'This is from 2019, not from this week.',
+  StoryReason reason = StoryReason.STORY_REASON_OLD_CLIP,
+  String leadSource = 'example.org',
+  String leadPost = '',
 }) => pb.StorySummary(
   storyId: id,
   title: title,
@@ -26,6 +23,17 @@ pb.StorySummary storySummary({
   storyType: type,
   publishedNodeCount: published,
   pendingNodeCount: pending,
+  // As the server: a copy of the most helpful published note, none in a scam
+  // warning.
+  leadNote: published == 0 || status == StoryStatus.STORY_STATUS_SCAM_WARNING
+      ? null
+      : pb.LeadNote(
+          nodeId: 'p1',
+          summary: leadPost.isEmpty ? lead : '',
+          answerPostId: leadPost,
+          sourceDomain: leadSource,
+          reason: reason,
+        ),
 );
 
 pb.StoryNode storyNode(
@@ -56,6 +64,9 @@ class FakeStoriesRepository implements StoriesRepository {
   AppException? reportError;
   AppException? addError;
   Completer<void>? voteGate;
+
+  /// What a vote answers, given the node with the vote on it.
+  pb.VoteStoryNodeResponse Function(pb.StoryNode node)? voteAnswer;
 
   /// Holds getStory until it completes (the sheet shows its loading state).
   Completer<void>? loadGate;
@@ -140,10 +151,13 @@ class FakeStoriesRepository implements StoriesRepository {
     final node = [
       ...detail.pending,
       ...detail.published,
+      for (final page in toRatePages.values)
+        for (final n in page.notes) n.node,
     ].firstWhere((n) => n.nodeId == nodeId).deepCopy();
     node.viewerVote = vote;
     if (vote == StoryVote.STORY_VOTE_HELPFUL) node.helpfulCount += 1;
-    return pb.VoteStoryNodeResponse(node: node, story: detail.summary);
+    return voteAnswer?.call(node) ??
+        pb.VoteStoryNodeResponse(node: node, story: detail.summary);
   }
 
   @override
@@ -172,5 +186,18 @@ class FakeStoriesRepository implements StoriesRepository {
     final e = myNodesError;
     if (e != null) throw e;
     return myPages[pageToken] ?? pb.ListMyStoryNodesResponse();
+  }
+
+  /// The pages of notesToRate, by token.
+  final toRatePages = <String, pb.ListNotesToRateResponse>{};
+  AppException? toRateError;
+
+  @override
+  Future<pb.ListNotesToRateResponse> notesToRate({
+    String pageToken = '',
+  }) async {
+    final e = toRateError;
+    if (e != null) throw e;
+    return toRatePages[pageToken] ?? pb.ListNotesToRateResponse();
   }
 }

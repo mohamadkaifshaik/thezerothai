@@ -21,7 +21,11 @@ void main() {
   // The build hides Calls and Advertise; these tests cover all four.
   setUp(useAllShells);
 
-  final labels = kShellEntries.map((e) => e.label).toList();
+  // Full Story has a flag of its own (full_story_screen_test.dart).
+  final labels = [
+    for (final e in kShellEntries)
+      if (e.kind != ShellKind.fullStory) e.label,
+  ];
   final routes = {
     ShellKind.creatorStudio: (
       AppRouter.creatorStudioPath,

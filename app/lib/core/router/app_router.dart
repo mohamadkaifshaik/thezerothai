@@ -291,6 +291,9 @@ class AppRouter {
   // The Follow requests list of a protected account, a ShellRoute child.
   // Needs `graph`, and `private_accounts` or a protected caller (the undo rule).
   static const followRequestsPath = '/follow-requests';
+
+  /// The notes to rate and the viewer's own, behind `full_story`.
+  static const fullStoryPath = '/full-story';
   // The read-only shells, behind the `shells` flag (every path redirects
   // Home without it). The first three are ShellRoute children, built only when
   // their kind is in `kVisibleShells`. `/premium` is a dialog on the root
@@ -318,6 +321,11 @@ class AppRouter {
   /// quoted post's `EmbeddedPost` as `extra` for the preview.
   static String composeQuotePath(String postId) =>
       '$composePath?quote=${Uri.encodeQueryComponent(postId)}';
+
+  /// The quote composer opened to publish the full story of [postId], for the
+  /// reason named [reason] or one still to pick.
+  static String composeFullStoryPath(String postId, {String reason = ''}) =>
+      '${composeQuotePath(postId)}&story=${Uri.encodeQueryComponent(reason)}';
 
   /// The composer with the caller's plan [beaconId] attached:
   /// `/compose?plan=<id>` (a post that shares the plan, behind
@@ -719,14 +727,16 @@ class AppRouter {
   /// the app (no [kShellPushExtra]): a typed URL, a reload or a cold start
   /// never opens the dialog on its own.
   String? _shellsFlagRedirect(String loc, Object? extra) {
-    if (loc != creatorStudioPath && loc != premiumPath) {
+    if (loc != creatorStudioPath &&
+        loc != premiumPath &&
+        loc != fullStoryPath) {
       return null;
     }
     if (loc == premiumPath) {
       return _premiumPushAllowed(extra) ? null : homePath;
     }
     return shellEnabled(
-          ShellKind.creatorStudio,
+          loc == fullStoryPath ? ShellKind.fullStory : ShellKind.creatorStudio,
           _onboardingBloc.state.enabledFeatures,
         )
         ? null

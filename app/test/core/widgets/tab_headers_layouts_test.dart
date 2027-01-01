@@ -314,13 +314,15 @@ void main() {
             hasLength(tab == _Tab.explore ? 0 : 1),
             reason: '${tab.name} header nodes',
           );
-          // The account picture, which opens the menu, is on Home alone.
-          final hasAvatar = phone && tab == _Tab.home;
+          // On a phone the account picture, which opens the menu, is on all.
+          final hasAvatar = phone;
           if (!hasAvatar) {
             expect(find.byType(AppAvatarButton), findsNothing);
           }
           if (hasAvatar) {
-            final avatar = nodes.where((n) => n.label == 'Open account menu');
+            final avatar = nodes.where(
+              (n) => n.label.startsWith('Open account menu'),
+            );
             expect(avatar, hasLength(1), reason: '${tab.name} avatar node');
             expect(
               avatar.single.getSemanticsData().flagsCollection.isButton,
@@ -352,8 +354,8 @@ void main() {
               matching: find.byType(AppAvatar),
             );
             expect(avatar, findsOneWidget, reason: '${tab.name} avatar');
-            // It ends the header, 16 dp in.
-            expect(pane.right - tester.getRect(avatar).right, 16);
+            // It starts the header, 16 dp in: the drawer's own side.
+            expect(tester.getRect(avatar).left - pane.left, 16);
           }
           // Every action is the same 44 dp button, 8 or 12 dp from the end;
           // Plans ends with a pill, in words.

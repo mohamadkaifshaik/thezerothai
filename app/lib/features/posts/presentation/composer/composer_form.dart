@@ -21,8 +21,21 @@ mixin _ComposerForm on _ComposerHost {
         audienceNotice: state.audienceNotice,
         sessionEnded: state.sessionEnded,
         plan: state.plan,
+        answer: state.answer,
       ),
     );
+  }
+
+  /// Why the quote answers the post it quotes.
+  void storyReasonPicked(StoryQuickReason reason) {
+    if (state.isSubmitting || state.answer == null) return;
+    emit(state.copyWith(answer: (reason: reason), clearError: true));
+  }
+
+  /// "Just quote": the same post, outside the Full Story.
+  void storyAnswerDropped() {
+    if (state.isSubmitting || state.answer == null) return;
+    emit(state.copyWith(clearAnswer: true, clearError: true));
   }
 
   /// Opens the poll builder with two empty choices and a one day length.

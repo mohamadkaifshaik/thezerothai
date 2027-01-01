@@ -104,9 +104,10 @@ void main() {
         final title = tester.getRect(
           find.descendant(of: list, matching: find.text('Messages')),
         );
+        // On a phone it follows the account picture: 9 + its 48 dp target + 4.
         expect(
           title.left,
-          phone ? 16 : lessThan(tester.getRect(list).center.dx),
+          phone ? 61 : lessThan(tester.getRect(list).center.dx),
         );
         final row = conversationRow(inboxId(1));
         expect(

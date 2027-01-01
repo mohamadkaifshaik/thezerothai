@@ -82,10 +82,10 @@ void main() {
       // The header of every page: the 60 dp row over its 1 dp hairline.
       final header = find.byType(AppBar);
       expect(tester.getSize(header).height, AppHeaderTokens.rowPhone + 1);
-      // The account picture is on Home alone.
+      // The account picture, which opens the menu.
       expect(
         find.descendant(of: header, matching: find.byType(AppAvatar)),
-        findsNothing,
+        findsOneWidget,
       );
       expect(
         tester.getSize(

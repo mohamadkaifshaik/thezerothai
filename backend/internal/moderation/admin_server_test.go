@@ -96,11 +96,17 @@ func (f *fakeCases) ResolveCase(_ context.Context, a Actor, p ResolveCaseParams)
 	return ResolveCaseResult{Case: c, ReportsResolved: 1}, nil
 }
 
-type fakeTakedown struct{ calls []string }
+type fakeTakedown struct{ calls, answers []string }
 
 func (f *fakeTakedown) Takedown(_ context.Context, id string, _ time.Time) (posts.ModerationResult, error) {
 	f.calls = append(f.calls, id)
 	return posts.ModerationResult{}, nil
+}
+
+// AnswerDeleted fails: a takedown stands whatever the Full Story step does.
+func (f *fakeTakedown) AnswerDeleted(_ context.Context, id string) (int, error) {
+	f.answers = append(f.answers, id)
+	return 0, errors.New("firestore is down")
 }
 
 var adminNow = time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
@@ -112,7 +118,7 @@ func newAdminFixture() (*AdminServer, *fakeCases, *fakeTakedown, *memAuditLog) {
 	al := &memAuditLog{}
 	s := NewAdminServer(AdminDeps{
 		Staff: adminStaff{roles: map[string]StaffRole{"mod": RolePlatformModerator, "admin": RoleAdmin}},
-		Cases: cs, Audit: al, Posts: td, Now: func() time.Time { return adminNow },
+		Cases: cs, Audit: al, Posts: td, Answers: td, Now: func() time.Time { return adminNow },
 		ReauthMaxAge: 8 * time.Hour,
 	})
 	return s, cs, td, al
@@ -279,8 +285,8 @@ func TestAdmin_ClaimThenTakedownThenReplay(t *testing.T) {
 	if err != nil || res.Msg.GetCase().GetState() != moderationv1.CaseState_CASE_STATE_ACTIONED {
 		t.Fatalf("resolve = %v %v", res, err)
 	}
-	if len(td.calls) != 1 || td.calls[0] != "1000000000000000001" {
-		t.Fatalf("takedowns = %v", td.calls)
+	if len(td.calls) != 1 || td.calls[0] != "1000000000000000001" || len(td.answers) != 1 || td.answers[0] != td.calls[0] {
+		t.Fatalf("takedowns = %v, taken out of their Full Story = %v", td.calls, td.answers)
 	}
 	// A retry with the same key replays: no second takedown, same case.
 	if _, err := s.ResolveCase(ctx, resolveReq(cs.c.ID, 2, moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT, key)); err != nil {

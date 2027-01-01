@@ -67,7 +67,7 @@ func (o *Operator) SetTitle(ctx context.Context, storyID, title string) error {
 	return err
 }
 
-// QueueItem is one node waiting for an operator: held by the velocity breaker, frozen by reports, or reported. It
+// QueueItem is one node an operator may want to look at: held by the velocity breaker, frozen by reports, or reported. It
 // carries no author and no voter.
 type QueueItem struct {
 	NodeID, StoryID, Status, Phase, SourceDomain string
@@ -87,7 +87,7 @@ func (q QueueItem) Why() string {
 	return "reported"
 }
 
-// Queue lists up to limit nodes that wait for an operator, flagged first, then frozen, then reported (REJECTED nodes
+// Queue lists up to limit such nodes, flagged first, then frozen, then reported (REJECTED nodes
 // left out), oldest change first within each group. Each group is one equality or range query on a single field (the
 // automatic indexes; no composite index).
 func (o *Operator) Queue(ctx context.Context, limit int) ([]QueueItem, error) {

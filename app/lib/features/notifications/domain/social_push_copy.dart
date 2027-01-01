@@ -119,5 +119,20 @@ import 'notification_location.dart';
     action: 'Your Full Story notes reached a new milestone',
     icon: DzIcons.book,
   ),
+  kNotificationTypeStoryContext => (
+    title: 'Readers added context to your post',
+    action: 'People found it helpful',
+    icon: DzIcons.book,
+  ),
+  kNotificationTypeStoryNotePublished => (
+    title: 'Your context is live',
+    action: 'People found it helpful',
+    icon: DzIcons.book,
+  ),
+  kNotificationTypeStoryNoteDeclined => (
+    title: "Your context isn't shown",
+    action: "People didn't find it helpful enough this time",
+    icon: DzIcons.book,
+  ),
   _ => (title: 'New notification', action: 'Tap to view', icon: DzIcons.bell),
 };

@@ -110,8 +110,8 @@ void main() {
   });
 
   group('phone chrome (ADR-0034)', () {
-    testWidgets('inside the shell the header has no Back and no account '
-        'avatar', (tester) async {
+    testWidgets('inside the shell the header starts with the account menu, '
+        'not with Back', (tester) async {
       await pumpPlansRouter(
         tester,
         beacons: server,
@@ -126,7 +126,7 @@ void main() {
       );
 
       expect(find.byUiTooltip('Back'), findsNothing);
-      expect(find.byType(AppAvatarButton), findsNothing);
+      expect(find.byType(AppAvatarButton), findsOneWidget);
     });
 
     testWidgets('when a page can be popped, Back stays', (tester) async {

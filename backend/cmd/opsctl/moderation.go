@@ -483,6 +483,15 @@ func takedownPost(ctx context.Context, b *backends, a modArgs, out io.Writer, no
 	if err := cleanupCopies(cctx, b, a.post, out); err != nil {
 		return err
 	}
+	if b.answers != nil {
+		n, err := b.answers.AnswerDeleted(cctx, a.post)
+		if err != nil {
+			return fmt.Errorf("take the post out of its Full Story: %w (re-run takedown-post to finish)", err)
+		}
+		if n > 0 {
+			fmt.Fprintln(out, "full story: the post no longer stands under the post it answered; restore-post does not bring that back")
+		}
+	}
 	if r.CommunityID != "" {
 		// A community post also goes into that community's recentRemovals, so a cached community feed drops it. Also when the
 		// takedown changed nothing (a re-run finishes a crashed one); a post already listed writes nothing. A missing community is only a note.

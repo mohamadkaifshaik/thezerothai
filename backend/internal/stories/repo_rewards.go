@@ -41,10 +41,13 @@ func (r *firestoreRepo) settleTx(tx *firestore.Transaction, n *nodeDoc, now time
 	}, nil
 }
 
-// stageReviewed writes a note an operator moved, its story and its author's totals.
+// stageReviewed writes a note an operator or the Settler moved, its story and its author's totals.
 func (r *firestoreRepo) stageReviewed(tx *firestore.Transaction, n *nodeDoc, s *storyDoc, now time.Time) error {
 	stageRewards, err := r.settleTx(tx, n, now)
 	if err != nil {
+		return err
+	}
+	if err = r.keepLead(tx, s, n); err != nil {
 		return err
 	}
 	b := store.NewFirestoreTxBatch(tx)
@@ -98,6 +101,28 @@ func (r *firestoreRepo) myNodes(ctx context.Context, uid, after string, limit in
 	docs, err := q.Documents(ctx).GetAll()
 	if err != nil {
 		return nil, fmt.Errorf("stories: list own notes: %w", err)
+	}
+	out := make([]*nodeDoc, 0, len(docs))
+	for _, d := range docs {
+		n, err := decodeNode(d)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// pending is `status == pending ORDER BY __name__ DESC`: the ids are Snowflakes, so newest first. An equality plus a
+// __name__ order is served by the automatic single-field index (as posts.ByCommunity).
+func (r *firestoreRepo) pending(ctx context.Context, before string, limit int) ([]*nodeDoc, error) {
+	q := r.client.Collection(nodesCollection).Where("status", "==", nodePending).OrderBy(firestore.DocumentID, firestore.Desc).Limit(limit)
+	if before != "" {
+		q = q.StartAfter(r.nodeRef(before))
+	}
+	docs, err := q.Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("stories: list notes in review: %w", err)
 	}
 	out := make([]*nodeDoc, 0, len(docs))
 	for _, d := range docs {

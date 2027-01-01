@@ -3,6 +3,8 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
 
 // Full Story (the stories module). posts imports no other module, so the posts side reaches stories through three
@@ -78,6 +81,9 @@ type storiesDeps struct {
 	blocks     graph.BlockLookup
 	flags      posts.FlagChecker
 	ids        stories.IDs
+	outcomes   *stories.Outcomes
+	outbox     *outbox.Outbox
+	log        *slog.Logger
 }
 
 // storiesModule is what the rest of the wiring needs from Full Story.
@@ -106,7 +112,19 @@ func registerStories(routes *routeTable, cfg config.Config, d storiesDeps, produ
 		stories.WithVerifiedEmail(cfg.AuthEmulator),
 		// Authors who chose to be named on their published notes.
 		stories.WithPeople(storyPeople{dir: d.directory, graph: d.graph, blocks: d.blocks}),
+		// What follows a note that ratings published or dismissed (story_outcomes_wiring.go).
+		stories.WithOutcomes(d.outcomes),
+		stories.WithAnswers(d.outbox),
 	)
+	// A quote published as the full story of the post it quotes, and the sweep of one whose join was cut short.
+	answers, ok := d.postsSvc.(interface{ SetStoryAnswers(posts.StoryAnswers) })
+	if !ok {
+		return storiesModule{}, errors.New("posts service does not implement the Full Story answers seam")
+	}
+	answers.SetStoryAnswers(server)
+	if err := d.outbox.Handle(stories.AnswerOutboxKind, storyAnswerOutboxHandler(server.JoinAnswer, d.log)); err != nil {
+		return storiesModule{}, fmt.Errorf("outbox: %w", err)
+	}
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return storiesv1connect.NewStoryServiceHandler(server, o...)
 	})

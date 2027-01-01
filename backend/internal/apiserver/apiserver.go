@@ -359,6 +359,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := ob.Handle(stories.MilestoneOutboxKind, milestoneOutboxHandler(notifSlot, log)); err != nil {
 		return nil, nil, fmt.Errorf("outbox: %w", err)
 	}
+	// A Full Story note that ratings published or dismissed, whose follow-up failed (story_outcomes_wiring.go).
+	storyOutcomes := newStoryOutcomes(fsClient, ob, storyPostLinks{FirestoreRepo: postsRepo, cache: postsCache}, notifSlot, featureFlags)
+	if err := ob.Handle(stories.OutcomeOutboxKind, storyOutcomeOutboxHandler(storyOutcomes, log)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
 	notifSlot.retry = newNotificationEventRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
 
 	var inlinePostDeleteJobs posts.PostDeleteJobs = mediaMod.jobs
@@ -635,6 +640,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// The moderation console: every RPC checks the caller's staff role (staffRoles/{uid}) server-side.
 	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
 		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
+		Answers:      stories.NewLifecycle(fsClient),
 		Enforcements: moderationRepo,
 		ReauthMaxAge: cfg.StaffReauthMaxAge,
 	})
@@ -649,6 +655,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		articles: articles.NewPostDeleteJobs(fsClient, postGone{postsRepo}),
 		// A reply's or quote's count release that DeletePost could not apply inline is finished here.
 		counters: posts.NewCounterReleaseJobs(postsRepo),
+		// A post that was somebody's full story leaves that story.
+		stories: storyAnswerDeleteJob{lifecycle: stories.NewLifecycle(fsClient), gone: postGone{postsRepo}},
 	}
 	if err := lifecycle.RegisterJobHandler(media.JobKindPostDelete, postDeleteJob); err != nil {
 		return nil, nil, fmt.Errorf("post_delete job handler: %w", err)
@@ -836,7 +844,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// and the create-time scam-link check. Its lifecycle step is appended after rankings.
 	storiesMod, err := registerStories(routes, cfg, storiesDeps{
 		fsClient: fsClient, postsRepo: postsRepo, postsCache: postsCache, postsSvc: postsSvc,
-		directory: identitySvc.(identity.Directory), graph: graphSvc, blocks: graphSvc, flags: featureFlags, ids: snowflakeNode,
+		directory: identitySvc.(identity.Directory), graph: graphSvc, blocks: graphSvc, flags: featureFlags, ids: snowflakeNode, outcomes: storyOutcomes, outbox: ob, log: log,
 	}, postsServer, timelineServer, engagementServer, articlesServer)
 	if err != nil {
 		return nil, nil, err
@@ -935,7 +943,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		lifecycle: lifecycle, messagingRepo: messagingRepo, engagementRepo: engagementRepo, trendsRefresher: trendsRefresher,
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
 		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,
-		beaconsRepo: beaconsRepo, beaconsSvc: beaconsSvc, realtimeHub: realtimeHub, notifSlot: notifSlot,
+		beaconsRepo: beaconsRepo, beaconsSvc: beaconsSvc, realtimeHub: realtimeHub, notifSlot: notifSlot, storyOutcomes: storyOutcomes,
 		postingBlocked: blockedFromPosting,
 	})
 

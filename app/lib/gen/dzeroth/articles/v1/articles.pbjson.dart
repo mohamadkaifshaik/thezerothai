@@ -455,6 +455,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.PollChoice': $2.PollChoice$json,
   '.dzeroth.posts.v1.ArticlePreview': $2.ArticlePreview$json,
   '.dzeroth.stories.v1.StorySummary': $3.StorySummary$json,
+  '.dzeroth.stories.v1.LeadNote': $3.LeadNote$json,
   '.dzeroth.posts.v1.Mention': $2.Mention$json,
   '.dzeroth.posts.v1.CommunityRef': $2.CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': $2.BeaconPreview$json,

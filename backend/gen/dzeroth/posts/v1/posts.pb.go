@@ -1908,9 +1908,12 @@ type CreatePostRequest struct {
 	// "" => no plan. Rules in the CreatePost comment.
 	BeaconId string `protobuf:"bytes,12,opt,name=beacon_id,json=beaconId,proto3" json:"beacon_id,omitempty"`
 	// Author-chosen content classification; FEATURE_CONTENT_LABELS.
-	ContentLabel  ContentLabel `protobuf:"varint,13,opt,name=content_label,json=contentLabel,proto3,enum=dzeroth.posts.v1.ContentLabel" json:"content_label,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ContentLabel ContentLabel `protobuf:"varint,13,opt,name=content_label,json=contentLabel,proto3,enum=dzeroth.posts.v1.ContentLabel" json:"content_label,omitempty"`
+	// Publish this quote as the full story of the post it quotes, for this reason; FEATURE_FULL_STORY. UNSPECIFIED => an
+	// ordinary quote. Rules in the CreatePost comment.
+	FullStoryReason v11.StoryReason `protobuf:"varint,14,opt,name=full_story_reason,json=fullStoryReason,proto3,enum=dzeroth.stories.v1.StoryReason" json:"full_story_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CreatePostRequest) Reset() {
@@ -2032,6 +2035,13 @@ func (x *CreatePostRequest) GetContentLabel() ContentLabel {
 		return x.ContentLabel
 	}
 	return ContentLabel_CONTENT_LABEL_UNSPECIFIED
+}
+
+func (x *CreatePostRequest) GetFullStoryReason() v11.StoryReason {
+	if x != nil {
+		return x.FullStoryReason
+	}
+	return v11.StoryReason(0)
 }
 
 type CreatePostResponse struct {
@@ -3694,7 +3704,7 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\vfeed_reason\x18\n" +
 	" \x01(\x0e2\x1c.dzeroth.posts.v1.FeedReasonR\n" +
 	"feedReason\x12(\n" +
-	"\x10hidden_by_author\x18\v \x01(\bR\x0ehiddenByAuthor\"\xac\x04\n" +
+	"\x10hidden_by_author\x18\v \x01(\bR\x0ehiddenByAuthor\"\xf9\x04\n" +
 	"\x11CreatePostRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1b\n" +
@@ -3710,7 +3720,8 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	" \x01(\v2\x1b.dzeroth.posts.v1.PollDraftR\x04poll\x12!\n" +
 	"\fcommunity_id\x18\v \x01(\tR\vcommunityId\x12\x1b\n" +
 	"\tbeacon_id\x18\f \x01(\tR\bbeaconId\x12C\n" +
-	"\rcontent_label\x18\r \x01(\x0e2\x1e.dzeroth.posts.v1.ContentLabelR\fcontentLabel\"D\n" +
+	"\rcontent_label\x18\r \x01(\x0e2\x1e.dzeroth.posts.v1.ContentLabelR\fcontentLabel\x12K\n" +
+	"\x11full_story_reason\x18\x0e \x01(\x0e2\x1f.dzeroth.stories.v1.StoryReasonR\x0ffullStoryReason\"D\n" +
 	"\x12CreatePostResponse\x12.\n" +
 	"\x04post\x18\x01 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post\"U\n" +
 	"\x11DeletePostRequest\x12'\n" +
@@ -3981,6 +3992,7 @@ var file_dzeroth_posts_v1_posts_proto_goTypes = []any{
 	(*v11.StorySummary)(nil),                // 50: dzeroth.stories.v1.StorySummary
 	(v12.BeaconActivity)(0),                 // 51: dzeroth.beacons.v1.BeaconActivity
 	(v12.BeaconStatus)(0),                   // 52: dzeroth.beacons.v1.BeaconStatus
+	(v11.StoryReason)(0),                    // 53: dzeroth.stories.v1.StoryReason
 }
 var file_dzeroth_posts_v1_posts_proto_depIdxs = []int32{
 	12, // 0: dzeroth.posts.v1.Poll.choices:type_name -> dzeroth.posts.v1.PollChoice
@@ -4018,62 +4030,63 @@ var file_dzeroth_posts_v1_posts_proto_depIdxs = []int32{
 	2,  // 32: dzeroth.posts.v1.CreatePostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
 	14, // 33: dzeroth.posts.v1.CreatePostRequest.poll:type_name -> dzeroth.posts.v1.PollDraft
 	7,  // 34: dzeroth.posts.v1.CreatePostRequest.content_label:type_name -> dzeroth.posts.v1.ContentLabel
-	20, // 35: dzeroth.posts.v1.CreatePostResponse.post:type_name -> dzeroth.posts.v1.PostView
-	20, // 36: dzeroth.posts.v1.GetPostResponse.post:type_name -> dzeroth.posts.v1.PostView
-	10, // 37: dzeroth.posts.v1.GetThreadRequest.sort:type_name -> dzeroth.posts.v1.ReplySort
-	20, // 38: dzeroth.posts.v1.GetThreadResponse.focal:type_name -> dzeroth.posts.v1.PostView
-	20, // 39: dzeroth.posts.v1.GetThreadResponse.parent:type_name -> dzeroth.posts.v1.PostView
-	20, // 40: dzeroth.posts.v1.GetThreadResponse.root:type_name -> dzeroth.posts.v1.PostView
-	20, // 41: dzeroth.posts.v1.GetThreadResponse.replies:type_name -> dzeroth.posts.v1.PostView
-	20, // 42: dzeroth.posts.v1.GetThreadResponse.author_thread:type_name -> dzeroth.posts.v1.PostView
-	20, // 43: dzeroth.posts.v1.ListSubRepliesResponse.replies:type_name -> dzeroth.posts.v1.PostView
-	49, // 44: dzeroth.posts.v1.ScheduledPost.media:type_name -> dzeroth.common.v1.MediaRef
-	2,  // 45: dzeroth.posts.v1.ScheduledPost.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	47, // 46: dzeroth.posts.v1.ScheduledPost.publish_at:type_name -> google.protobuf.Timestamp
-	5,  // 47: dzeroth.posts.v1.ScheduledPost.status:type_name -> dzeroth.posts.v1.ScheduledPostStatus
-	6,  // 48: dzeroth.posts.v1.ScheduledPost.failure:type_name -> dzeroth.posts.v1.ScheduledPostFailure
-	47, // 49: dzeroth.posts.v1.ScheduledPost.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 50: dzeroth.posts.v1.ScheduledPost.content_label:type_name -> dzeroth.posts.v1.ContentLabel
-	2,  // 51: dzeroth.posts.v1.SchedulePostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	47, // 52: dzeroth.posts.v1.SchedulePostRequest.publish_at:type_name -> google.protobuf.Timestamp
-	7,  // 53: dzeroth.posts.v1.SchedulePostRequest.content_label:type_name -> dzeroth.posts.v1.ContentLabel
-	31, // 54: dzeroth.posts.v1.SchedulePostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	31, // 55: dzeroth.posts.v1.ListScheduledPostsResponse.scheduled_posts:type_name -> dzeroth.posts.v1.ScheduledPost
-	31, // 56: dzeroth.posts.v1.CancelScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	31, // 57: dzeroth.posts.v1.PublishScheduledPostNowResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	47, // 58: dzeroth.posts.v1.UpdateScheduledPostRequest.publish_at:type_name -> google.protobuf.Timestamp
-	2,  // 59: dzeroth.posts.v1.UpdateScheduledPostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	31, // 60: dzeroth.posts.v1.UpdateScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	43, // 61: dzeroth.posts.v1.GetPostCountersResponse.counters:type_name -> dzeroth.posts.v1.PostCounters
-	21, // 62: dzeroth.posts.v1.PostService.CreatePost:input_type -> dzeroth.posts.v1.CreatePostRequest
-	23, // 63: dzeroth.posts.v1.PostService.DeletePost:input_type -> dzeroth.posts.v1.DeletePostRequest
-	25, // 64: dzeroth.posts.v1.PostService.GetPost:input_type -> dzeroth.posts.v1.GetPostRequest
-	27, // 65: dzeroth.posts.v1.PostService.GetThread:input_type -> dzeroth.posts.v1.GetThreadRequest
-	29, // 66: dzeroth.posts.v1.PostService.ListSubReplies:input_type -> dzeroth.posts.v1.ListSubRepliesRequest
-	32, // 67: dzeroth.posts.v1.PostService.SchedulePost:input_type -> dzeroth.posts.v1.SchedulePostRequest
-	34, // 68: dzeroth.posts.v1.PostService.ListScheduledPosts:input_type -> dzeroth.posts.v1.ListScheduledPostsRequest
-	36, // 69: dzeroth.posts.v1.PostService.CancelScheduledPost:input_type -> dzeroth.posts.v1.CancelScheduledPostRequest
-	38, // 70: dzeroth.posts.v1.PostService.PublishScheduledPostNow:input_type -> dzeroth.posts.v1.PublishScheduledPostNowRequest
-	40, // 71: dzeroth.posts.v1.PostService.UpdateScheduledPost:input_type -> dzeroth.posts.v1.UpdateScheduledPostRequest
-	42, // 72: dzeroth.posts.v1.PostService.GetPostCounters:input_type -> dzeroth.posts.v1.GetPostCountersRequest
-	45, // 73: dzeroth.posts.v1.PostService.SetReplyHidden:input_type -> dzeroth.posts.v1.SetReplyHiddenRequest
-	22, // 74: dzeroth.posts.v1.PostService.CreatePost:output_type -> dzeroth.posts.v1.CreatePostResponse
-	24, // 75: dzeroth.posts.v1.PostService.DeletePost:output_type -> dzeroth.posts.v1.DeletePostResponse
-	26, // 76: dzeroth.posts.v1.PostService.GetPost:output_type -> dzeroth.posts.v1.GetPostResponse
-	28, // 77: dzeroth.posts.v1.PostService.GetThread:output_type -> dzeroth.posts.v1.GetThreadResponse
-	30, // 78: dzeroth.posts.v1.PostService.ListSubReplies:output_type -> dzeroth.posts.v1.ListSubRepliesResponse
-	33, // 79: dzeroth.posts.v1.PostService.SchedulePost:output_type -> dzeroth.posts.v1.SchedulePostResponse
-	35, // 80: dzeroth.posts.v1.PostService.ListScheduledPosts:output_type -> dzeroth.posts.v1.ListScheduledPostsResponse
-	37, // 81: dzeroth.posts.v1.PostService.CancelScheduledPost:output_type -> dzeroth.posts.v1.CancelScheduledPostResponse
-	39, // 82: dzeroth.posts.v1.PostService.PublishScheduledPostNow:output_type -> dzeroth.posts.v1.PublishScheduledPostNowResponse
-	41, // 83: dzeroth.posts.v1.PostService.UpdateScheduledPost:output_type -> dzeroth.posts.v1.UpdateScheduledPostResponse
-	44, // 84: dzeroth.posts.v1.PostService.GetPostCounters:output_type -> dzeroth.posts.v1.GetPostCountersResponse
-	46, // 85: dzeroth.posts.v1.PostService.SetReplyHidden:output_type -> dzeroth.posts.v1.SetReplyHiddenResponse
-	74, // [74:86] is the sub-list for method output_type
-	62, // [62:74] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	53, // 35: dzeroth.posts.v1.CreatePostRequest.full_story_reason:type_name -> dzeroth.stories.v1.StoryReason
+	20, // 36: dzeroth.posts.v1.CreatePostResponse.post:type_name -> dzeroth.posts.v1.PostView
+	20, // 37: dzeroth.posts.v1.GetPostResponse.post:type_name -> dzeroth.posts.v1.PostView
+	10, // 38: dzeroth.posts.v1.GetThreadRequest.sort:type_name -> dzeroth.posts.v1.ReplySort
+	20, // 39: dzeroth.posts.v1.GetThreadResponse.focal:type_name -> dzeroth.posts.v1.PostView
+	20, // 40: dzeroth.posts.v1.GetThreadResponse.parent:type_name -> dzeroth.posts.v1.PostView
+	20, // 41: dzeroth.posts.v1.GetThreadResponse.root:type_name -> dzeroth.posts.v1.PostView
+	20, // 42: dzeroth.posts.v1.GetThreadResponse.replies:type_name -> dzeroth.posts.v1.PostView
+	20, // 43: dzeroth.posts.v1.GetThreadResponse.author_thread:type_name -> dzeroth.posts.v1.PostView
+	20, // 44: dzeroth.posts.v1.ListSubRepliesResponse.replies:type_name -> dzeroth.posts.v1.PostView
+	49, // 45: dzeroth.posts.v1.ScheduledPost.media:type_name -> dzeroth.common.v1.MediaRef
+	2,  // 46: dzeroth.posts.v1.ScheduledPost.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	47, // 47: dzeroth.posts.v1.ScheduledPost.publish_at:type_name -> google.protobuf.Timestamp
+	5,  // 48: dzeroth.posts.v1.ScheduledPost.status:type_name -> dzeroth.posts.v1.ScheduledPostStatus
+	6,  // 49: dzeroth.posts.v1.ScheduledPost.failure:type_name -> dzeroth.posts.v1.ScheduledPostFailure
+	47, // 50: dzeroth.posts.v1.ScheduledPost.created_at:type_name -> google.protobuf.Timestamp
+	7,  // 51: dzeroth.posts.v1.ScheduledPost.content_label:type_name -> dzeroth.posts.v1.ContentLabel
+	2,  // 52: dzeroth.posts.v1.SchedulePostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	47, // 53: dzeroth.posts.v1.SchedulePostRequest.publish_at:type_name -> google.protobuf.Timestamp
+	7,  // 54: dzeroth.posts.v1.SchedulePostRequest.content_label:type_name -> dzeroth.posts.v1.ContentLabel
+	31, // 55: dzeroth.posts.v1.SchedulePostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	31, // 56: dzeroth.posts.v1.ListScheduledPostsResponse.scheduled_posts:type_name -> dzeroth.posts.v1.ScheduledPost
+	31, // 57: dzeroth.posts.v1.CancelScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	31, // 58: dzeroth.posts.v1.PublishScheduledPostNowResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	47, // 59: dzeroth.posts.v1.UpdateScheduledPostRequest.publish_at:type_name -> google.protobuf.Timestamp
+	2,  // 60: dzeroth.posts.v1.UpdateScheduledPostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	31, // 61: dzeroth.posts.v1.UpdateScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	43, // 62: dzeroth.posts.v1.GetPostCountersResponse.counters:type_name -> dzeroth.posts.v1.PostCounters
+	21, // 63: dzeroth.posts.v1.PostService.CreatePost:input_type -> dzeroth.posts.v1.CreatePostRequest
+	23, // 64: dzeroth.posts.v1.PostService.DeletePost:input_type -> dzeroth.posts.v1.DeletePostRequest
+	25, // 65: dzeroth.posts.v1.PostService.GetPost:input_type -> dzeroth.posts.v1.GetPostRequest
+	27, // 66: dzeroth.posts.v1.PostService.GetThread:input_type -> dzeroth.posts.v1.GetThreadRequest
+	29, // 67: dzeroth.posts.v1.PostService.ListSubReplies:input_type -> dzeroth.posts.v1.ListSubRepliesRequest
+	32, // 68: dzeroth.posts.v1.PostService.SchedulePost:input_type -> dzeroth.posts.v1.SchedulePostRequest
+	34, // 69: dzeroth.posts.v1.PostService.ListScheduledPosts:input_type -> dzeroth.posts.v1.ListScheduledPostsRequest
+	36, // 70: dzeroth.posts.v1.PostService.CancelScheduledPost:input_type -> dzeroth.posts.v1.CancelScheduledPostRequest
+	38, // 71: dzeroth.posts.v1.PostService.PublishScheduledPostNow:input_type -> dzeroth.posts.v1.PublishScheduledPostNowRequest
+	40, // 72: dzeroth.posts.v1.PostService.UpdateScheduledPost:input_type -> dzeroth.posts.v1.UpdateScheduledPostRequest
+	42, // 73: dzeroth.posts.v1.PostService.GetPostCounters:input_type -> dzeroth.posts.v1.GetPostCountersRequest
+	45, // 74: dzeroth.posts.v1.PostService.SetReplyHidden:input_type -> dzeroth.posts.v1.SetReplyHiddenRequest
+	22, // 75: dzeroth.posts.v1.PostService.CreatePost:output_type -> dzeroth.posts.v1.CreatePostResponse
+	24, // 76: dzeroth.posts.v1.PostService.DeletePost:output_type -> dzeroth.posts.v1.DeletePostResponse
+	26, // 77: dzeroth.posts.v1.PostService.GetPost:output_type -> dzeroth.posts.v1.GetPostResponse
+	28, // 78: dzeroth.posts.v1.PostService.GetThread:output_type -> dzeroth.posts.v1.GetThreadResponse
+	30, // 79: dzeroth.posts.v1.PostService.ListSubReplies:output_type -> dzeroth.posts.v1.ListSubRepliesResponse
+	33, // 80: dzeroth.posts.v1.PostService.SchedulePost:output_type -> dzeroth.posts.v1.SchedulePostResponse
+	35, // 81: dzeroth.posts.v1.PostService.ListScheduledPosts:output_type -> dzeroth.posts.v1.ListScheduledPostsResponse
+	37, // 82: dzeroth.posts.v1.PostService.CancelScheduledPost:output_type -> dzeroth.posts.v1.CancelScheduledPostResponse
+	39, // 83: dzeroth.posts.v1.PostService.PublishScheduledPostNow:output_type -> dzeroth.posts.v1.PublishScheduledPostNowResponse
+	41, // 84: dzeroth.posts.v1.PostService.UpdateScheduledPost:output_type -> dzeroth.posts.v1.UpdateScheduledPostResponse
+	44, // 85: dzeroth.posts.v1.PostService.GetPostCounters:output_type -> dzeroth.posts.v1.GetPostCountersResponse
+	46, // 86: dzeroth.posts.v1.PostService.SetReplyHidden:output_type -> dzeroth.posts.v1.SetReplyHiddenResponse
+	75, // [75:87] is the sub-list for method output_type
+	63, // [63:75] is the sub-list for method input_type
+	63, // [63:63] is the sub-list for extension type_name
+	63, // [63:63] is the sub-list for extension extendee
+	0,  // [0:63] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_posts_v1_posts_proto_init() }

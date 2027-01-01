@@ -2,36 +2,6 @@ import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 
-/// The three acts' labels of a story's timeline: an EVENT reads
-/// BEFORE / THIS CLIP (YOU ARE HERE) / AFTER, a CLAIM reads
-/// ORIGINAL SOURCE / THIS POST / LATER CONTEXT. Nothing here says
-/// "verified": the notes are rated by the community, not checked by
-/// dzeroth.
-class StoryActLabels {
-  const StoryActLabels(this.before, this.here, this.after);
-
-  final String before;
-  final String here;
-  final String after;
-
-  static const event = StoryActLabels(
-    'BEFORE',
-    'THIS CLIP (YOU ARE HERE)',
-    'AFTER',
-  );
-  static const claim = StoryActLabels(
-    'ORIGINAL SOURCE',
-    'THIS POST',
-    'LATER CONTEXT',
-  );
-
-  static StoryActLabels of(StoryType type) =>
-      type == StoryType.STORY_TYPE_CLAIM ? claim : event;
-
-  String phase(StoryPhase phase) =>
-      phase == StoryPhase.STORY_PHASE_AFTER ? after : before;
-}
-
 /// How a story's pill looks: an outcome added (the wire's VERIFIED) is
 /// teal, disputed is violet, a scam warning is red, and a story still
 /// developing is amber.
@@ -43,10 +13,6 @@ StoryPillTone storyPillTone(StoryStatus status) => switch (status) {
   StoryStatus.STORY_STATUS_DISPUTED => StoryPillTone.disputed,
   _ => StoryPillTone.developing,
 };
-
-/// The act label of a note still being rated: "PROPOSED · AFTER". Nothing
-/// in the Pending Review tab reads as settled context.
-String proposedLabel(String actLabel) => 'PROPOSED · $actLabel';
 
 /// The pill's words.
 String storyPillLabel(pb.StorySummary s) => switch (s.status) {
@@ -74,7 +40,7 @@ String storyErrorMessage(AppException error) => switch (error) {
     'account_too_new' => 'New accounts can take part after 7 days.',
     'story_mismatch' => 'This post already belongs to another story.',
     'post_kind' => 'Add context to the original post, not the repost.',
-    'already_added' => 'You already added context to this part of the story.',
+    'already_added' => 'You already added a note like this to this post.',
     'daily_limit' =>
       "You've reached today's limit for adding context. Try again tomorrow.",
     'story_full' => "This story can't take any more notes.",
@@ -95,10 +61,28 @@ String storyErrorMessage(AppException error) => switch (error) {
     'link_not_allowed' =>
       "Only the post's author can add it to an existing story.",
     'story_locked' => "Context can't be added to a scam warning.",
+    'answer_protected' =>
+      'Your posts are protected, so readers could not see this one. Add a '
+          'note instead.',
     _ => "That can't be done right now. Please try again later.",
   },
   _ => error.message,
 };
+
+/// What a post that was to be the full story was refused for: nothing was
+/// posted.
+String storyAnswerErrorMessage(StateConflictException error) =>
+    error.reason == 'already_added'
+    ? 'You already posted your full story of this post. You can still just '
+          'quote it.'
+    : storyErrorMessage(error);
+
+/// What someone who posted a full story is told.
+const kStoryAnswerPosted =
+    'Posted. It joins the Full Story once readers find it helpful.';
+
+/// What someone who reported a note is told.
+const kStoryReported = 'Thanks. Notes that several people report come down.';
 
 /// Maximum summary length, in characters (the server counts code points).
 const kStorySummaryMax = 280;
@@ -110,9 +94,6 @@ const kStorySummaryMin = 15;
 /// Whether [raw] says enough to be sent (counted as the server counts it).
 bool storySummaryLongEnough(String raw) =>
     raw.trim().runes.length >= kStorySummaryMin;
-
-/// Maximum title length, in characters.
-const kStoryTitleMax = 160;
 
 /// The client's half of the server's source rule: nothing at all, or an
 /// absolute http(s) URL naming a website, no user name or password. The server re-checks it and

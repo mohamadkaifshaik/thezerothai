@@ -32,6 +32,9 @@ func (r *fakeRepo) Create(ctx context.Context, p CreateParams) (CreateResult, er
 	if p.TextAccessError != nil {
 		return CreateResult{}, p.TextAccessError
 	}
+	if p.StoryError != nil {
+		return CreateResult{}, p.StoryError
+	}
 	if p.ParentID != "" {
 		if _, ok := r.docs[p.ParentID]; !ok || r.parentGone {
 			return CreateResult{Attempts: 1}, ErrParentGone
@@ -51,6 +54,11 @@ func (r *fakeRepo) Create(ctx context.Context, p CreateParams) (CreateResult, er
 		post.ConversationID = id
 	}
 	post.CreatedAt = time.UnixMilli(1_700_000_000_000 + r.nextID).UTC()
+	if p.StoryJoin != nil {
+		if err := p.StoryJoin.Stage(nil, id); err != nil {
+			return CreateResult{}, err
+		}
+	}
 	if p.Poll != nil {
 		post.Poll = p.Poll.newPoll(post.CreatedAt)
 	}

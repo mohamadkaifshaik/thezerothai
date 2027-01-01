@@ -143,6 +143,32 @@ final $typed_data.Uint8List storyVoteDescriptor = $convert.base64Decode(
     'VMUEZVTBABEhgKFFNUT1JZX1ZPVEVfVU5IRUxQRlVMEAISIAocU1RPUllfVk9URV9OT19DT05U'
     'RVhUX05FRURFRBAD');
 
+@$core.Deprecated('Use leadNoteDescriptor instead')
+const LeadNote$json = {
+  '1': 'LeadNote',
+  '2': [
+    {'1': 'node_id', '3': 1, '4': 1, '5': 9, '10': 'nodeId'},
+    {'1': 'summary', '3': 2, '4': 1, '5': 9, '10': 'summary'},
+    {'1': 'source_domain', '3': 3, '4': 1, '5': 9, '10': 'sourceDomain'},
+    {
+      '1': 'reason',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.stories.v1.StoryReason',
+      '10': 'reason'
+    },
+    {'1': 'answer_post_id', '3': 5, '4': 1, '5': 9, '10': 'answerPostId'},
+  ],
+};
+
+/// Descriptor for `LeadNote`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List leadNoteDescriptor = $convert.base64Decode(
+    'CghMZWFkTm90ZRIXCgdub2RlX2lkGAEgASgJUgZub2RlSWQSGAoHc3VtbWFyeRgCIAEoCVIHc3'
+    'VtbWFyeRIjCg1zb3VyY2VfZG9tYWluGAMgASgJUgxzb3VyY2VEb21haW4SNwoGcmVhc29uGAQg'
+    'ASgOMh8uZHplcm90aC5zdG9yaWVzLnYxLlN0b3J5UmVhc29uUgZyZWFzb24SJAoOYW5zd2VyX3'
+    'Bvc3RfaWQYBSABKAlSDGFuc3dlclBvc3RJZA==');
+
 @$core.Deprecated('Use storySummaryDescriptor instead')
 const StorySummary$json = {
   '1': 'StorySummary',
@@ -180,6 +206,14 @@ const StorySummary$json = {
       '5': 5,
       '10': 'pendingNodeCount'
     },
+    {
+      '1': 'lead_note',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.stories.v1.LeadNote',
+      '10': 'leadNote'
+    },
   ],
 };
 
@@ -190,7 +224,8 @@ final $typed_data.Uint8List storySummaryDescriptor = $convert.base64Decode(
     'c1IGc3RhdHVzEjwKCnN0b3J5X3R5cGUYBCABKA4yHS5kemVyb3RoLnN0b3JpZXMudjEuU3Rvcn'
     'lUeXBlUglzdG9yeVR5cGUSMAoUcHVibGlzaGVkX25vZGVfY291bnQYBSABKAVSEnB1Ymxpc2hl'
     'ZE5vZGVDb3VudBIjCg1pc19taXNsZWFkaW5nGAYgASgIUgxpc01pc2xlYWRpbmcSLAoScGVuZG'
-    'luZ19ub2RlX2NvdW50GAcgASgFUhBwZW5kaW5nTm9kZUNvdW50');
+    'luZ19ub2RlX2NvdW50GAcgASgFUhBwZW5kaW5nTm9kZUNvdW50EjkKCWxlYWRfbm90ZRgIIAEo'
+    'CzIcLmR6ZXJvdGguc3Rvcmllcy52MS5MZWFkTm90ZVIIbGVhZE5vdGU=');
 
 @$core.Deprecated('Use storyNodeDescriptor instead')
 const StoryNode$json = {
@@ -279,6 +314,7 @@ const StoryNode$json = {
       '6': '.dzeroth.stories.v1.ContributorTier',
       '10': 'authorTier'
     },
+    {'1': 'answer_post_id', '3': 17, '4': 1, '5': 9, '10': 'answerPostId'},
   ],
 };
 
@@ -298,7 +334,7 @@ final $typed_data.Uint8List storyNodeDescriptor = $convert.base64Decode(
     '8uZHplcm90aC5zdG9yaWVzLnYxLlN0b3J5UmVhc29uUgZyZWFzb24SOQoGYXV0aG9yGA8gASgL'
     'MiEuZHplcm90aC5jb21tb24udjEuQXV0aG9yU25hcHNob3RSBmF1dGhvchJECgthdXRob3JfdG'
     'llchgQIAEoDjIjLmR6ZXJvdGguc3Rvcmllcy52MS5Db250cmlidXRvclRpZXJSCmF1dGhvclRp'
-    'ZXI=');
+    'ZXISJAoOYW5zd2VyX3Bvc3RfaWQYESABKAlSDGFuc3dlclBvc3RJZA==');
 
 @$core.Deprecated('Use storyDescriptor instead')
 const Story$json = {
@@ -737,6 +773,78 @@ const RecordStoryReadResponse$json = {
 final $typed_data.Uint8List recordStoryReadResponseDescriptor =
     $convert.base64Decode('ChdSZWNvcmRTdG9yeVJlYWRSZXNwb25zZQ==');
 
+@$core.Deprecated('Use listNotesToRateRequestDescriptor instead')
+const ListNotesToRateRequest$json = {
+  '1': 'ListNotesToRateRequest',
+  '2': [
+    {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListNotesToRateRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listNotesToRateRequestDescriptor =
+    $convert.base64Decode(
+        'ChZMaXN0Tm90ZXNUb1JhdGVSZXF1ZXN0EhsKCXBhZ2Vfc2l6ZRgBIAEoBVIIcGFnZVNpemUSHQ'
+        'oKcGFnZV90b2tlbhgCIAEoCVIJcGFnZVRva2Vu');
+
+@$core.Deprecated('Use noteToRateDescriptor instead')
+const NoteToRate$json = {
+  '1': 'NoteToRate',
+  '2': [
+    {
+      '1': 'node',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.stories.v1.StoryNode',
+      '10': 'node'
+    },
+    {'1': 'story_id', '3': 2, '4': 1, '5': 9, '10': 'storyId'},
+    {'1': 'post_id', '3': 3, '4': 1, '5': 9, '10': 'postId'},
+    {
+      '1': 'post_author',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'postAuthor'
+    },
+    {'1': 'post_text', '3': 5, '4': 1, '5': 9, '10': 'postText'},
+    {'1': 'post_media_count', '3': 6, '4': 1, '5': 5, '10': 'postMediaCount'},
+  ],
+};
+
+/// Descriptor for `NoteToRate`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List noteToRateDescriptor = $convert.base64Decode(
+    'CgpOb3RlVG9SYXRlEjEKBG5vZGUYASABKAsyHS5kemVyb3RoLnN0b3JpZXMudjEuU3RvcnlOb2'
+    'RlUgRub2RlEhkKCHN0b3J5X2lkGAIgASgJUgdzdG9yeUlkEhcKB3Bvc3RfaWQYAyABKAlSBnBv'
+    'c3RJZBJCCgtwb3N0X2F1dGhvchgEIAEoCzIhLmR6ZXJvdGguY29tbW9uLnYxLkF1dGhvclNuYX'
+    'BzaG90Ugpwb3N0QXV0aG9yEhsKCXBvc3RfdGV4dBgFIAEoCVIIcG9zdFRleHQSKAoQcG9zdF9t'
+    'ZWRpYV9jb3VudBgGIAEoBVIOcG9zdE1lZGlhQ291bnQ=');
+
+@$core.Deprecated('Use listNotesToRateResponseDescriptor instead')
+const ListNotesToRateResponse$json = {
+  '1': 'ListNotesToRateResponse',
+  '2': [
+    {
+      '1': 'notes',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.stories.v1.NoteToRate',
+      '10': 'notes'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListNotesToRateResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listNotesToRateResponseDescriptor = $convert.base64Decode(
+    'ChdMaXN0Tm90ZXNUb1JhdGVSZXNwb25zZRI0CgVub3RlcxgBIAMoCzIeLmR6ZXJvdGguc3Rvcm'
+    'llcy52MS5Ob3RlVG9SYXRlUgVub3RlcxImCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAlSDW5leHRQ'
+    'YWdlVG9rZW4=');
+
 const $core.Map<$core.String, $core.dynamic> StoryServiceBase$json = {
   '1': 'StoryService',
   '2': [
@@ -778,6 +886,12 @@ const $core.Map<$core.String, $core.dynamic> StoryServiceBase$json = {
       '2': '.dzeroth.stories.v1.RecordStoryReadRequest',
       '3': '.dzeroth.stories.v1.RecordStoryReadResponse'
     },
+    {
+      '1': 'ListNotesToRate',
+      '2': '.dzeroth.stories.v1.ListNotesToRateRequest',
+      '3': '.dzeroth.stories.v1.ListNotesToRateResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -788,6 +902,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.stories.v1.GetStoryResponse': GetStoryResponse$json,
   '.dzeroth.stories.v1.Story': Story$json,
   '.dzeroth.stories.v1.StorySummary': StorySummary$json,
+  '.dzeroth.stories.v1.LeadNote': LeadNote$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
   '.dzeroth.stories.v1.StoryNode': StoryNode$json,
   '.dzeroth.common.v1.AuthorSnapshot': $1.AuthorSnapshot$json,
@@ -807,6 +922,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.stories.v1.MyStoryNode': MyStoryNode$json,
   '.dzeroth.stories.v1.RecordStoryReadRequest': RecordStoryReadRequest$json,
   '.dzeroth.stories.v1.RecordStoryReadResponse': RecordStoryReadResponse$json,
+  '.dzeroth.stories.v1.ListNotesToRateRequest': ListNotesToRateRequest$json,
+  '.dzeroth.stories.v1.ListNotesToRateResponse': ListNotesToRateResponse$json,
+  '.dzeroth.stories.v1.NoteToRate': NoteToRate$json,
 };
 
 /// Descriptor for `StoryService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -824,4 +942,6 @@ final $typed_data.Uint8List storyServiceDescriptor = $convert.base64Decode(
     'Tm9kZXMSKy5kemVyb3RoLnN0b3JpZXMudjEuTGlzdE15U3RvcnlOb2Rlc1JlcXVlc3QaLC5kem'
     'Vyb3RoLnN0b3JpZXMudjEuTGlzdE15U3RvcnlOb2Rlc1Jlc3BvbnNlIgOQAgESagoPUmVjb3Jk'
     'U3RvcnlSZWFkEiouZHplcm90aC5zdG9yaWVzLnYxLlJlY29yZFN0b3J5UmVhZFJlcXVlc3QaKy'
-    '5kemVyb3RoLnN0b3JpZXMudjEuUmVjb3JkU3RvcnlSZWFkUmVzcG9uc2U=');
+    '5kemVyb3RoLnN0b3JpZXMudjEuUmVjb3JkU3RvcnlSZWFkUmVzcG9uc2USbwoPTGlzdE5vdGVz'
+    'VG9SYXRlEiouZHplcm90aC5zdG9yaWVzLnYxLkxpc3ROb3Rlc1RvUmF0ZVJlcXVlc3QaKy5kem'
+    'Vyb3RoLnN0b3JpZXMudjEuTGlzdE5vdGVzVG9SYXRlUmVzcG9uc2UiA5ACAQ==');

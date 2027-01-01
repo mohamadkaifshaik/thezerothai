@@ -35,6 +35,8 @@ abstract class StoryServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.ListMyStoryNodesRequest request);
   $async.Future<$2.RecordStoryReadResponse> recordStoryRead(
       $pb.ServerContext ctx, $2.RecordStoryReadRequest request);
+  $async.Future<$2.ListNotesToRateResponse> listNotesToRate(
+      $pb.ServerContext ctx, $2.ListNotesToRateRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -52,6 +54,8 @@ abstract class StoryServiceBase extends $pb.GeneratedService {
         return $2.ListMyStoryNodesRequest();
       case 'RecordStoryRead':
         return $2.RecordStoryReadRequest();
+      case 'ListNotesToRate':
+        return $2.ListNotesToRateRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -75,6 +79,8 @@ abstract class StoryServiceBase extends $pb.GeneratedService {
         return listMyStoryNodes(ctx, request as $2.ListMyStoryNodesRequest);
       case 'RecordStoryRead':
         return recordStoryRead(ctx, request as $2.RecordStoryReadRequest);
+      case 'ListNotesToRate':
+        return listNotesToRate(ctx, request as $2.ListNotesToRateRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

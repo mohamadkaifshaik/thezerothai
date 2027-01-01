@@ -435,7 +435,7 @@ void main() {
       expect(find.text('home body'), findsOneWidget);
     });
 
-    testWidgets('the drawer carries the secondaries: Profile, lists, '
+    testWidgets('the drawer carries the secondaries: the profile, lists, '
         'communities, Saved', (tester) async {
       await pump(
         tester,
@@ -445,7 +445,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final drawer = find.byType(AppDrawer);
-      for (final label in ['Profile', 'Lists', 'Communities', 'Saved']) {
+      expect(find.byKey(const ValueKey('drawer-profile')), findsOneWidget);
+      for (final label in ['Lists', 'Communities', 'Saved']) {
         expect(
           find.descendant(of: drawer, matching: find.text(label)),
           findsOneWidget,
@@ -474,7 +475,7 @@ void main() {
       await pump(tester, rankings: false);
       await tester.tap(find.bySemanticsLabel('Open account menu'));
       await tester.pumpAndSettle();
-      expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('Settings and Privacy'), findsOneWidget);
       expect(find.text('Rankings'), findsNothing);
     });
 
@@ -503,7 +504,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Open account menu'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.byKey(const ValueKey('drawer-profile')));
       await tester.pumpAndSettle();
 
       expect(find.text('profile body'), findsOneWidget);

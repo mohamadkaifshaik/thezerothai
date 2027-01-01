@@ -12,6 +12,8 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pbc;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
+import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart'
+    show StoryReason;
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
 import '../../../beacons/domain/beacons_feature_flag.dart';
@@ -29,6 +31,9 @@ import '../../domain/post_text_rules.dart';
 import '../../domain/reply_audience.dart';
 import '../../domain/schedule_rules.dart';
 import '../../domain/post_intent.dart';
+import '../../../stories/domain/stories_feature_flag.dart';
+import '../../../stories/domain/story_labels.dart' show storySummaryLongEnough;
+import '../../../stories/domain/story_reason.dart';
 import '../drafts/pending_posts_cubit.dart';
 import 'post_sender.dart';
 import 'reply_sender.dart';
@@ -82,6 +87,10 @@ class ComposerCubit extends Cubit<ComposerState>
     ({String key, DateTime startedAt})? resumeKey,
     required common.AuthorSnapshot author,
     this.quoteOfPostId = '',
+
+    /// Opens as the full story of the quoted post, for a reason already picked
+    /// or for none yet.
+    ({StoryQuickReason? reason})? answer,
     DraftPlan? plan,
     this.planFlag = false,
     AttachmentsCubit? attachments,
@@ -135,7 +144,7 @@ class ComposerCubit extends Cubit<ComposerState>
            // A plan rides on a root post, never on a quote.
            plan: quoteOfPostId.isEmpty ? plan : null,
            plansOffered: planFlag && quoteOfPostId.isEmpty,
-         ),
+         ).copyWith(answer: quoteOfPostId.isEmpty ? null : answer),
        ) {
     _baseline = _base;
     _openedSession = _session.value;

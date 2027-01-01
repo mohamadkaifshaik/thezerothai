@@ -124,6 +124,13 @@ const (
 	// (Event.Milestone). Nobody did it: ActorID is the recipient itself, and neither the row nor the push names an actor.
 	// One row per milestone ever (at most five an account), normal priority.
 	TypeStoryImpact Type = "story_impact"
+	// TypeStoryContextOnPost tells a post's author that readers' Full Story context is now shown under the post, and
+	// TypeStoryNotePublished and TypeStoryNoteDeclined tell a note's author that it is shown there, or that people did not
+	// find it helpful. Raters decided it together, so like TypeStoryImpact they name nobody. Each names the post; a note's
+	// two are keyed by the note (Event.NoteID). One row per post, and per note and outcome, ever; normal priority.
+	TypeStoryContextOnPost Type = "story_context"
+	TypeStoryNotePublished Type = "story_note_published"
+	TypeStoryNoteDeclined  Type = "story_note_declined"
 )
 
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName). notifications cannot import messaging,
@@ -140,6 +147,7 @@ var allTypes = []Type{
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
 	TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved,
 	TypeCommunityPostApproved, TypeCommunityPostDeclined, TypeStoryImpact,
+	TypeStoryContextOnPost, TypeStoryNotePublished, TypeStoryNoteDeclined,
 }
 
 // Valid reports whether t is a known type.
@@ -216,7 +224,7 @@ func WireNotificationID(storedID string, t Type, actorPublicID string) string {
 
 // needsPost reports whether events of type t must name a post.
 func (t Type) needsPost() bool {
-	return !t.needsBeacon() && !t.needsCommunity() && !t.pushOnly() && !t.actorless() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
+	return !t.needsBeacon() && !t.needsCommunity() && !t.pushOnly() && t != TypeStoryImpact && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
 }
 
 // needsBeacon reports whether events of type t must name a beacon (and never a post).
@@ -234,7 +242,12 @@ func (t Type) needsCommunity() bool {
 
 // actorless reports whether type t is something nobody did: the event names its one recipient as the actor, and the row
 // and the push name no one.
-func (t Type) actorless() bool { return t == TypeStoryImpact }
+func (t Type) actorless() bool {
+	return t == TypeStoryImpact || t == TypeStoryContextOnPost || t.needsNote()
+}
+
+// needsNote reports whether events of type t are about one Full Story note, which their row is keyed by.
+func (t Type) needsNote() bool { return t == TypeStoryNotePublished || t == TypeStoryNoteDeclined }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
 func (t Type) pushOnly() bool {
@@ -299,6 +312,9 @@ type Event struct {
 	CommunityID string
 	// Milestone is the people-helped total reached (TypeStoryImpact only; additive, wire v stays 1).
 	Milestone int64
+	// NoteID is the 19-digit Full Story note (TypeStoryNotePublished and TypeStoryNoteDeclined only; additive, wire v stays
+	// 1). It is in the row's id and nowhere else.
+	NoteID string
 	// PreviousStartAt and StartAt say that a TypeBeaconUpdated moved the plan's start, and from when to when; both zero
 	// for a change of duration or cost and for every other type (additive, wire v stays 1). Never in a push.
 	PreviousStartAt, StartAt time.Time

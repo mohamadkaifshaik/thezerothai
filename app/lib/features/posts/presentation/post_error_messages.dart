@@ -6,6 +6,7 @@ import '../../beacons/domain/beacons_feature_flag.dart'
     show kFeaturePostBeaconEmbed;
 import '../../premium/presentation/plus_upsell.dart'
     show kPlusUnavailableScheduleMessage;
+import '../../stories/domain/stories_feature_flag.dart' show kFeatureFullStory;
 import '../domain/composer_attachment_rules.dart' show kFeaturePolls;
 import '../domain/composer_attachment_rules.dart' show kFeatureGif;
 import '../domain/posts_feature_flag.dart';
@@ -148,6 +149,9 @@ String quoteErrorMessage(AppException error) {
   return switch (error) {
     NotFoundException() => "The post you're quoting isn't available any more.",
     ProtectedAccountException() => ProtectedAccountException.userMessage,
+    FeatureDisabledException(feature: kFeatureFullStory) =>
+      "Full Story isn't available right now. You can still post this as a "
+          'quote.',
     FeatureDisabledException() => "Quotes aren't available right now.",
     NetworkException() =>
       'No connection. Your quote was not sent; check your network and try '

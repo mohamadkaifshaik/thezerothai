@@ -40,8 +40,15 @@ type addInput struct {
 	Reason                string
 	ShowAuthor            bool
 	NewStoryID, NewNodeID string
-	IdemKey, RequestHash  string
-	Now                   time.Time
+	// Answer says the note is a post (AnswerPostID; not known yet on a DryRun).
+	Answer       bool
+	AnswerPostID string
+	// DryRun applies every rule and writes nothing.
+	DryRun bool
+	// AuthorNetwork is the keyed hash of the caller's network on the new node (nodeDoc.AuthorNetwork).
+	AuthorNetwork        string
+	IdemKey, RequestHash string
+	Now                  time.Time
 }
 
 // addResult is what AddStoryNode wrote (or found, for a replay).
@@ -56,6 +63,8 @@ type voteResult struct {
 	Story      *storyDoc
 	Mine       *voteDoc
 	Transition transition
+	// Outcome is the follow-up of a note this act published or dismissed, staged with it; nil for none.
+	Outcome *OutcomeWork
 }
 
 // repository is the storage seam of the service (firestoreRepo in production, memRepo in tests). The state machine
@@ -79,6 +88,8 @@ type repository interface {
 	// myNodes is a page of uid's notes in every status, newest first, after the note after ("" for the first page). An
 	// after that is not one of uid's notes is ErrNodeNotFound.
 	myNodes(ctx context.Context, uid, after string, limit int) ([]*nodeDoc, error)
+	// pending is a page of the notes in review of every story, newest first, before the note before ("" for the first page).
+	pending(ctx context.Context, before string, limit int) ([]*nodeDoc, error)
 	// wroteIn reports whether uid has a note in the story, of any status.
 	wroteIn(ctx context.Context, uid, storyID string) (bool, error)
 	// addRead counts one more person who opened the story (reads.go).
@@ -89,6 +100,8 @@ type firestoreRepo struct {
 	client *firestore.Client
 	links  PostLinker
 	idem   *idempotency.Store
+	// outbox makes what follows an outcome durable; nil stages nothing (an operator's tool, tests).
+	outbox WorkOutbox
 }
 
 func newFirestoreRepo(client *firestore.Client, links PostLinker) *firestoreRepo {
@@ -218,6 +231,14 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 		case !errors.Is(err, idempotency.ErrNotFound):
 			return err
 		}
+		if in.AnswerPostID != "" {
+			// Read here, so that an answer deleted at the same moment either never joins or is taken out by its deletion.
+			if _, _, err = r.links.ReadStoryLink(tx, in.AnswerPostID); errors.Is(err, posts.ErrNotFound) {
+				return errPostNotFound()
+			} else if err != nil {
+				return err
+			}
+		}
 		kind, current, err := r.links.ReadStoryLink(tx, in.PostID)
 		if err != nil {
 			if errors.Is(err, posts.ErrNotFound) {
@@ -241,7 +262,7 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 				if existing, err = decodeStory(snap); err != nil {
 					return err
 				}
-				q := r.client.Collection(nodesCollection).Where("storyId", "==", target).Where("authorId", "==", in.UID).Limit(4)
+				q := r.client.Collection(nodesCollection).Where("storyId", "==", target).Where("authorId", "==", in.UID).Limit(8)
 				docs, err := tx.Documents(q).GetAll()
 				if err != nil {
 					return fmt.Errorf("stories: list own nodes: %w", err)
@@ -265,6 +286,9 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 		}
 		if err = totals.countAdd(in.Now); err != nil {
 			return err
+		}
+		if in.DryRun {
+			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Set(r.contributorRef(in.UID), totals)
@@ -502,8 +526,8 @@ func normNode(n nodeDoc) nodeDoc {
 }
 
 // earnedTx runs one earned vote or report: read the state, decide, then write the viewer's vote, the node, the story
-// when the decision moved the node (a promotion, a freeze, a dismissal that may settle a frozen node) and the device and
-// network claims when the act counted ([weight] > 0).
+// when the decision moved the node or its lead note, and the device and network claims when the act counted
+// ([weight] > 0).
 func (r *firestoreRepo) earnedTx(
 	ctx context.Context,
 	in voteInput,
@@ -531,15 +555,22 @@ func (r *firestoreRepo) earnedTx(
 				return err
 			}
 		}
+		lead := res.Story.Lead
+		if err = r.keepLead(tx, res.Story, res.Node); err != nil {
+			return err
+		}
 		b := store.NewFirestoreTxBatch(tx)
 		stageRewards(b)
+		if out.Outcome, err = r.stageOutcome(b, res.Node, res.Transition, in.Now); err != nil {
+			return err
+		}
 		b.Set(r.voteRef(in.NodeID, in.UID), res.Mine)
 		// The node doc is the hot document of a busy note (Firestore sustains about one write a second per document):
 		// it is written only when the act moved it, never for a recorded-only (weight 0, shadow-muted) vote or report.
 		if nodeMoved(st.Node, res.Node) {
 			b.Set(r.nodeRef(in.NodeID), res.Node)
 		}
-		if res.Transition != transitionNone {
+		if res.Transition != transitionNone || !sameLead(lead, res.Story.Lead) {
 			b.Set(r.storyRef(st.Story.ID), res.Story)
 		}
 		if weight(res.Mine) > 0 {

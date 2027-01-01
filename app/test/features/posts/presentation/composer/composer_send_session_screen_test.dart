@@ -12,6 +12,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart'
     show kDraftGoneMessage;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,6 +43,7 @@ class _SwitchingServer extends FakePostsServer {
     String communityId = '',
     String beaconId = '',
     ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
+    StoryReason fullStoryReason = StoryReason.STORY_REASON_UNSPECIFIED,
   }) async {
     final view = await super.createPost(
       idempotencyKey: idempotencyKey,
@@ -55,6 +57,7 @@ class _SwitchingServer extends FakePostsServer {
       communityId: communityId,
       beaconId: beaconId,
       contentLabel: contentLabel,
+      fullStoryReason: fullStoryReason,
     );
     epoch.end();
     return view;

@@ -93,7 +93,10 @@ class NotificationSubjects extends ChangeNotifier {
         NotificationType.NOTIFICATION_TYPE_MENTION ||
         NotificationType.NOTIFICATION_TYPE_QUOTE ||
         NotificationType.NOTIFICATION_TYPE_REPOST ||
-        NotificationType.NOTIFICATION_TYPE_LIKE =>
+        NotificationType.NOTIFICATION_TYPE_LIKE ||
+        NotificationType.NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST ||
+        NotificationType.NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED ||
+        NotificationType.NOTIFICATION_TYPE_STORY_NOTE_DECLINED =>
           n.postId.isEmpty ? null : 'post/${n.postId}',
         _ => null,
       };

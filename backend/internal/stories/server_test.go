@@ -42,6 +42,7 @@ type memPost struct {
 	storyID string
 	text    string
 	author  string
+	quoteOf string
 }
 
 func newMemRepo() *memRepo {
@@ -111,7 +112,7 @@ func (m *memRepo) add(_ context.Context, in addInput) (addResult, error) {
 		return addResult{Story: &s, Node: &n}, nil
 	}
 	p, ok := m.posts[in.PostID]
-	if !ok {
+	if !ok || (in.AnswerPostID != "" && m.posts[in.AnswerPostID] == nil) {
 		return addResult{}, errPostNotFound()
 	}
 	target := p.storyID
@@ -132,6 +133,9 @@ func (m *memRepo) add(_ context.Context, in addInput) (addResult, error) {
 	c := m.contributor(in.UID)
 	if err = c.countAdd(in.Now); err != nil {
 		return addResult{}, err
+	}
+	if in.DryRun {
+		return addResult{}, nil
 	}
 	m.totals[in.UID] = c
 	m.stories[plan.Story.ID] = plan.Story
@@ -205,6 +209,20 @@ func (m *memRepo) myNodes(_ context.Context, uid, after string, limit int) ([]*n
 	return out[:min(limit, len(out))], nil
 }
 
+func (m *memRepo) pending(_ context.Context, before string, limit int) ([]*nodeDoc, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*nodeDoc
+	for _, n := range m.byNode {
+		if n.Status == nodePending && (before == "" || n.ID < before) {
+			cp := *n
+			out = append(out, &cp)
+		}
+	}
+	slices.SortFunc(out, func(a, b *nodeDoc) int { return strings.Compare(b.ID, a.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
 func (m *memRepo) wroteIn(_ context.Context, uid, storyID string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -233,6 +251,15 @@ func (m *memRepo) commit(res voteResult, uid, nodeID string) {
 	}
 	m.votesBy[voteDocID(nodeID, uid)] = res.Mine
 	m.byNode[nodeID] = res.Node
+	if trackLead(res.Story, res.Node) {
+		var ns []*nodeDoc
+		for _, n := range m.byNode {
+			if n.StoryID == res.Story.ID {
+				ns = append(ns, n)
+			}
+		}
+		res.Story.Lead = bestLead(ns, nodeID)
+	}
 	m.stories[res.Story.ID] = res.Story
 }
 
@@ -316,14 +343,22 @@ type fakeFlags map[string]bool
 
 func (f fakeFlags) Enabled(_, name string) bool { return f[name] }
 
-type fakeAudience struct{ repo *memRepo }
+// hidden lists the posts a viewer may not see (uid|post).
+type fakeAudience struct {
+	repo   *memRepo
+	hidden map[string]bool
+}
 
-func (a fakeAudience) GetForViewer(_ context.Context, _, postID string) (*posts.Post, error) {
+func (a fakeAudience) GetForViewer(_ context.Context, viewer, postID string) (*posts.Post, error) {
 	p, ok := a.repo.posts[postID]
-	if !ok {
+	if !ok || a.hidden[viewer+"|"+postID] {
 		return nil, posts.ErrNotFound
 	}
-	return &posts.Post{ID: postID, Kind: p.kind, StoryID: p.storyID, Text: p.text, AuthorID: p.author}, nil
+	var quoted *posts.Embedded
+	if q := a.repo.posts[p.quoteOf]; q != nil {
+		quoted = &posts.Embedded{PostID: p.quoteOf, Text: q.text}
+	}
+	return &posts.Post{ID: postID, QuoteOfID: p.quoteOf, Embedded: quoted, Kind: p.kind, StoryID: p.storyID, Text: p.text, AuthorID: p.author, Author: posts.AuthorSnapshot{UserID: p.author, Handle: "h_" + p.author}}, nil
 }
 
 type fakeAccounts map[string]struct {
@@ -354,9 +389,12 @@ const (
 
 // tickingClock starts at t0 and moves 30 seconds per read, so the votes of one test are spread out like real ones (a
 // fixed clock would put every vote in one velocity-breaker burst).
-func tickingClock() func() time.Time {
+func tickingClock() func() time.Time { return steppingClock(30 * time.Second) }
+
+// steppingClock is a clock that moves on by step with every look at it.
+func steppingClock(step time.Duration) func() time.Time {
 	var calls atomic.Int64
-	return func() time.Time { return t0.Add(time.Duration(calls.Add(1)-1) * 30 * time.Second) }
+	return func() time.Time { return t0.Add(time.Duration(calls.Add(1)-1) * step) }
 }
 
 func newTestServer(t *testing.T) (*Server, *memRepo) {
@@ -373,7 +411,7 @@ func newTestServer(t *testing.T) (*Server, *memRepo) {
 			verified bool
 		}{created: old}
 	}
-	s := &Server{repo: repo, audience: fakeAudience{repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock(), readers: newReaders()}
+	s := &Server{repo: repo, audience: fakeAudience{repo: repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock(), readers: newReaders()}
 	return s, repo
 }
 
@@ -627,6 +665,8 @@ func TestConcurrentVotesPromoteOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	nodeID := res.Msg.GetNode().GetNodeId()
+	// Whatever order they commit in, no two votes are a burst: the velocity breaker would hold the note.
+	s.now = steppingClock(VelocityWindow)
 	var wg sync.WaitGroup
 	for i := 1; i < 12; i++ {
 		wg.Add(1)

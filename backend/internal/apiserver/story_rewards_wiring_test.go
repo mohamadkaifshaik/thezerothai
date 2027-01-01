@@ -12,7 +12,9 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
 
@@ -114,5 +116,40 @@ func TestMilestoneOutboxHandler(t *testing.T) {
 	item.Payload = []byte(`{"userId":"u1","milestone":251}`)
 	if err := h(context.Background(), item); err != nil {
 		t.Fatalf("a malformed payload would retry for ever: %v", err)
+	}
+}
+
+// A failed follow-up of a published or dismissed note runs again: a dismissed one tells its author only, and each account
+// is told about itself, with the note in the row's key.
+func TestStoryOutcomeOutboxHandler(t *testing.T) {
+	em := &milestoneEmitter{}
+	o := newStoryOutcomes(nil, nil, posts.NewFirestoreRepo(nil), &emitterSlot{em: em}, flags.NewRegistry(flags.Spec{Name: stories.FlagName, Mode: flags.On}))
+	h := storyOutcomeOutboxHandler(o, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	item := outbox.Item{Entry: outbox.Entry{Kind: stories.OutcomeOutboxKind, UID: "u1", Payload: []byte(
+		`{"nodeId":"1000000000000000001","storyId":"1000000000000000002","postId":"1000000000000000003","noteAuthorId":"u1","postAuthorId":"u2","published":false,"atMillis":1000}`)}}
+	if err := h(context.Background(), item); err != nil || len(em.events) != 1 {
+		t.Fatalf("%v %+v", err, em.events)
+	}
+	ev := em.events[0]
+	if ev.Type != notifications.TypeStoryNoteDeclined || ev.ActorID != "u1" || !slices.Equal(ev.RecipientIDs, []string{"u1"}) ||
+		ev.PostID != "1000000000000000003" || ev.NoteID != "1000000000000000001" || !ev.At.Equal(time.UnixMilli(1000)) {
+		t.Fatalf("event = %+v", ev)
+	}
+	em.err = errors.New("pubsub down")
+	if h(context.Background(), item) == nil {
+		t.Fatal("a failed follow-up was dropped")
+	}
+	item.Payload = []byte(`{"nodeId":"nope"}`)
+	if err := h(context.Background(), item); err != nil {
+		t.Fatalf("a malformed payload would retry for ever: %v", err)
+	}
+}
+
+// Every notice has a notification of its own that names nobody.
+func TestStoryNoticesAreNotifications(t *testing.T) {
+	for _, n := range []stories.OutcomeNotice{stories.NoticeContextOnPost, stories.NoticeNotePublished, stories.NoticeNoteDeclined} {
+		if ty, ok := storyNoticeTypes[n]; !ok || !ty.Valid() {
+			t.Errorf("notice %d: %q", n, ty)
+		}
 	}
 }

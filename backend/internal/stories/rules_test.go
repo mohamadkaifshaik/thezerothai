@@ -35,9 +35,10 @@ func TestPromotableBoundary(t *testing.T) {
 		helpful, unhelpful int64
 		want               bool
 	}{
-		{4, 0, false}, // below the minimum
-		{5, 0, true},  // the minimum, ratio 1
-		{6, 2, true},  // 6/8 = 0.75 exactly
+		{2, 0, false}, // below the minimum
+		{3, 0, true},  // the minimum, ratio 1
+		{3, 1, true},  // 3/4 = 0.75 exactly
+		{6, 2, true},  // 6/8
 		{5, 2, false}, // 5/7 < 0.75
 		{9, 3, true},  // 9/12 = 0.75
 		{9, 4, false}, // 9/13 < 0.75
@@ -51,20 +52,54 @@ func TestPromotableBoundary(t *testing.T) {
 	}
 }
 
-func TestVotePromotesAtFifthHelpful(t *testing.T) {
+func TestVotePromotesAtThirdHelpful(t *testing.T) {
 	n, s := pendingNode(phaseBefore), newStory()
-	if got := vote(n, s, voteHelpful, 4); got != transitionNone || n.Status != nodePending {
-		t.Fatalf("after 4 helpful: transition %q status %q, want pending", got, n.Status)
+	if got := vote(n, s, voteHelpful, 2); got != transitionNone || n.Status != nodePending {
+		t.Fatalf("after 2 helpful: transition %q status %q, want pending", got, n.Status)
 	}
 	if got := vote(n, s, voteHelpful, 1); got != transitionPromoted {
-		t.Fatalf("5th helpful: transition %q, want promoted", got)
+		t.Fatalf("3rd helpful: transition %q, want promoted", got)
 	}
 	if n.Status != nodePublished || s.PublishedNodeCount != 1 || s.Status != storyDeveloping {
 		t.Fatalf("after promotion: node %q, story count %d status %q", n.Status, s.PublishedNodeCount, s.Status)
 	}
-	// More votes on a published node move counters only.
-	if got := vote(n, s, voteUnhelpful, 10); got != transitionNone || n.Status != nodePublished || s.PublishedNodeCount != 1 {
+	// A few votes against it move counters only.
+	if got := vote(n, s, voteUnhelpful, 2); got != transitionNone || n.Status != nodePublished || s.PublishedNodeCount != 1 {
 		t.Fatalf("votes after publication changed state: %q %q %d", got, n.Status, s.PublishedNodeCount)
+	}
+}
+
+// Raters take down what raters published, with nobody else involved, and can put it back.
+func TestUnhelpfulVotesWithdrawAPublishedNode(t *testing.T) {
+	n, s := pendingNode(phaseAfter), newStory()
+	vote(n, s, voteHelpful, 3)
+	if got := vote(n, s, voteUnhelpful, 3); got != transitionWithdrawn || n.Status != nodePending || n.Frozen {
+		t.Fatalf("3 against 3: %q %q frozen %v, want withdrawn", got, n.Status, n.Frozen)
+	}
+	if s.PublishedNodeCount != 0 || s.PublishedAfterCount != 0 || s.Status != storyDeveloping {
+		t.Fatalf("story after withdrawal: %+v", s)
+	}
+	if got := vote(n, s, voteHelpful, 6); got != transitionPromoted || s.PublishedNodeCount != 1 { // 9/12 = 0.75
+		t.Fatalf("9 against 3: %q published %d, want promoted again", got, s.PublishedNodeCount)
+	}
+	// A note many people found helpful stays: the votes against it have to match them.
+	n.Helpful = 40
+	if got := vote(n, s, voteUnhelpful, 30); got != transitionNone || n.Status != nodePublished {
+		t.Fatalf("33 against 40: %q %q, want published", got, n.Status)
+	}
+}
+
+// Helpful voters who all changed their minds dismiss the note at once: it does not wait for one more vote.
+func TestChangedMindsDismissAPublishedNode(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	vote(n, s, voteHelpful, 3)
+	var last transition
+	for range 3 {
+		voteClock = voteClock.Add(time.Minute)
+		last = applyVote(n, s, voteHelpful, 1, voteUnhelpful, 1, false, voteClock)
+	}
+	if last != transitionDismissed || n.Status != nodeRejected || s.PublishedNodeCount != 0 || s.RejectedCount != 1 {
+		t.Fatalf("0 helpful, 3 against: %q %q %+v", last, n.Status, s)
 	}
 }
 
@@ -133,16 +168,32 @@ func TestReportsFreezePublishedNode(t *testing.T) {
 	if n.Status != nodePending || !n.Frozen || s.PublishedNodeCount != 0 || s.PublishedAfterCount != 0 || s.Status != storyDisputed {
 		t.Fatalf("after freeze: node %q frozen %v, story %d/%d %q", n.Status, n.Frozen, s.PublishedNodeCount, s.PublishedAfterCount, s.Status)
 	}
-	// A frozen node is never promoted again by votes.
-	if got := vote(n, s, voteHelpful, 10); got == transitionPromoted || n.Status != nodePending {
-		t.Fatalf("frozen node promoted: %q %q", got, n.Status)
+	// It comes back only once helpful votes outweigh the reports: 3 reports weigh as much as 12 votes.
+	if got := vote(n, s, voteHelpful, 7); got != transitionNone || n.Status != nodePending || s.Status != storyDisputed {
+		t.Fatalf("12 helpful against 3 reports: %q %q story %q, want frozen", got, n.Status, s.Status)
 	}
-	// Votes never dismiss a frozen node either: only an operator settles it (the dispute stays).
-	if got := vote(n, s, voteNoContext, 60); got == transitionDismissed || n.Status != nodePending || !n.Frozen {
-		t.Fatalf("votes dismissed a frozen node: %q %q frozen %v", got, n.Status, n.Frozen)
+	if got := vote(n, s, voteHelpful, 1); got != transitionPromoted || n.Frozen || s.FrozenCount != 0 || s.Status != storyVerified {
+		t.Fatalf("13 helpful against 3 reports: %q frozen %v count %d story %q, want published", got, n.Frozen, s.FrozenCount, s.Status)
 	}
-	if s.FrozenCount != 1 || s.Status != storyDisputed {
-		t.Fatalf("dispute settled without an operator: count %d status %q", s.FrozenCount, s.Status)
+}
+
+// Votes end a dispute the other way too, and so do reports that outnumber the helpful votes.
+func TestAFrozenNodeIsDismissedByRatings(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	vote(n, s, voteHelpful, 3)
+	for i := range 3 {
+		report(n, s, i)
+	}
+	if got := vote(n, s, voteNoContext, 6); got != transitionDismissed || n.Frozen || s.FrozenCount != 0 || s.Status != storyDeveloping {
+		t.Fatalf("votes: %q frozen %v story %+v", got, n.Frozen, s)
+	}
+	n, s = pendingNode(phaseBefore), newStory()
+	vote(n, s, voteHelpful, 3)
+	for i := range 3 {
+		report(n, s, i)
+	}
+	if got := report(n, s, 3); got != transitionDismissed || n.Status != nodeRejected || s.FrozenCount != 0 || s.RejectedCount != 1 {
+		t.Fatalf("4 reports against 3 helpful: %q %q %+v", got, n.Status, s)
 	}
 }
 
@@ -206,13 +257,25 @@ func TestDisputedUntilEveryFrozenNodeSettles(t *testing.T) {
 	}
 }
 
-func TestReportsOnPendingNodeOnlyCount(t *testing.T) {
+// An abusive note in review goes once 3 people on 2 networks report it, unless as many found it helpful.
+func TestReportsDismissAPendingNode(t *testing.T) {
 	n, s := pendingNode(phaseBefore), newStory()
-	for i := range 5 {
+	for range 5 {
+		applyReport(n, s, "net-a", t0)
+	}
+	if n.Status != nodePending || n.Frozen {
+		t.Fatalf("one network: %q frozen %v", n.Status, n.Frozen)
+	}
+	if got := applyReport(n, s, "net-b", t0); got != transitionDismissed || n.Status != nodeRejected || s.Status != storyDeveloping {
+		t.Fatalf("two networks: %q %q", got, n.Status)
+	}
+	n, s = pendingNode(phaseBefore), newStory()
+	n.Helpful = 3
+	for i := range 3 {
 		report(n, s, i)
 	}
-	if n.Status != nodePending || n.Frozen || n.Reports != 5 || s.Status != storyDeveloping {
-		t.Fatalf("pending node: %q frozen %v reports %d story %q", n.Status, n.Frozen, n.Reports, s.Status)
+	if n.Status != nodePending {
+		t.Fatalf("3 reports against 3 helpful: %q, want pending", n.Status)
 	}
 }
 
@@ -283,11 +346,52 @@ func TestVelocityBreakerHoldsNode(t *testing.T) {
 	if last != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
 		t.Fatalf("breaker: %q %q published %d", last, n.Status, s.PublishedNodeCount)
 	}
-	// Held: more votes neither promote nor dismiss it.
+	// Held: more votes count but neither promote nor dismiss it.
 	vote(n, s, voteHelpful, 10)
 	vote(n, s, voteNoContext, 5)
-	if n.Status != nodeFlagged {
+	if n.Status != nodeFlagged || n.NoContext != 5 {
 		t.Fatalf("flagged node moved: %q", n.Status)
+	}
+	// An hour after the last vote the usual rules settle it, with nobody asked.
+	last = settleDue(n, s, n.UpdatedAt.Add(HoldFor-time.Second))
+	if last != transitionNone || n.Status != nodeFlagged {
+		t.Fatalf("settled early: %q %q", last, n.Status)
+	}
+	if last = settleDue(n, s, n.UpdatedAt.Add(HoldFor)); last != transitionPromoted || n.Status != nodePublished || s.PublishedNodeCount != 1 {
+		t.Fatalf("after the hold: %q %q", last, n.Status)
+	}
+}
+
+// What the Settler does with the other notes that wait.
+func TestSettleDue(t *testing.T) {
+	at := t0.Add(FrozenFor)
+	held := func(helpful, against int64) *nodeDoc {
+		n := pendingNode(phaseBefore)
+		n.Status, n.Helpful, n.Unhelpful, n.UpdatedAt, n.RecentHelpfulAt = nodeFlagged, helpful, against, t0, []time.Time{t0}
+		return n
+	}
+	n, s := held(1, 4), newStory()
+	if got := settleDue(n, s, at); got != transitionDismissed || n.Status != nodeRejected {
+		t.Errorf("a burst people voted down: %q %q", got, n.Status)
+	}
+	n, s = held(6, 4), newStory()
+	if got := settleDue(n, s, at); got != transitionReleased || n.Status != nodePending || n.RecentHelpfulAt != nil || !n.UpdatedAt.Equal(at) {
+		t.Errorf("a burst people disagree on: %q %q", got, n.Status)
+	}
+	n, s = pendingNode(phaseBefore), newStory()
+	vote(n, s, voteHelpful, 3)
+	for i := range 3 {
+		report(n, s, i)
+	}
+	if got := settleDue(n, s, n.UpdatedAt.Add(FrozenFor-time.Second)); got != transitionNone || s.Status != storyDisputed {
+		t.Errorf("a dispute ended early: %q %q", got, s.Status)
+	}
+	if got := settleDue(n, s, n.UpdatedAt.Add(FrozenFor)); got != transitionDismissed || s.FrozenCount != 0 || s.Status != storyDeveloping {
+		t.Errorf("a dispute nobody rated for a week: %q %+v", got, s)
+	}
+	n, s = pendingNode(phaseBefore), newStory()
+	if got := settleDue(n, s, at); got != transitionNone {
+		t.Errorf("an ordinary note in review: %q", got)
 	}
 }
 
@@ -385,20 +489,25 @@ func TestUnhelpfulVotesDismiss(t *testing.T) {
 		t.Fatalf("3 unhelpful, 0 helpful: %q %q", got, n.Status)
 	}
 	m, s2 := pendingNode(phaseBefore), newStory()
-	vote(m, s2, voteHelpful, 4)
+	vote(m, s2, voteHelpful, 2)
 	if got := vote(m, s2, voteUnhelpful, 3); got == transitionDismissed {
-		t.Fatal("3 unhelpful against 4 helpful dismissed the note")
+		t.Fatal("3 unhelpful against 2 helpful dismissed the note")
 	}
 }
 
-// Full Story audit P2-7: a pending note that reports would freeze the moment it published is held for an operator.
+// Full Story audit P2-7: a pending note that reports would freeze the moment it published waits until more people find
+// it helpful than the reports weigh.
 func TestPendingReportsHoldPromotion(t *testing.T) {
 	n, s := pendingNode(phaseAfter), newStory()
-	for i := range FreezeMinReports {
-		report(n, s, i)
+	vote(n, s, voteHelpful, 2)
+	report(n, s, 0)
+	report(n, s, 1)
+	n.Reports = 3 // a third report, by a changed mind about nothing else
+	if got := vote(n, s, voteHelpful, 10); got != transitionNone || n.Status != nodePending || s.PublishedNodeCount != 0 {
+		t.Fatalf("12 helpful against 3 reports: %q %q published %d, want pending", got, n.Status, s.PublishedNodeCount)
 	}
-	if got := vote(n, s, voteHelpful, PromoteMinHelpful); got != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
-		t.Fatalf("a reported pending note: %q %q published %d, want held for review", got, n.Status, s.PublishedNodeCount)
+	if got := vote(n, s, voteHelpful, 1); got != transitionPromoted {
+		t.Fatalf("13 helpful against 3 reports: %q, want promoted", got)
 	}
 }
 
@@ -417,15 +526,79 @@ func TestPromotionNeedsDiverseNetworks(t *testing.T) {
 		return res.Transition
 	}
 	for i := range PromoteMinHelpful {
-		if got := cast(i, "net-"+strconv.Itoa(i%2)); got == transitionPromoted {
-			t.Fatalf("vote %d promoted a quorum from two networks", i+1)
+		if got := cast(i, "net-0"); got == transitionPromoted {
+			t.Fatalf("vote %d promoted a quorum from one network", i+1)
 		}
 	}
-	if n.Status != nodePending || !n.NetworksTracked || len(n.HelpfulNetworks) != 2 {
-		t.Fatalf("after two networks: %q tracked %v %v", n.Status, n.NetworksTracked, n.HelpfulNetworks)
+	if n.Status != nodePending || !n.NetworksTracked || len(n.HelpfulNetworks) != 1 {
+		t.Fatalf("after one network: %q tracked %v %v", n.Status, n.NetworksTracked, n.HelpfulNetworks)
 	}
-	if got := cast(PromoteMinHelpful, "net-2"); got != transitionPromoted || s.PublishedNodeCount != 1 {
-		t.Fatalf("a third network: %q, want promoted", got)
+	if got := cast(PromoteMinHelpful, "net-1"); got != transitionPromoted || s.PublishedNodeCount != 1 {
+		t.Fatalf("a second network: %q, want promoted", got)
+	}
+}
+
+// One person with several accounts: helpful votes from the network the note came from are recorded, never counted. Votes
+// against it from there do count, they gain its author nothing.
+func TestVotesFromTheAuthorsNetwork(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	n.AuthorNetwork = "home"
+	for i, c := range []struct {
+		vote, network string
+		want          int64
+	}{{voteHelpful, "home", 0}, {voteUnhelpful, "home", 1}, {voteHelpful, "elsewhere", 1}, {voteHelpful, "", 1}} {
+		in := voteInput{UID: "voter-" + strconv.Itoa(i), NodeID: n.ID, Vote: c.vote, Eligible: true, SubnetHash: c.network, Now: t0}
+		if got := voteWeight(in, voteState{Node: n, Story: s}); got != c.want {
+			t.Errorf("%s from %q weighs %d, want %d", c.vote, c.network, got, c.want)
+		}
+	}
+}
+
+// The note under a post is the published one most people found helpful, and never one that came down.
+func TestLeadNoteFollowsThePublishedNotes(t *testing.T) {
+	a, b, s := pendingNode(phaseBefore), pendingNode(phaseAfter), newStory()
+	a.ID, a.Summary, a.Reason, b.ID, b.Summary = "n-a", "first", whyOldClip, "n-b", "second"
+	all := []*nodeDoc{a, b}
+	cast := func(n *nodeDoc, v string, times int) {
+		for range times {
+			vote(n, s, v, 1)
+			if trackLead(s, n) {
+				s.Lead = bestLead(all, n.ID)
+			}
+		}
+	}
+	lead := func() string {
+		if s.Lead == nil {
+			return ""
+		}
+		return s.Lead.Summary
+	}
+	cast(a, voteHelpful, 2)
+	if lead() != "" {
+		t.Fatalf("a note in review leads: %q", lead())
+	}
+	cast(a, voteHelpful, 1)
+	cast(b, voteHelpful, 3)
+	if lead() != "first" || s.Lead.Reason != whyOldClip || s.Lead.SourceDomain != "example.com" {
+		t.Fatalf("lead %+v, want the first of equals", s.Lead)
+	}
+	cast(b, voteHelpful, 1)
+	if lead() != "second" || s.Lead.Helpful != 4 {
+		t.Fatalf("lead %+v, want the more helpful one", s.Lead)
+	}
+	cast(b, voteUnhelpful, 4)
+	if b.Status != nodePending || lead() != "first" {
+		t.Fatalf("withdrawn %q, lead %q, want the one still published", b.Status, lead())
+	}
+	s.Status = storyScam
+	if got := summaryToWire(s).GetLeadNote(); got != nil {
+		t.Fatalf("a scam warning shows a community note: %v", got)
+	}
+	s.Status = storyDeveloping
+	removeNode(a, s, t0)
+	a.Status = nodeRejected
+	if trackLead(s, a); s.Lead != nil || summaryToWire(s).GetLeadNote() != nil {
+		t.Fatalf("an erased note still leads: %+v", s.Lead)
 	}
 }
 

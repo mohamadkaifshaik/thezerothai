@@ -13,8 +13,8 @@ const (
 	nodePending   = "pending"
 	nodePublished = "published"
 	nodeRejected  = "rejected"
-	// nodeFlagged is FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node; only an operator moves it on
-	// (Operator.ReviewNode). Votes are still recorded but never promote or dismiss it.
+	// nodeFlagged is FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node. Votes still move its counters but never
+	// promote or dismiss it; the Settler does, once it was held for HoldFor (or an operator, Operator.ReviewNode).
 	nodeFlagged = "flagged_for_review"
 
 	storyDeveloping = "developing"
@@ -65,9 +65,12 @@ type storyDoc struct {
 	// added at MaxNodesEver (a bound on the story's reads).
 	NodeCount     int64 `firestore:"nodeCount"`
 	RejectedCount int64 `firestore:"rejectedCount,omitempty"`
-	// FrozenCount is the number of nodes reports froze that no operator or vote has settled yet: the story stays
-	// DISPUTED while it is above 0 (a later promotion never hides the dispute).
+	// FrozenCount is the number of nodes reports froze that nothing has settled yet: the story stays DISPUTED while it is
+	// above 0 (a later promotion never hides the dispute).
 	FrozenCount int64 `firestore:"frozenCount"`
+	// Lead is a copy of the PUBLISHED node shown under the story's posts (feeds never read nodes); nil while there is none.
+	// Every transaction that moves a node keeps it right (trackLead).
+	Lead *leadNote `firestore:"lead,omitempty"`
 	// CreatorID is the account that named the story ("" once that account is erased). Never on the wire.
 	CreatorID string    `firestore:"creatorId"`
 	CreatedAt time.Time `firestore:"createdAt"`
@@ -92,13 +95,19 @@ type nodeDoc struct {
 	Unhelpful  int64  `firestore:"unhelpfulCount"`
 	NoContext  int64  `firestore:"noContextNeededCount"`
 	Reports    int64  `firestore:"reportCount"`
-	// Frozen is set when reports pulled a PUBLISHED node back to PENDING: votes never promote or dismiss it again (an
-	// operator decides).
+	// Frozen is set when reports pulled a PUBLISHED node back to PENDING: it is published again only once its helpful votes
+	// outweigh the reports (freezable).
 	Frozen bool `firestore:"frozen"`
-	// PostID and PostAuthorID are the post the node was added from and its author: votes from accounts following that
-	// author (or the node's author) do not count (follow-graph isolation). Never on the wire.
+	// PostID and PostAuthorID are the post the node was added from and its author: a vote against the node from that author
+	// or one of their followers does not count (Server.eligible). Never on the wire.
 	PostID       string `firestore:"postId"`
 	PostAuthorID string `firestore:"postAuthorId"`
+	// AnswerPostID is the post that is this note ("" for a written one): a quote of PostID its author published as the full
+	// story (answers.go). Summary is then an excerpt for its author's own list and for operators; readers get the post.
+	AnswerPostID string `firestore:"answerPostId,omitempty"`
+	// AuthorNetwork is the node-salted keyed hash of the network the node was added from ("" when unknown): a helpful vote
+	// from it does not count, so one person with several accounts cannot publish their own note from one place.
+	AuthorNetwork string `firestore:"authorNetwork,omitempty"`
 	// SourceKeys is the source's normalized link keys (posts.LinkKeys): an operator who flags a scam link later finds
 	// the notes that cite it (Operator.RejectScamSources). Absent on notes added before it existed.
 	SourceKeys []string `firestore:"sourceKeys,omitempty"`
@@ -111,7 +120,7 @@ type nodeDoc struct {
 	ReportNetworks []string `firestore:"reportNetworks,omitempty"`
 	// HelpfulNetworks is the distinct node-salted network hashes of the counted helpful votes (at most
 	// maxHelpfulNetworks), and NetworksTracked is set once a counted helpful vote carried a network: from then on a
-	// promotion needs counted helpful votes from at least PromoteMinNetworks networks (a quorum from one or two networks
+	// promotion needs counted helpful votes from at least PromoteMinNetworks networks (a quorum from fewer
 	// waits for more). A node no counted vote of which ever carried a network (tests, the emulator) promotes as before.
 	HelpfulNetworks []string  `firestore:"helpfulNetworks,omitempty"`
 	NetworksTracked bool      `firestore:"networksTracked,omitempty"`
@@ -129,6 +138,9 @@ type nodeDoc struct {
 	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
 	RequestHash string `firestore:"requestHash"`
 }
+
+// isAnswer reports whether the note is a post.
+func (n *nodeDoc) isAnswer() bool { return n.AnswerPostID != "" }
 
 // voteDoc is storyNodeVotes/{nodeId}_{uid}: one account's vote and report on one node.
 type voteDoc struct {
@@ -211,6 +223,10 @@ const (
 	transitionDismissed transition = "dismissed"
 	transitionFrozen    transition = "frozen"
 	transitionFlagged   transition = "flagged"
+	// transitionWithdrawn: raters took a PUBLISHED node back to PENDING.
+	transitionWithdrawn transition = "withdrawn"
+	// transitionReleased: a held node went back to PENDING with nothing decided.
+	transitionReleased transition = "released"
 )
 
 // dismissable is the dismissal rule: at least DismissMinNoContext votes against the note (NO_CONTEXT_NEEDED or
@@ -222,8 +238,8 @@ func dismissable(n *nodeDoc) bool {
 	return against >= DismissMinNoContext && against*DismissRatioDen >= (against+n.Helpful)*DismissRatioNum
 }
 
-// unfreeze settles a frozen node (an operator decided, or votes dismissed it): it leaves the story's frozen count, and
-// the story's status is recomputed.
+// unfreeze settles a frozen node (it is published again, dismissed or removed, or an operator decided): it leaves the
+// story's frozen count, and the story's status is recomputed.
 func unfreeze(n *nodeDoc, s *storyDoc) {
 	if !n.Frozen {
 		return
@@ -331,18 +347,24 @@ func statusAfterPublish(s *storyDoc) string {
 	return storyDeveloping
 }
 
+// withdrawable is the rule that takes a PUBLISHED node down by votes: at least WithdrawMinUnhelpful UNHELPFUL votes, and
+// no fewer of them than HELPFUL ones. Publishing needs 3 helpful votes in 4, so a node does not flicker between the two.
+func withdrawable(n *nodeDoc) bool {
+	return n.Unhelpful >= WithdrawMinUnhelpful && n.Unhelpful >= n.Helpful
+}
+
+// reportedOut is the dismissal of a node in review by reports: enough of them to freeze a published one, and more than
+// the votes that found it helpful.
+func reportedOut(n *nodeDoc) bool { return freezable(n) && n.Reports > n.Helpful }
+
 // applyVote is the vote half of the state machine. It moves n's counters from the account's previous vote prev (which
 // counted prevWeight) to its new vote next (counting weight): an upsert, so the same vote twice changes nothing. An
-// account's first COUNTED helpful vote on the node (firstHelpful, and weight > 0) enters the velocity window first. On
-// a PENDING node the breaker then holds it as FLAGGED_FOR_REVIEW when either VelocityMaxHelpful counted helpful votes
-// arrived within VelocityWindow, or the node would be promoted while its whole promoting quorum (barOf: 5 or 10
-// counted helpful votes) arrived within VelocityWindow (the circuit breaker wins over promotion). Otherwise promotion
-// and dismissal apply (a dismissal frees the node's slot: RejectedCount). A frozen node is never promoted or dismissed
-// by votes: only an operator settles it. A node that
-// reports would already freeze once published (freezable) is held for an operator instead of published, a node whose
-// helpful votes come from too few networks (networksDiverse) waits for more, and a node of a SCAM_WARNING story is never
-// published by votes (the warning carries only what operators wrote). The caller has already refused a REJECTED node
-// and the author's own node. s is changed only by a promotion.
+// account's first COUNTED helpful vote on the node (firstHelpful, and weight > 0) enters the velocity window first. A
+// PUBLISHED node may then be withdrawn (withdrawable). On a PENDING node the breaker holds it as FLAGGED_FOR_REVIEW when
+// either VelocityMaxHelpful counted helpful votes arrived within VelocityWindow, or the node would be promoted while its
+// whole promoting quorum (barOf: 3 or 5 counted helpful votes) arrived within VelocityWindow (the circuit breaker wins
+// over promotion). Otherwise settlePending decides. A held node only counts. The caller has already refused a REJECTED
+// node and the author's own node. s is changed only by a transition.
 func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next string, weight int64, firstHelpful bool, now time.Time) transition {
 	if prev == next {
 		return transitionNone
@@ -353,32 +375,77 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 	if next == voteHelpful && firstHelpful && weight > 0 {
 		n.RecentHelpfulAt = recordHelpful(n.RecentHelpfulAt, now)
 	}
-	if n.Status != nodePending {
-		return transitionNone
+	switch n.Status {
+	case nodePublished:
+		if !withdrawable(n) {
+			return transitionNone
+		}
+		n.Status = nodePending
+		unpublishFrom(n, s)
+		s.Status = statusAfterPublish(s)
+		s.UpdatedAt = now
+		if t := settlePending(n, s, now); t != transitionNone {
+			return t // enough votes against it to dismiss it at once
+		}
+		return transitionWithdrawn
+	case nodePending:
+		burst := helpfulWithin(n.RecentHelpfulAt, now)
+		if burst >= VelocityMaxHelpful || (publishable(n, s) && int64(burst) >= barOf(n).minHelpful) {
+			n.Status = nodeFlagged
+			return transitionFlagged
+		}
+		return settlePending(n, s, now)
 	}
-	burst := helpfulWithin(n.RecentHelpfulAt, now)
+	return transitionNone
+}
+
+// publishable is the whole promotion rule: the node's bar (promotable), from enough networks (networksDiverse), with
+// helpful votes that outweigh its reports (freezable), and not in a SCAM_WARNING story (the warning carries only what
+// operators wrote). A frozen node comes back by the same rule.
+func publishable(n *nodeDoc, s *storyDoc) bool {
+	return promotable(n) && networksDiverse(n) && !freezable(n) && s.Status != storyScam
+}
+
+// settlePending publishes or dismisses a PENDING node, or leaves it. Either ends a freeze; a dismissal frees the node's
+// slot (RejectedCount).
+func settlePending(n *nodeDoc, s *storyDoc, now time.Time) transition {
 	switch {
-	case burst >= VelocityMaxHelpful:
-		n.Status = nodeFlagged
-		return transitionFlagged
-	case !n.Frozen && promotable(n) && int64(burst) >= barOf(n).minHelpful:
-		n.Status = nodeFlagged
-		return transitionFlagged
-	case !n.Frozen && promotable(n) && s.Status != storyScam && freezable(n):
-		// Reported enough while pending that it would freeze the moment it published: an operator decides.
-		n.Status = nodeFlagged
-		return transitionFlagged
-	case !n.Frozen && promotable(n) && s.Status != storyScam && networksDiverse(n):
+	case publishable(n, s):
+		unfreeze(n, s)
 		n.Status = nodePublished
 		publishInto(n, s)
 		s.Status = statusAfterPublish(s)
 		s.UpdatedAt = now
 		return transitionPromoted
-	case !n.Frozen && dismissable(n):
-		n.Status = nodeRejected
-		s.RejectedCount++
-		s.UpdatedAt = now
-		return transitionDismissed
+	case dismissable(n), reportedOut(n):
+		return dismiss(n, s, now)
+	}
+	return transitionNone
+}
+
+// dismiss rejects a node that is not published.
+func dismiss(n *nodeDoc, s *storyDoc, now time.Time) transition {
+	unfreeze(n, s)
+	n.Status = nodeRejected
+	s.RejectedCount++
+	n.UpdatedAt, s.UpdatedAt = now, now
+	return transitionDismissed
+}
+
+// settleDue settles a node that waited long enough (Settler): a held one by the usual rules once nothing moved it for
+// HoldFor, and a frozen one nobody rated for FrozenFor by a rejection.
+func settleDue(n *nodeDoc, s *storyDoc, now time.Time) transition {
+	waited := now.Sub(n.UpdatedAt)
+	switch {
+	case n.Status == nodeFlagged && waited >= HoldFor:
+		n.Status, n.RecentHelpfulAt = nodePending, nil
+		if t := settlePending(n, s, now); t != transitionNone {
+			return t
+		}
+		n.UpdatedAt = now
+		return transitionReleased
+	case n.Status == nodePending && n.Frozen && waited >= FrozenFor:
+		return dismiss(n, s, now)
 	}
 	return transitionNone
 }
@@ -425,15 +492,21 @@ func freezable(n *nodeDoc) bool {
 // applyReport is the report half: one more counted report on n from network (the node-salted network hash, "" when
 // unknown: it counts as a report but not toward network diversity). The caller has already made sure the account had
 // not reported it, and refused the author's own node. A PUBLISHED node that becomes freezable goes back to PENDING
-// (frozen), leaves the story's published counts, and the story becomes DISPUTED. The caller never reports a REJECTED
-// node (a no-op).
+// (frozen), leaves the story's published counts, and the story becomes DISPUTED. One still in review, or held, with more
+// reports than helpful votes is dismissed (reportedOut). The caller never reports a REJECTED node (a no-op).
 func applyReport(n *nodeDoc, s *storyDoc, network string, now time.Time) transition {
 	n.Reports++
 	n.UpdatedAt = now
 	if network != "" && !slices.Contains(n.ReportNetworks, network) && len(n.ReportNetworks) < maxReportNetworks {
 		n.ReportNetworks = append(slices.Clone(n.ReportNetworks), network)
 	}
-	if n.Status != nodePublished || !freezable(n) {
+	if n.Status != nodePublished {
+		if reportedOut(n) {
+			return dismiss(n, s, now)
+		}
+		return transitionNone
+	}
+	if !freezable(n) {
 		return transitionNone
 	}
 	n.Status = nodePending

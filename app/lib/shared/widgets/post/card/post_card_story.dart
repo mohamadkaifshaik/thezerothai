@@ -1,10 +1,11 @@
 part of 'post_card.dart';
 
-/// Full Story on a post card (behind the `full_story` flag): the button in the
-/// action row (add, review or read context), the red pill of a scam warning
-/// under the text and the warning before its links, and the nudge before
-/// sharing a post whose story is still developing. Where a row has no button
-/// (no action row, or a reply nobody added context to) the menu offers the same.
+/// Full Story on a post card (behind the `full_story` flag): readers' context
+/// above the actions (or the line that asks to rate it), the book in the action
+/// row that adds some, the red pill of a scam warning under the text and the
+/// warning before its links, and the nudge before sharing a post whose story
+/// is still developing. Where a row has no book (no action row, or a reply) the
+/// menu offers to add context.
 /// A REPOST row stands for its original: it shows, reads and adds the
 /// original's context.
 extension _PostCardStory on PostCard {
@@ -69,32 +70,33 @@ extension _PostCardStory on PostCard {
     return _post.embedded.story;
   }
 
-  /// The quoted post's pill inside the embed of a QUOTE row, or null.
-  Widget? _embedStoryPill(BuildContext context) {
+  /// The quoted post's red pill inside the embed of a QUOTE row, or null.
+  Widget? _embedScamPill(BuildContext context) {
     final story = _embedStory;
-    if (story == null || !FullStoryPill.visibleFor(story)) return null;
+    if (story == null || !storyIsScam(story)) return null;
     if (!_fullStoryOn(context)) return null;
-    return Padding(
-      // The pill's own tap slop already adds space above it.
-      padding: const EdgeInsets.only(
-        top: AppSpacing.sm - FullStoryPill.hitSlop,
-      ),
-      child: FullStoryPill(
-        key: const ValueKey('embed-full-story-pill'),
-        summary: story,
-        onTap: () {
-          final repo = _storiesRepository(context);
-          if (repo == null) return;
-          unawaited(
-            showFullStorySheet(
-              context,
-              repository: repo,
-              postId: _post.embedded.postId,
-              summary: story,
-            ),
-          );
-        },
-      ),
+    return _pill(
+      context,
+      key: const ValueKey('embed-full-story-pill'),
+      story: story,
+      postId: _post.embedded.postId,
+    );
+  }
+
+  /// The quoted post's context inside the embed: a quote must not launder the
+  /// post it shows. Rating it is asked for on the post itself.
+  PostContext? _embedContext(BuildContext context) {
+    final story = _embedStory;
+    final repo = _storiesRepository(context);
+    if (story == null || repo == null || !_fullStoryOn(context)) return null;
+    if (!PostContext.shows(story, canRate: false)) return null;
+    // The quote is that context itself: [_contextBlock] says so.
+    if (_isFullStoryOf(story)) return null;
+    return PostContext(
+      repository: repo,
+      postId: _post.embedded.postId,
+      summary: story,
+      maxLines: 3,
     );
   }
 
@@ -117,88 +119,99 @@ extension _PostCardStory on PostCard {
     await _launchLink(context, uri);
   }
 
-  /// The button of the action row, or null for none.
-  FullStoryAction? _storyAction(BuildContext context) {
-    if (!_fullStoryOn(context) || _storyPostId.isEmpty) return null;
-    // The server takes no context on a post still waiting for approval.
-    if (heldByCommunity(_post) || _storiesRepository(context) == null) {
+  /// What the book of the action row does: it adds context. Null for none.
+  VoidCallback? _storyAction(BuildContext context) {
+    // A page of replies stays calm: their menu offers it.
+    if (inConversation && !focal) return null;
+    return _addContextAction(context);
+  }
+
+  /// The red pill under the text: a scam warning's only.
+  Widget? _scamPill(BuildContext context) {
+    final story = _rowStory;
+    if (story == null || !storyIsScam(story) || !_fullStoryOn(context)) {
       return null;
     }
-    final story = _rowStory;
-    final state = fullStoryActionState(story, canRate: _canRate(context));
-    if (state == null) return null; // the red pill says it
-    if (inConversation && !focal && state == FullStoryActionState.none) {
-      return null; // a page of replies stays calm: the menu offers it
-    }
-    return FullStoryAction(
-      state: state,
-      onPressed: switch (state) {
-        FullStoryActionState.none => () => unawaited(_addContext(context)),
-        FullStoryActionState.pending => () => _openStory(
-          context,
-          story!,
-          pending: true,
-        ),
-        FullStoryActionState.approved ||
-        FullStoryActionState.disputed => () => _openStory(context, story!),
-      },
-    );
+    return _pill(context, story: story, postId: _storyPostId);
   }
 
-  /// Whether the viewer's account is old enough for its ratings to count.
-  /// Reactive: only from build.
-  bool _canRate(BuildContext context) {
-    try {
-      return context.select((OnboardingBloc bloc) {
-        final profile = bloc.state.profile;
-        return profile != null &&
-            profile.hasCreatedAt() &&
-            (now ?? DateTime.now()).difference(profile.createdAt.toDateTime()) >
-                kStoryRaterMinAge;
-      });
-    } on ProviderNotFoundException {
-      return false;
-    }
-  }
-
-  /// The pill under the text: a scam warning's only. Other stories are read
-  /// from the action row, or from here when there is none ([hasRow]).
-  Widget? _storyPill(BuildContext context, {required bool hasRow}) {
-    final story = _visibleStory;
-    if (story == null || !_fullStoryOn(context)) return null;
-    if (hasRow && _storyAction(context) != null) return null;
-    return Padding(
-      // The pill's own tap slop already adds space above it.
-      padding: const EdgeInsets.only(
-        top: AppSpacing.sm - FullStoryPill.hitSlop,
-      ),
-      child: FullStoryPill(
-        summary: story,
-        onTap: () => _openStory(context, story),
-      ),
-    );
-  }
-
-  /// The menu's "Rate Full Story context", or null when it is not on offer or
-  /// the action row's button already offers it.
-  VoidCallback? _rateContextAction(
+  Widget _pill(
     BuildContext context, {
-    bool hasRow = false,
-  }) {
-    final story = _rowStory;
-    if (story == null || story.pendingNodeCount == 0 || _visibleStory != null) {
+    Key? key,
+    required st.StorySummary story,
+    required String postId,
+  }) => Padding(
+    // The pill's own tap slop already adds space above it.
+    padding: const EdgeInsets.only(top: AppSpacing.sm - FullStoryPill.hitSlop),
+    child: FullStoryPill(
+      key: key,
+      summary: story,
+      onTap: () => _openStory(context, story, postId: postId),
+    ),
+  );
+
+  /// Whether this quote is the context shown under the post it quotes.
+  bool _isFullStoryOf(st.StorySummary? story) =>
+      story != null &&
+      story.leadNote.answerPostId.isNotEmpty &&
+      story.leadNote.answerPostId == _post.postId;
+
+  /// Opens the composer to answer the row's post with a post of one's own;
+  /// null where the server would refuse the quote: quotes are off, someone
+  /// else's protected post, a members-only post, or a protected viewer.
+  StoryAnswerOpener? _answerWithPost(BuildContext context) {
+    final own = _isOwnRow;
+    if (_post.communityMembersOnly || heldByCommunity(_post)) return null;
+    final profile = context.read<OnboardingBloc>().state.profile;
+    if (profile?.isPrivate ?? false) return null;
+    if (own &&
+        _post.visibility == pbenum.Visibility.VISIBILITY_FOLLOWERS &&
+        _post.author.userId != profile?.userId) {
       return null;
     }
-    if (!_fullStoryOn(context) || !_canRate(context)) return null;
-    if (hasRow && _storyAction(context) != null) return null;
-    if (_storiesRepository(context) == null) return null;
-    return () => _openStory(context, story, pending: true);
+    try {
+      if (!quoteCreationAllowed(context)) return null;
+    } on ProviderNotFoundException {
+      return null;
+    }
+    return (reason) {
+      if (!context.mounted) return;
+      unawaited(
+        context.push(
+          AppRouter.composeFullStoryPath(
+            _storyPostId,
+            reason: reason?.name ?? '',
+          ),
+          extra: quotePreviewOf(view),
+        ),
+      );
+    };
+  }
+
+  /// Readers' context above the actions, or the line that asks to rate it;
+  /// null for neither. [full] draws the whole note.
+  Widget? _contextBlock(BuildContext context, {required bool full}) {
+    final story = _rowStory;
+    final repo = _storiesRepository(context);
+    if (repo == null || !_fullStoryOn(context)) return null;
+    final canRate = watchCanRateStories(context, now: now);
+    if (story == null || !PostContext.shows(story, canRate: canRate)) {
+      return _isFullStoryOf(_embedStory) ? const StoryAnswerMark() : null;
+    }
+    return PostContext(
+      repository: repo,
+      postId: _storyPostId,
+      summary: story,
+      canRate: canRate,
+      maxLines: full ? null : 4,
+      onAnswer: _answerWithPost(context),
+    );
   }
 
   void _openStory(
     BuildContext context,
     st.StorySummary story, {
-    bool pending = false,
+    required String postId,
   }) {
     final repo = _storiesRepository(context);
     if (repo == null) return;
@@ -206,16 +219,15 @@ extension _PostCardStory on PostCard {
       showFullStorySheet(
         context,
         repository: repo,
-        postId: _storyPostId,
+        postId: postId,
         summary: story,
-        pending: pending,
       ),
     );
   }
 
-  /// The menu's "Add Full Story", or null when it is not on offer (a scam
-  /// warning takes none) or the action row has the button. The story sheet it
-  /// opens for a story with notes has its own way to add one.
+  /// "Add Full Story", in the menu where the action row has no book ([hasRow]);
+  /// null when it is not on offer: a scam warning takes none, and nor does a
+  /// post still waiting for approval.
   VoidCallback? _addContextAction(BuildContext context, {bool hasRow = false}) {
     if (_storyPostId.isEmpty || heldByCommunity(_post)) return null;
     final story = _rowStory;
@@ -237,9 +249,10 @@ extension _PostCardStory on PostCard {
       repository: repo,
       postId: _storyPostId,
       story: story,
+      onAnswer: _answerWithPost(context),
     );
     if (r == null) return;
-    messenger?.showAppSnack('Thanks. Your note is in Pending Review.');
+    messenger?.showAppSnack('Thanks. Your note is waiting for ratings.');
   }
 
   /// The nudge before Share or Repost, or null when there is none to give.
@@ -250,7 +263,7 @@ extension _PostCardStory on PostCard {
     return () => offerFullStoryBeforeShare(
       context,
       summary: story,
-      onRead: () => _openStory(context, story),
+      onRead: () => _openStory(context, story, postId: _storyPostId),
     );
   }
 

@@ -185,8 +185,9 @@ class StoryNodeStatus extends $pb.ProtobufEnum {
   static const StoryNodeStatus STORY_NODE_STATUS_REJECTED =
       StoryNodeStatus._(3, _omitEnumNames ? '' : 'STORY_NODE_STATUS_REJECTED');
 
-  /// FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node (15 or more helpful votes within 2 minutes while it
-  /// was PENDING). It is neither promoted nor dismissed until an operator reviews it; it is listed with the pending nodes.
+  /// FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node (15 or more helpful votes, or its whole quorum, within
+  /// 2 minutes while it was PENDING). Votes still count; after an hour the usual rules settle it. It is listed with the
+  /// pending nodes.
   static const StoryNodeStatus STORY_NODE_STATUS_FLAGGED_FOR_REVIEW =
       StoryNodeStatus._(
           4, _omitEnumNames ? '' : 'STORY_NODE_STATUS_FLAGGED_FOR_REVIEW');

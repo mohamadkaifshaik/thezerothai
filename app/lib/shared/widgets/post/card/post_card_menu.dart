@@ -10,7 +10,6 @@ enum _MenuAction {
   communityPin,
   hide,
   addContext,
-  rateContext,
 }
 
 /// Closes [cubit] now, or once its in-flight Block/Mute settles, so the
@@ -185,7 +184,6 @@ class _PostMenu extends StatefulWidget {
     this.pinControl,
     this.moderationControl,
     this.onAddContext,
-    this.onRateContext,
     this.compact = false,
     this.longPressOnly = false,
     this.showFollow = false,
@@ -214,9 +212,6 @@ class _PostMenu extends StatefulWidget {
 
   /// "Add Full Story", or null for none.
   final VoidCallback? onAddContext;
-
-  /// "Rate Full Story context", or null for none.
-  final VoidCallback? onRateContext;
 
   @override
   State<_PostMenu> createState() => _PostMenuState();
@@ -285,7 +280,6 @@ class _PostMenuState extends State<_PostMenu> {
     final showHide = mod != null && mod.offersRowFor(widget.post);
     final showCommunityPin = mod != null && mod.offersPinRowFor(widget.post);
     final addContext = widget.onAddContext;
-    final rateContext = widget.onRateContext;
     final hasRows =
         canDelete ||
         canGraph ||
@@ -294,8 +288,7 @@ class _PostMenuState extends State<_PostMenu> {
         showPin ||
         showHide ||
         showCommunityPin ||
-        addContext != null ||
-        rateContext != null;
+        addContext != null;
     if (scope != null) {
       // Not while building: the card's wrapper listens to this flag.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -355,13 +348,6 @@ class _PostMenuState extends State<_PostMenu> {
             DzIcons.eyeOff,
             'Remove from community',
             destructive: true,
-          ),
-        if (rateContext != null)
-          _item(
-            context,
-            _MenuAction.rateContext,
-            DzIcons.check,
-            'Rate Full Story context',
           ),
         if (addContext != null)
           _item(
@@ -484,8 +470,6 @@ class _PostMenuState extends State<_PostMenu> {
         await _hide(context);
       case _MenuAction.addContext:
         widget.onAddContext?.call();
-      case _MenuAction.rateContext:
-        widget.onRateContext?.call();
       case _MenuAction.mute:
         final cubit = _cubitFor(context);
         if (cubit.state.relationship.muting) {

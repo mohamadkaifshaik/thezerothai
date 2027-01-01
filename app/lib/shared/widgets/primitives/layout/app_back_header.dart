@@ -96,6 +96,7 @@ class AppHeaderRow extends StatelessWidget {
     this.titleTrailing,
     this.actions = const [],
     this.showBack = true,
+    this.leading,
     this.namesRoute = false,
     this.verticalPadding = AppHeaderTokens.paddingV,
     this.titleMaxLines = 1,
@@ -121,6 +122,10 @@ class AppHeaderRow extends StatelessWidget {
   /// False where there is nothing to go back to: a rail destination, or a
   /// page beside the list it came from.
   final bool showBack;
+
+  /// Before the title where there is no Back: a main page's account menu. It
+  /// keeps its own distance from the edge.
+  final Widget? leading;
 
   /// Whether a screen reader announces the page by [title] when it opens.
   final bool namesRoute;
@@ -155,6 +160,7 @@ class AppHeaderRow extends StatelessWidget {
     final phone = _phone(context);
     final style = titleStyle(context);
     final subtitle = this.subtitle;
+    final leading = showBack ? null : this.leading;
     return AppTapAreaHost(
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: heightFor(context, 0)),
@@ -162,6 +168,8 @@ class AppHeaderRow extends StatelessWidget {
           padding: EdgeInsetsDirectional.fromSTEB(
             showBack
                 ? (phone ? AppSpacing.xs : AppSpacing.sm)
+                : leading != null
+                ? 0
                 : (phone ? AppSpacing.md : 20),
             verticalPadding,
             endInset ?? (phone ? AppSpacing.sm : AppSpacing.smd),
@@ -176,10 +184,13 @@ class AppHeaderRow extends StatelessWidget {
                   glyphSize: 24,
                   onPressed: onBack,
                 ),
+              ?leading,
               Expanded(
                 child: Padding(
                   padding: EdgeInsetsDirectional.only(
-                    start: showBack ? AppHeaderTokens.gap : 0,
+                    start: showBack || leading != null
+                        ? AppHeaderTokens.gap
+                        : 0,
                   ),
                   child: Semantics(
                     // A search field is no heading.

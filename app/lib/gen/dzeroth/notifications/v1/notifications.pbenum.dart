@@ -149,6 +149,24 @@ class NotificationType extends $pb.ProtobufEnum {
       NotificationType._(
           24, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE');
 
+  /// Readers' context is now shown under your post (post_id). Nobody did it alone: actor is unset and actor_count is 0. One
+  /// row per post, ever. Tapping opens the post.
+  static const NotificationType NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST =
+      NotificationType._(
+          25, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST');
+
+  /// People found your Full Story note helpful: it is now shown under the post (post_id). actor is unset, as above. One row
+  /// per note, ever. Tapping opens the post.
+  static const NotificationType NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED =
+      NotificationType._(
+          26, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED');
+
+  /// People did not find your Full Story note helpful, so it is not shown (post_id). actor is unset, as above. One row per
+  /// note, ever. Tapping opens the post.
+  static const NotificationType NOTIFICATION_TYPE_STORY_NOTE_DECLINED =
+      NotificationType._(
+          27, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_STORY_NOTE_DECLINED');
+
   static const $core.List<NotificationType> values = <NotificationType>[
     NOTIFICATION_TYPE_UNSPECIFIED,
     NOTIFICATION_TYPE_FOLLOW,
@@ -175,10 +193,13 @@ class NotificationType extends $pb.ProtobufEnum {
     NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED,
     NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED,
     NOTIFICATION_TYPE_STORY_IMPACT_MILESTONE,
+    NOTIFICATION_TYPE_STORY_CONTEXT_ON_POST,
+    NOTIFICATION_TYPE_STORY_NOTE_PUBLISHED,
+    NOTIFICATION_TYPE_STORY_NOTE_DECLINED,
   ];
 
   static final $core.List<NotificationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 24);
+      $pb.ProtobufEnum.$_initByValueList(values, 27);
   static NotificationType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

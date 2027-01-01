@@ -192,10 +192,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Context by @asha'), findsOneWidget);
+    expect(find.text('@asha'), findsOneWidget);
     expect(find.text('Context Builder'), findsOneWidget);
-    expect(find.text('Context by a community member'), findsOneWidget);
-    expect(find.text('Source linked'), findsOneWidget);
+    expect(find.text('Community member'), findsOneWidget);
     expect(find.text('No link attached'), findsOneWidget);
     expect(find.byKey(const ValueKey('story-source-p1')), findsOneWidget);
     expect(find.byKey(const ValueKey('story-source-p2')), findsNothing);
@@ -254,11 +253,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('In review'), findsOneWidget);
+      expect(find.textContaining('Waiting for ratings'), findsOneWidget);
       expect(find.textContaining('Live · +15 points'), findsOneWidget);
       await tester.drag(find.byType(ListView), const Offset(0, -40));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Not published'), findsOneWidget);
+      expect(find.textContaining('Not shown'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('my-note-2')));
       expect(opened, ['post-2']);
     });

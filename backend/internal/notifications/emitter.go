@@ -116,7 +116,7 @@ func (c *RecipientCap) Admit(actor string, n int) (ok bool, limit int64, newAcco
 // commit or welcome nudge until midnight. Their volume is bounded by the messaging send limits and, per recipient, by
 // MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR in the fan-out.
 //
-// TypeStoryImpact is exempt because its "actor" is its recipient: at most five in an account's life, none of it reach.
+// The actorless Full Story types are exempt because their "actor" is their recipient: none of it is reach.
 func capExempt(t Type) bool {
 	return t == TypeBeaconCancelled || t == TypeBeaconUpdated || t.pushOnly() || t.actorless()
 }

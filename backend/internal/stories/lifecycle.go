@@ -214,14 +214,20 @@ func (l *Lifecycle) deleteNode(ctx context.Context, r *firestoreRepo, nodeID str
 		if qerr != nil {
 			return fmt.Errorf("stories: erase late node votes: %w", qerr)
 		}
-		b := store.NewFirestoreTxBatch(tx)
+		var s *storyDoc
 		if err == nil {
-			s, err := decodeStory(ss)
-			if err != nil {
+			if s, err = decodeStory(ss); err != nil {
 				return err
 			}
 			removeNode(n, s, now)
 			s.NodeCount = max(s.NodeCount-1, 0)
+			n.Status = nodeRejected // it leaves the story, and the words of it that the story shows
+			if err = r.keepLead(tx, s, n); err != nil {
+				return err
+			}
+		}
+		b := store.NewFirestoreTxBatch(tx)
+		if s != nil {
 			b.Set(ss.Ref, s)
 		}
 		for _, v := range late {
@@ -276,7 +282,7 @@ func (l *Lifecycle) WriteSection(ctx context.Context, uid string, w io.Writer) e
 			return nil, err
 		}
 		return map[string]any{"nodeId": n.ID, "storyId": n.StoryID, "phase": n.Phase, "summary": n.Summary, "sourceUrl": n.SourceURL, "status": n.Status,
-			"reason": n.Reason, "showsAuthor": n.ShowAuthor, "contextPoints": n.RewardPoints, "createdAt": n.CreatedAt}, nil
+			"reason": n.Reason, "answerPostId": n.AnswerPostID, "showsAuthor": n.ShowAuthor, "contextPoints": n.RewardPoints, "createdAt": n.CreatedAt}, nil
 	}); err != nil {
 		return err
 	}

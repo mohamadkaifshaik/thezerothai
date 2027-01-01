@@ -68,6 +68,8 @@ type postDeleteChain struct {
 	articles jobHandler
 	// counters finishes a deleted reply's or quote's pending replyCount or quoteCount release (posts.CounterReleaseJobs).
 	counters jobHandler
+	// stories takes the note out of the Full Story that the deleted post was (storyAnswerDeleteJob).
+	stories jobHandler
 }
 
 func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error) {
@@ -88,7 +90,12 @@ func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error
 	if c.rankings != nil {
 		_, rerr = c.rankings.Handle(ctx, data)
 	}
-	if err := errors.Join(merr, eerr, perr, aerr, cerr, rerr); err != nil {
+	var so string
+	var serr error
+	if c.stories != nil {
+		so, serr = c.stories.Handle(ctx, data)
+	}
+	if err := errors.Join(merr, eerr, perr, aerr, cerr, rerr, serr); err != nil {
 		return "", err
 	}
 	out := mo + "+" + eo
@@ -103,6 +110,10 @@ func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error
 	// Likewise only a deleted article is news.
 	if ao == "article_deleted" {
 		out += "+" + ao
+	}
+	// A Full Story that lost an answer is, too.
+	if so == storyAnswerRemoved {
+		out += "+" + so
 	}
 	// And only a release the inline attempt left behind.
 	if co == "counts_released" {

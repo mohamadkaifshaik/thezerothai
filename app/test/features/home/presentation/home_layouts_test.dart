@@ -309,8 +309,9 @@ void main() {
   }
 
   group('the three looks', () {
-    testWidgets('phone: logo and wordmark first, the avatar last, no Post '
-        'button', (tester) async {
+    testWidgets('phone: the avatar, then the wordmark, no Post button', (
+      tester,
+    ) async {
       await open(tester, _sizes['phone']!);
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(
@@ -320,14 +321,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      final mark = tester.getRect(find.byType(DzMark));
       final name = tester.getRect(find.text('DZEROTH'));
       final avatar = tester.getRect(find.byType(AppAvatarButton));
-      expect(mark.left, 16);
-      expect(name.left, greaterThan(mark.right));
-      expect(avatar.left, greaterThan(name.left));
-      // The avatar itself ends 16 in; its tap target is wider.
-      expect(avatar.right - (48 - 34) / 2, 390 - 16);
+      // The avatar itself starts 16 in; its tap target is wider.
+      expect(avatar.left + (48 - 34) / 2, 16);
+      expect(name.left, greaterThan(avatar.right));
+      expect(find.byType(DzMark), findsNothing);
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
       expect(find.text("What's your plan?"), findsNothing);

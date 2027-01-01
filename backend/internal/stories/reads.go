@@ -152,8 +152,8 @@ func DecodeMilestoneWork(data []byte) (MilestoneWork, error) {
 	return w, w.validate()
 }
 
-// MilestoneOutbox makes the notification durable (*outbox.Outbox).
-type MilestoneOutbox interface {
+// WorkOutbox makes what follows a commit durable (*outbox.Outbox).
+type WorkOutbox interface {
 	Stage(b store.Batch, e outbox.Entry) error
 	Done(ctx context.Context, e outbox.Entry) error
 }
@@ -161,7 +161,7 @@ type MilestoneOutbox interface {
 // ReadRollup folds the counted opens into the authors' totals.
 type ReadRollup struct {
 	Client *firestore.Client
-	Outbox MilestoneOutbox
+	Outbox WorkOutbox
 	// Tell hands one milestone to notifications. Its error leaves the outbox item for the sweep.
 	Tell func(ctx context.Context, w MilestoneWork) error
 	// Enabled reports FEATURE_STORY_REWARDS for an account: one it is off for is credited but told nothing (its milestone is

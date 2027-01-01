@@ -87,7 +87,8 @@ func milestoneOutboxHandler(slot *emitterSlot, log *slog.Logger) outbox.Handler 
 }
 
 // The fold rides the publish-scheduled tick (every 5 minutes, prod) and the hourly trends-refresh tick (the only job dev
-// has), after the hot counters; /internal/cron/story-reads runs it alone.
+// has), after the hot counters; /internal/cron/story-reads runs it alone. The settling of the notes no vote will settle
+// (story_outcomes_wiring.go) goes first in the same step: people wait for it.
 const (
 	storyReadsCutoff        = 23 * time.Second
 	storyReadsStepMax       = 4 * time.Second
@@ -96,19 +97,20 @@ const (
 	storyReadsOp            = "cron/story-reads"
 )
 
-// storyReadsStep runs one fold and writes its one `story_reads` line (counts only).
+// storyReadsStep settles the due notes, then runs one fold and writes its one `story_reads` line (counts only).
 type storyReadsStep struct {
-	fold func(ctx context.Context) (stories.ReadRollupResult, error)
-	log  *slog.Logger
+	settle func(ctx context.Context) error
+	fold   func(ctx context.Context) (stories.ReadRollupResult, error)
+	log    *slog.Logger
 }
 
-func newStoryReadsStep(client *firestore.Client, ob *outbox.Outbox, slot *emitterSlot, fl *flags.Registry, readOnly bool, log *slog.Logger) storyReadsStep {
+func newStoryReadsStep(client *firestore.Client, ob *outbox.Outbox, outcomes *stories.Outcomes, slot *emitterSlot, fl *flags.Registry, readOnly bool, log *slog.Logger) storyReadsStep {
 	r := stories.ReadRollup{
 		Client: client, Outbox: ob, Tell: tellMilestone(slot), ReadOnly: readOnly,
 		Enabled: func(uid string) bool { return fl.Enabled(uid, stories.RewardsFlagName) },
 		Off:     func() bool { return fl.GloballyOff(stories.RewardsFlagName) || fl.GloballyOff(stories.FlagName) },
 	}
-	return storyReadsStep{fold: r.Run, log: log}
+	return storyReadsStep{settle: newStorySettle(client, outcomes, fl, readOnly, log), fold: r.Run, log: log}
 }
 
 func (s storyReadsStep) run(ctx context.Context) (err error) {
@@ -119,6 +121,11 @@ func (s storyReadsStep) run(ctx context.Context) (err error) {
 			mw.ReportError(ctx, reporter, storyReadsOp, err)
 		}
 	}()
+	// A failure is reported there and does not hold up the fold.
+	var settleErr error
+	if s.settle != nil {
+		settleErr = s.settle(ctx)
+	}
 	started := time.Now()
 	res, err := s.fold(ctx)
 	attrs := append([]any{"stories", res.Stories, "opens", res.Opens, "credited", res.Credited, "milestones", res.Milestones,
@@ -129,7 +136,7 @@ func (s storyReadsStep) run(ctx context.Context) (err error) {
 		return err
 	}
 	s.log.InfoContext(ctx, "story_reads", attrs...)
-	return nil
+	return settleErr
 }
 
 func withStoryReads(inner http.Handler, step storyReadsStep, projectID string, now func() time.Time) http.Handler {

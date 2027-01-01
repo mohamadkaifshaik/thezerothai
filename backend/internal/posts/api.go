@@ -13,12 +13,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
 
+	storiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
@@ -539,6 +541,12 @@ type CreateInput struct {
 	// FullStoryGloballyOff is FEATURE_FULL_STORY off for everyone (server.go, never from the request): the create-time
 	// scam-link check is skipped.
 	FullStoryGloballyOff bool
+	// FullStoryReason publishes the quote as the full story of the post it quotes (UNSPECIFIED for an ordinary one);
+	// FullStoryEnabled is the FEATURE_FULL_STORY decision for the caller, made by server.go (never from the request).
+	FullStoryReason  storiesv1.StoryReason
+	FullStoryEnabled bool
+	// Header is the request's, read only for FullStoryReason (StoryAnswer.Header).
+	Header http.Header
 	// BeaconID is the request's beacon_id, "" for none; BeaconEmbedEnabled is the FEATURE_POST_BEACON_EMBED decision for the
 	// caller, made by server.go (never from the request). A set BeaconID with it false, or with no BeaconPlans wired, is
 	// FEATURE_DISABLED (metadata feature=post_beacon_embed), checked after polls and before any read.

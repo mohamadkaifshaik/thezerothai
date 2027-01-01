@@ -82,6 +82,12 @@ func pushText(t Type) (title, body string) {
 		return "Post not approved", "A moderator didn't approve your post for a community"
 	case TypeStoryImpact:
 		return "Your context is helping people", "Your Full Story notes reached a new milestone"
+	case TypeStoryContextOnPost:
+		return "Readers added context to your post", "People found it helpful, so it's now shown under your post"
+	case TypeStoryNotePublished:
+		return "Your context is live", "People found it helpful. It's now shown under the post"
+	case TypeStoryNoteDeclined:
+		return "Your context isn't shown", "People didn't find it helpful enough this time"
 	}
 	return "Notification", "You have a new notification"
 }
@@ -251,8 +257,11 @@ func buildMessage(token string, p Push) *messaging.Message {
 		data = map[string]string{"type": string(p.Type), "notificationId": notificationID, "communityId": p.CommunityID, "actorId": actorID}
 	}
 	if p.Type.actorless() {
-		// Names nothing but its own row; the app opens the recipient's own profile.
+		// Names no one: its own row, and the post when it is about one (else the app opens the recipient's own profile).
 		data = map[string]string{"type": string(p.Type), "notificationId": notificationID}
+		if p.Type.needsPost() {
+			data["postId"] = p.PostID
+		}
 	}
 	if p.PublicIDs && actorID == "" {
 		delete(data, "actorId")

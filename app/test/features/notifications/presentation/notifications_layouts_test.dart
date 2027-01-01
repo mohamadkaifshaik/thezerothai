@@ -191,13 +191,17 @@ void main() {
         await open(tester, size);
         expect(find.byType(NotificationRow), findsNWidgets(4));
         expect(find.byType(AppTabBar), findsOneWidget);
-        // The mock's title leads from the left, not the centre.
+        // The title leads from the left, not the centre: on a phone right
+        // after the account picture (9 + its 48 dp target + 4).
         final screen = find.byType(NotificationsScreen);
         final title = tester.getRect(
           find.descendant(of: screen, matching: find.text('Notifications')),
         );
         final screenRect = tester.getRect(screen);
-        expect(title.left - screenRect.left, lessThanOrEqualTo(48));
+        expect(
+          title.left - screenRect.left,
+          size.width < 600 ? 61 : lessThanOrEqualTo(48),
+        );
         // The three tabs of the mock: All, Plans (beacons on), Mentions.
         expect(
           find.descendant(

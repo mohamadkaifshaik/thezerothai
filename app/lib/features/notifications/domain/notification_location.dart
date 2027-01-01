@@ -79,6 +79,14 @@ const kNotificationTypeCommunityPostDeclined = 'community_post_declined';
 /// row opens your own profile, a push the notifications.
 const kNotificationTypeStoryImpact = 'story_impact';
 
+/// Wire values of the three types about a Full Story note: readers' context
+/// stands under your post, your note is shown under a post, or it is not
+/// (`..._STORY_CONTEXT_ON_POST`, `..._STORY_NOTE_PUBLISHED`,
+/// `..._STORY_NOTE_DECLINED`). Nobody did it alone; each opens the post.
+const kNotificationTypeStoryContext = 'story_context';
+const kNotificationTypeStoryNotePublished = 'story_note_published';
+const kNotificationTypeStoryNoteDeclined = 'story_note_declined';
+
 bool isCommunityNotificationType(String type) =>
     type == kNotificationTypeCommunityBanned ||
     type == kNotificationTypeCommunityUnbanned ||

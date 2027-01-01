@@ -272,6 +272,11 @@ abstract final class DzIcons {
     DzPathShape('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
   ], cap: StrokeCap.round);
 
+  /// Three lines (the account menu's mark).
+  static const menu = DzIconData([
+    DzPathShape('M4 6h16M4 12h16M4 18h16'),
+  ], cap: StrokeCap.round);
+
   static const poll = DzIconData([DzPathShape('M5 20V10M12 20V4M19 20v-7')]);
 
   static const gif = DzIconData([
@@ -648,6 +653,7 @@ abstract final class DzIcons {
     'at': at,
     'hash': hash,
     'list': list,
+    'menu': menu,
     'poll': poll,
     'gif': gif,
     'mic': mic,

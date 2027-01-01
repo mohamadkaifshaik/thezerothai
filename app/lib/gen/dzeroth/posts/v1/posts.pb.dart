@@ -1686,6 +1686,7 @@ class CreatePostRequest extends $pb.GeneratedMessage {
     $core.String? communityId,
     $core.String? beaconId,
     ContentLabel? contentLabel,
+    $2.StoryReason? fullStoryReason,
   }) {
     final result = CreatePostRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1701,6 +1702,7 @@ class CreatePostRequest extends $pb.GeneratedMessage {
     if (communityId != null) result.communityId = communityId;
     if (beaconId != null) result.beaconId = beaconId;
     if (contentLabel != null) result.contentLabel = contentLabel;
+    if (fullStoryReason != null) result.fullStoryReason = fullStoryReason;
     return result;
   }
 
@@ -1734,6 +1736,8 @@ class CreatePostRequest extends $pb.GeneratedMessage {
     ..aOS(12, _omitFieldNames ? '' : 'beaconId')
     ..aE<ContentLabel>(13, _omitFieldNames ? '' : 'contentLabel',
         enumValues: ContentLabel.values)
+    ..aE<$2.StoryReason>(14, _omitFieldNames ? '' : 'fullStoryReason',
+        enumValues: $2.StoryReason.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1874,6 +1878,17 @@ class CreatePostRequest extends $pb.GeneratedMessage {
   $core.bool hasContentLabel() => $_has(12);
   @$pb.TagNumber(13)
   void clearContentLabel() => $_clearField(13);
+
+  /// Publish this quote as the full story of the post it quotes, for this reason; FEATURE_FULL_STORY. UNSPECIFIED => an
+  /// ordinary quote. Rules in the CreatePost comment.
+  @$pb.TagNumber(14)
+  $2.StoryReason get fullStoryReason => $_getN(13);
+  @$pb.TagNumber(14)
+  set fullStoryReason($2.StoryReason value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasFullStoryReason() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearFullStoryReason() => $_clearField(14);
 }
 
 class CreatePostResponse extends $pb.GeneratedMessage {
@@ -4058,6 +4073,16 @@ class PostServiceApi {
   /// a caller who may not see the post gets NOT_FOUND "post not found" (the visibility check above), and an approved
   /// follower gets FAILED_PRECONDITION + PROTECTED_ACCOUNT; both write nothing. A reply to such a post by an approved
   /// follower is allowed and is public: it shows its own text, never the parent's.
+  /// Full Story answers (FEATURE_FULL_STORY, wire name "full_story"; dzeroth.stories.v1 header): a full_story_reason while
+  /// full_story is off for the caller => FAILED_PRECONDITION + FEATURE_DISABLED metadata["feature"] = "full_story", before any
+  /// lookup. It needs quote_of_post_id, and takes no community_id (both VALIDATION field "full_story_reason"); the text needs
+  /// at least 15 characters (VALIDATION field "text"). The post is an ordinary quote, and becomes a note of the quoted
+  /// post's story, PENDING until readers rate it helpful (StoryNode.answer_post_id). The first web link in its text,
+  /// unless it leads to dzeroth, is the note's source when it passes AddStoryNode's checks, and is left out when it does
+  /// not, never an error. Refused before
+  /// anything is written, FAILED_PRECONDITION with metadata["reason"]: what AddStoryNode answers for the same account and story
+  /// ("account_too_new", "story_locked", "story_full", "daily_limit"), "already_added" for a second answer by the same account,
+  /// and "answer_protected" for an account that protects its posts. A replay repeats the post and adds no second note.
   /// Replies (plan replies-and-threads.md): reply_to_post_id is honoured when FEATURE_REPLIES is on for the caller (else
   /// FEATURE_DISABLED, metadata["feature"]="replies"). The parent must be visible to the caller by the GetPost
   /// rules (missing, deleted, hidden, suspended author or an author who blocks the caller => NOT_FOUND

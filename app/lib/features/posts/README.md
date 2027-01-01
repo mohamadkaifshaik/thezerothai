@@ -16,7 +16,7 @@ Writing, reading and managing posts: the composer, threads, drafts, scheduled po
 |---|---|
 | `data` | `PostsRepository`, drafts, posts that are still waiting to be sent, and polling an open thread |
 | `domain` | Text, poll, audience and scheduling rules, shared with the server through `testdata/` |
-| `presentation/composer` | Writing. `composer_cubit.dart` is split into parts (`composer_drafts.dart`, `composer_form.dart`, `composer_submit.dart`); `post_sender.dart` sends in the background after the composer closed. |
+| `presentation/composer` | Writing. `composer_cubit.dart` is split into parts (`composer_drafts.dart`, `composer_form.dart`, `composer_submit.dart`); `story_answer_fields.dart` is a quote that is the full story of its post; `post_sender.dart` sends in the background after the composer closed. |
 | `presentation/thread` | A post with its replies |
 | `presentation/drafts` | Unsent posts, and the row of a post that is being sent |
 | `presentation/scheduled` | Scheduled posts |

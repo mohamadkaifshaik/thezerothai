@@ -15,23 +15,27 @@ Full Story: notes that add context to a post, votes on them, and recognition for
 |---|---|
 | `data` | `StoriesRepository`, the only caller of `StoryService` |
 | `domain` | Labels, reasons, flags |
-| `presentation/bloc` | `FullStoryCubit`: one story |
-| `presentation/widgets` | The pill on a post, the sheets, badges, and the checks that hide all of it while the flag is off |
+| `presentation/full_story_screen.dart` | `/full-story`: the notes to rate and the viewer's own |
+| `presentation/bloc` | `FullStoryCubit`: one story; `NotesToRateCubit`: the notes to rate |
+| `presentation/widgets` | The context under a post (`post_context.dart`), the sheets, badges, and the checks that hide all of it while the flag is off |
 
 <details><summary>RPCs it calls</summary>
 
-- **StoryService**: addStoryNode, getContributorStats, getStory, listMyStoryNodes, recordStoryRead, reportStoryNode, voteStoryNode
+- **StoryService**: addStoryNode, getContributorStats, getStory, listMyStoryNodes, listNotesToRate, recordStoryRead, reportStoryNode, voteStoryNode
 
 </details>
 
 ## How to extend
 
-- **A new action on a note:** `FullStoryCubit`, then `full_story_sheet.dart`.
+- **A new action on a note:** `FullStoryCubit`, then `story_note_row.dart` (its menu) or `story_rating_row.dart`.
+- **Answering with a post:** the quote composer does it (`posts/presentation/composer/story_answer_fields.dart`); `post_card_story.dart` decides where it is offered.
+- **A new reason:** `story_reason.dart`: its label, its question and where the server files it.
 
 ## Watch out
 
-- It has no screen: other features show its widgets. Wrap them with `story_guards.dart`.
+- Other features show its widgets: a post shows its context through `PostContext`. Wrap links with `story_guards.dart`.
 - Every call names the post through which the story was opened.
+- A note with an `answerPostId` is a post: draw it with `LinkedPost`, which reads it as the viewer and says when it is gone.
 
 ## See also
 

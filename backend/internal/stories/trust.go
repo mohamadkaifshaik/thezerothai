@@ -76,9 +76,35 @@ func validateDeviceToken(t string) error {
 }
 
 // eligible is the part of the earned-vote rule read before the transaction: an account older than VotingMinAccountAge
-// with a verified contact (Google or Apple sign-in, or a password account with a verified email), that follows neither
-// the node's author nor the post's author. A failed read fails the call (never counts the vote).
-func (s *Server) eligible(ctx context.Context, uid string, n *nodeDoc) (bool, error) {
+// with a verified contact (Google or Apple sign-in, or a password account with a verified email), whose vote (voteNone
+// for a report) does not serve its own side. A helpful vote does not count from a follower of the node's author, and a
+// vote against the node or a report does not count from a follower of the post's author, nor such a vote from that author
+// themselves. The other way round both count: someone who follows the post's author and still finds the context helpful
+// speaks against their own side. A failed read fails the call (never counts the vote).
+func (s *Server) eligible(ctx context.Context, uid string, n *nodeDoc, vote string) (bool, error) {
+	if ok, err := s.standing(ctx, uid); err != nil || !ok {
+		return false, err
+	}
+	side := n.PostAuthorID
+	if vote == voteHelpful {
+		side = n.AuthorID
+	}
+	if side == "" || s.follows == nil {
+		return true, nil
+	}
+	if side == uid {
+		return vote == voteNone, nil // the post's author may report an abusive note, not vote it down
+	}
+	follows, err := s.follows.FollowsAny(ctx, uid, []string{side})
+	if err != nil {
+		return false, unavailable(logger.RedactErr(fmt.Errorf("stories: follow isolation: %w", err), side, uid))
+	}
+	return !follows, nil
+}
+
+// standing is the account half of the earned-vote rule: a verified contact and an account older than
+// VotingMinAccountAge.
+func (s *Server) standing(ctx context.Context, uid string) (bool, error) {
 	c, ok := authn.ClaimsFromContext(ctx)
 	if !ok || c.IdentityGate(false) != authn.GatePass || s.accounts == nil {
 		return false, nil
@@ -87,42 +113,17 @@ func (s *Server) eligible(ctx context.Context, uid string, n *nodeDoc) (bool, er
 	if err != nil {
 		return false, logger.RedactErr(fmt.Errorf("stories: account standing: %w", err), uid)
 	}
-	if created.IsZero() || s.now().Sub(created) <= VotingMinAccountAge {
-		return false, nil
-	}
-	if s.follows == nil {
-		return true, nil
-	}
-	var targets []string
-	for _, t := range []string{n.AuthorID, n.PostAuthorID} {
-		if t != "" && t != uid && (len(targets) == 0 || targets[0] != t) {
-			targets = append(targets, t)
-		}
-	}
-	if len(targets) == 0 {
-		return true, nil
-	}
-	follows, err := s.follows.FollowsAny(ctx, uid, targets)
-	if err != nil {
-		return false, unavailable(logger.RedactErr(fmt.Errorf("stories: follow isolation: %w", err), append(targets, uid)...))
-	}
-	return !follows, nil
+	return !created.IsZero() && s.now().Sub(created) > VotingMinAccountAge, nil
 }
 
-// canRate is the account half of the earned-vote rule (a verified contact and an account older than
-// VotingMinAccountAge), without the follow graph: whether uid is shown notes still in review. A failed read hides them
-// (it never fails the read of the published timeline).
+// canRate is standing for a read: whether uid is shown notes still in review. A failed read hides them (it never fails
+// the read of the published notes).
 func (s *Server) canRate(ctx context.Context, uid string) bool {
-	c, ok := authn.ClaimsFromContext(ctx)
-	if !ok || c.IdentityGate(false) != authn.GatePass || s.accounts == nil {
-		return false
-	}
-	created, _, err := s.accounts.Standing(ctx, uid)
+	ok, err := s.standing(ctx, uid)
 	if err != nil {
 		logger.SetRequestField(ctx, "story_rater_check_failed", true)
-		return false
 	}
-	return !created.IsZero() && s.now().Sub(created) > VotingMinAccountAge
+	return ok
 }
 
 // RootDomain is the registrable domain of a link's host ("reuters.com" for https://www.reuters.com/world, "bbc.co.uk"

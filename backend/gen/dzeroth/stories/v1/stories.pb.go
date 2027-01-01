@@ -313,8 +313,9 @@ const (
 	StoryNodeStatus_STORY_NODE_STATUS_PENDING     StoryNodeStatus = 1
 	StoryNodeStatus_STORY_NODE_STATUS_PUBLISHED   StoryNodeStatus = 2
 	StoryNodeStatus_STORY_NODE_STATUS_REJECTED    StoryNodeStatus = 3
-	// FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node (15 or more helpful votes within 2 minutes while it
-	// was PENDING). It is neither promoted nor dismissed until an operator reviews it; it is listed with the pending nodes.
+	// FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node (15 or more helpful votes, or its whole quorum, within
+	// 2 minutes while it was PENDING). Votes still count; after an hour the usual rules settle it. It is listed with the
+	// pending nodes.
 	StoryNodeStatus_STORY_NODE_STATUS_FLAGGED_FOR_REVIEW StoryNodeStatus = 4
 )
 
@@ -415,7 +416,88 @@ func (StoryVote) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{6}
 }
 
-// The lightweight story every feed carries (dzeroth.posts.v1.Post.story). Never carries nodes.
+// The published note shown under a post. It never says who wrote it: the sheet does, when its author asked for it.
+type LeadNote struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 19-digit Snowflake.
+	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// At most 280 code points, plain text. Empty with an answer_post_id.
+	Summary string `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
+	// The registrable root domain of its source link, as StoryNode.source_domain; empty without one.
+	SourceDomain string      `protobuf:"bytes,3,opt,name=source_domain,json=sourceDomain,proto3" json:"source_domain,omitempty"`
+	Reason       StoryReason `protobuf:"varint,4,opt,name=reason,proto3,enum=dzeroth.stories.v1.StoryReason" json:"reason,omitempty"`
+	// As StoryNode.answer_post_id.
+	AnswerPostId  string `protobuf:"bytes,5,opt,name=answer_post_id,json=answerPostId,proto3" json:"answer_post_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LeadNote) Reset() {
+	*x = LeadNote{}
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeadNote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeadNote) ProtoMessage() {}
+
+func (x *LeadNote) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeadNote.ProtoReflect.Descriptor instead.
+func (*LeadNote) Descriptor() ([]byte, []int) {
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *LeadNote) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *LeadNote) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *LeadNote) GetSourceDomain() string {
+	if x != nil {
+		return x.SourceDomain
+	}
+	return ""
+}
+
+func (x *LeadNote) GetReason() StoryReason {
+	if x != nil {
+		return x.Reason
+	}
+	return StoryReason_STORY_REASON_UNSPECIFIED
+}
+
+func (x *LeadNote) GetAnswerPostId() string {
+	if x != nil {
+		return x.AnswerPostId
+	}
+	return ""
+}
+
+// The lightweight story every feed carries (dzeroth.posts.v1.Post.story). It carries one note at most, lead_note.
 type StorySummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 19-digit Snowflake.
@@ -427,16 +509,19 @@ type StorySummary struct {
 	// Set by operators for rage-bait, and always true for a SCAM_WARNING story; such posts are left out of Explore's Viral
 	// and Recommended sources (followers still see them).
 	IsMisleading bool `protobuf:"varint,6,opt,name=is_misleading,json=isMisleading,proto3" json:"is_misleading,omitempty"`
-	// Notes still in review (a frozen one, which only an operator settles, is not counted). Clients draw the "needs votes"
-	// dot from it, only for accounts old enough to rate (30 days).
+	// Notes still in review (a frozen one is not counted). While nothing is published, clients draw the line that invites
+	// people to rate them, only for accounts old enough to rate (7 days).
 	PendingNodeCount int32 `protobuf:"varint,7,opt,name=pending_node_count,json=pendingNodeCount,proto3" json:"pending_node_count,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The PUBLISHED note with the most helpful votes. Unset while there is none, on a SCAM_WARNING story, and on one whose
+	// notes were all published before the field existed (until the next vote on one of them).
+	LeadNote      *LeadNote `protobuf:"bytes,8,opt,name=lead_note,json=leadNote,proto3" json:"lead_note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StorySummary) Reset() {
 	*x = StorySummary{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[0]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -448,7 +533,7 @@ func (x *StorySummary) String() string {
 func (*StorySummary) ProtoMessage() {}
 
 func (x *StorySummary) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[0]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -461,7 +546,7 @@ func (x *StorySummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorySummary.ProtoReflect.Descriptor instead.
 func (*StorySummary) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{0}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *StorySummary) GetStoryId() string {
@@ -513,13 +598,20 @@ func (x *StorySummary) GetPendingNodeCount() int32 {
 	return 0
 }
 
+func (x *StorySummary) GetLeadNote() *LeadNote {
+	if x != nil {
+		return x.LeadNote
+	}
+	return nil
+}
+
 // One piece of context. Nodes are anonymous unless their author chose to show their name (author).
 type StoryNode struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 19-digit Snowflake.
 	NodeId string     `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Phase  StoryPhase `protobuf:"varint,2,opt,name=phase,proto3,enum=dzeroth.stories.v1.StoryPhase" json:"phase,omitempty"`
-	// At most 280 code points, plain text.
+	// At most 280 code points, plain text. Empty with an answer_post_id, except for the node's own author.
 	Summary string `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
 	// An absolute http or https URL, checked by the server; empty when the note has no source link.
 	SourceUrl            string                 `protobuf:"bytes,4,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
@@ -542,14 +634,19 @@ type StoryNode struct {
 	// note still in review, so nobody rates a person.
 	Author *v1.AuthorSnapshot `protobuf:"bytes,15,opt,name=author,proto3" json:"author,omitempty"`
 	// The author's public tier, set only with author and while FEATURE_STORY_REWARDS is on for the caller.
-	AuthorTier    ContributorTier `protobuf:"varint,16,opt,name=author_tier,json=authorTier,proto3,enum=dzeroth.stories.v1.ContributorTier" json:"author_tier,omitempty"`
+	AuthorTier ContributorTier `protobuf:"varint,16,opt,name=author_tier,json=authorTier,proto3,enum=dzeroth.stories.v1.ContributorTier" json:"author_tier,omitempty"`
+	// The note is a post: a quote of the story's post that its author published as the full story
+	// (CreatePostRequest.full_story_reason), a 19-digit Snowflake; empty for a written note. Clients read it with GetPost,
+	// so it shows only to someone who may see it, as it is now, and its author and words are never copied here. Its author
+	// is public from the start, author (above) still only once it is published. Deleting the post removes the note.
+	AnswerPostId  string `protobuf:"bytes,17,opt,name=answer_post_id,json=answerPostId,proto3" json:"answer_post_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StoryNode) Reset() {
 	*x = StoryNode{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[1]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +658,7 @@ func (x *StoryNode) String() string {
 func (*StoryNode) ProtoMessage() {}
 
 func (x *StoryNode) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[1]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +671,7 @@ func (x *StoryNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoryNode.ProtoReflect.Descriptor instead.
 func (*StoryNode) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *StoryNode) GetNodeId() string {
@@ -689,6 +786,13 @@ func (x *StoryNode) GetAuthorTier() ContributorTier {
 	return ContributorTier_CONTRIBUTOR_TIER_UNSPECIFIED
 }
 
+func (x *StoryNode) GetAnswerPostId() string {
+	if x != nil {
+		return x.AnswerPostId
+	}
+	return ""
+}
+
 type Story struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Summary       *StorySummary          `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
@@ -700,7 +804,7 @@ type Story struct {
 
 func (x *Story) Reset() {
 	*x = Story{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[2]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -712,7 +816,7 @@ func (x *Story) String() string {
 func (*Story) ProtoMessage() {}
 
 func (x *Story) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[2]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -725,7 +829,7 @@ func (x *Story) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Story.ProtoReflect.Descriptor instead.
 func (*Story) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Story) GetSummary() *StorySummary {
@@ -760,7 +864,7 @@ type GetStoryRequest struct {
 
 func (x *GetStoryRequest) Reset() {
 	*x = GetStoryRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[3]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -772,7 +876,7 @@ func (x *GetStoryRequest) String() string {
 func (*GetStoryRequest) ProtoMessage() {}
 
 func (x *GetStoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[3]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -785,7 +889,7 @@ func (x *GetStoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoryRequest.ProtoReflect.Descriptor instead.
 func (*GetStoryRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetStoryRequest) GetStoryId() string {
@@ -813,7 +917,7 @@ type GetStoryResponse struct {
 
 func (x *GetStoryResponse) Reset() {
 	*x = GetStoryResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[4]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +929,7 @@ func (x *GetStoryResponse) String() string {
 func (*GetStoryResponse) ProtoMessage() {}
 
 func (x *GetStoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[4]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +942,7 @@ func (x *GetStoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoryResponse.ProtoReflect.Descriptor instead.
 func (*GetStoryResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetStoryResponse) GetStory() *Story {
@@ -888,7 +992,7 @@ type AddStoryNodeRequest struct {
 
 func (x *AddStoryNodeRequest) Reset() {
 	*x = AddStoryNodeRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[5]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +1004,7 @@ func (x *AddStoryNodeRequest) String() string {
 func (*AddStoryNodeRequest) ProtoMessage() {}
 
 func (x *AddStoryNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[5]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +1017,7 @@ func (x *AddStoryNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddStoryNodeRequest.ProtoReflect.Descriptor instead.
 func (*AddStoryNodeRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AddStoryNodeRequest) GetPostId() string {
@@ -996,7 +1100,7 @@ type AddStoryNodeResponse struct {
 
 func (x *AddStoryNodeResponse) Reset() {
 	*x = AddStoryNodeResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[6]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1008,7 +1112,7 @@ func (x *AddStoryNodeResponse) String() string {
 func (*AddStoryNodeResponse) ProtoMessage() {}
 
 func (x *AddStoryNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[6]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1021,7 +1125,7 @@ func (x *AddStoryNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddStoryNodeResponse.ProtoReflect.Descriptor instead.
 func (*AddStoryNodeResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AddStoryNodeResponse) GetStory() *StorySummary {
@@ -1054,7 +1158,7 @@ type VoteStoryNodeRequest struct {
 
 func (x *VoteStoryNodeRequest) Reset() {
 	*x = VoteStoryNodeRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[7]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1170,7 @@ func (x *VoteStoryNodeRequest) String() string {
 func (*VoteStoryNodeRequest) ProtoMessage() {}
 
 func (x *VoteStoryNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[7]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +1183,7 @@ func (x *VoteStoryNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoteStoryNodeRequest.ProtoReflect.Descriptor instead.
 func (*VoteStoryNodeRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *VoteStoryNodeRequest) GetNodeId() string {
@@ -1127,7 +1231,7 @@ type VoteStoryNodeResponse struct {
 
 func (x *VoteStoryNodeResponse) Reset() {
 	*x = VoteStoryNodeResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[8]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1243,7 @@ func (x *VoteStoryNodeResponse) String() string {
 func (*VoteStoryNodeResponse) ProtoMessage() {}
 
 func (x *VoteStoryNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[8]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1256,7 @@ func (x *VoteStoryNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoteStoryNodeResponse.ProtoReflect.Descriptor instead.
 func (*VoteStoryNodeResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *VoteStoryNodeResponse) GetNode() *StoryNode {
@@ -1183,7 +1287,7 @@ type ReportStoryNodeRequest struct {
 
 func (x *ReportStoryNodeRequest) Reset() {
 	*x = ReportStoryNodeRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[9]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +1299,7 @@ func (x *ReportStoryNodeRequest) String() string {
 func (*ReportStoryNodeRequest) ProtoMessage() {}
 
 func (x *ReportStoryNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[9]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +1312,7 @@ func (x *ReportStoryNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportStoryNodeRequest.ProtoReflect.Descriptor instead.
 func (*ReportStoryNodeRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ReportStoryNodeRequest) GetNodeId() string {
@@ -1247,7 +1351,7 @@ type ReportStoryNodeResponse struct {
 
 func (x *ReportStoryNodeResponse) Reset() {
 	*x = ReportStoryNodeResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[10]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1363,7 @@ func (x *ReportStoryNodeResponse) String() string {
 func (*ReportStoryNodeResponse) ProtoMessage() {}
 
 func (x *ReportStoryNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[10]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1272,7 +1376,7 @@ func (x *ReportStoryNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportStoryNodeResponse.ProtoReflect.Descriptor instead.
 func (*ReportStoryNodeResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{11}
 }
 
 type GetContributorStatsRequest struct {
@@ -1285,7 +1389,7 @@ type GetContributorStatsRequest struct {
 
 func (x *GetContributorStatsRequest) Reset() {
 	*x = GetContributorStatsRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[11]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1297,7 +1401,7 @@ func (x *GetContributorStatsRequest) String() string {
 func (*GetContributorStatsRequest) ProtoMessage() {}
 
 func (x *GetContributorStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[11]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1310,7 +1414,7 @@ func (x *GetContributorStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContributorStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetContributorStatsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetContributorStatsRequest) GetUserId() string {
@@ -1329,7 +1433,7 @@ type GetContributorStatsResponse struct {
 
 func (x *GetContributorStatsResponse) Reset() {
 	*x = GetContributorStatsResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[12]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1341,7 +1445,7 @@ func (x *GetContributorStatsResponse) String() string {
 func (*GetContributorStatsResponse) ProtoMessage() {}
 
 func (x *GetContributorStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[12]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1354,7 +1458,7 @@ func (x *GetContributorStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContributorStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetContributorStatsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetContributorStatsResponse) GetStats() *ContributorStats {
@@ -1392,7 +1496,7 @@ type ContributorStats struct {
 
 func (x *ContributorStats) Reset() {
 	*x = ContributorStats{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[13]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1508,7 @@ func (x *ContributorStats) String() string {
 func (*ContributorStats) ProtoMessage() {}
 
 func (x *ContributorStats) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[13]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1521,7 @@ func (x *ContributorStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContributorStats.ProtoReflect.Descriptor instead.
 func (*ContributorStats) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ContributorStats) GetHelpfulCount() int32 {
@@ -1508,7 +1612,7 @@ type ListMyStoryNodesRequest struct {
 
 func (x *ListMyStoryNodesRequest) Reset() {
 	*x = ListMyStoryNodesRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[14]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1520,7 +1624,7 @@ func (x *ListMyStoryNodesRequest) String() string {
 func (*ListMyStoryNodesRequest) ProtoMessage() {}
 
 func (x *ListMyStoryNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[14]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1533,7 +1637,7 @@ func (x *ListMyStoryNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyStoryNodesRequest.ProtoReflect.Descriptor instead.
 func (*ListMyStoryNodesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListMyStoryNodesRequest) GetPageSize() int32 {
@@ -1565,7 +1669,7 @@ type MyStoryNode struct {
 
 func (x *MyStoryNode) Reset() {
 	*x = MyStoryNode{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[15]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1577,7 +1681,7 @@ func (x *MyStoryNode) String() string {
 func (*MyStoryNode) ProtoMessage() {}
 
 func (x *MyStoryNode) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[15]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1590,7 +1694,7 @@ func (x *MyStoryNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MyStoryNode.ProtoReflect.Descriptor instead.
 func (*MyStoryNode) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{15}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MyStoryNode) GetNode() *StoryNode {
@@ -1632,7 +1736,7 @@ type ListMyStoryNodesResponse struct {
 
 func (x *ListMyStoryNodesResponse) Reset() {
 	*x = ListMyStoryNodesResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[16]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1644,7 +1748,7 @@ func (x *ListMyStoryNodesResponse) String() string {
 func (*ListMyStoryNodesResponse) ProtoMessage() {}
 
 func (x *ListMyStoryNodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[16]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1657,7 +1761,7 @@ func (x *ListMyStoryNodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyStoryNodesResponse.ProtoReflect.Descriptor instead.
 func (*ListMyStoryNodesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{16}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListMyStoryNodesResponse) GetNodes() []*MyStoryNode {
@@ -1685,7 +1789,7 @@ type RecordStoryReadRequest struct {
 
 func (x *RecordStoryReadRequest) Reset() {
 	*x = RecordStoryReadRequest{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[17]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1697,7 +1801,7 @@ func (x *RecordStoryReadRequest) String() string {
 func (*RecordStoryReadRequest) ProtoMessage() {}
 
 func (x *RecordStoryReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[17]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1710,7 +1814,7 @@ func (x *RecordStoryReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordStoryReadRequest.ProtoReflect.Descriptor instead.
 func (*RecordStoryReadRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{17}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RecordStoryReadRequest) GetStoryId() string {
@@ -1735,7 +1839,7 @@ type RecordStoryReadResponse struct {
 
 func (x *RecordStoryReadResponse) Reset() {
 	*x = RecordStoryReadResponse{}
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[18]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1851,7 @@ func (x *RecordStoryReadResponse) String() string {
 func (*RecordStoryReadResponse) ProtoMessage() {}
 
 func (x *RecordStoryReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[18]
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,14 +1864,214 @@ func (x *RecordStoryReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordStoryReadResponse.ProtoReflect.Descriptor instead.
 func (*RecordStoryReadResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{18}
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{19}
+}
+
+type ListNotesToRateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 => 20; max 30 (clamped).
+	PageSize      int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListNotesToRateRequest) Reset() {
+	*x = ListNotesToRateRequest{}
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListNotesToRateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListNotesToRateRequest) ProtoMessage() {}
+
+func (x *ListNotesToRateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListNotesToRateRequest.ProtoReflect.Descriptor instead.
+func (*ListNotesToRateRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListNotesToRateRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListNotesToRateRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+// A note to rate with enough of its post to judge it.
+type NoteToRate struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Node    *StoryNode             `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	StoryId string                 `protobuf:"bytes,2,opt,name=story_id,json=storyId,proto3" json:"story_id,omitempty"`
+	// The post the note was added from: what VoteStoryNode, ReportStoryNode and GetStory take.
+	PostId     string             `protobuf:"bytes,3,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	PostAuthor *v1.AuthorSnapshot `protobuf:"bytes,4,opt,name=post_author,json=postAuthor,proto3" json:"post_author,omitempty"`
+	// The post's text, as it is; empty for a post of only media.
+	PostText string `protobuf:"bytes,5,opt,name=post_text,json=postText,proto3" json:"post_text,omitempty"`
+	// How many photos or videos the post has.
+	PostMediaCount int32 `protobuf:"varint,6,opt,name=post_media_count,json=postMediaCount,proto3" json:"post_media_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *NoteToRate) Reset() {
+	*x = NoteToRate{}
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NoteToRate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NoteToRate) ProtoMessage() {}
+
+func (x *NoteToRate) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NoteToRate.ProtoReflect.Descriptor instead.
+func (*NoteToRate) Descriptor() ([]byte, []int) {
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *NoteToRate) GetNode() *StoryNode {
+	if x != nil {
+		return x.Node
+	}
+	return nil
+}
+
+func (x *NoteToRate) GetStoryId() string {
+	if x != nil {
+		return x.StoryId
+	}
+	return ""
+}
+
+func (x *NoteToRate) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+func (x *NoteToRate) GetPostAuthor() *v1.AuthorSnapshot {
+	if x != nil {
+		return x.PostAuthor
+	}
+	return nil
+}
+
+func (x *NoteToRate) GetPostText() string {
+	if x != nil {
+		return x.PostText
+	}
+	return ""
+}
+
+func (x *NoteToRate) GetPostMediaCount() int32 {
+	if x != nil {
+		return x.PostMediaCount
+	}
+	return 0
+}
+
+type ListNotesToRateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Notes []*NoteToRate          `protobuf:"bytes,1,rep,name=notes,proto3" json:"notes,omitempty"`
+	// "" => no more notes.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListNotesToRateResponse) Reset() {
+	*x = ListNotesToRateResponse{}
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListNotesToRateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListNotesToRateResponse) ProtoMessage() {}
+
+func (x *ListNotesToRateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_stories_v1_stories_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListNotesToRateResponse.ProtoReflect.Descriptor instead.
+func (*ListNotesToRateResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_stories_v1_stories_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListNotesToRateResponse) GetNotes() []*NoteToRate {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+func (x *ListNotesToRateResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
 }
 
 var File_dzeroth_stories_v1_stories_proto protoreflect.FileDescriptor
 
 const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\n" +
-	" dzeroth/stories/v1/stories.proto\x12\x12dzeroth.stories.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
+	" dzeroth/stories/v1/stories.proto\x12\x12dzeroth.stories.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc1\x01\n" +
+	"\bLeadNote\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
+	"\asummary\x18\x02 \x01(\tR\asummary\x12#\n" +
+	"\rsource_domain\x18\x03 \x01(\tR\fsourceDomain\x127\n" +
+	"\x06reason\x18\x04 \x01(\x0e2\x1f.dzeroth.stories.v1.StoryReasonR\x06reason\x12$\n" +
+	"\x0eanswer_post_id\x18\x05 \x01(\tR\fanswerPostId\"\xf6\x02\n" +
 	"\fStorySummary\x12\x19\n" +
 	"\bstory_id\x18\x01 \x01(\tR\astoryId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x127\n" +
@@ -1776,7 +2080,8 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"story_type\x18\x04 \x01(\x0e2\x1d.dzeroth.stories.v1.StoryTypeR\tstoryType\x120\n" +
 	"\x14published_node_count\x18\x05 \x01(\x05R\x12publishedNodeCount\x12#\n" +
 	"\ris_misleading\x18\x06 \x01(\bR\fisMisleading\x12,\n" +
-	"\x12pending_node_count\x18\a \x01(\x05R\x10pendingNodeCount\"\x8b\x06\n" +
+	"\x12pending_node_count\x18\a \x01(\x05R\x10pendingNodeCount\x129\n" +
+	"\tlead_note\x18\b \x01(\v2\x1c.dzeroth.stories.v1.LeadNoteR\bleadNote\"\xb1\x06\n" +
 	"\tStoryNode\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x124\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1e.dzeroth.stories.v1.StoryPhaseR\x05phase\x12\x18\n" +
@@ -1798,7 +2103,8 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x06reason\x18\x0e \x01(\x0e2\x1f.dzeroth.stories.v1.StoryReasonR\x06reason\x129\n" +
 	"\x06author\x18\x0f \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06author\x12D\n" +
 	"\vauthor_tier\x18\x10 \x01(\x0e2#.dzeroth.stories.v1.ContributorTierR\n" +
-	"authorTier\"\xb9\x01\n" +
+	"authorTier\x12$\n" +
+	"\x0eanswer_post_id\x18\x11 \x01(\tR\fanswerPostId\"\xb9\x01\n" +
 	"\x05Story\x12:\n" +
 	"\asummary\x18\x01 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\asummary\x129\n" +
 	"\n" +
@@ -1880,7 +2186,23 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x16RecordStoryReadRequest\x12\x19\n" +
 	"\bstory_id\x18\x01 \x01(\tR\astoryId\x12\x17\n" +
 	"\apost_id\x18\x02 \x01(\tR\x06postId\"\x19\n" +
-	"\x17RecordStoryReadResponse*\xe2\x01\n" +
+	"\x17RecordStoryReadResponse\"T\n" +
+	"\x16ListNotesToRateRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\xfe\x01\n" +
+	"\n" +
+	"NoteToRate\x121\n" +
+	"\x04node\x18\x01 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\x12\x19\n" +
+	"\bstory_id\x18\x02 \x01(\tR\astoryId\x12\x17\n" +
+	"\apost_id\x18\x03 \x01(\tR\x06postId\x12B\n" +
+	"\vpost_author\x18\x04 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\n" +
+	"postAuthor\x12\x1b\n" +
+	"\tpost_text\x18\x05 \x01(\tR\bpostText\x12(\n" +
+	"\x10post_media_count\x18\x06 \x01(\x05R\x0epostMediaCount\"w\n" +
+	"\x17ListNotesToRateResponse\x124\n" +
+	"\x05notes\x18\x01 \x03(\v2\x1e.dzeroth.stories.v1.NoteToRateR\x05notes\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xe2\x01\n" +
 	"\vStoryReason\x12\x1c\n" +
 	"\x18STORY_REASON_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSTORY_REASON_MISSING_CONTEXT\x10\x01\x12\x19\n" +
@@ -1919,7 +2241,7 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x16STORY_VOTE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12STORY_VOTE_HELPFUL\x10\x01\x12\x18\n" +
 	"\x14STORY_VOTE_UNHELPFUL\x10\x02\x12 \n" +
-	"\x1cSTORY_VOTE_NO_CONTEXT_NEEDED\x10\x032\xfc\x05\n" +
+	"\x1cSTORY_VOTE_NO_CONTEXT_NEEDED\x10\x032\xed\x06\n" +
 	"\fStoryService\x12Z\n" +
 	"\bGetStory\x12#.dzeroth.stories.v1.GetStoryRequest\x1a$.dzeroth.stories.v1.GetStoryResponse\"\x03\x90\x02\x01\x12a\n" +
 	"\fAddStoryNode\x12'.dzeroth.stories.v1.AddStoryNodeRequest\x1a(.dzeroth.stories.v1.AddStoryNodeResponse\x12d\n" +
@@ -1927,7 +2249,8 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x0fReportStoryNode\x12*.dzeroth.stories.v1.ReportStoryNodeRequest\x1a+.dzeroth.stories.v1.ReportStoryNodeResponse\x12{\n" +
 	"\x13GetContributorStats\x12..dzeroth.stories.v1.GetContributorStatsRequest\x1a/.dzeroth.stories.v1.GetContributorStatsResponse\"\x03\x90\x02\x01\x12r\n" +
 	"\x10ListMyStoryNodes\x12+.dzeroth.stories.v1.ListMyStoryNodesRequest\x1a,.dzeroth.stories.v1.ListMyStoryNodesResponse\"\x03\x90\x02\x01\x12j\n" +
-	"\x0fRecordStoryRead\x12*.dzeroth.stories.v1.RecordStoryReadRequest\x1a+.dzeroth.stories.v1.RecordStoryReadResponseBEZCgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;storiesv1b\x06proto3"
+	"\x0fRecordStoryRead\x12*.dzeroth.stories.v1.RecordStoryReadRequest\x1a+.dzeroth.stories.v1.RecordStoryReadResponse\x12o\n" +
+	"\x0fListNotesToRate\x12*.dzeroth.stories.v1.ListNotesToRateRequest\x1a+.dzeroth.stories.v1.ListNotesToRateResponse\"\x03\x90\x02\x01BEZCgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;storiesv1b\x06proto3"
 
 var (
 	file_dzeroth_stories_v1_stories_proto_rawDescOnce sync.Once
@@ -1942,7 +2265,7 @@ func file_dzeroth_stories_v1_stories_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_stories_v1_stories_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_dzeroth_stories_v1_stories_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_dzeroth_stories_v1_stories_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_dzeroth_stories_v1_stories_proto_goTypes = []any{
 	(StoryReason)(0),                    // 0: dzeroth.stories.v1.StoryReason
 	(ContributorTier)(0),                // 1: dzeroth.stories.v1.ContributorTier
@@ -1951,76 +2274,87 @@ var file_dzeroth_stories_v1_stories_proto_goTypes = []any{
 	(StoryPhase)(0),                     // 4: dzeroth.stories.v1.StoryPhase
 	(StoryNodeStatus)(0),                // 5: dzeroth.stories.v1.StoryNodeStatus
 	(StoryVote)(0),                      // 6: dzeroth.stories.v1.StoryVote
-	(*StorySummary)(nil),                // 7: dzeroth.stories.v1.StorySummary
-	(*StoryNode)(nil),                   // 8: dzeroth.stories.v1.StoryNode
-	(*Story)(nil),                       // 9: dzeroth.stories.v1.Story
-	(*GetStoryRequest)(nil),             // 10: dzeroth.stories.v1.GetStoryRequest
-	(*GetStoryResponse)(nil),            // 11: dzeroth.stories.v1.GetStoryResponse
-	(*AddStoryNodeRequest)(nil),         // 12: dzeroth.stories.v1.AddStoryNodeRequest
-	(*AddStoryNodeResponse)(nil),        // 13: dzeroth.stories.v1.AddStoryNodeResponse
-	(*VoteStoryNodeRequest)(nil),        // 14: dzeroth.stories.v1.VoteStoryNodeRequest
-	(*VoteStoryNodeResponse)(nil),       // 15: dzeroth.stories.v1.VoteStoryNodeResponse
-	(*ReportStoryNodeRequest)(nil),      // 16: dzeroth.stories.v1.ReportStoryNodeRequest
-	(*ReportStoryNodeResponse)(nil),     // 17: dzeroth.stories.v1.ReportStoryNodeResponse
-	(*GetContributorStatsRequest)(nil),  // 18: dzeroth.stories.v1.GetContributorStatsRequest
-	(*GetContributorStatsResponse)(nil), // 19: dzeroth.stories.v1.GetContributorStatsResponse
-	(*ContributorStats)(nil),            // 20: dzeroth.stories.v1.ContributorStats
-	(*ListMyStoryNodesRequest)(nil),     // 21: dzeroth.stories.v1.ListMyStoryNodesRequest
-	(*MyStoryNode)(nil),                 // 22: dzeroth.stories.v1.MyStoryNode
-	(*ListMyStoryNodesResponse)(nil),    // 23: dzeroth.stories.v1.ListMyStoryNodesResponse
-	(*RecordStoryReadRequest)(nil),      // 24: dzeroth.stories.v1.RecordStoryReadRequest
-	(*RecordStoryReadResponse)(nil),     // 25: dzeroth.stories.v1.RecordStoryReadResponse
-	(*timestamppb.Timestamp)(nil),       // 26: google.protobuf.Timestamp
-	(*v1.AuthorSnapshot)(nil),           // 27: dzeroth.common.v1.AuthorSnapshot
+	(*LeadNote)(nil),                    // 7: dzeroth.stories.v1.LeadNote
+	(*StorySummary)(nil),                // 8: dzeroth.stories.v1.StorySummary
+	(*StoryNode)(nil),                   // 9: dzeroth.stories.v1.StoryNode
+	(*Story)(nil),                       // 10: dzeroth.stories.v1.Story
+	(*GetStoryRequest)(nil),             // 11: dzeroth.stories.v1.GetStoryRequest
+	(*GetStoryResponse)(nil),            // 12: dzeroth.stories.v1.GetStoryResponse
+	(*AddStoryNodeRequest)(nil),         // 13: dzeroth.stories.v1.AddStoryNodeRequest
+	(*AddStoryNodeResponse)(nil),        // 14: dzeroth.stories.v1.AddStoryNodeResponse
+	(*VoteStoryNodeRequest)(nil),        // 15: dzeroth.stories.v1.VoteStoryNodeRequest
+	(*VoteStoryNodeResponse)(nil),       // 16: dzeroth.stories.v1.VoteStoryNodeResponse
+	(*ReportStoryNodeRequest)(nil),      // 17: dzeroth.stories.v1.ReportStoryNodeRequest
+	(*ReportStoryNodeResponse)(nil),     // 18: dzeroth.stories.v1.ReportStoryNodeResponse
+	(*GetContributorStatsRequest)(nil),  // 19: dzeroth.stories.v1.GetContributorStatsRequest
+	(*GetContributorStatsResponse)(nil), // 20: dzeroth.stories.v1.GetContributorStatsResponse
+	(*ContributorStats)(nil),            // 21: dzeroth.stories.v1.ContributorStats
+	(*ListMyStoryNodesRequest)(nil),     // 22: dzeroth.stories.v1.ListMyStoryNodesRequest
+	(*MyStoryNode)(nil),                 // 23: dzeroth.stories.v1.MyStoryNode
+	(*ListMyStoryNodesResponse)(nil),    // 24: dzeroth.stories.v1.ListMyStoryNodesResponse
+	(*RecordStoryReadRequest)(nil),      // 25: dzeroth.stories.v1.RecordStoryReadRequest
+	(*RecordStoryReadResponse)(nil),     // 26: dzeroth.stories.v1.RecordStoryReadResponse
+	(*ListNotesToRateRequest)(nil),      // 27: dzeroth.stories.v1.ListNotesToRateRequest
+	(*NoteToRate)(nil),                  // 28: dzeroth.stories.v1.NoteToRate
+	(*ListNotesToRateResponse)(nil),     // 29: dzeroth.stories.v1.ListNotesToRateResponse
+	(*timestamppb.Timestamp)(nil),       // 30: google.protobuf.Timestamp
+	(*v1.AuthorSnapshot)(nil),           // 31: dzeroth.common.v1.AuthorSnapshot
 }
 var file_dzeroth_stories_v1_stories_proto_depIdxs = []int32{
-	3,  // 0: dzeroth.stories.v1.StorySummary.status:type_name -> dzeroth.stories.v1.StoryStatus
-	2,  // 1: dzeroth.stories.v1.StorySummary.story_type:type_name -> dzeroth.stories.v1.StoryType
-	4,  // 2: dzeroth.stories.v1.StoryNode.phase:type_name -> dzeroth.stories.v1.StoryPhase
-	5,  // 3: dzeroth.stories.v1.StoryNode.status:type_name -> dzeroth.stories.v1.StoryNodeStatus
-	26, // 4: dzeroth.stories.v1.StoryNode.created_at:type_name -> google.protobuf.Timestamp
-	6,  // 5: dzeroth.stories.v1.StoryNode.viewer_vote:type_name -> dzeroth.stories.v1.StoryVote
-	0,  // 6: dzeroth.stories.v1.StoryNode.reason:type_name -> dzeroth.stories.v1.StoryReason
-	27, // 7: dzeroth.stories.v1.StoryNode.author:type_name -> dzeroth.common.v1.AuthorSnapshot
-	1,  // 8: dzeroth.stories.v1.StoryNode.author_tier:type_name -> dzeroth.stories.v1.ContributorTier
-	7,  // 9: dzeroth.stories.v1.Story.summary:type_name -> dzeroth.stories.v1.StorySummary
-	26, // 10: dzeroth.stories.v1.Story.created_at:type_name -> google.protobuf.Timestamp
-	26, // 11: dzeroth.stories.v1.Story.updated_at:type_name -> google.protobuf.Timestamp
-	9,  // 12: dzeroth.stories.v1.GetStoryResponse.story:type_name -> dzeroth.stories.v1.Story
-	8,  // 13: dzeroth.stories.v1.GetStoryResponse.published:type_name -> dzeroth.stories.v1.StoryNode
-	8,  // 14: dzeroth.stories.v1.GetStoryResponse.pending:type_name -> dzeroth.stories.v1.StoryNode
-	2,  // 15: dzeroth.stories.v1.AddStoryNodeRequest.story_type:type_name -> dzeroth.stories.v1.StoryType
-	4,  // 16: dzeroth.stories.v1.AddStoryNodeRequest.phase:type_name -> dzeroth.stories.v1.StoryPhase
-	0,  // 17: dzeroth.stories.v1.AddStoryNodeRequest.reason:type_name -> dzeroth.stories.v1.StoryReason
-	7,  // 18: dzeroth.stories.v1.AddStoryNodeResponse.story:type_name -> dzeroth.stories.v1.StorySummary
-	8,  // 19: dzeroth.stories.v1.AddStoryNodeResponse.node:type_name -> dzeroth.stories.v1.StoryNode
-	6,  // 20: dzeroth.stories.v1.VoteStoryNodeRequest.vote:type_name -> dzeroth.stories.v1.StoryVote
-	8,  // 21: dzeroth.stories.v1.VoteStoryNodeResponse.node:type_name -> dzeroth.stories.v1.StoryNode
-	7,  // 22: dzeroth.stories.v1.VoteStoryNodeResponse.story:type_name -> dzeroth.stories.v1.StorySummary
-	20, // 23: dzeroth.stories.v1.GetContributorStatsResponse.stats:type_name -> dzeroth.stories.v1.ContributorStats
-	1,  // 24: dzeroth.stories.v1.ContributorStats.tier:type_name -> dzeroth.stories.v1.ContributorTier
-	1,  // 25: dzeroth.stories.v1.ContributorStats.next_tier:type_name -> dzeroth.stories.v1.ContributorTier
-	8,  // 26: dzeroth.stories.v1.MyStoryNode.node:type_name -> dzeroth.stories.v1.StoryNode
-	22, // 27: dzeroth.stories.v1.ListMyStoryNodesResponse.nodes:type_name -> dzeroth.stories.v1.MyStoryNode
-	10, // 28: dzeroth.stories.v1.StoryService.GetStory:input_type -> dzeroth.stories.v1.GetStoryRequest
-	12, // 29: dzeroth.stories.v1.StoryService.AddStoryNode:input_type -> dzeroth.stories.v1.AddStoryNodeRequest
-	14, // 30: dzeroth.stories.v1.StoryService.VoteStoryNode:input_type -> dzeroth.stories.v1.VoteStoryNodeRequest
-	16, // 31: dzeroth.stories.v1.StoryService.ReportStoryNode:input_type -> dzeroth.stories.v1.ReportStoryNodeRequest
-	18, // 32: dzeroth.stories.v1.StoryService.GetContributorStats:input_type -> dzeroth.stories.v1.GetContributorStatsRequest
-	21, // 33: dzeroth.stories.v1.StoryService.ListMyStoryNodes:input_type -> dzeroth.stories.v1.ListMyStoryNodesRequest
-	24, // 34: dzeroth.stories.v1.StoryService.RecordStoryRead:input_type -> dzeroth.stories.v1.RecordStoryReadRequest
-	11, // 35: dzeroth.stories.v1.StoryService.GetStory:output_type -> dzeroth.stories.v1.GetStoryResponse
-	13, // 36: dzeroth.stories.v1.StoryService.AddStoryNode:output_type -> dzeroth.stories.v1.AddStoryNodeResponse
-	15, // 37: dzeroth.stories.v1.StoryService.VoteStoryNode:output_type -> dzeroth.stories.v1.VoteStoryNodeResponse
-	17, // 38: dzeroth.stories.v1.StoryService.ReportStoryNode:output_type -> dzeroth.stories.v1.ReportStoryNodeResponse
-	19, // 39: dzeroth.stories.v1.StoryService.GetContributorStats:output_type -> dzeroth.stories.v1.GetContributorStatsResponse
-	23, // 40: dzeroth.stories.v1.StoryService.ListMyStoryNodes:output_type -> dzeroth.stories.v1.ListMyStoryNodesResponse
-	25, // 41: dzeroth.stories.v1.StoryService.RecordStoryRead:output_type -> dzeroth.stories.v1.RecordStoryReadResponse
-	35, // [35:42] is the sub-list for method output_type
-	28, // [28:35] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	0,  // 0: dzeroth.stories.v1.LeadNote.reason:type_name -> dzeroth.stories.v1.StoryReason
+	3,  // 1: dzeroth.stories.v1.StorySummary.status:type_name -> dzeroth.stories.v1.StoryStatus
+	2,  // 2: dzeroth.stories.v1.StorySummary.story_type:type_name -> dzeroth.stories.v1.StoryType
+	7,  // 3: dzeroth.stories.v1.StorySummary.lead_note:type_name -> dzeroth.stories.v1.LeadNote
+	4,  // 4: dzeroth.stories.v1.StoryNode.phase:type_name -> dzeroth.stories.v1.StoryPhase
+	5,  // 5: dzeroth.stories.v1.StoryNode.status:type_name -> dzeroth.stories.v1.StoryNodeStatus
+	30, // 6: dzeroth.stories.v1.StoryNode.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 7: dzeroth.stories.v1.StoryNode.viewer_vote:type_name -> dzeroth.stories.v1.StoryVote
+	0,  // 8: dzeroth.stories.v1.StoryNode.reason:type_name -> dzeroth.stories.v1.StoryReason
+	31, // 9: dzeroth.stories.v1.StoryNode.author:type_name -> dzeroth.common.v1.AuthorSnapshot
+	1,  // 10: dzeroth.stories.v1.StoryNode.author_tier:type_name -> dzeroth.stories.v1.ContributorTier
+	8,  // 11: dzeroth.stories.v1.Story.summary:type_name -> dzeroth.stories.v1.StorySummary
+	30, // 12: dzeroth.stories.v1.Story.created_at:type_name -> google.protobuf.Timestamp
+	30, // 13: dzeroth.stories.v1.Story.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 14: dzeroth.stories.v1.GetStoryResponse.story:type_name -> dzeroth.stories.v1.Story
+	9,  // 15: dzeroth.stories.v1.GetStoryResponse.published:type_name -> dzeroth.stories.v1.StoryNode
+	9,  // 16: dzeroth.stories.v1.GetStoryResponse.pending:type_name -> dzeroth.stories.v1.StoryNode
+	2,  // 17: dzeroth.stories.v1.AddStoryNodeRequest.story_type:type_name -> dzeroth.stories.v1.StoryType
+	4,  // 18: dzeroth.stories.v1.AddStoryNodeRequest.phase:type_name -> dzeroth.stories.v1.StoryPhase
+	0,  // 19: dzeroth.stories.v1.AddStoryNodeRequest.reason:type_name -> dzeroth.stories.v1.StoryReason
+	8,  // 20: dzeroth.stories.v1.AddStoryNodeResponse.story:type_name -> dzeroth.stories.v1.StorySummary
+	9,  // 21: dzeroth.stories.v1.AddStoryNodeResponse.node:type_name -> dzeroth.stories.v1.StoryNode
+	6,  // 22: dzeroth.stories.v1.VoteStoryNodeRequest.vote:type_name -> dzeroth.stories.v1.StoryVote
+	9,  // 23: dzeroth.stories.v1.VoteStoryNodeResponse.node:type_name -> dzeroth.stories.v1.StoryNode
+	8,  // 24: dzeroth.stories.v1.VoteStoryNodeResponse.story:type_name -> dzeroth.stories.v1.StorySummary
+	21, // 25: dzeroth.stories.v1.GetContributorStatsResponse.stats:type_name -> dzeroth.stories.v1.ContributorStats
+	1,  // 26: dzeroth.stories.v1.ContributorStats.tier:type_name -> dzeroth.stories.v1.ContributorTier
+	1,  // 27: dzeroth.stories.v1.ContributorStats.next_tier:type_name -> dzeroth.stories.v1.ContributorTier
+	9,  // 28: dzeroth.stories.v1.MyStoryNode.node:type_name -> dzeroth.stories.v1.StoryNode
+	23, // 29: dzeroth.stories.v1.ListMyStoryNodesResponse.nodes:type_name -> dzeroth.stories.v1.MyStoryNode
+	9,  // 30: dzeroth.stories.v1.NoteToRate.node:type_name -> dzeroth.stories.v1.StoryNode
+	31, // 31: dzeroth.stories.v1.NoteToRate.post_author:type_name -> dzeroth.common.v1.AuthorSnapshot
+	28, // 32: dzeroth.stories.v1.ListNotesToRateResponse.notes:type_name -> dzeroth.stories.v1.NoteToRate
+	11, // 33: dzeroth.stories.v1.StoryService.GetStory:input_type -> dzeroth.stories.v1.GetStoryRequest
+	13, // 34: dzeroth.stories.v1.StoryService.AddStoryNode:input_type -> dzeroth.stories.v1.AddStoryNodeRequest
+	15, // 35: dzeroth.stories.v1.StoryService.VoteStoryNode:input_type -> dzeroth.stories.v1.VoteStoryNodeRequest
+	17, // 36: dzeroth.stories.v1.StoryService.ReportStoryNode:input_type -> dzeroth.stories.v1.ReportStoryNodeRequest
+	19, // 37: dzeroth.stories.v1.StoryService.GetContributorStats:input_type -> dzeroth.stories.v1.GetContributorStatsRequest
+	22, // 38: dzeroth.stories.v1.StoryService.ListMyStoryNodes:input_type -> dzeroth.stories.v1.ListMyStoryNodesRequest
+	25, // 39: dzeroth.stories.v1.StoryService.RecordStoryRead:input_type -> dzeroth.stories.v1.RecordStoryReadRequest
+	27, // 40: dzeroth.stories.v1.StoryService.ListNotesToRate:input_type -> dzeroth.stories.v1.ListNotesToRateRequest
+	12, // 41: dzeroth.stories.v1.StoryService.GetStory:output_type -> dzeroth.stories.v1.GetStoryResponse
+	14, // 42: dzeroth.stories.v1.StoryService.AddStoryNode:output_type -> dzeroth.stories.v1.AddStoryNodeResponse
+	16, // 43: dzeroth.stories.v1.StoryService.VoteStoryNode:output_type -> dzeroth.stories.v1.VoteStoryNodeResponse
+	18, // 44: dzeroth.stories.v1.StoryService.ReportStoryNode:output_type -> dzeroth.stories.v1.ReportStoryNodeResponse
+	20, // 45: dzeroth.stories.v1.StoryService.GetContributorStats:output_type -> dzeroth.stories.v1.GetContributorStatsResponse
+	24, // 46: dzeroth.stories.v1.StoryService.ListMyStoryNodes:output_type -> dzeroth.stories.v1.ListMyStoryNodesResponse
+	26, // 47: dzeroth.stories.v1.StoryService.RecordStoryRead:output_type -> dzeroth.stories.v1.RecordStoryReadResponse
+	29, // 48: dzeroth.stories.v1.StoryService.ListNotesToRate:output_type -> dzeroth.stories.v1.ListNotesToRateResponse
+	41, // [41:49] is the sub-list for method output_type
+	33, // [33:41] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_stories_v1_stories_proto_init() }
@@ -2028,14 +2362,14 @@ func file_dzeroth_stories_v1_stories_proto_init() {
 	if File_dzeroth_stories_v1_stories_proto != nil {
 		return
 	}
-	file_dzeroth_stories_v1_stories_proto_msgTypes[13].OneofWrappers = []any{}
+	file_dzeroth_stories_v1_stories_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_stories_v1_stories_proto_rawDesc), len(file_dzeroth_stories_v1_stories_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   19,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
