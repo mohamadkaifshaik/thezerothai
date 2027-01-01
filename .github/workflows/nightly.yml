@@ -182,6 +182,18 @@ jobs:
           version: ${{ env.RUST_VERSION }}
           targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
+      # Without it every run asks Maven Central for each file, and it may answer 429 for longer than Gradle keeps trying. Restored only:
+      # crypto-android saves it.
+      - name: Restore the Gradle cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-unit-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Install cargo-ndk
         run: |
           cargo install --locked --version 4.1.2 cargo-ndk
