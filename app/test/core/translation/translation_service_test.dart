@@ -68,6 +68,38 @@ void main() {
     expect(engine.untouched, isTrue);
   });
 
+  test('dictation turned on is enough, and turning either off closes '
+      'it', () async {
+    open(mode: SpeechMode.sttOnly);
+    Future<void> dictation(SpeechMode mode) => fake.dictation.change(
+      fake.dictation.value.copyWith(mode: mode, noticeAccepted: true),
+    );
+    await dictation(SpeechMode.dual);
+    expect(await translate('एक'), 'en:एक');
+    await fake.settings.change(
+      fake.settings.value.copyWith(mode: SpeechMode.dual),
+    );
+    expect(engine.open, hasLength(1));
+    await off();
+    expect(engine.open, isEmpty, reason: 'reading was turned off');
+    expect(await translate('दो'), 'en:दो', reason: 'dictation is still on');
+    await dictation(SpeechMode.sttOnly);
+    expect(engine.open, isEmpty);
+    expect(await translate('तीन'), isNull);
+  });
+
+  test('who agreed for one of them agreed for both', () async {
+    open(mode: SpeechMode.sttOnly, noticed: false);
+    expect(service.noticeAccepted, isFalse);
+    expect(await service.stored(), isEmpty);
+    expect(engine.untouched, isTrue);
+    await fake.dictation.change(
+      fake.dictation.value.copyWith(noticeAccepted: true),
+    );
+    expect(service.noticeAccepted, isTrue);
+    expect(await service.stored(), isNotEmpty);
+  });
+
   test('another pair closes the translator before the next opens', () async {
     open();
     await translate('एक');

@@ -1,16 +1,47 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:dzeroth/core/speech/speech_flow.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
+import 'package:dzeroth/core/speech/speech_segment.dart';
+import 'package:dzeroth/core/speech/speech_source.dart';
 import 'package:dzeroth/core/translation/speech_pipeline.dart';
 import 'package:dzeroth/core/translation/translation_engine.dart';
 import 'package:dzeroth/core/translation/translation_languages.dart';
 import 'package:dzeroth/core/translation/translation_settings.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes/fake_speech.dart';
 import '../../support/fakes/fake_translation.dart';
+
+/// Somebody at the microphone: says what it is told to, and never has a whole
+/// text.
+class _Live extends ChangeNotifier implements SpeechSource {
+  final feed = SegmentFeed();
+
+  /// [finished] sentences, and what is still said.
+  void say(List<String> finished, [String open = '']) {
+    feed.tell([
+      for (final (i, text) in [...finished, if (open.isNotEmpty) open].indexed)
+        SpeechSegment(
+          id: '$take-$i',
+          words: wordsOf(text),
+          detectedLang: 'hi',
+          isFinal: i < finished.length,
+        ),
+    ]);
+    notifyListeners();
+  }
+
+  @override
+  int get take => feed.take;
+  @override
+  List<SpeechSegment> get said => feed.said;
+  @override
+  Stream<SpeechSegment> get segments => feed.segments;
+  @override
+  SpeechDone? get done => null;
+}
 
 class _Cache implements TranslationCache {
   final kept = <String, List<String>>{};
@@ -400,5 +431,82 @@ void main() {
     expect(shown().first, ('एक।', null));
     expect(pipeline.value.stage, isA<TranslationOff>());
     expect(engine.untouched, isTrue);
+  });
+
+  group('live', () {
+    late _Live live;
+    late SpeechPipeline speaking;
+
+    /// Reading stays off: only the setting of who speaks is on.
+    Future<void> listen({
+      SpeechMode mode = SpeechMode.dual,
+      List<String> here = const ['hi', 'en'],
+    }) async {
+      open(mode: SpeechMode.sttOnly, here: here);
+      fake.dictation.value = fake.dictation.value.copyWith(
+        mode: mode,
+        noticeAccepted: true,
+      );
+      live = _Live();
+      speaking = SpeechPipeline(
+        live,
+        service: fake.service,
+        settings: fake.dictation,
+      );
+      addTearDown(speaking.dispose);
+      addTearDown(live.dispose);
+    }
+
+    List<(String, String?)> seen() => [
+      for (final s in speaking.value.segments) (s.sourceText, s.translatedText),
+    ];
+
+    test('follows the setting it was given, not that of reading', () async {
+      await listen();
+      live.say(['एक।'], 'दो');
+      await pumpEventQueue();
+      expect(seen(), [('एक।', 'en:एक।'), ('दो', null)]);
+      await fake.dictation.change(
+        fake.dictation.value.copyWith(mode: SpeechMode.sttOnly),
+      );
+      await pumpEventQueue();
+      expect(engine.open, isEmpty);
+      expect(speaking.value.stage, isA<TranslationOff>());
+    });
+
+    test('words the engine takes back are gone', () async {
+      await listen();
+      live.say([], 'दो');
+      await pumpEventQueue();
+      expect(seen(), [('दो', null)]);
+      live.say([]);
+      await pumpEventQueue();
+      expect(seen(), isEmpty);
+    });
+
+    test('what failed can go as it was said; the others are still '
+        'translated', () async {
+      await listen();
+      engine.fails.add('एक।');
+      live.say(['एक।', 'दो।']);
+      await pumpEventQueue();
+      expect(seen(), [('एक।', null), ('दो।', 'en:दो।')]);
+      speaking.takeAsSaid();
+      expect(seen().first, ('एक।', 'एक।'));
+      expect(speaking.value.stage, isA<TranslationRunning>());
+      live.say(['एक।', 'दो।', 'तीन।']);
+      await pumpEventQueue();
+      expect(seen().last, ('तीन।', 'en:तीन।'));
+    });
+
+    test('with no model, all that is final goes as it was said', () async {
+      await listen(here: const ['en']);
+      live.say(['एक।'], 'दो');
+      await pumpEventQueue();
+      expect(speaking.value.stage, isA<TranslationNeedsModels>());
+      speaking.takeAsSaid();
+      expect(seen(), [('एक।', 'एक।'), ('दो', null)]);
+      expect(speaking.value.stage, isA<TranslationNeedsModels>());
+    });
   });
 }

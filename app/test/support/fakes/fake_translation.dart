@@ -114,11 +114,18 @@ class FakeTranslation {
       targetLanguage: translationLanguageOf(target)!,
       noticeAccepted: noticed,
     );
-    service = TranslationService(engine, settings);
+    dictation = TranslationPreferences(
+      key: TranslationPreferences.dictationKey,
+      read: (key) async => stored[key],
+      write: (key, value) async => stored[key] = value,
+      device: () => const [Locale('hi')],
+    );
+    service = TranslationService(engine, settings, dictation: dictation);
   }
 
   final stored = <String, String>{};
   final FakeTranslationEngine engine;
   late final TranslationPreferences settings;
+  late final TranslationPreferences dictation;
   late final TranslationService service;
 }

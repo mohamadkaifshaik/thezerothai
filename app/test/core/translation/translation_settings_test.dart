@@ -59,7 +59,7 @@ void main() {
     final settings = open();
     await settings.change(settings.value.copyWith(mode: SpeechMode.dual));
     expect(settings.value.mode, SpeechMode.sttOnly);
-    kept[TranslationPreferences.key] =
+    kept[TranslationPreferences.readingKey] =
         '{"on":true,"source":true,"target":"en","notice":0}';
     final next = open();
     await next.load();
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('a choice made while it loads is not lost', () async {
-    kept[TranslationPreferences.key] =
+    kept[TranslationPreferences.readingKey] =
         '{"on":false,"source":true,"target":"en","notice":1}';
     final settings = open();
     final loading = settings.load();
@@ -81,7 +81,7 @@ void main() {
   test('what cannot be read or kept is the start again, without an '
       'error', () async {
     for (final text in ['', 'no json', '[]', '{"on":1}', '{"target":"xx"}']) {
-      kept[TranslationPreferences.key] = text;
+      kept[TranslationPreferences.readingKey] = text;
       final settings = open();
       await settings.load();
       expect(settings.value.mode, SpeechMode.sttOnly, reason: text);
@@ -97,5 +97,45 @@ void main() {
       broken.value.copyWith(mode: SpeechMode.dual, noticeAccepted: true),
     );
     expect(broken.value.mode, SpeechMode.dual, reason: 'for this session');
+  });
+
+  group('for dictation', () {
+    TranslationPreferences speaking(List<Locale> device) =>
+        TranslationPreferences(
+          key: TranslationPreferences.dictationKey,
+          read: (key) async => kept[key],
+          write: (key, value) async => kept[key] = value,
+          device: () => device,
+        );
+
+    test('a person speaks their language and wants another one', () {
+      for (final (device, target) in const [
+        ([Locale('hi', 'IN'), Locale('en')], 'en'),
+        ([Locale('ml')], 'en'),
+        ([Locale('en', 'IN'), Locale('hi', 'IN')], 'hi'),
+        ([Locale('en', 'IN'), Locale('pa'), Locale('ta')], 'ta'),
+        ([Locale('en')], 'en'),
+        (<Locale>[], 'en'),
+      ]) {
+        expect(
+          speaking(device).value.targetLanguage.code,
+          target,
+          reason: '$device',
+        );
+      }
+    });
+
+    test('is kept apart from reading', () async {
+      final reading = open();
+      final dictation = speaking(const [Locale('hi')]);
+      await dictation.change(
+        dictation.value.copyWith(mode: SpeechMode.dual, noticeAccepted: true),
+      );
+      await reading.load();
+      expect(reading.value.mode, SpeechMode.sttOnly);
+      final next = speaking(const [Locale('hi')]);
+      await next.load();
+      expect(next.value.mode, SpeechMode.dual);
+    });
   });
 }

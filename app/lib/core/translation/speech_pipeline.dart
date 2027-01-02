@@ -6,6 +6,7 @@ import '../speech/named_language.dart';
 import '../speech/speech_flow.dart';
 import '../speech/speech_languages.dart';
 import '../speech/speech_segment.dart';
+import '../speech/speech_source.dart';
 import 'translation_engine.dart';
 import 'translation_languages.dart';
 import 'translation_service.dart';
@@ -80,7 +81,7 @@ abstract interface class TranslationCache {
 
 /// Brings what is said and its translation together for the screen.
 ///
-/// The [SpeechFlow] is the only one that makes segments. This listens to them
+/// The [SpeechSource] is the only one that makes segments. This listens to them
 /// twice over: each one shows at once, and each final one is also translated
 /// and then takes its own place again, found by its id. A flow nobody looks at
 /// in this way works as ever.
@@ -88,35 +89,40 @@ abstract interface class TranslationCache {
 /// Speech to text only asks neither the cache nor ML Kit for anything.
 class SpeechPipeline extends ValueNotifier<SpeechView> {
   SpeechPipeline(
-    this._flow, {
+    this._source, {
     required this.service,
-    required TranslationCache cache,
+    TranslationCache? cache,
+    TranslationPreferences? settings,
   }) : _cache = cache,
-       _settings = service.settings.value,
+       _preferences = settings ?? service.settings,
+       _settings = (settings ?? service.settings).value,
        super(
          SpeechView(
            segments: const [],
-           mode: service.settings.value.mode,
-           target: service.settings.value.targetLanguage,
+           mode: (settings ?? service.settings).value.mode,
+           target: (settings ?? service.settings).value.targetLanguage,
            stage: const TranslationOff(),
          ),
        ) {
-    _take = _flow.take;
-    _hearing = _flow.segments.listen(_heard);
-    _flow.addListener(_moved);
-    service.settings.addListener(_chosen);
+    _take = _source.take;
+    _hearing = _source.segments.listen(_heard);
+    _source.addListener(_moved);
+    _preferences.addListener(_chosen);
     service.models.addListener(_modelsMoved);
     service.enter();
-    unawaited(service.settings.load());
+    unawaited(_preferences.load());
   }
 
-  final SpeechFlow _flow;
+  final SpeechSource _source;
   final TranslationService service;
-  final TranslationCache _cache;
+
+  /// Null for a text that is kept nowhere.
+  final TranslationCache? _cache;
+  final TranslationPreferences _preferences;
   late final StreamSubscription<SpeechSegment> _hearing;
   TranslationSettings _settings;
 
-  /// The text of the flow this is about (`SpeechFlow.take`).
+  /// The text of the source this is about (`SpeechSource.take`).
   late int _take;
 
   /// By id, in the order they were said.
@@ -147,7 +153,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   bool _closed = false;
 
   void _heard(SpeechSegment segment) {
-    if (_take != _flow.take) _forget();
+    if (_take != _source.take) _forget();
     // One of a text that is over, still on its way.
     if (!segment.id.startsWith('$_take-')) return;
     _segments[segment.id] = segment;
@@ -156,14 +162,17 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   }
 
   void _moved() {
-    if (_take != _flow.take) _forget();
+    if (_take != _source.take) _forget();
+    // Of somebody who still speaks, the engine may take words back.
+    final said = {for (final segment in _source.said) segment.id};
+    _segments.removeWhere((id, _) => !said.contains(id));
     _keep();
     _show();
   }
 
   void _chosen() {
     final before = _settings;
-    final now = _settings = service.settings.value;
+    final now = _settings = _preferences.value;
     if (before.isTranslationEnabled != now.isTranslationEnabled ||
         before.targetLanguage != now.targetLanguage) {
       _restart();
@@ -173,7 +182,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   }
 
   void _forget() {
-    _take = _flow.take;
+    _take = _source.take;
     _segments.clear();
     _restart();
   }
@@ -240,10 +249,10 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
     final run = _run;
     try {
       // Only a text that is complete can have been kept.
-      if (_flow.value is SpeechDone) {
-        final kept = await _cache.read(to);
+      if (_cache case final cache? when _source.done != null) {
+        final kept = await cache.read(to);
         if (_closed || run != _run) return;
-        final said = _flow.said;
+        final said = _source.said;
         if (kept != null && kept.length == said.length) {
           for (final (i, segment) in said.indexed) {
             _texts[segment.id] = kept[i];
@@ -303,12 +312,12 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   }
 
   void _keep() {
-    final done = _flow.value;
-    if (_kept || done is! SpeechDone || !_ready) return;
-    final texts = [for (final segment in _flow.said) ?_texts[segment.id]];
-    if (texts.isEmpty || texts.length != _flow.said.length) return;
+    final done = _source.done;
+    if (_kept || done == null || !_ready) return;
+    final texts = [for (final segment in _source.said) ?_texts[segment.id]];
+    if (texts.isEmpty || texts.length != _source.said.length) return;
     _kept = true;
-    unawaited(_cache.keep(done, _settings.targetLanguage, texts));
+    unawaited(_cache?.keep(done, _settings.targetLanguage, texts));
   }
 
   void _wait(List<TranslationLanguage> missing) {
@@ -359,12 +368,30 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
     _translate();
   }
 
+  /// The person takes what could not be translated as it was said: what failed,
+  /// or all that is final while there is no model.
+  void takeAsSaid() {
+    final ids = _failed.isNotEmpty
+        ? {..._failed}
+        : {
+            for (final segment in _segments.values)
+              if (segment.isFinal && !_texts.containsKey(segment.id))
+                segment.id,
+          };
+    for (final id in ids) {
+      if (_segments[id] case final segment?) _texts[id] = segment.sourceText;
+    }
+    if (_failed.isNotEmpty) _stage = const TranslationRunning();
+    _failed.clear();
+    _show();
+  }
+
   @override
   void dispose() {
     _closed = true;
     unawaited(_hearing.cancel());
-    _flow.removeListener(_moved);
-    service.settings.removeListener(_chosen);
+    _source.removeListener(_moved);
+    _preferences.removeListener(_chosen);
     service.models.removeListener(_modelsMoved);
     service.leave();
     super.dispose();
