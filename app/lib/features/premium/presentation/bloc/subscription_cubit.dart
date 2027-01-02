@@ -377,7 +377,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       return;
     }
     await _transact(uid, () async {
-      await (repository as HostedSubscriptionRepository).presentCustomerCenter(
+      await (repository as HostedSubscriptionRepository).openStoreSubscriptions(
         uid,
       );
       return const SubscriptionPurchaseResult(PurchaseDisposition.refreshed);

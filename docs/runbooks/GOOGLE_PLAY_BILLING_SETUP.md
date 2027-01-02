@@ -4,11 +4,16 @@ Status: implementation prepared; no Google Play app, real store product, credent
 RevenueCat real-store app or webhook has been created by this change. Live sales
 remain off until store setup, native testing and the gated dev deployment finish.
 
+This is one step of [putting the app on Google Play](play-store-launch.md), which says when to do it.
+
 ## 1. Create the Play app and subscription
 
 Use Google Play Console to complete developer verification and your payments
 profile. Create the Dzeroth app and upload a correctly signed Android App Bundle
-with package `com.dzeroth.dzeroth` to an appropriate testing track.
+with package `com.dzeroth.dzeroth` to an appropriate testing track. Upload only a
+bundle made by `release-prod.yml`. Its version code is the run number of that
+workflow, while builds from a computer carry a much higher one, and Play never
+accepts a lower number afterwards.
 
 On **Monetize with Play → Products → Subscriptions**, create a subscription and
 an auto-renewing **monthly** base plan. Review the price, countries, renewal terms,
@@ -184,10 +189,12 @@ The dev workflow enables this status-only UI with `BILLING_STATUS_ENABLED` when
 `DEV_BILLING_CONFIG_ENABLED=true`. With both that define and a public SDK key
 absent, billing stays dark as before.
 
-For Play license testing, use `SANDBOX`, an approved testing-track build, a dedicated
-license tester and a dedicated dev app account. Enable checkout only for that
+For Play license testing, use `SANDBOX`, a dedicated license tester and a dedicated
+dev app account. A license tester can buy from a debug build installed by USB, so
+a dev build never needs to go to Play. Enable checkout only for that
 validated configuration. Verify purchase, cancellation, pending payment, refresh,
-restore, Customer Center, renewal, expiry/refund, account switching and outage
+restore, **Manage subscription** (it opens Google Play on the Plus page), renewal,
+expiry/refund, account switching and outage
 recovery. A store success alone must never grant server access.
 
 `SANDBOX` selects backend receipt verification; it does not force Google Play to

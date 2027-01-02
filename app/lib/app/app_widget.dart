@@ -704,7 +704,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       widget.ownPrivacyStore ?? OwnPrivacyStore();
   late final ImagePickerService _imagePicker =
       widget.imagePicker ?? PlatformImagePickerService();
-  // The composer's camera tile and recent-photos strip: phones only.
+  // The composer's camera: phones only.
   late final CameraPhotoService? _camera = switch (_imagePicker) {
     final CameraPhotoService camera when _phonePlatform => camera,
     _ => null,

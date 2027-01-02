@@ -97,6 +97,9 @@ class MessageNotificationChannel(
         const val MESSAGES_CHANNEL_ID = "messages"
         const val MESSAGES_GROUP_KEY = "com.dzeroth.dzeroth.MESSAGES"
         const val EXTRA_CONVERSATION_ID = "conversationId"
+
+        /** `dz_notification` in colors.xml, which the manifest gives Firebase for the notifications it shows itself. */
+        const val NOTIFICATION_COLOR = 0xFF087066.toInt()
         private const val PREFS_NAME = "dzeroth_notif_actions"
         private const val PREVIEW_PREFS_NAME = "dzeroth_notif_previews"
         private const val KEY_PREVIEWS_OF = "previews_of"
@@ -220,14 +223,16 @@ class MessageNotificationChannel(
                 .build()
 
             val builder = NotificationCompat.Builder(context, MESSAGES_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(NOTIFICATION_COLOR)
                 .setStyle(style)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 // A lock screen set to hide sensitive content shows this one instead: no name, no text.
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(
                     NotificationCompat.Builder(context, MESSAGES_CHANNEL_ID)
-                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setColor(NOTIFICATION_COLOR)
                         .setContentTitle("New message")
                         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                         .build(),

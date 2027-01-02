@@ -70,7 +70,6 @@ dependencies:
   firebase_crashlytics: ^5.4.1
   firebase_analytics: ^12.6.1
   purchases_flutter: ^12.6.1
-  purchases_ui_flutter: ^12.6.1
   connectivity_plus: ^7.3.2
   dzmls_flutter:
     path: rust_builder

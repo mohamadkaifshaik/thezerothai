@@ -109,25 +109,58 @@ void main() {
     },
   );
 
-  test('only refusals before any charge allow a retry (Premium audit P2-6)', () {
-    for (final code in [
-      rc.PurchasesErrorCode.purchaseNotAllowedError,
-      rc.PurchasesErrorCode.purchaseInvalidError,
-      rc.PurchasesErrorCode.productNotAvailableForPurchaseError,
-      rc.PurchasesErrorCode.ineligibleError,
-      rc.PurchasesErrorCode.insufficientPermissionsError,
-      rc.PurchasesErrorCode.configurationError,
-    ]) {
-      expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isTrue);
-    }
-    for (final code in [
-      rc.PurchasesErrorCode.networkError,
-      rc.PurchasesErrorCode.unknownError,
-      rc.PurchasesErrorCode.storeProblemError,
-      rc.PurchasesErrorCode.productAlreadyPurchasedError,
-      rc.PurchasesErrorCode.operationAlreadyInProgressError,
-    ]) {
-      expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isFalse);
-    }
+  group('the store page to cancel on', () {
+    Uri page(TargetPlatform platform, List<String> products) =>
+        RevenueCatPurchaseGateway.storeSubscriptionsUri(platform, products);
+
+    test('is Google Play\'s page of the one Plus subscription', () {
+      expect(
+        page(TargetPlatform.android, ['plus:monthly']).toString(),
+        'https://play.google.com/store/account/subscriptions'
+        '?sku=plus&package=com.dzeroth.dzeroth',
+      );
+    });
+
+    test('names no subscription where several could be meant', () {
+      expect(
+        page(TargetPlatform.android, [
+          'plus:monthly',
+          'old:monthly',
+        ]).queryParameters,
+        {'package': 'com.dzeroth.dzeroth'},
+      );
+    });
+
+    test('is the App Store\'s on an iPhone', () {
+      expect(
+        page(TargetPlatform.iOS, ['plus_monthly']).toString(),
+        'https://apps.apple.com/account/subscriptions',
+      );
+    });
   });
+
+  test(
+    'only refusals before any charge allow a retry (Premium audit P2-6)',
+    () {
+      for (final code in [
+        rc.PurchasesErrorCode.purchaseNotAllowedError,
+        rc.PurchasesErrorCode.purchaseInvalidError,
+        rc.PurchasesErrorCode.productNotAvailableForPurchaseError,
+        rc.PurchasesErrorCode.ineligibleError,
+        rc.PurchasesErrorCode.insufficientPermissionsError,
+        rc.PurchasesErrorCode.configurationError,
+      ]) {
+        expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isTrue);
+      }
+      for (final code in [
+        rc.PurchasesErrorCode.networkError,
+        rc.PurchasesErrorCode.unknownError,
+        rc.PurchasesErrorCode.storeProblemError,
+        rc.PurchasesErrorCode.productAlreadyPurchasedError,
+        rc.PurchasesErrorCode.operationAlreadyInProgressError,
+      ]) {
+        expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isFalse);
+      }
+    },
+  );
 }

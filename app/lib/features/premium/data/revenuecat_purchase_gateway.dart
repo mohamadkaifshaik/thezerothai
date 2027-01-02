@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
-import 'package:purchases_ui_flutter/purchases_ui_flutter.dart' as ui;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../domain/subscription_models.dart';
 import '../domain/subscription_catalog.dart';
@@ -17,6 +17,7 @@ class RevenueCatPurchaseGateway
         SubscriptionHostedUiGateway,
         SubscriptionStoreObserver {
   static const proEntitlement = 'dzeroth_pro';
+  static const _androidPackage = 'com.dzeroth.dzeroth';
 
   /// Public SDK key is selected per build/platform; never use a secret API key.
   factory RevenueCatPurchaseGateway.fromEnvironment() {
@@ -88,11 +89,6 @@ class RevenueCatPurchaseGateway
     return rc.Purchases.getCustomerInfo();
   }
 
-  void _requireNativeUi() {
-    _requireIdentity();
-    if (kIsWeb) throw UnsupportedError('Native billing UI unavailable on Web');
-  }
-
   /// A reviewed monthly Plus product. The store's price is the price: it used
   /// to have to equal the app's ₹99 preview exactly, so a Play Console price
   /// change turned checkout off until an app release (Premium audit P2-7).
@@ -100,10 +96,33 @@ class RevenueCatPurchaseGateway
       _monthlyProducts[product.identifier] == SubscriptionTier.plus &&
       product.subscriptionPeriod == 'P1M';
 
+  /// Google Play asks for a way to cancel in the app, and takes a link to its
+  /// own page. RevenueCat's Customer Center would need a paid RevenueCat plan.
   @override
-  Future<void> presentCustomerCenter() async {
-    _requireNativeUi();
-    await ui.RevenueCatUI.presentCustomerCenter();
+  Future<void> openStoreSubscriptions() async {
+    final opened = await launchUrl(
+      storeSubscriptionsUri(defaultTargetPlatform, _monthlyProducts.keys),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) throw StateError('The store page did not open');
+  }
+
+  /// The store's page for the Plus subscription: that one where a single
+  /// product is sold, the list of all subscriptions otherwise. A Play product
+  /// is `subscription:basePlan`, and Play's page knows the subscription.
+  @visibleForTesting
+  static Uri storeSubscriptionsUri(
+    TargetPlatform platform,
+    Iterable<String> products,
+  ) {
+    if (platform == TargetPlatform.iOS) {
+      return Uri.https('apps.apple.com', '/account/subscriptions');
+    }
+    final skus = {for (final product in products) product.split(':').first};
+    return Uri.https('play.google.com', '/store/account/subscriptions', {
+      if (skus.length == 1) 'sku': skus.single,
+      'package': _androidPackage,
+    });
   }
 
   @override

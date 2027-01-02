@@ -2,9 +2,10 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Android 13+ runtime permission asked by the in-app push prompt. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- The composer's recent-photos strip (photo_manager). Images only; the plugin adds READ_EXTERNAL_STORAGE up to API 32. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+    <!-- Photos come from the system photo picker, which needs no permission. Google Play allows broad photo access only where that
+         picker cannot do the job, and for a post it can. photo_manager (iOS) merges the storage permission in.
+         test/guards/media_permission_guard_test.dart keeps all of them out. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
     <!-- TEL-3 (ADR-0032): the Analytics SDK merges the advertising-ID permission in; we never read the ad ID. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
     <!-- TEL-17 (ADR-0032, TEL-10 M-1): the Analytics SDK also merges in the AdServices permissions; we use neither. -->
@@ -63,6 +64,13 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="social" />
+        <!-- The status bar draws only an icon's transparency: the launcher icon, a full square, would be a white block. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/dz_notification" />
         <!-- TEL-3 (ADR-0032 A5): telemetry is off natively. TEL-4's Dart gate turns it on only
              for a consenting user behind the flag. Use the _enabled keys, never the permanent-deactivate key
              (that one cannot be undone at runtime). -->

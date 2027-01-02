@@ -23,6 +23,9 @@ const identitySessionsUsage = `  opsctl identity sessions clear-cut --project P 
                           only: paste it into the incident record.
 `
 
+// identityUsage is every `opsctl identity` command.
+const identityUsage = identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + identityDeleteUsage + identityReturnRateUsage
+
 // sessionCutClearer is identity.FirestoreRepo's ClearSessionCut (the identity module owns users/{uid}; opsctl never writes
 // the document itself).
 type sessionCutClearer interface {
@@ -30,10 +33,10 @@ type sessionCutClearer interface {
 }
 
 // identityCommand dispatches `opsctl identity sessions ...`, `opsctl identity auth-baseline ...`,
-// `opsctl identity brand-verify|brand-unverify ...` and `opsctl identity return-rate ...`.
+// `opsctl identity brand-verify|brand-unverify ...`, `opsctl identity delete-account ...` and `opsctl identity return-rate ...`.
 func identityCommand(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, open opener, now func() time.Time) int {
 	if len(args) < 1 {
-		fmt.Fprintf(errOut, "usage:\n%s%s%s%s", identitySessionsUsage, identityAuthBaselineUsage, identityBrandUsage, identityReturnRateUsage)
+		fmt.Fprintf(errOut, "usage:\n%s", identityUsage)
 		return 2
 	}
 	switch args[0] {
@@ -43,10 +46,12 @@ func identityCommand(ctx context.Context, args []string, in io.Reader, out, errO
 		return identityAuthBaselineCommand(ctx, args[1:], in, out, errOut, open, now)
 	case "brand-verify", "brand-unverify":
 		return identityBrandCommand(ctx, args[0], args[1:], in, out, errOut, open, now)
+	case "delete-account":
+		return identityDeleteCommand(ctx, args[1:], in, out, errOut, open, now)
 	case "return-rate":
 		return identityReturnRateCommand(ctx, args[1:], out, errOut, open, now)
 	default:
-		fmt.Fprintf(errOut, "usage:\n%s%s%s%s", identitySessionsUsage, identityAuthBaselineUsage, identityBrandUsage, identityReturnRateUsage)
+		fmt.Fprintf(errOut, "usage:\n%s", identityUsage)
 		return 2
 	}
 }

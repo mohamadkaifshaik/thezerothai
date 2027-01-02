@@ -213,14 +213,13 @@ class ServerSubscriptionRepository
   bool get hasStoreUi => _gateway is SubscriptionHostedUiGateway;
 
   @override
-  Future<void> presentCustomerCenter(String uid) => _run(uid, (check) async {
+  Future<void> openStoreSubscriptions(String uid) => _run(uid, (check) async {
     final gateway = _gateway;
     if (gateway is! SubscriptionHostedUiGateway) {
       throw UnsupportedError('Subscription management unavailable');
     }
-    await _identify(check);
     _offerings = const [];
-    await (gateway as SubscriptionHostedUiGateway).presentCustomerCenter();
+    await (gateway as SubscriptionHostedUiGateway).openStoreSubscriptions();
     check();
   });
 }

@@ -47,7 +47,7 @@ class _Gateway
   PurchaseDisposition restoreDisposition = PurchaseDisposition.verifying;
 
   @override
-  Future<void> presentCustomerCenter() async {
+  Future<void> openStoreSubscriptions() async {
     calls.add('manage');
   }
 
@@ -205,12 +205,18 @@ void main() {
 
   test('management remains available with sales disabled', () async {
     source.sales = false;
-    await repository.presentCustomerCenter('a');
-    expect(gateway.calls, ['identify', 'manage']);
+    await repository.openStoreSubscriptions('a');
+    expect(gateway.calls, ['manage']);
+  });
+
+  test('people can reach the store page while billing is down', () async {
+    source.identity = 'invalid-store-identity';
+    await repository.openStoreSubscriptions('a');
+    expect(gateway.calls, ['manage']);
   });
 
   test('closing management on a free account still permits checkout', () async {
-    await repository.presentCustomerCenter('a');
+    await repository.openStoreSubscriptions('a');
     expect(await repository.getOfferings('a'), [_offer]);
     await repository.purchase('a', _offer);
     expect(gateway.calls.where((call) => call == 'purchase'), hasLength(1));

@@ -37,7 +37,9 @@ class PurchaseNotStartedException implements Exception {
 }
 
 abstract interface class SubscriptionHostedUiGateway {
-  Future<void> presentCustomerCenter();
+  /// The store's own subscriptions page. It asks nothing of the provider, so
+  /// people can cancel while RevenueCat or our server is unreachable.
+  Future<void> openStoreSubscriptions();
 }
 
 /// A gateway whose store SDK keeps watching transactions once it is
