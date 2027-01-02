@@ -22,7 +22,7 @@ class TranslationService {
   }
 
   final TranslationEngine _engine;
-  final ValueListenable<TranslationSettings> settings;
+  final TranslationPreferences settings;
 
   /// How long it keeps the models in memory without work, like the speech
   /// engine.

@@ -159,6 +159,8 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
   int get take => _take;
   int _take = 0;
 
+  /// The segments of this [take] so far.
+  List<SpeechSegment> get said => _said;
   List<SpeechSegment> _said = const [];
   final _segments = StreamController<SpeechSegment>.broadcast();
 
