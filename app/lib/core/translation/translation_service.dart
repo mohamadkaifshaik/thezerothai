@@ -176,10 +176,16 @@ class TranslationService {
   Future<void> _do(_Job job) async {
     if (!job.wanted()) return job.answer.complete();
     final run = _run;
+    final late = Completer<String?>();
+    final patience = Timer(_patience, () {
+      _letGo();
+      late.completeError(const TranslationException(TranslationProblem.failed));
+    });
     try {
       final text = await Future.any([
         _answer(job, run),
         _closing.future.then((_) => null),
+        late.future,
       ]);
       job.answer.complete(run == _run ? text : null);
     } on Object catch (e) {
@@ -189,6 +195,8 @@ class TranslationService {
             ? e
             : const TranslationException(TranslationProblem.failed),
       );
+    } finally {
+      patience.cancel();
     }
   }
 
@@ -202,15 +210,7 @@ class TranslationService {
       _translator = _engine.openTranslator(job.from, job.to);
       _pair = (job.from, job.to);
     }
-    return _translator!
-        .translate(job.text)
-        .timeout(
-          _patience,
-          onTimeout: () {
-            if (run == _run) _letGo();
-            throw const TranslationException(TranslationProblem.failed);
-          },
-        );
+    return _translator!.translate(job.text);
   }
 
   void _letGo() {
