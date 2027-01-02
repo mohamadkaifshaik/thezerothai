@@ -31,6 +31,7 @@ import '../core/session/account_session_reset.dart';
 import '../core/session/public_id_transition.dart';
 import '../core/session/user_ids.dart';
 import '../core/speech/speech_service.dart';
+import '../core/translation/translation_service.dart';
 import '../features/posts/domain/viewer_author_snapshot.dart';
 import '../core/share/share_links.dart';
 import '../core/storage/app_database.dart';
@@ -217,6 +218,7 @@ class AppWidget extends StatefulWidget {
     this.groupChats,
     this.chatMedia,
     this.speech,
+    this.translation,
     this.chatTranscripts,
     this.messageHistory,
     this.messageBackup,
@@ -257,6 +259,9 @@ class AppWidget extends StatefulWidget {
   /// `local_video_captions`, `local_dictation`), and the voice messages it wrote
   /// down; null in tests that never hear anything.
   final SpeechService? speech;
+
+  /// The translation of what was written down (flag `local_translation`).
+  final TranslationService? translation;
   final ChatTranscripts? chatTranscripts;
 
   /// Where encrypted messages can be kept.
@@ -1336,6 +1341,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         ],
         if (widget.speech case final speech?)
           RepositoryProvider<SpeechService>.value(value: speech),
+        if (widget.translation case final translation?)
+          RepositoryProvider<TranslationService>.value(value: translation),
         if (widget.chatTranscripts case final transcripts?)
           RepositoryProvider<ChatTranscripts>.value(value: transcripts),
         RepositoryProvider.value(value: widget.moderationRepository),
