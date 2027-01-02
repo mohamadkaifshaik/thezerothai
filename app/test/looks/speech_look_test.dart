@@ -6,6 +6,7 @@ import 'package:dzeroth/core/speech/speech_flow.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
 import 'package:dzeroth/core/speech/speech_service.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/translation/translation_languages.dart';
 import 'package:dzeroth/core/translation/translation_service.dart';
 import 'package:dzeroth/core/translation/translation_settings.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
@@ -26,6 +27,7 @@ import 'package:dzeroth/shared/widgets/primitives/inputs/app_search_box.dart';
 import 'package:dzeroth/shared/widgets/speech/dictation_button.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_language_sheet.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_setup_sheet.dart';
+import 'package:dzeroth/shared/widgets/speech/translation_model_sheet.dart';
 import 'package:dzeroth/shared/widgets/speech/translation_sheet.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -505,6 +507,116 @@ void main() {
       unawaited(showTranslationSheet(page, translation.service));
       await tester.pumpAndSettle();
     }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText, kDesktopDark]);
+  }
+
+  // Spanish at the microphone, English in the field: once while it is said, and
+  // once with a sentence that failed after the microphone went off.
+  for (final (name, fails) in const [
+    ('dictation_translation', false),
+    ('dictation_translation_failed', true),
+  ]) {
+    pictureScreen(name, (tester, look) async {
+      final speech = FakeSpeech(
+        here: packsFor(['es']),
+        spoken: const [Locale('es')],
+      );
+      final translation = FakeTranslation(here: ['es', 'en']);
+      translation.dictation.value = translation.dictation.value.copyWith(
+        mode: SpeechMode.dual,
+        noticeAccepted: true,
+      );
+      if (fails) translation.engine.fails.add('Estoy en la estación.');
+      final message = TextEditingController();
+      await show(
+        tester,
+        look,
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<SpeechService>.value(value: speech.service),
+            RepositoryProvider<TranslationService>.value(
+              value: translation.service,
+            ),
+          ],
+          child: BlocProvider<OnboardingBloc>.value(
+            value: onboardingWithFlags({
+              kFeatureLocalDictation,
+              kFeatureLocalTranslation,
+            }),
+            child: Column(
+              children: [
+                const Spacer(),
+                MessageInputBar(
+                  controller: message,
+                  hintText: 'Message',
+                  onChanged: (_) {},
+                  onSubmit: () {},
+                  draft: analyzeMessageDraft('On my way', encrypted: true),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      Future<void> beat() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      }
+
+      await tester.tap(find.byKey(DictationButton.buttonKey));
+      await beat();
+      message.text = fails ? '' : 'Hi Asha!';
+      await tester.pump(const Duration(seconds: 1));
+      speech.engine.live!.add((
+        finished: fails ? wordsOf('Estoy en la estación.') : const [],
+        open: fails ? '' : 'Estoy en la estación y el tren llega',
+      ));
+      await beat();
+      if (fails) {
+        await tester.tap(find.byKey(DictationButton.buttonKey));
+        await beat();
+      }
+      await tester.runAsync(
+        () => precacheImage(
+          tester.widget<Image>(find.byType(Image).last).image,
+          tester.element(find.byType(Image).last),
+        ),
+      );
+      await beat();
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+    }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText]);
+  }
+
+  for (final (name, open) in <(String, Future<void> Function(BuildContext))>[
+    (
+      'dictation_translation_sheet',
+      (page) => showDictationTranslationSheet(
+        page,
+        FakeTranslation(noticed: false).service,
+      ),
+    ),
+    (
+      'dictation_translation_models',
+      (page) => showTranslationModelSheet(page, FakeTranslation().service, [
+        translationLanguageOf('hi')!,
+      ], onMobileData: true),
+    ),
+  ]) {
+    pictureScreen(name, (tester, look) async {
+      late BuildContext page;
+      await show(
+        tester,
+        look,
+        Builder(
+          builder: (context) {
+            page = context;
+            return const SizedBox.expand();
+          },
+        ),
+      );
+      unawaited(open(page));
+      await tester.pumpAndSettle();
+    }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText]);
   }
 }
 

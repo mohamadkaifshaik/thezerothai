@@ -164,12 +164,16 @@ class TranslationStageView extends StatelessWidget {
     required this.view,
     required this.color,
     this.onMobileData = false,
+    this.more = const [],
   });
 
   final SpeechPipeline pipeline;
   final SpeechView view;
   final Color color;
   final bool onMobileData;
+
+  /// What else can be done where something stands in the way.
+  final List<(String, VoidCallback)> more;
 
   @override
   Widget build(BuildContext context) {
@@ -183,8 +187,14 @@ class TranslationStageView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(liveRegion: true, child: Text(text, style: style)),
-        for (final (label, onTap) in actions)
-          SpeechAction(label: label, color: color, onTap: onTap),
+        if (actions.isNotEmpty)
+          Wrap(
+            spacing: AppSpacing.md,
+            children: [
+              for (final (label, onTap) in [...actions, ...more])
+                SpeechAction(label: label, color: color, onTap: onTap),
+            ],
+          ),
       ],
     );
     Widget waits(String text) => Row(

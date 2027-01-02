@@ -101,12 +101,14 @@ class DictationPill extends StatelessWidget {
             ),
           ),
         if (asks || busy)
-          TranslationStageView(pipeline: pipeline, view: view, color: color),
-        if (asks && waiting.isNotEmpty)
-          SpeechAction(
-            label: TranslationCopy.asSaid,
+          TranslationStageView(
+            pipeline: pipeline,
+            view: view,
             color: color,
-            onTap: dictation.takeAsSaid,
+            more: [
+              if (waiting.isNotEmpty)
+                (TranslationCopy.asSaid, dictation.takeAsSaid),
+            ],
           ),
         const SizedBox(height: AppSpacing.xs),
         GoogleTranslateBadge(textColor: color),

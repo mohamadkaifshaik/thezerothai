@@ -307,6 +307,11 @@ void main() {
     expect(field.text, 'en:मैं यहाँ');
     expect(find.text('Urdu → English'), findsOneWidget);
     expect(speech.mic.on, isTrue);
+    await hear(tester, open: 'آؤ');
+    expect(
+      tester.widget<Text>(find.text('آؤ')).textDirection,
+      TextDirection.rtl,
+    );
   });
 
   testWidgets('another message in the field ends it', (tester) async {
