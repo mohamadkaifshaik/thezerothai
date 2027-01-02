@@ -59,8 +59,9 @@ bucket.
 What it is: [design/ON_DEVICE_TRANSLATION.md](../design/ON_DEVICE_TRANSLATION.md). The flag is `local_translation`; it shows nothing
 without the flags above. **To stop it:** turn the flag off. People can still delete the models in Settings.
 
-**The library is in every Android app from the release that brings it, flag on or off:** about 7 MB more to download. So do step 1
-before that release, not only before the flag.
+**The library is in every Android app from the release that brings it, flag on or off.** So do step 1 before that release, not only
+before the flag. An arm64 phone downloads 27.3 MB instead of 20.2 MB, a third more (measured with `bundletool get-size` on the commits
+before and after). The bundle itself grew by 40 MB: Google Play gets the library once more as debug symbols, which no phone downloads.
 
 ### Look at it on a phone first
 

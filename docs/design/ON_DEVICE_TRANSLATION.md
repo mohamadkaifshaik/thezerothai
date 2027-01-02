@@ -37,7 +37,8 @@ Azerbaijani and Amharic. The app names the language and keeps the transcript.
   translation is never on before the person read this and chose it (`TranslationSettings.noticeAccepted`), also in encrypted
   chats. This is the one exception to the rule of the speech features that not even the language leaves the device.
 - **Nothing runs for who does not want it.** In the mode Transcript the app makes no call to ML Kit. Its library still starts with
-  the app on Android, like every ML Kit library: the plugin needs that.
+  the app on Android, like every ML Kit library: the plugin needs that. And it makes the download 7 MB larger for everybody, a third
+  more than without it.
 - **Only finished sentences are translated.** What may still change shows, and waits.
 - **Dictation: only messages.** Once sent, the reader sees the text without Google's badge. In a private message it is the person's own
   text, which they saw and could change before. A post, a reply or an article is read by many, and has a page on the web, where Google
