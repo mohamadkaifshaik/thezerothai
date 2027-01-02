@@ -980,6 +980,7 @@ class _DriftVaultTx implements VaultTx {
     String messageId, {
     required Uint8List payload,
     required int storedAtMicros,
+    bool sameWords = false,
   }) async {
     _check();
     final sealed = await _vault._seal(_tTranscripts, 'payload', [
@@ -1006,6 +1007,7 @@ class _DriftVaultTx implements VaultTx {
       updateKind: UpdateKind.insert,
     );
     if (kept == 0) return false;
+    if (sameWords) return true;
     // Its block has the old words, or none. The others in it go into a new one
     // as well, or they would not be found any more.
     const block =

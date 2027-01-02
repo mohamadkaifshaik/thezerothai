@@ -7,11 +7,20 @@ import '../../../core/speech/speech_engine.dart';
 /// vault beside the message (`vault_transcripts`). Made on this device from the
 /// opened sound; nobody else has it. Holds text: no `toString`.
 class VoiceTranscript {
-  const VoiceTranscript({required this.languageCode, required this.words});
+  const VoiceTranscript({
+    required this.languageCode,
+    required this.words,
+    this.translations = const {},
+  });
 
   /// The `SpeechLanguage.code` it was written in.
   final String languageCode;
   final List<SpeechWord> words;
+
+  /// What it says in other languages, by `TranslationLanguage.code`, the newest
+  /// last: a text for each segment of [words]. Made here as well, so that it is
+  /// not translated again each time it shows. An older app does not see them.
+  final Map<String, List<String>> translations;
 
   String get text => speechText(words);
 
@@ -22,8 +31,31 @@ class VoiceTranscript {
 
   static const _version = 1;
 
-  /// `{"v":1,"l":"hi","w":[["…",0,320,false]]}` with the words of the first
-  /// [maxText] of text.
+  /// A person reads in one language, or in a few.
+  static const _mostTranslations = 3;
+
+  /// This one with [texts] as its translation into [target]. Without it when
+  /// they are longer than a transcript may be.
+  VoiceTranscript withTranslation(String target, List<String> texts) {
+    final length = texts.fold(0, (sum, text) => sum + text.length);
+    final all = [
+      for (final MapEntry(:key, :value) in translations.entries)
+        if (key != target) (key, value),
+      if (length <= maxText) (target, texts),
+    ];
+    final tooMany = all.length - _mostTranslations;
+    return VoiceTranscript(
+      languageCode: languageCode,
+      words: words,
+      translations: {
+        for (final (key, value) in all.skip(tooMany > 0 ? tooMany : 0))
+          key: value,
+      },
+    );
+  }
+
+  /// `{"v":1,"l":"hi","w":[["…",0,320,false]],"t":{"en":["…"]}}` with the words
+  /// of the first [maxText] of text, and `t` only when there is one.
   Uint8List encode() {
     var length = 0;
     return Uint8List.fromList(
@@ -37,6 +69,7 @@ class VoiceTranscript {
             ))
               [w.text, w.startMs, w.endMs, w.join],
           ],
+          if (translations.isNotEmpty) 't': translations,
         }),
       ),
     );
@@ -46,7 +79,8 @@ class VoiceTranscript {
   /// again then.
   static VoiceTranscript? decode(Uint8List bytes) {
     try {
-      if (jsonDecode(utf8.decode(bytes)) case {
+      final kept = jsonDecode(utf8.decode(bytes));
+      if (kept case {
         'v': _version,
         'l': final String language,
         'w': final List<dynamic> words,
@@ -62,12 +96,26 @@ class VoiceTranscript {
                 join: w[3] as bool,
               ),
           ],
+          translations: _translationsOf(kept['t']),
         );
       }
     } on Object {
       // Falls through: no transcript.
     }
     return null;
+  }
+
+  /// None when they are damaged: they are made again then.
+  static Map<String, List<String>> _translationsOf(Object? kept) {
+    if (kept is! Map<String, dynamic>) return const {};
+    final out = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in kept.entries) {
+      if (value is! List || value.any((text) => text is! String)) {
+        return const {};
+      }
+      out[key] = value.cast<String>();
+    }
+    return out;
   }
 }
 

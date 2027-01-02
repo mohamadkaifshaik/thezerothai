@@ -89,4 +89,48 @@ void main() {
     expect(await store.chatLanguage(chat), isNull);
     await store.setChatLanguage(chat, speechLanguageOf('pa')!);
   });
+
+  Future<void> translated(VoiceTranscript of, [String text = 'Hello']) =>
+      store.keepTranslation(chat, 'm1', of: of, target: 'en', texts: [text]);
+
+  test('a translation is kept with the words it was made of', () async {
+    await message('c1', 'm1');
+    await store.keep(chat, 'm1', said);
+    await translated(said);
+    final back = (await store.read(chat, 'm1'))!;
+    expect(back.translations['en'], ['Hello']);
+    expect(back.text, 'ਸਤ');
+  });
+
+  test('a translation of other words, or of none, is not', () async {
+    await message('c1', 'm1');
+    await translated(said);
+    expect(await store.read(chat, 'm1'), isNull);
+    await store.keep(
+      chat,
+      'm1',
+      const VoiceTranscript(
+        languageCode: 'hi',
+        words: [(text: 'सत', startMs: 0, endMs: 200, join: false)],
+      ),
+    );
+    await translated(said);
+    expect((await store.read(chat, 'm1'))!.translations, isEmpty);
+  });
+
+  test('a translation goes when the message is written down again', () async {
+    await message('c1', 'm1');
+    await store.keep(chat, 'm1', said);
+    await translated(said);
+    await store.keep(chat, 'm1', said);
+    expect((await store.read(chat, 'm1'))!.translations, isEmpty);
+  });
+
+  test(
+    'a translation that cannot be kept is no error: it is made again',
+    () async {
+      await session.close();
+      await translated(said);
+    },
+  );
 }

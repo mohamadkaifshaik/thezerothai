@@ -65,4 +65,61 @@ void main() {
     final t = VoiceTranscript(languageCode: 'en', words: [_word('secret', 0)]);
     expect('$t', isNot(contains('secret')));
   });
+
+  group('translations', () {
+    VoiceTranscript said() => VoiceTranscript(
+      languageCode: 'hi',
+      words: [_word('नमस्ते।', 0), _word('आओ।', 400)],
+    );
+
+    test('come back by language, and the words stay as they were', () {
+      final back = VoiceTranscript.decode(
+        said().withTranslation('en', ['Hello.', 'Come.']).encode(),
+      )!;
+      expect(back.translations, {
+        'en': ['Hello.', 'Come.'],
+      });
+      expect(back.words, said().words);
+      expect(said().translations, isEmpty);
+    });
+
+    test('one without any is written as before', () {
+      expect(utf8.decode(said().encode()), isNot(contains('"t"')));
+    });
+
+    test('the last three languages are kept', () {
+      var now = said();
+      for (final target in ['en', 'ta', 'fr', 'en', 'de']) {
+        now = now.withTranslation(target, [target]);
+      }
+      expect(VoiceTranscript.decode(now.encode())!.translations, {
+        'fr': ['fr'],
+        'en': ['en'],
+        'de': ['de'],
+      });
+    });
+
+    test('one longer than a transcript may be is not kept', () {
+      final long = said().withTranslation('en', [
+        'x' * VoiceTranscript.maxText,
+        'y',
+      ]);
+      expect(long.translations, isEmpty);
+    });
+
+    test('damaged ones cost only themselves', () {
+      for (final bad in ['7', '{"en":7}', '{"en":[7]}', '[]']) {
+        final back = VoiceTranscript.decode(
+          utf8.encode('{"v":1,"l":"hi","w":[["a",0,1,false]],"t":$bad}'),
+        );
+        expect(back?.text, 'a', reason: bad);
+        expect(back?.translations, isEmpty, reason: bad);
+      }
+    });
+
+    test('a search does not look into them', () {
+      final kept = said().withTranslation('en', ['Hello.', 'Come.']).encode();
+      expect(textWith('hello', typed: '', transcript: kept), isNull);
+    });
+  });
 }
