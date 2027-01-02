@@ -39,6 +39,9 @@ class FakeSpeechEngine implements SpeechEngine {
   Completer<void>? hold;
   bool fails = false;
 
+  /// [transcribe] fails after its first word.
+  bool breaks = false;
+
   final listened = <Float32List>[];
   final transcribed = <SpeechLanguage>[];
   int stopped = 0;
@@ -69,6 +72,7 @@ class FakeSpeechEngine implements SpeechEngine {
     try {
       yield (done: 0.4, words: words.take(1).toList());
       await hold?.future;
+      if (breaks) throw const SpeechEngineException();
       yield (done: 1, words: words);
       finished = true;
     } finally {

@@ -179,6 +179,26 @@ void main() {
     });
   });
 
+  test('with the same words, the search needs not look at it again', () async {
+    await tx((tx) => tx.putMessage(_message('voice')));
+    await put('voice', 'namaste');
+    await index();
+    final before = await vault.searchBlocks('c1');
+    final kept = await tx(
+      (tx) => tx.putTranscript(
+        'c1',
+        'voice',
+        payload: _b('namaste and its translation'),
+        storedAtMicros: 8,
+        sameWords: true,
+      ),
+    );
+    expect(kept, isTrue);
+    expect(await said('voice'), 'namaste and its translation');
+    expect(before, isNotEmpty);
+    expect(await vault.searchBlocks('c1'), before);
+  });
+
   test(
     'the longest transcript fits into a block that is almost full',
     () async {

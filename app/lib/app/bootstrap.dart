@@ -980,10 +980,12 @@ Future<Widget> bootstrap(
     database: database,
     projectId: firebaseApp.options.projectId,
   );
+  final translation = buildTranslation(database: database);
   final chatTranscripts = chatMedia == null
       ? null
       : buildChatTranscripts(
           speech: speech,
+          translation: translation,
           images: chatMedia.images,
           vaultSession: vaultSession,
         );
@@ -1143,6 +1145,7 @@ Future<Widget> bootstrap(
     groupChats: groupChats,
     chatMedia: chatMedia,
     speech: speech,
+    translation: translation,
     chatTranscripts: chatTranscripts,
     messageHistory: messageHistory,
     messageBackup: messageBackup,

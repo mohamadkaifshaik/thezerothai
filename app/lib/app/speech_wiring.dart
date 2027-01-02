@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:http/http.dart' as http;
@@ -12,6 +13,9 @@ import '../core/speech/speech_packs.dart';
 import '../core/speech/speech_service.dart';
 import '../core/speech/spoken_languages.dart';
 import '../core/storage/app_database.dart';
+import '../core/translation/translation_engine.dart';
+import '../core/translation/translation_service.dart';
+import '../core/translation/translation_settings.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
 import '../features/messages/data/vault_transcript_store.dart';
@@ -51,10 +55,24 @@ SpeechService buildSpeech({
   );
 }
 
+/// The translation of what was written down, for the app's lifetime. Building it
+/// asks nothing of ML Kit; a translator opens with the first text of somebody
+/// who turned it on.
+TranslationService buildTranslation({required AppDatabase database}) =>
+    TranslationService(
+      createTranslationEngine(),
+      TranslationPreferences(
+        read: database.readSetting,
+        write: database.writeSetting,
+        device: () => PlatformDispatcher.instance.locales,
+      ),
+    );
+
 /// The transcripts of voice messages, where there are encrypted chats. Nothing
 /// that was said stays in memory once the vault is closed.
 ChatTranscripts buildChatTranscripts({
   required SpeechService speech,
+  required TranslationService translation,
   required ChatImages images,
   required VaultSession vaultSession,
 }) {
@@ -66,6 +84,7 @@ ChatTranscripts buildChatTranscripts({
   vaultSession.status.addListener(() {
     if (vaultSession.status.value != VaultStatus.ready) {
       transcripts.clearSession();
+      unawaited(translation.close());
     }
   });
   return transcripts;

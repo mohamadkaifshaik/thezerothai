@@ -23,7 +23,9 @@ so by name.
 ## Decisions
 
 - **Nothing leaves the device.** Encrypted chats must not be read by any server, ours included. So there is no request, log,
-  crash report or analytics event with sound, text or even the detected language, and errors carry no detail.
+  crash report or analytics event with sound, text or even the detected language, and errors carry no detail. One exception, which
+  the person has to turn on: with a [translation](ON_DEVICE_TRANSLATION.md), Google's ML Kit tells Google the two languages and how
+  long the text was, never the text.
 - **No silent fallback to the server.** With `local_video_captions` on, a device that can make captions never sends a video to
   be transcribed, also not after a failure, and neither does one that could not find out whether it can: it asks to try again.
   Only where the device *cannot* (iOS, a build without the engine, a browser without SIMD or private files, which some
@@ -120,6 +122,7 @@ better.
   `scripts/asr/publish-models.sh`. Offer only languages whose accuracy is known.
 - **Newer models:** change revision, sizes and hashes in `speech_packs.dart`. They go to a new folder of the bucket, so older
   apps keep working. The app deletes the old files by itself.
+- **A translation beside the text:** [ON_DEVICE_TRANSLATION.md](ON_DEVICE_TRANSLATION.md).
 - **Another engine** (for the ten missing Indian languages): implement `SpeechEngine`. Nothing above it knows `tinyasr`.
 
 ## Test it

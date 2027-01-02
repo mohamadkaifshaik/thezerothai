@@ -16,6 +16,17 @@ abstract interface class TranscriptStore {
     VoiceTranscript transcript,
   );
 
+  /// Keeps [texts], one for each segment, as the translation of the transcript
+  /// [of] into [target]. Nothing when other words were written down meanwhile,
+  /// or the message is gone.
+  Future<void> keepTranslation(
+    ChatScope scope,
+    String messageId, {
+    required VoiceTranscript of,
+    required String target,
+    required List<String> texts,
+  });
+
   /// The language the person last chose for a recording of this chat.
   Future<SpeechLanguage?> chatLanguage(ChatScope scope);
 

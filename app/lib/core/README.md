@@ -13,6 +13,7 @@ join the features into one app.
 | `crypto/` | The encryption engine: one interface, an Android and a web version | `crypto_engine.dart` |
 | `vault/` | The encrypted store for messages and keys | `vault_session.dart` |
 | `speech/` | Speech to text on the device: the engine, its language packs, the steps from sound to text, dictation | `speech_service.dart`, `speech_flow.dart` |
+| `translation/` | The translation of what was written down, with Google ML Kit | `speech_pipeline.dart`, `translation_service.dart` |
 | `telemetry/` | Crash reports and usage counts. Off without consent. | `telemetry_controller.dart` |
 | `theme/` | Colours, spacing, type, light and dark | `app_theme.dart` |
 | `widgets/` | The frame of the app: bars, rail, layout by width, loading and error views | `widgets/shell/`, `widgets/layout/` |
@@ -20,7 +21,8 @@ join the features into one app.
 | `app_build.dart` | The app's capability level and its request headers | |
 
 `crypto/` and `vault/` are explained in [crypto/README.md](../../../crypto/README.md). Read it before you change them.
-`speech/` is explained in [ON_DEVICE_SPEECH.md](../../../docs/design/ON_DEVICE_SPEECH.md).
+`speech/` is explained in [ON_DEVICE_SPEECH.md](../../../docs/design/ON_DEVICE_SPEECH.md), `translation/` in
+[ON_DEVICE_TRANSLATION.md](../../../docs/design/ON_DEVICE_TRANSLATION.md).
 
 ## Extension points
 
@@ -40,6 +42,7 @@ join the features into one app.
 - The vault is wiped when a person signs out on purpose, resets encryption or deletes the account, when a different person signs
   in on the device, and when the loss of its key is confirmed. Nothing else may wipe it.
 - A write that started before a sign-out must not land after it. `SessionEpoch` drops it; a guard test checks that it is used.
-- Nothing that was said, nor the language it was in, may leave `speech/` in a log, an error or a request.
+- Nothing that was said, nor the language it was in, may leave `speech/` or `translation/` in a log, an error or a request of ours.
+  ML Kit itself tells Google the two languages of a translation, which is why a person has to turn that on.
 - Only the two adapter files in `telemetry/` may import the Firebase reporting SDKs.
 - Guard tests name files in this folder. Moving one can blind a guard: search `app/test/guards` first.

@@ -10,13 +10,20 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/speech/speech_engine.dart';
 import '../../../../core/speech/speech_flow.dart';
 import '../../../../core/speech/speech_languages.dart';
+import '../../../../core/speech/speech_segment.dart';
 import '../../../../core/speech/speech_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/translation/speech_pipeline.dart';
+import '../../../../core/translation/translation_settings.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/speech/speech_copy.dart';
 import '../../../../shared/widgets/speech/speech_flow_view.dart';
 import '../../../../shared/widgets/speech/speech_language_sheet.dart';
+import '../../../../shared/widgets/speech/speech_pipeline_host.dart';
+import '../../../../shared/widgets/speech/translated_segments.dart';
+import '../../../../shared/widgets/speech/translation_copy.dart';
+import '../../../../shared/widgets/speech/translation_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/voice_messages.dart';
@@ -164,13 +171,15 @@ class VoiceTranscribeButton extends StatelessWidget {
   }
 }
 
-/// Under the waveform: how far the transcript is, then the transcript.
+/// Under the waveform: how far the transcript is, then the transcript, and its
+/// translation while that is turned on.
 class VoiceTranscriptView extends StatelessWidget {
   const VoiceTranscriptView({
     super.key,
     required this.speech,
     required this.flow,
     required this.color,
+    required this.translations,
     required this.playbackId,
     required this.playback,
     required this.onPlayFrom,
@@ -180,6 +189,9 @@ class VoiceTranscriptView extends StatelessWidget {
   final SpeechFlow flow;
   final Color color;
 
+  /// Where those of this message are kept.
+  final TranslationCache Function() translations;
+
   /// The id this message plays under, and what plays now.
   final String playbackId;
   final ValueListenable<VoicePlayback>? playback;
@@ -188,21 +200,42 @@ class VoiceTranscriptView extends StatelessWidget {
   final ValueChanged<Duration>? onPlayFrom;
 
   @override
-  Widget build(BuildContext context) => SpeechFlowView(
-    flow: flow,
-    speech: speech,
-    color: color,
-    onMobileData: watchOnMobileData(context),
-    showIdle: false,
-    done: (context, done) => _Transcript(
-      done: done,
-      color: color,
-      playbackId: playbackId,
-      playback: playback,
-      onPlayFrom: onPlayFrom,
-      onChange: () => unawaited(_change(context, done.language)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final onMobileData = watchOnMobileData(context);
+    return SpeechPipelineHost(
+      flow: flow,
+      cache: translations,
+      builder: (context, pipeline, view) => SpeechFlowView(
+        flow: flow,
+        speech: speech,
+        color: color,
+        onMobileData: onMobileData,
+        showIdle: false,
+        soFar: view == null || view.segments.isEmpty
+            ? null
+            : (_) => TranslatedSegments(
+                view: view,
+                color: color,
+                source: (segment) => SpokenText(
+                  words: segment.words,
+                  language: speechLanguageOf(segment.detectedLang)!,
+                  color: color,
+                ),
+              ),
+        done: (context, done) => _Transcript(
+          done: done,
+          color: color,
+          pipeline: pipeline,
+          view: view,
+          onMobileData: onMobileData,
+          playbackId: playbackId,
+          playback: playback,
+          onPlayFrom: onPlayFrom,
+          onChange: () => unawaited(_change(context, done.language)),
+        ),
+      ),
+    );
+  }
 
   Future<void> _change(BuildContext context, SpeechLanguage now) async {
     final spoken = await speech.spoken.read();
@@ -220,6 +253,9 @@ class _Transcript extends StatefulWidget {
   const _Transcript({
     required this.done,
     required this.color,
+    required this.pipeline,
+    required this.view,
+    required this.onMobileData,
     required this.playbackId,
     required this.playback,
     required this.onPlayFrom,
@@ -228,6 +264,11 @@ class _Transcript extends StatefulWidget {
 
   final SpeechDone done;
   final Color color;
+
+  /// Both null where nothing can be translated.
+  final SpeechPipeline? pipeline;
+  final SpeechView? view;
+  final bool onMobileData;
   final String playbackId;
   final ValueListenable<VoicePlayback>? playback;
   final ValueChanged<Duration>? onPlayFrom;
@@ -246,21 +287,53 @@ class _TranscriptState extends State<_Transcript> {
 
   bool _open = false;
 
+  /// Whether [segment] is what is heard [at] this moment.
+  static bool _within(SpeechView view, SpeechSegment segment, Duration? at) {
+    if (at == null || at.inMilliseconds < segment.startMs) return false;
+    final next = view.segments.indexOf(segment) + 1;
+    return next >= view.segments.length ||
+        at.inMilliseconds < view.segments[next].startMs;
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = widget.done.words;
     final color = widget.color;
     final long = speechText(words).length > _shortLength;
-    Widget text(VoicePlayback playback) => SpokenText(
-      words: words,
-      language: widget.done.language,
-      color: color,
-      maxLines: long && !_open ? _shortLines : null,
-      at: playback.id == widget.playbackId && playback.position > Duration.zero
+    final pipeline = widget.pipeline;
+    final on = (widget.view?.mode ?? SpeechMode.sttOnly) != SpeechMode.sttOnly;
+    // A message in the person's own language is a transcript like any other.
+    final view = on && widget.view!.stage is! TranslationOff
+        ? widget.view
+        : null;
+    Widget text(VoicePlayback playback) {
+      final at =
+          playback.id == widget.playbackId && playback.position > Duration.zero
           ? playback.position
-          : null,
-      onTapWord: widget.onPlayFrom,
-    );
+          : null;
+      return view == null
+          ? SpokenText(
+              words: words,
+              language: widget.done.language,
+              color: color,
+              maxLines: long && !_open ? _shortLines : null,
+              at: at,
+              onTapWord: widget.onPlayFrom,
+            )
+          : TranslatedSegments(
+              view: view,
+              color: color,
+              longest: long && !_open ? _shortLength : null,
+              source: (segment) => SpokenText(
+                words: segment.words,
+                language: widget.done.language,
+                color: color,
+                at: _within(view, segment, at) ? at : null,
+                onTapWord: widget.onPlayFrom,
+              ),
+            );
+    }
+
     final playback = widget.playback;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -274,6 +347,13 @@ class _TranscriptState extends State<_Transcript> {
             ValueListenableBuilder(
               valueListenable: playback,
               builder: (context, now, _) => text(now),
+            ),
+          if (view != null)
+            TranslationStageView(
+              pipeline: pipeline!,
+              view: view,
+              color: color,
+              onMobileData: widget.onMobileData,
             ),
           Wrap(
             spacing: AppSpacing.md,
@@ -295,11 +375,25 @@ class _TranscriptState extends State<_Transcript> {
                 color: color,
                 onTap: widget.onChange,
               ),
+              if (pipeline != null)
+                SpeechAction(
+                  label: on
+                      ? TranslationCopy.translation
+                      : TranslationCopy.translate,
+                  color: color,
+                  onTap: () => unawaited(
+                    showTranslationSheet(context, pipeline.service),
+                  ),
+                ),
               SpeechAction(
                 label: _copy,
                 color: color,
                 onTap: () => unawaited(
-                  copyMessageText(context, speechText(words), private: true),
+                  copyMessageText(
+                    context,
+                    view == null ? speechText(words) : shownSpeech(view),
+                    private: true,
+                  ),
                 ),
               ),
             ],

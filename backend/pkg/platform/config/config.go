@@ -475,6 +475,9 @@ type Config struct {
 	// FeatureLocalDictation is the flag (wire name `local_dictation`) of speaking instead of typing, recognised on the
 	// device. FEATURE_LOCAL_DICTATION[_ALLOWLIST|_PERCENT]; default off.
 	FeatureLocalDictation flags.Spec
+	// FeatureLocalTranslation is the flag (wire name `local_translation`) of translating what was written down, on the
+	// device with Google ML Kit. The server sees none of it. FEATURE_LOCAL_TRANSLATION[_ALLOWLIST|_PERCENT]; default off.
+	FeatureLocalTranslation flags.Spec
 	// FeatureMessageForward is the flag (wire name `message_forward`) of forwarding in encrypted chats: the app offers
 	// it. The server sees only new messages. FEATURE_MESSAGE_FORWARD[_ALLOWLIST|_PERCENT]; default off.
 	FeatureMessageForward flags.Spec
@@ -1700,6 +1703,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureLocalTranslation, err := flags.LoadSpec("LOCAL_TRANSLATION", "local_translation", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureMessageForward, err := flags.LoadSpec("MESSAGE_FORWARD", "message_forward", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1950,6 +1957,7 @@ func Load() (Config, error) {
 		FeatureLocalVoiceTranscribe:  featureLocalVoiceTranscribe,
 		FeatureLocalVideoCaptions:    featureLocalVideoCaptions,
 		FeatureLocalDictation:        featureLocalDictation,
+		FeatureLocalTranslation:      featureLocalTranslation,
 		FeatureMessageForward:        featureMessageForward,
 		FeatureMessagePin:            featureMessagePin,
 		FeatureTimerChoices:          featureTimerChoices,

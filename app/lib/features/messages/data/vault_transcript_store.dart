@@ -63,6 +63,36 @@ class VaultTranscriptStore implements TranscriptStore {
   }
 
   @override
+  Future<void> keepTranslation(
+    ChatScope scope,
+    String messageId, {
+    required VoiceTranscript of,
+    required String target,
+    required List<String> texts,
+  }) => _or(
+    null,
+    (_) => _session.runWrite(
+      (v) => v.transaction((tx) async {
+        final id = _vaultId(scope);
+        final bytes = (await v.transcripts(id, [messageId]))[messageId];
+        final now = bytes == null ? null : VoiceTranscript.decode(bytes);
+        if (now == null ||
+            now.languageCode != of.languageCode ||
+            now.text != of.text) {
+          return;
+        }
+        await tx.putTranscript(
+          id,
+          messageId,
+          payload: now.withTranslation(target, texts).encode(),
+          storedAtMicros: _now().microsecondsSinceEpoch,
+          sameWords: true,
+        );
+      }),
+    ),
+  );
+
+  @override
   Future<SpeechLanguage?> chatLanguage(ChatScope scope) => _or(null, (v) async {
     final code = await v.setting(_languageKey(scope));
     return code == null ? null : speechLanguageOf(utf8.decode(code));

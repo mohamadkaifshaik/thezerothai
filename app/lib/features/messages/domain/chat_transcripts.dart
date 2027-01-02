@@ -3,7 +3,10 @@ import 'dart:async';
 import '../../../core/speech/speech_engine.dart';
 import '../../../core/speech/speech_flow.dart';
 import '../../../core/speech/speech_languages.dart';
+import '../../../core/speech/speech_segments.dart';
 import '../../../core/speech/speech_service.dart';
+import '../../../core/translation/speech_pipeline.dart';
+import '../../../core/translation/translation_languages.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'chat_images.dart';
 import 'transcript_store.dart';
@@ -79,7 +82,12 @@ class ChatTranscripts {
     memory: messageId.isEmpty
         ? _ChatMemory(_store, scope)
         : _MessageMemory(_store, scope, messageId),
+    limits: kCaptionLimits,
   );
+
+  /// Where the translations of a message are kept: beside its words.
+  TranslationCache translationsOf(ChatScope scope, String messageId) =>
+      _MessageTranslations(_store, scope, messageId);
 
   /// What was written down of a message before, or null.
   Future<SpeechDone?> kept(ChatScope scope, String messageId) async {
@@ -161,4 +169,30 @@ class _MessageMemory extends _ChatMemory {
         _messageId,
         VoiceTranscript(languageCode: language.code, words: words),
       );
+}
+
+/// The translations of a message, which go wherever its words go. None for one
+/// that is not sent yet: it has no words kept either.
+class _MessageTranslations implements TranslationCache {
+  const _MessageTranslations(this._store, this._scope, this._messageId);
+  final TranscriptStore _store;
+  final ChatScope _scope;
+  final String _messageId;
+
+  @override
+  Future<List<String>?> read(TranslationLanguage target) async =>
+      (await _store.read(_scope, _messageId))?.translations[target.code];
+
+  @override
+  Future<void> keep(
+    SpeechDone of,
+    TranslationLanguage target,
+    List<String> texts,
+  ) => _store.keepTranslation(
+    _scope,
+    _messageId,
+    of: VoiceTranscript(languageCode: of.language.code, words: of.words),
+    target: target.code,
+    texts: texts,
+  );
 }

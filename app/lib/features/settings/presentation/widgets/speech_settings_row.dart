@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/speech/speech_service.dart';
+import '../../../../core/translation/translation_service.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../../shared/widgets/speech/speech_access.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data_usage_messages.dart';
 import '../speech_settings_sheet.dart';
@@ -26,6 +28,8 @@ class SpeechSettingsRow extends StatefulWidget {
 
 class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
   late final SpeechService? _speech = context.read<SpeechService?>();
+  late final TranslationService? _translation = context
+      .read<TranslationService?>();
   bool _kept = false;
 
   @override
@@ -35,12 +39,20 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
   }
 
   Future<void> _look() async {
-    final kept = ((await _speech?.stored())?.bytes ?? 0) > 0;
+    await _translation?.settings.load();
+    final kept =
+        ((await _speech?.stored())?.bytes ?? 0) > 0 ||
+        ((await _translation?.stored()) ?? const []).isNotEmpty;
     if (mounted && kept != _kept) setState(() => _kept = kept);
   }
 
-  Future<void> _open(SpeechService speech) async {
-    await showSpeechSettingsSheet(context, speech);
+  Future<void> _open(SpeechService speech, {required bool translates}) async {
+    await showSpeechSettingsSheet(
+      context,
+      speech,
+      translation: _translation,
+      translates: translates,
+    );
     if (!mounted) return;
     unawaited(_look());
     widget.onChanged();
@@ -55,6 +67,7 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
           b?.state.enabledFeatures.any(kSpeechFeatures.contains) ?? false,
     );
     if (on) unawaited(speech.check());
+    final translates = on && watchTranslation(context) != null;
     return ValueListenableBuilder(
       valueListenable: speech.available,
       builder: (context, available, _) => _kept || (on && (available ?? false))
@@ -64,7 +77,7 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
                   icon: DzIcons.text,
                   title: kSpeechSettingsTitle,
                   subtitle: kSpeechSettingsSubtitle,
-                  onTap: () => unawaited(_open(speech)),
+                  onTap: () => unawaited(_open(speech, translates: translates)),
                 ),
               ],
             )

@@ -4,17 +4,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../core/speech/speech_flow.dart';
+import '../../../../core/speech/speech_languages.dart';
+import '../../../../core/speech/speech_segment.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/translation/speech_pipeline.dart';
+import '../../../../core/translation/translation_settings.dart';
 import '../../../../shared/widgets/speech/speech_copy.dart';
 import '../../../../shared/widgets/speech/speech_flow_view.dart';
 import '../../../../shared/widgets/speech/speech_language_sheet.dart';
+import '../../../../shared/widgets/speech/speech_pipeline_host.dart';
+import '../../../../shared/widgets/speech/translated_segments.dart';
+import '../../../../shared/widgets/speech/translation_copy.dart';
+import '../../../../shared/widgets/speech/translation_sheet.dart';
 import '../../../media/domain/speech_captions.dart';
 import '../../../media/domain/video_edit.dart' show VideoCaption;
 import '../../domain/chat_transcripts.dart';
 import '../../domain/chat_videos.dart';
 
 /// The captions over a video message while it plays, from what was written down
-/// of it before or written down now. Taken off the screen, it stops the work.
+/// of it before or written down now, and their translation while that is turned
+/// on. Taken off the screen, it stops the work.
 class ChatVideoCaptions extends StatefulWidget {
   const ChatVideoCaptions({
     super.key,
@@ -104,47 +113,116 @@ class _ChatVideoCaptionsState extends State<ChatVideoCaptions> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _flow,
-    builder: (context, state, _) => switch (state) {
-      SpeechIdle() || SpeechGone() => const SizedBox.shrink(),
-      SpeechDone() => ValueListenableBuilder(
-        valueListenable: widget.player,
-        builder: (context, now, _) => _playing(context, state, now),
-      ),
-      _ => _patch(
-        SpeechFlowView(
-          flow: _flow,
-          speech: widget.transcripts.speech,
-          color: AppColors.onPhotoBackground,
-          onMobileData: watchOnMobileData(context),
-          done: (_, _) => const SizedBox.shrink(),
+  Widget build(BuildContext context) => SpeechPipelineHost(
+    flow: _flow,
+    cache: () => widget.transcripts.translationsOf(
+      widget.video.scope,
+      widget.video.messageId,
+    ),
+    builder: (context, pipeline, view) => ValueListenableBuilder(
+      valueListenable: _flow,
+      builder: (context, state, _) => switch (state) {
+        SpeechIdle() || SpeechGone() => const SizedBox.shrink(),
+        SpeechDone() => ValueListenableBuilder(
+          valueListenable: widget.player,
+          builder: (context, now, _) =>
+              _playing(context, state, now, pipeline, view),
         ),
-      ),
-    },
+        _ => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (state is SpeechWorking && view != null)
+              ValueListenableBuilder(
+                valueListenable: widget.player,
+                builder: (context, now, _) =>
+                    _segment(context, view, now.position) ??
+                    const SizedBox.shrink(),
+              ),
+            _patch(
+              SpeechFlowView(
+                flow: _flow,
+                speech: widget.transcripts.speech,
+                color: AppColors.onPhotoBackground,
+                onMobileData: watchOnMobileData(context),
+                done: (_, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
+        ),
+      },
+    ),
   );
 
-  Widget _playing(BuildContext context, SpeechDone done, VideoPlayerValue now) {
-    final style = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(color: AppColors.onPhotoBackground);
+  Widget _line(BuildContext context, String text, {required bool fromRight}) =>
+      Text(
+        text,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(color: AppColors.onPhotoBackground),
+        textAlign: TextAlign.center,
+        textDirection: fromRight ? TextDirection.rtl : TextDirection.ltr,
+      );
+
+  /// What of [view] is said at [at], or null.
+  Widget? _segment(BuildContext context, SpeechView view, Duration at) {
+    SpeechSegment? now;
+    for (final segment in view.segments) {
+      final ms = at.inMilliseconds;
+      if (segment.startMs <= ms && ms < segment.endMs) now = segment;
+    }
+    if (now == null || !TranslatedLine.shows(view, now)) return null;
+    return _patch(
+      TranslatedLine(
+        view: view,
+        segment: now,
+        color: AppColors.onPhotoBackground,
+        source: (segment) => _line(
+          context,
+          segment.sourceText,
+          fromRight: speechLanguageOf(segment.detectedLang)!.rightToLeft,
+        ),
+      ),
+    );
+  }
+
+  Widget _playing(
+    BuildContext context,
+    SpeechDone done,
+    VideoPlayerValue now,
+    SpeechPipeline? pipeline,
+    SpeechView? view,
+  ) {
+    final translated = view != null && view.mode != SpeechMode.sttOnly;
     String? line;
-    for (final caption in _lines) {
-      if (caption.start <= now.position && now.position < caption.end) {
-        line = caption.text;
+    if (!translated) {
+      for (final caption in _lines) {
+        if (caption.start <= now.position && now.position < caption.end) {
+          line = caption.text;
+        }
       }
     }
+    // What the person has to decide shows at once, the rest when they stop.
+    final asks =
+        translated &&
+        switch (view.stage) {
+          TranslationNeedsModels() ||
+          TranslationDownloading() ||
+          TranslationFailed() => true,
+          TranslationUnsupported() => !now.isPlaying,
+          TranslationRunning() || TranslationOff() => false,
+        };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (translated) ?_segment(context, view, now.position),
         if (line != null)
+          _patch(_line(context, line, fromRight: done.language.rightToLeft)),
+        if (asks)
           _patch(
-            Text(
-              line,
-              style: style,
-              textAlign: TextAlign.center,
-              textDirection: done.language.rightToLeft
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
+            TranslationStageView(
+              pipeline: pipeline!,
+              view: view,
+              color: AppColors.onPhotoBackground,
+              onMobileData: watchOnMobileData(context),
             ),
           ),
         if (!now.isPlaying)
@@ -163,6 +241,16 @@ class _ChatVideoCaptionsState extends State<ChatVideoCaptions> {
                   color: AppColors.onPhotoBackground,
                   onTap: () => unawaited(_change(done)),
                 ),
+                if (pipeline != null)
+                  SpeechAction(
+                    label: translated
+                        ? TranslationCopy.translation
+                        : TranslationCopy.translate,
+                    color: AppColors.onPhotoBackground,
+                    onTap: () => unawaited(
+                      showTranslationSheet(context, pipeline.service),
+                    ),
+                  ),
               ],
             ),
           ),

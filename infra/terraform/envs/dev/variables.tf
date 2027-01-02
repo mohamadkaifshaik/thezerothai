@@ -1389,6 +1389,34 @@ variable "feature_local_dictation_percent" {
   }
 }
 
+variable "feature_local_translation" {
+  description = "FEATURE_LOCAL_TRANSLATION rollout mode for translating what was written down on the device, with Google ML Kit: off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_local_translation)
+    error_message = "feature_local_translation must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_local_translation_allowlist" {
+  description = "FEATURE_LOCAL_TRANSLATION_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_local_translation_percent" {
+  description = "FEATURE_LOCAL_TRANSLATION_PERCENT: 0-100, only meaningful when feature_local_translation = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_local_translation_percent >= 0 && var.feature_local_translation_percent <= 100 && floor(var.feature_local_translation_percent) == var.feature_local_translation_percent
+    error_message = "feature_local_translation_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_message_forward" {
   description = "FEATURE_MESSAGE_FORWARD rollout mode for forwarding messages between encrypted chats (the app offers it; a received one says it was forwarded whatever the flag says): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
   type        = string

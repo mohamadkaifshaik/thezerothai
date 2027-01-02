@@ -38,6 +38,7 @@ const kSpeechDelete = 'Delete';
 String speechDeleteLabel(String languages) => 'Delete $languages';
 String speechDeleteTitle(String languages) => 'Delete $languages?';
 const kSpeechDeleteNote = 'What was already written down stays.';
+const kTranslationDeleteNote = 'What was already translated stays.';
 
 /// The Settings row's subtitle.
 const kDataUsageRowSubtitle = 'Data saver, image quality, autoplay';

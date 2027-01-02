@@ -1,5 +1,7 @@
+import 'named_language.dart';
+
 /// A language that can be written down on this device.
-class SpeechLanguage {
+class SpeechLanguage implements NamedLanguage {
   const SpeechLanguage({
     required this.code,
     required this.name,
@@ -11,12 +13,13 @@ class SpeechLanguage {
        detectorCode = detectorCode ?? code;
 
   /// Ours, and what is stored: BCP 47.
+  @override
   final String code;
 
-  /// In English, like the rest of the app.
+  @override
   final String name;
 
-  /// As its speakers write it.
+  @override
   final String ownName;
 
   /// The `SpeechPack` that knows it.

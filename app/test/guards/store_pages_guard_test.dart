@@ -72,4 +72,22 @@ void main() {
     expect(text, contains('only if you switch them on'));
     expect(text, isNot(contains('has no crash reporting or analytics')));
   });
+
+  test('the privacy policy says what the translator tells Google', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('google_mlkit_translation:'));
+    final text = _page('privacy.html');
+    expect(text, contains("Google's ML Kit"));
+    expect(text, contains('the words are not sent to Google or to us'));
+    // The same as the sheet before the first use (TranslationCopy.told).
+    for (final told in const [
+      'the two languages',
+      'how long the texts are',
+      'how well it worked',
+      'your phone model',
+      'an ID for this installation of the app',
+    ]) {
+      expect(text, contains(told));
+    }
+  });
 }

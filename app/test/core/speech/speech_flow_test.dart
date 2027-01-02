@@ -7,6 +7,7 @@ import 'package:dzeroth/core/speech/speech_flow.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
 import 'package:dzeroth/core/speech/speech_pack_store.dart';
 import 'package:dzeroth/core/speech/speech_packs.dart';
+import 'package:dzeroth/core/speech/speech_segment.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes/fake_speech.dart';
@@ -238,5 +239,122 @@ void main() {
   test('every failure is one of ours', () {
     expect(const SpeechAudioException().toString(), 'SpeechAudioException');
     expect(kSpeechHelpers, hasLength(3));
+  });
+
+  group('segments', () {
+    /// Everything [flow] tells from now on, and what it has already.
+    List<SpeechSegment> heard() {
+      final out = <SpeechSegment>[];
+      final sub = flow.segments.listen(out.add);
+      addTearDown(sub.cancel);
+      return out;
+    }
+
+    test('come while it is written: the open one first, then final', () async {
+      open();
+      speech.engine.says = 'मैं यहाँ हूँ। आओ';
+      speech.engine.hold = Completer();
+      final out = heard();
+      final running = flow.start();
+      await pumpEventQueue();
+      expect(
+        [for (final s in out) (s.sourceText, s.isFinal)],
+        [('मैं', false)],
+      );
+      speech.engine.hold!.complete();
+      await running;
+      await pumpEventQueue();
+      expect(
+        [for (final s in out.skip(1)) (s.sourceText, s.isFinal)],
+        [('मैं यहाँ हूँ।', true), ('आओ', false), ('आओ', true)],
+      );
+      expect(out[0].id, out[1].id, reason: 'the same one, further on');
+      expect({for (final s in out) s.detectedLang}, {'hi'});
+    });
+
+    test('who listens later gets all of them, each once', () async {
+      open();
+      speech.engine.says = 'एक। दो।';
+      await flow.start();
+      final out = heard();
+      await pumpEventQueue();
+      expect(
+        [for (final s in out) (s.sourceText, s.isFinal)],
+        [('एक।', true), ('दो।', true)],
+      );
+    });
+
+    test('a text kept before is told like a new one', () async {
+      open();
+      final out = heard();
+      flow.show(_l('hi'), wordsOf('एक। दो'));
+      await pumpEventQueue();
+      expect(
+        [for (final s in out) (s.sourceText, s.isFinal)],
+        [('एक।', true), ('दो', true)],
+      );
+    });
+
+    test('another language is another take, with new ids', () async {
+      open();
+      await flow.start();
+      final before = flow.take;
+      final first = heard();
+      await pumpEventQueue();
+      await flow.start(_l('pa'));
+      await pumpEventQueue();
+      expect(flow.take, isNot(before));
+      expect(first.last.detectedLang, 'pa');
+      expect(first.last.id, isNot(first.first.id));
+      final late = heard();
+      await pumpEventQueue();
+      expect({for (final s in late) s.detectedLang}, {'pa'});
+    });
+
+    test('nothing stays when it is reset, stopped or its message is '
+        'gone', () async {
+      open();
+      await flow.start();
+      flow.reset();
+      var out = heard();
+      await pumpEventQueue();
+      expect(out, isEmpty, reason: 'reset');
+
+      speech.engine.hold = Completer();
+      unawaited(flow.start());
+      await pumpEventQueue();
+      flow.cancel();
+      out = heard();
+      await pumpEventQueue();
+      expect(out, isEmpty, reason: 'stopped');
+
+      speech.engine.hold = null;
+      memory.stillThere = false;
+      await flow.start();
+      out = heard();
+      await pumpEventQueue();
+      expect(flow.value, isA<SpeechGone>());
+      expect(out, isEmpty, reason: 'gone');
+    });
+
+    test('a failure half-way leaves nothing', () async {
+      open();
+      speech.engine.breaks = true;
+      await flow.start();
+      expect(flow.value, isA<SpeechFailed>());
+      final out = heard();
+      await pumpEventQueue();
+      expect(out, isEmpty);
+    });
+
+    test('the old text is over as soon as it listens again', () async {
+      open();
+      await flow.start();
+      final old = flow.take;
+      final takes = <int>[];
+      flow.addListener(() => takes.add(flow.take));
+      await flow.start();
+      expect(takes, everyElement(isNot(old)));
+    });
   });
 }

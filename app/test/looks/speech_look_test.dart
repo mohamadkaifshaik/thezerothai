@@ -6,6 +6,8 @@ import 'package:dzeroth/core/speech/speech_flow.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
 import 'package:dzeroth/core/speech/speech_service.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/translation/translation_service.dart';
+import 'package:dzeroth/core/translation/translation_settings.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_videos.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
@@ -24,6 +26,7 @@ import 'package:dzeroth/shared/widgets/primitives/inputs/app_search_box.dart';
 import 'package:dzeroth/shared/widgets/speech/dictation_button.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_language_sheet.dart';
 import 'package:dzeroth/shared/widgets/speech/speech_setup_sheet.dart';
+import 'package:dzeroth/shared/widgets/speech/translation_sheet.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +34,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/fakes/fake_chat_media.dart';
 import '../support/fakes/fake_speech.dart';
 import '../support/fakes/fake_transcripts.dart';
+import '../support/fakes/fake_translation.dart';
 import '../support/fakes/fake_video_controller.dart';
 import '../support/fakes/fake_voice.dart';
 import '../support/fakes/scheduled_flags.dart';
@@ -325,4 +329,191 @@ void main() {
     );
     await tester.pumpAndSettle();
   }, looks: kOverlayLooks);
+
+  const spanish = 'Estoy en la estación. El tren llega diez minutos tarde.';
+  const english = ['I am at the station.', 'The train is ten minutes late.'];
+
+  // Both lines of a received and of a sent message, a language that cannot be
+  // translated, and one whose model is not here.
+  pictureScreen('voice_translations', (tester, look) async {
+    final media = FakeChatMedia();
+    final store = FakeTranscriptStore();
+    final transcripts = ChatTranscripts(
+      speech: FakeSpeech(here: packsFor(['en'])).service,
+      images: media.images,
+      store: store,
+    );
+    addTearDown(transcripts.clearSession);
+    final translation = FakeTranslation(
+      here: ['en', 'es'],
+      mode: SpeechMode.dual,
+    );
+    for (final (id, language) in const [
+      ('theirs', 'es'),
+      ('mine', 'es'),
+      ('cannot', 'az'),
+      ('needs', 'it'),
+    ]) {
+      store.kept[(_chat, id)] = VoiceTranscript(
+        languageCode: language,
+        words: wordsOf(language == 'es' ? spanish : 'Ciao.'),
+      );
+      if (language == 'es') {
+        store.kept[(_chat, id)] = store.kept[(_chat, id)]!.withTranslation(
+          'en',
+          english,
+        );
+      }
+    }
+    final now = DateTime.now();
+    await show(
+      tester,
+      look,
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<ChatImages>.value(value: media.images),
+          RepositoryProvider<VoicePlayer>.value(value: FakeVoicePlayer()),
+          RepositoryProvider<ChatTranscripts>.value(value: transcripts),
+          RepositoryProvider<TranslationService>.value(
+            value: translation.service,
+          ),
+        ],
+        child: BlocProvider<OnboardingBloc>.value(
+          value: onboardingWithFlags({
+            kFeatureLocalVoiceTranscribe,
+            kFeatureLocalTranslation,
+          }),
+          child: Builder(
+            builder: (context) => ListView(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+              children: [
+                for (final id in const ['theirs', 'mine', 'cannot', 'needs'])
+                  MessageBubble.group(
+                    id: id,
+                    own: id == 'mine',
+                    text: '',
+                    at: now,
+                    now: now,
+                    peerName: 'Sam Rivera',
+                    firstOfGroup: true,
+                    lastOfGroup: false,
+                    onOpenLink: (_) {},
+                    attachment: bubbleAttachment(
+                      context,
+                      scope: _chat,
+                      attachment: pb.MessageAttachment(
+                        kind: kVoiceAttachment,
+                        media: pb.MessageMedia(
+                          objectId: id,
+                          mimeType: 'audio/aac',
+                        ),
+                        durationMs: 10000,
+                        waveform: Uint8List.fromList([
+                          for (var i = 0; i < kVoiceWaveformBars; i++)
+                            40 + (i * 53) % 200,
+                        ]),
+                      ),
+                      own: id == 'mine',
+                      messageId: id,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await loadAssetImages(tester);
+  }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText]);
+
+  for (final look in [kPhoneLight, kPhoneLargeText]) {
+    testWidgets('chat_video_translation, ${look.name}', (tester) async {
+      WidgetsApp.debugAllowBannerOverride = false;
+      addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+      final media = FakeChatMedia();
+      final store = FakeTranscriptStore();
+      store.kept[(_chat, 'm1')] = VoiceTranscript(
+        languageCode: 'es',
+        words: wordsOf(spanish),
+      ).withTranslation('en', english);
+      final translation = FakeTranslation(mode: SpeechMode.dual);
+      late FakeVideoController player;
+      await show(
+        tester,
+        look,
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<ChatImages>.value(value: media.images),
+            RepositoryProvider<ChatTranscripts>.value(
+              value: ChatTranscripts(
+                speech: FakeSpeech(here: packsFor(['es'])).service,
+                images: media.images,
+                store: store,
+              ),
+            ),
+            RepositoryProvider<TranslationService>.value(
+              value: translation.service,
+            ),
+          ],
+          child: BlocProvider<OnboardingBloc>.value(
+            value: onboardingWithFlags({
+              kFeatureLocalVideoCaptions,
+              kFeatureLocalTranslation,
+            }),
+            child: ChatVideoScreen(
+              video: _Video(media.images),
+              stage: _Stage(),
+              createPlayer: (address) => player = FakeVideoController(
+                address,
+                length: const Duration(seconds: 72),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(ChatVideoScreen.captionsKey));
+      await tester.pumpAndSettle();
+      await player.pause();
+      await player.seekTo(const Duration(milliseconds: 500));
+      await tester.pump();
+      await loadAssetImages(tester);
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, 'chat_video_translation_${look.name}');
+    });
+  }
+
+  for (final (name, noticed) in const [
+    ('translation_notice', false),
+    ('translation_choice', true),
+  ]) {
+    pictureScreen(name, (tester, look) async {
+      late BuildContext page;
+      await show(
+        tester,
+        look,
+        Builder(
+          builder: (context) {
+            page = context;
+            return const SizedBox.expand();
+          },
+        ),
+      );
+      final translation = FakeTranslation(
+        mode: SpeechMode.dual,
+        noticed: noticed,
+      );
+      unawaited(showTranslationSheet(page, translation.service));
+      await tester.pumpAndSettle();
+    }, looks: const [kPhoneLight, kPhoneDark, kPhoneLargeText, kDesktopDark]);
+  }
+}
+
+/// Google's badge is a file: a test draws it only once it was read.
+Future<void> loadAssetImages(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final image in find.byType(Image).evaluate()) {
+      await precacheImage((image.widget as Image).image, image);
+    }
+  });
+  await tester.pumpAndSettle();
 }

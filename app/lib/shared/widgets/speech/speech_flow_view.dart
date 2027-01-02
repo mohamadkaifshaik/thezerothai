@@ -53,6 +53,7 @@ class SpeechFlowView extends StatelessWidget {
     required this.done,
     this.onMobileData = false,
     this.showIdle = true,
+    this.soFar,
   });
 
   final SpeechFlow flow;
@@ -66,6 +67,9 @@ class SpeechFlowView extends StatelessWidget {
   /// Shows "Transcribe" while nothing was asked for. False where the caller has
   /// a button of its own.
   final bool showIdle;
+
+  /// What was written down so far, over the progress.
+  final WidgetBuilder? soFar;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -87,11 +91,17 @@ class SpeechFlowView extends StatelessWidget {
                 ),
               ])
             : const SizedBox.shrink(),
-      SpeechWorking(:final done) => _progress(
-        context,
-        SpeechCopy.working(done),
-        done,
-      ),
+      SpeechWorking(:final done) => switch (soFar) {
+        null => _progress(context, SpeechCopy.working(done), done),
+        final soFar => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            soFar(context),
+            _progress(context, SpeechCopy.working(done), done),
+          ],
+        ),
+      },
       SpeechDownloading(:final language, :final done) => _progress(
         context,
         SpeechCopy.downloading(language, done),

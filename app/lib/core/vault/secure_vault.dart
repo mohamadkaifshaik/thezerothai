@@ -482,12 +482,14 @@ abstract interface class VaultTx {
   /// nothing. Writing it down takes a while, and a message that expired or was
   /// deleted meanwhile must not live on as its own words. It goes with the
   /// content of its message, whichever call takes that away. The search looks
-  /// at the message again. Answers whether it was kept.
+  /// at the message again, unless it has the [sameWords] as before and only
+  /// something beside them is new. Answers whether it was kept.
   Future<bool> putTranscript(
     String conversationId,
     String messageId, {
     required Uint8List payload,
     required int storedAtMicros,
+    bool sameWords = false,
   });
 
   /// Saves a file to send, with its [parts]. The write that puts a message

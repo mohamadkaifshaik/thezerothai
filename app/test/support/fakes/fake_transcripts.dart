@@ -27,6 +27,19 @@ class FakeTranscriptStore implements TranscriptStore {
   }
 
   @override
+  Future<void> keepTranslation(
+    ChatScope scope,
+    String messageId, {
+    required VoiceTranscript of,
+    required String target,
+    required List<String> texts,
+  }) async {
+    final now = kept[(scope, messageId)];
+    if (now == null || now.text != of.text) return;
+    kept[(scope, messageId)] = now.withTranslation(target, texts);
+  }
+
+  @override
   Future<SpeechLanguage?> chatLanguage(ChatScope scope) async =>
       languages[scope];
 

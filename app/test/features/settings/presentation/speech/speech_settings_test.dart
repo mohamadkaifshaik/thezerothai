@@ -2,6 +2,8 @@ import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/speech/speech_languages.dart';
 import 'package:dzeroth/core/speech/speech_service.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/translation/translation_service.dart';
+import 'package:dzeroth/core/translation/translation_settings.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/settings/data/device_storage_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
@@ -14,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_speech.dart';
+import '../../../../support/fakes/fake_translation.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 
 class _Store implements DataUsageStore {
@@ -46,6 +49,7 @@ void main() {
     WidgetTester tester,
     FakeSpeech speech, {
     Set<String> flags = const {kFeatureLocalVoiceTranscribe},
+    FakeTranslation? translation,
   }) async {
     tester.view
       ..physicalSize = const Size(390, 1200)
@@ -64,8 +68,13 @@ void main() {
           BlocProvider<DataUsageCubit>.value(value: usage),
           BlocProvider<OnboardingBloc>.value(value: onboardingWithFlags(flags)),
         ],
-        child: RepositoryProvider<SpeechService>.value(
-          value: speech.service,
+        child: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<SpeechService>.value(value: speech.service),
+            RepositoryProvider<TranslationService>.value(
+              value: (translation ?? FakeTranslation(noticed: false)).service,
+            ),
+          ],
           child: MaterialApp(
             theme: buildAppTheme(brightness: Brightness.light),
             home: const DataUsageScreen(),
@@ -178,5 +187,82 @@ void main() {
     final text = entries!.single.paragraphs.map((p) => p.text).join('\n');
     expect(text, contains('Silero Team'));
     expect(text, contains('Apache License, Version 2.0'));
+  });
+
+  group('translation', () {
+    const flags = {kFeatureLocalVoiceTranscribe, kFeatureLocalTranslation};
+
+    testWidgets('is chosen here as well', (tester) async {
+      final translation = FakeTranslation(mode: SpeechMode.dual);
+      await open(tester, FakeSpeech(), flags: flags, translation: translation);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Both, into English'), findsOneWidget);
+      await tester.tap(find.text('Translate with Google'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transcript'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(translation.settings.value.mode, SpeechMode.sttOnly);
+      expect(find.text('Off'), findsOneWidget);
+    });
+
+    testWidgets('is not there without its flag, and ML Kit is asked nothing '
+        'for somebody who never used it', (tester) async {
+      final translation = FakeTranslation(here: ['hi'], noticed: false);
+      await open(tester, FakeSpeech(), translation: translation);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ranslat'), findsNothing);
+      expect(translation.engine.untouched, isTrue);
+    });
+
+    testWidgets('its models can be deleted, also with every feature '
+        'off', (tester) async {
+      final translation = FakeTranslation(here: ['en', 'hi']);
+      await open(
+        tester,
+        FakeSpeech(),
+        flags: const {},
+        translation: translation,
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Downloaded for translation'), findsOneWidget);
+      expect(find.text('About 30 MB'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete Hindi'));
+      await tester.pumpAndSettle();
+      expect(translation.engine.deleted, isEmpty);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(translation.engine.deleted, ['hi']);
+      expect(find.text('Downloaded for translation'), findsNothing);
+      await tester.tapAt(const Offset(200, 10));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+    });
+
+    testWidgets("Google's disclaimer can be read with the licences", (
+      tester,
+    ) async {
+      await open(tester, FakeSpeech());
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Licences'));
+        await tester.pump();
+      });
+      await tester.pump(const Duration(seconds: 1));
+      final entries = await tester.runAsync(
+        () => LicenseRegistry.licenses
+            .where((e) => e.packages.contains('Google Translate'))
+            .toList(),
+      );
+      expect(
+        entries!.single.paragraphs.single.text,
+        startsWith('THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE.'),
+      );
+    });
   });
 }

@@ -14,7 +14,12 @@ const kFeatureLocalVideoCaptions = 'local_video_captions';
 /// Text can be spoken instead of typed (`FEATURE_LOCAL_DICTATION`).
 const kFeatureLocalDictation = 'local_dictation';
 
-/// All of them: what they share (the languages, the downloads) shows while one
+/// What was written down can be translated on this device
+/// (`FEATURE_LOCAL_TRANSLATION`): an extra of the others, which shows nothing
+/// of its own.
+const kFeatureLocalTranslation = 'local_translation';
+
+/// All that write speech down: what they share (the languages, the downloads) shows while one
 /// of them is on.
 const kSpeechFeatures = {
   kFeatureLocalVoiceTranscribe,

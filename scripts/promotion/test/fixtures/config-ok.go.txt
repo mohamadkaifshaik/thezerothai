@@ -102,3 +102,4 @@
 	featureLocalVoiceTranscribe, err := flags.LoadSpec("LOCAL_VOICE_TRANSCRIBE", "local_voice_transcribe", flags.Off)
 	featureLocalVideoCaptions, err := flags.LoadSpec("LOCAL_VIDEO_CAPTIONS", "local_video_captions", flags.Off)
 	featureLocalDictation, err := flags.LoadSpec("LOCAL_DICTATION", "local_dictation", flags.Off)
+	featureLocalTranslation, err := flags.LoadSpec("LOCAL_TRANSLATION", "local_translation", flags.Off)

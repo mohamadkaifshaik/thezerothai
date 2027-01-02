@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/translation/translation_service.dart';
+import 'package:dzeroth/core/translation/translation_settings.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_transcripts.dart';
 import 'package:dzeroth/features/messages/domain/chat_videos.dart';
@@ -10,6 +12,7 @@ import 'package:dzeroth/features/messages/domain/voice_transcript.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/chat_video.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/speech/google_translate_badge.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../support/fakes/fake_chat_media.dart';
 import '../../../../support/fakes/fake_speech.dart';
 import '../../../../support/fakes/fake_transcripts.dart';
+import '../../../../support/fakes/fake_translation.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 
@@ -60,8 +64,10 @@ void main() {
   late FakeTranscriptStore store;
   late FakeVideoController player;
   late _Video video;
+  late FakeTranslation translation;
 
   setUp(() {
+    translation = FakeTranslation(here: const ['en', 'hi']);
     media = FakeChatMedia();
     speech = FakeSpeech(here: packsFor(['en', 'hi']));
     store = FakeTranscriptStore();
@@ -89,6 +95,9 @@ void main() {
               images: media.images,
               store: store,
             ),
+          ),
+          RepositoryProvider<TranslationService>.value(
+            value: translation.service,
           ),
         ],
         child: BlocProvider<OnboardingBloc>.value(
@@ -199,5 +208,104 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await play(tester);
     expect(cc, findsNothing);
+  });
+
+  group('translated', () {
+    const flags = {kFeatureLocalVideoCaptions, kFeatureLocalTranslation};
+    final badge = find.byType(GoogleTranslateBadge);
+
+    Future<void> caption(
+      WidgetTester tester,
+      SpeechMode mode, {
+      Set<String> on = flags,
+      List<String> here = const ['en', 'hi'],
+    }) async {
+      translation = FakeTranslation(here: here, mode: mode, target: 'hi');
+      await play(tester, flags: on);
+      await tester.tap(cc);
+      await tester.pumpAndSettle();
+      await at(tester, 200);
+    }
+
+    testWidgets('both lines at their moment, with the badge', (tester) async {
+      await caption(tester, SpeechMode.dual);
+      expect(find.text('We leave.'), findsOneWidget);
+      expect(find.text('hi:We leave.'), findsOneWidget);
+      expect(badge, findsOneWidget);
+      await at(tester, 1200);
+      expect(find.text('hi:We leave.'), findsNothing);
+      expect(find.text('hi:Come now'), findsOneWidget);
+      await at(tester, 30000);
+      expect(badge, findsNothing);
+      expect(store.kept[(_chat, 'm1')]!.translations, {
+        'hi': ['hi:We leave.', 'hi:Come now'],
+      });
+    });
+
+    testWidgets('only the translation', (tester) async {
+      await caption(tester, SpeechMode.translationOnly);
+      expect(find.text('We leave.'), findsNothing);
+      expect(find.text('hi:We leave.'), findsOneWidget);
+      expect(badge, findsOneWidget);
+    });
+
+    testWidgets('with the flag off it is as before', (tester) async {
+      await caption(
+        tester,
+        SpeechMode.translationOnly,
+        on: const {kFeatureLocalVideoCaptions},
+      );
+      expect(find.text('We leave.'), findsOneWidget);
+      expect(badge, findsNothing);
+      await tester.tap(find.byKey(ChatVideoScreen.playKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Translation'), findsNothing);
+      expect(translation.engine.untouched, isTrue);
+    });
+
+    testWidgets('a missing model is asked for, and the text shows '
+        'meanwhile', (tester) async {
+      await caption(tester, SpeechMode.translationOnly, here: const ['en']);
+      expect(find.text('We leave.'), findsOneWidget);
+      await tester.tap(find.text('Download'));
+      await tester.pumpAndSettle();
+      expect(find.text('hi:We leave.'), findsOneWidget);
+    });
+
+    testWidgets('it is turned on and off while the video stands '
+        'still', (tester) async {
+      await caption(tester, SpeechMode.sttOnly);
+      expect(find.text('Translate with Google'), findsNothing);
+      await tester.tap(find.byKey(ChatVideoScreen.playKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Translate with Google'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Both'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('hi:We leave.'), findsOneWidget);
+      expect(find.text('Translation'), findsOneWidget);
+    });
+
+    testWidgets('a line shows while the rest is still written '
+        'down', (tester) async {
+      speech.engine.hold = Completer();
+      translation = FakeTranslation(
+        here: const ['en', 'hi'],
+        mode: SpeechMode.dual,
+        target: 'hi',
+      );
+      await play(tester, flags: flags);
+      await tester.tap(cc);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      await at(tester, 200);
+      expect(find.text('We'), findsOneWidget);
+      expect(find.textContaining('Transcribing'), findsOneWidget);
+      speech.engine.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('hi:We leave.'), findsOneWidget);
+    });
   });
 }

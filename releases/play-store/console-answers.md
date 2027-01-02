@@ -99,4 +99,5 @@ Before a feature leaves off in prod, check this table again:
 | `CHAT_VOICE` | Audio → Voice or sound recordings: add |
 | `CHAT_FILES` | Files and docs: add |
 | `GROUPS` | Group messages: check whether they are encrypted end to end for everyone; the privacy policy needs a section first |
+| `LOCAL_TRANSLATION` | Google's ML Kit collects, from people who turn translation on: Device or other IDs (its installation ID) and App info and performance → Diagnostics (the two languages, the length of the text, speed and errors). Optional; Analytics. [Google's list](https://developers.google.com/ml-kit/android-data-disclosure) |
 | `VIDEO_CAPTIONS` | Sends the sound of a video to Google's speech service: the privacy policy needs it first |
