@@ -42,16 +42,12 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
      (accepted/incorporated), and re-check the links.
   9. Deploy this policy before any real user is allowlisted on any flag.
   10. Export and deletion paths. Every export and deletion sentence describes the in-app path
-      (FEATURE_ACCOUNT_LIFECYCLE: RequestAccountExport; DeleteAccount is never flag-gated since Accounts Phase A, so
-      in-app deletion is on everywhere; every registered section and step). Prod had the flag off at v0.4.0 (prod
-      tfvars are not in the repo, so re-check); since Phase A that only pauses the in-app export. The
-      manual email path covers only the profile, the Auth record, the
-      graph and posts (media by hand); it misses likes, reposts, bookmarks, poll votes, lists, follow requests,
-      messages, reports, notifications' other-user rows, deviceTokens and exports. So before ANY flag that creates
-      such data leaves off in prod, FEATURE_ACCOUNT_LIFECYCLE must be on in prod for those users, or 3a/3b must be
-      extended to every section and step. Otherwise the "Your rights" and deletion text is untrue for email requests.
-      Decided 2026-11-01 (founder delegated the default): FEATURE_ACCOUNT_LIFECYCLE goes on in prod before any such
-      flag leaves off there; 3a/3b stay the fallback for email requests.
+      (FEATURE_ACCOUNT_LIFECYCLE: RequestAccountExport; DeleteAccount is never flag-gated). Since 2027-01-02 an email
+      deletion request runs the same job: `opsctl identity delete-account` (account-deletion-requests.md). An export
+      asked for by email still has no command of its own: have the person use Download my data, or extend opsctl
+      export-graph and export-posts, which cover only those two parts.
+      Decided 2026-11-01 (founder delegated the default): FEATURE_ACCOUNT_LIFECYCLE is on in prod before any flag that
+      creates personal data leaves off there. While it is off, nobody can export from the app and "Your rights" is untrue.
   11. Every feature section describes code merged on main; prod flags were all off at v0.4.0. Before a feature
       leaves off in prod, the Firestore TTL policies its retention sentence relies on must be applied there
       (Terraform modules/firestore ttl_fields: idempotency, notifications, media, exports, reports, report
@@ -93,15 +89,20 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
   20. W6-53 (#581, merged 2026-11-01) adds the vote's change count to the poll_votes export, so the Polls "Your
       export" sentence ends "when you last did, and how many times" (wording chosen 2026-11-01; the founder
       delegated it).
-  21. Analytics and crash reporting: since TEL-3 the app ships both firebase_analytics and firebase_crashlytics
-      (app/pubspec.yaml), with collection off natively (AndroidManifest meta-data, Info.plist keys, web analytics
-      script ignored) and no Dart call to either SDK until TEL-4. Founder 2026-11-01: neither Google Analytics
-      nor Crashlytics is on for dzeroth-prod in the
-      Firebase console. Keep both off there while the text says we use neither.
+  21. Analytics and crash reporting: the Android app ships firebase_analytics and firebase_crashlytics, off until the
+      person switches them on, behind FEATURE_ANALYTICS and FEATURE_CRASH_REPORTING (both on in prod's tfvars on
+      2027-01-01). The text says so since 2027-01-02. On 2026-11-01 neither was on for dzeroth-prod in the Firebase
+      console (founder): keep both off there until this text is live and approved. OPEN: look up in the Firebase console how long Google keeps each
+      and put the numbers in the text instead of "the period set in Firebase".
   22. Public pages (2027-01-01): "Public pages on the web" describes backend/internal/webpreview, which FEATURE_WEB_PREVIEW
       switches on. While it is off in prod, nobody can open these pages and the text says more than is true.
   23. Waitlist (2027-01-01): no retention period is set, and the text says so. Pick one, then change the waitlist
       section and "How long we keep it".
-  24. Not in the text yet: what plans, Top 10, communities, articles, videos, viewed posts, sign-in sessions and the
-      newer profile fields store, and the same gaps in the export and deletion lists.
+  24. Added 2027-01-02: articles, videos, communities, plans, Top 10, post views, daily totals, sign-ins, the child
+      safety and legal hold. Still missing, and needed before the flag leaves off in prod: GROUPS (group chats),
+      CHAT_VOICE and CHAT_FILES, FULL_STORY (notes and votes), ACCOUNT_RISK (shared device and network counters,
+      7 days), VIDEO_CAPTIONS (sound sent to Google Speech-to-Text).
+  25. child-safety.html and delete-account.html are linked from Google Play. Keep their addresses. app/test/guards/
+      store_pages_guard_test.dart checks the parts Play asks for. The promises on child-safety.html (ban, report to
+      the authorities) need the founder's approval before they go live.
 ```

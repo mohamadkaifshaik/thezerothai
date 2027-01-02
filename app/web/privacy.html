@@ -29,7 +29,7 @@
   <div class="wrap band-title">
     <h1>Privacy Policy</h1>
     <p>What we collect when you use Dzeroth, why, where it is stored and how you can control it.</p>
-    <p class="updated">Last updated 1 January 2027</p>
+    <p class="updated">Last updated 2 January 2027</p>
   </div>
 </div>
 <main id="main">
@@ -85,10 +85,10 @@ form.
 <strong>Profile data.</strong> Your handle, display name and bio, once
 you create a profile, and anything else you add to it: a profile
 photo, a location and a website (as you type them;
-the app doesn't use your device's location) and a post you pin. We
+the app doesn't use your device's location), a short status and a post you pin. We
 also store whether your account is protected, when you joined, counts
 of your posts, followers and following, and your settings, such as
-the lists you pinned as tabs on your Home screen. Your profile is
+the lists you pinned as tabs on your Home screen and who can message you. Your profile is
 visible to other signed-in users, also when your account is
 protected. Unless your account is protected, people who aren't signed
 in can see it on the web too (see "Posts, likes and bookmarks" below).
@@ -142,6 +142,38 @@ it, and our servers refuse a GIF that still contains them. See
 "Photos and GIFs" below.
 </li>
 <li>
+<strong>Articles and videos.</strong> The articles you write, with
+their title, text and images. An article's draft is saved on our
+servers while you write it, so that you can carry on later; only you
+can see it. The videos you add to posts, with their length, size and
+preview image.
+</li>
+<li>
+<strong>Communities and plans.</strong> The communities you create or
+join, and your role in them. The plans you organise, and the plans you
+ask to join or are going to, with any note you add. The other people
+in a community or a plan can see that you are in it.
+</li>
+<li>
+<strong>Top 10 boards.</strong> Only if you join them. We store the
+city you choose and, for each day, the points you earned. If you have a
+place, everyone can see your name, your rank and your city.
+</li>
+<li>
+<strong>Post views.</strong> When you see a post, we count it, and we
+keep a record for 48 hours so that we don't count you twice that day.
+The person who wrote the post sees the number of views, never who saw
+it. If you choose "Not interested" on a post in Explore, we store that
+too. We keep daily totals for your own posts, such as views, likes and
+new followers, to show you your statistics.
+</li>
+<li>
+<strong>Where you are signed in.</strong> For each sign-in: when it
+was made, the kind of app (for example Android or web) and the day it
+was last used. We show you this list so that you can sign out a device
+you don't recognise. It holds no address, place or device name.
+</li>
+<li>
 <strong>Direct messages.</strong> The messages you send and receive,
 who they are between and when they were sent, whether a conversation
 is a message request, and when you last read each conversation. See
@@ -191,6 +223,16 @@ already knows your user ID could compute it. Google Cloud, which
 hosts our infrastructure, also records standard request details
 (which can include IP address and browser type) in its own platform
 logs and network security systems.
+</li>
+<li>
+<strong>Crash reports and usage statistics.</strong> Only in the
+Android app, and only if you switch them on. Both are off until you
+choose, and you can change your choice in Settings at any time. A crash
+report holds the error, what the app was doing and your device model.
+Usage statistics say which screens and features are used, never what
+you write or search for. They go to Google's Firebase Crashlytics and
+Google Analytics for Firebase. We don't link them to your account, and
+we don't use the advertising ID.
 </li>
 </ul>
 </div>
@@ -288,6 +330,8 @@ labels you chose; photos and GIFs are never saved in a draft.
 Drafts are not sent to us until you post or schedule them, so we
 can't see or recover them and they are not part of your data
 export.
+Drafts of articles are different: they
+are saved on our servers (see "Data we collect" above).
 </li>
 <li>
 <strong>Signing out.</strong> Drafts stay on the device when you
@@ -686,7 +730,8 @@ reported as it was at the time (for example a post's text and its
 author's handle, or an account's profile details), so we can review
 it even if it is changed or deleted. Reports are kept until we have
 dealt with them and then for 90 days, after which they are deleted
-automatically.
+automatically. Some are kept longer; see "Child safety and legal
+requests" below.
 </li>
 <li>
 <strong>Reported messages.</strong> If someone reports a message you
@@ -694,6 +739,14 @@ sent them, we keep a copy of that one message (its text, your handle
 and when it was sent) so we can review it. The copy is kept for at
 most 180 days after the report, and no longer than 90 days after we
 resolve it, even if you delete your account in the meantime.
+</li>
+<li>
+<strong>Child safety and legal requests.</strong> A report of harm to a
+child, its copy of what was reported and any reported message are kept
+for as long as the case needs them, so that we can help the
+authorities. We do the same with other reports when the law asks us to
+preserve them. They are kept even if you delete your account. See
+<a href="/child-safety.html">Child safety</a>.
 </li>
 <li>
 <strong>What we can do.</strong> If something breaks our
@@ -751,9 +804,11 @@ data export files), Pub/Sub and Cloud Scheduler (background tasks),
 Cloud Logging (server logs), Firebase Hosting (serves the website
 and passes app requests to our servers), Cloud Vision (checks
 uploaded images, see "Photos and GIFs"), Firebase Cloud Messaging
-(push notifications on Android) and Firebase App Check (in the
+(push notifications on Android), Firebase App Check (in the
 Android app, it uses Google Play Integrity to confirm that requests
-come from our genuine app). We use Google as a processor. Under Google's
+come from our genuine app), and Firebase Crashlytics and Google
+Analytics for Firebase (only if you switch on crash reports or usage
+statistics in the Android app). We use Google as a processor. Under Google's
 <a href="https://firebase.google.com/terms/data-processing-terms">Firebase Data Processing and Security Terms</a>
 and <a href="https://cloud.google.com/terms/data-processing-addendum">Cloud Data Processing Addendum</a>,
 Google processes customer data to provide, secure and monitor the
@@ -803,10 +858,10 @@ the request.
 </li>
 </ul>
 <p>
-We don't use analytics or a crash-reporting service, and the app shows
-no advertising. If we add analytics or crash reporting, we will
-describe it here before we switch it on. To keep bots out, the web app
-uses Firebase App Check with Google reCAPTCHA. It runs in the
+The app shows no advertising. The website and the web app have no
+analytics and no crash reporting. In the Android app, both are off
+unless you switch them on (see "Data we collect" above). To keep bots
+out, the web app uses Firebase App Check with Google reCAPTCHA. It runs in the
 background, and Google receives technical details about your browser and
 your visit for it, such as your IP address.
 </p>
@@ -845,16 +900,22 @@ finishes within a day after it.
 <li>Follows, blocks and mutes: for as long as your account exists, or until you unfollow, unblock or unmute. They are deleted when your account is deleted (see below).</li>
 <li>Follow requests: until they are accepted, declined or withdrawn, or either account is deleted.</li>
 <li>Posts, replies, quotes and reposts: until you delete them or your account.</li>
+<li>Articles and their drafts: until you delete them or your account.</li>
 <li>Likes and bookmarks: until you undo them or delete your account.</li>
+<li>Communities you joined: until you leave, or delete your account. Your part in a plan: 30 days after the plan's start time.</li>
+<li>Top 10 boards: each day's points for 45 days; your city until you delete your account.</li>
+<li>Post views: 48 hours. Posts you marked "Not interested": 90 days. Daily totals for your own posts: 400 days.</li>
+<li>Where you are signed in: until you delete your account at the latest.</li>
+<li>Crash reports and usage statistics: we don't store them ourselves; Google keeps them for the period set in Firebase.</li>
 <li>Scheduled posts: until they are published or you cancel them; then a record without the post's text for 7 days. The text of a long post that wasn't published because your Plus had ended: 7 days, or until you dismiss it.</li>
-<li>Images: as long as the post or profile they belong to. See "Photos and GIFs" above for uploads you don't post and for replaced profile images.</li>
+<li>Images and videos: as long as the post or profile they belong to. See "Photos and GIFs" above for uploads you don't post and for replaced profile images.</li>
 <li>Direct messages: encrypted copy up to 30 days, then deleted; record kept until the sender's account is deleted; removed-device records 90 days. See "Direct messages" above.</li>
 <li>Notifications: 90 days, then deleted automatically.</li>
 <li>Push tokens: until you sign out on that device, the token stops working or you delete your account. We keep tokens for at most 5 devices per account.</li>
 <li>Poll votes: until 30 days after the poll closes, then usually deleted within a day; sooner if you delete your account. See "Polls" above.</li>
 <li>Lists you make: until you delete them or your account.</li>
 <li>Drafts: only on your device. See "Drafts" above for when they are deleted.</li>
-<li>Reports: until we have dealt with them, then 90 days; a copy of a reported message at most 180 days. See "Reports and moderation" above.</li>
+<li>Reports: until we have dealt with them, then 90 days; a copy of a reported message at most 180 days. Child safety reports, and reports the law asks us to preserve: for as long as the case or the law needs them. See "Reports and moderation" above.</li>
 <li>Your location area: until you clear it or delete your account. The record of when you agreed to or withdrew it: until you delete your account. A plan and its area: 30 days after the plan's start time, sooner if you delete your account. See "Location and plan areas" above.</li>
 <li>Duplicate-request records (see below): 24 hours, then deleted automatically, usually within a day.</li>
 <li>Data export files: 7 days, then deleted.</li>
@@ -897,7 +958,7 @@ restricted and monitor for unusual activity.
 <li><strong>Access</strong> the personal data we hold about you.</li>
 <li><strong>Correct</strong> inaccurate data.</li>
 <li><strong>Delete</strong> your account and associated data.</li>
-<li><strong>Export</strong> your data in a portable format (JSON). An export contains your profile, your sign-in record (email, sign-in method, account creation and last sign-in times) and your social graph: the accounts you follow, your followers, the accounts you blocked and the accounts you muted (IDs and handles), and your pending follow requests. It also contains your posts (including replies, quotes, reposts and scheduled posts), a list of your images with their web addresses (not the image files), the posts you liked, reposted and bookmarked, your notifications, the devices registered for push (platform and dates, never the push token), the reports you made, and your direct messages as described in "Direct messages" above. It never includes who has blocked you, because that is information about other people and revealing it would defeat blocking. It also includes your location area and the record of when you agreed to or withdrew it, and the area of the plans you organised. It also includes your poll votes, the lists you made and the lists made by other people that include you, as described in "Polls" and "Lists" above; drafts are not included, because they are kept only on your device.</li>
+<li><strong>Export</strong> your data in a portable format (JSON). An export contains your profile, your sign-in record (email, sign-in method, account creation and last sign-in times) and your social graph: the accounts you follow, your followers, the accounts you blocked and the accounts you muted (IDs and handles), and your pending follow requests. It also contains your posts (including replies, quotes, reposts and scheduled posts), a list of your images with their web addresses (not the image files), the posts you liked, reposted and bookmarked, your notifications, the devices registered for push (platform and dates, never the push token), the reports you made, and your direct messages as described in "Direct messages" above. It never includes who has blocked you, because that is information about other people and revealing it would defeat blocking. It also includes your location area and the record of when you agreed to or withdrew it, and the area of the plans you organised. It also includes your poll votes, the lists you made and the lists made by other people that include you, as described in "Polls" and "Lists" above. It also includes your articles and their drafts, the communities and plans you are part of, your Top 10 points and your daily statistics; drafts of posts are not included, because they are kept only on your device.</li>
 <li><strong>Withdraw consent</strong> where we rely on it, or raise a grievance about how we've handled your data.</li>
 </ul>
 <p>
@@ -909,7 +970,8 @@ export is sent to the email address on your account.
 </p>
 <p>
 You can also delete your account yourself with <strong>Delete
-account</strong> in the app's Settings. If <strong>Download my
+account</strong> in the app's Settings;
+<a href="/delete-account.html">Delete your account</a> has the steps. If <strong>Download my
 data</strong> appears there, you can get your export yourself too. An
 export you request in the app is usually ready within
 minutes. Its download link works for 15 minutes (you can get a new
@@ -921,7 +983,7 @@ asks you to sign in again first if you haven't signed in recently.
 When your account is deleted, we delete your profile, your handle
 (which frees it for others), your sign-in account, your posts
 (including replies, quotes, reposts and scheduled posts) and their
-images, your profile photo, your likes and
+images and videos, your articles and their drafts, your profile photo, your likes and
 bookmarks, your notifications and push tokens, your follows and
 followers, your pending follow requests, your blocked and muted
 lists, any data exports you requested and your daily limit counters.
@@ -930,7 +992,10 @@ block lists and from the notifications you caused in their lists,
 and the follower, following, like and repost counts on their
 profiles and posts
 are corrected. We also delete your location area and the record of when you agreed to or withdrew it, and the plans you organised with their areas. We also delete your poll votes and the lists you made,
-and remove you from lists made by other people. Drafts are kept on
+and remove you from lists made by other people. We remove you from the
+communities and plans you joined and delete your Top 10 points, your
+statistics and your sign-in list. A community you created passes to one
+of its moderators, or is closed if it has none. Drafts are kept on
 your devices, not by us (see "Drafts" above). Once deletion starts it
 can't be undone. Your sign-in
 account is disabled within seconds, and for a typical account the rest
@@ -994,6 +1059,12 @@ for at most 180 days after the report and no longer than 90 days
 after we resolve it.
 </li>
 <li>
+<strong>Child safety reports and evidence we must preserve, for as
+long as the case or the law needs them.</strong> This covers the report,
+its copy of what was reported and any reported message (see "Reports and
+moderation" above).
+</li>
+<li>
 <strong>A note on a report you made, until 90 days after it is
 resolved.</strong> If we hadn't dealt with a report you made when
 your account was deleted, the note you wrote stays with that report
@@ -1030,11 +1101,11 @@ most 7 days if a message has to be set aside after repeated
 failures.
 </li>
 <li>
-<strong>Device-level diagnostics.</strong> The app has no crash
-reporting or analytics today. If we add them, that data will be tied
-to your device rather than to your account, so it can't be found or
-deleted by account; we will describe it on this page before we
-switch it on.
+<strong>Crash reports and usage statistics.</strong> If you switched
+them on in the Android app, what was already sent is tied to an ID for
+that installation of the app, not to your account. So we can't find it
+or delete it by account. Google deletes it after the period set in
+Firebase.
 </li>
 <li>
 <strong>Server logs, about 30 days.</strong> Our logs contain only a
@@ -1134,6 +1205,7 @@ Questions, requests or complaints about your data:
       <a href="/about.html">About</a>
       <a href="/help.html">Help</a>
       <a href="/rules.html">Community rules</a>
+      <a href="/child-safety.html">Child safety</a>
       <a href="/terms.html">Terms</a>
       <a href="/privacy.html">Privacy</a>
       <a href="mailto:privacy@dzeroth.com">Contact</a>
