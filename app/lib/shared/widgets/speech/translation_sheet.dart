@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/translation/translation_service.dart';
 import '../../../core/translation/translation_settings.dart';
@@ -87,6 +89,7 @@ class _TranslationSheetState extends State<_TranslationSheet> {
       ),
       cancel: first,
       children: [
+        const SizedBox(height: AppSpacing.sm),
         Text(TranslationCopy.told, style: quiet),
         const SizedBox(height: AppSpacing.md),
         AppSegmentedChoice<SpeechMode>(
@@ -103,6 +106,11 @@ class _TranslationSheetState extends State<_TranslationSheet> {
         AppListRow(
           title: TranslationCopy.target,
           subtitle: _now.targetLanguage.name,
+          trailing: DzIcon(
+            DzIcons.chevronRight,
+            size: AppIconSize.md,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
           onTap: () => unawaited(_pick()),
         ),

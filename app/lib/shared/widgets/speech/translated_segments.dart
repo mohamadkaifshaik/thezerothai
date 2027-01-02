@@ -64,13 +64,20 @@ class TranslatedSegments extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpacing.xs,
+      // More between two sentences than between one and its translation.
+      spacing: view.mode == SpeechMode.dual ? AppSpacing.sm : AppSpacing.xs,
       children: [
-        for (final segment in shown) ...[
-          if (_showsSource(view, segment)) source(segment),
-          if (segment.translatedText case final text?)
-            _Translation(text, view: view, color: color),
-        ],
+        for (final segment in shown)
+          if (_showsSource(view, segment) || segment.translatedText != null)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_showsSource(view, segment)) source(segment),
+                if (segment.translatedText case final text?)
+                  _Translation(text, view: view, color: color),
+              ],
+            ),
         if (shown.any((segment) => segment.translatedText != null))
           GoogleTranslateBadge(textColor: color),
       ],
