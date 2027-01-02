@@ -211,9 +211,9 @@ class _ButtonState extends State<_Button> {
     if (language == null || !mounted) return;
     final translates = await _translates(language);
     if (translates == null || !mounted) return;
-    // What was said before goes in first.
-    await _translated?.finished;
-    if (!mounted) return;
+    // What was said before goes in first. Was the message sent instead, the
+    // microphone stays off: nobody tapped for the next one.
+    if (!(await _translated?.finished ?? true) || !mounted) return;
     widget.of.onStart?.call();
     _said = null;
     final translation = widget.translation;

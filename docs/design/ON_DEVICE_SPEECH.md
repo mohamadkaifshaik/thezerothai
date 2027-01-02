@@ -15,6 +15,7 @@ To turn it on, follow [the rollout runbook](../runbooks/on-device-speech-rollout
 | Captions of a post's video, in the editor | `local_video_captions` | yes | yes |
 | Captions over a chat video (CC) | `local_video_captions` | yes | yes |
 | Speak instead of typing: messages, posts, replies, articles, both searches | `local_dictation` | yes | no: a browser cannot keep up |
+| A translation of it: voice messages, chat videos, and what is dictated into a message | `local_translation` too | yes | no |
 
 iOS has none of it. 43 languages: 12 Indian ones (Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Odia,
 Malayalam, Punjabi, Assamese) and 31 others. For the other ten scheduled languages of India there is no model; the app says
@@ -62,7 +63,7 @@ so by name.
 |---|---|
 | `app/lib/core/speech/speech_service.dart` | All parts together. Screens get it from the widget tree and open a flow. |
 | `app/lib/core/speech/speech_flow.dart` | The steps from sound to text, as states |
-| `app/lib/core/speech/dictation.dart` | Speaking into a field |
+| `app/lib/core/speech/dictation.dart`, `field_dictation.dart` | Speaking into a field, and the microphone it shares with a [translated](ON_DEVICE_TRANSLATION.md) one |
 | `app/lib/core/speech/speech_languages.dart`, `speech_packs.dart` | The languages; the files with their sizes and hashes |
 | `app/lib/core/speech/speech_choice.dart` | Which language a recording is in |
 | `app/lib/core/speech/*_io.dart`, `*_web.dart` | Android and the browser |

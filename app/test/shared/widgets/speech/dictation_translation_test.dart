@@ -314,6 +314,26 @@ void main() {
     );
   });
 
+  testWidgets('a tap that waits for the last sentence does not switch the '
+      'microphone on after the message was sent', (tester) async {
+    on();
+    fake.engine.fails.add('आओ।');
+    await show(tester);
+    await tap(tester, button);
+    await hear(tester, finished: 'आओ।');
+    await tap(tester, button);
+    field.text = 'typed';
+    await settle(tester);
+    await tap(tester, button);
+    expect(speech.mic.on, isFalse, reason: 'a sentence still waits');
+    field.clear();
+    await settle(tester);
+    expect(speech.mic.on, isFalse);
+    expect(speech.mic.started, 1);
+    await tap(tester, button);
+    expect(speech.mic.on, isTrue, reason: 'this one is meant');
+  });
+
   testWidgets('another message in the field ends it', (tester) async {
     on();
     await show(tester);

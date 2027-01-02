@@ -48,9 +48,10 @@ class TranslatedDictation extends FieldDictation {
   /// The microphone is off, and something is still [waiting].
   bool _finishing = false;
 
-  /// Completes when nothing of it can go into the field any more.
-  Future<void> get finished => _done?.future ?? Future.value();
-  Completer<void>? _done;
+  /// Waits until all that was said is in the field. False when it ended in
+  /// another way: what the person wanted before that is over as well.
+  Future<bool> get finished => _done?.future ?? Future.value(true);
+  Completer<bool>? _done;
 
   Timer? _sentence;
   Timer? _typing;
@@ -145,7 +146,11 @@ class TranslatedDictation extends FieldDictation {
       _text = field.text;
       onChanged?.call(_text);
     }
-    if (_finishing && _written >= heard.said.length) return end(problem);
+    if (_finishing && _written >= heard.said.length) {
+      _done?.complete(true);
+      _done = null;
+      return end(problem);
+    }
     tell(problem);
   }
 
@@ -170,7 +175,7 @@ class TranslatedDictation extends FieldDictation {
     final pipeline = _pipeline;
     _heard = null;
     _pipeline = null;
-    _done?.complete();
+    _done?.complete(false);
     _done = null;
     if (pipeline == null) return;
     pipeline.removeListener(_write);
