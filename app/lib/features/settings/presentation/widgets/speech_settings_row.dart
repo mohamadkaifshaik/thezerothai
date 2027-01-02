@@ -46,12 +46,17 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
     if (mounted && kept != _kept) setState(() => _kept = kept);
   }
 
-  Future<void> _open(SpeechService speech, {required bool translates}) async {
+  Future<void> _open(
+    SpeechService speech, {
+    required bool translates,
+    required bool dictates,
+  }) async {
     await showSpeechSettingsSheet(
       context,
       speech,
       translation: _translation,
       translates: translates,
+      dictates: dictates,
     );
     if (!mounted) return;
     unawaited(_look());
@@ -68,6 +73,7 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
     );
     if (on) unawaited(speech.check());
     final translates = on && watchTranslation(context) != null;
+    final dictates = watchDictation(context);
     return ValueListenableBuilder(
       valueListenable: speech.available,
       builder: (context, available, _) => _kept || (on && (available ?? false))
@@ -77,7 +83,9 @@ class _SpeechSettingsRowState extends State<SpeechSettingsRow> {
                   icon: DzIcons.text,
                   title: kSpeechSettingsTitle,
                   subtitle: kSpeechSettingsSubtitle,
-                  onTap: () => unawaited(_open(speech, translates: translates)),
+                  onTap: () => unawaited(
+                    _open(speech, translates: translates, dictates: dictates),
+                  ),
                 ),
               ],
             )

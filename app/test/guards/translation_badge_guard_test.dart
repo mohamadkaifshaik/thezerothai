@@ -4,6 +4,10 @@
 //
 // A translation reaches the screen only through the widgets of
 // translated_segments.dart, which draw the badge; so no other file may read it.
+// One more does, and shows nothing: translated_dictation.dart writes it into the
+// message field, under the pill that has the badge. That text is sent as the
+// person's own, without the badge, which was decided for private messages only;
+// so no other field may ask for it.
 // Lexical: a text that was copied to another name first is not followed.
 import 'dart:io';
 
@@ -11,7 +15,10 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _widgets = 'lib/shared/widgets/speech/translated_segments.dart';
-const _readers = {_widgets, 'lib/core/speech/speech_segment.dart'};
+const _dictation = 'lib/core/translation/translated_dictation.dart';
+const _pill = 'lib/shared/widgets/speech/dictation_pill.dart';
+const _button = 'lib/shared/widgets/speech/dictation_button.dart';
+const _readers = {_widgets, _dictation, 'lib/core/speech/speech_segment.dart'};
 const _engine = 'lib/core/translation/translation_engine_io.dart';
 
 Map<String, String> _lib() => {
@@ -51,6 +58,20 @@ void main() {
     for (final widget in translations) {
       expect(widget, contains('GoogleTranslateBadge('));
     }
+  });
+
+  test('what is dictated into another language has the pill with the '
+      'badge', () {
+    expect(lib[_dictation], isNot(contains('package:material_ui')));
+    expect(_with(lib, 'TranslatedDictation('), {_dictation, _button});
+    expect(lib[_button], contains('DictationPill('));
+    expect(lib[_pill], contains('GoogleTranslateBadge('));
+  });
+
+  test('only the field of a message is for it', () {
+    expect(_with(lib, 'translates: true'), {
+      'lib/features/messages/presentation/widgets/message_input_bar.dart',
+    });
   });
 
   test("it is Google's picture, unchanged", () {

@@ -139,6 +139,7 @@ class MessageInputBar extends StatefulWidget {
     required this.onChanged,
     required this.onSubmit,
     this.hintText = 'Message',
+    this.editing,
     this.enabled = true,
     this.busy = false,
     this.sendTooltip,
@@ -171,6 +172,9 @@ class MessageInputBar extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback? onSubmit;
   final String hintText;
+
+  /// The id of the message whose text the field holds, while it is edited.
+  final String? editing;
 
   /// False: the field is read-only (an encrypted group that cannot send yet).
   final bool enabled;
@@ -397,6 +401,8 @@ class _MessageInputBarState extends State<MessageInputBar>
                           end: DictationButton(
                             controller: widget.controller,
                             onChanged: wordsChanged,
+                            translates: true,
+                            writing: widget.editing,
                             enabled: widget.enabled,
                             onStart: () =>
                                 unawaited(maybeVoicePlayer(context)?.stop()),

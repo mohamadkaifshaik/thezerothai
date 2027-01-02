@@ -20,6 +20,23 @@ abstract final class TranslationCopy {
       'long the texts are, how well it worked, your phone model, and an ID for '
       'this app on this phone.';
   static const turnOn = 'Turn on';
+  static const turnOff = 'Turn off';
+
+  /// For who speaks.
+  static const dictate = 'Translate what you dictate';
+  static const dictateHow =
+      'Speak your language, and the message is written in another one. This '
+      'device translates. What is said is not sent to Google.';
+  static const asSaid = 'Insert as said';
+  static const without = 'Without translation';
+  static const ready = 'Downloaded. You can speak now.';
+  static const speak = 'Start speaking';
+
+  static String pair(NamedLanguage from, NamedLanguage to) =>
+      '${from.name} \u2192 ${to.name}';
+
+  static String speaking(NamedLanguage from, NamedLanguage to) =>
+      'Listening in ${from.name}, translating into ${to.name}';
   static const show = 'What to show';
   static const target = 'Translate into';
   static const models = 'Downloaded for translation';

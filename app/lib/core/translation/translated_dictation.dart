@@ -48,6 +48,10 @@ class TranslatedDictation extends FieldDictation {
   /// The microphone is off, and something is still [waiting].
   bool _finishing = false;
 
+  /// Completes when nothing of it can go into the field any more.
+  Future<void> get finished => _done?.future ?? Future.value();
+  Completer<void>? _done;
+
   Timer? _sentence;
   Timer? _typing;
   String _text = '';
@@ -72,6 +76,7 @@ class TranslatedDictation extends FieldDictation {
 
   @override
   void begin(SpeechLanguage language) {
+    _done = Completer();
     final heard = _heard = _Heard(language);
     _written = 0;
     _text = field.text;
@@ -165,6 +170,8 @@ class TranslatedDictation extends FieldDictation {
     final pipeline = _pipeline;
     _heard = null;
     _pipeline = null;
+    _done?.complete();
+    _done = null;
     if (pipeline == null) return;
     pipeline.removeListener(_write);
     // Not from inside its own notification.

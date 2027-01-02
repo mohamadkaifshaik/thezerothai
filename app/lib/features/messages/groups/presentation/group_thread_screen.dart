@@ -773,6 +773,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                   editLast: _editLast,
                                   child: MessageInputBar(
                                     controller: _controller,
+                                    editing: _editing?.id,
                                     focusNode: _composerFocus,
                                     draft: draft,
                                     enabled: !blocked,
