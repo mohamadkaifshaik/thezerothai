@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/translation/translation_service.dart';
+import 'package:dzeroth/core/translation/translation_settings.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_media_sends.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -14,6 +16,7 @@ import 'package:dzeroth/features/messages/domain/chat_transcripts.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/presentation/bloc/message_composer_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/thread/media_send_rows.dart';
 import 'package:dzeroth/features/messages/presentation/thread/voice_composer.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
@@ -33,6 +36,7 @@ import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/fakes/fake_speech.dart';
 import '../../../../support/fakes/fake_transcripts.dart';
+import '../../../../support/fakes/fake_translation.dart';
 import '../../../../support/fakes/fake_voice.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
@@ -46,7 +50,13 @@ void main() {
   late FakeVoicePlayer player;
   late FakeSpeech speech;
   late ChatTranscripts transcripts;
+  late FakeTranslation translation;
   setUp(() {
+    translation = FakeTranslation(here: ['hi', 'en']);
+    translation.dictation.value = translation.dictation.value.copyWith(
+      mode: SpeechMode.dual,
+      noticeAccepted: true,
+    );
     media = FakeChatMedia();
     mic = FakeVoiceRecorder();
     player = FakeVoicePlayer();
@@ -77,6 +87,7 @@ void main() {
     RepositoryProvider<VoicePlayer>.value(value: player),
     RepositoryProvider<ChatTranscripts>.value(value: transcripts),
     RepositoryProvider<SpeechService>.value(value: speech.service),
+    RepositoryProvider<TranslationService>.value(value: translation.service),
   ];
 
   Future<void> oneToOne(
@@ -129,6 +140,7 @@ void main() {
         group: aGroup(encrypted: true),
         items: [
           textItem('m1', 'hi'),
+          textItem('m3', 'typo', from: kOwnId),
           if (theirs != null)
             GroupThreadItem(
               message: textItem('m2', '').message,
@@ -216,6 +228,52 @@ void main() {
       durationMs: 10000,
       waveform: [10, 200, 90],
     );
+  }
+
+  // The older message takes the field: what was dictated was not for it.
+  for (final (name, open, edit) in [
+    (
+      'one-to-one',
+      oneToOne,
+      (WidgetTester tester) async => tester
+          .element(find.byKey(MessageInputBar.fieldKey))
+          .read<MessageComposerCubit>()
+          .startEdit(
+            'b' * 32,
+            'typo',
+            encrypted: true,
+            save: (_) async => null,
+          ),
+    ),
+    (
+      'group',
+      group,
+      (WidgetTester tester) async {
+        await tester.longPress(find.text('typo'));
+        await beat(tester);
+        await tester.tap(find.text('Edit'));
+      },
+    ),
+  ]) {
+    testWidgets('$name: editing another message ends what is dictated in '
+        'another language', (tester) async {
+      await open(
+        tester,
+        on: {...flags, kFeatureLocalDictation, kFeatureLocalTranslation},
+      );
+      await tester.tap(find.byKey(DictationButton.buttonKey));
+      await beat(tester);
+      translation.engine.hold = Completer();
+      speech.engine.live!.add((finished: wordsOf('आओ।'), open: ''));
+      await beat(tester);
+      await edit(tester);
+      await beat(tester);
+      translation.engine.hold!.complete();
+      await beat(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<TextField>(field).controller!.text, 'typo');
+      expect(speech.mic.on, isFalse);
+    });
   }
 
   void both(
@@ -344,6 +402,29 @@ void main() {
       await beat(tester);
       expect(speech.mic.on, isFalse);
       expect(tester.widget<TextField>(field).controller!.text, '');
+    });
+
+    testWidgets('$name: spoken in one language it is written in another, and '
+        'nothing late comes into a field that was sent', (tester) async {
+      await open(
+        tester,
+        on: {...flags, kFeatureLocalDictation, kFeatureLocalTranslation},
+      );
+      await tester.tap(find.byKey(DictationButton.buttonKey));
+      await beat(tester);
+      speech.engine.live!.add((finished: wordsOf('आओ।'), open: 'मैं'));
+      await beat(tester);
+      String text() => tester.widget<TextField>(field).controller!.text;
+      expect(text(), 'en:आओ।');
+      translation.engine.hold = Completer();
+      speech.engine.live!.add((finished: wordsOf('मैं।'), open: ''));
+      await beat(tester);
+      await tester.tap(send);
+      await beat(tester);
+      expect(speech.mic.on, isFalse);
+      translation.engine.hold!.complete();
+      await beat(tester);
+      expect(text(), '');
     });
 
     testWidgets('$name: a recording that cannot be written down is still '

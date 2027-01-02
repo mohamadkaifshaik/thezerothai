@@ -212,6 +212,7 @@ class _MessageComposerState extends State<MessageComposer> {
             },
             onSendVoice: _sendVoice,
             controller: _controller,
+            editing: edit?.messageId,
             focusNode: _focus,
             onEscape: edit != null
                 ? cubit.cancelEdit

@@ -208,6 +208,42 @@ void main() {
       expect(find.text('Off'), findsOneWidget);
     });
 
+    testWidgets('of what is dictated is a choice of its own, where there is '
+        'dictation', (tester) async {
+      final translation = FakeTranslation(mode: SpeechMode.dual);
+      const dictates = {...flags, kFeatureLocalDictation};
+      await open(tester, FakeSpeech(), flags: flags, translation: translation);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Translate what you dictate'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      await open(
+        tester,
+        FakeSpeech(),
+        flags: dictates,
+        translation: translation,
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Both, into English'), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
+      await tester.tap(find.text('Translate what you dictate'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Translate into'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), 'tam');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('தமிழ்'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      expect(find.text('Into Tamil'), findsOneWidget);
+      expect(find.text('Both, into English'), findsOneWidget);
+      expect(translation.dictation.value.targetLanguage.code, 'ta');
+      expect(translation.settings.value.targetLanguage.code, 'en');
+    });
+
     testWidgets('is not there without its flag, and ML Kit is asked nothing '
         'for somebody who never used it', (tester) async {
       final translation = FakeTranslation(here: ['hi'], noticed: false);

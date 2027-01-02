@@ -107,6 +107,8 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
       the authorities) need the founder's approval before they go live.
   26. Translation of speech (added 2027-01-02, FEATURE_LOCAL_TRANSLATION, off in prod): what ML Kit tells Google is taken from
       Google's own disclosure, and the same as the sheet in the app (TranslationCopy.told); store_pages_guard_test.dart compares
-      the two. OPEN: founder approval of the wording; whether ML Kit sends anything before a person turns translation on
+      the two. Dictation into a message joined it, and is a choice of its own in the app: the founder approved that sentence
+      ("or what you dictate into a message") on 2027-01-02. The rest of the paragraph was merged by the founder with #1655, not
+      approved word for word. OPEN: whether ML Kit sends anything before a person turns translation on
       (on-device-speech-rollout.md, step 5); how long Google keeps it, which its page does not say.
 ```

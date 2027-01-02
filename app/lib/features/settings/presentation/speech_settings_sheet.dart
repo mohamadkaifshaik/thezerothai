@@ -26,25 +26,37 @@ import 'data_usage_messages.dart';
 
 /// Settings > Data usage > Speech to text: the languages the person hears, what
 /// was downloaded for them and the way to delete it, and the licences. With
-/// [translates] also how it is translated; what was downloaded for that can be
-/// deleted without it, too.
+/// [translates] also how it is translated, and with [dictates] what a person
+/// says; what was downloaded for that can be deleted without them, too.
 Future<void> showSpeechSettingsSheet(
   BuildContext context,
   SpeechService speech, {
   TranslationService? translation,
   bool translates = false,
+  bool dictates = false,
 }) => showAppSheet<void>(
   context: context,
   semanticLabel: kSpeechSettingsTitle,
-  builder: (_) => _SpeechSettings(speech, translation, translates),
+  builder: (_) => _SpeechSettings(
+    speech,
+    translation,
+    translates: translates,
+    dictates: dictates,
+  ),
 );
 
 class _SpeechSettings extends StatefulWidget {
-  const _SpeechSettings(this.speech, this.translation, this.translates);
+  const _SpeechSettings(
+    this.speech,
+    this.translation, {
+    required this.translates,
+    required this.dictates,
+  });
 
   final SpeechService speech;
   final TranslationService? translation;
   final bool translates;
+  final bool dictates;
 
   @override
   State<_SpeechSettings> createState() => _SpeechSettingsState();
@@ -128,8 +140,9 @@ class _SpeechSettingsState extends State<_SpeechSettings> {
     await _loadStored();
   }
 
-  Future<void> _translate(TranslationService translation) async {
-    await showTranslationSheet(context, translation);
+  /// [sheet] may have brought the first model, or the notice.
+  Future<void> _translate(Future<void> sheet) async {
+    await sheet;
     if (mounted) await _loadStored();
   }
 
@@ -196,7 +209,26 @@ class _SpeechSettingsState extends State<_SpeechSettings> {
                 title: TranslationCopy.translate,
                 subtitle: _how(now),
                 padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                onTap: () => unawaited(_translate(translation)),
+                onTap: () => unawaited(
+                  _translate(showTranslationSheet(context, translation)),
+                ),
+              ),
+            ),
+          if (widget.translation case final translation?
+              when widget.translates && widget.dictates)
+            ValueListenableBuilder(
+              valueListenable: translation.dictation,
+              builder: (context, now, _) => AppListRow(
+                title: TranslationCopy.dictate,
+                subtitle: now.isTranslationEnabled
+                    ? 'Into ${now.targetLanguage.name}'
+                    : 'Off',
+                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                onTap: () => unawaited(
+                  _translate(
+                    showDictationTranslationSheet(context, translation),
+                  ),
+                ),
               ),
             ),
           title(kSpeechStoredTitle),

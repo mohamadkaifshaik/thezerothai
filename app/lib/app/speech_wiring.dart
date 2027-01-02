@@ -58,15 +58,19 @@ SpeechService buildSpeech({
 /// The translation of what was written down, for the app's lifetime. Building it
 /// asks nothing of ML Kit; a translator opens with the first text of somebody
 /// who turned it on.
-TranslationService buildTranslation({required AppDatabase database}) =>
-    TranslationService(
-      createTranslationEngine(),
-      TranslationPreferences(
-        read: database.readSetting,
-        write: database.writeSetting,
-        device: () => PlatformDispatcher.instance.locales,
-      ),
-    );
+TranslationService buildTranslation({required AppDatabase database}) {
+  TranslationPreferences preferences(String key) => TranslationPreferences(
+    key: key,
+    read: database.readSetting,
+    write: database.writeSetting,
+    device: () => PlatformDispatcher.instance.locales,
+  );
+  return TranslationService(
+    createTranslationEngine(),
+    preferences(TranslationPreferences.readingKey),
+    dictation: preferences(TranslationPreferences.dictationKey),
+  );
+}
 
 /// The transcripts of voice messages, where there are encrypted chats. Nothing
 /// that was said stays in memory once the vault is closed.

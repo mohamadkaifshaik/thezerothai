@@ -10,6 +10,7 @@ import 'speech_packs.dart';
 import 'speech_segment.dart';
 import 'speech_segments.dart';
 import 'speech_service.dart';
+import 'speech_source.dart';
 
 /// Where one recording is on its way to text. `SpeechFlowView` draws each.
 sealed class SpeechFlowState {
@@ -114,7 +115,8 @@ class NoSpeechMemory implements SpeechMemory {
 /// 4. It is written down, and kept.
 ///
 /// Everything can be stopped ([cancel]) and tried again ([retry]).
-class SpeechFlow extends ValueNotifier<SpeechFlowState> {
+class SpeechFlow extends ValueNotifier<SpeechFlowState>
+    implements SpeechSource {
   /// [sound]: the recording, mono at 16 kHz. Read once, when first needed; it
   /// may give up once `cancelled` completes. [limits]: how long a segment may
   /// get.
@@ -154,53 +156,40 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
   /// Whether something goes on that would be lost if this were closed now.
   bool get busy => value is SpeechWorking || value is SpeechDownloading;
 
-  /// Counts the texts. A segment of an older one (`SpeechSegment.id` begins
-  /// with the count) is over, and nothing of it may show.
-  int get take => _take;
-  int _take = 0;
+  final _feed = SegmentFeed();
 
-  /// The segments of this [take] so far.
-  List<SpeechSegment> get said => _said;
-  List<SpeechSegment> _said = const [];
-  final _segments = StreamController<SpeechSegment>.broadcast();
+  @override
+  int get take => _feed.take;
 
-  /// What is said, as it is written down: first what is there already, then
-  /// every segment that is new or has changed. Any number may listen; nobody
-  /// has to.
-  late final Stream<SpeechSegment> segments = Stream.multi((out) {
-    _said.forEach(out.add);
-    final sub = _segments.stream.listen(out.add, onDone: out.close);
-    out.onCancel = sub.cancel;
-  }, isBroadcast: true);
+  @override
+  List<SpeechSegment> get said => _feed.said;
+
+  @override
+  Stream<SpeechSegment> get segments => _feed.segments;
+
+  @override
+  SpeechDone? get done => switch (value) {
+    final SpeechDone done => done,
+    _ => null,
+  };
 
   void _tell(
     SpeechLanguage language,
     List<SpeechWord> words, {
     bool done = false,
-  }) {
-    if (_closed) return;
-    final before = _said;
-    _said = segmentsOf(
+  }) => _feed.tell(
+    segmentsOf(
       words,
-      take: _take,
+      take: take,
       language: language.code,
       done: done,
       limits: limits,
-    );
-    for (final (i, segment) in _said.indexed) {
-      if (i >= before.length || before[i] != segment) _segments.add(segment);
-    }
-  }
-
-  /// The text so far is over.
-  void _forget() {
-    _take++;
-    _said = const [];
-  }
+    ),
+  );
 
   /// Shows what was written down before.
   void show(SpeechLanguage language, List<SpeechWord> words) {
-    _forget();
+    _feed.forget();
     _tell(language, words, done: true);
     value = SpeechDone(language, words);
   }
@@ -276,7 +265,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
 
   void _stop() {
     _run++;
-    _forget();
+    _feed.forget();
     if (_reading case final reading? when !reading.isCompleted) {
       reading.complete();
     }
@@ -297,13 +286,13 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
   ) async {
     if (_closed) return;
     if (busy) _stop();
-    _forget();
+    _feed.forget();
     final run = ++_run;
     _again = again;
     try {
       await work(run);
     } on SpeechPackException catch (e) {
-      if (!_over(run)) _forget();
+      if (!_over(run)) _feed.forget();
       _say(run, switch (e.problem) {
         SpeechPackProblem.stopped => const SpeechIdle(),
         SpeechPackProblem.noSpace => const SpeechFailed(SpeechFailure.noSpace),
@@ -311,7 +300,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
       });
     } on Object {
       // Never the error itself: it may carry what was read.
-      if (!_over(run)) _forget();
+      if (!_over(run)) _feed.forget();
       _say(run, const SpeechFailed(SpeechFailure.other));
     }
   }
@@ -370,7 +359,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
     if (words.isEmpty) return _say(run, const SpeechNothing());
     final kept = await _memory.keep(language, words);
     if (_over(run)) return;
-    kept ? _tell(language, words, done: true) : _forget();
+    kept ? _tell(language, words, done: true) : _feed.forget();
     _say(run, kept ? SpeechDone(language, words) : const SpeechGone());
   }
 
@@ -378,7 +367,7 @@ class SpeechFlow extends ValueNotifier<SpeechFlowState> {
   void dispose() {
     _closed = true;
     _stop();
-    unawaited(_segments.close());
+    _feed.close();
     super.dispose();
   }
 }

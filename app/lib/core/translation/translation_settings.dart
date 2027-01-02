@@ -74,24 +74,52 @@ const kTranslationNotice = 1;
 
 /// The [TranslationSettings] of this device, kept like the theme and the
 /// languages a person hears: no account's data.
+///
+/// There are two: one for what is read, and one for what is dictated
+/// ([dictationKey]). Who reads Hindi speaks it, too, and wants another language
+/// to come out.
 class TranslationPreferences extends ValueNotifier<TranslationSettings> {
   TranslationPreferences({
+    this.key = readingKey,
     required Future<String?> Function(String key) read,
     required Future<void> Function(String key, String value) write,
     required List<Locale> Function() device,
   }) : _read = read,
        _write = write,
-       super(TranslationSettings(targetLanguage: _first(device())));
+       super(
+         TranslationSettings(
+           targetLanguage: key == dictationKey
+               ? _other(device())
+               : _first(device()),
+         ),
+       );
 
   final Future<String?> Function(String key) _read;
   final Future<void> Function(String key, String value) _write;
 
-  static const key = 'speech_translation';
+  static const readingKey = 'speech_translation';
+  static const dictationKey = 'dictation_translation';
 
-  static TranslationLanguage _first(List<Locale> device) => [
+  /// Where they are kept.
+  final String key;
+
+  static List<TranslationLanguage> _of(List<Locale> device) => [
     for (final locale in device) ?translationLanguageOf(locale.toLanguageTag()),
-    translationLanguageOf('en')!,
-  ].first;
+  ];
+
+  static final _english = translationLanguageOf('en')!;
+
+  /// To read: the language of the device.
+  static TranslationLanguage _first(List<Locale> device) =>
+      _of(device).firstOrNull ?? _english;
+
+  /// To speak into: English, or for who has the device in English the next of
+  /// its languages.
+  static TranslationLanguage _other(List<Locale> device) {
+    final languages = _of(device);
+    if (languages.firstOrNull != _english) return _english;
+    return languages.where((l) => l != _english).firstOrNull ?? _english;
+  }
 
   Future<void>? _loading;
   bool _chosen = false;

@@ -79,6 +79,7 @@ void main() {
     final text = _page('privacy.html');
     expect(text, contains("Google's ML Kit"));
     expect(text, contains('the words are not sent to Google or to us'));
+    expect(text, contains('or what you dictate into a message'));
     // The same as the sheet before the first use (TranslationCopy.told).
     for (final told in const [
       'the two languages',

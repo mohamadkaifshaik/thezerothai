@@ -59,8 +59,9 @@ bucket.
 What it is: [design/ON_DEVICE_TRANSLATION.md](../design/ON_DEVICE_TRANSLATION.md). The flag is `local_translation`; it shows nothing
 without the flags above. **To stop it:** turn the flag off. People can still delete the models in Settings.
 
-**The library is in every Android app from the release that brings it, flag on or off:** about 7 MB more to download. So do step 1
-before that release, not only before the flag.
+**The library is in every Android app from the release that brings it, flag on or off.** So do step 1 before that release, not only
+before the flag. An arm64 phone downloads 27.3 MB instead of 20.2 MB, a third more (measured with `bundletool get-size` on the commits
+before and after). The bundle itself grew by 40 MB: Google Play gets the library once more as debug symbols, which no phone downloads.
 
 ### Look at it on a phone first
 
@@ -78,6 +79,10 @@ Nothing below was ever done: the tests of the app use a stand-in for ML Kit. Wit
 7. Measure the memory (`adb shell dumpsys meminfo com.dzeroth.dzeroth`) before, while it translates, and after Transcript is chosen:
    it has to come back down.
 8. Play a video with CC in all three modes. The badge can be read on every picture, also in the dark theme and in your own bubbles.
+9. Dictate Hindi into an English message, for a few minutes. How long does it take from the end of a sentence to its text? Type and delete
+   between two sentences, and in the middle of one, with the keyboard you use every day: no letter may be lost or doubled. Send while
+   something is still in the pill.
+10. Measure the memory again while you dictate like that: both engines are loaded then, on a phone with 4 GB.
 
 ### Before prod
 
@@ -94,6 +99,6 @@ Nothing below was ever done: the tests of the app use a stand-in for ML Kit. Wit
    </div>
    ```
 
-   Then add to the store description, under MESSAGES:
+   Say there as well that a message can be dictated in another language, if that is on by then. Then add to the store description, under MESSAGES:
    "Read voice messages in your language, translated on your phone with Google Translate".
 4. Raise the ceiling of `LOCAL_TRANSLATION` in `scripts/promotion/flag-ceiling.json` in a pull request of its own, then the percentage.

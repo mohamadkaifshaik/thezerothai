@@ -1,5 +1,7 @@
 import 'package:dzeroth/core/feature_flags/speech_feature_flags.dart';
 import 'package:dzeroth/core/speech/speech_service.dart';
+import 'package:dzeroth/core/translation/translation_service.dart';
+import 'package:dzeroth/core/translation/translation_settings.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/fakes/fake_speech.dart';
+import '../support/fakes/fake_translation.dart';
 import '../support/fixtures/media_fixtures.dart';
 import '../support/rigs/composer_rig.dart';
 import '../support/rigs/search_field_rig.dart';
@@ -107,5 +110,45 @@ void main() {
     await tester.pump();
     expect(find.text('Good morning'), findsOneWidget);
     expect(tester.widget<AppPillButton>(post).onPressed, isNotNull);
+  });
+
+  // What is posted is read by many, without Google's badge beside it.
+  testWidgets('a post is never translated, whatever a person chose for '
+      'messages', (tester) async {
+    speech = FakeSpeech(here: packsFor(['hi']), spoken: const [Locale('hi')]);
+    final translation = FakeTranslation(
+      here: ['hi', 'en'],
+      mode: SpeechMode.dual,
+    );
+    translation.dictation.value = translation.dictation.value.copyWith(
+      mode: SpeechMode.dual,
+      noticeAccepted: true,
+    );
+    final posts = _Posts();
+    when(() => posts.subFeatureEnabled(any())).thenReturn(true);
+    await pumpW6Composer(
+      tester,
+      posts: posts,
+      features: {
+        ...kW6AllFlags.difference({kFeatureDrafts}),
+        kFeatureLocalDictation,
+        kFeatureLocalTranslation,
+      },
+      wrapApp: (app) => MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<SpeechService>.value(value: speech.service),
+          RepositoryProvider<TranslationService>.value(
+            value: translation.service,
+          ),
+        ],
+        child: app,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await say(tester, 'नमस्ते।');
+    await tester.pump();
+    expect(find.text('नमस्ते।'), findsOneWidget);
+    expect(find.text('Translate with Google'), findsNothing);
+    expect(translation.engine.untouched, isTrue);
   });
 }

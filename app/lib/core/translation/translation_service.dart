@@ -16,14 +16,30 @@ enum TranslationModel { absent, downloading, ready, failed }
 /// closed at once when it is turned off or nobody is left who shows a text, and
 /// after a while without work. It never downloads a model by itself.
 class TranslationService {
-  TranslationService(this._engine, this.settings) {
-    settings.addListener(() {
-      if (!settings.value.isTranslationEnabled) unawaited(close());
-    });
+  TranslationService(this._engine, this.settings, {required this.dictation}) {
+    for (final one in [settings, dictation]) {
+      one.addListener(() {
+        // For both: who still needs it opens another one.
+        if (!one.value.isTranslationEnabled) unawaited(close());
+      });
+    }
   }
 
   final TranslationEngine _engine;
+
+  /// How the person wants to read what others say.
   final TranslationPreferences settings;
+
+  /// What becomes of what the person dictates.
+  final TranslationPreferences dictation;
+
+  bool get _on =>
+      settings.value.isTranslationEnabled ||
+      dictation.value.isTranslationEnabled;
+
+  /// The person read what Google is told, at either of the two places.
+  bool get noticeAccepted =>
+      settings.value.noticeAccepted || dictation.value.noticeAccepted;
 
   /// How long it keeps the models in memory without work, like the speech
   /// engine.
@@ -95,7 +111,7 @@ class TranslationService {
   /// The models on this device that can be deleted: English is a part of ML Kit
   /// itself. None for somebody who never turned translation on, without asking.
   Future<List<TranslationLanguage>> stored() async {
-    if (!supported || !settings.value.noticeAccepted) return const [];
+    if (!supported || !noticeAccepted) return const [];
     return [
       for (final language in kTranslationLanguages)
         if (language.code != 'en' && await _engine.has(language)) language,
@@ -139,9 +155,7 @@ class TranslationService {
     required TranslationLanguage to,
     required bool Function() wanted,
   }) {
-    if (!supported || !settings.value.isTranslationEnabled) {
-      return Future.value();
-    }
+    if (!supported || !_on) return Future.value();
     final job = _Job(text, from, to, wanted);
     _jobs.add(job);
     unawaited(_work());
@@ -162,10 +176,16 @@ class TranslationService {
   Future<void> _do(_Job job) async {
     if (!job.wanted()) return job.answer.complete();
     final run = _run;
+    final late = Completer<String?>();
+    final patience = Timer(_patience, () {
+      _letGo();
+      late.completeError(const TranslationException(TranslationProblem.failed));
+    });
     try {
       final text = await Future.any([
         _answer(job, run),
         _closing.future.then((_) => null),
+        late.future,
       ]);
       job.answer.complete(run == _run ? text : null);
     } on Object catch (e) {
@@ -175,6 +195,8 @@ class TranslationService {
             ? e
             : const TranslationException(TranslationProblem.failed),
       );
+    } finally {
+      patience.cancel();
     }
   }
 
@@ -188,15 +210,7 @@ class TranslationService {
       _translator = _engine.openTranslator(job.from, job.to);
       _pair = (job.from, job.to);
     }
-    return _translator!
-        .translate(job.text)
-        .timeout(
-          _patience,
-          onTimeout: () {
-            if (run == _run) _letGo();
-            throw const TranslationException(TranslationProblem.failed);
-          },
-        );
+    return _translator!.translate(job.text);
   }
 
   void _letGo() {
