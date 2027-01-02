@@ -328,6 +328,23 @@ void main() {
     );
   });
 
+  test('what ML Kit has no words for stays as it was said', () async {
+    open(mode: SpeechMode.translationOnly);
+    engine.empties.add('दो।');
+    await start();
+    expect(shown()[1], ('दो।', 'दो।'));
+    expect(cache.kept['en']![1], 'दो।');
+  });
+
+  test('from the first moment it says that it is at work', () async {
+    open();
+    final stages = <Type>[];
+    pipeline.addListener(() => stages.add(pipeline.value.stage.runtimeType));
+    await start();
+    final segments = stages.indexOf(TranslationRunning);
+    expect(stages.skip(segments), everyElement(TranslationRunning));
+  });
+
   test('tried again while others still wait, only the failed one is asked '
       'for twice', () async {
     open();

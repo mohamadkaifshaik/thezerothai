@@ -230,6 +230,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
       }
     } else if (!_begun) {
       _begun = true;
+      _stage = const TranslationRunning();
       unawaited(_begin(from, to));
     }
   }
@@ -282,7 +283,8 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
       if (!wanted()) return;
       // The translator was closed for somebody else, to delete a model.
       if (text == null) return _again(segment.id);
-      _texts[segment.id] = text;
+      // It has no words for a sigh or a number of its own.
+      _texts[segment.id] = text.trim().isEmpty ? segment.sourceText : text;
       _keep();
       _show();
     } on TranslationException catch (e) {

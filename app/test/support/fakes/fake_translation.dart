@@ -30,6 +30,9 @@ class FakeTranslationEngine implements TranslationEngine {
   /// Texts that cannot be translated.
   final fails = <String>{};
 
+  /// Texts that are translated into nothing.
+  final empties = <String>{};
+
   /// Nothing at all was asked of it.
   bool get untouched => checked.isEmpty && downloaded.isEmpty && opened.isEmpty;
 
@@ -85,7 +88,7 @@ class FakeTranslator implements Translator {
     if (_engine.fails.contains(text)) {
       throw const TranslationException(TranslationProblem.failed);
     }
-    return '$to:$text';
+    return _engine.empties.contains(text) ? ' ' : '$to:$text';
   }
 
   @override

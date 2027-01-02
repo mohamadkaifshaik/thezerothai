@@ -301,10 +301,11 @@ class _TranscriptState extends State<_Transcript> {
     final color = widget.color;
     final long = speechText(words).length > _shortLength;
     final pipeline = widget.pipeline;
-    final view = switch (widget.view) {
-      final view? when view.mode != SpeechMode.sttOnly => view,
-      _ => null,
-    };
+    final on = (widget.view?.mode ?? SpeechMode.sttOnly) != SpeechMode.sttOnly;
+    // A message in the person's own language is a transcript like any other.
+    final view = on && widget.view!.stage is! TranslationOff
+        ? widget.view
+        : null;
     Widget text(VoicePlayback playback) {
       final at =
           playback.id == widget.playbackId && playback.position > Duration.zero
@@ -376,9 +377,9 @@ class _TranscriptState extends State<_Transcript> {
               ),
               if (pipeline != null)
                 SpeechAction(
-                  label: view == null
-                      ? TranslationCopy.translate
-                      : TranslationCopy.translation,
+                  label: on
+                      ? TranslationCopy.translation
+                      : TranslationCopy.translate,
                   color: color,
                   onTap: () => unawaited(
                     showTranslationSheet(context, pipeline.service),

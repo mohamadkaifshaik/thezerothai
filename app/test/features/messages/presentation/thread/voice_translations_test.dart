@@ -267,6 +267,24 @@ void main() {
     expect(badge, findsNothing);
   });
 
+  testWidgets('a message in the person\'s own language looks as ever', (
+    tester,
+  ) async {
+    mode(SpeechMode.translationOnly);
+    speech.engine
+      ..says = 'I am here. Come.'
+      ..heard = (
+        speechMs: 4000,
+        guesses: const [(detectorCode: 'en', confidence: 0.95)],
+      );
+    await open(tester);
+    await transcribe(tester);
+    expect(said('I am here. Come.'), findsOneWidget, reason: 'one text');
+    expect(badge, findsNothing);
+    expect(find.text('Translation'), findsOneWidget);
+    expect(fake.engine.untouched, isTrue);
+  });
+
   testWidgets('seen again, it comes from what was kept', (tester) async {
     mode(SpeechMode.translationOnly);
     store.kept[(_chat, 'm1')] = VoiceTranscript(
