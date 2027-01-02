@@ -148,6 +148,28 @@ void main() {
     expect(field.text, '');
   });
 
+  testWidgets('who clears the field because of the first sentence does not '
+      'get the second one', (tester) async {
+    dictation.dispose();
+    dictation = TranslatedDictation(
+      speech.service,
+      translation: fake.service,
+      field: field,
+      onChanged: (_) {
+        if (changed.isEmpty) field.clear();
+        changed.add('');
+      },
+    );
+    await start(tester);
+    // Both are ready when the keyboard is quiet again.
+    field.text = 'x';
+    await hear(tester, finished: 'एक। दो।');
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(field.text, '');
+    expect(dictation.open, isFalse);
+  });
+
   testWidgets('sentences go in as they were said, also when the first one '
       'takes longest or fails', (tester) async {
     await start(tester);

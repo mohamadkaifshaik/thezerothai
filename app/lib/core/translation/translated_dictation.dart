@@ -128,7 +128,8 @@ class TranslatedDictation extends FieldDictation {
     final heard = _heard;
     final pipeline = _pipeline;
     if (heard == null || pipeline == null) return;
-    while (!(_typing?.isActive ?? false)) {
+    // Who hears of a sentence may end it all.
+    while (_pipeline == pipeline && !(_typing?.isActive ?? false)) {
       final view = pipeline.value;
       if (_written >= view.segments.length) break;
       final segment = view.segments[_written];
@@ -146,6 +147,7 @@ class TranslatedDictation extends FieldDictation {
       _text = field.text;
       onChanged?.call(_text);
     }
+    if (_pipeline != pipeline) return;
     if (_finishing && _written >= heard.said.length) {
       _done?.complete(true);
       _done = null;
