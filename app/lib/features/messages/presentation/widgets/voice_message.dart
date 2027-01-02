@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/feature_flags/speech_feature_flags.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/speech/speech_flow.dart';
 import '../../../../core/speech/speech_service.dart';
@@ -249,6 +250,10 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
             speech: speech,
             flow: flow,
             color: color,
+            translations: () => readTranscripts(
+              context,
+              kFeatureLocalVoiceTranscribe,
+            )!.translationsOf(widget.scope, widget.messageId),
             playbackId: a.media.objectId,
             playback: player?.state,
             onPlayFrom: player == null

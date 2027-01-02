@@ -117,6 +117,9 @@ flutter:
     # Shown on the licence page of Settings > Data usage > Speech to text, and
     # put beside the models by scripts/asr/publish-models.sh.
     - assets/licences/speech_models.txt
+    # Google's own badge, unchanged, beside every translation (lib/shared/widgets/speech/google_translate_badge.dart).
+    - assets/google_translate/color.png
+    - assets/google_translate/white.png
   fonts:
     - family: Inter
       fonts:

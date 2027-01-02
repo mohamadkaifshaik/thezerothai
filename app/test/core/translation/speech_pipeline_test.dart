@@ -55,7 +55,7 @@ void main() {
     cache = _Cache();
     pipeline = SpeechPipeline(flow, service: fake.service, cache: cache);
     addTearDown(flow.dispose);
-    addTearDown(pipeline.dispose);
+    addTearDown(() => pipeline.dispose());
   }
 
   Future<void> change({SpeechMode? mode, String? target}) async {
@@ -347,6 +347,22 @@ void main() {
     engine.hold!.complete();
     await pumpEventQueue();
     expect([...engine.translated]..sort(), ['एक।', 'एक।', 'तीन', 'दो।']);
+  });
+
+  test('the translator is closed with the last one who shows something, not '
+      'before', () async {
+    open();
+    final other = SpeechPipeline(flow, service: fake.service, cache: cache);
+    await start();
+    expect(engine.open, hasLength(1));
+    other.dispose();
+    expect(engine.open, hasLength(1));
+    final last = SpeechPipeline(flow, service: fake.service, cache: cache);
+    pipeline.dispose();
+    expect(engine.open, hasLength(1));
+    last.dispose();
+    expect(engine.open, isEmpty);
+    pipeline = SpeechPipeline(flow, service: fake.service, cache: cache);
   });
 
   test('where there is no ML Kit, the text shows and nothing else '

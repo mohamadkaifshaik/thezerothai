@@ -12,8 +12,9 @@ enum TranslationModel { absent, downloading, ready, failed }
 
 /// Translates for the whole app: one text at a time, with one translator open.
 ///
-/// While translation is off it asks the engine nothing, and turning it off
-/// closes the translator at once. It never downloads a model by itself.
+/// While translation is off it asks the engine nothing. The translator is
+/// closed at once when it is turned off or nobody is left who shows a text, and
+/// after a while without work. It never downloads a model by itself.
 class TranslationService {
   TranslationService(this._engine, this.settings) {
     settings.addListener(() {
@@ -106,6 +107,16 @@ class TranslationService {
     await close();
     await _engine.delete(language);
     _tell(language, TranslationModel.absent);
+  }
+
+  int _users = 0;
+
+  /// Somebody shows a text that may be translated, until they [leave].
+  void enter() => _users++;
+
+  /// With the last one the translator is closed at once.
+  void leave() {
+    if (--_users == 0) unawaited(close());
   }
 
   final _jobs = Queue<_Job>();

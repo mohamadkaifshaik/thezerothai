@@ -89,10 +89,9 @@ abstract interface class TranslationCache {
 class SpeechPipeline extends ValueNotifier<SpeechView> {
   SpeechPipeline(
     this._flow, {
-    required TranslationService service,
+    required this.service,
     required TranslationCache cache,
-  }) : _service = service,
-       _cache = cache,
+  }) : _cache = cache,
        _settings = service.settings.value,
        super(
          SpeechView(
@@ -105,13 +104,14 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
     _take = _flow.take;
     _hearing = _flow.segments.listen(_heard);
     _flow.addListener(_moved);
-    _service.settings.addListener(_chosen);
-    _service.models.addListener(_modelsMoved);
-    unawaited(_service.settings.load());
+    service.settings.addListener(_chosen);
+    service.models.addListener(_modelsMoved);
+    service.enter();
+    unawaited(service.settings.load());
   }
 
   final SpeechFlow _flow;
-  final TranslationService _service;
+  final TranslationService service;
   final TranslationCache _cache;
   late final StreamSubscription<SpeechSegment> _hearing;
   TranslationSettings _settings;
@@ -163,7 +163,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
 
   void _chosen() {
     final before = _settings;
-    final now = _settings = _service.settings.value;
+    final now = _settings = service.settings.value;
     if (before.isTranslationEnabled != now.isTranslationEnabled ||
         before.targetLanguage != now.targetLanguage) {
       _restart();
@@ -212,7 +212,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   /// Translates what is final and not translated yet.
   void _translate() {
     final heard = _segments.values.firstOrNull?.detectedLang;
-    if (!_service.supported || !_settings.isTranslationEnabled) return;
+    if (!service.supported || !_settings.isTranslationEnabled) return;
     if (heard == null) return;
     final from = translationLanguageOf(heard);
     final to = _settings.targetLanguage;
@@ -251,7 +251,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
           return _say(const TranslationRunning());
         }
       }
-      final missing = await _service.missing(from, to);
+      final missing = await service.missing(from, to);
       if (_closed || run != _run) return;
       if (missing.isNotEmpty) return _wait(missing);
     } on Object {
@@ -273,7 +273,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
     final run = _run;
     bool wanted() => !_closed && run == _run;
     try {
-      final text = await _service.translate(
+      final text = await service.translate(
         segment.sourceText,
         from: from,
         to: to,
@@ -311,7 +311,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
 
   void _wait(List<TranslationLanguage> missing) {
     final states = [
-      for (final language in missing) _service.models.value[language.code],
+      for (final language in missing) service.models.value[language.code],
     ];
     _missing = missing;
     _say(switch (states) {
@@ -329,7 +329,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   void _modelsMoved() {
     final missing = _missing;
     if (missing.isEmpty || _ready) return;
-    final models = _service.models.value;
+    final models = service.models.value;
     if (missing.any((l) => models[l.code] != TranslationModel.ready)) {
       return _wait(missing);
     }
@@ -341,7 +341,7 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
   /// The person wants the models that are missing.
   Future<void> download() async {
     try {
-      await _service.download(_missing);
+      await service.download(_missing);
     } on TranslationException {
       // The state of the model says it.
     }
@@ -362,8 +362,9 @@ class SpeechPipeline extends ValueNotifier<SpeechView> {
     _closed = true;
     unawaited(_hearing.cancel());
     _flow.removeListener(_moved);
-    _service.settings.removeListener(_chosen);
-    _service.models.removeListener(_modelsMoved);
+    service.settings.removeListener(_chosen);
+    service.models.removeListener(_modelsMoved);
+    service.leave();
     super.dispose();
   }
 }
