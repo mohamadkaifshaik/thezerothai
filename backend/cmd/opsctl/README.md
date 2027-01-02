@@ -58,5 +58,6 @@ itself.
 ## See also
 
 [moderation-staff-and-audit.md](../../../docs/runbooks/moderation-staff-and-audit.md),
+[account-deletion-requests.md](../../../docs/runbooks/account-deletion-requests.md),
 [engagement-counter-repair.md](../../../docs/runbooks/engagement-counter-repair.md) and the other
 [runbooks](../../../docs/README.md#runbooks), which say when to use which command.
