@@ -86,6 +86,8 @@ dependencies:
   # here already, through other packages.
   ffi: ^2.2.0
   path_provider: ^2.1.7
+  # Translates what was written down, on Android (lib/core/translation). MIT; Google's library in it is under the ML Kit terms.
+  google_mlkit_translation: ^1.0.3
 
 dev_dependencies:
   flutter_test:
