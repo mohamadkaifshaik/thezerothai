@@ -305,6 +305,16 @@ void main() {
     expect(shown(), [('ਸਤ।', null), ('ਸ੍ਰੀ', null)]);
   });
 
+  test('segments of the old text that are still on their way are left '
+      'out', () async {
+    open(mode: SpeechMode.sttOnly);
+    await pumpEventQueue();
+    flow.show(speechLanguageOf('hi')!, wordsOf('एक। दो।'));
+    flow.show(speechLanguageOf('pa')!, wordsOf('ਸਤ।'));
+    await pumpEventQueue();
+    expect(shown(), [('ਸਤ।', null)]);
+  });
+
   test('the vault closed: nothing that was said stays', () async {
     open();
     await start();
