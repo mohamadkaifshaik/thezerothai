@@ -18,8 +18,9 @@ earlier two-tier experiment.
 The subscription sheet loads the store price and purchases the displayed
 package. Android and iOS handle payment confirmation in the native store.
 The sheet shows payment pending, verification and active membership states.
-Restore uses the identified store account. Manage subscription opens the
-RevenueCat Customer Center, which must be configured in the dashboard.
+Restore uses the identified store account. Manage subscription opens the store's
+own page for Plus: Google Play or the App Store. It works while RevenueCat is
+down. RevenueCat's Customer Center is not used, because it needs a paid plan.
 Web supports checking account status.
 
 The authenticated billing RPC supplies a private customer ID. The Go service

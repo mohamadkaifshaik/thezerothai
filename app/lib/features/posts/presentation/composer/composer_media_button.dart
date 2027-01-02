@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,9 +8,12 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../media/data/image/image_picker_service.dart';
 import '../../../media/data/upload/media_repository.dart';
 import '../../../media/domain/media_feature_flag.dart' show kMaxPostImages;
 import '../../../media/presentation/bloc/attachments_cubit.dart';
+import '../../../media/presentation/media_error_messages.dart'
+    show kPickFailedMessage;
 import '../../../media/presentation/widgets/media_editors.dart';
 import '../../domain/composer_attachment_rules.dart';
 import 'composer_cubit.dart';
@@ -42,6 +45,22 @@ class ComposerMediaButton extends StatelessWidget {
   /// The panel of photos is open.
   final bool selected;
 
+  static Future<void> _takePhoto(
+    BuildContext context,
+    CameraPhotoService camera,
+  ) async {
+    final cubit = context.read<AttachmentsCubit>();
+    final Uint8List? bytes;
+    try {
+      bytes = await camera.takePhoto();
+    } on Object {
+      if (context.mounted) showAppSnack(context, kPickFailedMessage);
+      return;
+    }
+    if (bytes == null || cubit.isClosed) return;
+    unawaited(cubit.addImages([bytes]));
+  }
+
   @override
   Widget build(BuildContext context) {
     final submitting = context.select(
@@ -65,6 +84,15 @@ class ComposerMediaButton extends StatelessWidget {
         reason: photoReason,
         onPick: onPhotos ?? () => context.read<AttachmentsCubit>().pick(),
       ),
+      // The panel of photos has its own Camera tile.
+      if (onPhotos == null)
+        if (context.read<CameraPhotoService?>() case final camera?)
+          _MediaWay(
+            icon: DzIcons.camera,
+            label: 'Camera',
+            reason: photoReason,
+            onPick: () => unawaited(_takePhoto(context, camera)),
+          ),
       if (video case final block?) ...[
         _MediaWay(
           icon: DzIcons.video,

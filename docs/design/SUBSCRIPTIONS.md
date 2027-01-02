@@ -235,6 +235,13 @@ The agent environment's Git Bash emulator-launch attempt still exits before
 startup. A normal-terminal emulator run and a device Test Store transaction are
 required evidence before calling this end-to-end validated.
 
+## Change of 2027-01-02: no RevenueCat screens in the app
+
+The app no longer ships `purchases_ui_flutter`. **Manage subscription** opens the
+store's own page for Plus instead of RevenueCat's Customer Center, which needs a
+paid plan. The sections below were written before that; where they mention the
+Customer Center or that package, this section is right.
+
 ## App startup and Premium route wiring
 
 Bootstrap now constructs the concrete Connect/RevenueCat repository when

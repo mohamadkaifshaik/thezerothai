@@ -39,7 +39,7 @@ class RecentPhoto {
 
 /// The device's recent photos for the composer's strip. An interface so
 /// widget tests never touch a platform channel; the app provides one only on
-/// Android and iOS ([createRecentPhotosSource]).
+/// iOS ([createRecentPhotosSource]).
 abstract interface class RecentPhotosSource {
   /// The current access, without asking.
   Future<RecentPhotosAccess> access();

@@ -86,7 +86,7 @@ class _Repository
   }
 
   @override
-  Future<void> presentCustomerCenter(String uid) async {}
+  Future<void> openStoreSubscriptions(String uid) async {}
 
   @override
   void clearSession() {}

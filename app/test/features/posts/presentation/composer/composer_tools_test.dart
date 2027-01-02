@@ -276,7 +276,7 @@ void main() {
   });
 
   group('recent photos', () {
-    testWidgets('without a photo library (web and desktop) the tool opens '
+    testWidgets('without the strip (Android, web, desktop) the tool opens '
         'the picker', (tester) async {
       await open(tester);
       await openPhotos(tester);
@@ -406,6 +406,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(camera.shots, 1);
       expect(find.byType(AttachmentTile), findsNothing);
+    });
+
+    testWidgets('without the strip (Android) Camera is in the menu', (
+      tester,
+    ) async {
+      final camera = FakeCamera()..next = imageBytes('z');
+      await open(tester, camera: camera);
+      await addMedia(tester, 'Camera');
+      expect(camera.shots, 1);
+      expect(picker.calls, 0);
+      expect(find.byType(AttachmentTile), findsOneWidget);
     });
   });
 }

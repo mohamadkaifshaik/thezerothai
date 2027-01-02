@@ -45,7 +45,7 @@ class _Repository
   int manages = 0;
 
   @override
-  Future<void> presentCustomerCenter(String uid) async {
+  Future<void> openStoreSubscriptions(String uid) async {
     manages++;
   }
 

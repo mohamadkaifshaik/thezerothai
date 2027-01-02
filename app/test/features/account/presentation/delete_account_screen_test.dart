@@ -79,7 +79,7 @@ class _PlusRepository extends FreeUpsellRepository {
   }
 
   @override
-  Future<void> presentCustomerCenter(String uid) async => managed.add(uid);
+  Future<void> openStoreSubscriptions(String uid) async => managed.add(uid);
 }
 
 class _MockAuth extends Mock implements AuthRepository {}

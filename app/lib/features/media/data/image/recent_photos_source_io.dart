@@ -8,9 +8,12 @@ import '../../../../core/platform/system_settings.dart';
 
 import 'recent_photos_source.dart';
 
-/// Android and iOS: `photo_manager`. Desktop has no strip (null).
+/// iOS only: `photo_manager`. Android has no strip (null): reading the library
+/// needs READ_MEDIA_IMAGES, which Google Play grants only where the system
+/// photo picker is not enough. There the composer's Gallery tool opens that
+/// picker. Desktop has none either.
 RecentPhotosSource? createRecentPhotosSource() =>
-    Platform.isAndroid || Platform.isIOS ? PhotoManagerRecentPhotos() : null;
+    Platform.isIOS ? PhotoManagerRecentPhotos() : null;
 
 /// Reads the newest images of the device library through `photo_manager`.
 /// Photos only (no videos), no location data asked for.

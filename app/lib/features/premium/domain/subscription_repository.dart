@@ -26,7 +26,10 @@ abstract interface class SubscriptionRepository {
 
 abstract interface class HostedSubscriptionRepository {
   bool get hasStoreUi;
-  Future<void> presentCustomerCenter(String uid);
+
+  /// Opens the store's own subscriptions page, where people cancel or change
+  /// how they pay.
+  Future<void> openStoreSubscriptions(String uid);
 }
 
 /// Attaches the store SDK to the signed-in account without a purchase, so the

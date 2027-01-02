@@ -1338,14 +1338,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "12.6.1"
-  purchases_ui_flutter:
-    dependency: "direct main"
-    description:
-      name: purchases_ui_flutter
-      sha256: "6a36b494917a19fefd767980ab01298c122922aa9a2f2ab8fe7768c19b9dea43"
-      url: "https://pub.dev"
-    source: hosted
-    version: "12.6.1"
   recase:
     dependency: transitive
     description:

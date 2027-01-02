@@ -4,4 +4,6 @@
          behind Flutter and the first Flutter frame all share it, so there is
          no colour jump at start-up. -->
     <color name="dz_navy">#FF0D1528</color>
+    <!-- Behind the mark in the notification shade: the teal that keeps its contrast on a light shade (AppPalette.tealText). -->
+    <color name="dz_notification">#FF087066</color>
 </resources>

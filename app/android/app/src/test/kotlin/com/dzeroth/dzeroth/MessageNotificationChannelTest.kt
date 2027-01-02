@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import androidx.core.app.NotificationCompat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * What a message notification shows, opens and remembers. A plain Application and no merged manifest, so no Flutter engine, no
@@ -61,6 +63,17 @@ class MessageNotificationChannelTest {
             .joinToString { "$it=${notification.publicVersion.extras.get(it)}" }
         assertTrue(public, public.contains("New message"))
         assertFalse(public, public.contains("Asha") || public.contains("See you"))
+    }
+
+    @Test
+    fun `both versions show our mark, in the colour that Firebase's own notifications use`() {
+        show()
+        val inXml = Regex("""<color name="dz_notification">(#\w{8})</color>""")
+            .find(File("src/main/res/values/colors.xml").readText())!!.groupValues[1]
+        for (shown in listOf(posted()!!, posted()!!.publicVersion)) {
+            assertEquals(Color.parseColor(inXml), shown.color)
+            assertEquals(R.drawable.ic_notification, shown.smallIcon.resId)
+        }
     }
 
     @Test
