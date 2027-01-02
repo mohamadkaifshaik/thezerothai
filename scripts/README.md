@@ -1,6 +1,6 @@
 # Scripts
 
-Bash, and two Python checks. Most run through `make` or a workflow; the header of each file says how to use it.
+Bash, two Python checks and one PowerShell script. Most run through `make` or a workflow; the header of each file says how to use it.
 
 | Path | What it is | Called by |
 |---|---|---|
@@ -18,6 +18,7 @@ Bash, and two Python checks. Most run through `make` or a workflow; the header o
 | `asr/` | The speech engine: `vendor-engine.sh` copies its source in, `build-web.sh` builds it for the browser, `fetch-models.sh` gets models for tests, `publish-models.sh` puts them into our bucket. They read the files and hashes from the app (`models.sh`). | `make speech-web`, CI; the owner, by hand |
 | `csp/` | Checks the script hashes in the Content-Security-Policy | `make flutter-analyze` |
 | `auth/` | Sign-in settings that Terraform cannot manage | the owner, by hand |
+| `android/create-upload-key.ps1` | Makes the key that signs uploads to Google Play and stores it in GitHub | the owner, once |
 
 ## Rules
 

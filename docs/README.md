@@ -50,10 +50,12 @@ The README in each code folder explains that folder. The header comment of each 
 | **Running the product** | |
 | Reports, staff roles and appeals | [moderation-staff-and-audit.md](runbooks/moderation-staff-and-audit.md) |
 | Plus: switches, alerts and support | [PLUS_OPERATIONS.md](runbooks/PLUS_OPERATIONS.md) |
+| Someone asks by email to delete their account | [account-deletion-requests.md](runbooks/account-deletion-requests.md) |
 | The app waitlist | [WAITLIST_LAUNCH.md](runbooks/WAITLIST_LAUNCH.md) |
 | App Check for Seed Studio | [seedstudio-app-check.md](runbooks/seedstudio-app-check.md) |
 | The privacy policy page | [privacy-policy-maintainer-notes.md](runbooks/privacy-policy-maintainer-notes.md) |
 | **Turning something on** | |
+| The app on Google Play, from the first upload to the public release | [play-store-launch.md](runbooks/play-store-launch.md) |
 | Sign-in hardening, then the sign-off | [auth-hardening-rollout.md](runbooks/auth-hardening-rollout.md), [auth-production-signoff.md](runbooks/auth-production-signoff.md) |
 | Creator Insights | [creator-insights-rollout.md](runbooks/creator-insights-rollout.md) |
 | Rankings | [rankings-release.md](runbooks/rankings-release.md) |
