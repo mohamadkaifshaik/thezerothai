@@ -166,6 +166,11 @@ dependencies {
     val media3Version = "1.9.2"
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
+    constraints {
+        // ML Kit's translator (google_mlkit_translation) asks for 3.0.0 of 2016, which can accept a wrong certificate (CVE-2021-0341,
+        // CVE-2016-2402). Every call it makes is the same in 4.12.0.
+        implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    }
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")

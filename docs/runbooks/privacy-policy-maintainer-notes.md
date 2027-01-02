@@ -105,4 +105,8 @@ any new entry needs an ADR-0011 amendment and an update here in the same PR)
   25. child-safety.html and delete-account.html are linked from Google Play. Keep their addresses. app/test/guards/
       store_pages_guard_test.dart checks the parts Play asks for. The promises on child-safety.html (ban, report to
       the authorities) need the founder's approval before they go live.
+  26. Translation of speech (added 2027-01-02, FEATURE_LOCAL_TRANSLATION, off in prod): what ML Kit tells Google is taken from
+      Google's own disclosure, and the same as the sheet in the app (TranslationCopy.told); store_pages_guard_test.dart compares
+      the two. OPEN: founder approval of the wording; whether ML Kit sends anything before a person turns translation on
+      (on-device-speech-rollout.md, step 5); how long Google keeps it, which its page does not say.
 ```

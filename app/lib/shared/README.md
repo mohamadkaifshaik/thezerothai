@@ -10,7 +10,7 @@ Widgets and helpers that more than one feature uses. No screens, and no calls to
 | `widgets/post/menus/`, `widgets/post/gates/` | The menu of a post, polls, sharing; what shows instead of a post you may not see |
 | `widgets/post/link_preview/`, `widgets/post/pending/` | Link previews; the row of a post that is still being sent |
 | `widgets/user/` | People: rows, the follow button, badges |
-| `widgets/speech/` | Speech to text: the view of its steps, the language and setup sheets, the dictation button, every text it says |
+| `widgets/speech/` | Speech to text: the view of its steps, the language and setup sheets, the dictation button, its translation with Google's badge, every text it says |
 | `media/` | Signed picture links that expire, their cache keys, loading ahead |
 | `format/` | Dates, counts, one-line text, and error texts that many screens share |
 

@@ -155,6 +155,9 @@ Codegen: `make proto` (protobuf and Connect clients), `dart run build_runner bui
 - **Speech to text:** Android runs `libdz_asr.so` in an isolate; the web runs `web/asr_worker.js` over wasm built by
   `make speech-web` into `web/asr/` (not committed). Without the library or the file, and on iOS, `SpeechEngine.supported()`
   is false and nothing of it shows. Dictation is Android-only. See [ON_DEVICE_SPEECH.md](../docs/design/ON_DEVICE_SPEECH.md).
+  Its translation uses `google_mlkit_translation` on Android and nothing elsewhere. Only `translation_engine_io.dart` may import it:
+  the package needs `dart:io`, which the WebAssembly build refuses. See
+  [ON_DEVICE_TRANSLATION.md](../docs/design/ON_DEVICE_TRANSLATION.md).
 - **Web storage:** the drift cache needs `web/drift_worker.js` and `web/sqlite3.wasm`. Avoid 64-bit `ByteData` accessors (a
   web `int` is a double). Other web files: `image_worker.js`, `video_worker.js` (loads ffmpeg only on a video pick),
   `firebase-messaging-sw.js`. The Content-Security-Policy lives in the repository's `firebase.json`.

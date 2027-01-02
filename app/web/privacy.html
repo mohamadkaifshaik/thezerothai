@@ -234,6 +234,15 @@ you write or search for. They go to Google's Firebase Crashlytics and
 Google Analytics for Firebase. We don't link them to your account, and
 we don't use the advertising ID.
 </li>
+<li>
+<strong>Translation of speech.</strong> Only in the Android app, and
+only if you turn it on. Your phone then translates what is said in a
+voice message or a video with Google's ML Kit: the words are not sent
+to Google or to us. ML Kit does send Google usage data: the two languages,
+how long the texts are, how well it worked, your phone model, details
+of the app and an ID for this installation of the app. We don't get
+this data. You can turn translation off again at any time.
+</li>
 </ul>
 </div>
 </details>
@@ -808,7 +817,10 @@ uploaded images, see "Photos and GIFs"), Firebase Cloud Messaging
 Android app, it uses Google Play Integrity to confirm that requests
 come from our genuine app), and Firebase Crashlytics and Google
 Analytics for Firebase (only if you switch on crash reports or usage
-statistics in the Android app). We use Google as a processor. Under Google's
+statistics in the Android app). ML Kit, which translates speech on your
+phone if you turn that on, is under
+<a href="https://developers.google.com/ml-kit/terms">Google's ML Kit terms</a>.
+For the rest we use Google as a processor. Under Google's
 <a href="https://firebase.google.com/terms/data-processing-terms">Firebase Data Processing and Security Terms</a>
 and <a href="https://cloud.google.com/terms/data-processing-addendum">Cloud Data Processing Addendum</a>,
 Google processes customer data to provide, secure and monitor the
@@ -907,6 +919,7 @@ finishes within a day after it.
 <li>Post views: 48 hours. Posts you marked "Not interested": 90 days. Daily totals for your own posts: 400 days.</li>
 <li>Where you are signed in: until you delete your account at the latest.</li>
 <li>Crash reports and usage statistics: we don't store them ourselves; Google keeps them for the period set in Firebase.</li>
+<li>Transcripts and translations of voice messages and videos: only on your device, as long as the message they belong to.</li>
 <li>Scheduled posts: until they are published or you cancel them; then a record without the post's text for 7 days. The text of a long post that wasn't published because your Plus had ended: 7 days, or until you dismiss it.</li>
 <li>Images and videos: as long as the post or profile they belong to. See "Photos and GIFs" above for uploads you don't post and for replaced profile images.</li>
 <li>Direct messages: encrypted copy up to 30 days, then deleted; record kept until the sender's account is deleted; removed-device records 90 days. See "Direct messages" above.</li>
